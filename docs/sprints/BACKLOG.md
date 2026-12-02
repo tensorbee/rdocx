@@ -10188,3 +10188,123 @@ Source63 author identifies the private Native child_source join: source_child_ob
 ### Q-S961-INT-1876 actual policy result
 
 The unchanged required suite rerun actually completed under Root-owned28873 wait0 in72.452s:256 tests,2 skipped, no errors. Five-member receipt manifest78f55c298217b57229b90adcbcda7f1ca8fc6a2e147e704d1fb4224ee1be4e23 retains the exact request, streams and owner wait. The earlier failed sandbox epoch remains immutable. This supplies the F358 design-approval policy gate only and is not product/provider acceptance.
+
+
+## Q-S961-INT-1879, F-X374 strict collapsible_if at crates/rdocx-oxml/src/document.rs:4213
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 1 cites crates/rdocx-oxml/src/document.rs:4213. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1880, F-X374 strict type_complexity at crates/rdocx-oxml/src/document.rs:4296
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 2 cites crates/rdocx-oxml/src/document.rs:4296. INT adopts: Use concrete existing or narrow private type names for the actual repeated namespace/map/capture contract. Preserve lifetimes, layout and callable behavior. No new public type, generic alias without two actual instantiations, wrapper or lint suppression is selected. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1881, F-X374 strict manual_pattern_char_comparison at crates/rdocx-oxml/src/document.rs:4453
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 3 cites crates/rdocx-oxml/src/document.rs:4453. INT adopts: Use the exact existing four XML S characters as a char-array pattern. Do not substitute broader Unicode or ASCII whitespace. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1882, F-X374 strict type_complexity at crates/rdocx-oxml/src/document.rs:4684
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 4 cites crates/rdocx-oxml/src/document.rs:4684. INT adopts: Use concrete existing or narrow private type names for the actual repeated namespace/map/capture contract. Preserve lifetimes, layout and callable behavior. No new public type, generic alias without two actual instantiations, wrapper or lint suppression is selected. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1883, F-X374 strict collapsible_if at crates/rdocx-oxml/src/document.rs:12306
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 5 cites crates/rdocx-oxml/src/document.rs:12306. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1884, F-X374 strict collapsible_if at crates/rdocx-oxml/src/document.rs:12307
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 6 cites crates/rdocx-oxml/src/document.rs:12307. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1885, F-X374 strict redundant_closure at crates/rdocx-oxml/src/revision.rs:943
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 7 cites crates/rdocx-oxml/src/revision.rs:943. INT adopts: Use the actual existing function directly, preserving its argument, Result and invocation count. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1886, F-X374 strict redundant_closure_call at crates/rdocx-oxml/src/table.rs:4550
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 8 cites crates/rdocx-oxml/src/table.rs:4550. INT adopts: Use the equivalent local block while preserving the actual old Result boundary, control lifetime and error prefix. Do not move a fallible return across its old boundary. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1887, F-X374 strict manual_pattern_char_comparison at crates/rdocx-oxml/src/text.rs:842
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 9 cites crates/rdocx-oxml/src/text.rs:842. INT adopts: Use the exact existing four XML S characters as a char-array pattern. Do not substitute broader Unicode or ASCII whitespace. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1888, F-X374 strict collapsible_if at crates/rdocx-oxml/src/text.rs:845
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 10 cites crates/rdocx-oxml/src/text.rs:845. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1889, F-X374 strict collapsible_if at crates/rdocx-oxml/src/text.rs:11369
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 11 cites crates/rdocx-oxml/src/text.rs:11369. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1890, F-X374 strict collapsible_if at crates/rdocx-oxml/src/text.rs:11370
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 12 cites crates/rdocx-oxml/src/text.rs:11370. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1891, F-X374 strict collapsible_if at crates/rdocx-oxml/src/text.rs:11371
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 13 cites crates/rdocx-oxml/src/text.rs:11371. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1892, F-X374 strict type_complexity at crates/rdocx-oxml/src/text.rs:12243
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 14 cites crates/rdocx-oxml/src/text.rs:12243. INT adopts: Use concrete existing or narrow private type names for the actual repeated namespace/map/capture contract. Preserve lifetimes, layout and callable behavior. No new public type, generic alias without two actual instantiations, wrapper or lint suppression is selected. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1893, F-X374 strict type_complexity at crates/rdocx-oxml/src/text.rs:12245
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 15 cites crates/rdocx-oxml/src/text.rs:12245. INT adopts: Use concrete existing or narrow private type names for the actual repeated namespace/map/capture contract. Preserve lifetimes, layout and callable behavior. No new public type, generic alias without two actual instantiations, wrapper or lint suppression is selected. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1894, F-X374 strict type_complexity at crates/rdocx-oxml/src/text.rs:12309
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 16 cites crates/rdocx-oxml/src/text.rs:12309. INT adopts: Use concrete existing or narrow private type names for the actual repeated namespace/map/capture contract. Preserve lifetimes, layout and callable behavior. No new public type, generic alias without two actual instantiations, wrapper or lint suppression is selected. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1895, F-X374 strict type_complexity at crates/rdocx-oxml/src/text.rs:12314
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 17 cites crates/rdocx-oxml/src/text.rs:12314. INT adopts: Use concrete existing or narrow private type names for the actual repeated namespace/map/capture contract. Preserve lifetimes, layout and callable behavior. No new public type, generic alias without two actual instantiations, wrapper or lint suppression is selected. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1896, F-X374 strict type_complexity at crates/rdocx-oxml/src/text.rs:12355
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 18 cites crates/rdocx-oxml/src/text.rs:12355. INT adopts: Use concrete existing or narrow private type names for the actual repeated namespace/map/capture contract. Preserve lifetimes, layout and callable behavior. No new public type, generic alias without two actual instantiations, wrapper or lint suppression is selected. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1897, F-X374 strict manual_pattern_char_comparison at crates/rdocx-oxml/src/text.rs:12480
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 19 cites crates/rdocx-oxml/src/text.rs:12480. INT adopts: Use the exact existing four XML S characters as a char-array pattern. Do not substitute broader Unicode or ASCII whitespace. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1898, F-X374 strict collapsible_if at crates/rdocx-oxml/src/text.rs:24163
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 20 cites crates/rdocx-oxml/src/text.rs:24163. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1899, F-X374 strict collapsible_if at crates/rdocx-oxml/src/text.rs:24168
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 21 cites crates/rdocx-oxml/src/text.rs:24168. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1900, F-X374 strict type_complexity at crates/rdocx-oxml/src/text.rs:32998
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 22 cites crates/rdocx-oxml/src/text.rs:32998. INT adopts: Use concrete existing or narrow private type names for the actual repeated namespace/map/capture contract. Preserve lifetimes, layout and callable behavior. No new public type, generic alias without two actual instantiations, wrapper or lint suppression is selected. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1901, F-X374 strict collapsible_if at crates/rdocx-oxml/src/text.rs:33572
+
+Actual single Source18 scoped Clippy author-owned89776 waited101 with qualified postguards. Diagnostic 23 cites crates/rdocx-oxml/src/text.rs:33572. INT adopts: Collapse only the cited nested condition with identical left-to-right short-circuit evaluation, borrow/drop boundaries, fallible Results and reached work. Preserve its successful and refused paths. Retain actual failed receipt33-member manifest8f6cb15a1084b344cacd6f3de4f5599b37cec6a3cc40d9afc6d27e66f5da41a5. This is strict compiler failure, not runtime RED or Native success. Fix only in a separate bounded source phase, then different affected review and actual strict qualification.
+
+
+## Q-S961-INT-1902, F-X405 literal text assertion uses CT_Text payload
+
+The actual single Source46 Native CHECK ended 101 at crates/rdocx/src/document.rs:110792. RunContent::Text holds CT_Text, whose text payload is defined at crates/rdocx-oxml/src/text.rs:2146. INT adopts comparing value.text with the unchanged original body literal. Preserve fixture, production and all other assertions. Retain the failed 21-member receipt manifest43889eac0254ec80ba2180bcb0999466b19f7c73ea851c970008f5b15561efad. This compiler failure is not a semantic RED. Require a separate bounded source repair, different affected review and actual successor CHECK before running the four new bodies.

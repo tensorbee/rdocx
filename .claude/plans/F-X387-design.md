@@ -9829,3 +9829,100 @@ Count actual enrollment Arc clones and the actual shared object/placement vector
 4. Retain actual kept, hinted and scoped selection outcomes and first errors. Hinted or missing prior enrollment stays None with no extra reader. A genuine kept same-part pair retains its old actual read only. Scoped None observation never erases an existing numeric parent.
 5. Reach an old reader Err and an old source-qualification Err. Assert exact causes and unchanged product state, actual lower/Native work prefixes, no slot binding after the preempting error and no later receipt credit. These cases must execute on the reviewed integrated source, not be inferred from static call counts.
 6. Actual copy/constructor/group/child/currentness guards and all44 cells/Q195 baselines remain exact. The slot is not a physical proof, and no favorable runtime, provider completion or full working gate is supplied by this proposal.
+
+
+## Adopted Q1878 actual child-copy descriptor and whole-view join
+
+INT adopts the complete private supplement after different contract pass1 153aed0396ccc5021364b86d759f9709a38f9b413bc1fbb399393d69445fd237 reports zero defects, smells and nitpicks. Root read the complete proposal, primary helper/control source and report, authenticated all5 members under4e69638aba4879f225dd1c649823878b6075ea2eb48b098e54db2554bd636b5b and checked all7 quoted extents against current actual source. The entire1060327B055601e8 contract remains the verbatim prefix with its beforeimage retained. No historical receipt is rebound.
+
+Select the same-event local-only fifth SourceChildCopy descriptor from the old successful insertion-only producer. Preserve all four existing return meanings, including physical fourth=None without real part source. Carry actual private caller returns, then bind only after old occurrence capture/source/physical qualification through the original projection, exact enrollment Arc and actual ordered one-frame recipe. No namespace-closed-parent identity map, equality/length source proof, bounding-box fill, duplicate occurrence guess or generated input credit is allowed. Old Results, original guards, actual metadata/43-unit delta work and lifetime remain. This is no public API, new parser/getter/serializer/account/input or general generated-opening grammar. The active Source63 owner acknowledges this current revision before the affected join. Required discriminator, full44 cells/Q195, actual F405 provider composition, independent implementation and all local/final gates remain.
+
+### Complete adopted private child-copy contract
+
+# Q1878 actual child-copy descriptor and retained-input composition
+
+Normal prospective bounded private-callable supplement to the adopted complete INPUT mechanism. Root selected this direction, but DIFFERENT contract assessment and canonical adoption precede the affected child-copy join. Independent Source63 lower and read/wrapper work continues. This selects no public API, new source read, serializer, account, input role or permission by equality.
+
+## Actual missing transport
+
+SourceSnapshots::child_source calls the existing source_child_observed with part_source=None at comparison.rs21701. It drops that helper's fourth result at21820. That fourth result is an actual physical-piece vector ONLY when an independently qualified part_source was supplied. None cannot be relabeled a receipt. The control payload has already received namespace closure, so treating the namespace-closed parent's coordinates as a physical identity map would be incorrect.
+
+The same source_child_observed already has the actual selected Start/Empty before/after positions and span. Its old source_fragment call succeeds first. The existing insertion and growth expressions at5943 describe that exact insertion-only producer. The actual lower FragmentNamespaceClosure at document.rs5411-5510 copies the original prefix, inserts declarations and copies the original suffix. Its public wrapper adds no rewrite. We can preserve those already available local copy facts without another XML event, getter, scan, writer or XML allocation.
+
+## Exact private shape and caller migration
+
+Add this one concrete call-local private metadata type to existing comparison.rs:
+
+```rust
+struct SourceChildCopy {
+    input_len: usize,
+    output_len: usize,
+    insertion: usize,
+    growth: usize,
+}
+```
+
+It is an actual local producer descriptor, not a part map, Source or provenance certificate. It carries no XML, model, account, strong owner or borrowed input. It may exist when the physical-piece result is None. It cannot fund input or decide currentness. Its two substantive consumers are the existing actual physical child-piece producer and the new retained-input/whole-child composition. Those consumers share the exact same checked insertion geometry.
+
+The existing private source_child_observed return changes from four members to five:
+
+```rust
+Result<(
+    String,
+    Option<usize>,
+    Option<NativeParserCoordinates>,
+    Option<Vec<(Range<usize>, Range<usize>)>>,
+    Option<SourceChildCopy>,
+)>
+```
+
+The first four meanings remain EXACT. In particular the fourth remains physical-only and is still None without a genuine supplied physical parent recipe. After the same old successful source_fragment Result, build the fifth only when the actual first-event insertion is within span.len and checked input_len+growth equals the actual output length. Before/after are from that SAME already-running Reader. For an Empty event subtract its actual two delimiter bytes. For Start subtract one. No header reread or output byte search. An unavailable descriptor stays None and cannot replace the successful old String or old error.
+
+SourceSnapshots::child_source preserves all five members in its own private return, instead of dropping the fourth and fifth. It still calls the old helper exactly once and retains its existing policy/readonly updates and error order. All actual caller seats are listed in CALLERS.json, including test and direct helper seats. Consumers that only need the previous first three explicitly ignore both extras. Existing physical fourth-result consumers retain it unchanged. Source-child string facades still select .0. No public method or existing product Result is added or changed.
+
+In SourceSnapshots::control, retain the fifth descriptor for the actual modeled SdtContent::Run source. Continue every existing capture_field_occurrence, scope and field_result_source_paragraph Result FIRST. Only after those succeed can the actual Field/child source descriptor be joined. Do not synthesize a descriptor for another child from the parent's one. Grouped/shared or forest-like retained sources still require their actual whole-view recipe, not an individual Field slot promoted by matching length.
+
+## Actual physical binding and old guards
+
+The new substantive private join has this exact header:
+
+```rust
+fn retained_child_input_receipt(
+    &self,
+    field: &rdocx_oxml::text::Field,
+    parser: Option<&NativeParserCoordinates>,
+    copy: Option<&SourceChildCopy>,
+) -> Option<rdocx_oxml::text::FieldProducerReceipt>
+```
+
+It consumes the genuine field_occurrences entry produced by that old successful capture. Require the actual Native input enrollment carried by this parser and snapshot, with Arc::ptr_eq when both supply it. Require the exact retained part Arc to match the occurrence's actual physical_part. Apply Q1875's adopted lazy-hash association only after these old source/display/part facts succeed, using the ALREADY computed occurrence hash. A matching hash or coordinate value cannot select an enrollment. Missing or conflicting input, parser, scope, part, hash, occurrence, map or copy metadata declines at the unchanged missing-proof boundary.
+
+Require occurrence.part_projection to describe exactly copy.input_len bytes of that already-qualified ORIGINAL raw Run view. Obtain its actual raw pieces with the existing raw_pieces operation, then use the existing child_pieces operation with0..input_len and this actual insertion/growth. This yields the actual target copied ranges and generated namespace gap for this same old child publication. No namespace-closed-parent identity map is made. These operations traverse only existing metadata. No input/source XML is read again.
+
+Invoke field.retained_input_observation using this enrollment's genuine completed observation. Snapshot and merge its actual checked43-member delta even when it returns None, before leaving this handoff. All original lower root/constructor/slot/private-source/Weak/input membership and exact completed recipe checks remain mandatory. Do not use the current normalized ordered result or an ancestor receipt instead. No external caller-supplied receipt enters this private method.
+
+## Exact ordered recipe join
+
+The lower retained-input endpoint currently constructs one finished Input/Generated frame. It rejects operation Frame-only sources and does not create an output writer. Consume that actual one-frame receipt, declining any unsupported frame graph. For each actual Input piece retain its input ordinal and recipe occurrence ordinal. Add its actual descriptor.physical.start to its selected source subrange, then translate through the enrollment's authenticated same-read input-to-part map with complete selected coverage. Unknown membership, generated holes, incomplete coverage and ambiguous repeated ranges decline. The map's numeric values only describe the identities already bound by the read and exact part Arc.
+
+Walk those authenticated Input fragments and the actual target copied pieces in emission order. Split only at their real fragment boundaries. Each actual target copied byte must be covered by the corresponding authenticated Input occurrence, in order and exactly once. A target raw prefix or suffix outside a selected Field's complete recipe therefore refuses. A real complete grouped slot may cover its whole shared publisher. There is no bounding-box fill, sorting by equal bytes, choice among competing repeated occurrences or extra Source root. Preserve recipe occurrence ordinals when physical ranges repeat. A unique one-to-one ordered join can retain them, while an ambiguous one cannot be selected by coordinate equality.
+
+The new final frame describes the ACTUAL whole-child view with output_len bytes. Actual namespace insertion gaps from this descriptor/child_pieces output are Generated. Actual copied ranges reference the corresponding original receipt input and its actual selected source subrange. Existing original Generated pieces are never promoted to Input. A successful target cover cannot erase an unconsumed required original Input occurrence. Generated declarations supply no physical permission or allowance. The exact read/map/copy relation, not equality with old output, justifies the composition.
+
+For each actually selected control, preserve its original input ordinal, original path and original source range. Rebase its target output by mapping its genuine source through the SAME authenticated physical/copy fragments. Rebase each source-opening part by that same rule. Do not borrow a neighboring control or infer an opening from local name, metadata or a bounding interval. Require full ordered source/opening coverage, no duplicate output opening, no crossing or missing piece and schema-valid opening bounds. Unknown generated opening geometry declines. The current supported Run-root namespace gap lies outside its actual nested SDT opening. This supplement does not promise a new arbitrary generated-inner-opening grammar. Return a completed receipt only when its target pieces, control intervals and opening pieces all qualify. Existing prepare_producer, control_original and control_physical_proof remain unchanged and still decide the resulting metadata.
+
+## Work, lifetime and old outcomes
+
+The descriptor is inline operation-local metadata with nominal sizeof/storage observed at actual construction, never an XML buffer or exact allocator/RSS claim. The extra tuple members move ownership. A consumer ignoring them grants nothing. Actual piece Vec growth, receipt/control/path transfers, part/enrollment Arc clones and metadata visits are charged at actual incidence through the existing meaningful Native work units. No observation-only traversal, final-success invoice, new framework or numeric account is selected. The lower43 work snapshot retains its own actual incidence and checked per-enrollment delta baseline, never another cumulative bill per Field.
+
+The old source_fragment, readonly/policy updates, capture_field_occurrence and field_result_source_paragraph Results keep their order and exact errors. The new optional join never replaces one. Existing unsupported/missing-child/currentness/foreign/copied-output/role/slot/scope/constructor/physical guards remain. No candidate or policy state is installed merely because this join succeeds. Dropping a failed descriptor, receipt or enrollment does not reset an account or original read. No borrowed event/view survives its owner, and the descriptor owns no source borrow.
+
+## Required discriminators in existing carriers
+
+* Actual source_child_observed with part_source=None returns no physical fourth result while returning a genuine local descriptor after the same healthy old namespace producer. A supplied genuine part recipe still yields the exact old physical fourth result. One actual source-fragment error produces neither favorable new result.
+* Root declaration insertion, zero growth, actual Start/Empty, aliases, authored local declarations and opaque payload preserve the old bytes and errors. The fifth comes from that actual event and producer, never another parse or equal output.
+* After real occurrence capture, a same-read complete whole-child recipe joins. A different part Arc with equal bytes, foreign read, stale raw Weak, wrong constructor/slot, missing map, absent descriptor or earlier source error cannot qualify. Q1875's actual no-extra-hash controls remain independent.
+* A genuine complete grouped publisher covers its shared Run. The proper subrange Field recipe does not authorize unrelated Run bytes. Split actual copied fragments, generated gaps, malformed/partial target cover, duplicate openings and ambiguous repeated occurrence maps decline. Repeated uniquely ordered occurrences retain their actual ordinals without deduplication.
+* Real actual controls/openings and all four original nested geometries exercise the same old physical guard. No instruction-child absence is waived by root concordance. Full original44 cells/Q195, source-work/failed prefixes and current source restoration remain required.
+
+All cases remain unrun in this prospective packet. Different assessment and Root adoption are required before source authority for this affected private join. No full INPUT completion, provider, LOCAL, Word/schema/hash/resource/CI/SemVer or release qualification follows.
