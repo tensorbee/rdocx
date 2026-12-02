@@ -11502,3 +11502,22 @@ The preserved Source52 APPLY.initial.py and AUTHOR-INTERRUPTION.txt record a Pyt
 ## Q-S961-INT-1961, F-X358 Source5 inverse guard matches pre-existing constructors
 
 Source5 author reports a pre-write static inverse assertion failure because a broad constructor replacement also matched pre-existing CT_R::new("") uses. Worker source and progress were not changed. INT adopts two exact complete content-anchored inverses for the two assigned test repairs, retaining the failed author epoch. No product finding, compiler or runtime outcome is inferred. Independent review and actual current-source qualification remain required.
+
+
+## Q-S961-INT-1962, F-X387 Source69 setup names an absent custody label
+
+Source69 check preparation assumed a nonexistent TARGET-OWNERSHIP runtime label and stopped before any product child. INT adopts binding the actual prior runtime REQUEST and QUALIFIED-ENV records instead. Preserve SETUP-INITIAL and its failed frontier. The corrected preparation does not alter product source or retry a compiler/test. Actual current-source CHECK and the conditionally authorized affected four-body batch retain their own outcomes and guards. No runtime acceptance is inferred from preparation.
+
+## Q-S961-INT-1963, Source5 Root authentication assumes a map manifest
+
+Root authentication stopped at AttributeError because the actual Source5 manifest is a list of path/bytes/sha256 rows rather than a name-keyed map. No ledger or product write occurred in that stopped invocation. INT adopts inspecting the actual schema and authenticating each list row without changing evidence. The corrected invocation authenticated all25 members. This tooling correction supplies no product or runtime acceptance.
+
+
+## Q-S961-INT-1964, F-X387 direct empty enrollment omits its physical ordinal binding
+
+Actual Source69 CHECK author65602 waited9694da exit101 with all guards exact. Cargo1707 ended101 after3.221s. The single E0425 at crates/rdocx-oxml/src/text.rs:28396 references producer_element, whose existing binding is scoped only to Event::Start at27764. INT adopts capturing the actual pre-increment producer_element_ordinal immediately before the existing Event::Empty increment at28323, matching the old Start convention. Preserve the existing increment, event/range/error order and every test. No runtime was entered. Require separately sealed Source70 repair, different affected review and actual current-source CHECK before the affected runtime batch.
+
+
+## Q-S961-INT-1965, Source70 review prose contains a semicolon
+
+Actual Root prose check returned1 at .claude/reviews/F-X387-Source70-applied-pass-7.md:9. INT adopts replacing the single prose semicolon with a full stop, preserving the review assessment and all product evidence. Run the affected prose gate again before the local checkpoint. No source or acceptance result changes.
