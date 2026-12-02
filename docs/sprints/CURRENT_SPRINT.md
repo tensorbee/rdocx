@@ -11988,3 +11988,27 @@ The first staged-file prose gate finds one prohibited semicolon in Q2034 context
 Independent Q2055 factual contract pass1,ef02b582ea6d74140af0ac8afc51f5e6ddf302eebbc93e14c1a6c4485bd26933, identifies one shared tracker defect. INT adopts its precise superseding disposition while preserving the original Q2055 record and Source22 history. Valid inline controls/revisions already enter the actual root Ruby inventory. Block-shaped children beneath inline controls are invalid placement, with no claimed old schema rejection. The actual drawing writer emits retained raw anchors or picture/chart payload rather than its typed shape text projection. No additional admitted pending paragraph/table descendant reaching this note first-writer has been established by those storage examples.
 
 Q2055 therefore remains ordinary qualification of the actual root/inline inventory and drawing publication boundaries, not a confirmed missing descendant completer. The four meaningful fresh inline, real raw-anchor/projection, old no-payload-refusal and imported raw preservation control groups remain unwritten/unrun pending their normal grant and review. Preserve all stored-model resource traversal. No walker, callback, public API, source-equivalence claim for changed unpublished projection or table=None guess is authorized. A source-proved valid typed producer or genuinely missed owner reopens the factual conclusion. This correction grants no G1 or LOCAL completion.
+
+
+## Q-S961-INT-2063, F-X387 readiness example confuses raw and typed empty Runs
+
+Source86 author inspection identifies a fixture wording defect in Q2052 readiness pass1. Actual comparison.rs54162 to54225 distinguishes self-closing w:r, retained raw with zero typed runs and incomplete display, from paired w:r start/end, which creates a genuine typed empty physical Run. INT adopts paired empty Run as the positive and preserves an explicit self-closing raw negative. Existing strict-presence assertions and every production admission condition stay unchanged. No compiled or runtime outcome is inferred. Applied review must verify the distinction rather than weaken old tests.
+
+
+## Q-S961-INT-2064, F-X387 formatter preservation utility assumes token identity
+
+Source86 scoped pinned rustfmt exits0. Its first sealing utility then stops because an overly strict lexical-token comparison treats formatter-added closure braces and trailing commas as unauthorized differences. INT adopts retaining this failed utility epoch and classifying the actual separate formatting delta against its preserved semantic preimage. The complete original test tail is byte-identical before formatting after excluding only the two new families. No semantic equivalence is inferred solely from token equality, and applied review must inspect both semantic and formatter deltas. No Rust build/runtime result is claimed.
+
+## Q-S961-INT-2065, mandatory post-status policy run hits sandbox limits
+
+After recording F405 blocked for the existing Q2051 interruption, actual Root27214 personally waited1b513e exit1. The exact fixed-Python policy command runs256 tests with2 skips and7 errors. Six failures arise when existing test-owned process supervision is denied by the sandbox, and one registry verification cannot resolve its network host. These are preserved environment failures, not a passed policy gate or a product regression claim. INT adopts rerunning the unchanged mandatory command with its required ordinary execution permissions, preserving the first logs and exact successor result. No standalone process probing, source change, skipped assertion or altered expected test count is authorized.
+
+
+## Q-S961-INT-2066, F-X358 formatter stdout comparison includes a filename header
+
+Source23 pinned two-file formatting exits0 with empty stderr. Its documentary preservation utility then stops because rustfmt emit-stdout prepends the actual absolute filename and blank line. INT adopts preserving the failed66376/0eb5d7 utility epoch and validating removal of only the exact known formatter header before comparing the preserved old-function suffix. Do not rerun source formatting, alter semantic code or weaken substantive equality to clear a documentary check. Product source remains uncompiled/unrun until independent applied review and the separate Root grant.
+
+
+### Q2051 formal stopped-worker status and policy evidence
+
+The canonical run state now records F405 blocked, preserving its owner, original Base, dirty worktree and the interrupted partial source. This is the existing stopped implementation condition, not a new product finding or permission to resume that task. F358 and F387 continue independently. The mandatory post-status policy successor passes256 tests with2 expected skips, actual Root5364 personally waitedebfc6e exit0. The first sandbox-restricted attempt remains failed environment evidence under Q2065. No completion, provider ancestry, dependent unblocking, broader access or final gate credit is granted.
