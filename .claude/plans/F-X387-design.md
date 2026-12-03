@@ -12074,3 +12074,531 @@ No repaired GREEN, LOCAL, resource, provider/client or final gate is claimed. EN
 ## INT adoption of actual adjacent result lineage
 
 Root fully read independent changed-lineage contract1, `e5591b98edd194cced9a686993dc8a2623c77929e13f95dff0ff3a960e58d8c6`,0defects,0smells and0nitpicks. Adopt the exact causal proposal above. Its historical proposed label preserves the review epoch. The next explicitly granted Source103 author may replace only the two invalid parent/child path equalities with the concrete actual adjacent-edge and complete-chain proof, migrating only the named private callers and additive genuine lineage controls. Keep counterpart equality, physical part/hash/marker bounds, old errors/full Eq, None, actual work, whole-call rollback and coordinate laws unchanged. No Source, observer, fixture content, expected2 count, original whole issue425 body or key-accounting change. Actual source, independent applied review and affected qualification remain required. Any further genuine failing conjunct keeps its observed outcome and requires a source-supported trace, without weakening the relationship. No parent GREEN, full LOCAL or final credit is supplied by this adoption.
+
+
+## Source105 bounded causal escalation adoption, 2026-12-02
+
+INT adopts the exact independently assessed bounded correction and passive diagnostic protocol below after Root personally waited actual Source104 session12318, f0bf23 outer1, and authenticated all ended helpers and artifacts8a05ed. This is the required escalation after the second actual parent-repair failure, not a further example-specific patch. Q2161 is the source-supported run-free nested semantic-row gap. Q2160 is the newly reached journal witness1 versus2 failure. Q2152 and Q2114 retain the other actual failed frontiers.
+
+The controlling independent report is .claude/reviews/F-X387-Source104-causal-contract-pass-1.md, SHA25661bb389f442aa59b622f47a628ee5e49514c7eec08079d98baf567ef4142db09, fully read by Root02019b,0 defects,0 smells,0 nitpicks. Its exact correction conditions, observational scope, work and refusal limits follow as operative implementation requirements. The report's statement that the assessment itself grants no implementation remains true. This INT adoption authorizes only a separately assigned normal source phase. It does not authorize compiler/runtime, speculate about journal or policy semantic fixes, or claim acceptance.
+
+Only comparison.rs may change in this phase. Preserve all Source104 test inputs, expected counts, assertions, original issue425 cases, global Eq, source and fact authority, existing good display-owner law, key accounting, lower files, real work and old errors. No new source inventory, parser, API, observer registry, module, file or allowance. At the two existing completed nested close seats consume only the exact child's existing semantic empty row under every condition below. Passive cfg(test) observations may distinguish the two still unknown failure families with no replay or state mutation. Different affected source review and an actual scoped cohort follow source END. Further semantic repairs require their own factual contract decision.
+
+### Exact adopted independent correction and observation requirements
+
+# F-X387 Source104 causal contract pass 1
+
+Independent causal and bounded-correction assessment. Defects: 0. Smells: 0. Nitpicks: 0. The run-free nested semantic-row correction is source-supported. The proposed observations are suitable for distinguishing the other two actual failure frontiers, with the exact bounded protocol below. They do not authorize speculative policy or journal repairs.
+
+## Independence and evidence
+
+The causal handover author disclosed authorship of Source103 and Source104. I did not author those changes. I previously authored the unrelated Source101 test extension and Source102 owned-key work correction, and reviewed the earlier parent-lineage contract. This pass does not certify my key accounting code or replace its independent applied review.
+
+The complete handover is `.claude/scratch/F-X387-Source104-causal-handback-20261202/HANDOVER.md`, 8715 bytes, SHA-256 `344b95f4d6523fe0201191e07750d86e4df49f82222d3c711ee472123a3facd1`. Both members of its actual top-level-array manifest were authenticated. Manifest SHA-256 is `cefa6655350ad615c1b060c78233f597fd495d86d46d433ef1d88e999905d516`.
+
+All six READ-PINS were reauthenticated. Frozen worker `crates/rdocx/src/comparison.rs` is 4337930 bytes, SHA-256 `10a42692bbaa00760255590c59cdf1d271125b098c4f1d30990a5fa5f058b1bc`. Frozen lower `crates/rdocx-oxml/src/text.rs` is 2825901 bytes, SHA-256 `064e03fcbd2d32dee65de7c8f98015abad21d40a10f6cd68c7a0d09e7ad72ae7`. The sole plan remains 1367671 bytes, SHA-256 `d380d004a6fc9e18a1f0bb95d26c499195dee48748c169a68140064186b90c16`. Source line citations below refer to that frozen F387 worker.
+
+The actual ended Source104 evidence is Root session 12318, personal wait f0bf23, outer exit 1. The sealed BODY readback records 7 whole passes, 3 failures and 0 ignored. Its stdout is 5559627 bytes, SHA-256 `6ea8d3bc702758c36bf37d136bfe2f137d8d6a31d3c2f6d521d684065d726695`. The seven passes include coordinates. This pass read ended evidence only and performed no runtime or artifact operation.
+
+## Run-free nested semantic-row correction
+
+The lower getter really returns `(cached_result, None, self)` when no cached segment exists at `crates/rdocx-oxml/src/text.rs:13952`. Effective nested display retains the child's own segment owner at line 14561. The Native source walker separately requires matching current owners and rejects an empty expected segment when nonempty text follows at `crates/rdocx/src/comparison.rs:21722`.
+
+The current reconciliation helper at comparison.rs:21279 is intentionally restricted to actual model runs. Its eligibility explicitly requires nonempty coverage.runs at line 21306. The separate run-free reconciliation at line 23038 executes only after the complete root scan, with the root's sole empty row. Neither handles a run-free nested child before the ancestor resumes its text. The deep fixture at line 76446 includes a child without data or result followed by the actual ancestor text `after` at line 76460. This establishes a concrete missing source-supported mechanism. The actual failure at line 76538 is 0 stages versus 2. The log does not identify which individual display was unavailable, so the mechanism is not a claimed printed dynamic explanation of every failed stage.
+
+The accepted correction is limited to the two existing balanced nested close seats: Complex close after line 22379 and Simple close after line 22835. Consume exactly the current semantic row only when all of these are already true:
+
+- The popped frame is that actual nested typed child, with the existing valid phase and balanced close checks.
+- Its existing nested occurrence and end-marker relation have successfully completed. The relevant actual nested-boundary row has the matching completed end cursor, not merely a Some index allocated at entry.
+- The current segment owner is that exact child, its expected text is empty, its properties are None and used text is zero.
+- Actual model coverage for that child exists and has no runs or controls. A missing coverage entry is not an empty model.
+
+Advance that one semantic row only. Preserve all real field:start/end, fldData, opaque and namespace atoms, existing source associations and malformed-input refusal. Do not create a Run, Text, slot, property, provenance, source-complete flag or boundary fact. Do not relax the existing physical-empty-run helper. Both close paths must retain all prior association and close-error work before this new semantic consumption. Borrow the existing coverage and row without a new traversal or allocation, and charge the actual reached lookup and predicate visits through the existing work units. Existing allocation and overflow behavior remains unchanged.
+
+This is a correction to qualification of an existing getter row, not a new source channel or a waiver of unavailable capture. Root's Q2161 identifies the registered gap. The existing deep whole body, including both Simple and Complex input variants, all data shapes, changed-ancestor discrimination and rollback tails, must remain unchanged. No assertion count is reduced.
+
+The owner-path hypothesis is correctly rejected. The display owners function at comparison.rs:21171 begins once at `(7,0)` and descends cached children with `(8,slot)`. Its boundary stores that typed owner at line 22269. Physical source ancestry and display-owner paths are separate channels. No additional owner-path law change follows.
+
+## Journal observation protocol
+
+The actual failure is the witness count immediately after the real compare_body call at comparison.rs:76697. The candidate, rejection and rollback assertions below it were not reached in that failing iteration. This does not demonstrate a journal undo defect.
+
+Place only cfg(test) borrowed observations immediately before the existing count assertion. Report the actual `later_host` case and, for each existing witness, both source story, owner_path and field_slot operands. Retain the assertion and expected count 2 byte for byte. Iterate only the already produced witness vector to print its existing address metadata. Do not scan a package, rebuild source frames, collect a diagnostic vector, synthesize a witness or infer the failing case from loop order.
+
+The actual publisher requires its current source-frame occurrences at comparison.rs:44137 and pushes at line 44165. The fixture's metadata starts with leaf_capture false and paired_field_story None at lines 76659-76660, while the actual source-qualified host publisher installs these for its own reached transaction at lines 49770-49792. These establish distinct possible admission paths. They do not identify the dynamically missing witness. The proposed observation is enough to identify which case failed and which actual source occurrence was emitted. It may still leave the specific upstream carry or admission branch unknown. No journal or host repair is selected until those facts are observed.
+
+## Expected-policy observation protocol
+
+The original whole body fails at comparison.rs:77683 in the controlled/ignore_formatting matrix. Its actual error comes from expected-policy reconciliation after the conversion role check, not the earlier independent parent Eq. The common text has multiple refusal seats: pending at line 11162, policy planning at line 11737, readonly planning at line 11744 and readonly control merging at line 11746.
+
+The handover requires the first actual refusal frontier, not merely a generic planning-closure-None message. There are distinct existing short circuits at lines 11187, 11188, 11205, 11206, 11378 and 11434, among others. A single message at line 11738 would leave the promised distinction unresolved.
+
+The precise allowed protocol is test-only static frontier tags at the existing fallible operations and explicit refusal predicates in `reconcile_field_expected_policy`, and corresponding local tags in `plan_field_readonly_expected` at line 691 and `merge_field_readonly_control_stages` at line 11049 if execution reaches their existing refusal. Preserve each original operation's single evaluation, short-circuit order and unchanged Option/Result. A cfg(test) local checkpoint can retain the last reached static operation tag for the same invocation. Report it only when that actual invocation refuses. Distinguish separate fallible operands on the same source line rather than treating a whole compound line as one known cause. An existing callee returning None is a call-seat fact, not proof of the callee's internal reason.
+
+Borrow only already live flags, counts and source-completeness booleans at that seat: pending, readonly_pending, policy and readonly lengths, actual current target index where one exists, target pending/source-complete flags and current selection cardinalities. Print controlled and ignore_formatting directly at the existing test call. Do not build a fresh target inventory just to print it. A loop-local target flag may be retained as a scalar checkpoint while that existing loop executes. No private XML, text payload, full Field Debug or personal information is required.
+
+No observer framework, new helper API, TLS registry, planner replay, getter, Eq replay, added XML reader or serialization is selected. No favorable flag is assigned. Instrumentation must not mutate the actual pending state, source completeness, policies, readonly stages, outputs or work counters. Old error strings and first-error priority remain exact. The purpose is to identify the real predicate or missing operand, after which any semantic correction requires its own contract decision. The old assertion and all later whole-body cases remain in place.
+
+## Exact source scope and remaining unknowns
+
+The proposed source scope is the existing Native comparison.rs only: the two balanced close branches and their local semantic-row predicate, plus cfg(test) observations at the existing journal assertion, original option-matrix call and exact expected-policy refusal operations described above. No lower source change, source channel, allowance, public API, new module or controller change is justified by this assessment.
+
+Still unknown are the actual unavailable deep-display operand, the journal's failing case and missing witness admission branch, and the original selector's first policy refusal predicate and option case. The existing logs do not supply them. No shared root cause is established. The seven actual passes remain historical results at Source104. The proposed correction has no fresh success result, and no complete LOCAL, coherent-source union or final acceptance is claimed.
+
+## Defects
+
+0.
+
+## Smells
+
+0.
+
+## Nitpicks
+
+0.
+
+## Limits
+
+Only this review file was written. No source, plan, progress, diagnostics, controller, compiler, runtime, target, stopped task or held tree was changed or executed. The exact diagnostic scope above is an assessment for Root adoption, not an implementation grant. END.
+
+
+## Source107 journal consumer reconciliation adoption, 2026-12-02
+
+INT adopts the exact bounded method correction below for Q2160 after actual Source1068PASS2FAIL and independent hosted contract1,0 defects,0 smells,0 nitpicks. Root fully read the complete proposal810c6c, prior causal handbacka89aad and actual independent report3852cf. Existing ordinary counts2 witnesses and4 revisions, all buckets, later refusals, error priority and full restoration remain binding in the actually admitted plain two-root journal. The separately outer-owned paired host receives its own real public two-direct-host positive, accept/reject/reopen and exact second-slot late-refusal atomicity proof. No ordinary witness is minted for a paired host and no supported host capability or final gate is waived.
+
+Only a separately assigned normal test phase in the existing comparison.rs module is authorized by this adoption. Production, witness policy, source laws, Eq, budgets, error order, lower files and the original whole field selector stay unchanged. Preserve all other existing bodies. Rename the journal selector to its truthful plain-root scope and add the actual public host test, with exact selector inventory reconciliation. Remove only the obsolete passive journal diagnostics. Source107 still requires different applied review and actual focused whole-body outcomes before any qualification. Q2171 constructor-property material proposal remains unapproved and is not part of this source phase.
+
+The following proposal and independent concrete proof requirements are operative. Their statements that a proposal or review by itself grants no source authority remain true. This INT adoption supplies only the bounded scope, with the actual writer lease assigned separately.
+
+### Adopted actual-consumer reconciliation
+
+# F387 hosted journal consumer reconciliation
+
+Normal design handback END, not an independent review, adoption, source grant or executed test. Read the Source106 actual causal handback first, ebc5be55. All source citations below refer to its immutable Source106 FINAL.rs,4388439B7ab72afdaa2d23810c4f4f3d08ad846bdcb751b275f28cfdaedc5d1340c435ca. No current worker, compiler, target or running controller was operated. Only this scratch handover and pins were written. Existing tests and counts are unchanged.
+
+## Actual result and complete producer distinction
+
+Root36019/e643d5 ended with8 wholePASS and2FAIL. The journal's later_host=false iteration completed:2 genuine ordinary witnesses,4 real generated revisions and every existing bucket/refusal/whole restoration tail passed. Its later_host=true iteration failed at the unchanged count2 premise with only the first body witness. This is a completed plain branch, not a whole journal PASS.
+
+There is one ordinary FieldConversionWitness push in production, compare_field_xml at comparison.rs:44224. compared_run_xml calls that function at43694. tracked_field_result can invoke nested body comparison and transfers its inner witness vector at45771, preserving paired_field_story at45747. There is no second hosted ordinary witness allocator to enable. Table/control/related-story callers ultimately reach the same ordinary publisher or an outer replacement. Rehoming a collected witness would not establish another producer.
+
+Two actual host paths must be distinguished:
+
+1. The current checked paired-host path is paired_run_replacement49055 -> project_paired_textboxes49430 -> actual compare_story_inner_impl49834. It runs only under the caller's real ignore_formatting source-qualified selection. Actual host raw/typed slots, selected extents, full-part Arc/hash and coordinate projection are constructed at49445-49745. It sets and restores paired_field_story itself at49833/49851. compare_field_xml44121-44149 deliberately returns edited_xml and allocates no ordinary witness in that transaction. The checked outer run owns publication.
+2. A real legacy ordinary host publisher also exists. compare_story_inner4451 selects scan_text_boxes when formatting is not ignored, or boxes are ignored. Nonignored boxes recurse at4623, with actual selected full-part Arc/hash and coordinate offsets at4583-4622. This path CAN produce ordinary witnesses. However its actual location is `{location}/text-box[run_ordinal:box_ordinal]`, passed before comparison. It is not the failed test's direct main-body compare_body call.
+
+The legacy path cannot simply be credited to this hosted journal. GuardProjector::host at23483 calls guard_source_body_at with the containing self.owner as both owner and story. Its local host paths therefore belong to that containing story. The ordinary nested metadata journal requires exact story, owner_path and field_slot equality at13466-13469. A legacy witness's explicit text-box story differs from that hosted GuardItem story. Changing its string or pretending the host is a standalone body after producing it is rehoming, not source qualification. No existing public caller was found that produces an ordinary witness for the same containing-story hosted GuardItem address used by this test. This finding does not claim that all legacy host Field behavior is qualified or defective. Its complete public composition remains separate evidence, and this packet makes no new public PASS assertion.
+
+The generic private compare_body could be manually called on an extracted host body with a hand-selected containing story label, but that would create a new fixture admission convention rather than exercise the existing public paired-host ownership. It is not selected here. No flags, field source, PartInput, witness or address is injected to make the hosted count2 succeed.
+
+## Recommended smallest contract reconciliation
+
+Adopt an explicit correction of the journal promise: the ordinary conversion journal must roll back across all actually claimed ordinary owners in its supported transaction. The existing two plain roots exercise that requirement and keep exactly2 witnesses and4 revisions. The separately outer-owned paired host must be tested through its own public staging transaction. The impossible premise is an ordinary witness inside that outer-owned host in this same direct compare_body transaction. Remove that premise, not its safety requirement.
+
+After different contract review and Root adoption, retain the current journal body as the plain two-root fixture without the later_host loop. Keep all original parent/child source literals, real private compare_body publication, counts2/4, healthy full validation, all four bucket states, all four later refusal/error-priority cases, complete before/after semantic Eq and detailed factual restoration. Its later owner is the second actual ordinary root. No numeric expectation is reduced. Existing helpers can be simplified to direct item1 selection under that exact remaining scope. The partial story/path/slot input_target helper must not be generalized into a claimed physical host selector.
+
+Move the removed hosted promise into a separate existing-module test of actual public paired-host transaction atomicity. Proposed selector: `comparison::tests::f387_paired_host_public_transaction_keeps_later_refusal_atomic`. Existing selector f387_nested_conversion_journal_restores_later_root_and_host_refusals may be renamed to describe later-root ordinary scope, with both names reconciled in the actual selector/protocol material only after source grant. Do not keep a misleading host word as claimed coverage. No new product helper, API, module, source permission or witness policy is required.
+
+## Concrete real paired-host fixture and gates
+
+Use a canonical document with xmlns:w Word, xmlns:v VML and xmlns:x urn:producer, one paragraph and one physical run containing two actual sibling w:pict/v:shape/v:textbox/w:txbxContent hosts in that order. Shape style and all outer XML are identical across inputs. Each box contains one paragraph. Reuse the original QUOTE parent with before/after text and the actual nested Simple child DATE versus TIME, dirty=off, leading QUJD fldData and retained opaque attributes. There is no SDT, so the separately pending Empty-sdtPr policy repair is not a hidden precondition. Each host has different literal labels to make actual order observable.
+
+Use ComparisonOptions { ignore_formatting: true, ..Default::default() } and the genuine Document::compare_with_options API, with a real timestamp. Do not call project_paired_textboxes with a fabricated source frame or set leaf_capture/paired_field_story in the test. comparison_input at5448 supplies real staged imported packages, and the public comparison creates its genuine source frames and full part inputs. Receiver commit occurs only at3400 after all checks. Both part Arcs and package bytes remain alive through that actual transaction.
+
+Positive counterpart: change both actual child instructions DATE to TIME while keeping all significant metadata equal. Require successful public comparison and exactly one outer run record pair, not two ordinary Field pairs. The existing issue425_nested_paired_policy_has_one_outer_record_pair at74776 is the real consumer scaffold for this ownership law. Inspect actual produced revision nesting to require the outer-owned pair and no newly minted inner ordinary pair. Accept and reject separately, save/reopen, and compare the two ordered box contents against the independently authored corresponding side with unchanged flags/fldData/opaque source and no residual revisions. Two changed boxes in one physical replaced run still have one outer pair. This is a prospective expectation from the actual ownership branch, not an observed Source106 outcome.
+
+Late refusal counterpart: keep the first host's complete DATE-to-TIME change. In the second box only, put x:late=before on its paragraph in both healthy inputs, then change only the edited value to x:late=after in the negative input. This is a real imported unknown paragraph-root attribute, not a mutated Guard value or source receipt. SourceMetadata::paragraph records actual p-root residual at18897-18934, and source_root_metadata18114 preserves its protected source residual. project_paired_textboxes compares those actual facts per box at49821-49827 and rejects significant metadata before entering that later box's inner comparison.
+
+The first host is processed earlier in the same host loop. Its projection is staged into the local inserted run at50027 onward before the later host reaches the significant-source refusal. Therefore the selected late error is downstream of a genuine earlier host projection in that local transaction. The test must first establish the positive counterpart and the actual two-slot physical order. Require the negative error to identify the second selected textbox-slot and significant source metadata, rather than accepting any Err. If execution fails earlier, preserve that actual frontier and do not claim late rollback. No extra diagnostic hook is needed for the source-order claim once the actual second-slot error is observed.
+
+Before the negative public call, capture the actual receiver's main-part bytes, package-part contents/relationships, modeled revisions and existing stable staged model snapshot. Keep a real preexisting Document clone or existing root handle where supported, and verify the public receiver and that prior holder still match their prior snapshots after the actual Err. Read the same actual source/model observations, not merely empty new revision count. Original and edited package inputs must be unchanged. Do not require project_paired_textboxes itself to restore its borrowed inserted scratch run on error: paired_run_replacement owns that staged clone, and the public receiver transaction drops it. Its actual rollback boundary is distinct from map_nested_conversion_metadata's Guard journal.
+
+An even earlier error from malformed source or changed host topology does not satisfy this later-refusal case. A metadata receipt copied from another host does not satisfy it. The unchanged original2/4 plain journal remains the proof for coarse Field-bucket undo. Paired-host receiver atomicity does not substitute for that proof, and ordinary journal proof does not substitute for host atomicity.
+
+## Unchanged product and verification boundary
+
+Do not change compare_field_xml's paired suppression, ordinary witness push, exact story/physical source laws, map_nested_conversion_metadata, source budgets, Eq, flags, allowances or error ordering. Two ordinary roots plus an unrelated unclaimed host remain insufficient because walk13615-13639 skips empty ordinary claim sets. This proposal intentionally does not relabel such a traversal as hosted journal coverage.
+
+The only proposed source phase after adoption is test/contract reconciliation in the existing module and sole plan, plus exact removal of the temporary Source106 journal diagnostic under a separate authorized image. No product correction is selected by this packet. The legacy route's distinct story convention is documented, not patched. New public paired-host and preserved plain-journal cases require genuine compilation, exact catalogues and complete bodies with source-pinned outcomes. A failed positive or an earlier negative error is a real unclosed gate, not permission to learn counts or tune source admission. Historical8 wholePASS retain Source106 applicability only. All original whole-selector, SDT policy, LOCAL, source/work/None and final gates remain mandatory. END.
+
+
+### Adopted independent concrete proof requirements
+
+# F-X387 Source106 journal hosted-contract pass 1
+
+Independent bounded contract assessment. Defects: 0. Smells: 0. Nitpicks: 0. I did not author the causal or hosted reconciliation proposal or F387 product source. The proposed method correction is source-supported with its stated plain-journal and separate public paired-host gates. It does not establish a runtime result, ordinary hosted-witness admission or whole F387 completion.
+
+## Basis
+
+Read the complete Source106 causal handback first,13723 bytes, ebc5be5586e1957f56571710b60bff9f28411689a59878710ba74caf3d2e19e6. Then read the complete hosted journal consumer reconciliation,11652 bytes,4db4de27847c111676369cd926b31e36d700e74dad24c671063944a86476d178. Authenticated both members of its actual manifest,592cfdc80237187517fef9ecd55c492b15cd52766271f4f2489105438c2ac055, and every pinned textual input.
+
+All source citations below refer to frozen Source106 comparison.rs,4388439 bytes,7ab72afdaa2d23810c4f4f3d08ad846bdcb751b275f28cfdaedc5d1340c435ca, available as .claude/scratch/F-X387-Source106-indent-20261202/FINAL.rs. The proposal's canonical read epoch is1380612 bytes,3d05ccf25a57fa33c174ed5bf1853573a0aea4eb38c967a36b78d626d36dc739. Only ended textual evidence was read. No artifact or live runtime was operated.
+
+## The removed premise and retained capability
+
+The actual Source106 journal's plain iteration completed with two genuine ordinary witnesses and four actual revisions before reaching the hosted iteration. Its hosted iteration failed at the count2 premise with one body witness. Its later host rollback tails therefore were not exercised. The count failure alone is not evidence that journal undo is broken.
+
+The ordinary production witness push at crates/rdocx/src/comparison.rs:44224 is downstream of actual original/edited occurrences, real role/story checks and revision allocation. The separate paired_field_story branch at44121 checks its real selected host story/roles/path/slot/bounds, then returns edited_xml at44149 without that ordinary push. Its comment explicitly assigns replacement ownership to the outer checked host. The real paired publisher installs and restores that story around its inner comparison at49833 and49851. A test cannot make an ordinary witness appear there without changing the current product ownership policy.
+
+A legacy ordinary host route exists, but it supplies its explicit text-box story at4623. GuardProjector::host calls guard_source_body_at with the containing owner/story at23483. The ordinary nested journal requires exact story/owner_path/field_slot at13466, and its relevant-claim scan skips an empty claim set at13638. Rehoming a legacy witness, injecting a containing story or adding two body witnesses beside an unclaimed host would not prove the claimed hosted journal path.
+
+The proposal correctly makes a scope amendment rather than claiming these routes equivalent. Retaining the plain two-root fixture preserves the actually admitted ordinary-journal transaction, including its unchanged2/4 counts, four bucket states, four later refusal/error-priority cases, full parent/child source discrimination and complete semantic/factual restoration. The later owner remains an actual claimed ordinary root. None of those expectations may be lowered or removed with the hosted loop. Its helper can select the exact second root under this declared plain scope, without claiming the old partial address triple is a general hosted physical selector.
+
+The separate public paired-host test preserves the hosted atomicity requirement at its actual consumer boundary. It does not purport to test map_nested_conversion_metadata's internal undo on a host without an ordinary claim. This distinction must remain explicit in the sole plan, test names and selector/evidence inventory. The proposed ordinary selector rename should remove the misleading hosted coverage claim rather than retain it as implied credit.
+
+## Concrete public two-host positive
+
+The proposed fixture has one physical run containing two separate sibling w:pict VML hosts, each with its own txbxContent, in literal source order. It uses the genuine Document::compare_with_options call with ignore_formatting=true. paired_run_replacement at49055 selects the actual run/source operands and invokes project_paired_textboxes at49105. That routine derives real raw host slots and selected source pieces at49445, sorts actual hosts by physical span at49603 and processes the corresponding actual host pairs in that order at49651.
+
+Keeping both hosts in one physical run is material. The outer replacement is allocated after this one paired-run projection, rather than once per box. The existing issue425_nested_paired_policy_has_one_outer_record_pair at74776 is a single-box consumer scaffold only. It supplies no two-host result. The proposed new positive must establish both actual host slots and their order, successful changes of both genuine child instructions, exactly one outer record pair and no minted inner ordinary pair. A count alone is insufficient without actual produced nesting and both ordered box contents.
+
+The proposed inner QUOTE parent with before/after text, dirty=off child, QUJD fldData and retained opaque attributes reuses an actual uncontrolled source shape. Excluding SDT from this bounded case avoids making the separately unresolved Empty-sdtPr policy defect a hidden setup requirement. It does not waive that defect or the full original whole selector.
+
+Acceptance and rejection must each save/reopen and compare both ordered box contents against independently authored corresponding input-side expectations, with flags, fldData, opaque source and absence of residual revisions checked. Temporary inner projection records are resolved and removed through the existing path at49920 onward, and IDs are restored at49975 before the outer publication. That supports the proposed ownership expectation but is not an executed success claim.
+
+The fixture must be constructed as the stated two direct sibling raw hosts. Calling issue425_guard_fixture with both hosts as its inner argument would introduce another enclosing host at74226 and would not satisfy this literal topology. Reuse its consumer pattern, not an accidentally nested wrapper. The proposal already calls for a canonical document and actual two-slot proof, so no new helper API or topology relaxation is approved.
+
+## Selected late refusal and transaction order
+
+The proposed negative changes only the second box paragraph's real imported x:late value, while retaining the first box's complete genuine instruction change. SourceMetadata::paragraph records each actual p-root residual at18897 through18934. source_root_metadata at18114 preserves protected root attributes after ordinary identity filtering. A foreign x:late value is a significant source fact, not a model flag or fabricated receipt.
+
+Within each actual selected box, project_paired_textboxes compares those independent facts at49821 and reports the selected textbox-slot in its existing significant-source-metadata error at49823. With two separate raw hosts, the first host's inner comparison and projection finish, and its derived payload is installed into the local inserted run at50027, before the second host reaches that fact gate. Thus an observed exact second-slot significant-metadata error is downstream of the genuine earlier local projection. A single host containing two boxes would have a different intermediate installation boundary and is not this recipe.
+
+The required actual slot-order assertion and positive counterpart are essential. They prevent an early malformed source, missing paired source, shared-run-source refusal or topology error from being mislabeled as the late gate. Require the actual second selected slot, expected to be textbox-slot[1] for the stated literal two-host run, and the significant-source-metadata error. Any different earlier error is an unclosed discriminator, not passing rollback evidence. No new diagnostic hook, source scan or favorable flag is necessary.
+
+## Receiver, package and prior holder
+
+The public receiver comparison stages its candidate, with the receiver commit only at comparison.rs:3400 after the checks. paired_run_replacement owns the inserted clone at49091, and the paired projection mutates that staged local value. The proposed atomicity assertion therefore belongs at the public Document boundary. It should not demand that project_paired_textboxes restore an internal scratch argument that its caller discards after error.
+
+Existing clone_for_staging provides a real preexisting shared holder. The existing f406_atomic_snapshot at92196 supplies sorted package bytes, the document model, package/relationship observations, selected model views and actual retained allocation observations. It is a concrete available snapshot consumer, not a hypothetical interface. Keep each holder's own pre-call snapshot when comparing its post-error state. The proposal separately requires modeled revisions and actual main-part/package relationships, so merely checking zero new revisions or serializing an unrelated fresh document is insufficient.
+
+The receiver, held clone and edited input must retain their own actual snapshots after the precise Err. Read source/model observations directly, preserving the inputs through the real transaction. A receiver no-op check does not alone qualify the donor or held aliases. The positive counterpart's actual projection and the second-slot negative together are the prospective proof of the relevant public rollback capability.
+
+## Required limits and unknowns
+
+No matching existing ordinary public host transaction for this exact containing-story GuardItem address has been established. The legacy route's public composition remains distinct and unqualified by this proposal. This report does not declare that route defective, unavailable everywhere, tested or safe merely because its story convention differs.
+
+The new two-host positive, exact one-pair nesting, accept/reject/reopen and second-slot negative have not run. The existing single-box test cannot satisfy them. The ordinary two-root journal must retain every original assertion and all complete tails. Both new consumer-rooted cases need real catalogues and whole bodies at the final source epoch. Any failed positive or earlier negative error retains its actual frontier and blocks the claimed coverage.
+
+Do not change paired suppression, witness allocation, story/physical source laws, journal implementation, Eq, budgets, error ordering or Source permissions to satisfy these tests. The full original field whole case, SDT selection repair, A7, genuine LOCAL and final gates remain due. This is approval of the bounded method reconciliation's source-supported contract, not evidence those gates passed or a waiver of other supported host representations.
+
+## Defects
+
+0.
+
+## Smells
+
+0.
+
+## Nitpicks
+
+0.
+
+## Limits of this pass
+
+Only this review file was written. No source, plan, progress, scratch evidence, controller, compiler, runtime, artifact, target, stopped task or held tree was changed or executed. No actual source grant, status transition or product acceptance follows from this report alone. END.
+
+
+## Adopted Q2171 constructor property association, original reviewed proposal
+
+The following exact packet text preserves its proposal epoch. INT adoption below supersedes its pending-authority labels. Revision2 corrects its incomplete core treatment.
+
+# F-X387 Q2171, selected constructor property association
+
+Normal proposal END, not source authority or an independent verdict. Root must reconcile this material scope into the sole plan and obtain different review before implementation. No product, plan, progress, compiler/runtime, controller, target, binary, held tree or stopped task was touched. Working2 owns the separate hosted-journal design.
+
+## Decision and basis
+
+Preserve all four existing physical pieces and their literal bank. Add one separately selected constructor-property descriptor to the existing public hidden carrier. This is a real existing public carrier extension with source-compatibility consequences, not a private-only proof or new public entrypoint. Root explicitly allowed this minimum extension after the existing fact boundary was demonstrated.
+
+Frozen source basis remains Source106 comparison.rs4388439B7ab72afdaa2d23810c4f4f3d08ad846bdcb751b275f28cfdaedc5d1340c435ca, lower properties.rs409571Bfcc22876eae2f33815eb6f9d4f52dfa0e5bafa0deb9a912700e9e5185352d126 and lower content_control.rs231883B27b6e9abd60d666984a17dfdf0d1158e772b652c5fa50cf523b3e8c541117a8b. PINS.json records actual Native/lower/canonical identities. Source1068PASS2FAIL remains the ended result. The observed pending producer is still not uniquely identified by runtime evidence.
+
+The old typed parser selects only its first paired Word sdtPr at content_control.rs2728, leaving Empty and later property roots raw. The existing admission classifier independently has the same actual rule at document.rs4157: ControlProperties only for !empty and !properties_seen. Neither semantic reader changes.
+
+The physical residual deliberately selects the first expanded Word occurrence regardless of Empty at properties.rs5067. The original literal case at7001 requires physical sourceSome/emptytrue, explicitly checked at7910 onward. Existing source_nodes/routes expose node parent, expanded name, ordinal, source, opening_end and empty, but not the complete selected property attribute values. Merely finding a later Start in Native cannot recreate its modeled values from those nodes. Copying an expected model into a missing source side is not a repair.
+
+## 1. Exact existing public carrier extension
+
+Extend only the existing `FieldControlResidual` at properties.rs923 with:
+
+`pub constructor_properties: Option<FieldControlResidualPiece>`
+
+Use the existing piece type at945. This is a factual observation, not Option<CT_SdtPr>, permission, Source, model assignment or a new parser endpoint. For a successfully observed control:
+
+- None means the real constructor selected no paired Word sdtPr. Both absent and Empty-only have None, while their original physical pieces/facts remain distinct.
+- Some contains exactly the actual first paired direct Word sdtPr selected by the unchanged constructor. Its source is Some of the complete real property element, empty is false, and child_event_ordinal is the actual direct child event position. Its facts, modeled values, namespace bag and declarations come from that occurrence, not from physical pieces[1] when that is an earlier Empty.
+- Source failure or incomplete coverage is existing pending/unavailable metadata. It is not a successful None descriptor. Do not add a separate success flag to turn missing facts into absence.
+
+Do not reinterpret pieces[1].source, its Empty flag, its declarations or its modeled vector. Do not rewrite the literal bank. The new field supplies a separate logical-constructor selection over that unchanged physical inventory.
+
+The new public field must be initialized at the actual residual literal at5024. The bounded current crate census found that one literal and the declaration. External exhaustive literals can break despite doc(hidden). Search/migrate actual maintained clients, record this published carrier change in the existing API/HLD inventory, and retain the final three-host SemVer union and F321 decision. No new public method, module, file, trait or registry is proposed.
+
+## 2. Actual producers, single event/attribute read
+
+There are two real producer inputs. FieldControlMetadataCapture::event_inner at properties.rs1240 handles delivered Start/Empty events with actual empty at1250. The existing legacy source reader at4080 onward has actual empty at4117. Both already call the same private field_residual_node_classification at1348/4145 and decode the actual attributes before committing observer selection at1462/4217.
+
+Retain a second, capture-only constructor selection in those actual owners, separately from the old first-physical child selection. The constructor selector is exact: direct child of the same actual Word control, expanded W_NS and local sdtPr, actual Start rather than Empty, first such successful child. Commit its observer selection only after the old attribute/error frontier succeeds. Foreign same-local children, Empty roots and later Starts do not consume this selector. Existing sdtEndPr and sdtContent selection rules are outside this change.
+
+The selected subtree needs the existing structured attribute facts, not another XML reader. Reuse the already decoded namespace/name/value/encoded bytes in the existing attribute loops and the existing field_residual_attribute normalization at4490. The constructor-property view uses the same owned/opaque attribute rules as the current ordinary first-paired property view. Keep the old physical classification unchanged. For the case where constructor and first physical property are the same, copy/move the actual established factual values with honest copy cost rather than decoding them again. For leading Empty then paired Start, retain that later selected subtree's already executing attributes as a separate metadata view. Never decode raw fact strings or parse raw XML to recover the missing values later.
+
+Any private temporary state for this view belongs only to the already active observe/captureSome path. Use actual node indexes/parent stack positions inside that producer, not object addresses, source hashes or a new global map. Ordinary observe=false and absent capture create no new factual vector, property snapshot or descriptor collection. In particular, do not enlarge every ordinary unobserved ResidualNode with an always-on retained constructor inventory merely to simplify this scope.
+
+The shared field_residual_partitions at4810 onward completes the new descriptor alongside the unchanged physical record. Bind it to the same actual control node/path and the successful selected property node. Emit its unknown attributes, ordered raw children and modeled attribute values through the same factual emitter. They must belong to the selected property occurrence. Nonselected Empty and duplicate roots keep all their existing raw/opaque/core representation. A changed unselected opaque property must still fail its existing strict comparison.
+
+The delivered captured tree already retains structured attributes and full metadata payload bytes at properties.rs1054 and1596-1641. Its immutable backing must retain the selected constructor association and the selected subtree's required structured facts from those actual original callbacks. Include any additional real copies in the existing concrete clone/work census. No data is borrowed past the callback without existing owned retention.
+
+## 3. Captured-copy and direct-source closure
+
+The direct source consumer FieldReadonlyPublishedSourceView::captured at comparison.rs1089 calls the existing tree.emit at1113. FieldControlMetadataCapturedTree::emit at properties.rs2322 reconstructs current emission_nodes and calls the same field_residual_partitions at2344. The new constructor descriptor must be emitted on this path too. A legacy-reader-only fix leaves a real current consumer incomplete.
+
+Carry the original selected constructor node through emission_nodes' actual `(original, range, index)` associations and existing real copy views at properties.rs2888-2944. Translate full source/opening/child references with the same actual pieces. Exact whole coverage, original order and actual copied parent relation remain necessary. A partially cut selected property, discarded selected Start, ambiguous copy, wrong parent, or generated gap is pending/unavailable at the existing metadata frontier. Do not promote a formerly ignored later duplicate merely because a view dropped the original selected Start. A genuinely new producer has its own actual event capture and selection.
+
+Inherited canonical Word, alias/default and valid foreign shadow remain positive when the actual copied selected property is complete. Existing root namespace closure does not justify rejecting all descendants. No namespace-copy API, second namespace pass or new source admission is added.
+
+Native field_readonly_source_batch at17322 must carry the new descriptor's source-relative facts and exact selected node geometry alongside the same control's existing physical data. It already owns source_nodes/routes and knows the actual record base. Use those real source-route links to verify the selected descriptor is a paired direct expanded Word child of this exact control. Event child ordinal and source-node element ordinal are different coordinate channels when comments/PI/text intervene. Compare actual ranges/parent associations, not the integers as though their units matched.
+
+Build any private selected-property node shape from the already delivered source-node forest, never from a new parse. Retain only the selected subtree's real nodes/facts. Do not attach a whole neighboring partition core to every control or borrow a sibling's descriptor. The direct readonly metadata must retain constructor-specific opaque facts even when its selected Start was not the first physical piece. Otherwise a late-paired unknown attribute could disappear from the direct-copy path.
+
+field_readonly_source_metadata at17644 transports these fields with the existing FieldMetadataSourceBatchOrigin::source conversion. SimpleShell, SimpleRun and whole-view origins retain their existing real interval maps. Reindex by the same actual control record/route as the physical data. Private readonly equality compares the selected constructor's presence, normalized owner route, kind and protected facts, while its ordinary model comparison remains the separate actual constructor model snapshot. Absolute offsets and transient IDs are coherence coordinates, not values that must be equal across different source buffers.
+
+## 4. Both Native guards and genuine model values
+
+Change comparison.rs17887 and20816 to compare model.present with the new constructor selection, not physical pieces[1].source. For Some, require the descriptor's real sourceSome, non-Empty kind, actual selected child association and complete same-control range. For None, do not manufacture properties or forget an existing Empty physical site.
+
+The substantive control_payload at17881 must validate model scalars against constructor_properties.modeled, using its existing actual alias/tag/id/type/binding rules. It must not validate the model against a different physical root's modeled vector. All other physical pieces, raw facts, namespace and declaration checks remain intact. Add constructor-specific protected facts to the returned coherence payload without confusing them with physical source permission. No expected value is supplied from a fresh returned reader.
+
+The current actual source-model operands already exist. Guard qualification uses FieldControlModelCoverage.controls at20727, created from the actual old control constructor at26710. Ordinary policy uses the exact CT_Sdt references selected through the current SourceSnapshots field_policy_controls site at25625 and source owner/record at43141-43169. Preserve complete role/story/domain/owner_path/field_slot, parser arena, source part/hash and actual captured control path/source range. Do not select a property descriptor by equal values or equal bytes. Constructor model values are coherence after that association.
+
+The direct readonly policy already captures actual constructor model values separately at comparison.rs593, through FieldReadonlyExpectedMetadata.model. Retain this independent model/source conjunction. Do not put invented Some properties into CT_Sdt, overwrite its old Raw slot, or let a correct logical snapshot stand in for missing producer attributes. First-Empty plus later-paired modeled id spelling must use the same canonical id rule as the already supported first-paired case, while unknown bytes stay protected.
+
+## 5. Work, errors and compatibility
+
+Record actual additional selected-root tests, attributes visited, source/child paths, descriptor vector backing, encoded/decoded strings, declarations, namespaces, opaque facts, clone/copy payload and exposed destination capacity. The inline optional descriptor is contained in the actual FieldControlResidual size. Do not charge its fixed header again as a separate heap object. Actual copied nested Vec/String backing still counts independently. Existing size_of-based controls-vector accounting changes with the real type size, not an invented flat credit.
+
+All helper/state copies through captured data, emission_nodes, actual record moves and Native readonly copies must carry complete reached work, including failure prefixes and checked overflow. Existing Source81 work-oracle obligations remain honest and need any affected source-derived term reviewed, never re-recorded hash baselines. No Source, allowance, observer permission or quota is created.
+
+Keep old attribute/XML/parser/admission Results first. New collection failure marks existing factual pending after retaining reached work. It must not replace an earlier old error, return a successful empty descriptor for a real selected Start, or enable capture/Word/property flags in None. No cargo clean, runtime, controller or baselines are part of this proposal.
+
+## 6. Finite controls before acceptance
+
+Keep the complete old physical literal bank and original selectors unchanged. Add material assertions to existing modules for:
+
+- absent, pure Empty with opaque attributes, paired empty and paired nonempty, independently checking old CT_Sdt model, unchanged physical piece and new constructor descriptor.
+- Empty then paired with nonempty modeled and opaque values, paired then Empty, and two distinct paired roots, proving the actual first Start selection and all ignored bytes survive.
+- intervening comment/PI and raw siblings, distinguishing event ordinal from source-node ordinal and excluding same-valued neighboring controls.
+- inherited w, Word alias/default and a foreign same-local shadow before the selected Word Start.
+- changed constructor-model value, wrong selected source/node/parent, changed unselected opaque bytes, partial or duplicate copy and late failed-prefix/overflow refusal, preserving first-error priority.
+- the real delivered capture, its complete and partial copy views, legacy observer and actual Native source/policy/readonly consumers, with original physical literal shapes exact and no healthy case declared unavailable for convenience.
+
+The original whole issue425 controlled option matrix must still run completely after implementation. Its Source106 pending flag has only an outer refusal marker. This source-proved invariant correction does not claim that the first pending mutation was dynamically observed or that another pending producer cannot remain.
+
+If a passive discriminator is still needed, use only actual propagating seats in record_field_control_policy: current frame absence, required one-sided source, role/story/domain failure, actual failed origin-membership result, and control_payload returning None. Print static seat plus already live role/site/model-present/physical-empty/constructor-selected booleans and actual source address metadata. The both-absent Some(None) continuation is not a failure. At the actual inner.pending forwarding at45830, print only already live flags/counts. No new scan, replay of any()/planner/getter, diagnostic registry or semantic flag assignment is selected.
+
+## Required scope decision
+
+This is an explicit existing-carrier extension and new actual Some handback across two existing producers and their real Native consumers. It preserves original physical semantics while closing the missing typed-constructor association. Public hidden does not mean source-compatible. Root must adopt its exact producer/transport/work/API consequences, obtain different contract review and only then grant affected source. No new entrypoint/module/file, Source or speculative future hook is needed. Hosted journal design remains separate. END.
+
+
+## Adopted Q2171 constructor property association, revision2
+
+# F-X387 Q2171 constructor association, revision 2
+
+Normal proposal END, not an independent verdict or source authority. This revision closes contract-pass-1 D1, registered Q2176. The sealed original proposal remains unchanged. Its complete producer selection, actual values, error/work, None, API census and finite matrix duties remain operative except where the exact additional projection below supersedes its incomplete core treatment. Root must append/adopt the material contract only after different review. No product, plan, progress, controller, compiler, runtime, target or binary was touched. Source107 has another writer, so Native citations use the immutable Source106 FINAL.rs, not that changing worker.
+
+## Authenticated basis and exact discrepancy
+
+Original HANDOVER is 16690 bytes, SHA256 aa2cb87a68a235b1eeeaeb4dd2b07b3bd42632fa3b464234465e5eb580c2ddd5. Independent contract pass 1 is e740a666a600387c9072951c4d871fe0f9474eb7c4f7006fdd4f39207324d01e, with 1 defect, 0 smells and 0 nitpicks. PINS.json binds that report, original packet and the actual immutable Native image and unchanged lower files. The current sole plan reported by Root is 1405352 bytes, SHA256 571202652d0a3733bc8d5047eecb98b0f72d89a6e806e05bf686b40b03b3a317. That new journal-test scope does not implement this proposal.
+
+The first physical Word sdtPr can be Empty while the unchanged CT_Sdt constructor selects a later paired Start. The later root then has physical field.known false at lower properties.rs:4456. Its entire subtree becomes one opaque core fact at :5280-5285 and :5335, and emission returns at :5379. Native qualified_channels uses that core at immutable comparison.rs:17979. A descriptor and corrected presence guard alone therefore still compare the raw spelling of a selected owned id. That is the defect this revision closes, not evidence that the first dynamic pending mutation has now been observed.
+
+## Exact additional existing-carrier fields
+
+Retain the original proposed existing FieldControlResidual field:
+
+`pub constructor_properties: Option<FieldControlResidualPiece>`
+
+Add to that SAME existing public hidden control carrier at lower properties.rs:923:
+
+`pub constructor_metadata: Option<FieldControlMetadataPiece>`
+
+Use the existing metadata-piece type and its actual control, piece, nodes and modeled_nodes members. This separate tape uses piece 1 and the same real control ordinal, but it is NOT appended to observation.metadata. Its presence must agree with constructor_properties. It records exactly that selected constructor subtree's real event topology and the exact modeled-value-to-node bindings. The old four physical pieces and the complete original observation.metadata event/literal bank remain unchanged. No new public type or endpoint is needed.
+
+Add to the SAME existing FieldControlResidualPartition at properties.rs:935:
+
+`pub constructor_core: Option<Vec<String>>`
+
+This is a complete alternate qualified core for that partition, not a set of strings to remove by matching. None means that this partition has no late constructor-selected root requiring a different core. The normal qualified core remains core. Some is emitted only after the complete source-associated substitution described below succeeds. It preserves all original core contributions except the precisely identified late selected property's old raw opaque fact, whose COMPLETE protected and canonical projection replaces it at the same position. Missing/partial association is pending, never successful None or an empty replacement. Physical core is never overwritten.
+
+These three fields extend two existing public hidden Rust structs. Their exact initializers and maintained external exhaustive literal clients require migration. Reusing existing shapes does not make the change private or source-compatible. Existing API/HLD inventory, actual maintained-client compilation, final three-host SemVer union and F321 decision remain mandatory. No new module, file, public method, trait, generic framework or future hook is proposed.
+
+## Same-read constructor projection and exact core substitution
+
+Both actual producers remain FieldControlMetadataCapture::event_inner at properties.rs:1240 and the legacy protected source reader at :4080 onward. Each retains a separate active-observation constructor selector: first successful paired direct expanded Word sdtPr under the exact current control. The original physical first-any selector, old CT_Sdt parser, admission and all None paths remain unchanged. Commit selection after the old attribute/error frontier, never before successful existing decoding.
+
+At the existing event and attribute loops, retain a parallel constructor-owned classification ONLY for that selected subtree, with the same concrete attribute ownership rules used by an ordinary first-paired property subtree. It is distinct from physical field.known, field.attributes and field.modeled. Use the existing decoded namespace/local/encoded/decoded operands and field_residual_attribute at :4490. Do not parse serialized facts or call another XML reader. Unknown attributes, declarations, raw events, namespace scope and unmodeled children are retained in this constructor view at their actual encountered positions. A subtree unknown to the old first-paired ownership rules remains an exact opaque subtree in this view too. Unknown bytes do not become owned merely because the ancestor is selected.
+
+The existing field_residual_emit_node at :5185 is the substantive emission seat. Extend its private operands/state for this selected constructor view and a private numeric replacement list owned by field_residual_partitions. This is not a public helper family. The original physical branch emits exactly its old facts and metadata into the old destinations. At a late selected root, record the actual partition identity, actual control ordinal, selected source node identity/range, and the exact start..end indices of the raw core fact that THIS call just appended at :5335. The range must be one nonempty, ordered, disjoint contribution from this actual selected root. It is not discovered later by string search, value equality, source-byte matching or a bounding range.
+
+During that same existing emission continuation, emit the parallel constructor view from the already built actual nodes into constructor_properties and constructor_metadata. Physical unknown early return at :5379 remains the old physical behavior, but must not prevent this separately selected observer continuation from visiting its real constructor-view descendants. Those extra visits and actual bytes are charged. The continuation may share the existing concrete recursion with a selected destination mode. It cannot replay the XML reader, rerun a writer, re-decode attributes or derive a new inventory from formatted output.
+
+Before any original field.modeled or declaration vectors are moved at :5325/:5150, route or actually copy the concrete selected values into their required destinations. If first physical and constructor roots coincide, both destinations use the same established selection but their separate owned backing and event binding copies must be measured. No use-after-move substitute, model snapshot substitution or silent loss of declaration bytes is permitted.
+
+For a late root, create the replacement fact sequence directly from its constructor-view structured emission. Include the actual same-slot occurrence/path marker, protected root attributes/scope/declarations, ordered protected descendants/events and source-derived canonical modeled-node contributions. Canonical id val uses the SAME existing i32 normalization as Native source batching at comparison.rs:17406-17411. Other owned values retain the existing decoded rule and invalid-id treatment. The actual modeled-node mapping comes from constructor_metadata, not parsed path labels. Unknown encoded bytes, raw children and ignored descendants remain protected exactly as in the old supported first-paired case. No raw spelling of an owned id is also retained inside an opaque ancestor in this replacement, while every unowned byte of that ancestor remains represented. This rule requires proper structured alternate emission, not removal of an entire opaque subtree without replacement.
+
+After the existing partition emission, the SAME field_residual_partitions owner assembles constructor_core from its actual ordered numeric replacements: copy unchanged original core prefixes, append the corresponding complete constructor projection, then copy unchanged suffixes. Require the selected control to belong to this partition, the recorded raw cut to belong to this exact selected node, valid bounds, nonoverlap and complete constructor projection. A partition with several controls uses all its ordered real substitutions, never a whole neighboring core attached to one control. Count this real assembly's iterations, string/vector clones, temporary list storage, copies and destination capacities. The old core remains byte-exact. This is a qualified-channel projection, not a change to old raw preservation or Source admission.
+
+## Genuine captured copy and direct readonly closure
+
+Capture must retain the selected constructor identity and its constructor-view structured attributes/topology in its immutable data, alongside the actual original node associations. At captured-tree emit :2322 and emission_nodes :2888 onward, carry that ORIGINAL selected node through the existing original/range/current-index association. Require real whole selected-subtree coverage, actual copied parent/control relation, original ordering and exact root/opening source transformation. Do not reselect a later duplicate if a view dropped the original selected Start. Incomplete, split, duplicate-ambiguous or generated coverage marks existing factual pending, with reached work retained. It is not constructor absence or a reason to fall back to comparing only modeled values.
+
+On each valid emitted view, produce the same control descriptor, separate constructor tape and exact qualified core substitution from its actual current nodes. Raw payload capture is not permission to parse it later. The selected opaque attributes/events and actual namespace facts must already be available from the original executing callbacks. Whole-view, SimpleShell and SimpleRun source-origin transport use the existing interval maps, without new namespace-copy APIs or a source override.
+
+Native field_readonly_source_batch at immutable comparison.rs:17323 consumes the separate constructor tape and descriptor through a distinct private selected-property destination. It must NOT feed the new tape through the existing physical two-slot observation.metadata loop or mutate physical pieces. Apply the same existing node binding, id canonicalization, structural node form and protected-fact rules used at :17352-17433, using actual selected node/parent/range associations from source_nodes/routes. Source-node element ordinal and direct-child event ordinal remain distinct. Their matching must use actual source/parent geometry, not integer equality or equal values.
+
+The existing private FieldReadonlySourceControl at :17167 gains a selected-constructor protected payload and selected topology, with explicit optional presence. Its existing equality compares these in addition to the unchanged physical pieces/nodes. Both control association and all selected opaque facts survive field_readonly_source_metadata origin conversion. No whole partition core is cloned onto every direct control. The descriptor/tape themselves give the direct consumer its complete selected-local projection, so it does not rely on an unrelated whole-core snapshot. Current constructor-model snapshots remain independent and still required.
+
+## Native qualified-channel and guard consumers
+
+Both presence guards at immutable comparison.rs:17887 and :20816 use the actual selected descriptor, with complete selected source/kind/control association, not physical pieces[1]. Old physical data remains protected. control_payload at :17881 validates scalar model values only against selected constructor modeled facts, preserving role/story/owner/parser/part/hash/route qualification and old Result order.
+
+In qualified_channels, replace ONLY its choice of partition residual core at :17979: choose constructor_core when Some, otherwise unchanged core. Existing partition qualification, selected-control checks, legacy replacement ordering and full payload equality remain required. Do not skip partition core comparison or delete a partition because it contains a control. The returned control payload separately includes the selected constructor's protected and canonical modeled-node contribution. This may duplicate a genuine comparison operand, but it may not leave the old raw late-selected id embedded as a second accidental lexical constraint. Ordinary first-paired and no-constructor cases retain their existing core exactly.
+
+Inspect and migrate the actual existing consumers of partition.core and FieldControlResidual literals to this split. Physical literal tests continue reading old core/pieces/metadata and remain byte-exact. Semantic qualified consumers use the explicitly qualified alternate only after actual selected association succeeds. No consumer may interpret None as unavailable metadata that happened to pass.
+
+## Work, errors, None and finite discriminators
+
+All original work and error requirements remain. New units include real dual-view predicates/attribute retention, additional node visits, binding copies, exact numeric cuts, projected fact emission, canonical strings, private temporary capacity, complete constructor_core assembly and Native selected payload copies. Charge actual reached loops/payload/destination capacity, including discarded failure prefixes and checked overflow. Inline new Option fields change actual carrier size and existing vector size_of accounting. Do not charge those inline headers again as heap or infer capacity from final byte lengths. All old attribute/XML/parser errors remain first. Existing pending carries later missing facts/overflow without a new Source, allowance, success flag or observer permission. Observe/capture None does not collect a constructor view or replacement list.
+
+The minimum material case is actual Empty sdtPr followed by paired sdtPr containing Word id val +001, an unknown attribute and raw child. Use actual old CT_Sdt read and old writer to produce canonical owned id 1. Assert first physical piece remains Empty with exact old raw facts, selected constructor is the later real paired root, canonical protected qualified core agrees, and direct readonly selected payload agrees. Mutating the unknown attribute or raw child must refuse. Mutating a later ignored duplicate must also refuse, including when it has identical modeled values. Do not learn or rewrite expected facts from current output.
+
+Deliver that case through both legacy observation and actual delivered capture, valid full copy views and Native qualified-core/direct-readonly consumers. Include comments/PI between roots, valid alias/default/shadow, selected versus unselected opaque bytes, original selected-root removal, partial copy and wrong parent. Preserve the entire original physical literal bank, existing absence/Empty/paired and duplicate fixtures, actual None behavior, first-error/overflow controls and all prior required positives. Whole issue425 controlled matrix still needs actual completion after implementation. Hosted journal remains another agent's scope. This proposal proves no new runtime outcome and does not identify the first observed pending mutation.
+
+END revision 2. Independent changed-contract review and Root adoption are required before any source authority.
+
+
+## INT adoption of material constructor property revision2
+
+Root fully read original aa2cb87a and revision2 a7701818 plus different independent
+contract2 b1c09fb9c5d6e8d9334a40361eee162fa8c6af7b7a87c8c250a66b46c9e5dfe1,
+0 defects, 0 smells and 0 nitpicks. Adopt both exact scopes above with revision2
+superseding the original incomplete qualified-core treatment. Historical packet
+proposal/authority labels preserve review epochs and are superseded by this
+explicit adoption. Q2176 is closed at contract level only. The original physical
+literal bank, both producer paths, capture selection/copy transport, separate
+tape/direct readonly payload, both model-presence guards and alternate qualified
+core are mandatory. The three new fields on two existing public hidden Rust
+structs are explicit source-compatibility changes with actual literal/client
+migration, maintained API/HLD inventory and final three-host SemVer/F321 duties.
+No new module, file, endpoint, parser, Source flag or allowance is granted.
+
+Actual Source108 focused runtime Root81065 personally waited3b32ac, build0,
+CAT11pass and two complete bodies1PASS1FAIL. Ordinary journal fully passed.
+The public-host healthy positive failed first-slot significant metadata and is
+separate Q2179, with causal handback pending. That failure neither blocks this
+independently reviewed source-supported property repair nor qualifies it.
+Original controlled-property whole matrix still must run after implementation.
+The first observed pending mutation remains unidentified. Preserve every old
+parser/error/None and all reached work, actual widths/copies/capacities and
+opaque/source association rules above. The assigned sole F387 writer may
+implement only this material property scope after canonical ACK. Independent
+applied review and real lower/Native controls remain necessary. Do not modify
+the host test or tune its admission while repairing property metadata.
+
+
+## Adopted Source109 Native work and lower storage remediation
+
+The following normal proposal text preserves its prior proposal epoch. INT adoption below supersedes its pending-source labels within the existing constructor-property contract.
+
+# Source109 D3/D4 checked work and storage handback
+
+Normal read-only design assistance END. This is proposed remediation scope for Root and the author, not independent review, canonical adoption or a source grant. Source references below use only sealed Source109 properties.FINAL.rs447482Ba8c1fecb and comparison.FINAL.rs4406580B8314efd6. No worker source, progress, plan, HLD, compiler, runtime, controller or target was read or changed. Actual Root21277/e3f2de lower check exit101 is type feedback for existing Q2187/88 only, not Native qualification. Applied44 D3/Q2189 and D4/Q2190 are the present design scope. D1/D2/N1 remain the separately registered repairs.
+
+## Native D3, concrete existing owners and all exits
+
+The existing checked Native owner is F387_GUARD_WORK/F387GuardWork at comparison1245-1262. field_readonly_work at32-45 checked-adds its exact readonly counters and sets the existing sticky metadata_readonly_work_invalid on overflow. It is a test observer and grants no runtime policy/Source/allowance. Existing FieldControlMetadataCaptureWork is the concrete owned handback at lower1017-1025. Native observe_field_readonly_capture140-157 already transfers that holder's metadata, events, attributes, emit writes, fact bytes/capacity and invalidity into the checked readonly owner. Reuse these existing owners without new public fields.
+
+Keep control_payload17984's public-to-this-file signature and all existing callers unchanged. After the existing control lookup/presence frontier, establish a local optional default CaptureWork only when either actual constructor_properties or constructor_metadata is present, including inconsistent Some/None pairs that will refuse. Enclose the existing subsequent Option-return body in one immediately called closure. Every old ?/return inside that body still returns the SAME Option, but returns to the one outer epilogue first. At that epilogue call observe_field_readonly_capture once if the local holder exists, then return the saved Option. This retains reached work after geometry, scalar, path or binding failure. Do not merge again at callers, compare results a second time or create a successful fallback. None/None retains no constructor collection, no formatting or new visits. Disclose the optional fixed local representation, without claiming identical compiled stack-frame bytes. Charge any selected fixed holder storage via the existing metadata.fixed_storage_bytes unit, not fact heap capacity.
+
+The concrete real consumers today are control qualification at20949, owner reconstruction/comparison at21067 and control-policy planning at43299. Actual direct test uses are52129/52131,53200 and53912. Because the unchanged control_payload entrypoint owns the closure and epilogue, all these callers receive both successful and failed-prefix observation without extra operands, callback framework or a caller-dependent merge. The old scalar predicate order, old physical-piece traversal and old typed-properties tail remain unchanged. Only new constructor work receives new charges.
+
+## Exact executing operations
+
+Reuse substantive existing InventoryFormat5080-5088, not a new formatter type. It already owns a String plus optional borrowed CaptureWork, and write_str executes inventory_text5068-5075. Each actual fmt write increments emit_visits, initialized bytes and exposed String capacity growth. Its existing inventory_work5025-5035 and inventory_capacity5038-5046 retain checked overflow. For each NEW constructor scope/declarations string18010, fact string18011, non-Exit tape string18014 and constructor-modeled string18060, format ONCE through that existing writer with the local holder. Move the writer's output into pieces[1]. Record only actual destination Vec growth times sizeof(String) at its actual push. Moving the String is not another payload copy. Do not also charge that same formatted String's final len/capacity a second time after InventoryFormat already paid its actual writes/growth. Do not preformat an unmetered temporary or replay Debug to estimate a length.
+
+Replace the new extend/map at18011 with its equivalent real per-fact loop so each reached fact visit and actual push/growth is visible. Visit every tape node, including skipped Exit nodes, at18012. Only actual non-Exit formatting pushes allocate. Use existing metadata_readonly_emit_visits or the holder's emit_visits for each distinct reached loop visit, and keep fmt-write visits distinct from node/fact visits. Use metadata_readonly_model_visits for each actually reached constructor-modeled record at18022. Existing readonly binding/path/route units account actual index/path/association operations, not encoded input estimates. Keep constructor=false old scalar paths and work units exact.
+
+For the constructor=true alias/tag/dataBinding source-model string equalities18031/18036/18054, use one substantive private borrowed-str comparison shared by these actual existing branches. It performs the same exact UTF-8 byte equality once: checked policy visit for length comparison, immediate false on unequal lengths, then one checked metadata_readonly_policy_visits addition immediately before each actual zipped byte equality, stopping at the real first mismatch. No clone, second equality, simulated byte prefix or charged full length on early mismatch. The global equality helper and old physical branches stay unchanged. Existing selector/presence/numeric tests each count the operation actually reached. do not pretend Rust match or parse::<i32> exposes a byte-by-byte consumption cursor. Keep the existing i32 parse and canonical value behavior.
+
+The selected actual String at18032/18037/18043/18055 is a DISTINCT temporary. Immediately after that real clone or id.to_string, charge its initialized len and exposed capacity to the local holder before strip_prefix18059 can fail. The final modeled output formatted afterward is a second actual backing and receives its own formatter writes/capacity. Account actual copied relative path or namespace data only if code really copies it. Borrowed relative path/scope values do not acquire invented owned backing. Do not move any old Result or validation earlier to simplify accounting.
+
+Direct Native checked macros can record new scalar/model/byte-comparison visits at their seats without retaining a TLS borrow across formatting or equality. The local owned CaptureWork handles formatter, temporary String and Vec backing, and its epilogue transfers exactly once. Do not call observe_field_readonly_capture while holding another F387_GUARD_WORK mutable borrow. Both mechanisms retain every reached refusal prefix and sticky overflow. They measure work, not grant constructor association or suppress a failure.
+
+## Lower D4, measurable new associations and fixed representation
+
+Two NEW associations currently use BTreeMap: constructor_selected5237 and its actual insert5343, and the one-entry constructor_map5546. BTreeMap exposes no actual backing capacity. A logical sizeof entry is not its allocation. The block5551-5555 also bills stack headers as fact_capacity_bytes. Replace the new storage with concrete measurable owners instead of guessing tree nodes or allocator overhead. Leave the preexisting physical selected BTreeMap5236 unchanged.
+
+Select constructor_selected as a Vec<Option<usize>> with one slot for each actual nodes element. Reserve its actual required length, charge its exposed capacity times sizeof(Option<usize>) once, and initialize real slots in a reached loop with visit accounting. At the existing actual selected-root seat, put Some(real_control_ordinal) in the actual child-node slot with checked indexing. The separate event ordinal remains ONLY the constructor descriptor's child_event_ordinal. At emitter5530 use that exact indexed slot, counting its actual lookup. This closes new map backing with no value search, new key, Source or secondary ledger. The containing Vec header is fixed local representation, not an additional backing allocation. Remove the old synthetic per-logical-entry byte charge5337 because these values are now paid inside the actual Vec slots.
+
+Replace the one-entry constructor_map with a private concrete selected-constructor-root operand Option<(node_index, control_index)> on the EXISTING substantive field_residual_emit_node. There are exactly three actual callsites in the frozen file: initial partition emission5436 passes None, the separate constructor destination5557 passes Some((index, real_control)), recursive emission5862 forwards that operand. No new public helper or type is needed. Keep constructor_mode and old physical selected operand semantics otherwise unchanged.
+
+At the chosen-node decision5617, Some(root,control) means ONLY that exact root has chosen=(control,1). Every other node gets None for this constructor destination. It must NOT fall back to the old physical selected map under Some, because the prior one-entry temporary map never contained descendants. With operand None, use the old selected.get(&index).copied exactly. The outer needs_constructor_projection test5533 remains the old physical-map check outside constructor mode. This preserves actual nested subtree selection instead of accidentally enrolling another physical child. Numeric checks/lookup visits remain executing work, not fabricated tree allocation.
+
+Keep dynamic constructor_metadata vectors, constructor_core strings/vector, constructor_modeled vectors and every nested backing charged where their actual producers grow them. The existing separate metadata.work handback5568 onward already carries vector/string/fixed units and invalidity. If measuring the newly reached fixed local representations, use constructor_metadata.work.fixed_storage_bytes or capture.metadata.fixed_storage_bytes, checked, exactly once for the actual reached local owners. Do not bill a Vec or emission-object header again as fact_capacity_bytes, count compiler padding or invent BTree allocator internals. No public carrier header is charged again: larger residual carrier slots are already paid by their containing vectors' actual sizeof.
+
+Important handback correction: the legacy metadata result at4561 currently ASSIGNS its original fixed-storage baseline after the earlier constructor work merge4547. If new fixed-local work is retained, that assignment would erase it. Change only that baseline handback to checked ADD of the unchanged original baseline into existing metadata.work.fixed_storage_bytes, preserving prior reached fixed work and sticky invalidity. Observe=false still performs no added selection table or constructor observation. No baseline amount is inflated and no stack-local bytes become heap capacity.
+
+## Finite controls and boundary
+
+For Native, use the actual imported selected-constructor control already in the new test. Assert source-derived success work separately for namespace/declarations/facts/tape, actual temp versus retained String and Vec growth. Then mismatch the first and last real UTF-8 bytes of selected alias/tag/binding data, and remove a required model binding AFTER earlier scope/tape output was genuinely emitted. Require None with the correct already-reached work prefix, not zero work or successful-caller aggregate credit. Use actual multibyte text so bytes and characters cannot be confused. An invalid path/presence/geometry case preserves its real earlier refusal. Seed existing observer counters near usize::MAX to verify sticky overflow without changing the returned semantic Option. No allocator failure, synthetic Source or exact allocator-internal capacity total is asserted.
+
+For lower, retain the real Comment/PI and differing event/control-ordinal controls while independently checking the actual new indexed table capacity and old None behavior. Check one/two selected controls and a selected subtree containing another physical candidate so the single-root override cannot accidentally fall back. Verify the unchanged physical literal/model bank and actual fixed-storage baseline PLUS reached selected-local storage, with separately exposed backing capacities. Preserve both producers' old decoder/error frontier, original selected identity, copy/partial/missing-parent refusal and complete metadata semantics. No formatting-wide cleanup, allowance, public field, reader replay, observer permission or Q2179 material is proposed.
+
+This closes concrete source-supported remediation direction for D3/D4 only. Root must disposition/adopt it and grant the normal source phase before edits. Independent applied review and actual compiler/body qualification follow. No current Native, hosted, full LOCAL/provider or final evidence is supplied. END.
+
+
+## INT disposition of Source109 applied44 and work repair
+
+Root fully read different applied44
+83c8c9a87150a3be362e934f4decbb190debb713520b86c352db5d65479fcdc2,
+4 defects, 0 smells and 1 nitpick, registered Q2187 through Q2191. Adopt all
+five recommendations and exact normal work/storage handback1996aaf0 above as
+remediation of the existing measured-work contract. No new public field, API,
+source permission, allowance, parser or Q2179 program scope is selected.
+
+Keep actual control-vector identity distinct from optional child-event ordinal.
+Migrate the actual production four-result emission consumer. Use the existing
+InventoryFormat/CaptureWork owner and one control_payload closure/epilogue to
+retain all three actual consumers' complete success and failure-prefix costs.
+Measure actual new visits, UTF-8 comparisons, formatted writes, temporary and
+retained backing and destination capacity without double-counting moves.
+Replace only the new constructor association map with the node-indexed Vec and
+its honest exposed capacity. The one-root constructor emission uses the exact
+private optional node/control operand at its three actual calls, with no
+physical-map fallback under Some. Keep the preexisting physical map unchanged.
+Keep fixed local representation in the fixed-storage unit, actual backing in
+capacity units, and checked-add the unchanged baseline so reached work survives.
+Correct only the new nested block indentation, without a whole-file formatter.
+
+Preserve all Native Source108 bodies/host recipe/diagnostics and the old lower
+physical literal/model bank, apart from already approved tuple/capacity
+migrations and exact additional source-derived terms demanded by this repair.
+Add the source-defined differing control/event ordinal and real success/early
+failure/multibyte/overflow accounting discriminators described above. No learned
+expected count, invented allocation, flag or Source is permitted.
+
+Actual Root21277 personally waitede3f2de exit1. Its diagnostic check101 confirms
+the two lower type errors as four duplicate lib/test E0308 messages and does
+not qualify Native or any body. Root1e8827 sealed16 members85759669 and released
+the lane. The assigned sole F387 author may implement this bounded remediation
+after canonical ACK. Preserve Source109 beforeimages and obtain a different
+applied pass and fresh actual affected compiler/body checks. Q2179 remains a
+separate unadopted contract and gets no source grant here.
+
+
+### Q2194 actual failed-parent diagnostic adoption, Source111
+
+Root adopts the normal causal handback1d7e7350 and its bounded factual next step. Actual Source110 focused12 Root1499/124638 reached the ordinary controlled nested parent failure. The current host-only Q2179 contract does not cover that consumer. The exact unequal GuardField member remains unknown.
+
+The sole Source111 writer is Root codex, scoped to a test-configured diagnostic inside the existing failed input_field != current_field branch in map_nested_conversion_metadata. After the original comparison has failed, borrow its existing operands and print roots, path, stage count and every actual equality-selected field. Include instruction, complex form, cached result, dirty, lock, legacy data, instruction/result children, graphs, display and fallback segments, and optional readonly boundaries/source/model. Existing Debug implementations suffice. No clone, added equality, source replay, scan, model change, new type, API or production behavior is authorized. Preserve the original condition, refusal text, Result order and all whole bodies exactly.
+
+Preserve Source110 and its actual failures. Update existing progress with this exact canonical acknowledgment, then freeze for a different applied assessment and Root-owned actual original whole-matrix run. A diagnostic output supplies operands, not a product fix, semantic RED or whole PASS. Root continues to require the complete original matrix and every later assertion after genuine remediation. No lower projection fix, numerical expectation migration or Q2179 program implementation is granted here. The independent lower proposal findings2198 and2199 remain pending revision. This diagnostic does not change HLD intent or public contracts.

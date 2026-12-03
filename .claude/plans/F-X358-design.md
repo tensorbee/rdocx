@@ -10354,3 +10354,289 @@ The existing approved e4b1917e prefix and unrelated author work stay operative.
 ## INT adoption of bounded read routing revision 4.11
 
 Root fully read independent contract15 `52ebd041e19edf06bb5e5e415a222fffab876c4f33eb0f09b9103acc8215df47` and corrected-scope contract16 `05cbde3863089c80681facab30ce062f04cab9b608f28c859680396dc26aa984`,0defects,0smells and0nitpicks in the correction. Adopt the routing revision2 above together with the later correction, which removes its unused namespace transcript section and closer-specific controls. Historical proposed labels preserve review epochs. The sole Source24 author may implement the exact remaining private Empty fact constructor, independent CT_Sdt and Simple operands, actual numeric mappings/restoration and finite controls after acknowledging this canonical hash in existing progress. Keep all specified old models/errors/None and full wider ancestor duties. Do not add either namespace helper operand, future transcript machinery, parser, Source or public API. Retained raw producer insufficiency is a separate unresolved contract boundary, with no scan or inferred expected facts granted here. No implementation or runtime acceptance follows from this adoption.
+
+
+## Proposed paired Simple closing observation closure
+
+PROPOSED ONLY. The adopted paired Simple physical row needs the actual observed
+closing event. Preserve both existing private selectors and their old return
+pairs, Result values, read order and admission. Add a trailing private
+`closing: Option<&mut Option<Range<usize>>>` operand to the existing
+`simple_result_ownership` and `ControlSourceCursor::simple_selector` only.
+Every ordinary caller passes None. The selected paired Simple factual caller
+passes its own initially None range slot. This is an observed event, not a new
+parser, public API, source authority or inferred closing tag length.
+
+In simple_result_ownership, publish Some(before..reader.buffer_position()) only
+at its existing actual Event::End boundary when contexts.pop makes the existing
+stack empty. The existing EOF path keeps the old returned pair and leaves the
+slot None. A missing actual close cannot become a successful physical row and
+must preserve reached work and the old semantic result/error order.
+
+The prepared simple_selector publishes only after its existing selector-ready,
+unchanged-capture and exact fact.whole == span checks succeed. Its existing
+SimpleSelectorOccurrence fact stores result.end as the closing start relative
+to the retained whole capture and whole.len() as its actual End extent. Publish
+that relative range, then use the existing selected capture origin for checked
+coordinate transport. Do not subtract a guessed lexical tag length, rescan raw,
+or alter any selector predicate. Both paths must agree on genuine paired input.
+Keep leading fldData distinct from full interior, Empty Simple without a paired
+End, and all three actual result constructor branches and registration frontier.
+Independent review and explicit INT adoption precede affected helper edits.
+
+## INT adoption of Q2172 Empty caller method
+
+Root read independent method pass1
+933d0965d4cf4a7132a8eb6711426c80c0943b7642ffd9f41bc902b9c3324ef3,
+0 defects, 0 smells and 0 nitpicks. Adopt the exact actual Event::Empty caller
+method in the existing Q2172 packet, HANDOVER SHA
+3baba3d2ebdab6bcf448a8f847d51652a85e2e9eb148ef03d8748c0250e82896.
+Derive the real scope with existing word_prefixes_at(root, []), then compare
+None and Some at the existing substantive Empty constructor with the same scope.
+Keep the attributed literal, complete SDT assertions and overflow tail. Retain
+bare-q None/Some as the genuine equal unbound-x failure before any successful
+Ruby row. No paragraph typed-Empty promotion, parser or namespace invention.
+The sole current F358 writer may apply this bounded test correction after
+acknowledging this revision. Applied review and actual whole-body execution
+remain pending. The separate closing observation proposal above is not adopted.
+
+
+## INT adoption of paired Simple closing observation closure
+
+Root fully read different contract pass1
+84a9a96cd1186e3b013dbd2d2d141cfbbafce030c5d3fb87cda005ee34952601,
+0 defects, 0 smells and 0 nitpicks. Adopt the preceding exact private closing
+observation proposal. Its historical proposed label preserves the review epoch.
+The sole current F358 writer may implement after acknowledging this revision.
+Keep all old selector results/errors and ordinary None callers. Observe only
+actual End boundaries, with prepared relative coordinates and existing checked
+origin transport. EOF and rejected prepared reuse leave the initially None slot
+empty. Preserve old reached work and error priority without a new reader or
+parser error. Include actual fallback/prepared equality, nonzero origin,
+leading fldData, Empty, EOF and earlier-error discriminators in the existing
+finite test controls. Independent applied review and actual bodies remain due.
+
+
+## Proposed deferred prebuilt Simple constructor joins
+
+PROPOSED ONLY. The read routing increment does not yet implement the actual
+prebuilt Simple child join or surviving-root splice transport. Normal independent
+source assistance traced the immutable checkpoint9 substantive constructors.
+The prebuilt clone at text.rs:23528-23573 precedes old group skip gates at
+24365-24455. CompleteResultTransferFrame::new at21918-21947 and
+publish_complete_complex_result at22124/22145 can also change Cache/Run into
+Cache/AcceptedRun before those gates. Taking the original rows at the early
+clone or retaining only that early cache index is insufficient. Keep those
+unfinished paths explicit while qualifying the separate finished increment.
+
+Use one ordered private pending-entry Vec with exactly two concrete variants:
+Observed(RubyPublicationReadField) and Deferred { original_run: usize,
+original_content: usize, path: Vec<RubyValueStep> }. This extends only the
+existing private RubyPendingFieldRead representation. The final published
+collection remains real RubyPublicationReadField rows. Deferred is a numeric
+unresolved constructor join, never a fabricated physical row, permission,
+source snapshot or expected model value. Its original source keys never change.
+A Some-only original-run indexed table retains the genuine already-bound Simple
+bundle and its actual selected FieldContent ordinal until actual group success.
+There is no second unordered join collection or metadata clone to find owners.
+
+At the actual prebuilt clone seat, record the actual original run and selected
+FieldContent ordinals, create a Deferred entry with empty relative target path,
+and attach through the existing child(CacheRun) operation at the actual
+cached_runs.len() before push. Do not consume the indexed original bundle here.
+The entry occupies exactly the child append's sequence position among observed
+descendants. No equality, XML/model search, object address or global row scan
+may select the original owner.
+
+Transport both variants through the existing concrete operations. At child6409,
+prepend its actual Argument/Switch/CacheRun/OrderedRun prefix to either target
+path and append entries in existing order. At take_cache_reads6341, partition
+both variants by the same actual Cache/Run/FieldContent key and positions from
+the existing transfer frame, strip exactly those three verified target steps,
+and move into the actual child slot. Non-cache instruction entries remain.
+The existing InstructionPart/parse_instruction_syntax45580/45678,
+Operand.materialize45598, Syntax.materialize45643, postorder frames21911-22005
+and atomic_children22024 move the same streams at their actual constructor
+ordinals. Ordered result pushes22124/22145 attach both variants through
+child(OrderedRun(actual paragraph push)). The resulting target path therefore
+reflects the real ordered conversion rather than a saved stale cached index.
+Any new Simple prefix-binding operation in the finished routing increment must
+transport both variants' target paths under the same rules.
+
+Physical root requirements stay independent. root6382 and
+publish_ruby_field_read25825 may infer owner kind or physical markers only from
+the pending owner's genuine first Observed row and its actual physical
+reference. A Deferred entry cannot supply those facts. Missing genuine owner
+means sticky metadata invalidity, never an empty fabricated row. The existing
+remaining-child scheduling selector22140 is different: for a join-only child,
+require exactly one root Deferred with empty relative target path, then use its
+explicit original_run for scheduling. Preserve its existing Observed scheduling
+path. Ambiguous or missing scheduling roots fail metadata. Do not rebind the
+original source keys or treat a scheduling coordinate as physical proof.
+
+Keep candidates unresolved through all old skip gates and actual splitter
+binding. Only after the actual group's old successful replacement, splice and
+remap, at24711-24728 before enqueueing replacement streams, expand each Deferred
+in place in sequence order. Take the indexed genuine bundle once, verify its
+original run/content root prefix, strip only that verified prefix, prepend the
+Deferred's fully transported target path to its genuine relative entries, and
+move all observed rows into that exact sequence position. Require complete real
+rows before successful publication. Duplicate, missing or ambiguous source slot,
+inconsistent prefix or unresolved final entry is sticky metadata failure with
+reached work. Skipped groups drop only candidate deferred entries and leave
+the original bundles intact. Old semantic errors retain priority. There is no
+second parser or model-as-source reconstruction.
+
+Surviving already-bound Simple roots use a single descending original-slot
+cursor alongside the existing right-to-left group loop24280. Before each group
+[start,end], enqueue still-unconsumed original slots greater than end with the
+CURRENT removed/inserted splice totals. Skipped groups change no totals, so
+inside survivors enqueue before a later lower group or at the end. After a
+successful splice, consume only the exact joined slots from its replaced
+interval. An unclaimed pending owner actually removed by the splice is metadata
+failure, not a surviving row. After all groups, enqueue remaining left slots
+with FINAL totals. Never call root again on already-bound survivors. Existing
+final rebase24735 remains original_index minus the subsequent removed delta
+plus the subsequent inserted delta. Example original slot5, right splice8..10
+to1, enqueue totals(3,1), then left splice1..3 to1 and final totals(6,2) yields
+slot3. Global subtraction would incorrectly yield slot1.
+
+Update the complete actual pending consumer census, including initialization,
+reserves and moves6347-6435, transfer frame21911-22030, builder cache lists22683,
+23937/24213, grouped pending vectors24247-24277, RubyFieldSpanRead25818-25837,
+instruction pending storage45678-45702, committed stream23495/24721-24728 and
+final real-row traversal24735-24765. Final output accepts only materialized
+Observed rows. Preserve unrelated WordBlockComponent publication groups, the
+canonical physical ruby_runs inventory/indices and first_run/source geometry.
+
+Collect and route only under the independently selected Some operand. Ordinary
+None gains no original-slot table, deferred stream or extra collection. Meter
+actual initialized slots, observed/deferred discriminants, source keys,
+entry/path visits, checked root arithmetic, numeric joins, prefix shifts,
+actual Vec growth/capacity and late expansion. Pending capacities use the actual
+new entry width, while final published rows use the actual real-row width.
+Moves do not clone XML/property/token buffers or charge backing twice. Preserve
+reached allocation/arithmetic/failure work and all old Results. No invented
+physical row or fixed credit is funded.
+
+Finite controls must include a nested prebuilt Simple, genuine ordered-cache
+conversion, standalone roots on both sides and between two committed splices,
+a skipped-group survivor, a nonzero split position, exact observed/deferred
+sequence order, and missing/duplicate/late-failure metadata controls. Preserve
+all previous branch, Empty, None/error, physical geometry and work assertions.
+No new public API, module, file, trait, generic, source flag or authority is
+proposed. Independent contract review and INT adoption precede affected source.
+
+
+## INT adoption of Q2184 and Q2185 bounded repair
+
+Root fully read normal causal packet beeae99fddf80771c5d52593b055110d9a4e185ce780007ed543885aa1ed47f1
+and different contract1 b7f29f0021b7d8dc11504cf18fb579992ac94deb17cc96837e5414ec42c98522,
+0 defects, 0 smells and 0 nitpicks. Adopt its exact bounded method and owner
+census. Actual CP11 build/catalogue passed and13 of15 whole bodies passed.
+These two reached failures receive the repair below, with no wider graph grant.
+
+For Q2184 keep the accepted unknown-reference literal as an explicit None/Some
+positive with its authored cached text. Use the same two-run flat shape with
+actual byte0xFF only in the second Text for the real late error. The first
+constructor's facts precede the old strict Text decoding failure. Compare the
+existing InvalidValue variant and full actual None/Some error, without guessing
+a platform message. Preserve no-successful-row and reached-work assertions and
+the old Empty Simple tail. No parser policy, entity fallback or admission change.
+
+For Q2185 mirror each actual merge OWNER's accumulated invalid into its sticky
+publication-failed flag immediately after its existing work merge. Exact12 bag
+seats in CP11 are text17937,19098,19506,23467,31301,31472,31490 and
+content_control2534,3534,3833,3872,3953. CT_R's existing post-merge local-invalid
+OR may read accumulated destination invalid, since merge already includes local
+invalid. Preserve all initial incoming flags, checked counters, take/reset and
+value order and old Results. Also adopt the single analogous normalized
+WordOperationWork merge owner7625 postcondition. Its finalizer7679-7684 already
+checks accumulated invalid and stays unchanged. No normalized destination escape
+is claimed, and other internal add producers remain unchanged. Do not rewrite
+RubyPublicationWork::merge/add, add a helper/API/flag, increase allowance, clear
+or refund work, or mark bags failed unconditionally.
+
+Preserve all13 passed whole bodies byte-for-byte and the complete failed Empty
+overflow control unchanged. Add a bounded genuine owner control using an actual
+run-parser positive-work child, destination MAX and original consumed-child
+reset. Include a real late Text error into MAX at the CT_R all-exit handback,
+retaining the exact old error and no successful row. For the normalized owner,
+check its actual postcondition and the already protected finalizer separately.
+No fabricated physical row, Source or learned expectation is selected.
+The sole F358 author may implement after acknowledging this canonical revision.
+Different applied review and actual current focused bodies remain required.
+Deferred original-slot/ordered-conversion/survivor joining and all remaining
+Source24/provider work stay explicitly unimplemented and unadopted here.
+
+
+## INT adoption of deferred prebuilt Simple constructor joins
+
+Root fully read different contract1
+4668fc72bda1ec01a1a08e95baa04d41cd8eb1dd5993c5444807dee27e68428c,
+0 defects, 0 smells and 0 nitpicks. Adopt the exact earlier Proposed deferred
+prebuilt Simple constructor joins section. Its historical proposed label
+preserves the reviewed epoch. Actual CP12 Root68872 personally waitedf132fc,
+build0, CAT16positive and all16 complete bodies PASS with zero ignored.
+Root7ae2a2 authenticated33 helper members/current original-copy after END and
+sealed35 Root-final members9b96c382. This qualifies the bounded earlier repair,
+not full Source24/LOCAL/provider completion.
+
+The sole F358 author may implement the ordered Observed/Deferred private stream,
+Some-only original-run table, exact actual clone/constructor joins, cache-to-
+ordered/instruction/postorder transport, genuine Observed-only physical roots,
+late success materialization and descending survivor epochs after acknowledging
+this canonical revision. Keep the actual selected original run/content keys
+immutable. Preserve already-bound Simple roots on every no-group, skipped-group
+and earlier-return path. A pending candidate cannot consume them before its
+actual old successful replacement. No root is inferred from a Deferred entry,
+no stale cache path is reused after ordered conversion, and no value equality,
+XML rescan or global row search selects an owner.
+
+Pending-entry capacities use their actual new width and final publication
+capacities remain actual real-row width. Charge real allocations, initialized
+slots, visits, prefix transport and failed work without deep-copying physical
+inventories or refunding moved backing. Current/source facts, physical roots,
+nearest-field token ownership and unrelated component groups remain independent.
+Preserve old Results and all None behavior. No public endpoint/module/trait,
+Source, map flag, allowance or new reader is selected.
+
+Keep current16 passed whole controls and existing numerical schedules unless an
+actual changed representation requires an explicit source-derived term. New
+controls cover real nested/ordered conversion, skipped and no-group survivors,
+standalone roots on both sides and between two splices, nonzero split position,
+stream order, exact missing/duplicate/late-failure metadata and reached costs.
+Different applied review and current focused checks remain necessary. Retained
+raw association, namespace acquisition/generated pieces, crop/parent assembly,
+source/fact holds, strict full current/source predicate, prior Ruby/alias and
+Native lifecycle/evaluator duties remain pending and unwaived.
+
+
+### Source14 bounded retained association adoption
+
+Root adopts the constructor and forwarding association contract from original proposal cf7aa0c3, fixed-storage addendum7a0a1a9d and revision2 eaba9271. Different contract pass2 28837a1e is clean. Root read the complete originals and revision and the actual review. Source13 deferred joins separately passed all21 whole bodies in actual57365/3ec7f6. This next phase does not claim retained producer, namespace, full current/source predicate or whole Source24 completion.
+
+Add only the narrow original direct-child association in existing private FieldSource::Parsed: one Vec<u64>, a separate sticky association-error state, and Option<NonZeroUsize> identifying a forwarded instruction section. No new source ID, token, counter, registry, source/fact hold, public API, module or file. A source ID is only constructor lineage. It never proves physical origin, current source/map, Original role, a hold, copy permission or allowance. Group owner_id remains separate from each member source_id.
+
+The initial vector contains direct cached-child source IDs in the exact actual constructor encounter order. None section means that cache prefix is the whole vector and instruction lineage is supplied by untouched original_instruction. Some(start) decodes cache_count=start.get()-1, followed by Nested argument IDs at full argument ordinals and then Nested switch IDs at full switch ordinals. Text and None arguments do not consume IDs. The actual immutable constructor instruction shape supplies roles, names, cardinalities and full indices. Check every endpoint, count, length and byte product. A forwarded empty leaf is Some(1) with empty payload, distinct from constructor None. Reject malformed, incomplete, excess, wrong-role and wrong-name relations as sticky metadata invalidity.
+
+Move genuine captured IDs into the actual initial Field::parsed allocation before origin registration, without creating COW. Empty Simple has a valid empty relation. Ordered Simple uses its actual successful accepted paragraph. Nested-note and flat Simple use their actual ready runs, with real Ruby traversal. Complex uses its actual final selected direct cached-owner sequence, respecting ordered projections, annotation storage duplication and no-separate cached_fields. Use the same concrete direct-owner traversal as the real cached-child selector. Stop at each direct Field while descending actual Ruby annotation/base runs. No second XML reader or parser, model-value search, duplicated storage projection or flattened wrong-role index may select an owner.
+
+This is an explicit narrow change to initial None construction, including leaf fixed layout and nonleaf ID backing. None raw publication gains no new operation-local physical collection, output bag or copy transcript. Real forwarding is another reached lifetime and must validate and sometimes extend the persistent relation even without a Ruby operation holder, since pre-rewrite IDs cannot be recovered afterward. Preserve old bytes, modeled values, selector outcomes, old Result priority and old resource policy. Optional capture reservation/arithmetic failure keeps an invalid witness while the old operation completes. Do not encode failed capture as valid empty state or return an earlier parser/resource error.
+
+At each real retain_field_source_identity node, distinguish borrowed live previous P, previous expected P0 and current immutable constructor shape C0. Before IDs are rewritten, validate P's actual current cached and instruction children against its original or previously forwarded expected association. A previously forwarded P consumes its stored suffix against original_instruction shape. Validate an already forwarded current relation before remapping it. Every node in the existing recursion validates its own cached and instruction relations, including caches under instruction children. Do not add another recursive full-tree scan.
+
+Pair actual previous/current argument and switch children only by existing role and full ordinal, with switch name and argument kind intact. Preserve the old effective form/instruction/display, structure_current, accepted path/content-slot and cached cardinality gates. After the old recursive operation succeeds and all child metadata relations remain valid, replace the current cache prefix with independently validated previous cache IDs and install one previous argument-then-switch suffix through that exact invocation's bijection. A second forwarding replaces the suffix rather than duplicating it. Borrow previous expected operands, without cloning the full instruction or adding a source hold.
+
+Retain original_instruction, is_unchanged, instruction_source_identity_eq, public equality and old lexical branch selection exactly. C0's fresh IDs must not be edited to force lexical replay or mistaken for deliberately forwarded live lineage. Capture current_map before the old COW and register_forwarded with that actual current fresh source/map afterward. Equal logical IDs never select old physical source. Failed previous associations, equal-wire substituted children, missing or changed roles and deeper failed relations remain sticky through old ID rewrites. Do not recapture the new expected side from returned output or substitute freshly rewritten live IDs after failure.
+
+Ordinary clone shares the source Arc and performs no association-vector clone. Actual source COW copies the real initialized prefix and any existing suffix, including capacity, and must be charged. Grouping, detach and prepared editing preserve the relation only through the actual unchanged selected child sequence or real positional bijection. Actual changed/generated selection leaves inherited retained authority unproved and requires its independent producer proof. New previous Fields have no original Parsed aggregate authority. A future constructor's own relation cannot become expected proof of the publication that created it.
+
+Count actual constructor-owner visits, baseline/section access, full cardinality/role checks, checked arithmetic, initialized IDs, vector capacity, fixed enum/mode storage and genuine COW copies at their reached lifetimes. Moves are not clones. Empty vectors allocate no backing but still have fixed layout. Include changed initial None import and forwarding costs in the final F286 rider. Use existing work/storage owners, preserve failed-prefix costs and old earlier errors, and do not add allowance or free headers. Actual old/new layout must be measured on the selected toolchain rather than assumed.
+
+Require real constructor controls for zero/one/many cached edges, mixed full argument/switch ordinals with text between, cache-under-instruction, valid empty forwarded mode, real repeated forwarding, separately parsed equal-wire replacement in both roles, cached substitution beneath an instruction child, clone/COW/group/detach, malformed section and checked overflow. Check original instruction and lexical predicates remain byte-exact and the forwarded current physical map remains fresh. Preserve all34 current Source24 tests and all21 current whole PASS evidence. New controls are unrun until actual qualification.
+
+The next writer may implement this bounded persistent capture and actual forwarding lifecycle after acknowledging this canonical revision and confirming current composition seats. Complete cohort writer operands, actual whole-copy or namespace-piece producer proof, current/source/fact and per-owner holds, retained physical descriptors, generated handback, prior Ruby/alias checks and full G1/LOCAL remain separate mandatory work. None of those healthy cases is waived or classified unsupported. Do not broaden this Source14 grant to those unresolved mechanisms. Existing five-file HLD impact remains binding before feature verification and completion. No formal status transition or provider completion follows from this adoption.
+
+
+Source14 current-composition accounting clarification: retain_ordered_field_source_identities_in already has the real read holder, so reached association forwarding work routes through its existing ruby_publication_work. Initial None constructors and public cached_field_mut have no Ruby work operand. Their actual initial storage and COW costs belong to construction/storage evidence and the final ordinary-import/resource rider, not a fabricated publication holder or later repeated charge. Do not introduce global or TLS collection, another product file, free initial cost claims or a new allowance. The writer must expose actual initialized/capacity/fixed storage in the existing internal source summary and preserve old result priority. Source14 is text.rs-only, with all six current Field::parsed callers and actual Parsed COW/lifecycle seats reconciled. The genuine Complex cache selector is captured from its ready branch operands before existing origin registration, without patching the source afterward or counting annotation storage twice.
