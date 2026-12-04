@@ -148,7 +148,7 @@
 
 | F-X408 | Preserve imported section page size and columns XML | L | pending | - |
 
-| F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | M | pending | - |
+| F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | M | in-progress | codex |
 
 | F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S | in-progress | codex |
 

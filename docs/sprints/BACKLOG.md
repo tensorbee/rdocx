@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 435 | 353 | 55 | 23 |
-| **Total** | 766 | 635 | 55 | 72 |
+| X, Cross-cutting | 435 | 353 | 56 | 22 |
+| **Total** | 766 | 635 | 56 | 71 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1012,7 +1012,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X408 | Preserve imported section page size and columns XML | S96.1 | L | pending |
 
-| F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | S96.1 | M | pending |
+| F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | S96.1 | M | in-progress |
 
 | F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S96.1 | S | in-progress |
 
