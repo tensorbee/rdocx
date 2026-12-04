@@ -697,7 +697,7 @@ enum GeneratedWordPrefix<'a> {
 #[derive(Clone, Copy)]
 pub(crate) struct GeneratedWordName<'a> {
     prefix: GeneratedWordPrefix<'a>,
-    declaration: bool,
+    pub(crate) declaration: bool,
 }
 
 impl<'a> GeneratedWordName<'a> {
@@ -708,7 +708,7 @@ impl<'a> GeneratedWordName<'a> {
         }
     }
 
-    fn prefix_len(&self) -> usize {
+    pub(crate) fn prefix_len(&self) -> usize {
         match self.prefix {
             GeneratedWordPrefix::Existing(prefix) => prefix.len(),
             GeneratedWordPrefix::Fresh(seed, 0) => seed.len(),
@@ -718,7 +718,7 @@ impl<'a> GeneratedWordName<'a> {
         }
     }
 
-    fn render(&self) -> String {
+    pub(crate) fn render(&self) -> String {
         match self.prefix {
             GeneratedWordPrefix::Existing(prefix) => prefix.to_owned(),
             GeneratedWordPrefix::Fresh(seed, 0) => seed.to_owned(),
@@ -3759,6 +3759,8 @@ impl Drop for WordPayloadTransport<'_> {
 }
 
 struct NormalizedOutputWork {
+    property_validation_reads: usize,
+    property_validation_bytes: usize,
     allowance: usize,
     emitted: usize,
     refused: bool,
@@ -4127,6 +4129,8 @@ impl WordOperationWork {
             template_word_capture: None,
             template_field_registry: None,
             normalized_output: Arc::new(std::sync::Mutex::new(NormalizedOutputWork {
+                property_validation_reads: 0,
+                property_validation_bytes: 0,
                 allowance: 0,
                 emitted: 0,
                 refused: false,
@@ -6146,6 +6150,41 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
 }
 
 impl FieldXmlEmission {
+    pub(crate) fn record_property_validation_read(
+        &self,
+        before: usize,
+        after: usize,
+    ) -> Result<()> {
+        let mut output = self.output.lock().expect("normalization ledger poisoned");
+        let already_refused = output.refused;
+        let mut failed = false;
+        if let Some(reads) = output.property_validation_reads.checked_add(1) {
+            output.property_validation_reads = reads;
+        } else {
+            failed = true;
+        }
+        if let Some(bytes) = after
+            .checked_sub(before)
+            .and_then(|bytes| output.property_validation_bytes.checked_add(bytes))
+        {
+            output.property_validation_bytes = bytes;
+        } else {
+            failed = true;
+        }
+        if failed || already_refused {
+            output.refused = true;
+            return Err(OxmlError::InvalidValue(
+                if failed {
+                    "property validation read work overflow"
+                } else {
+                    "normalized result exceeds its preflight source work"
+                }
+                .into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn note_drawing_bindings(&self) -> bool {
         // The Native preparation visits direct modeled drawings, including
         // controls, but does not descend into a Field's cached result writer.
@@ -31759,7 +31798,7 @@ pub(crate) fn raw_namespace_declarations(
     Ok(declarations)
 }
 
-fn record_external_bindings_used(
+pub(crate) fn record_external_bindings_used(
     element: &BytesStart<'_>,
     scopes: &[Vec<(String, String)>],
     declarations: &[(String, String)],
@@ -32672,6 +32711,219 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn cnf_style_validation_reads_use_actual_shared_ledger_and_none_partner() {
+        use super::*;
+        let empty = br#"<w:cnfStyle w:val='100000000000'/>"#;
+        let expanded = br#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep'><x:leaf/><!--keep--><?keep data?></w:cnfStyle>"#;
+        let field = Field::new("CUSTOM", &"real parent input".repeat(256));
+        let work = WordOperationWork::model_fields(vec![&field]).unwrap();
+        let emission = work.field_xml_emission();
+        assert!(emission.enabled);
+        let mut writer = Writer::new(work.normalized_output(None));
+        for (raw, family) in [
+            (empty.as_slice(), crate::styles::StylesLayerFamily::Row),
+            (expanded.as_slice(), crate::styles::StylesLayerFamily::Cell),
+        ] {
+            crate::properties::write_cnf_style_source(
+                &mut writer,
+                raw,
+                Some("100000000000"),
+                &PropertyReplayContext {
+                    role: XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: Some(&emission),
+                },
+                family,
+                false,
+            )
+            .unwrap();
+        }
+        let bytes = writer.into_inner().bytes;
+        let output = work.normalized_output.lock().unwrap();
+        assert_eq!(
+            output.property_validation_reads, 8,
+            "2 Empty/EOF plus6 Start/child/comment/PI/end/EOF"
+        );
+        assert_eq!(
+            output.property_validation_bytes,
+            empty.len() + expanded.len()
+        );
+        assert_eq!(output.emitted, bytes.len(), "reads are not emitted bytes");
+        assert!(!output.refused);
+        drop(output);
+        let mut ordinary = Writer::new(Vec::new());
+        for (raw, family) in [
+            (empty.as_slice(), crate::styles::StylesLayerFamily::Row),
+            (expanded.as_slice(), crate::styles::StylesLayerFamily::Cell),
+        ] {
+            crate::properties::write_cnf_style_source(
+                &mut ordinary,
+                raw,
+                Some("100000000000"),
+                &PropertyReplayContext {
+                    role: XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: None,
+                },
+                family,
+                false,
+            )
+            .unwrap();
+        }
+        assert_eq!(ordinary.into_inner(), bytes);
+        let disabled_work = WordOperationWork::empty();
+        let disabled = disabled_work.field_xml_emission();
+        assert!(!disabled.enabled);
+        let mut output = Writer::new(Vec::new());
+        crate::properties::write_cnf_style_source(
+            &mut output,
+            empty,
+            Some("100000000000"),
+            &PropertyReplayContext {
+                role: XmlWriteRole::Publication,
+                original: None,
+                foreign_word_namespace: None,
+                emission: Some(&disabled),
+            },
+            crate::styles::StylesLayerFamily::Row,
+            false,
+        )
+        .unwrap();
+        let ledger = disabled_work.normalized_output.lock().unwrap();
+        assert_eq!(
+            (
+                ledger.property_validation_reads,
+                ledger.property_validation_bytes
+            ),
+            (2, empty.len())
+        );
+        assert_eq!(ledger.emitted, 0, "disabled output metric stays disabled");
+    }
+
+    #[test]
+    fn cnf_style_validation_failed_prefix_and_parser_error_keep_original_priority() {
+        use super::*;
+        let malformed = b"<w:cnfStyle";
+        let mut ordinary = Writer::new(Vec::new());
+        let plain = crate::properties::write_cnf_style_source(
+            &mut ordinary,
+            malformed,
+            None,
+            &PropertyReplayContext {
+                role: XmlWriteRole::Publication,
+                original: None,
+                foreign_word_namespace: None,
+                emission: None,
+            },
+            crate::styles::StylesLayerFamily::Row,
+            false,
+        )
+        .unwrap_err();
+        let work = WordOperationWork::empty();
+        work.normalized_output
+            .lock()
+            .unwrap()
+            .property_validation_reads = usize::MAX;
+        let emission = work.field_xml_emission();
+        let mut output = Writer::new(Vec::new());
+        let observed = crate::properties::write_cnf_style_source(
+            &mut output,
+            malformed,
+            None,
+            &PropertyReplayContext {
+                role: XmlWriteRole::Publication,
+                original: None,
+                foreign_word_namespace: None,
+                emission: Some(&emission),
+            },
+            crate::styles::StylesLayerFamily::Row,
+            false,
+        )
+        .unwrap_err();
+        assert_eq!(
+            observed.to_string(),
+            plain.to_string(),
+            "original failed Reader wins over real simultaneous counter overflow"
+        );
+        let ledger = work.normalized_output.lock().unwrap();
+        assert!(ledger.refused);
+        assert_eq!(ledger.property_validation_reads, usize::MAX);
+        assert!(ledger.property_validation_bytes <= malformed.len());
+        assert!(output.into_inner().is_empty());
+        drop(ledger);
+        let raw = br#"<w:cnfStyle w:val='100000000000'/>"#;
+        let mut output = Writer::new(Vec::new());
+        assert!(
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                raw,
+                Some("100000000000"),
+                &PropertyReplayContext {
+                    role: XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: Some(&emission)
+                },
+                crate::styles::StylesLayerFamily::Row,
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            output.into_inner().is_empty(),
+            "sticky refusal never becomes successful output"
+        );
+    }
+
+    #[test]
+    fn cnf_style_paragraph_policy_keeps_old_domain_without_table_reads() {
+        use super::*;
+        let work = WordOperationWork::empty();
+        let emission = work.field_xml_emission();
+        let context = PropertyReplayContext {
+            role: XmlWriteRole::Publication,
+            original: None,
+            foreign_word_namespace: None,
+            emission: Some(&emission),
+        };
+        let mut output = Writer::new(Vec::new());
+        assert!(
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                br#"<w:cnfStyle xmlns:x='urn:keep' x:flag='KEEP'/>"#,
+                Some("100000000000"),
+                &context,
+                crate::styles::StylesLayerFamily::Paragraph,
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                br#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep' x:flag='&nbsp;'/>"#,
+                Some("100000000000"),
+                &context,
+                crate::styles::StylesLayerFamily::Paragraph,
+                false
+            )
+            .is_err()
+        );
+        let ledger = work.normalized_output.lock().unwrap();
+        assert_eq!(
+            (
+                ledger.property_validation_reads,
+                ledger.property_validation_bytes
+            ),
+            (0, 0)
+        );
+        assert!(output.into_inner().is_empty());
+    }
+
     #[test]
     fn fx349_exact_complex_inner_hyperlink_has_real_outer_and_child_owners() {
         use super::*;

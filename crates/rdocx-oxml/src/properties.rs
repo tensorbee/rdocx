@@ -1151,6 +1151,356 @@ fn residual_emit_children(
     }
 }
 
+// This branch owns only Word val on a reader-selected cnfStyle carrier.
+// Attribute and namespace checks precede lexical span selection. The original
+// header, quotes, declarations and opaque suffix otherwise remain byte exact.
+pub(crate) fn write_cnf_style_source<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    value: Option<&str>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    family: crate::styles::StylesLayerFamily,
+    preserve_assignment: bool,
+) -> Result<()> {
+    let invalid = || OxmlError::InvalidValue("cnfStyle scalar source bounds missing".into());
+    let table = match family {
+        crate::styles::StylesLayerFamily::Paragraph => false,
+        crate::styles::StylesLayerFamily::Row | crate::styles::StylesLayerFamily::Cell => true,
+        _ => return Err(invalid()),
+    };
+    let mut local_reads = 0usize;
+    let mut local_bytes = 0usize;
+    let mut note_read = |before: u64, after: u64| -> Result<()> {
+        let before = usize::try_from(before).map_err(|_| invalid())?;
+        let after = usize::try_from(after).map_err(|_| invalid())?;
+        if let Some(emission) = context.emission {
+            emission.record_property_validation_read(before, after)
+        } else {
+            local_reads = local_reads.checked_add(1).ok_or_else(invalid)?;
+            local_bytes = after
+                .checked_sub(before)
+                .and_then(|bytes| local_bytes.checked_add(bytes))
+                .ok_or_else(invalid)?;
+            Ok(())
+        }
+    };
+    let mut reader = Reader::from_reader(raw);
+    let before = reader.buffer_position();
+    let first = reader.read_event();
+    let first_charge = if table {
+        note_read(before, reader.buffer_position())
+    } else {
+        Ok(())
+    };
+    let (start, close, empty) = match first? {
+        Event::Empty(start) => (start, 2usize, true),
+        Event::Start(start) => (start, 1usize, false),
+        _ => return Err(invalid()),
+    };
+    let header_end = reader.buffer_position();
+    let snapshot = crate::text::emitted_bindings();
+    let bindings = context
+        .original
+        .map_or_else(|| snapshot.bindings(), |original| original.to_vec());
+    let mut prefixes = crate::numbering::property_scalar_prefixes(&start, &bindings)?;
+    if context.original.is_none() && !crate::text::scoped_property_names(context.role) {
+        prefixes = word_prefixes_at(&start, &["w".to_owned()])?.into_owned();
+    }
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        std::str::from_utf8(attribute.key.as_ref())?;
+        if !table {
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
+        }
+    }
+    let table_value = if table {
+        get_word_val_attr(&start, &prefixes)?
+    } else {
+        None
+    };
+    let collect_names = table && value.is_some() && table_value.is_none() && !preserve_assignment;
+    let insertion_bindings = if collect_names {
+        context.original.map_or_else(
+            || snapshot.genuine_bindings_for(raw),
+            |original| original.to_vec(),
+        )
+    } else {
+        Vec::new()
+    };
+    let mut namespace_scopes = Vec::new();
+    let mut namespace_uses = Vec::new();
+    if table {
+        if !is_word_element(start.name().as_ref(), b"cnfStyle", &prefixes)
+            || (family == crate::styles::StylesLayerFamily::Row && !empty)
+        {
+            return Err(invalid());
+        }
+        first_charge?;
+        if collect_names {
+            let declarations = crate::text::raw_namespace_declarations(&start)?;
+            crate::text::record_external_bindings_used(
+                &start,
+                &namespace_scopes,
+                &declarations,
+                &insertion_bindings,
+                &mut namespace_uses,
+            )?;
+            if !empty {
+                namespace_scopes.push(declarations);
+            }
+        }
+        let mut depth = usize::from(!empty);
+        while depth != 0 {
+            let before = reader.buffer_position();
+            let result = reader.read_event();
+            let charged = note_read(before, reader.buffer_position());
+            let event = result?;
+            charged?;
+            match event {
+                Event::Start(element) => {
+                    if collect_names {
+                        let declarations = crate::text::raw_namespace_declarations(&element)?;
+                        crate::text::record_external_bindings_used(
+                            &element,
+                            &namespace_scopes,
+                            &declarations,
+                            &insertion_bindings,
+                            &mut namespace_uses,
+                        )?;
+                        namespace_scopes.push(declarations);
+                    }
+                    depth = depth.checked_add(1).ok_or_else(invalid)?;
+                }
+                Event::Empty(element) if collect_names => {
+                    let declarations = crate::text::raw_namespace_declarations(&element)?;
+                    crate::text::record_external_bindings_used(
+                        &element,
+                        &namespace_scopes,
+                        &declarations,
+                        &insertion_bindings,
+                        &mut namespace_uses,
+                    )?;
+                }
+                Event::End(_) => {
+                    if collect_names {
+                        namespace_scopes.pop();
+                    }
+                    depth = depth.checked_sub(1).ok_or_else(invalid)?;
+                }
+                Event::Eof => return Err(invalid()),
+                _ => {}
+            }
+        }
+        let before = reader.buffer_position();
+        let result = reader.read_event();
+        let charged = note_read(before, reader.buffer_position());
+        let last = result?;
+        charged?;
+        if !matches!(last, Event::Eof) {
+            return Err(invalid());
+        }
+        if preserve_assignment {
+            let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
+            return context.write_raw(writer, &raw);
+        }
+    }
+    if value.is_some()
+        && (if table {
+            table_value.as_deref() == value
+        } else {
+            get_word_val_attr(&start, &prefixes)?.as_deref() == value
+        })
+    {
+        let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
+        return context.write_raw(writer, &raw);
+    }
+    let attrs = start.attributes_raw();
+    let offset = usize::try_from(header_end)
+        .map_err(|_| invalid())?
+        .checked_sub(close)
+        .and_then(|n| n.checked_sub(attrs.len()))
+        .ok_or_else(invalid)?;
+    let mut edits = Vec::new();
+    let mut cursor = 0usize;
+    while cursor < attrs.len() {
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        if cursor == attrs.len() {
+            break;
+        }
+        let key_start = cursor;
+        while attrs
+            .get(cursor)
+            .is_some_and(|b| !b.is_ascii_whitespace() && *b != b'=')
+        {
+            cursor += 1;
+        }
+        let key = &attrs[key_start..cursor];
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        if attrs.get(cursor) != Some(&b'=') {
+            return Err(invalid());
+        }
+        cursor += 1;
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        let quote = *attrs
+            .get(cursor)
+            .filter(|b| matches!(**b, b'\'' | b'"'))
+            .ok_or_else(invalid)?;
+        cursor += 1;
+        let value_start = cursor;
+        while attrs.get(cursor).is_some_and(|b| *b != quote) {
+            cursor += 1;
+        }
+        if cursor == attrs.len() {
+            return Err(invalid());
+        }
+        if is_word_attribute(key, b"val", &prefixes) {
+            edits.push(if value.is_some() {
+                offset + value_start..offset + cursor
+            } else {
+                offset + key_start..offset + cursor + 1
+            });
+        }
+        cursor += 1;
+    }
+    if edits.is_empty() && !table {
+        return Err(invalid());
+    }
+    let added = value
+        .unwrap_or("")
+        .bytes()
+        .try_fold(0usize, |length, byte| {
+            length
+                .checked_add(match byte {
+                    b'&' => 5,
+                    b'<' | b'>' => 4,
+                    b'\'' | b'"' => 6,
+                    b'\t' => 4,
+                    b'\n' | b'\r' => 5,
+                    _ => 1,
+                })
+                .ok_or_else(invalid)
+        })?;
+    if edits.is_empty() {
+        if !table {
+            return Err(invalid());
+        }
+        let Some(value) = value else {
+            let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
+            return context.write_raw(writer, &raw);
+        };
+        let local = crate::text::raw_namespace_declarations(&start)?;
+        let mut names = insertion_bindings;
+        for (prefix, uri) in &local {
+            names.retain(|(known, _)| *known != prefix);
+            names.push((prefix.as_str(), uri.as_str()));
+        }
+        // The original Reader supplied these external uses, including absent
+        // MC/QName value bindings and descendant names under their real scopes.
+        for (prefix, namespace) in &namespace_uses {
+            if !names.iter().any(|(known, _)| *known == prefix) {
+                names.push((prefix.as_str(), namespace.as_deref().unwrap_or("")));
+            }
+        }
+        let element_name = start.name();
+        let name = std::str::from_utf8(element_name.as_ref())?;
+        let preferred = name
+            .split_once(':')
+            .map(|(prefix, _)| prefix)
+            .filter(|prefix| prefixes.iter().any(|candidate| candidate == prefix));
+        let plan = if let Some(prefix) = preferred {
+            let mut plan = crate::text::GeneratedWordName::fixed(prefix);
+            plan.declaration = !names.contains(&(prefix, W_NS));
+            plan
+        } else {
+            crate::text::generated_word_name(&names)?
+        };
+        let declaration = if plan.declaration {
+            plan.prefix_len()
+                .checked_add(W_NS.len())
+                .and_then(|n| n.checked_add(10))
+                .ok_or_else(invalid)?
+        } else {
+            0
+        };
+        let inserted = plan
+            .prefix_len()
+            .checked_add(added)
+            .and_then(|n| n.checked_add(8))
+            .and_then(|n| n.checked_add(declaration))
+            .ok_or_else(invalid)?;
+        let length = raw
+            .len()
+            .checked_add(inserted)
+            .filter(|n| *n <= isize::MAX as usize)
+            .ok_or_else(invalid)?;
+        if let Some(emission) = context.emission {
+            emission.reserve_inner_xml(length)?;
+        }
+        let prefix = plan.render();
+        let insert_at = usize::try_from(header_end)
+            .map_err(|_| invalid())?
+            .checked_sub(close)
+            .ok_or_else(invalid)?;
+        let mut merged = Vec::with_capacity(length);
+        merged.extend_from_slice(&raw[..insert_at]);
+        if plan.declaration {
+            merged.extend_from_slice(b" xmlns:");
+            merged.extend_from_slice(prefix.as_bytes());
+            merged.extend_from_slice(b"=\"");
+            merged.extend_from_slice(W_NS.as_bytes());
+            merged.push(b'"');
+        }
+        merged.push(b' ');
+        merged.extend_from_slice(prefix.as_bytes());
+        merged.extend_from_slice(b":val=\"");
+        crate::text::append_escaped_attribute(&mut merged, value);
+        merged.push(b'"');
+        merged.extend_from_slice(&raw[insert_at..]);
+        debug_assert_eq!(merged.len(), length);
+        let raw = crate::text::without_publication_word_declaration(&merged, context.role)?;
+        let _transport = context
+            .emission
+            .map(|emission| emission.prepaid_xml_transport(&raw))
+            .transpose()?;
+        return context.write_raw(writer, &raw);
+    }
+    let mut length = raw.len();
+    for span in &edits {
+        length = length
+            .checked_sub(span.len())
+            .and_then(|n| n.checked_add(added))
+            .ok_or_else(invalid)?;
+    }
+    if length > isize::MAX as usize {
+        return Err(invalid());
+    }
+    if let Some(emission) = context.emission {
+        emission.reserve_inner_xml(length)?;
+    }
+    let mut merged = Vec::with_capacity(length);
+    let mut copied = 0usize;
+    for span in edits {
+        merged.extend_from_slice(&raw[copied..span.start]);
+        if let Some(value) = value {
+            crate::text::append_escaped_attribute(&mut merged, value);
+        }
+        copied = span.end;
+    }
+    merged.extend_from_slice(&raw[copied..]);
+    let raw = crate::text::without_publication_word_declaration(&merged, context.role)?;
+    let _transport = context
+        .emission
+        .map(|emission| emission.prepaid_xml_transport(&raw))
+        .transpose()?;
+    context.write_raw(writer, &raw)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -18,6 +18,7 @@ use crate::properties::{
     raw_is_modeled_attribute_carrier, raw_occurrence, record_modeled_toggle_candidate,
     remove_redundant_modeled_toggle_candidate, replay_modeled_toggle_raw,
     toggle_element_is_explicitly_empty, toggle_has_unsupported_attributes, word_prefixes_at,
+    write_cnf_style_source,
 };
 use crate::raw_xml::{capture_element, capture_empty_element};
 
@@ -3547,145 +3548,6 @@ fn write_justification<W: std::io::Write>(
     start.write(writer, true)
 }
 
-// This branch owns only Word val on a reader-selected cnfStyle carrier.
-// Attribute and namespace checks precede lexical span selection. The original
-// header, quotes, declarations and opaque suffix otherwise remain byte exact.
-fn write_cnf_style_source<W: std::io::Write>(
-    writer: &mut Writer<W>,
-    raw: &[u8],
-    value: Option<&str>,
-    context: &crate::text::PropertyReplayContext<'_>,
-) -> Result<()> {
-    let invalid =
-        || crate::error::OxmlError::InvalidValue("cnfStyle scalar source bounds missing".into());
-    let mut reader = Reader::from_reader(raw);
-    let (start, close) = match reader.read_event()? {
-        Event::Empty(start) => (start, 2usize),
-        Event::Start(start) => (start, 1usize),
-        _ => return Err(invalid()),
-    };
-    let snapshot = crate::text::emitted_bindings();
-    let bindings = context
-        .original
-        .map_or_else(|| snapshot.bindings(), |original| original.to_vec());
-    let mut prefixes = crate::numbering::property_scalar_prefixes(&start, &bindings)?;
-    if context.original.is_none() && !crate::text::scoped_property_names(context.role) {
-        // The ordinary legacy reader admits its conventional w alias. Real
-        // local declarations still override it, including a foreign shadow.
-        prefixes = word_prefixes_at(&start, &["w".to_owned()])?.into_owned();
-    }
-    for attribute in start.attributes() {
-        let attribute = attribute?;
-        std::str::from_utf8(attribute.key.as_ref())?;
-        attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-    }
-    if value.is_some() && get_word_val_attr(&start, &prefixes)?.as_deref() == value {
-        let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
-        return context.write_raw(writer, &raw);
-    }
-    let attrs = start.attributes_raw();
-    let offset = usize::try_from(reader.buffer_position())
-        .map_err(|_| invalid())?
-        .checked_sub(close)
-        .and_then(|n| n.checked_sub(attrs.len()))
-        .ok_or_else(invalid)?;
-    let mut edits = Vec::new();
-    let mut cursor = 0usize;
-    while cursor < attrs.len() {
-        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
-            cursor += 1;
-        }
-        if cursor == attrs.len() {
-            break;
-        }
-        let key_start = cursor;
-        while attrs
-            .get(cursor)
-            .is_some_and(|b| !b.is_ascii_whitespace() && *b != b'=')
-        {
-            cursor += 1;
-        }
-        let key = &attrs[key_start..cursor];
-        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
-            cursor += 1;
-        }
-        if attrs.get(cursor) != Some(&b'=') {
-            return Err(invalid());
-        }
-        cursor += 1;
-        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
-            cursor += 1;
-        }
-        let quote = *attrs
-            .get(cursor)
-            .filter(|b| matches!(**b, b'\'' | b'"'))
-            .ok_or_else(invalid)?;
-        cursor += 1;
-        let value_start = cursor;
-        while attrs.get(cursor).is_some_and(|b| *b != quote) {
-            cursor += 1;
-        }
-        if cursor == attrs.len() {
-            return Err(invalid());
-        }
-        if is_word_attribute(key, b"val", &prefixes) {
-            edits.push(if value.is_some() {
-                offset + value_start..offset + cursor
-            } else {
-                offset + key_start..offset + cursor + 1
-            });
-        }
-        cursor += 1;
-    }
-    if edits.is_empty() {
-        return Err(invalid());
-    }
-    let added = value
-        .unwrap_or("")
-        .bytes()
-        .try_fold(0usize, |length, byte| {
-            length
-                .checked_add(match byte {
-                    b'&' => 5,
-                    b'<' | b'>' => 4,
-                    b'\'' | b'"' => 6,
-                    b'\t' => 4,
-                    b'\n' | b'\r' => 5,
-                    _ => 1,
-                })
-                .ok_or_else(invalid)
-        })?;
-    let mut length = raw.len();
-    for span in &edits {
-        length = length
-            .checked_sub(span.len())
-            .and_then(|n| n.checked_add(added))
-            .ok_or_else(invalid)?;
-    }
-    if length > isize::MAX as usize {
-        return Err(invalid());
-    }
-    if let Some(emission) = context.emission {
-        emission.reserve_inner_xml(length)?;
-    }
-    let mut merged = Vec::with_capacity(length);
-    let mut copied = 0usize;
-    for span in edits {
-        merged.extend_from_slice(&raw[copied..span.start]);
-        if let Some(value) = value {
-            crate::text::append_escaped_attribute(&mut merged, value);
-        }
-        copied = span.end;
-    }
-    merged.extend_from_slice(&raw[copied..]);
-    let raw = crate::text::without_publication_word_declaration(&merged, context.role)?;
-    let _transport = context
-        .emission
-        .map(|emission| emission.prepaid_xml_transport(&raw))
-        .transpose()?;
-    context.write_raw(writer, &raw)
-}
-
 fn write_ppr_with_positioned_raw<W: std::io::Write>(
     writer: &mut Writer<W>,
     generated: &[u8],
@@ -3800,6 +3662,8 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                         &ppr.revision_xml[index],
                         ppr.cnf_style.as_deref(),
                         context,
+                        crate::styles::StylesLayerFamily::Paragraph,
+                        false,
                     )?;
                 } else {
                     let attributes = crate::properties::modeled_toggle_attributes(
@@ -3956,7 +3820,14 @@ fn write_ppr_raw_before<W: std::io::Write>(
             // No generated cnfStyle event exists after a clear. Only actual
             // selected/duplicate scalar carriers lose their owned Word val.
             // Raw-only named or expanded source remains on ordinary replay.
-            write_cnf_style_source(writer, &ppr.revision_xml[index], None, context)?;
+            write_cnf_style_source(
+                writer,
+                &ppr.revision_xml[index],
+                None,
+                context,
+                crate::styles::StylesLayerFamily::Paragraph,
+                false,
+            )?;
             if let Some(observer) = styles.as_deref_mut() {
                 // This output has no modeled assignment to associate with the
                 // generated record. Keep the real raw write and decline proof.
@@ -4568,7 +4439,17 @@ mod tests {
         };
         let mut output = Writer::new(Vec::new());
         let oversized = "&".repeat(100_000);
-        assert!(write_cnf_style_source(&mut output, raw, Some(&oversized), &context).is_err());
+        assert!(
+            write_cnf_style_source(
+                &mut output,
+                raw,
+                Some(&oversized),
+                &context,
+                crate::styles::StylesLayerFamily::Paragraph,
+                false
+            )
+            .is_err()
+        );
         assert!(output.into_inner().is_empty());
         assert!(work.resource_refused());
 
@@ -4585,7 +4466,15 @@ mod tests {
             emission: None,
         };
         let mut output = Writer::new(Vec::new());
-        write_cnf_style_source(&mut output, raw, None, &context).unwrap();
+        write_cnf_style_source(
+            &mut output,
+            raw,
+            None,
+            &context,
+            crate::styles::StylesLayerFamily::Paragraph,
+            false,
+        )
+        .unwrap();
         let output = output.into_inner();
         assert!(
             std::str::from_utf8(&output)
@@ -4603,7 +4492,17 @@ mod tests {
             ..context
         };
         let mut refused = Writer::new(Vec::new());
-        assert!(write_cnf_style_source(&mut refused, external.as_bytes(), None, &context).is_err());
+        assert!(
+            write_cnf_style_source(
+                &mut refused,
+                external.as_bytes(),
+                None,
+                &context,
+                crate::styles::StylesLayerFamily::Paragraph,
+                false
+            )
+            .is_err()
+        );
         assert!(refused.into_inner().is_empty());
     }
 

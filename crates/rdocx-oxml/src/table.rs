@@ -225,6 +225,90 @@ fn write_extras_at<W: std::io::Write>(
     Ok(())
 }
 
+// MAX is public assigning-occurrence DATA at this owner only, never Source proof.
+fn write_cnf_style_occurrences<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    extra_xml: &[(usize, Vec<u8>)],
+    value: Option<&str>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    prefix: &str,
+    family: crate::styles::StylesLayerFamily,
+    mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+) -> Result<()> {
+    let selected = extra_xml.iter().rposition(|(at, _)| *at == usize::MAX);
+    let mut occurrence = 0usize;
+    for (index, (at, raw)) in extra_xml.iter().enumerate() {
+        if *at != 0 && *at != usize::MAX {
+            continue;
+        }
+        if *at == usize::MAX {
+            let frame = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    family,
+                    0,
+                    occurrence,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            let written = crate::properties::write_cnf_style_source(
+                writer,
+                raw,
+                value,
+                context,
+                family,
+                value.is_some() && Some(index) != selected,
+            );
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), frame) {
+                observer.layer.finish_property(
+                    frame,
+                    Some(observer.position.get()),
+                    written.is_ok(),
+                    true,
+                );
+            }
+            written?;
+        } else {
+            // Unmarked public DATA keeps the original direct raw contract.
+            writer.get_mut().write_all(raw)?;
+        }
+        occurrence = occurrence
+            .checked_add(1)
+            .ok_or_else(|| OxmlError::InvalidValue("cnfStyle source occurrence overflow".into()))?;
+    }
+    if selected.is_none()
+        && let Some(value) = value
+    {
+        let frame = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                family,
+                0,
+                occurrence,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
+        let written = (|| -> Result<()> {
+            let mut element =
+                crate::text::FieldXmlStart::word(prefix, "cnfStyle", context.emission)?;
+            element.push_word(prefix, "val", value)?;
+            element.write(writer, true)
+        })();
+        if let (Some(observer), Some(frame)) = (styles, frame) {
+            observer.layer.finish_property(
+                frame,
+                Some(observer.position.get()),
+                written.is_ok(),
+                true,
+            );
+        }
+        written?;
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)] // Preserve the actual boundary and inherited emission contexts.
 fn write_boundary<W: std::io::Write>(
     writer: &mut Writer<W>,
@@ -2205,6 +2289,10 @@ pub struct CT_TrPr {
     #[doc(hidden)]
     pub revision_xml_positions: Vec<usize>,
     /// Other row properties retained at their schema insertion slots.
+    /// Position `usize::MAX` marks an assigning Empty Word `cnfStyle` carrier.
+    /// Its original XML is retained, with only Word `val` owned by `cnf_style`.
+    /// Valid caller-built marks have the same DATA semantics. Malformed or
+    /// non-Word marks refuse serialization and never supply Source authority.
     pub extra_xml: Vec<(usize, Vec<u8>)>,
     /// Whether `extra_xml` holds a Word `w:moveFrom` marker with an id and an
     /// author, which `Document::accept_all` removes the row for.
@@ -2306,6 +2394,13 @@ impl CT_TrPr {
                         styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"cnfStyle", &prefixes) {
                         pr.cnf_style = get_word_val_attr(e, &prefixes)?;
+                        pr.extra_xml.push((
+                            usize::MAX,
+                            crate::text::raw_with_external_bindings(
+                                &capture_empty_element(e)?,
+                                owner_bindings,
+                            )?,
+                        ));
                         styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"cantSplit", &prefixes) {
                         pr.cant_split = Some(parse_word_toggle(e, &prefixes)?);
@@ -2461,28 +2556,20 @@ impl CT_TrPr {
         root.write(writer, false)?;
 
         // cnfStyle comes first in the schema sequence for both trPr and tcPr.
-        write_extras_at(writer, &self.extra_xml, 0)?;
-        let styles_field = styles.as_deref_mut().map(|observer| {
-            let start = observer.position.get();
-            observer.layer.begin_property(
-                crate::styles::StylesLayerFamily::Row,
-                0,
-                0,
-                start..start.saturating_add(1),
-                false,
-            )
-        });
-        if let Some(ref cnf) = self.cnf_style {
-            let mut e = crate::text::FieldXmlStart::word(&prefix, "cnfStyle", emission)?;
-            e.push_word(&prefix, "val", cnf.as_str())?;
-            e.write(writer, true)?;
-        }
-
-        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
-            observer
-                .layer
-                .finish_property(frame, Some(observer.position.get()), true, true);
-        }
+        write_cnf_style_occurrences(
+            writer,
+            &self.extra_xml,
+            self.cnf_style.as_deref(),
+            &crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission,
+            },
+            &prefix,
+            crate::styles::StylesLayerFamily::Row,
+            styles.as_deref_mut(),
+        )?;
         write_extras_at(writer, &self.extra_xml, 1)?;
         write_extras_at(writer, &self.extra_xml, 2)?;
         let styles_field = styles.as_deref_mut().map(|observer| {
@@ -2893,6 +2980,10 @@ pub struct CT_TcPr {
     /// `w:cnfStyle` — which conditional parts of the table style this cell is.
     pub cnf_style: Option<String>,
     /// Unmodelled property children retained at their schema insertion slots.
+    /// Position `usize::MAX` marks an assigning Empty or Start Word `cnfStyle`
+    /// carrier. Its children and opaque attributes remain original XML, while
+    /// `cnf_style` owns only Word `val`. Valid caller-built marks have the same
+    /// DATA semantics. Invalid marks refuse and never supply Source authority.
     #[doc(hidden)]
     pub extra_xml: Vec<(usize, Vec<u8>)>,
 }
@@ -2939,7 +3030,22 @@ impl CT_TcPr {
                     let prefixes = word_prefixes_at(e, word_prefixes)?;
                     let (at, next) = tc_pr_raw_boundary(e.name().as_ref(), boundary, &prefixes);
                     styles_slot = u8::try_from(at).ok();
-                    if Self::parse_property_element(e, &mut pr, &prefixes, &mut styles_assigned)? {
+                    if is_word_element(e.name().as_ref(), b"cnfStyle", &prefixes) {
+                        Self::parse_property_element(e, &mut pr, &prefixes, &mut styles_assigned)?;
+                        pr.extra_xml.push((
+                            usize::MAX,
+                            crate::text::raw_with_external_bindings(
+                                &capture_empty_element(e)?,
+                                owner_bindings,
+                            )?,
+                        ));
+                        boundary = next;
+                    } else if Self::parse_property_element(
+                        e,
+                        &mut pr,
+                        &prefixes,
+                        &mut styles_assigned,
+                    )? {
                         boundary = next;
                     } else {
                         pr.extra_xml.push((
@@ -3018,6 +3124,16 @@ impl CT_TcPr {
                         pr.cell_margin = Some(parsed?);
                         styles_assigned = true;
                         styles_composite = styles.is_some();
+                        boundary = next;
+                    } else if is_word_element(name.as_ref(), b"cnfStyle", &prefixes) {
+                        Self::parse_property_element(e, &mut pr, &prefixes, &mut styles_assigned)?;
+                        pr.extra_xml.push((
+                            usize::MAX,
+                            crate::text::raw_with_external_bindings(
+                                &capture_element(reader, e)?,
+                                owner_bindings,
+                            )?,
+                        ));
                         boundary = next;
                     } else if Self::parse_property_element(
                         e,
@@ -3187,28 +3303,20 @@ impl CT_TcPr {
 
         start.write(writer, false)?;
 
-        write_extras_at(writer, &self.extra_xml, 0)?;
-        let styles_field = styles.as_deref_mut().map(|observer| {
-            let start = observer.position.get();
-            observer.layer.begin_property(
-                crate::styles::StylesLayerFamily::Cell,
-                0,
-                0,
-                start..start.saturating_add(1),
-                false,
-            )
-        });
-        if let Some(ref cnf) = self.cnf_style {
-            let mut e = crate::text::FieldXmlStart::word(&prefix, "cnfStyle", emission)?;
-            e.push_word(&prefix, "val", cnf.as_str())?;
-            e.write(writer, true)?;
-        }
-
-        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
-            observer
-                .layer
-                .finish_property(frame, Some(observer.position.get()), true, true);
-        }
+        write_cnf_style_occurrences(
+            writer,
+            &self.extra_xml,
+            self.cnf_style.as_deref(),
+            &crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission,
+            },
+            &prefix,
+            crate::styles::StylesLayerFamily::Cell,
+            styles.as_deref_mut(),
+        )?;
         write_extras_at(writer, &self.extra_xml, 1)?;
         let styles_field = styles.as_deref_mut().map(|observer| {
             let start = observer.position.get();
@@ -5163,6 +5271,310 @@ pub(crate) fn source_value_is_modeled(
 mod tests {
     use super::*;
 
+    #[test]
+    fn cnf_style_insertion_reserves_absent_mc_value_prefixes_with_none_partner() {
+        let raw = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006' mc:Ignorable='w rdocxW'/>"#;
+        for value in [Some("100000000000"), None] {
+            let context = crate::text::PropertyReplayContext {
+                role: XmlWriteRole::Source,
+                original: None,
+                foreign_word_namespace: None,
+                emission: None,
+            };
+            let mut output = Writer::new(Vec::new());
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                raw,
+                value,
+                &context,
+                crate::styles::StylesLayerFamily::Row,
+                false,
+            )
+            .unwrap();
+            let bytes = output.into_inner();
+            if value.is_none() {
+                assert_eq!(
+                    bytes, raw,
+                    "None preserves the entire original opaque carrier"
+                );
+            } else {
+                let xml = std::str::from_utf8(&bytes).unwrap();
+                assert!(xml.contains("mc:Ignorable='w rdocxW'"), "{xml}");
+                assert!(
+                    !xml.contains("xmlns:w=") && !xml.contains("xmlns:rdocxW="),
+                    "unknown token bindings remain absent: {xml}"
+                );
+                assert!(xml.contains("xmlns:rdocxW1=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""), "{xml}");
+                assert!(xml.contains("rdocxW1:val=\"100000000000\""), "{xml}");
+            }
+        }
+    }
+
+    #[test]
+    fn cnf_style_insertion_reserves_descendant_uses_in_actual_scopes_with_none_partner() {
+        let raw = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006'><w:leaf mc:ProcessContent='rdocxW:item'/><!--keep--><?keep data?></cnfStyle>"#;
+        for value in [Some("001000000001"), None] {
+            let context = crate::text::PropertyReplayContext {
+                role: XmlWriteRole::Source,
+                original: None,
+                foreign_word_namespace: None,
+                emission: None,
+            };
+            let mut output = Writer::new(Vec::new());
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                raw,
+                value,
+                &context,
+                crate::styles::StylesLayerFamily::Cell,
+                false,
+            )
+            .unwrap();
+            let bytes = output.into_inner();
+            if value.is_none() {
+                assert_eq!(
+                    bytes, raw,
+                    "None retains the original whole expanded carrier"
+                );
+            } else {
+                let xml = std::str::from_utf8(&bytes).unwrap();
+                assert!(xml.contains("<w:leaf mc:ProcessContent='rdocxW:item'/><!--keep--><?keep data?></cnfStyle>"), "{xml}");
+                assert!(
+                    !xml.contains("xmlns:w=") && !xml.contains("xmlns:rdocxW="),
+                    "neither descendant name nor QName-value meaning changes: {xml}"
+                );
+                assert!(xml.contains("rdocxW1:val=\"001000000001\""), "{xml}");
+            }
+        }
+        let scoped = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:leaf xmlns:w='urn:local'/></cnfStyle>"#;
+        let context = crate::text::PropertyReplayContext {
+            role: XmlWriteRole::Source,
+            original: None,
+            foreign_word_namespace: None,
+            emission: None,
+        };
+        let mut output = Writer::new(Vec::new());
+        crate::properties::write_cnf_style_source(
+            &mut output,
+            scoped,
+            Some("100000000000"),
+            &context,
+            crate::styles::StylesLayerFamily::Cell,
+            false,
+        )
+        .unwrap();
+        let bytes = output.into_inner();
+        let xml = std::str::from_utf8(&bytes).unwrap();
+        assert!(
+            xml.contains("w:val=\"100000000000\""),
+            "local child shadow does not occupy a root-only fresh binding: {xml}"
+        );
+        assert!(
+            xml.contains("<w:leaf xmlns:w='urn:local'/></cnfStyle>"),
+            "{xml}"
+        );
+    }
+
+    #[test]
+    fn cnf_style_row_start_stays_raw_and_cell_none_owns_only_word_val() {
+        let expanded =
+            r#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep'><x:leaf/></w:cnfStyle>"#;
+        let table = parse_table(&format!(
+            r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:trPr>{expanded}</w:trPr><w:tc><w:p/></w:tc></w:tr>"#
+        ));
+        assert!(
+            table.rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .is_none()
+        );
+        assert!(table_to_xml(&table).contains(expanded));
+        let raw = r#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main' val='unowned' xmlns:x='urn:keep' x:flag='&nbsp;'><x:leaf/></cnfStyle>"#;
+        let mut cell = CT_TcPr::default();
+        cell.extra_xml.push((usize::MAX, raw.as_bytes().to_vec()));
+        cell.cnf_style = Some("001000000001".into());
+        let mut writer = Writer::new(Vec::new());
+        cell.to_xml(&mut writer).unwrap();
+        let output = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(
+            output.contains("val='unowned'") && output.contains("x:flag='&nbsp;'"),
+            "{output}"
+        );
+        assert!(
+            output.contains(":val=\"001000000001\""),
+            "new owned attribute is qualified: {output}"
+        );
+        assert!(output.contains("<x:leaf/></cnfStyle>"));
+        cell.cnf_style = None;
+        let mut writer = Writer::new(Vec::new());
+        cell.to_xml(&mut writer).unwrap();
+        let cleared = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(
+            cleared.contains(raw),
+            "val-less Word carrier keeps unqualified value and opaque bytes: {cleared}"
+        );
+    }
+
+    #[test]
+    fn cnf_style_table_source_publication_alias_and_shadow_controls() {
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let xml = format!(
+            r#"<q:trPr xmlns:q='{W}' xmlns:w='urn:foreign' xmlns:x='urn:keep'><q:cnfStyle q:val='100000000001' x:flag='KEEP'/></q:trPr>"#
+        );
+        for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
+            for value in [Some("100000000001"), Some("010000000100"), None] {
+                let mut reader = Reader::from_str(&xml);
+                assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+                let prefixes = vec![
+                    "q".into(),
+                    crate::numbering::namespace_binding("q", W),
+                    crate::numbering::namespace_binding("w", "urn:foreign"),
+                    crate::numbering::namespace_binding("x", "urn:keep"),
+                ];
+                let owners = vec![
+                    ("q".into(), W.into()),
+                    ("w".into(), "urn:foreign".into()),
+                    ("x".into(), "urn:keep".into()),
+                ];
+                let mut row = CT_TrPr::from_xml_with_styles_observation(
+                    &mut reader,
+                    &prefixes,
+                    &owners,
+                    None,
+                )
+                .unwrap();
+                assert_eq!(row.cnf_style.as_deref(), Some("100000000001"));
+                row.cnf_style = value.map(str::to_owned);
+                let scope = [("q", W), ("w", "urn:foreign"), ("x", "urn:keep")];
+                let mut output = Writer::new(Vec::new());
+                row.write_xml_role_in(&mut output, role, Some(&scope), None)
+                    .unwrap();
+                let text = String::from_utf8(output.into_inner()).unwrap();
+                assert!(text.contains("x:flag='KEEP'"), "{text}");
+                assert_eq!(text.matches("cnfStyle").count(), 1);
+                let mut reader = Reader::from_str(&text);
+                assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+                let reopened = CT_TrPr::from_xml_with_styles_observation(
+                    &mut reader,
+                    &prefixes,
+                    &owners,
+                    None,
+                )
+                .unwrap();
+                assert_eq!(reopened.cnf_style.as_deref(), value);
+            }
+        }
+        let mut destination = BytesStart::new("w:destination");
+        destination.push_attribute(("xmlns:w", W));
+        destination.push_attribute(("xmlns:x", "urn:shadow"));
+        let _scope = crate::text::emitted_binding_scope(&destination, false, false).unwrap();
+        let original = [("w", W), ("x", "urn:keep")];
+        let context = crate::text::PropertyReplayContext {
+            role: XmlWriteRole::Publication,
+            original: Some(&original),
+            foreign_word_namespace: None,
+            emission: None,
+        };
+        let mut refused = Writer::new(Vec::new());
+        assert!(
+            crate::properties::write_cnf_style_source(
+                &mut refused,
+                br#"<w:cnfStyle w:val='100000000000' x:flag='KEEP'/>"#,
+                None,
+                &context,
+                crate::styles::StylesLayerFamily::Row,
+                false
+            )
+            .is_err()
+        );
+        assert!(refused.into_inner().is_empty());
+        let mut admitted = Writer::new(Vec::new());
+        crate::properties::write_cnf_style_source(
+            &mut admitted,
+            br#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep' x:flag='KEEP'/>"#,
+            None,
+            &context,
+            crate::styles::StylesLayerFamily::Row,
+            false,
+        )
+        .unwrap();
+        assert!(
+            String::from_utf8(admitted.into_inner())
+                .unwrap()
+                .contains("x:flag='KEEP'")
+        );
+    }
+
+    #[test]
+    fn cnf_style_table_styles_observation_keeps_actual_none_assignments() {
+        use crate::styles::CT_Styles;
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let xml = format!(
+            "<w:styles xmlns:w='{W}'><w:style w:type='table' w:styleId='Carrier'><w:trPr><w:cnfStyle w:val='100000000000' xmlns:x='urn:keep' x:first='R'/><w:cnfStyle xmlns:x='urn:keep' x:last='R'/></w:trPr><w:tcPr><w:cnfStyle w:val='001000000000' xmlns:x='urn:keep' x:cell='C'><x:leaf/></w:cnfStyle></w:tcPr></w:style></w:styles>"
+        );
+        for value in [None, Some("010000000001")] {
+            let mut model = CT_Styles::from_xml(xml.as_bytes()).unwrap();
+            assert!(
+                model.styles[0]
+                    .table_row_properties
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .is_none()
+            );
+            model.styles[0]
+                .table_row_properties
+                .as_mut()
+                .unwrap()
+                .cnf_style = value.map(str::to_owned);
+            model.styles[0]
+                .table_cell_properties
+                .as_mut()
+                .unwrap()
+                .cnf_style = value.map(str::to_owned);
+            let plan = model.full_publication_plan().unwrap();
+            let output = plan.conservative_xml().to_vec();
+            let text = std::str::from_utf8(&output).unwrap();
+            assert!(
+                text.contains("x:first='R'")
+                    && text.contains("x:last='R'")
+                    && text.contains("x:cell='C'"),
+                "{text}"
+            );
+            assert!(text.contains("<x:leaf/></w:cnfStyle>"), "{text}");
+            let reopened = CT_Styles::from_xml(&output).unwrap();
+            assert_eq!(
+                reopened.styles[0]
+                    .table_row_properties
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .as_deref(),
+                value
+            );
+            assert_eq!(
+                reopened.styles[0]
+                    .table_cell_properties
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .as_deref(),
+                value
+            );
+            let (selected, namespace_qualification) = plan.into_namespace_plan(None);
+            let ranges = namespace_qualification
+                .expect("healthy Row/Cell Some and actual None assignment observation");
+            assert!(
+                ranges
+                    .iter()
+                    .all(|range| range.start <= range.end && range.end <= selected.len())
+            );
+            assert_eq!(selected, output);
+        }
+    }
+
     fn parse_table_result(xml: &str) -> Result<CT_Tbl> {
         let full = format!("<w:tbl>{xml}</w:tbl>");
         let mut reader = Reader::from_str(&full);
@@ -5180,6 +5592,207 @@ mod tests {
 
     fn parse_table(xml: &str) -> CT_Tbl {
         parse_table_result(xml).unwrap()
+    }
+
+    #[test]
+    fn cnf_style_row_payload_survives_dirty_property_write_and_clear() {
+        let raw = r#"<w:cnfStyle w:val='100000000001' w:firstRow='1' xmlns:x='urn:keep' x:flag='a&amp;b'/>"#;
+        let mut table = parse_table(&format!(
+            r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:trPr>{raw}<w:hidden w:val="0"/></w:trPr><w:tc><w:p/></w:tc></w:tr>"#
+        ));
+        let held = table.clone();
+        assert_eq!(
+            table.rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .as_deref(),
+            Some("100000000001")
+        );
+        let written = table_to_xml(&table);
+        assert!(
+            written.contains(raw),
+            "unchanged qualified row carrier and lexical payload: {written}"
+        );
+        assert_eq!(written.matches("<w:cnfStyle").count(), 1);
+        table.rows[0].properties.as_mut().unwrap().cnf_style = Some("001000000010".into());
+        let changed = table_to_xml(&table);
+        assert!(changed.contains("w:val='001000000010'"), "{changed}");
+        assert!(
+            changed.contains("w:firstRow='1' xmlns:x='urn:keep' x:flag='a&amp;b'"),
+            "{changed}"
+        );
+        assert_eq!(
+            parse_table_result(
+                changed
+                    .strip_prefix("<w:tbl>")
+                    .unwrap()
+                    .strip_suffix("</w:tbl>")
+                    .unwrap()
+            )
+            .unwrap()
+            .rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .as_deref(),
+            Some("001000000010")
+        );
+        assert_eq!(
+            held.rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .as_deref(),
+            Some("100000000001")
+        );
+        table.rows[0].properties.as_mut().unwrap().cnf_style = None;
+        let cleared = table_to_xml(&table);
+        assert!(
+            !cleared.contains("w:val='100000000001'") && !cleared.contains("w:val='001000000010'"),
+            "{cleared}"
+        );
+        assert!(
+            cleared.contains("w:firstRow='1' xmlns:x='urn:keep' x:flag='a&amp;b'"),
+            "{cleared}"
+        );
+        assert_eq!(cleared.matches("<w:cnfStyle").count(), 1);
+        assert!(
+            cleared.contains(r#"<w:hidden w:val="false"/>"#),
+            "genuine Boolean neighbor: {cleared}"
+        );
+    }
+
+    #[test]
+    fn cnf_style_cell_payload_and_children_survive_dirty_write() {
+        for expanded in [false, true] {
+            let raw = if expanded {
+                r#"<w:cnfStyle w:val='001000000001' xmlns:x='urn:keep' x:flag='a&amp;b'><x:payload x:v='KEEP'/><!--keep--><?keep data?></w:cnfStyle>"#
+            } else {
+                r#"<w:cnfStyle w:val='001000000001' xmlns:x='urn:keep' x:flag='a&amp;b'/>"#
+            };
+            let mut table = parse_table(&format!(
+                r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:tc><w:tcPr>{raw}<w:noWrap w:val="0"/></w:tcPr><w:p/></w:tc></w:tr>"#
+            ));
+            assert_eq!(
+                table.rows[0].cells[0]
+                    .properties
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .as_deref(),
+                Some("001000000001")
+            );
+            let unchanged = table_to_xml(&table);
+            assert!(
+                unchanged.contains(raw),
+                "actual Cell Empty/Start carrier: {unchanged}"
+            );
+            table.rows[0].cells[0]
+                .properties
+                .as_mut()
+                .unwrap()
+                .cnf_style = Some("010000000100".into());
+            let changed = table_to_xml(&table);
+            assert!(changed.contains("w:val='010000000100'"), "{changed}");
+            assert!(changed.contains("x:flag='a&amp;b'"), "{changed}");
+            if expanded {
+                assert!(
+                    changed
+                        .contains("<x:payload x:v='KEEP'/><!--keep--><?keep data?></w:cnfStyle>"),
+                    "{changed}"
+                );
+            }
+            table.rows[0].cells[0]
+                .properties
+                .as_mut()
+                .unwrap()
+                .cnf_style = None;
+            let cleared = table_to_xml(&table);
+            assert!(cleared.contains("x:flag='a&amp;b'"), "{cleared}");
+            assert!(
+                !cleared.contains("w:val='001000000001'")
+                    && !cleared.contains("w:val='010000000100'"),
+                "{cleared}"
+            );
+            assert_eq!(cleared.matches("<w:cnfStyle").count(), 1);
+        }
+    }
+
+    #[test]
+    fn cnf_style_assigning_none_and_public_mark_keep_real_occurrence_order() {
+        let first = r#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep' x:id='first'/>"#;
+        let last = r#"<w:cnfStyle xmlns:x='urn:keep' x:id='last'/>"#;
+        let mut table = parse_table(&format!(
+            r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:trPr>{first}{last}</w:trPr><w:tc><w:p/></w:tc></w:tr>"#
+        ));
+        assert!(
+            table.rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .is_none(),
+            "last real Empty row assigns None"
+        );
+        let cleared = table_to_xml(&table);
+        assert!(
+            cleared.contains("x:id='first'") && cleared.contains("x:id='last'"),
+            "{cleared}"
+        );
+        assert!(
+            !cleared.contains("w:val='100000000000'"),
+            "earlier assignment cannot revive: {cleared}"
+        );
+        assert!(cleared.find("x:id='first'") < cleared.find("x:id='last'"));
+        table.rows[0].properties.as_mut().unwrap().cnf_style = Some("010000000001".into());
+        let changed = table_to_xml(&table);
+        assert_eq!(changed.matches("<w:cnfStyle").count(), 2);
+        assert!(
+            changed.contains("w:val='100000000000'"),
+            "earlier Some remains raw: {changed}"
+        );
+        assert!(
+            changed.contains(r#"w:val="010000000001""#),
+            "last val-less carrier receives current Some: {changed}"
+        );
+        let mut properties = CT_TrPr {
+            cnf_style: Some("001000000001".into()),
+            ..Default::default()
+        };
+        properties.extra_xml.push((usize::MAX, br#"<q:cnfStyle xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:keep" x:id="caller"/>"#.to_vec()));
+        let mut output = Vec::new();
+        properties.to_xml(&mut Writer::new(&mut output)).unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert!(
+            output.contains(r#"x:id="caller""#),
+            "caller-built marked DATA is emitted without source authority: {output}"
+        );
+        assert!(
+            output.contains(r#"q:val="001000000001""#),
+            "genuine bound nonempty Word alias: {output}"
+        );
+        assert_eq!(output.matches("cnfStyle").count(), 1);
+    }
+
+    #[test]
+    fn cnf_style_marked_foreign_or_trailing_payload_refuses() {
+        for raw in [
+            br#"<x:cnfStyle xmlns:x="urn:foreign"/>"#.as_slice(),
+            br#"<w:cnfStyle/><w:cnfStyle/>"#.as_slice(),
+            br#"<w:hidden/>"#.as_slice(),
+        ] {
+            let mut properties = CT_TrPr::default();
+            properties.extra_xml.push((usize::MAX, raw.to_vec()));
+            let mut output = Vec::new();
+            assert!(
+                properties.to_xml(&mut Writer::new(&mut output)).is_err(),
+                "invalid public assigning mark must not be silently ignored"
+            );
+        }
     }
 
     // F-X314 A4. The table style reference decodes once, the caption is not

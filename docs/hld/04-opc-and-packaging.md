@@ -1849,6 +1849,33 @@ nonprojecting. Retained output uses the actual property namespace and resource
 checks. A cleared raw carrier has no generated scalar assignment to report to
 Styles observation, so unsupported correspondence declines conservatively.
 
+
+Row Empty `w:cnfStyle` and cell Empty or Start `w:cnfStyle` occurrences retain
+assigning XML DATA in their existing `extra_xml` vectors at `usize::MAX`.
+The last marked occurrence receives a present scalar edit. Clearing removes
+owned Word `val` attributes from every marked occurrence, preserving their
+other attributes, lexical spelling and children. Row Start occurrences remain
+unmarked raw XML and never become scalar assignments. Valid caller-built marks
+have the same DATA behavior, while malformed or foreign marked carriers refuse.
+The mark never supplies Source authority. Ordinary vector entries retain their
+existing insertion-slot behavior.
+
+Val insertion and replay use the actual namespace context, including local
+shadows and qualified attributes under a default Word namespace. Row and cell
+Styles observations surround the real emitted assigning occurrence, including
+an assigning None value. Paragraph scalar replay keeps its strict prior domain
+and conservative clear behavior. Actual retained row-vector capacity and bytes
+enter the existing row-property storage calculation.
+
+Table-carrier validation records each actual Reader attempt and consumed byte
+prefix in the existing normalized-output ledger when that concrete ledger is
+present. The two private checked counters are initialized with the ledger and
+remain cumulative even when normalized output charging is inactive. Without a
+ledger, checked local counters cover the call. Failed reads retain their actual
+prefix and original reached parser or header error priority. Overflow makes the
+existing refusal sticky. Traversal counts are neither emitted bytes nor a new
+allowance, budget or Source permission.
+
 The native table facade authors auto, fixed-twip, and percentage widths through
 one typed width mode. Checked physical measurements must be nonnegative and fit
 the signed twip representation after the repository's pinned truncating unit

@@ -28436,3 +28436,65 @@ def test_paragraph_cnf_style_scalar_survives_public_append(tmp_path):
         assert node is not None
         assert node.attrib["{" + word + "}val"] == "100000000001"
         assert node.attrib["{urn:producer}keep"] == "a&b"
+
+def test_cnf_style_payload_survives_public_append(tmp_path):
+    import rdocx
+    from xml.etree import ElementTree as ET
+
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    seed = rdocx.Document()
+    seed.add_paragraph("before table")
+    seed.add_table(1, 1).cell(0, 0).text = "held cell"
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    row = (b"<w:cnfStyle w:val='100000000001' w:firstRow='1' "
+           b"xmlns:x='urn:producer' x:row='a&#38;b'/>")
+    cell = (b"<w:cnfStyle w:val='001000000001' xmlns:x='urn:producer' "
+            b"x:cell='KEEP'><x:leaf/><!--keep--><?keep data?></w:cnfStyle>")
+    body = parts["word/document.xml"]
+    body, count = re.subn(rb"<w:trPr\s*/>", b"<w:trPr>" + row + b"</w:trPr>", body, count=1)
+    if not count:
+        body, count = re.subn(rb"(<w:trPr(?:\s[^>]*)?>)", lambda match: match[1] + row, body, count=1)
+    if not count:
+        body, count = re.subn(rb"(<w:tr(?:\s[^>]*)?>)",
+                              lambda match: match[1] + b"<w:trPr>" + row + b"</w:trPr>", body, count=1)
+    assert count == 1
+    body, count = re.subn(rb"<w:tcPr\s*/>", b"<w:tcPr>" + cell + b"</w:tcPr>", body, count=1)
+    if not count:
+        body, count = re.subn(rb"(<w:tcPr(?:\s[^>]*)?>)",
+                              lambda match: match[1] + cell, body, count=1)
+    if not count:
+        body, count = re.subn(rb"(<w:tc(?:\s[^>]*)?>)",
+                              lambda match: match[1] + b"<w:tcPr>" + cell + b"</w:tcPr>",
+                              body, count=1)
+    assert count == 1
+    parts["word/document.xml"] = body
+    supplied = io.BytesIO()
+    with zipfile.ZipFile(supplied, "w") as archive:
+        for name, content in parts.items():
+            archive.writestr(name, content)
+    document = rdocx.Document.from_bytes(supplied.getvalue())
+    held_row = document.tables[0].rows[0]
+    held_cell = held_row.cells[0]
+    assert held_cell.text == "held cell"
+    for text in ["first append", "second append", "third append"]:
+        returned = document.add_paragraph(text)
+        assert returned.text == text
+        assert held_cell.text == held_row.cells[0].text == document.tables[0].cell(0, 0).text == "held cell"
+    path = tmp_path / "cnf-row-cell.docx"
+    document.save(str(path))
+    reopened = rdocx.Document(str(path))
+    assert reopened.tables[0].cell(0, 0).text == "held cell"
+    assert [p.text for p in reopened.paragraphs] == ["before table", "first append", "second append", "third append"]
+    for saved in [path.read_bytes(), reopened.to_bytes()]:
+        with zipfile.ZipFile(io.BytesIO(saved)) as archive:
+            current = archive.read("word/document.xml")
+        assert row in current and cell in current
+        root = ET.fromstring(current)
+        row_node = root.find(".//{" + word + "}trPr/{" + word + "}cnfStyle")
+        cell_node = root.find(".//{" + word + "}tcPr/{" + word + "}cnfStyle")
+        assert row_node is not None and cell_node is not None
+        assert row_node.attrib["{" + word + "}val"] == "100000000001"
+        assert row_node.attrib["{urn:producer}row"] == "a&b"
+        assert cell_node.attrib["{" + word + "}val"] == "001000000001"
+        assert cell_node.attrib["{urn:producer}cell"] == "KEEP"

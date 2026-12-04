@@ -8710,6 +8710,10 @@ fn table_key_retained_bytes(table: &CT_Tbl) -> usize {
                     .saturating_mul(std::mem::size_of::<CT_Revision>()),
             )
             .saturating_add(raw_vectors_bytes(&properties.revision_xml))
+            .saturating_add(raw_entries_bytes(
+                &properties.extra_xml,
+                properties.extra_xml.capacity(),
+            ))
     }
     fn cell_properties_bytes(properties: &rdocx_oxml::table::CT_TcPr) -> usize {
         properties
@@ -18957,6 +18961,29 @@ fn highlight_to_color(h: ST_HighlightColor) -> Option<Color> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn row_property_raw_storage_is_charged_by_actual_capacity() {
+        let mut table = CT_Tbl::new();
+        let mut row = CT_Row::new();
+        row.properties = Some(rdocx_oxml::table::CT_TrPr::default());
+        table.rows.push(row);
+        let before = table_key_retained_bytes(&table);
+        let mut payload = Vec::with_capacity(127);
+        payload.extend_from_slice(b"<w:cnfStyle w:firstRow='1'/>");
+        let mut entries = Vec::with_capacity(5);
+        entries.push((usize::MAX, payload));
+        assert!(entries.capacity() > entries.len());
+        assert!(entries[0].1.capacity() > entries[0].1.len());
+        let actual =
+            entries.capacity() * std::mem::size_of::<(usize, Vec<u8>)>() + entries[0].1.capacity();
+        table.rows[0].properties.as_mut().unwrap().extra_xml = entries;
+        assert_eq!(
+            table_key_retained_bytes(&table).checked_sub(before),
+            Some(actual),
+            "retained-key cost includes real property tuple and payload spare capacity exactly once"
+        );
+    }
+
     // F-X298 stage 2g, review pass 4 D1: the layout projection detaches only
     // a slot it can change, here the paragraph holding a tracked insertion.
     #[test]

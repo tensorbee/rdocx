@@ -21584,6 +21584,207 @@ for image in (first, second):
     }
 
     #[test]
+    fn cnf_style_row_payload_survives_dirty_append_and_real_val_setters() {
+        let mut seed = Document::new();
+        {
+            let mut table = seed.add_table(1, 1);
+            table
+                .row(0)
+                .unwrap()
+                .set_conditional_formatting(TableConditionalFormatting {
+                    first_row: true,
+                    ..Default::default()
+                });
+            table
+                .cell(0, 0)
+                .unwrap()
+                .set_conditional_formatting(TableConditionalFormatting {
+                    last_row: true,
+                    ..Default::default()
+                });
+            table.cell(0, 0).unwrap().set_text("owner");
+        }
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let original =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let row = r#"<w:cnfStyle w:val='100000000000' w:firstRow='1' w:lastRow='0' w:firstColumn='0' w:lastColumn='0' w:oddVBand='0' w:evenVBand='0' w:oddHBand='0' w:evenHBand='0' w:firstRowFirstColumn='0' w:firstRowLastColumn='0' w:lastRowFirstColumn='0' w:lastRowLastColumn='0' xmlns:x='urn:producer' x:row='KEEP'/>"#;
+        let cell = r#"<w:cnfStyle w:val='010000000000' xmlns:x='urn:producer' x:cell='a&#38;b'><x:leaf/><!--keep--><?keep data?></w:cnfStyle>"#;
+        assert_eq!(
+            original
+                .matches(r#"<w:cnfStyle w:val="100000000000"/>"#)
+                .count(),
+            1
+        );
+        assert_eq!(
+            original
+                .matches(r#"<w:cnfStyle w:val="010000000000"/>"#)
+                .count(),
+            1
+        );
+        let source = original
+            .replace(r#"<w:cnfStyle w:val="100000000000"/>"#, row)
+            .replace(r#"<w:cnfStyle w:val="010000000000"/>"#, cell);
+        package.set_part("/word/document.xml", source.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+        assert!(
+            document
+                .table(0)
+                .unwrap()
+                .row(0)
+                .unwrap()
+                .conditional_formatting()
+                .unwrap()
+                .first_row
+        );
+        assert!(
+            document
+                .table(0)
+                .unwrap()
+                .cell(0, 0)
+                .unwrap()
+                .conditional_formatting()
+                .unwrap()
+                .last_row
+        );
+        let unchanged =
+            OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+        assert!(
+            std::str::from_utf8(unchanged.get_part("/word/document.xml").unwrap())
+                .unwrap()
+                .contains(row)
+        );
+        assert_eq!(
+            document.add_paragraph("dirty append").text(),
+            "dirty append"
+        );
+        let saved = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        assert!(
+            reopened
+                .table(0)
+                .unwrap()
+                .row(0)
+                .unwrap()
+                .conditional_formatting()
+                .unwrap()
+                .first_row
+        );
+        let package = OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(
+            xml.contains(row) && xml.contains(cell),
+            "full current row/cell source payload: {xml}"
+        );
+        {
+            let mut table = document.table_mut(0).unwrap();
+            let mut row = table.row(0).unwrap();
+            let value = TableConditionalFormatting {
+                last_row: true,
+                ..Default::default()
+            };
+            row.set_conditional_formatting(value);
+            row.set_conditional_formatting(value);
+        }
+        {
+            let mut table = document.table_mut(0).unwrap();
+            table
+                .cell(0, 0)
+                .unwrap()
+                .set_conditional_formatting(TableConditionalFormatting {
+                    first_column: true,
+                    ..Default::default()
+                });
+        }
+        let changed = document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&changed).unwrap();
+        assert!(
+            reopened
+                .table(0)
+                .unwrap()
+                .row(0)
+                .unwrap()
+                .conditional_formatting()
+                .unwrap()
+                .last_row
+        );
+        assert!(
+            reopened
+                .table(0)
+                .unwrap()
+                .cell(0, 0)
+                .unwrap()
+                .conditional_formatting()
+                .unwrap()
+                .first_column
+        );
+        let package = OpcPackage::from_reader(std::io::Cursor::new(changed)).unwrap();
+        let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(
+            xml.contains("w:val='010000000000' w:firstRow='1'"),
+            "val-only ownership keeps conflicting opaque flag: {xml}"
+        );
+        assert!(
+            xml.contains("x:row='KEEP'") && xml.contains("x:cell='a&#38;b'"),
+            "{xml}"
+        );
+        assert!(
+            xml.contains("<x:leaf/><!--keep--><?keep data?></w:cnfStyle>"),
+            "{xml}"
+        );
+        assert_eq!(xml.matches("<w:cnfStyle").count(), 2);
+    }
+
+    #[test]
+    fn cnf_style_expanded_cell_in_nested_table_survives_real_dirty_document() {
+        let mut seed = Document::new();
+        seed.add_table(1, 1).cell(0, 0).unwrap().set_text("outer");
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let original =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let carrier = r#"<w:cnfStyle w:val='001000000001' xmlns:x='urn:producer' x:nested='KEEP'><x:leaf/><!--keep--></w:cnfStyle>"#;
+        let nested = format!(
+            r#"<w:tbl><w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:tc><w:tcPr>{carrier}</w:tcPr><w:p><w:r><w:t>inner</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/>"#
+        );
+        assert!(original.contains("</w:tc>"));
+        package.set_part(
+            "/word/document.xml",
+            original
+                .replacen("</w:tc>", &(nested + "</w:tc>"), 1)
+                .into_bytes(),
+        );
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+        let original_text = document.table(0).unwrap().cell(0, 0).unwrap().text();
+        assert!(original_text.contains("outer"));
+        assert_eq!(
+            document.add_paragraph("outside nested owner").text(),
+            "outside nested owner"
+        );
+        let saved = document.to_bytes().unwrap();
+        let mut reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(
+            reopened.table(0).unwrap().cell(0, 0).unwrap().text(),
+            original_text
+        );
+        let package =
+            OpcPackage::from_reader(std::io::Cursor::new(reopened.to_bytes().unwrap())).unwrap();
+        let xml = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(
+            xml.contains(carrier),
+            "nested expanded Cell preserves complete original leaf: {xml}"
+        );
+        assert!(
+            xml.matches("<w:tbl>").count() >= 2,
+            "actual nested table survives: {xml}"
+        );
+    }
+
+    #[test]
     fn cnf_style_scalar_carrier_keeps_val_after_dirty_append() {
         let mut document = Document::new();
         let mut paragraph = document.add_paragraph("selector");
