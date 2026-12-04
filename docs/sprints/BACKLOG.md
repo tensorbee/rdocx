@@ -13457,3 +13457,31 @@ No formal feature status change.
 Actual Root FULL19 finalizer38453/wait502007 stopped before compiler because repeated RUN auth still resolves PROJECT-relative44 members under the checkpoint directory. The finalizer source guard had been adapted, but the repeated runtime consumer was not. INT adopts the same declared PROJECT base in that actual guard, preserving safe relative-path checks and exact whole-member hashes. Preserve the partial finalized packet and STOP, create a fresh successor with updated helper seals and independently reassess. No compiler, source or qualifying pointer changed.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2448, Close the original revision materialization domain before implementation
+
+Independent Q2412 Route1 contract review382c3975 reports an unresolved semantic Result and registration boundary. Base11b52 already defers Simple fields, so eager original semantic parsing is a real domain addition, not undoing an F358 regression. INT adopts explicit closure against the actual preexisting domain and existing failed Weak-registration prefix, without inventing rollback. Evaluate the bounded deferred-receipt internal setup route before any source grant. Preserve all original fixture assertions and public materializer behavior.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2449, Retain unchanged Math preservation data through current readback
+
+Actual F35838566/waitad64c0 completes11 cases with8PASS3FAIL, zero ignored and noSTOP. The two original Ruby property and normalization cases now pass the earlier retained-header boundary, then fail at document.rs22391 and22293 because current-read Math preservation gains transport namespace attributes and binding-order changes. INT adopts a source-backed repair of qualified unchanged Math data handback, preserving original capture/context and exact assertions. Do not strip declarations blindly, infer original metadata from readback or weaken preservation equality. Independent diagnosis and contract closure precede source changes.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2450, Acquire genuine original Run data in deferred internal setup
+
+Alternative3 contract review7c321744 D1 finds that the existing accepted parser explicitly supplies original_roots None and bypasses fragment-factory defaults. Preserving delivery role alone cannot supply the Run constructor DATA required by the retained path. INT adopts exact private original-setup request, reconstruction and recursive caller/default closure while ordinary current/produced/public paths retain their behavior. No Root DATA or map bytes supply Source authority. Obtain corrected independent contract assessment before implementation.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2451, Activate deferred original owners after successful setup before snapshot
+
+Alternative3 review7c321744 D2 finds that leaving newly materialized original-owner activation to a later writer changes the preserved ingress snapshot. INT adopts the existing deduplicated activation only after the complete old materializer, recursive, map and context success and before the original snapshot. Failed setup cannot activate input credit or mint quota. Preserve existing failed Weak-registration/work prefixes and avoid a source-factory replay. Correct the proposal and independently re-review before source grant.
+
+No formal feature status change.
