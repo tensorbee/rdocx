@@ -35,7 +35,7 @@
 | F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M | done | - |
 | F-X296 | Linearize cell paragraph location and keyed package lookups | M | in-progress | codex |
 | F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | done | - |
-| F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | in-progress | claude |
+| F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | done | - |
 | F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | in-progress | codex |
 | F-X300 | Reuse bundled fonts and index shaping and layout caches | M | done | - |
 | F-X301 | Share media and caller-font bytes through layout, export and output | L | done | - |
@@ -12800,3 +12800,8 @@ Independent lower contract2 cites revision2 HANDOVER.md:33,39 and frozen propert
 ## F393 integrated LOCAL prefix completion, 2026-12-04
 
 F-X393 completes its approved genuine LOCAL dependency-prefix checkpoint from integrationf513eacb with actual F331 ancestry, applicable original regression/mutation/scoped/independent clean review and current canonical three-control reconciliation Root24817/wait8fc430/postautha1372d,3PASS0FAIL0ignored. The owner is cleared. Plan remains approved and final ledgers and every named final rider remain pending. Q865 historical FAILED aggregate and unchanged expected13b, M12 survivor and four HELD limits are retained. This unblocks only the formal F393 edge. F362 still needs its other completed providers, including F405. The required post-status suite actually ran256 tests in37.294seconds with seven existing environment errors, two skips and outer1, Root22273/wait55ffc1. Six unavailable process-check errors and one DNS error remain UNPASSED. No policy bypass, broader-access retry or new product failure is claimed. Log .claude/scratch/S96.1-F393-prefix-completion-policy-20261204.log retains the actual attempt. No source, baseline, push, tag or publication change.
+
+
+## F-X298 approved local provider checkpoint
+
+F-X298 implementation is completed under the approved LOCAL provider-prefix exception. Current Native33 and binding45 pass with0 ignored, composed from77 applicable current passes and the normal corrected picture control GREEN. Its plan remains approved and every named final memory, timing, native, API, hash and sprint acceptance obligation remains pending. No final AS_BUILT or SPRINT_TRACKER delivery entry is created here.

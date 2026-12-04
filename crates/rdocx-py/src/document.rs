@@ -22935,11 +22935,16 @@ fn fx268_picture_bridge_preserves_binding_publication_and_refusal() {
             } else {
                 assert_eq!(actual[0].location.story().kind(), rdocx::StoryKind::Body);
             }
+            // Cell debug saves are already a byte fixed point. They skip the two
+            // retained-main source-block writes required by the document's root order.
             assert_eq!(
                 actual_outputs["ordinary.assembled_current_writer"][0],
-                if cell_target { 20 } else { 18 },
+                18,
                 "actual initial ordinary output reduction after complete semantics: {actual_outputs:?}"
             );
+            assert_eq!(actual_outputs["ordinary.normalized_opening_copy"][0], if cell_target { 5 } else { 7 });
+            assert_eq!(actual_outputs["picture.normalized_opening_copy"][0], 1);
+            assert_eq!(actual_outputs["picture.canonical_record_copy"][0], 1);
         }
         Ok(())
     }).unwrap();
