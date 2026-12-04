@@ -8,9 +8,9 @@
 
 ## Problem and separate ownership
 
-This is a distinct source-determined writer hazard, not the observed Taylor row-attribute loss and not an actual RED result. At crates/rdocx-oxml/src/paragraph_properties.rs:1603, a val-bearing cnfStyle with additional attributes becomes a modeled scalar attribute carrier. Generated writing emits its String val at line3101. Positioned replay retrieves its attributes at line3655 but sends every attributed non-justification Empty element through parse_word_toggle at line3690. properties.rs:701 delegates to ST_OnOff at shared.rs:57. A twelve-digit scalar is not a Boolean literal, so the writer passes Off and run_properties.rs:3489 emits the off spelling instead of the original scalar. The unmodeled attrs can survive while the typed val is corrupted.
+This distinct paragraph writer defect is separate from the observed row-attribute loss in F-X409. The causal citations below identify the claim Base18f9f949 source. Actual lower and Native source-origin RED/GREEN are recorded in local evidence below. At crates/rdocx-oxml/src/paragraph_properties.rs:1603, a val-bearing cnfStyle with additional attributes becomes a modeled scalar attribute carrier. Generated writing emits its String val at line3101. Positioned replay retrieves its attributes at line3655 but sends every attributed non-justification Empty element through parse_word_toggle at line3690. properties.rs:701 delegates to ST_OnOff at shared.rs:57. A twelve-digit scalar is not a Boolean literal, so the writer passes Off and run_properties.rs:3489 emits the off spelling instead of the original scalar. The unmodeled attrs can survive while the typed val is corrupted.
 
-The two public inputs contain no paragraph cnfStyle. No public diagnostic, compiler or runtime outcome is credited to this candidate. Its different producer/consumer and different failure mode warrant a separate small story, allowing independent old-source semantic RED and repaired GREEN without conflating it with Candidate A's observed attr loss.
+The two public inputs contain no paragraph cnfStyle. Synthetic paragraph fixtures supply this story's independent lower and Native old-source semantic RED and repaired GREEN. Its different producer and failure mode remain separate from F-X409's row/cell preservation contract.
 
 ## Spec reference
 
@@ -82,7 +82,7 @@ A1 must show actual old-source semantic failure at the scalar assertion before a
 
 integration_test.rs:21527 paragraph_conditional_selector_survives_reopen creates a val-only paragraph and later injects extra attrs, but its final to_bytes at line21579 saves the unchanged reopened document. document.rs:35582 and35729 permit raw main-part reuse. Add the unrelated dirty append before that decisive payload/value assertion, while retaining an unchanged no-edit partner and genuine other-consumer checks. Do not merely loosen the existing string assertion or rewrite expected output to false.
 
-Proposed finite later local compiler gate is cargo check -p rdocx-oxml -p rdocx --all-targets --all-features. Proposed regression selectors are the A1 toA5 whole tests above. A6 uses a fresh source-bound ordinary installed release runtime with actual RECORD/wheel/source proof and no timing. Final integrated /verify unions parser/serializer, raw preservation, same-input consumer and binding regression concerns, then checks the unchanged49 baseline. No commands are authorized or executed by this draft.
+The actual local all-target all-feature Clippy gate covers lower, Native and Python crates with warnings denied. A1 toA5 use the named whole lower and Native regressions above. A6 remains a final integrated fresh source-bound installed release runtime check with actual RECORD/wheel/source proof and no timing. Final integrated /verify unions parser/serializer, raw preservation, same-input consumer and binding regressions, then checks the unchanged49 baseline.
 
 Existing extra carrier storage is already retained. Any added source payload or merge buffer is real allocation/work and must use existing actual accounting. No borrowed history may be treated as Source permission, no swallowed parser/error prefix, no post-error replay. If implementation adds a new retained allocation class or a cache-cost change beyond this existing carrier, Root must revise the footprint and controls first.
 
@@ -109,11 +109,13 @@ All49 existing baseline entries must remain unchanged and never be rerecorded. A
 
 ## Implementation checklist
 
-- [ ] Root registers sizeS/regression gate and one canonical plan, adopts exact val-only ownership.
-- [ ] Fresh lease/source context and discriminating source-origin fixture frozen.
-- [ ] Actual old-source semantic RED and independently reviewed scalar branch repair.
-- [ ] All current lower/Native/observed/installed regressions pass, genuine toggle neighbors unchanged.
-- [ ] HLD mechanism updated and integrated49 stability remains exact.
+- [x] Registered sizeS/regression gate and canonical plan with val-only ownership.
+- [x] Fresh claimed source/lease and source-origin fixtures frozen.
+- [x] Actual old-source semantic RED and independently reviewed scalar repair.
+- [x] Local lower6 and Native2, including observed/quota/namespace and toggle partners, pass.
+- [x] Listed HLD04 mechanism updated and independently reviewed.
+- [ ] Final integrated installed Python A6 and its held/fresh/reopen control pass.
+- [ ] Final applicable layout, full verification and all49 immutable baseline checks pass.
 
 ## Open questions
 
@@ -122,7 +124,7 @@ All49 existing baseline entries must remain unchanged and never be rerecorded. A
 | Q-S961-INT-2391 | A1 to A7 | Setters own val only and preserve opaque named payload, including conflicting flags. | Answered by INT on 2026-12-04 under standing user authorization. |
 | Q-S961-INT-2394 | A2, A4, A5 | Add the cnfStyle-only pre-event None/raw emission and owned-val removal path in the existing positioned writer. Preserve other slots and raw-only projection domains. | INT adopted the independent pass1 recommendation. Independent affected contract pass2 is clean, and Root adopted it after full read on 2026-12-04. |
 
-The actual old-source RED, repaired GREEN and installed qualification remain pending. This is a contract remedy and grants no source lease.
+Actual local old-source RED and repaired GREEN are recorded below. Installed qualification remains pending at the final integrated gate.
 
 ## INT registration and current design disposition
 
@@ -131,8 +133,16 @@ The registered size, dependency and regression gate match HLD14, CURRENT_SPRINT 
 
 ## Root contract closure
 
-The concrete cnfStyle Some and no-generated-event None operations, selected and earlier assigned duplicates, raw-only projection domain, actual public setters and dirty publication, namespace/raw observation and existing storage/work gates are closed by the revised contract and independent pass2. Root read the full original draft at bf0d59, actual source and pass1 at0d0d27, and the complete pass2 in this approval turn. No product or acceptance change follows approval. Original baseline49, source-origin RED/GREEN, installed consumer and ordinary independent implementation microscope remain due.
+The concrete cnfStyle Some and no-generated-event None operations, selected and earlier assigned duplicates, raw-only projection domain, actual public setters and dirty publication, namespace/raw observation and existing storage/work gates are closed by the revised contract and independent pass2. Root read the full original draft at bf0d59, actual source and pass1 at0d0d27, and the complete pass2 in this approval turn. No product or acceptance change follows approval. The actual source-origin RED/GREEN and independent implementation microscopes are recorded below. Original baseline49 and installed consumer final acceptance remain due.
 
 ## Q-S961-INT-2402, Existing Native getter and setter borrow domains
 
-Actual test compilation confirms Paragraph exposes set_conditional_formatting but its getter belongs to ParagraphRef. INT adopts the exact existing callable split and sequential pre-edit, fresh and reopened observations under Rust borrowing, with no new API or invented held mutable getter. Existing Python held-object observations remain due where callable. Independent affected assessment is required before product remediation. No semantic failure or runtime success is supplied by this contract correction.
+Actual test compilation confirms Paragraph exposes set_conditional_formatting but its getter belongs to ParagraphRef. INT adopts the exact existing callable split and sequential pre-edit, fresh and reopened observations under Rust borrowing, with no new API or invented held mutable getter. Existing Python held-object observations remain due where callable. Independent API pass3 58be3502 accepted that correction before remediation. The contract correction itself supplies no runtime result.
+
+## Local scoped evidence and final acceptance debt
+
+Claim Base18f9f9494db40fed7f205d0b034c5a39239731a2, work/f-x410-codex. Corrected real destination fixtures against exact Base production have BUILD0 and two semantic failures, Root64192/wait1057fc, scalar false and erased opaque payload. Earlier Native old-source RED3 Root39445/wait44b195 has both real dirty-publication regressions fail. Setup/compiler failures and the intermediate namespace-fixture failures remain separately preserved.
+
+Final repaired source has lower6 PASS Root17807/wait00ff22. Native2 PASS Root99105/wait269c91 remains applicable because the later two fixture scopes change no production or Native source. Independent working microscope pass1 33383ca2 and affected pass2 11a1ba3f each report0 defects,0 smells,0 nitpicks. Actual Root37263/wait9ca749 has workspace format PASS and all-target/all-feature Clippy PASS for rdocx-oxml, rdocx and rdocx-py, locked offline jobs2 with the pinned toolchain and Python3.12.13. No passing check is rerun for preparation metadata.
+
+Prepare only the sprint-final-acceptance checkpoint. Keep the plan approved and delivery in-progress. Installed Python A6, final same-input layout/consumer controls, all49 immutable hashes and integrated full verification remain pending. No Word, external parity, provider completion, release or final acceptance is claimed. Root canonical scratch retains exact source images, executable copies, Cargo records and raw results under F-X410-old-source-RED3, F-X410-Q2406-fixture-phase3, F-X410-targeted-GREEN1/GREEN2 and F-X410-scoped-checks1, all dated20261204.

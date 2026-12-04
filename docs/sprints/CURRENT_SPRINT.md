@@ -14063,3 +14063,38 @@ No formal feature status change.
 Independent F387 placement proposal pass1 d099f03a reports D1 at candidate text.rs23285 and content_control.rs1773/1781/1794. The proposed shared helper accepts range/window tuples but the real inactive projection caller still passes bare physical ranges also retained in public content_spans. INT adopts the smallest explicit inactive caller adaptation, retaining its existing content_spans and None context, ordinary Result and actual allocation/copy costs. No fabricated parent/window, new parser or optional hidden backing is authorized. The proposal remains unapplied and incomplete until caller and full grouped-row lifetime/transport/commit obligations are independently closed.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2406, Scoped paragraph writer fixtures need their actual destination frame
+
+Actual F410 GREEN1 Root99105/wait269c91 records Native2PASS and lower4PASS2FAIL. Scalar and clear lower cases now reach the genuine retained raw namespace check and refuse because their scoped Publication fixtures supply original Word bindings without an actual destination Word frame. The raw-only partner already has that required frame and passes, alongside real namespace refusal/local-closure positives, quota and Styles controls. INT adopts actual enclosing Word destination scope in both affected fixtures, with no relaxation of product guards. Rerun the corrected two cases against the preserved old production to retain genuine semantic RED, then against the reviewed repair. Native2 repaired success remains source-bound evidence, not whole-story acceptance.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2407, Grouped source rows must join descriptors within a real output shell occurrence
+
+Independent F387 row-lifecycle contract pass1 reports D1 at ALGORITHM.md58/62/64. The actual source_ranges/materializer emits a Run opening, optional properties, selected children and closing as separate copy descriptors. Row references must join across descriptors of that actual output shell, while repeated shells retain distinct translations. INT adopts occurrence grouping at the real old producer, preserving holder identity, output order, coverage and actual staging costs. No parser, byte/name search, guessed parent, model-derived tape or Source permission is introduced. Preserve the genuine shared-shell Outside/property case with two Fields and before/middle/after fragments, alongside crossed/missing occurrence negatives. Obtain independent correction assessment before implementation. Existing23 PASS does not close full A.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2408, Intake method narrative must name its actual immediate baseline
+
+Root full authentication of all50 refresh333 members and all11 full parsed streams confirms unchanged responses against actual332. Its sealed gap-note and handover still name an older323 baseline. INT adopts narrative-only correction in successor334, preserving the complete333 original evidence. Actual request paths, raw hashes, comparisons, statuses and personal wait4c904b are the evidence authority. No failed read or stale narrative supplies nochange credit, and no remote mutation or product outcome follows.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2409, M11 finalization must use the actual retained canonical operand
+
+Independent FULL16 lower3 method pass1 reports D1 at ROOT-TEMPLATES/FINALIZE.py51. FULL16 source29 reuses the explicitly pinned FULL15 canonical snapshot, rather than copying canonical.Root.CURRENT.md into its own directory. INT adopts authentication of that actual retained operand and exact live canonical equality. Preserve both source seals and all current source maps. Do not modify the sealed source packet or invent a missing snapshot. No Rust child or finalization has run.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2410, M11 completed-role custody must reject a stopped runner
+
+Independent FULL16 lower3 method pass1 reports D2 at POSTAUTH.py54/59/75/78/79. Resetting epoch qualification alone still allows a lower-role projection after late runner STOP. INT adopts one genuine normal-END/no-STOP/final-guard/outer-body completion predicate governing every completed-feedback and completed-role claim. Preserve actual raw outcomes, compiler/artifact/retention evidence and ordinary complete BODY101 failed feedback. Stopped or incomplete feedback keeps the role absent and explicit Root disposition required. Assess all downstream claims, rather than repairing only one success flag. This applies the Q2401 completion law to this separate inherited three-child consumer before execution.
+
+No formal feature status change.
