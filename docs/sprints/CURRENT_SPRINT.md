@@ -130,7 +130,7 @@
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | M | in-progress | codex |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | done | - |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | in-progress | codex |
-| F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | in-progress | codex |
+| F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | done | - |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
 | F-X395 | Preserve hyperlinks in imported simple field results | M | in-progress | codex |
 | F-X396 | Preserve optional hyphens during RTF import | S | in-progress | codex |
@@ -12795,3 +12795,8 @@ Normal revision2 cites frozen properties.FINAL.rs:3676-3687,3749-3776 and5702-57
 ## Q-S961-INT-2201, F-X387 complete captured alternate lacks opaque content input
 
 Independent lower contract2 cites revision2 HANDOVER.md:33,39 and frozen properties.FINAL.rs:1373-1386,1679-1705,2356-2370. The proposed complete core walk requires protected attributes and raw payload of unknown content roots, but existing capture skips their attributes and retains raw only for metadata roots. Cloning original field classifications cannot recover those missing bytes. INT recommendation adopted: specify and review actual initial-event attribute acquisition, finish-time maximal opaque interval retention, immutable custody, genuine copy/parent/namespace transport and exact work before input custody ends. Preserve physical outputs, old errors, ordinary node widths and absence behavior. Add real foreign opaque content attribute/body legacy, delivered and complete-copy positives plus changed-attribute/body negatives. No output reparse, model substitute, guessed empty facts or healthy refusal may replace source input. Revision3 is assigned for a concrete source-backed contract before implementation.
+
+
+## F393 integrated LOCAL prefix completion, 2026-12-04
+
+F-X393 completes its approved genuine LOCAL dependency-prefix checkpoint from integrationf513eacb with actual F331 ancestry, applicable original regression/mutation/scoped/independent clean review and current canonical three-control reconciliation Root24817/wait8fc430/postautha1372d,3PASS0FAIL0ignored. The owner is cleared. Plan remains approved and final ledgers and every named final rider remain pending. Q865 historical FAILED aggregate and unchanged expected13b, M12 survivor and four HELD limits are retained. This unblocks only the formal F393 edge. F362 still needs its other completed providers, including F405. The required post-status suite actually ran256 tests in37.294seconds with seven existing environment errors, two skips and outer1, Root22273/wait55ffc1. Six unavailable process-check errors and one DNS error remain UNPASSED. No policy bypass, broader-access retry or new product failure is claimed. Log .claude/scratch/S96.1-F393-prefix-completion-policy-20261204.log retains the actual attempt. No source, baseline, push, tag or publication change.
