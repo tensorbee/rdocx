@@ -150,7 +150,7 @@
 
 | F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | M | pending | - |
 
-| F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S | pending | - |
+| F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S | in-progress | codex |
 
 ## Sequencing note
 
