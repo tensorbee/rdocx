@@ -14311,3 +14311,52 @@ No formal feature status change.
 Independent F358 FULL18 lower11 method review found that POSTAUTH offers a new released compiler receipt whenever a BUILD child exists even when complete_feedback is false. INT adopts complete normal END, no STOP, final guard and whole selected BODY agreement as prerequisites for a qualifying compiler projection. Preserve incomplete attempts separately with no role or predecessor credit. Repair in a fresh method successor and independently re-review before execution.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2441, Apply the observer correction at its actual writer site
+
+Independent Root Q2439 source assessment found that the actual sealed diff consumes styles at table.rs3116 in the cell reader, while the intended Clippy correction at writer299 remains unchanged. The handover and preservation claims incorrectly identify299. INT adopts restoring only the unintended reader expression and applying the exact final writer use, distinguished by observer versus observation bindings. Preserve the bad packet and original claims, append an honest corrective progress record, and independently compare the full cumulative source before any compiler. No runtime or applicability credit is supplied for the wrong-site epoch.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2442, Resolve manifest members against their declared base
+
+Root Q2439 static verification initially resolved PROJECT-relative manifest members under the packet directory and stopped with FileNotFoundError. INT adopts the HANDOVER-declared PROJECT root for those members and packet-local roots only for explicitly local dictionaries. The corrected read authenticated members before a separate exact source delta assertion exposed Q2441. Neither read-only verification mutated source or supplied compiler credit.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2443, Keep mutable held partners for real target preparation
+
+Actual F358 FULL18 gate4713/wait6f5269 stops at BUILD101 with E0596 for held_after_first at text.rs63458 and held at63493. The new repeated-edit fixture calls the existing mutable Ruby target preparation API through immutable clone bindings. INT adopts only mut on those two actual fixture bindings, preserving their held-owner assertions, real public operations and every production byte. Complete failed-attempt postauth26771/wait1632a4 supplies no qualifying compiler or artifact pointer. Preserve the two compiler errors and unchanged original bodies, independently assess the exact fixture correction, rebind and retry the finite eleven-case gate. Existing22 compiler warnings remain explicit F358 completion debt, including the separately registered unfinished source forwarding.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2444, Bind current source snapshot references at the rebound checkpoint
+
+FULL19 source22 rows retain older FULL18 snapshot paths although the new current text hash and genuine44 sealed whole source images belong to FULL19. INT adopts a derived method copy whose snapshot references bind the actual FULL19 source images and measured matching hashes. Preserve the original checkpoint metadata unchanged, use its PROJECT-relative44 manifest, and authenticate all actual images before finalization. Absent old SOURCE2 or lease filenames are schema changes to adapt explicitly, not evidence to invent. No worker source or original evidence is rewritten.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2445, Initialize the direct-mark fixture value in its struct expression
+
+Actual F409 Clippy68751/waitbe39db reports one field_reassign_with_default error at table.rs5763 in the existing cnfStyle mark fixture after the production writer lint is corrected. INT adopts setting the same cnf_style value in CT_TrPr struct initialization with the existing default remainder. Preserve the following raw DATA pushes, assertions, all production bytes and fixture behavior. No lint suppression or new test is needed solely for this syntax correction. Fully authenticate failed feedback, independently assess the bounded change and rerun only failed lint.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2446, Read the actual lint child exit before reporting success
+
+Root prematurely described Clippy68751 as passed in an agent message after reading the reporting wrapper outer0. Actual END records child101. Root corrected the message immediately after reading that END and raw diagnostic, before any passed gate or role adoption. INT adopts classifying the actual named child and semantic outcome before success notifications. Preserve reporter0 and child101 separately. No user-facing success, scoped completion or new artifact role was recorded.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2447, Use the actual source manifest base in repeated guards
+
+Actual Root FULL19 finalizer38453/wait502007 stopped before compiler because repeated RUN auth still resolves PROJECT-relative44 members under the checkpoint directory. The finalizer source guard had been adapted, but the repeated runtime consumer was not. INT adopts the same declared PROJECT base in that actual guard, preserving safe relative-path checks and exact whole-member hashes. Preserve the partial finalized packet and STOP, create a fresh successor with updated helper seals and independently reassess. No compiler, source or qualifying pointer changed.
+
+No formal feature status change.

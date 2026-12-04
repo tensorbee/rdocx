@@ -130,13 +130,18 @@ Expected unchanged for all49 existing entries. Never rerecord to absorb preserva
 
 ## Implementation checklist
 
-- [ ] Root registers the exact size/dependencies/regression gate and one canonical plan, all questions resolved there.
-- [ ] Fresh source/lease/provider readiness, original evidence and old fixtures frozen.
-- [ ] Source-occurrence retention and val-only merge cover actual row/cell Empty/Start branches without API changes.
-- [ ] Actual row cache retained storage accounted, no quota/Source allowance added.
-- [ ] Whole old-source semantic RED and repaired GREEN, all existing affected controls retained.
-- [ ] Native and actual installed Python append prove dirty write and reopening on synthetic and full inputs.
-- [ ] HLD impact implemented, independent source microscope, scoped and integrated qualification complete.
+- [x] Root registered the exact size, dependencies and regression gate in the sole approved plan, with the adopted decisions resolved.
+- [x] Actual isolated source lease, original evidence and source-origin RED fixtures are frozen.
+- [x] Source-occurrence retention and val-only merge implement the selected row/cell Empty/Start ownership without API changes.
+- [x] Actual retained row-vector and payload capacity enter the existing cache storage calculation, without a larger quota or Source allowance.
+- [x] Local old-source semantic RED and the repaired23 Rust regression union are qualified, retaining the applicable F410/PPr controls.
+- [x] Actual Native dirty append, setters and reopen controls pass on the source-bound synthetic fixtures.
+- [x] Approved HLD04 intent and independent source microscope are qualified for the final source.
+- [x] Actual scoped local formatting and Clippy qualification pass for the final source.
+- [ ] A7 installed ordinary-wheel Python synthetic append, save and reopen pass on the integrated source.
+- [ ] A8 both unreduced public inputs pass their original successive3 append and no-edit retention controls, including Taylor all16 cnfStyle nodes.
+- [ ] Actual full-workload resource/layout and shared-consumer riders pass with unchanged limits and deterministic fonts where applicable.
+- [ ] A9 all49 immutable hashes, final integrated /verify and sprint review pass without baseline rerecording.
 
 ## Open questions
 
