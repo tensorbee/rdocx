@@ -8451,3 +8451,24 @@ INT adopts only the pending before_notes expectation correction: retain normal1 
 The independently authenticated F-X381 OLD Native2 run exposes Q1603 as an ordinary template defect: public render succeeds, then both live and reopened ownership checks report comment0 orphaned. The fixed bank retains original rows0/1/2, fresh copies allocate3/4, and an original header reply remains parent-linked to root0. Deleting only root0 breaks parent ownership, while reanchoring or adding anchors changes user content. Register F-X407 for the actual ordinary template removal/retention publication boundary. Adopt proving the affected retained ownership graph or atomic refusal when that proof fails, preserving old mandatory errors and unrelated owners. Do not add global garbage collection, synthesize anchors or accept invalid ownership. Its design must explicitly reconcile F-X381 template success/refusal rows before those rows can qualify, without holding unrelated General modern transport implementation.
 
 F-X378 is the completed ordinary map provider. F-X407 is pending and unclaimed. The exact consumer reconciliation, work accounting and LOCAL gate belong in its sole design plan. Registration supplies no implementation approval, provider completion or final acceptance.
+
+
+## Q-S961-INT-2389, F-X408 in S96.1
+
+Repair the source-proven Empty page-size unsupported-attribute loss and absent column defaults materialized during unrelated dirty publication. Preserve complete unmodeled qualified source, schema order and original modeled effective defaults without public struct-field or API changes. Cover Empty and Start forms, scalar and child edits, clearing, actual Native and installed Python append, original public-input controls and layout behavior. Reconcile document.rs source leases before implementation. Adopt the proposed existing section raw storage representation only after its complete consumer census and independent contract review. All49 hash baselines remain unchanged and are never rerecorded.
+
+INT adopts separate preservation ownership under the standing user direction to fix every S96.1 finding. The story is pending and unclaimed. Its sole draft and independent contract review remain required before implementation.
+
+
+## Q-S961-INT-2390, F-X409 in S96.1
+
+Preserve all unmodeled qualified cnfStyle attributes, children and occurrence order through row and cell typed regeneration. The actual installed public append loses12 named attributes from each of16 rows. Keep the existing val-only projection and public APIs. Selected val assignment or clear changes only owned val, retaining opaque named flags without a new semantic decoder or normalization waiver. Charge actual additional row raw storage in the existing layout retained-key cost helper without a larger budget. Prove real old-source RED and fixed GREEN, unrelated dirty public append, save and reopen, observed/source writer results and all49 unchanged baselines.
+
+INT adopts separate preservation ownership under the standing user direction to fix every S96.1 finding. The story is pending and unclaimed. Its sole draft and independent contract review remain required before implementation.
+
+
+## Q-S961-INT-2391, F-X410 in S96.1
+
+Repair the distinct source-derived attributed paragraph cnfStyle route that passes a twelve-bit String through a Boolean writer. Preserve current scalar identity and unmodeled qualified payload through actual dirty writes, genuine Some and None assignments and save/reopen. Keep existing genuine toggles and justification unchanged. Its deciding regression must produce an actual old-source semantic RED, since the two public diagnostic inputs contain no paragraph cnfStyle. Use existing paragraph_properties.rs and existing test entrypoints without an API, decoder or struct-field change. All49 baselines remain unchanged and are never rerecorded.
+
+INT adopts separate preservation ownership under the standing user direction to fix every S96.1 finding. The story is pending and unclaimed. Its sole draft and independent contract review remain required before implementation.

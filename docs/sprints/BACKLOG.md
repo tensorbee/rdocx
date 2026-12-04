@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 432 | 352 | 55 | 21 |
-| **Total** | 763 | 634 | 55 | 70 |
+| X, Cross-cutting | 435 | 353 | 54 | 24 |
+| **Total** | 766 | 635 | 54 | 73 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1009,6 +1009,12 @@ HLD14 contract before adopting contributor changes.
 | F-X405 | Preserve current Body ownership through empty nested template results | S96.1 | M | in-progress |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | done |
 | F-X407 | Prevent template publication from orphaning retained comment roots | S96.1 | M | in-progress |
+
+| F-X408 | Preserve imported section page size and columns XML | S96.1 | L | pending |
+
+| F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | S96.1 | M | pending |
+
+| F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S96.1 | S | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 
@@ -11894,11 +11900,1207 @@ Normal revision2 cites frozen properties.FINAL.rs:3676-3687,3749-3776 and5702-57
 Independent lower contract2 cites revision2 HANDOVER.md:33,39 and frozen properties.FINAL.rs:1373-1386,1679-1705,2356-2370. The proposed complete core walk requires protected attributes and raw payload of unknown content roots, but existing capture skips their attributes and retains raw only for metadata roots. Cloning original field classifications cannot recover those missing bytes. INT recommendation adopted: specify and review actual initial-event attribute acquisition, finish-time maximal opaque interval retention, immutable custody, genuine copy/parent/namespace transport and exact work before input custody ends. Preserve physical outputs, old errors, ordinary node widths and absence behavior. Add real foreign opaque content attribute/body legacy, delivered and complete-copy positives plus changed-attribute/body negatives. No output reparse, model substitute, guessed empty facts or healthy refusal may replace source input. Revision3 is assigned for a concrete source-backed contract before implementation.
 
 
+## Q-S961-INT-2202, F-X358 late association work overflow is not persistent
+
+Independent Source14 applied1 cites text.FINAL.rs:16299,20254-20265 and23041-23081. Prevalidation validity is captured before association COW and ID installation, whose checked work can newly overflow while leaving association_error clear and returning valid metadata. Complete-result collection/comparison has the analogous gap. INT recommendation adopted: mirror newly reached work.invalid into each actual association owner's sticky state before publishing success, preserving counters, all old child operations and original Result priority. Add genuine late-install overflow followed by a fresh holder and repeated forwarding, plus a separate completed-result owner control. No allowance or broad unrelated-owner failure.
+
+
+## Q-S961-INT-2203, F-X358 Weak-only detachment omits fixed association storage
+
+Applied1 cites text.FINAL.rs:16247-16251 and real origin Weak registration:4277. Strong-count-only COW accounting omits the new fixed association members when one strong owner has Weak aliases and Arc::make_mut allocates a new backing while moving the value. INT recommendation adopted: distinguish strong-shared cloning, Weak-only detachment and truly unique no-allocation mutation. Charge actual new fixed association storage for Weak-only allocation without charging a cloned ID payload or moved vector capacity. Preserve actual source-map capture and None/public-COW lifetime treatment. Add genuine registration Weak and unique-no-Weak contrasts.
+
+
+## Q-S961-INT-2204, F-X358 private parsed constructor only forwards
+
+Applied1 cites text.FINAL.rs:12072-12092,19537 and68904. Field::parsed became an empty-metadata forwarding wrapper around substantive parsed_associated, despite being private. INT recommendation adopted: retain one substantive parsed constructor with the ready association operand and mechanically migrate the Empty constructor and direct existing private test call. Preserve fixture bytes and assertions. Record this exact call-operand exception to whole-module byte preservation. All old Source24 story bodies remain exact, with no generic, trait or duplicate constructor algorithm.
+
+
+## Q-S961-INT-2205, F-X387 revision3 handover labels a historical canonical as current
+
+Independent lower contract3 f5d684a2 reports0D0S1N and cites revision3 HANDOVER.md:5 versus PINS.json:24-26. The handover names1457240B6b8e624d while its authenticated actual canonical input is1466270Bc0c544b1. INT recommendation adopted: preserve the sealed handover and record an explicit epoch correction. ROOT-CANONICAL-EPOCH-CORRECTION.md and the three-member MANIFEST-WITH-CORRECTION.json identify6b as historical Source111 and c0 as the actual assessed Source112 adoption epoch. No source or mechanism changed and no confirmation review or runtime result is invented.
+
+
+## Q-S961-INT-2206, F-X387 old-body inverse checker deletes indentation imprecisely
+
+Source112 OLD-BODY-PRESERVATION.json and OLD-BODY-inverse-initial-failure.diff retain an initial checker that removed an unanchored argument substring and falsely reported changed indentation in two existing stage tests. Actual candidate source was unchanged by that proof attempt. INT recommendation adopted: retain the failed checker output and use exact full-line argument inverses. The corrected proof recovers all2272988 old test-module bytes, with actual old fixtures/assertions, original whole matrix and global equality exact. No compiler, semantic RED or passing body is implied by preservation alone.
+
+
+## Q-S961-INT-2207, F-X387 new parent source and index checks omit reached work
+
+Independent Source112 applied47 3fa17ea0 cites comparison.FINAL.rs:12976-13018,13138,13313-13391 and13502. New no-channel scans execute before the work holder, raw story/owner/result-ancestor and budget comparisons omit variable operand costs, and new metadata-index searches/count/collision/coordinate paths omit reached comparisons. Existing nonzero payload tests cannot isolate those gaps. INT recommendation adopted: start the existing checked all-exit holder before new scans and meter actual reached source entries/UTF-8 bytes, metadata entry/count/index and search comparisons, including no-channel and late-mismatch prefixes. Preserve old None accounting, semantic Options, error order and overflow behavior. No success-only sum, flat estimate, duplicate existing readonly cost or new allowance.
+
+
+## Q-S961-INT-2208, F-X387 Some-work fact loops are misindented
+
+Applied47 cites comparison.FINAL.rs:18434 and18448: two new fact-copy loops are aligned with their enclosing Some-work branches rather than nested inside. INT recommendation adopted: indent only the new loops consistently, with tokens and old None extension branches exact. No formatter pass over unrelated code.
+
+
+## Q-S961-INT-2209, F-X387 committed metadata removal changes an old coordinate expectation
+
+Actual Source112B Native12 Root65195/5ce901 has complete old coordinate test failure at crates/rdocx/src/comparison.rs:78056, observed atom2 versus expected3. The earlier full independent Simple equality succeeds before this committed-coordinate assertion. INT recommendation adopted: derive the real coordinate transform including source-discharged metadata removal and trace the old expected_atom law before changing source or an expectation. Preserve complete fixtures, old None behavior and rollback. No value is tuned to the runtime observation.
+
+
+## Q-S961-INT-2210, F-X387 independently captured channel positive does not qualify
+
+The new complete source-channel body fails at comparison.rs:78315 on its assertion that both independently parsed sides qualify without leading data. Actual Root65195/5ce901 retains the full failure. INT recommendation adopted: trace the genuine constructor selection and source-channel admission for this literal before revising the contract or fixture. Never manufacture input qualification or drop the healthy positive. The passing Source112B work body does not qualify this separate lifecycle branch.
+
+
+## Q-S961-INT-2211, F-X387 late-record control fails its initial complete baseline
+
+Actual Root65195/5ce901 reaches comparison.rs:78568 and fails the genuine complete controlled-source baseline GuardItem equality before its intended later-record rollback discriminator. INT recommendation adopted: locate the exact unequal member against independently parsed source and preserve the late-record test as unvisited beyond that baseline. Repair the common invariant if shared with another frontier, without substituting display equality or claiming rollback acceptance.
+
+
+## Q-S961-INT-2212, F-X387 whole acceptance still rejects edited stories after source staging
+
+Actual Native12 Root65195/5ce901 retains complete public-lifecycle and original issue425 failures at comparison.rs:78416 and79059, both returning comparison acceptance does not reproduce the edited stories at body story item[0]. This is a later acceptance frontier than the earlier Q2194 strict parent equality failure. INT recommendation adopted: correlate actual complete acceptance operands and source staging, keep all original matrix branches and refusal checks, and fix the shared invariant rather than relax whole acceptance. Underlying causal overlap with2211 remains unverified. Seven other whole bodies pass, five fail and none is ignored.
+
+
+## Q-S961-INT-2213, F-X387 debug lib-test exceeds compact unwind encoding limit
+
+Actual Native12 BUILD-COHORT.stdout:259 contains one linker warning that the debug lib-test __eh_frame exceeds the16MB compact-unwind encoding limit. The compile succeeds with zero errors, and the warning does not establish a production library defect or a passing exception-handling performance result. INT recommendation adopted: preserve the actual diagnostic, determine its test-artifact versus shipped-artifact scope in the applicable final qualification, and resolve any affected acceptance before closure. Do not suppress the warning, disable unwinding, change the approved compiler profile or infer a production timing result from the test link. No source remedy is asserted before that scope is established.
+
+
+## Q-S961-INT-2214, F-X387 proposed cell removal leaves queued root indices stale
+
+Independent cell-composition contract1 cites proposal HANDOVER.md:43/48 and frozen Source112B comparison.FINAL.rs:13923-13929. The actual walk clones all roots before processing. An earlier removal rebases live later-root cells but not their queued observation clone. INT recommendation adopted: iterate by stable observation-slot identity and resolve all mutable numeric pairs/canonical positions from the live item after previous root changes and the old coarse operation. Keep immutable occurrence/source binding, error priority and reverse journal restoration. Add a genuine same-item two-root positive, an unrelated surviving cell and a later failure requiring complete restoration after the first removal shifts the second root. No Native source grant until the concrete contract is amended and independently clear.
+
+
+## Q-S961-INT-2215, F-X387 scratch lower projection charges a shadowed capacity
+
+INT source inspection of Source113 scratch properties.rs:3136-3146 finds the original nodes capacity saved before nodes.push, then shadowed by the qualified_fields and qualified_items capacities before the nodes metadata charge. The final charge therefore uses the unrelated last sidecar capacity. In the first aligned push the sentinel sidecar can grow from1 while nodes already has backing, producing a false nodes delta. INT recommendation adopted: charge actual nodes backing growth immediately after its push or keep a distinctly named original capacity through the sidecar operations. Preserve each separate sidecar charge and all semantic outputs. Freeze a corrected candidate before live application, with a genuine non-sentinel capacity discriminator using actual exposed capacities rather than allocator constants. No current source or body success is implied.
+
+
+## Q-S961-INT-2216, F-X358 proposed exact namespace-use proof omits attribute values
+
+Independent Source16 retained contract1 cites original HANDOVER.md:116/120, namespace addendum:70 and frozen Source15 text.FINAL.rs:1019/46134-46163. The proposed emitted pass compares copied element and attribute names but omits existing MC prefix/QName lists and xsi:type value dependencies. A value-only prefix can change meaning while all checked names agree. INT recommendation adopted: reuse the existing normalized attribute-value dependency rules in that same actual emitted-event pass, compare genuine source/destination meanings including default, Unbound and Unknown, and charge real decoding/visits. Preserve arbitrary opaque literal values on the existing path. Add actual retained Source and Publication controls for value-only mismatch, covering declaration, unprefixed xsi:type and genuinely unused binding differences. No new reader or source grant.
+
+
+## Q-S961-INT-2217, F-X387 complete captured copy emits invalid metadata
+
+Actual Source113B LIB9 Root60501/cdaffe builds successfully, catalogues nine whole bodies and ends8PASS1FAIL0ignored. The new complete captured constructor/copy body fails at properties.rs:6388 when copied.emit reports invalid work. Its original uncopied constructor-core equality has already passed, while the current one-versus-two-copy iteration is not printed. All five old lower partners and the three other new bodies pass. INT recommendation adopted: trace the actual copied forest/source/association/completed-cut metadata before changing code or expectations, preserve both complete-copy healthy requirements and every fixture, and repair the shared copy invariant. No allowance, missing proof fallback, selector reduction or inferred passing later tail.
+
+## Q-S961-INT-2218, F-X358 enum adoption requires mechanical old test access migration
+
+Source16 author identifies old direct RubyFieldPublication field accesses and a struct literal at frozen text.rs:76938,77349 and78439. The approved Produced/Retained enum cannot preserve that old syntax without a facade. INT recommendation adopted: authorize only the actual mechanical Produced variant construction/destructuring and required field-access operand migrations in those affected existing bodies. Preserve every fixture, logical assertion, expected value, source identity and refusal tail. Record a per-body inverse proving the original declarations after only those named syntax inverses. Do not introduce Deref or a forwarding wrapper to hide the enum. No broad old-test formatting or expectation repair is authorized.
+
+
+## Q-S961-INT-2219, F-X387 source-helper return needs exact test projections
+
+Source114 readiness cites frozen Native comparison.rs:78322,78639 and78704. The adopted source-helper extension retains independent flattened payloads alongside the metadata edits, so three existing len/is_empty assertions must select that same metadata-edits member. INT recommendation adopted: authorize only those mechanical member projections or equivalent destructuring, preserving asserted quantities, expected values, fixtures and semantic conditions. The complete source-helper census is9actual calls,1production plus8tests. None-result controls and overflow semantics remain unchanged. No forwarding facade or runtime-derived expectation.
+
+
+## Q-S961-INT-2220, F-X358 direct Source control lacks its selected span premise
+
+Actual Source16CP1 LIB34 Root1914/a2a152 builds and catalogues34, then ends32PASS2FAIL0ignored. The new Source-writer body fails its run_field_span_at unwrap at frozen text.rs:77225 before creating operation work or reaching the receipt. INT recommendation adopted: trace the genuine parsed span-selection premise and use a real independently parsed retained cohort that reaches this actual Source consumer. Preserve the Source role, byte/copy/map assertions and no-fabricated-fact rule. Do not force a span, redirect to another producer or weaken assertions to accept None.
+
+## Q-S961-INT-2221, F-X358 late overflow control does not observe failed publication
+
+The same actual LIB34 fails text.rs:77272 on publication.failed in the new late-work test. Ordinary output equality has passed, but the intended new retained producer has not been independently established for its parsed fixture. INT recommendation adopted: prove a successful genuine retained row on the same selected input before injecting the existing reached-counter overflow, then trace actual owner/merge refusal if it still fails. Preserve ordinary bytes, the failed-publication requirement, empty row requirement and sticky work invalidity. No flag inversion, counter change learned from runtime or fabricated positive.
+
+
+## Q-S961-INT-2222, F-X358 unlaunched body handover punctuation stop
+
+The preparer's preseal scan identifies a prose semicolon in CP1B-LIB34 PRESEAL-PROSE-STOP/HANDOVER.md:27. The controller and product source were unchanged, and no authority or execution existed. INT recommendation adopted: preserve the stopped handover, manifest and scanner output, replace only the punctuation, rerun the local prose scan and reseal the exact actual preparation. No source change, semantic RED, runtime credit or extra confirmation review follows from this metadata correction.
+
+
+## Q-S961-INT-2223, F-X387 protected-cell body lacks its both-present source premise
+
+Actual Source114 Native14 Root45039/a1816b builds and catalogues14, then ends11PASS3FAIL0ignored. The new protected-cell body fails an Option unwrap at comparison.rs:79239 while acquiring the unchanged survivor source pair. Its earlier independently produced healthy baseline, protected negative controls, unknown-row restoration and absent/present-empty bucket controls have already passed. INT recommendation adopted: trace the genuine source qualification for this exact both-present fixture before changing the body or producer. Preserve the complete both-present strictness and overflow tails, use real independently qualified publications, and never force a qualifier, manufacture a positive or reinterpret an unvisited tail as passing.
+
+## Q-S961-INT-2224, F-X387 pending-check observation panics on reached overflow
+
+The same Native14 coordinate/work body reaches comparison.rs:18543, where the existing test observation increments metadata_pending_checks with unchecked +=1 and panics on overflow. INT recommendation adopted: use the existing checked work and sticky invalidity law at this actual observation, preserve semantic output and all old overflow/refusal assertions, and inspect equivalent reached observation increments. Do not remove the overflow control, reset its reached work, saturate without invalidity or increase an allowance.
+
+### Q-S961-INT-2212 actual Source114 successor
+
+The same batch still fails the complete public lifecycle body at comparison.rs:78717 on comparison acceptance at body item0. Exact public operands remain unprinted. The complete original issue425 matrix now passes as a whole, along with the source-channel, later-record rollback and same-item multi-root cell cases. INT retains Q2212 and its full public acceptance requirements. Trace the actual public path and obtain necessary discriminating operands before any repair. Source assessment or other passing bodies cannot substitute for this failed public gate.
+
+
+## Q-S961-INT-2225, F-X387 rebind substitutes current placement for original attribute classification
+
+Actual existing public diagnostic Root46208/7dd305 preserves the failed acceptance and prints complete actual operands. The only Eq-selected difference is one39-character lexical QName prefix on the root control x:opaque fact. The original ordinary classifier is already preserved in ResidualNode.known, but properties.rs:4053 and4060 pass recomputed current placement known to both field_residual_attribute calls. INT recommendation adopted: retain the genuine original Boolean for both attribute interpretations, keeping current grammar classification separate and every strict attribute/equality rule unchanged. Add genuine captured-copy and eager retained-control controls, exercise both physical and constructor facts and preserve every old public/lower body. No normalization, source fabrication, new carrier/API or counter allowance. Q2212 remains pending actual normal-environment full acceptance.
+
+
+## Q-S961-INT-2226, F-X358 private planner operand census omitted five old test regions
+
+Checkpoint2 static inverse census identifies five additional existing test regions calling published_field_root_plan: word_payload_retained_root_stream_preserves_only_actual_payload_coordinates, prepared_final_writer_streams_only_its_live_transport_and_restores_scope, prepared_final_writer_unchanged_transport_and_insertions_have_exact_demand, fx358_q645_publication_roots_keep_two_equal_cached_rubies_in_both_real_writers and fx358_q671_changed_field_reaches_positive_final_publication_dispatch. The q645 region contains two call sites. INT recommendation adopted: add only the required private None operand at these old callers under the existing other-callers-None rule. Preserve every fixture, logical assertion, expected value and refusal tail, and disclose all12 mechanical regions with full inverse proof. No semantic or product-file expansion.
+
+
+## Q-S961-INT-2227, F-X387 public protected-change case is accepted
+
+Actual Source115 union24 Root40588/0c2a56 builds both fresh artifacts, catalogues lower10 and Native14, and ends23PASS1FAIL0ignored. All lower10 and13 Native whole bodies pass. The complete public body now finishes both healthy repeat/lifecycle prefixes but fails later at comparison.rs:78760, where unwrap_err receives Ok with an empty return vector for one of the six protected negative cases at78747 to78756. The actual label is unprinted. INT recommendation adopted: trace the shared refusal invariant across all six real cases without guessing the failed iteration, preserve every healthy/public prefix and strict negative requirement, and obtain minimal contextual assertion evidence if static source cannot establish the actual case. No speculative patch, changed expected refusal, deleted negative or inferred atomicity tail. Q2212 remains pending whole-body completion.
+
+
+## Q-S961-INT-2228, F-X358 generated receipt control reaches missing publication range
+
+Actual checkpoint2 LIB45 Root2242/bb3ad1 builds and catalogues45, then ends44PASS1FAIL0ignored. Only the new generated Source/Publication body fails at text.rs:77391 on InvalidValue reporting that a Ruby produced Field record has no observed publication range. The actual role and collect arguments at that closure invocation are unprinted. The no-declarations body and all old34 plus nine private-call partners pass whole. INT recommendation adopted: trace the authentic record/mapper/receipt caller and preexisting range guard, distinguish an unsupported fixture premise from the mandatory real producer bridge, and preserve genuinely healthy generated Source and Publication support. No fabricated range, disabled guard, changed expected error, reduced tape assertion or healthy-case waiver.
+
+## Q-S961-INT-2229, F-X387 causal handover punctuation stop
+
+The actual preseal scan identifies one prose semicolon at Source115-public-negative-causal HANDOVER.md:40. PRESEAL-PROSE-STOP preserves the exact handover, manifest and scan receipt. INT adopts the punctuation-only correction and completed zero-violation scan. No source, compiler, runtime or semantic outcome changed.
+
+
+### Q-S961-INT-2227 actual contextual successor
+
+The normal-environment whole public diagnostic Root42141/5fd6f7 now names the accepted case as data at comparison.rs:78760. The changed input combines DATE to TIME with actual fldData QUJD to REVG. All healthy repeat/lifecycle prefixes and preceding parent/property/opaque negative iterations completed. Space, same-form and remaining tails are unvisited. Preserve this actual selected case and trace the shared source-permission boundary before a product patch. The empty return vector remains a success return, not proof that no revision or mutation occurred.
+
+
+## Q-S961-INT-2230, F-X387 mixed-form protected conversion coverage remains unqualified
+
+The confirmed Q2227 causal handover cites comparison.rs:12221 and12515. The both-Simple input-reason branch already obtains both complete source inventories, while mixed-form witnesses rely on separate own-role checks. Neither their existence nor the observed data case proves mixed-form cross-input flag/data preservation. INT recommendation adopted: add genuine supported mixed-form healthy and changed-data/flag controls through actual publishers before closing the protected-data class. Preserve existing Complex shapes and all old readers/errors, and never insert a restrictive new pure-Complex scan as an unsupported healthy waiver. Any actually admitted mixed-form protected change retains Q2227 and requires its concrete acquisition/consumer extension. This is an explicit qualification gap, not a claimed mixed-form runtime failure.
+
+
+## Q-S961-INT-2231, F-X387 conversion admits changed readonly text-space context
+
+Actual Source116 Native17 Root41080/ddfce8 builds and catalogues17, then ends15PASS2FAIL0ignored. The existing public body now passes its data refusal but accepts the space case at comparison.rs:78987: xml:space changes from preserve to default alongside DATE to TIME. Same-form and remaining public tails are unvisited. INT recommendation adopted: reassess the complete selective readonly result-context, carrier/hole and ordinary no-op/source invariant across actual publishers, preserving legitimate cached text and modeled property edits. Acquire independent source context at a real existing read/association seat if required. No literal-only patch, full-result blanket equality, invented expected fact, unsupported healthy waiver or changed assertion.
+
+### Q-S961-INT-2230 actual mixed-form qualification
+
+The same batch reaches comparison.rs:52107 with mixed-data/left_complex=false/nested=false returning Ok. All preceding healthy mixed-form partners finished before the strict negatives. This establishes the formerly explicit coverage boundary as an actual admitted protected-data change. INT retains Q2230 and requires its shared provider/consumer extension, preserving supported Complex carrier shapes rather than forcing the restrictive old pure-Complex inventory onto unscanned inputs. Source116's new ordinary public lifecycle/atomicity and work bodies pass whole. The original complete matrix and other old partners remain passing at this actual source epoch.
+
+
+## Q-S961-INT-2232, F-X387 protection proposal omits completed-result rebind
+
+Independent contract assessment identifies a concrete seven-site omission in Source116-mixed-protection-contract HANDOVER.md:66. Its claimed site6 at frozen text.FROZEN.rs:28988 is a second Empty-Simple stage with discriminator1. The actual discriminator6 is text.FROZEN.rs:20951 at the end of publish_complete_complex_result, after source COW at20885 and route normalization. INT recommendation adopted: include the actual completed-result source and constructor rebind in the shared protection transport, preserve the exact selected logical occurrence and real copy recipe through the new allocation, and retain both Empty-Simple seats independently. Require concrete old-success, None, COW, shared-owner, stale-key and actual work controls. No source implementation is authorized by identifying this contract omission. The independent combined pass and companion result-context contract remain pending.
+
+
+## Q-S961-INT-2233, F-X387 result-context correspondence contract incomplete
+
+Independent protection contract pass1 D2 cites result-context HANDOVER.md:66 and actual comparison.FINAL.rs:46648 and45070. The tracked-result path and whole-conversion path do not share a complete original protected-context transport across supported split, merge and empty-result cases. INT recommendation adopted: select a concrete first-pass normal form justified by actual owner grammar or extend the single executing alignment and emitter handback for every applicable publisher. Specify typed scalar and property holes, protected residues, meaningful namespaces, transparent-owner eligibility, barriers and complete original-piece coverage. No replay, second comparison, blanket run removal, model-as-source proof or literal-only fix. Independent successor assessment precedes implementation.
+
+## Q-S961-INT-2234, F-X387 same-form activation policy conflicts with test scope
+
+Independent protection contract pass1 D3 cites result-context HANDOVER.md:74, canonical F-X387-design.md:34 and12638, and frozen comparison.FINAL.rs:78981. The unvisited parent-only same-form row requires Err without a supported property delta or descendant conversion claim, while the public contract preserves outside-domain source-biased behavior. INT adopts the review recommendation to preserve that documented policy, characterize the original parent-only case separately and give the mandatory parent-shell refusal partner an independently admitted supported property or descendant publication. Carry actual activation from the single executing result or property-policy operation after old child errors and before commit. No test change or actual outcome is authorized or claimed by this finding registration. An exact revised contract and independent assessment remain necessary.
+
+
+## Q-S961-INT-2235, F-X358 namespace private caller migration omits placeholder consumers
+
+Actual prefix2 ordinary check Root24331/5f8f78 exits101 after5.942298416 seconds with20 error messages representing10 distinct diagnostics at six existing placeholder.rs calls. Primary seats are3238,3303,3362,3693,3727 and3759, with dependent shifted-argument errors at3698,3699,3764 and3765. All source/index/config postguards qualify. INT recommendation adopted: migrate only these existing private arguments to WordReadContext, preserving the same semantic prefixes and owner bindings, old root argument, cursor/output arguments and None physical inheritance where no genuine frame exists. Add existing placeholder.rs to the mechanical caller scope. Preserve every function body operation, fixture, assertion, work/account behavior and old error priority. No new public method, provider, source credit or unrelated behavior follows. Keep the failed epoch immutable and earn the next ordinary check.
+
+
+## Q-S961-INT-2236, F-X387 context proposal lacks a callable original-scope handback
+
+Independent successor assessment cites the operative Q2233 normal-form HANDOVER.md:77 to85. It assumes an existing physical NsReader ancestor scanner but supplies no concrete scope callback or carrier in its public result tape. Actual Native story_document_with_input at5339 calls the observed lower document factory. The frozen lower document at15558 admits input before observer begin15594 and parses with Reader at15604. Its admission at9700 has private namespace_depths without the proposed selected scope handback. INT recommendation adopted: specify the actual single executing reader or admission callback, normalized physical namespace and inherited XML context carrier, selected original owner and whole-part enrollment association, and precise transfer into FieldSourceOccurrence. Preserve old admission and parser error order, None behavior and generated-versus-original boundary knowledge. No new reader, guessed alias completeness, unqualified F358 data or Source allowance closes this gap. This is a design defect, with no new product runtime claim.
+
+## Q-S961-INT-2237, F-X358 legacy typed-field wrapper uses nonexistent context
+
+Actual prefix3 ordinary check Root53081/d70117 exits101 after9.675745708 seconds with four E0425 messages at frozen text.rs:21351. The existing public story_simple_field_is_typed accepts only raw and word_prefixes, but its migrated initializer refers to nonexistent context.owner_bindings and context.namespace. INT recommendation adopted under the unchanged legacy None contract: use the same word_prefixes borrow, empty owner bindings and None physical inheritance in this one initializer. Preserve the public signature, operation, Bool and old parser/error behavior. No namespace inference, API or policy change. All source postguards qualify. Preserve the failed epoch, apply the exact compiler correction and earn the next ordinary check.
+
+
+## Q-S961-INT-2238, F-X358 text-box body call crosses a private return-observation type
+
+Actual prefix3B ordinary check Root51174/3b9386 exits101 after10.134942875 seconds with four error messages at drawing.rs:1967 and1970. The crate-visible CT_Body::from_xml_with_read_output signature at frozen document.rs:17529 carries ReturnedWordRead, but that existing type is module-private at6820. INT recommendation adopted: make that existing struct pub(crate) for its real crate-internal caller, preserving its fields, layout, core signature, argument values and all old behavior. Do not expose a new public API, add a forwarding wrapper or alter read/proof policy. All source postguards qualify. Preserve both preceding failed checks, apply only this visibility correction and earn the next ordinary check.
+
+
+## Q-S961-INT-2239, F-X358 bookmark helper retains the old unpaired raw type
+
+Actual prefix4 ordinary check Root17758/510349 exits101 after10.142837208 seconds with two E0308 messages at frozen text.rs:25715. The existing run_sources now holds CapturedWordRaw byte/frame pairs, while legacy_form_own_bookmark_start at26237 still requires Option<Vec<u8>>. INT recommendation adopted: migrate that private helper to the real paired carrier and borrow the same byte payload for its existing bookmark logic. Preserve all logical inputs, source order, word-prefix semantics, bookmark outcomes and tests. Do not clone a temporary byte vector, create a forwarding wrapper, infer namespace proof or change public fragment types. Preserve the failed epoch, disclose the concrete helper/caller migration and earn the next ordinary check. All source postguards qualify.
+
+
+## Q-S961-INT-2240, F-X358 new namespace methods bypass consumed-owner admission
+
+Independent applied-prefix assessment cites frozen PREFIX4B text.FINAL.rs:18053 and18150 versus old admission at18045, paragraph31828 versus31848, and content_control.FINAL.rs:2423 versus2441. All seven additive context methods invoke preservation cores without the old consumed-owner admission and its controls handback. The cores do not replace that admission. INT recommendation adopted: perform the same old source admission and typed construction once under the genuine supplied context, retain the actual admitted control/source output, cursor contract and old error ordering, and preserve all valid inherited-prefix/empty-owner partners. Add actual resource/structure and mismatched-close controls, including a caller reader with end-name checks disabled. Namespace acquisition does not replace admission. The independent pass is still read-only and implementation waits for its END. No runtime failure is claimed.
+
+## Q-S961-INT-2241, F-X358 nested part wrappers lose their lexical parent scope
+
+Independent applied-prefix assessment cites PREFIX4B header_footer.FINAL.rs:330, notes:184 and comments:157. Every outer-loop End resets physical namespace to fresh Closed instead of restoring the actual lexical parent. The admitted nested-wrapper grammar is already demonstrated at document.FINAL.rs:25004. After an inner wrapper shadows q/x, a following outer paragraph must inherit its real outer frame, not a closed empty scope. INT recommendation adopted: maintain the actual visited wrapper scope stack and restore its parent on matching End, distinguishing child subtrees consumed by existing reader calls. Preserve existing persistent semantic alias vectors and old dispatch. Add nested-wrapper Field and sibling shadow/reset controls across affected part readers. No new parser, inferred alias completeness or observed runtime outcome follows. Remediation begins only after the independent review ends.
+
+
+## Q-S961-INT-2242, F-X387 candidate metadata path copy is infallible
+
+Independent Native candidate assessment cites comparison.CANDIDATE.rs:33509, where added observation clones content_source.physical_path with Vec::clone. Later row try_reserve and capacity billing do not make that separate allocation fallible. INT recommendation adopted: reuse an authenticated immutable held path where valid or perform a checked fallible copy with actual capacity/prefix accounting. Added metadata failure must set pending and preserve the old String/Result, with no fabricated source row. The code is a scratch candidate, not live source, and remediation waits for the review END.
+
+## Q-S961-INT-2243, F-X387 candidate can lose actual publication activation on storage failure
+
+Independent Native candidate assessment cites record_publication_effect at comparison.CANDIDATE.rs:30148 and record_field_execution at30160 to30161, with nested selection handling at47128 to47149. Failed metadata growth records pending but loses whether a real changed publication occurred. A nested selected-zero pending summary can then appear retained-only when no other selected record exists. INT recommendation adopted: preserve actual semantic selection independently before fallible metadata storage, propagate it through nested summaries and pending state, and restore it through the real rollback marks. Never infer outside-domain disposition from lost records. Keep old semantic results and failed-prefix work, while selected missing proof remains a refusal at the future genuine checker. This is a source-derived scratch-candidate defect, with no new runtime claim.
+
+## Q-S961-INT-2244, F-X387 adopted contract prose formatting stop
+
+Actual prose check9ed639 flags the newly incorporated control paragraph at F-X387-design.md:13519, and diff check flags an extra blank line at EOF. INT adopts punctuation and trailing-blank correction only. Preserve every control, interface, source/applicability law and original sealed contract evidence. No product source, status or semantic outcome changes. The corrected tracked contract must pass prose and diff checks before any implementation lease uses its identity.
+
+
+## Q-S961-INT-2245, shared value-policy bridge names the wrong F358 consumer
+
+Independent bridge contract pass1 cites shared-namespace-value-policy HANDOVER.md:62. emit_retained_roots_with_prepared_map_in at frozen PREFIX4B text.FINAL.rs:46011 emits byte pieces and has no Start/Empty attribute walk. The selected actual emitted grammar pass is validate_ruby_emitted_runs at34038, invoked after writing through receipt validation at34362. INT recommendation adopted: bind the shared Some helper to that exact pass after genuine source/destination QName and copied/generated declaration classification, using the same cumulative work owner and actual decoded value lifetime. Preserve old error priority and emitter receipt responsibility. No new parse, emitter prediction or value-policy duplication. Independent successor assessment precedes bridge adoption.
+
+## Q-S961-INT-2246, applied pass8 compiler provenance hash typo
+
+Root full-read31239e finds the compiler final-dictionary hash in pass8 missing its initial four characters. Actual authenticated Root59365 final dictionary is2328548ba2530568003247ac9136f19d3c77f56b3313b045c17e00b94efcc0df. INT adopts a single-literal metadata correction only, preserving the authenticated original report and exact inverse under F-X358-pass8-metadata-correction-20261203. The actual original reviewer corrected the report to8630bytes ed9904eaf2ed5912f234c1621d25017f960b7afcc1a3942b9627fb0f5181648d. Source, review scope and0defects/0smells/0nitpicks verdict are unchanged. Root full-readbf8d67 consumes the corrected report. No code confirmation pass or runtime claim follows.
+
+
+## Q-S961-INT-2247, F-X358 new admission resource fixture does not reach its old refusal
+
+Actual repaired-prefix LIB52 Root47563/a86cd2 builds and catalogues52, then ends50PASS2FAIL0ignored. All old50 controls pass whole. The new consumed-owner admission body stops at text.rs:79547 because its r recursive-resource premise obtains no old admission refusal. INT recommendation adopted: trace the literal fixture through the real existing owner/resource grammar and select a genuinely reached old resource-bound partner for each actual owner. Preserve valid q/default and malformed-close controls, real admission invocation and all50 passing bodies. Do not turn an old accepted opaque shape into a new product rejection or learn a limit from a failed run. No product failure or repair is inferred before causal assessment.
+
+Bounded resolution: the independently reviewed fixture repair passed whole in actual PREFIX6 LIB52 Root8742/a2c09b,52PASS0FAIL0ignored. All seven D1/D17 owner partners and prior50 bodies finished. Rootauth373f9c and final36 c8937317e33e4e1505f0ecc4cd8c69632665818f87e211776cb37a4cb929e0d3 retain this epoch. This does not qualify later namespace edits.
+
+## Q-S961-INT-2248, F-X358 wrapper control uses an unverified Field display observation
+
+The same actual LIB52 batch fails the new wrapper body at text.rs:79637. Paragraph text yields four empty strings while the independent fixture expects inner, reset, inner-sibling and outer-sibling Field cache labels. INT recommendation adopted: inspect the actual parsed Field/cache and paragraph-text contract before changing source or assertion. If the model retains its genuine cache through the real Field accessor, use that authoritative observation while preserving the literal labels and exact raw/frame obligations. If data is lost, fix the shared publisher/read invariant. No learned empty expectation, dropped assertion or unsupported healthy waiver. Later wrapper tails are unvisited. Preserve actual failure and all50 passing partners.
+
+Bounded resolution: the corrected cache observations and all previously unvisited wrapper tails passed whole in the same actual PREFIX6 LIB52 Root8742/a2c09b. Independent applied9 ended0defects,0smells,0nitpicks. All original labels and raw/frame/serialization assertions remain. Later namespace work has separate pending qualification.
+
+## Q-S961-INT-2249, hourly301 inventory human label
+
+The sealed cleanup301 inventory HND.md says Cleanup300 inventory ended. Actual301 paths, commands, results and the authenticated25-member manifest identify301 correctly. INT adopts a future-template label correction and this explicit clarification, preserving the original sealed HND and manifest unchanged. No service result, deletion, runtime or acceptance claim changes. The next302 method must use the correct human label.
+
+
+## Q-S961-INT-2250, Native selected scalar byte pointer type inference
+
+Actual Source117 ordinary check Root50038/14b7fc fails E0282 at comparison.rs:33314 because start.as_ref().as_ptr() leaves the AsRef target ambiguous. INT adopts an explicit byte-slice selection for the same existing BytesStart storage before taking its pointer. Preserve pointer origin, offset arithmetic, old publisher behavior and observation work. No parser or policy change.
+
+Bounded resolution: actual Source117B check Root2001/8445b5 passed0errors0warnings after independent affected pass56. The new scalar/publisher controls then passed whole in Native25 Root3520/824bef. Rootauthd4f0f9 retains all8new wholePASS, with only the same2older provider cases failing. Later Source118 transport remains separate unfinished work.
+
+## Q-S961-INT-2251, new Native failure control assumes a nonexistent run default
+
+The same actual check fails E0599 twice at comparison.rs:52837 and52839 because CT_R implements no Default. INT adopts construction through the existing public constructor with its initial content explicitly cleared before inserting the same Field, preserving the intended empty-run-plus-Field fixture and all assertions. No production constructor API change or old-control change. Source117 remains unqualified until actual affected check and bodies run.
+
+Bounded resolution: the existing-constructor fixture compiled in actual Source117B check Root2001/8445b5 and its unchanged terminal-failure assertions passed whole in actual Native25 Root3520/824bef. No production constructor was added. Independent affected pass56 is clean. The two historical Native provider failures remain open.
+
+## Q-S961-INT-2252, Source117 Root final dictionary member label
+
+Root direct count cadc49 confirms the actual50038 check final dictionary contains17 members, not18. Its2212bytes and SHA0562477d08bfb0bacd8f7518f57894614efb38568cca286f73f065e64bb1330f are correct and unchanged. The helper dictionary contains14 members. INT adopts this clarification and correct17 labels in future unsealed preparation and live state. Preserve already sealed source handovers, original dictionary and actual check outcome unchanged. This is a human count correction, not a new execution or source change.
+
+
+## Q-S961-INT-2253, namespace storage units and older COW expectations
+
+F-X358 implementation reports a contract tension between new actual namespace backing charges and older Source15 exact COW aggregate expectations at text.rs:78594, while the Source14 association-only summary at about78665 must retain its own units. This is a static accounting question, not an observed runtime failure. INT adopts preserving the association summary and all its assertions, with only genuinely additional namespace storage represented separately in the affected aggregate expectations. Independent causal contract review must verify actual backing ownership, Unknown and populated cases, strong and Weak paths, repeat/clone frontiers and absence of double charging before any expectation changes. If those bytes are already covered by existing fixed backing units, repair the meter instead. No allowance, admission limit, healthy-case waiver or learned expected value is approved. Preserve exact beforeimages and all other assertions.
+
+
+## Q-S961-INT-2254, unmetered namespace Pieces census on COW
+
+Independent Q2253 contract pass1 confirms an additional work gap in frozen CURRENT.extracts.txt:103-111 and171-190. namespace.storage scans every Pieces row for dictionary handles even on Weak-only detachment, while that branch bills only fixed capacity. INT adopts avoiding the unused census on the Weak-only branch and explicitly accounting each actually reached populated strong census separately from clone/vector work. Preserve the valid association-versus-namespace fixed-unit distinction, all old semantic results and repeated unique no-allocation behavior. Add independently expected populated weak/strong visit controls and retain failed-prefix work. This is a static finding, not runtime RED.
+
+## Q-S961-INT-2255, Native scalar wrapper guards use the wrong enum
+
+Actual Source118 PREFIX2 ordinary check Root3710/5b4573 ends child101 with E0308 at frozen comparison.FINAL.rs:37620 and44805. Both new inner action values are FieldScalarAction but the guards use GranularAction Delete/Insert patterns. INT adopts the same Delete/Insert guard against FieldScalarAction at those two seats, preserving actual wrapper selection, None paths, old tests and error order. Eight compiler messages reflect repeated all-target checking of these two expressions. No product runtime result or final transport qualification follows.
+
+
+## Q-S961-INT-2256, PREFIX8 method diff human labels
+
+The sealed PREFIX8 ordinary-check HELPER.diff retains older prefix5/prefix7 human headers although its actual hunk correctly changes prefix7 scope to prefix8. INT adopts this clarification and correct source/target labels in the next unsealed method. Preserve the original sealed evidence and verified helper hashes. The actual one-child argv, generic functions, scope, source pins and runtime authority are unchanged. No new execution or product change follows from this clerical correction.
+
+
+## Q-S961-INT-2257, paragraph Start comment capture retains the old carrier
+
+Actual PREFIX8 check Root62866/da7dc8 fails E0308 at text.rs:32974 and33161. Frozen PREFIX8 Start comment capture at about32828 still pushes bare raw bytes, while Empty capture and projection require CapturedWordRaw. INT adopts migrating that real successful Start capture to the paired bytes/actual-parent-frame carrier, preserving all original bytes, markers and public CT_P fields. Do not discard namespace metadata with a conversion back to Vec or invent a sibling frame. Four compiler messages repeat the two type conflicts. No runtime result is claimed.
+
+## Q-S961-INT-2258, retained-result textbox transport reaches block ancestors
+
+The exact Source117B comparison.FINAL.rs sets field_publication_effects Some at47113 and forwards the same mutable Metadata through project_paired_textboxes to compare_story_inner_impl at51247. Actual selected observations can therefore reach body, table, cell and terminal paragraph finalizers through a retained-result drawing host. Direct Inline SDT grammar alone cannot exclude this chain. INT adopts explicit transport and caller coverage for those real ancestors, carrying only the already selected run/scalar/whole effects under the unchanged activation domain. No new row-property effect, source capability, unsupported healthy-case exemption or final host gate waiver is approved. The inverse-boundary/finalizer implementation proposal must cite the actual closure emitter and source-qualified host chain before any complete-transport claim.
+
+
+## Q-S961-INT-2259, early granular control caller lacks its publication boundary
+
+Actual Source118 PREFIX3 ordinary check Root71203/4096d3 fails E0061 at comparison.rs:37050. The early granular control caller omits the new publication_start operand of compare_paragraph_controls. INT adopts capturing that branch's actual observation suffix boundary before its child publishers and forwarding it through the existing caller, preserving parent entries, fixed disposition and old control/error behavior. A fabricated zero or a boundary sampled after child publication cannot replace the actual start. The remaining per-slot/copy handbacks still need complete applied caller review. This is compiler feedback, not runtime RED or final transport acceptance.
+
+
+## Q-S961-INT-2260, replay Copy loses StoredScope dictionary data
+
+Independent SDT seam contract pass1 finds Copy.parent stores only RetainedNamespace, while StoredScope contains only closed and resolves against its exact owning encoded dictionary. The proposed replacement carries neither that dictionary nor resolved inherited URI data. INT adopts resolving the proved descriptor with its genuine owner dictionary at the actual producer, or retaining that exact immutable dictionary association, including real mixed-component boundaries and metered materialization. No primary/content/sibling dictionary fallback, Source hold, identity inference or healthy Unknown downgrade is approved. Persistent root/content descriptors need the same complete data operand.
+
+## Q-S961-INT-2261, generated generic writer and nested parser handbacks are incomplete
+
+The same independent review finds the proposed Some chain stops at FieldOutputMapping/raw output, but actual generated simple/complex writers and nested emitters bypass it. Their generic Writer sink has no implicit position channel in the plain Vec replacement producers, and the existing Ruby position channel is inactive there. INT adopts a concrete Some-only same-emission byte/copy handback at real existing Vec/staged/emit seats, with every generated and nested writer/parser callee migrated. Preserve writer configuration, one serialization, bytes, old Results and errors. No generic len assumption, recreated Writer, collector activation merely for namespace data, whole-output Generated relabel or extra parse is approved. Independently assess the exact revised mechanism before seam implementation.
+
+
+## Q-S961-INT-2262, textbox post-story resolution lacks transport
+
+After the same-Metadata drawing-host story returns, frozen Source117B project_paired_textboxes wraps the tracked bytes, calls resolve_story_xml_with_leaf_ranges at51317, restores resolved leaf occurrences, extracts the body and replaces the right scoped host. These are actual selected transformations beyond Q2258 ancestor/finalizer copying. INT adopts a concrete same-execution resolver/restore/wrapper/cut/host replacement handback with explicit surviving selections and fixed disposition behavior. Leaf bounds alone cannot certify general byte-copy provenance. Preserve old revision acceptance, held/temporary ID validation, output, ordering and errors. No new activation, Source credit, extra reader, unsupported drawing-host waiver or final host-gate exemption is approved. Any existing facade resolver file scope extension needs concrete reviewed adoption before source edits.
+
+
+## Q-S961-INT-2263, direct-element splicer signature migration is incomplete
+
+Actual Native PREFIX4 check Root87704/aa8a45 finds the new transport body at comparison.rs:53509 and53513 has no transport parameter, while replace_direct_word_elements at53499 still accepts String slices despite its AsRef parameter and migrated String/FieldOutputSlot callers. INT adopts completing the existing private generic slice and optional transport operand together, preserving actual reverse-splice receipts and old inactive String behavior. Do not remove the selected observation operands merely to satisfy arity. The two actual consumer types justify this private generic.
+
+## Q-S961-INT-2264, story interleaver lacks its observation handback operand
+
+The same check finds interleave_story_source called with the real observation destination at32192-32202 while its definition at32486 still has nine operands. INT adopts completing that actual private handback and selected owner/String/batch transfer through the old interleave and namespace operations. Preserve real owner selection, source gaps, fixed disposition, old Results and all-exit work. Do not silently discard the batch or delete the real active caller operand.
+
+## Q-S961-INT-2265, alignment pairs were confused with output triples
+
+The same check reports four new tuple patterns at comparison.rs:37333,37337,44813 and44817 destructuring unchanged alignment (usize,usize) pairs as owner/String/batch triples. INT adopts restoring those four pair patterns while retaining triples only on the actual co-located output records. Preserve alignment selection and every old assertion. These are ordinary compile findings, not runtime RED or transport acceptance.
+
+
+## Q-S961-INT-2266, Root compiler grant omitted the helper digest
+
+The Native PREFIX4B launch stopped at RUN.py:165 before creating EXECUTION1 or starting Cargo because Root copied the future schema with helper_sha256 still null. INT adopts filling the actual already authenticated helper digest in the separate Root grant, preserving the failed grant as DELEGATED-AUTHORITY-ATTEMPT1-NULL-HELPER.json. The sealed method and source remain unchanged. Root must populate and verify both helper and manifest pins on every future grant. No compiler result or runtime RED came from this setup failure.
+
+
+## Q-S961-INT-2267, discarded proof-error validation leaks a numeric suffix
+
+Independent facade pass58 confirms a selected before-table path at frozen FACADE-PREFIX1/revision.FINAL.rs:5063 and5098 calls validate_removed_paragraphs. Its render at5704 deliberately discards an admitted nonempty Word proofErr, but the new optional numeric rows survive. Later surviving table output can overlap that suffix and clear healthy capture. INT adopts discarding only that validation render's numeric suffix after its old Result on success and failure, preserving old leaf, resolution, state and error behavior and all reached work. Add a genuine before-table proofErr control with surviving nonempty copy data plus old error and None parity. No new parse, behavior change, Source credit or metadata-failure error is approved. This is a static implementation defect, not runtime RED. The existing selected-only contract is unchanged.
+
+
+## Q-S961-INT-2268, namespace record methods were added to the wrong operation owner
+
+Actual F358 PREFIX11 ordinary check Root82310/017abf fails because text.rs:5276 to5336 implements namespace record operations on RunWriteOperation, which owns neither namespace_replay_active nor normalized_output. The actual producer callers at13829 and34608 use WordOperationWork, whose implementation lacks those methods. INT adopts moving the concrete begin, finish and copy methods to their genuine WordOperationWork owner, retaining its existing ledger and namespace state. Do not add duplicate fields, another ledger, forwarding wrapper or unrelated public API to satisfy the compiler. Preserve inactive None, actual target identity, positions and old error and unwind restoration.
+
+## Q-S961-INT-2269, one ordinary record initializer lacks its inactive namespace operand
+
+The same check finds the existing FieldXmlRecord::Ordinary initializer at text.rs:42552 lacks namespace_work. INT adopts the explicit inactive None operand at that existing unrelated seat, preserving all old fields and behavior. Reassess the new control's Range diagnostic at80940 after the missing methods resolve before classifying it as a separate defect. These are compiler findings, not runtime RED or SDT completion.
+
+
+## Q-S961-INT-2270, selected-revision fixture omits required authors
+
+Actual Native4 Root89092/0e1ca1 ends3PASS1FAIL. The Q2267 retained-table control passes whole. The older new facade control at frozen FACADE-PREFIX1-Q2267/comparison.FINAL.rs:53926 expects gone to be removed but supplies only IDs on del and ins. Both Some and None return the same retained text. The existing revision_metadata in revision.FINAL.rs:6242 to6288 admits metadata only through id.zip(author). INT adopts adding actual author attributes to both selected fixture wrappers and independently asserting the expected resolved count of2, preserving every old output, namespace, Unicode, byte-copy and error assertion. Product admission and renderer behavior stay unchanged. Independently review the affected fixture and rerun the four complete controls. This is a false fixture premise, not evidence of a new observer behavior delta or permission to weaken an assertion.
+
+
+## Q-S961-INT-2271, selected textbox capture premise contradicts production options
+
+Independent reachability pass1 confirms the only fresh production publication-effects Some belongs to tracked_field_result with ignore_formatting=false at frozen Q2270 comparison.FINAL.rs:48217 and48240. The sole paired projection call requires true at51711 and51721. Main and comment roots start None, batching preserves parent presence and nested cache summaries do not promote the outer capture. INT adopts correcting the Q2258/Q2262 caller and acceptance premise without changing activation or options. Keep genuinely reachable cached paragraph/control/scalar/whole and nested-summary duties, with no blanket table/control exclusion. Preserve the unapplied candidate and historical evidence. Reconcile unused observer plumbing against actual consumers through an independently reviewed bounded removal plan, rather than manufacture true/Some metadata to satisfy the old claim. Existing public healthy textbox and Field lifecycles, Source/context, normalizer, final provider, client, resources and final gates remain mandatory.
+
+
+## Q-S961-INT-2272, copied replay parent resets interior lexical ancestry
+
+The F358 author found a static replay defect, confirmed in PREFIX12/text.FINAL.rs:544 to557. NamespaceReplayRead::parent returns the Copy component base parent for any interior position, which can erase a copied outer simple Field's actual namespace shadow or default reset before a nested Field. INT adopts retaining the exact original component-root input coordinate through clips and relocation and applying the base override only at that actual root. Interior children retain their already observed lexical ancestry. Keep existing input/output ranges global and exact, with no Source capability, additional parser, public API or new scope mode. Add a genuine nested Simple import, actual unchanged producer and existing replay-reader shadow/reset control with ordinary semantic parity. The bounded implementation is under the existing per-component frame contract and still requires affected microscope and runtime qualification.
+
+
+## Q-S961-INT-2273, proposed paired consumer misses Complex/Complex selections
+
+Independent paired-invariant contract pass1 finds the proposed late consumer iterates only existing conversion witnesses at PAIRED-INVARIANT-PROPOSAL.md:35. Actual comparison.FINAL.rs:46496 records those witnesses only when at least one input is Simple, so real Complex/Complex instruction publications at46477 to46489 are excluded. INT adopts a concrete successful selected-pair protection handback for every required form, using the actual two original occurrences and publication association. Keep this domain distinct from old encoding-exception witnesses and preserve their own-role proofs and error order. Do not fabricate conversion facts or IDs, impose the narrow pure-carrier inventory, or assume the paired-host early return has an ordinary witness. Revise the concrete domain and caller matrix before implementation.
+
+## Q-S961-INT-2274, proposed context equality protects editable scalar shape
+
+The same review finds ordered scalar-kind and all non-namespace attribute equality at PAIRED-INVARIANT-PROPOSAL.md:23 and29 would reject real modeled cached-value edits. The legal lower snapshot's FieldResultPart at36042 and writer36110 emit text, tabs and typed breaks including modeled w:type. Its source-preserving control50778 retains an attributed empty text shell separately from generated payload. INT adopts a typed selective readonly projection that masks existing editable scalar kind and modeled scalar attributes while retaining independent qualified source attributes, protected presence and boundaries. Distinguish neutral empty or absent payload from an attributed retained shell. Keep Q2231's space invariant and global text semantics unchanged. Require genuine tab/break insertion, deletion, break-kind, empty and attributed-shell positives alongside protected-attribute negatives. No full-result equality, arbitrary unknown-attribute dropping or literal-only space patch.
+
+
+## Q-S961-INT-2275, old splice controls retain a removed private method name
+
+Actual F358 PREFIX13 check Root67651/732392 reports three E0599 sites at text.rs:55530,55533 and55540. FieldXmlRecord now has substantive splice_mapped at11121 but no splice method. INT adopts migrating those three private test calls to splice_mapped with the same inactive map and namespace operands. Preserve all expected bytes, errors and assertions. No forwarding wrapper, new API or weakened regression is required.
+
+## Q-S961-INT-2276, namespace handback conflicts with the existing prepaid source lease
+
+The same check reports E0502 at text.rs:37246. The existing prepaid transport guard borrows updated.as_bytes at37244 until its Drop, while take_namespace_recipe requests mutable access to the same record. INT adopts a precise disjoint borrow or existing-owner handback arrangement that keeps the old prepaid guard across the real copy and preserves its Result priority. Namespace metadata must not move ahead of the old fallible guard merely to satisfy borrowing. No extra source clone, disabled guard, additional parse or output change is approved. Actual compiler feedback and all66 control assertions remain preserved.
+
+
+## Q-S961-INT-2277, optional namespace clone storage must remain fallible
+
+Independent F-X358 namespace applied pass10 reports infallible new optional vector copies at frozen PREFIX14 text.FINAL.rs:118,144,376,406,17882 and content_control.FINAL.rs:1447,5588. Genuine populated Pieces COW, retained publication and pending SDT receipt owners reach these paths. INT adopts fallible copies at the actual metadata clone frontiers, preserving Invalid or pending proof, reached work, initialized rows, exposed capacity and copied handles on failure. Existing substantive source/model cloning, old Results, bytes and error priority remain unchanged. Preserve Weak-only moves and unique no-clone behavior. Add genuine owner controls for strong COW, publication and pending receipt failure. This is distinct from Q2254 census accounting. The report is static evidence, not runtime RED. Preserve PREFIX14 and obtain a genuinely independent affected pass before the batched runtime gate.
+
+## Q-S961-INT-2278, distinguish actual value-only namespace mismatch refusal
+
+Independent F-X358 namespace applied pass10 cites frozen PREFIX14 text.FINAL.rs:82502 and the consumer rule at35679-35685. Its known MC/xsi shared cohort exercises matching context but lacks the adopted value-only prefix/default Source mismatch refusal discriminator. INT adopts genuine retained-writer cases contrasting Source refusal with actual Publication declaration and receipt closure, copied local declaration versus unrelated sibling, unprefixed xsi default/reset, separate MC bare QName behavior and an unused changed prefix positive. Preserve every original67 complete body and all byte/map/error assertions. Do not fabricate receipts, Source holds or helper-only acceptance. Assert old successful bytes or old errors independently from optional proof refusal. This is a validation gap, not an observed product miscomparison. Implement under the unchanged approved namespace contract, then obtain an independent affected pass and actual batched tests/client evidence.
+
+
+Affected pass11 retains Q2278 with one defect and zero smells or nitpicks. Frozen PREFIX15 text.FINAL.rs:82019 lacks the required PreserveAttributes and PreserveElements actual retained-writer counterparts named by canonical10988/10993. INT adopts adding those two prefixed-value cases to the existing genuine consumer body, contrasting actual Source mismatch refusal with Publication declaration and receipt closure. Preserve all original67 complete functions and every PREFIX15 assertion and existing case. Keep the same69 selectors and product policy unchanged. Q2277 is accepted at source level by this pass, with compiler and runtime still pending. Preserve pass11 and PREFIX15, then obtain an independent affected successor pass. This is the same Q2278 obligation, not a new finding or an expanded exhaustive matrix.
+
+## Q-S961-INT-2279, selected field pairs must reuse actual revision facts
+
+Independent F-X387 applied pass62 cites frozen INVARIANT1 comparison.FINAL.rs:2423 and unchanged APPLIED/revision.FINAL.rs:1287. The new ordinary selected-pair loop reparses the entire physical story through modeled_revision_spans for each pair and allocates an unbilled vector. INT adopts handing back or reusing actual selected revision spans, payloads and IDs from the already required producer or role-validation operations. Preserve successful physical publication, all-form protection pairs, the old Simple-involving encoding domain, old complete-complex acceptance and error order. Do not add another parser, second-parser allowance, fabricated IDs or unmetered scan. Keep reached work and fallible detail loss truthful. Preserve INVARIANT1, all42 batched controls and existing assertions, then obtain an independent affected pass and actual linked gate. This is a static resource and acquisition finding, not measured timing evidence.
+
+## Q-S961-INT-2280, restore String sorting at the original collector
+
+Independent F-X387 applied pass62 cites frozen INVARIANT1 comparison.FINAL.rs:7429. The collector pushes String values at7424, but the new comparison uses tuple fields .0, .1 and .2. INT adopts restoring the old valid String sort and placing any necessary tuple sorting and work accounting at the actual new FieldInputProtection::scalar residue collector at21953. Preserve all source-policy and editable-payload rules, optional fallibility and reached-work obligations. This is a source-proven compile defect. No compiler execution or runtime RED is claimed. Fix under the unchanged approved paired-invariant contract and obtain an independent affected pass before the actual batch.
+
+
+## Q-S961-INT-2281, pass fixture bytes to the existing body replacement helper
+
+Actual Native42 gate Root91092/a95d0e ends outer1 after BUILD101 in22.394735625seconds with one E0308 and zero warnings. Frozen INVARIANT2 comparison.FINAL.rs:54203 calls replace_body_inner(left, ...) with a str reference, while the existing helper at53408 requires bytes. INT adopts passing left.as_bytes() at this single new fixture operand. Preserve every assertion, value, other test body and all product code. CAT42 and BODY42 are unvisited, so no runtime or semantic RED is claimed. Preserve the failed source and execution, obtain an independent affected fixture review, then run the same fresh42-control batch under the actual latest released predecessor. Root post-auth7468a9 confirms source7109/index/modes/pins/source18/tools/ENV/config/method28 and execution members exact, with actual final17 dictionary2220B1a4e3b60.
+
+
+## Q-S961-INT-2282, release writer ledger guards before the next aggregate field
+
+Frozen PREFIX15B text.FINAL.rs:11089 and11091 acquire the same emission.output Mutex in two fields of one Ordinary initializer. The first temporary guard remains live through the aggregate and blocks the second acquisition. The exact first SDT fixture reaches this constructor through its mixed physical run, empty modeled ingress, derived temporary legacy Field and unchanged false emission metric, as pinned in the causal note6deb03ae. Equivalent typed-cache43498/43500 and lock-frame45933/45935 initializers share this cause. INT adopts explicitly scoped ledger reads with every guard released before the next acquisition or aggregate construction, preserving actual optional collection state, sink choice, old evaluation and Result order, byte/map/resource/Ruby policy and None behavior. Do not register derived Fields, activate collection, change source admission, add timeouts or bypass the branch. Preserve all69 bodies and source15B. Obtain an independent affected pass and rerun the actual whole gate. Root69364 built successfully and catalogued69, then stalled on the first named body. Root interrupted only the owned session via Ctrl-C0c7b3e, actual outer130. No complete body or child return code was observed, and later three children were unvisited. This is a source-proven lock cycle with an interrupted runtime, not semantic RED or a completed body result. Root post-authe52153 confirms current7807/index/pins/source71/tools/ENV/config and actual new lower original/copy exact, actual final34 dictionary4455Bb5559e21, lane released.
+
+
+## Q-S961-INT-2283, nested replay fixture needs a genuine ordered owner
+
+Actual Root83863/824a37 ends outer1 with BUILD0/CAT69/BODY101,68PASS1FAIL0ignored. The sole failure at frozen PREFIX16 text.FINAL.rs:82513 requires ordered_result, but its input82510 contains only nested Simple fields. Existing ownership rules22505-22510 select ordered mode for hyperlink/revision/SDT owners, while the nested-only branch stores simple_cached_runs at21778. The existing control80907-80943 independently distinguishes those two routes. INT adopts adding a genuine empty hyperlink owner inside the outer Simple result before the nested child, preserving every namespace declaration, shadow/default-reset input, cached text, assertion and other68 complete bodies. Do not change parser selection, fabricate ordered_result or receipts, or grant Source credit. Preserve69 selectors. The old failure precedes replay, so it neither proves nor refutes Q2272. Preserve source16 and its failed execution, obtain an independent affected fixture pass and rerun the same actual69/client gate. Later normal library/link/runtime were unvisited. Root postauth479201 confirms source7807/index/modes/pins/source71/method25/tools/ENV/config and current lower original/copy exact, final37 dictionary4849Bf4f6ea78, lane released. No semantic RED is inferred from this fixture premise.
+
+
+Actual namespace checkpoint: Root88437/ec4e88 ENDED0 with all six children successful. All69 whole controls passed with zero failed or ignored, followed by a genuine normal library build and successful maintained external-client link and runtime with empty output. Independent14 is clean, with unaffected production assessments11/12/13 retained. Root postauthd98131 verified current7807/index/modes/source75/pins/ENV/tools/config, current original/copy artifacts, both normal libraries, the complete702 dependency candidates and client source/executable/copy. Actual final68 dictionary9080Bc6dd7d91 is preserved. This supplies bounded regression evidence for Q2277, Q2278, Q2282 and Q2283 and the formerly unvisited nested replay tail. It does not complete F358, grant Source capability or close the separate current/read/own-hold/final-placement/provider/resource/HLD/final obligations.
+
+## Q-S961-INT-2284, same-form refusal fixture names an incomplete old error family
+
+Actual Native42 Root39721/484769 reaches the same-form negative at frozen INVARIANT2B comparison.FINAL.rs:81922. The operation refuses through the existing acceptance postcondition at3592-3598, but the fixture then rejects that error family. The prior Native35 run stopped at space before this tail, as its retained panic at81212 confirms, so no older passing same-form observation is claimed. INT recommends preserving the actual production Result, error priority, expect_err and atomic snapshots, while checking the exact existing acceptance-postcondition message only for the same-form label. Every other negative label and assertion remains unchanged. Do not invent a selected pair, move a new guard ahead of the old frontier, change production strings or permit generic errors. Independently review this precise exception to blanket old-assertion preservation and adopt its bounded contract wording before any test edit. The two other actual Native failures remain the existing Q2274 raw-empty versus typed-slot binding obligation. This finding does not close a runtime gate or authorize source changes before that independent review.
+
+
+Independent raw-empty contract pass3 is clean0defects0smells0nitpicks,8721Bd76afc27, Rootfullc81a37. INT adopts exact17477Bc3555121 revision3 into the canonical F387 plan, now1673436bytesc0291b986907460cce6b63381d61c4626b2232788926e7d7de5ea3f5d585cd67. The existing Q2274 raw-source binding/completion repair and this exact same-form-only predicate exception are operative. All other old assertions, old Results/error priority and capability boundaries remain unchanged. Product work still needs the owner ACK and explicit source lease, followed by independent applied review and actual42-control execution.
+
+## Q-S961-INT-2285, current/read equation comparison needs its existing private owner
+
+F-X358 selected ordered caches include CT_P.equations at text.rs:29068, but math.rs:13-19 and37-39 keep OfficeMath preservation bytes, attributes, modeled children and inherited bindings private. The existing account helper atmath.rs:4789 walks after equality and cannot supply the required short-circuit comparison. Global derived Eq or new serialization would violate the approved current/read contract. INT recommends a narrow extension to the existing math.rs file for concrete crate-private, allocation-free, metered OfficeMath and preservation comparison, called by the actual selected-cache comparator. Preserve private storage and existing parse/write/public APIs, use actual reached comparisons and existing work/overflow policy, and do not waive equations or add a parser, generic framework, trait, module or file. Independently review the exact helper/scope amendment and genuine equation matrix before adding this file to the worker's approved write scope. Unaffected work in the existing twelve files may continue. Root source readf87f8d confirms the private storage and existing helper. This is contract/source-scope closure, not a runtime outcome.
+
+
+## Q-S961-INT-2286, Math comparison needs an actual namespace and declaration carrier
+
+Independent Q2285 scope pass1 cites PROPOSAL.md:31 and33. The two-Math-values-plus-work signature does not select actual per-Math namespace/copy-declaration proof, and ordinary paragraph equation slots at frozen text34482/47273 are not automatically Ruby retained rows. Existing math_start2788-2821 can move inherited declarations onto the root, and parse_element2850/extra_attributes3362 then retain them locally. INT adopts selecting a real existing carrier or minimal private writer/reader handback and an explicit declaration projection, with healthy inherited-to-local, used-prefix mismatch and unused-prefix positives. No invented success flag, whole-map equality, new parser or blanket equation refusal. Math product scope remains unapproved until concrete revised closure and independent clean review. Unaffected twelve-file work continues.
+
+## Q-S961-INT-2287, Math comparison must select current modeled content and retained residue
+
+Independent Q2285 scope pass1 cites PROPOSAL.md:29 and actual Math PreservedChild storage2302-2314. Current text/property edits leave old modeled raw caches while writers2265-2299 and2580-2604 overlay current typed values and retain unknown residue. Whole-cache equality rejects healthy write/read, while omitting modeled raw wholesale loses opaque attributes and children. INT adopts a concrete selected-current projection from actual existing writer/reader facts or retained decomposition, with changed-text/property write/read positives and independent residue negatives. Preserve old Eq/writer behavior and reached-prefix work. No extra parse, serialization or blanket opaque-cache omission. This is distinct from Q2286's namespace carrier and needs independent revised contract closure before Math implementation.
+
+## Q-S961-INT-2288, Raw Empty text can consume a later typed text slot before fallback
+
+Inspection of the applied uncompiled Native revision3 checkpoint4740913B6d7aa63f finds a concrete mixed result: Raw Empty t followed by typed t in the same Run. The existing typed slot selector at immutable INVARIANT2B comparison21385-21411 matches by local name without first checking the preceding raw boundary. The Empty event can consume the later typed slot, so the approved fallback-only-after-failure is not reached and the later real typed event cannot bind. INT adopts revising the concrete binding decision to respect actual raw/typed source order before conflation, with real owner/path/source interval and complete cursor closure, preserving old semantic state/Results or specifying an explicitly reviewed independent source-binding handback. Do not fabricate Text, skip a raw neighbor, clear pending or broaden Source admission. Preserve the existing R3 work and prepare a bounded independently reviewed revision4 before changing the affected mechanism. Include raw-before-typed-t, reverse order, adjacent raw, other typed neighbors and repeated-owner discriminators, plus explicit real Empty-Run close coverage. No current runtime outcome is claimed for this code-inspection finding.
+
+
+Independent Q2288 contract pass4 is clean0defects0smells0nitpicks,9927B89643bd2. INT adopts the full19501Bef70b58f revision4 mechanism into the canonical F387 plan, now1693593bytes60c652490831ea926e99aacaf5cc97e961ef454373543dfef9bbf3a3f2e8f18d. Independent ordered source counters, actual post-semantic handbacks and precise raw Empty-Run producer coverage replace the R3 conflation. The owner must ACK before source changes. Independent applied review and actual42-control execution remain pending. No formal story status changed.
+
+
+## Q-S961-INT-2289, Native method preparation copied a different staged-index framing
+
+Root preflightafda41 stopped at qualified RUN.py:197 before any compiler or test. The source packet INDEX-STAGE.FINAL records7109newline-delimited entries, while the runtime check requires git ls-files --stage -z and its7109NUL delimiters. Rootf2c0aa confirms every actual entry is byte-exact after only the delimiter substitution, with the same698875bytes and unchanged raw index. INT adopts preserving the unready packet and failed preflight, acquiring the actual NUL stream into the method operand and deriving all7109mode rows from that same stream. Preserve the source packet, source/progress, all guard checks and prior runtime receipts. Repeat fresh full preflight and final sealing before an execution grant. This is a preparation metadata correction, not a product failure or runtime result. No formal story status changed.
+
+
+## Q-S961-INT-2290, Math namespace metadata adds an undisclosed variable decoder allocation
+
+Independent Math scope contract pass2 cites revision2 PROPOSAL.md:85 against its full observer at47. The actual retained-frame helper at frozen text884 calls quick-xml decoded_and_normalized_value before checked retained String reserves. Locked quick-xml0.41.0 escape.rs:640 uses input-sized String::with_capacity for escaped values. An opaque descendant xmlns:y="urn:&#x79;" is preserved by the old healthy standalone Math path without this normalization, but the proposed full observer newly decodes it. Counting Cow::Owned afterward does not make that new allocation fallible. INT adopts a bounded revision selecting the exact standard decoder-allocation exception, with primary-source-backed size/occurrence bounds, actual initialized/capacity/None-construction work, ordinary failure semantics and escaped descendant controls. Keep the library normalization rule and existing reader, avoid an approximate decoder or additional parser, and leave every other new Vec/String growth checked. Reuse genuinely already-produced decoded values only where their actual old read owns them. This exception must be concrete, independently reviewed and explicitly adopted in the canonical material cost amendment before Math product scope is granted. Fixed Arc disclosure does not cover it. Preserve revision2/report and all source, existing healthy cases, old errors, Source limits and final resource qualification. No formal story status changed.
+
+
+## Q-S961-INT-2291, A Complex marker header is mistaken for a selected cached Run at close
+
+Actual Native42 Root75058/4786b4 has34PASS8FAIL. Frozen INVARIANT4 comparison.FINAL.rs:25099-25100 treats an absent bound Run as incomplete whenever current active is true. A genuine Complex header starts before cached phase, Separate makes active true, and the same header End has no result-model Run. Actual lower064e Separate21736 only stores separate_run, while Result21684, EmptyResult21709, Raw21717 and real nested transfer22028 create selected model Runs. INT adopts basing missing-row closure on the actual selected cached-child or binding-attempt obligation for that physical Run. Preserve sticky actual failures and validate every existing bound row, including packed rows after phase ends. Never infer completion from absent coverage, skip a real cached owner or change old semantic pending or Results. Prepare the exact finite correction and genuine header, missing-row, Empty and packed controls for independent review. Six failures are consistent with this frontier, without a future-pass claim. No formal story status changed.
+
+
+## Q-S961-INT-2292, Same-instruction same-form publication returns before paired readonly validation
+
+Frozen INVARIANT4 comparison.FINAL.rs:46776 selects same_instruction and same_form, then returns actual tracked output at46965 before ordinary paired relation lookup46968. Actual source-refusal test54358 receives an empty revision result for a same-form same-instruction raw-empty xml:space change. The selected paired validator cannot validate a relation that was never created. INT adopts a concrete local independent-readonly consumer on the real unpaired branch, using actual immutable qualified input roles and occurrences after all existing fallible publication and tracked-result work. Do not manufacture a conversion pair, IDs, Source permission, global GuardField equality change or a new early error. Keep old no-op and healthy editable-payload behavior. Close exact operands, failure/work/None accounting and genuine all-form positive and independent-attribute refusals in a bounded independently reviewed amendment before implementation. No formal story status changed.
+
+
+## Q-S961-INT-2293, The newly reached opaque refusal tail excludes an earlier existing error
+
+Actual Native42 Root75058/4786b4 reaches frozen INVARIANT4 comparison.FINAL.rs:82233. expect_err already succeeds, but its one-family assertion excludes the actual existing nested conversion changed parent shell, typed hole map, context or outside source budget error. The earlier same-form tail prevented this historical assertion from being reached, so no older passing observation is claimed. INT adopts assessing a precise fixture-only existing-frontier correction after tracing the actual producer and unchanged error priority. Preserve both changed opaque fixtures, expect_err, snapshots, all production errors and every other predicate. No broad generic-error OR or moved validator is authorized. Independent review must approve the exact bounded exception before changing this old assertion, and actual later tails remain unvisited until rerun. No formal story status changed.
+
+
+Independent Math scope contractpass3 is clean0defects0smells0nitpicks12727Bc985f9c7, Rootfullread28f27e/771ccf. INT adopts reviewed revision3 plus its exact decoder policy, source-seat contract and M1-M16 into the canonical F358 plan, now2019977bytes13a0ab97e95fe7d599c1a1907ab736c61c6b5a3ea07a576f37528a44464b4be9. Existing math.rs joins the worker source scope only after its exact ACK. This explicitly selects constructor metadata, fixed Arc and narrow standard decoder allocation costs, fallible retained storage/numeric schedules and unchanged ordinary Eq/returning errors. Actual implementation, independent applied review, all16genuinecases and final resource/provider/client gates remain pending. No formal story status changed.
+
+
+Independent Native contractpass5 is clean0defects0smells0nitpicks12587Bbd4386b1, Rootfullread81d3f1. INT adopts exact18481Ba3c41801 revision5 into the canonical F387 plan, now1712993bytes1f80d66094f009d6aa715bece45fd992670940931edf2d361486fa96e84524db. Actual cached-Run obligations, honest unpaired readonly requirements and the exact observed-first-literal Q2293 assertion exception are operative after owner ACK. Source implementation, independent applied review and a fresh complete42 execution remain pending. Actual prior result stays34PASS8FAIL. No formal story status changed.
+
+
+## Q-S961-INT-2294, an adopted Rust array type needs code formatting
+
+The actual prose gate311071 flags the adopted F387 plan13953 because its Rust two-element array type appears as prose. INT adopts enclosing that exact type in inline code, with no type, record, behavior, test or allocation-policy change. Original sealed proposal and independent contract5 remain unchanged. The worker acknowledges the refreshed canonical digest before its next freeze. No formal story status changed.
+
+
+## Q-S961-INT-2295, new Math metadata handles need their actual accounting category
+
+Frozen Math snapshot control math.FROZEN.rs:4784 requires zero property-only Arc and Weak copies, while the adopted constructor metadata introduces real MathReadEvidence view-handle clones. INT adopts keeping legacy property units and assertions unchanged, using the existing publication metadata Arc-copy unit for these new actual metadata-handle operations, and reporting the complete partition without hiding or double-counting work. Add independent new-handle expectations, preserve all old logical/model assertions and namespace69 bodies, and retain constructor None/layout/resource debt. The canonical clarification names the exact lifetime/category distinction and existing overflow/merge laws. No new counter field, global observer or Source allowance is introduced. Independent applied review and actual controls remain required. No formal story status changed.
+
+
+## Q-S961-INT-2296, Native runtime metadata must retain the actual source-freeze schema
+
+Root preflightd936ad stops at qualified RUN.py:207 before any compiler because the source26 record names HEAD and branch, while the reused runtime helper expects actual_HEAD and actual_branch. Root91ffc9 confirms the same actual branch, HEAD, Base and Root HEAD. INT adopts preserving the source packet and failed preflight, adding the two exact value aliases only in the runtime metadata operand, and rerunning all unchanged guards before grant. No source/history/key value, guard, selector or product behavior changes. No formal story status changed.
+
+
+## Q-S961-INT-2297, Nested Field model carriers do not equal physical Runs
+
+Actual Native5 Root43187/ea23c7 has five nested public-source refusals. The sealed causal note cites lower064e17919/17497/17998 and currentcomparison24141/24688/25180: a direct child Field creates a real legacy model wrapper between head and tail, while no physical r exists at its event. Old semantic next_run then encounters that wrapper at the tail. Parent Readonly newly requires this full source proof. INT adopts obtaining the exact existing consumer-stage and coverage operands through a bounded test-local message epoch before choosing a complete independent source-carrier repair. Preserve old semantic cursors, every actual binding and all currently green flat/header/raw controls. No fabricated Run, blanket parent exemption or guessed first guard is selected. Actual source repair and focused/full execution remain pending. No formal story status changed.
+
+
+## Q-S961-INT-2298, A new zero-ID test incorrectly requires private receiver identity retention
+
+Bounded actual panic parsing proves all seven part-byte vectors unchanged and logical current data/keyed relationships equal. The receiver differs in parsed source/owner identities and staged package read state, consistent with existing comparison3684 commit_staged_mutation even with zero IDs. INT adopts the precise new-control-only package/logical oracle and unaffected original/donor/held full snapshots described in the canonical clarification. No production identity/no-op change or original291 exception is justified. Actual source repair and focused/full execution remain pending. No formal story status changed.
+
+
+## Q-S961-INT-2299, F345 representative edits the opposite current Ruby child
+
+Independent isolated representative source pass1 cites experiment1 markdown.rs:2226 and the frozen source walker text.rs:15907/15958/15975. The actual LIFO traversal visits annotation before base, while the new fixture assigns base text at index0 and annotation text at index1. INT adopts asserting the actual child encounter identities against the independently authored AnnotationChild and BaseChild instruction literals, then assigning READING_EDIT to annotation index0 and BASE_EDIT to base index1. Preserve all literal side expectations, checked Simple and Complex outer forms, actual Some candidate/current owner, held clones and every old source byte. Do not change product traversal or classify the fixture mismatch as annotation RED. The original packet and review remain immutable. Separate fixture remediation and independent affected review precede compilation/catalog/body evidence. F345 remains draft and no formal story status changed.
+
+
+## Q-S961-INT-2300, Native source completion needs a concrete Empty Field owner and phase handback
+
+Independent invariant contract pass6 cites revision6 PROPOSAL.md:47, admitted lower text.rs:17784 and frozen Native comparison.rs:23930/24397/24425/24951/25258. A genuine Empty fldSimple has no later End, while the old common opening path retains a child frame and the final proof still consumes shared owner, root and phase state. INT adopts returning the proposal to bounded normal design revision before any source grant. Select actual same-event constructor, occurrence and physical completion operands with independent source owner, phase, root and child association, exactly-once direct or in-Run acknowledgement, sticky invalidation and the actual late consumer. Preserve old semantic effects and Results. No generic success flag, fabricated Source, extra Reader, missing-proof exemption or implementation-time supported-variant omission is selected. Preserve a real independently admitted Empty positive and wrong or missing completion negatives in the existing controls. Original sealed proposal and review remain immutable. Independent contract pass7 reached zero defects, smells and nitpicks. INT adopted complete revision7 with its explicit bounded standard-library allocation policy. Separate Native source repair, different applied microscope and actual full42 remain pending. No formal story status changed.
+
+
+## Q-S961-INT-2301, new F345 representative Markdown oracles omit required underscore escaping
+
+Actual source2 Root92678/335990 completed both builds and catalogs with zero compiler errors, then all three complete bodies. Root03b6c6 reads the checked-Field panic at experiment2 markdown.rs:2284: actual rendered text escapes the underscore in BASE_EDIT, while the new assertion compares raw core text. The same fixture assumption appears in the two new Native current-edit and reopen expected Markdown strings at regression_test.rs:426066/426072, which remain unvisited by the final assertion loop after its first fresh annotation failure. INT adopts independent literal escaped Markdown expectations for those three new sink assertions only. Preserve raw core and typed child expectations, current edits, actual Some/current owner, both outer forms, all old bodies and the existing exporter escaping law. Do not call this fixture mismatch annotation RED or change the product escape helper. Original source2, clean static review and actual failed execution remain immutable. Separate new-fixture correction, independent affected review and actual complete rerun remain due. No formal story status changed.
+
+
+## Q-S961-INT-2302, adopted Native plan has one extra terminal blank line
+
+Actual whitespace gate1677ee cites F-X387-design.md:14161 after full revision7 adoption. INT adopts removing exactly the extra final newline byte, retaining the required final newline and every contract byte. The original adoption beforeimage, afterimage and decision remain immutable. No proposal, independent review, source, behavior, test or allocation policy changes. Repeat prose and whitespace gates before the worker acknowledges the current canonical digest. No formal story status changed.
+
+
+## Q-S961-INT-2303, standalone Math constructors classify a missing root node
+
+Independent Math constructor applied pass15 cites frozen math.CURRENT.rs:357 with public entry paths at660/681 and757/778. A fresh builder has no nodes when read_in classifies node0 before the existing observer runs. This is a static causal panic on supported standalone inline or display input and can replace former malformed-input Results. INT adopts moving actual root classification to a point where its observed constructor node exists, preserving old depth, prefix, parsing and first-error order across standalone, paragraph and recursive entries. Do not precreate a fictitious source node, add a Reader or suppress all standalone evidence. Add genuine healthy and malformed standalone controls beside the preserved paragraph route. Separate normal remediation, different affected review and actual checks remain due. No runtime panic or formal story status change is claimed.
+
+
+## Q-S961-INT-2304, Math backing allocation precedes actual qualified root admission
+
+Independent Math constructor applied pass15 cites frozen math.CURRENT.rs:212/215 and text.CURRENT.rs:34733. Local oMath or oMathPara spelling selects a metadata backing and node bank before actual Math namespace and fixed-prefix admission. A foreign x:oMath raw slot can allocate a discarded bank even though the old constructor returns None, contrary to the adopted lazy-root contract. INT adopts reusing actual current-reader QName, namespace and old eligibility operands before new Math backing or node acquisition, retaining legitimate inherited or local Math bindings and exact old read, error and None behavior. No second Reader, generic raw profile bank or Unknown-as-success is selected. Add real Math, foreign-name collision and unsafe-prefix partner controls with truthful unrelated-slot allocation evidence. Separate normal remediation, different affected review and actual checks remain due. No formal story status changed.
+
+
+## Q-S961-INT-2306, production Math acquisition calls a test-only fault helper
+
+Actual all-target CHECK Root21902/c09eac returns101 with E0599 at frozen constructor2 math.rs:118. Rootc87151 authenticates the whole source, method, index, configuration and actual result. text.rs:8091 compiles fail_namespace_reserve only under cfg(test), while the new production acquisition calls it unconditionally. INT adopts gating only that simulated reserve-fault call to test builds at its real callsite. Preserve the production invalidity check, actual checked try_reserve paths, reached work and sticky metadata loss, and preserve the existing test fault helper and short-circuit behavior. Do not add a fake production success helper, new observer or counter, or remove real reservation handling. Keep all old assertions and the three new constructor controls. Repeat the actual all-target check on the corrected epoch before body execution. Existing failed source and execution remain immutable. No formal story status changed.
+
+
+## Q-S961-INT-2305, paragraph code fences bypass Ruby annotation collection
+
+Frozen source3 markdown.rs:268-278 replaces rich pieces with accepted.text, while lower text.rs:19110 projects only Ruby base. INT adopts including existing HTMLPreformatted and HTMLQuotedPreformatted consumers in F345, using actual current Field preparation and raw base-plus-annotation before the unchanged fence and quote rules. Preserve existing non-Ruby block source kinds independently of inline code. The sole draft now names exact consumer, context, fallback, additional work and discriminating block/current/override/refusal obligations after independent next-representative contract pass1 reached zero defects, smells and nitpicks. Original supporting notes, Source3 and execution stay immutable. No runtime fenced failure, prototype GREEN, plan approval, source lease or formal status change is claimed.
+
+## Q-S961-INT-2307, second opaque ordering row reaches the earlier parent refusal
+
+Actual Native R7 Root39803/434787 completes39PASS3FAIL and reaches frozen comparison.rs:83086. The second existing opaque literal, <w:sdtPr><x:b/><x:a/></w:sdtPr>, returns the exact earlier error "nested conversion changed parent shell, typed hole map, context or outside source budget" from the actual parent-budget guard at14497-14507. Q2293 expressly retained this second row until an actual run supplied its frontier. INT adopts exact equality to that actual message for this second literal only, preserving expect_err, both fixture literals, the first Q2293 branch, Q2284 same-form branch, receiver rollback and every later old-body tail. No broad error-family alternative or production validation change is authorized. This is the sole additional old291 assertion exception. Actual failure remains immutable. Separate normal test-only remediation, different applied review and complete rerun remain due. No formal story status changed.
+
+## Q-S961-INT-2308, direct Simple Field inside hyperlink is raw rather than typed
+
+Actual new acquisition body fails at frozen comparison.rs:55280 before qualification, expecting3rows but receiving2. Exact frozen lower text.rs:37458/37574-37609 admits real Run or revision children of hyperlink and preserves direct Started fldSimple raw. CT_P at28578-28596 therefore retains the whole empty-typed hyperlink raw. Exact lower content_control.rs:3575-3608 admits the separate SDT Simple partner. INT adopts splitting the new fixture by this actual admission law. Retain direct and Inline SDT Simple/Complex positives, actual Complex marker-Run hyperlink positives and all their real owner/ordinal/corruption/missing-occurrence/snapshot checks. Preserve direct-Simple hyperlink bytes as a distinct raw/untyped partner with two actual head/tail rows, no fabricated child Field row, exact retained raw hyperlink, unavailable typed Source binding and whole-input atomic snapshot. Do not change a uniform expected count to observed length, silently skip a positive, broaden lower parsing or fabricate a cached owner. Preserve all42 selectors and whole body tails. Separate normal test-only remediation, different applied review and actual rerun remain due. No formal story status changed.
+
+## Q-S961-INT-2309, nested resolved reference must use independently authored Complex children
+
+Actual new lifecycle comparison.rs:54906 fails for repeat1,Simple/Simple,reject. Actual ordinary conversion at47602-47629 canonicalizes both selected Simple sides through clean_simple_complex_source. The output has a real Complex child and field:end display boundary. GuardField::eq at22576-22592 intentionally compares those facts. INT adopts only for this new nested raw lifecycle subcase independently authored canonical Complex expected documents for BOTH reject/accept roles and all input forms, following the existing old83020 reference law. Build reference XML from independent selected instruction/result literals and identical authored parent/head/tail/attribute structure, using test-local f387_paired_input_xml(true,...) rather than the producer or receiver. Keep whole normalized_package equality. Add explicit real reference child form/count/instruction/cache/flags/data/raw-empty-position and parent attribute/boundary premises. Keep2*repeat revisions, exact accept/reject counts, save/reopen, zero remaining revisions, all four source-form combinations, repeat1/2 and full original/edited/held snapshots. Do not weaken Eq, erase metadata, compare only scalar fields or change conversion. Q2298 stays its distinct zero-ID successful-receiver oracle and is not expanded. Separate normal new-fixture correction, different applied review and actual whole-body rerun remain due. No formal story status changed.
+
+## Q-S961-INT-2310, fenced Ruby dispatch changes unrelated Simple Field visibility
+
+Independent Source4 applied pass4 cites markdown.rs:270 and1125-1140 against lower text.rs:14599-14612 and19096-19101. The new raw route emits TEXT for a no-Ruby New Simple Field whose old accepted.text() intentionally emits nothing. Changed Parsed Simple owners can have the same visibility mismatch. INT adopts preserving the existing non-Ruby block contract, including each unrelated Field in a paragraph that also contains Ruby. The Ruby annotation scope does not authorize broadening Simple Field visibility. Reconcile actual current Ruby selection with the original fenced raw source-kind and Field visibility laws, retaining current typed Some ownership, original None/error fallback, context lifetimes and all valid Ruby/current/override/refusal behavior. Add independently expected New Simple and changed Parsed Simple no-Ruby partners in BOTH HTMLPreformatted and HTMLQuotedPreformatted, plus a mixed Ruby and unrelated Field paragraph so a blanket paragraph-has-Ruby test cannot change that Field. Preserve old bodies and raw-special output. Correct only newly authored prototype expectations that conflict with the old no-Ruby law, with their exact premise and correction disclosed. Do not amend production lower getters, Field APIs, preparation policy or broaden the feature. Source4 and its failed static review remain immutable. Separate normal remediation, genuinely different affected review and actual five-body execution remain due. F345 stays draft/pending/unclaimed, with provider and ancestry gates unchanged. No runtime outcome or formal story status changed.
+
+## Q-S961-INT-2311, Native handover misstates the model row formula
+
+Independent INVARIANT7B applied pass69 reports0defects,0smells,1nitpick at HANDOVER.md:17. It says original3+repeat, while actual correct comparison.rs:55347 requires2+repeat for head, each Field wrapper and tail. INT adopts a one-digit evidence-only correction in explicit INVARIANT7B-EVIDENCE2-20261203, preserving the original22packet, source, progress and test bytes. All other21members remain exact. No production or test amendment is authorized. Root has applied the erratum, and a different-author affected review must reach zero nitpicks before the new source-qualified runtime gate. Actual prior39PASS3FAIL remains historical. No formal story status changed.
+
+## Q-S961-INT-2312, Math checkpoint handover calls a released Native run active
+
+Independent Math-current applied pass18 reports0defects,0smells,1nitpick at HANDOVER.md:37. Native39803 had actually ended at wait434787 and postauth79cf17 before the early checkpoint grant. INT adopts an explicit evidence-only erratum in CHECKPOINT-MATH-CURRENT1-EVIDENCE2-20261203, replacing that stale active claim with the actual historical release and the unchanged requirement to bind latestGLOBAL freshly at grant. Original138packet, source, progress, canonical and SAMEF3582971/0434f9 remain unchanged. Root applied the corrected handover and preserved the old/new sentence identities. Different-author affected review must reach zero nitpicks before max1 all-target CHECK. No runtime, semantic or provider acceptance is supplied. Exact updated58 restoration after actual check and postauth release remains mandatory. No formal story status changed.
+
+## Q-S961-INT-2313, final later-record refusal reaches the earlier parent guard
+
+Actual Native R7B Root42377/ce5f54 fails at comparison.rs:83180 after preceding negatives. The unchanged parent-budget producer14507 returns "nested conversion changed parent shell, typed hole map, context or outside source budget". INT adopts exact equality to this actual message for only that final joined-document negative, preserving unwrap_err, fixtures and every receiver/edited/held rollback assertion. Independent contract8 is0D0S0N. This is the additional precise original291 assertion exception, not a production guard change or broad error OR. Full canonical contract and actual prior failures stay explicit. Separate test-only remediation, different applied review and actual whole42 remain due. No formal story status changed.
+
+## Q-S961-INT-2314, packed SDT marker header is not a complete typed Field
+
+Actual new acquisition comparison.rs:55347 expects one child but receives none for the packed Complex SDT header. Exact content_control.rs:3728 requires pure Begin, then lower text.rs:22146 requires dedicated pure Begin/Separate/End under complete-only projection. INT adopts retaining packed physical SDT as an explicit untyped preservation/refusal partner and adding a separately authored dedicated-marker typed SDT partner. Keep direct packed, actual Simple SDT, Simple hyperlink raw and all old controls. The Complex hyperlink partner remains unvisited and owes its full actual normal CT_P constructor/source/boundary premises, with container/form/repeat labels. Independent contract8 closes the full matrix without inventing success or broadening parsing. Separate normal test fix, different applied review and actual body remain due. No formal story status changed.
+
+## Q-S961-INT-2315, expected instruction source occurrences depend on the selected input form
+
+Actual new nested lifecycle comparison.rs:54953 now matches both equality-bearing GuardFields, but GuardItem.content_metadata has one attributed instrText in actual converted Simple output versus two in the expected split-Complex reference. Exact balanced operands and manual Eq25826 prove this source-fact criterion. INT adopts independently literal single-chunk Complex references for selected Simple sides and preserved independently authored split chunks for selected already-Complex sides. Keep complete normalized-package Eq, all metadata, explicit chunk/text/xml:space premises, both roles/forms/repeats, empty payload and all snapshots. Independent contract8 is0D0S0N. No producer, converter or source policy change is authorized. Separate normal test-only remediation, different applied review and actual full42 remain due. No formal story status changed.
+
+## Q-S961-INT-2317, Math current property calls pass a duplicate reference
+
+Actual Math-current CHECK Root21268/a9af13 returns101 after10.410767seconds. Rootpostautha5cb8e verifies the source/method and actual result. Four unique E0308 sites at math.rs:7017/7075/7085/7094 pass &properties although properties already borrows an array. The existing helper6881 requires one &[Property] slice. INT adopts removing only that redundant callsite borrow in Fraction, LowerLimit, UpperLimit and Accent, retaining actual values, empty arrays, property selection/order, fallible work and old Results. No public signature, allocation, parser or test expectation changes. Exact updated58 has been restored after the actual check. Preserve all failed checkpoint evidence, then separately fix, freeze the same bounded coherent unit, obtain different affected review and rerun the actual max1 check. Full Source17 remains unfinished and every exact updated58 restore duty remains. No formal story status changed.
+
+## Q-S961-INT-2316, marked vector expects one span across the existing formatter gap
+
+Actual Source5 Root58370/af218a completes4PASS1FAIL0ignored, with the four other whole bodies passing and context row19 failing at markdown.rs:2691. The unchanged renderer8505B9a0d8a89 closes marks at every nonempty gap. INT adopts only test-oracle corrections after independent marked-vector contract pass1 reached0defects,0smells,0nitpicks. Preserve the whole normal implementation and every other359source/config/caller member. Keep literal row19 output **BASE** **(READING)** plus two newlines, independently derived from actual four marked pieces and the existing gap rule. Add exact nonempty piece/mark/multiplicity premises for all-bold. Preserve row22's correct raw pieces and strengthen its negative-only final assertion to independently derived **BASE** <strong>(</strong>READING<strong>)</strong> plus two newlines. Keep the separator plain in final tokens while BASE and each parenthesis stay bold and READING stays explicitly not bold. Row22 is predicted from unchanged gap/flank/HTML-escalation rules, not an observed outcome. Keep row20 BASE (**READING**) and every other literal/current/owner/Some/refusal/held predicate unchanged. This does not authorize a formatter, source policy, projection, whitespace normalization or visible-text-only oracle change.
+
+Prepared final reader expectations for only rows19/22 adopt the exact literal source and independent final plain-gap/glyph marks in Q2316 PROPOSED-MARKED-EXPECTATIONS.json. All prior prepared notes and actual failures stay immutable. Both external readers remain final-integrated-only, unrun. Actual rows1to18 completed, row19 stopped before its tail, rows20to28 and ten new Q2310 context cases remain unvisited. The four Q2310 ordered scalar/refusal partners passed in the separate whole body. No full matrix completion is inferred.
+
+For the actual successor only, permit the affected max3 BUILD-HTML/CATexact4/BODYcomplete4 gate IF independent affected source review proves its entire Rust delta is within the cfg(test)-compiled-out top-level context test item and all production, other359files, manifest/feature, Native carrier/caller/dependency/tool/ENV inputs remain equivalent. Carry actual Source5 Native1PASS from Root58370/af218a with its original artifact/config/final-manifest provenance as unaffected evidence. Never claim a fresh successor Native run or five fresh bodies. A relevant production or input change invalidates reuse and requires its affected Native gate. A per-row rerun cannot replace the whole context body or later tail. Every other local/scoped/provider/HLD/ancestry/final gate remains. F345 stays draft/pending/unclaimed. Separate normal new test-only successor, genuinely different applied review and actual whole HTML outcomes remain due.
+
+## Q-S961-INT-2318, new Math tests use struct update across a private work field
+
+Actual Math-current2 Root65246/4188e5 returns101 after10.997812seconds, qualified by Rootbc1dc8. The four prior E0308 sites are gone. New test-only E0451 at math.rs:5744/5812 arises because RubyPublicationWork struct-update literals with ..Default access its private path_entries field from sibling math tests. INT adopts constructing through Default first, then assigning only the already accessible range_visits or namespace_reserve_fail_after test seed. Keep path_entries private and all production signatures/fields/counters unchanged. Preserve overflow and fault values, actual reached paths and every assertion. Exact updated58 restoration remains mandatory after this actual failed check. Separate normal test-only correction, independent affected review and actual bounded check remain due. No formal story status changed.
+
+## Q-S961-INT-2319, new Native reference assertion lacks its raw-string terminator
+
+Actual Native R7C Root15250/ab76ab stops at normal CHECK101 after0.744277seconds, qualified by Rootc2ecb6. Three delimiter diagnostics share comparison.rs:54951: the newly authored instruction-chunk assertion opens r# but omits the closing # after its string. This syntax is parsed even when the test module is compiled out. INT adopts adding only that missing raw-string terminator, preserving the intended literal text, format substitution, all assertions and the whole production prefix. No semantic, parser, metadata, expected value or contract change is authorized. BUILD, catalogue and bodies were unvisited, and the previous full R7B39PASS3FAIL remains the latest whole-cohort observation. Preserve failed source/review/method/execution. Separate one-byte test-source correction, different affected review and fresh actual normalCHECK/full42 remain due. No formal story status changed.
+
+## Q-S961-INT-2320, Native method success labels misstate the tracked-file census
+
+Root method full-read c8f83c finds two diagnostic labels in the unready R7D helper saying actual7209, while the actual guard correctly requires len(tracked)==7109 and the bound source has7109 files. INT adopts correcting only those two labels to7109 before runtime authority, preserving every predicate, source, argv and artifact guard. Preserve the original UNREADY29 method and record the exact metadata-only helper delta and new digest at Root finalization. This supplies no source review or runtime result and changes no product contract. No formal story status changed.
+
+
+## Q-S961-INT-2321, admitted Empty field loses its real zero-run carrier
+
+Actual Native R7D Root52474/37f086 completes41PASS1FAIL0ignored, postauthenticated089387. The acquisition test comparison.rs:55442 indexes absent field_model_coverage for its first repeat0 real Empty fldSimple QUOTE root. Exact lower text.rs:17655 admits a genuine zero-run prospective summary, then17668 returns Field::parsed with no retained cache carrier. The owner and physical getters at12209 and13036 therefore return None, and Native29845/29872 never insert the required present-zero coverage. Canonical14088 and14090 require this already-admitted constructor's positive zero coverage. Missing coverage remains unavailable, never inferred from an empty scalar.
+
+INT adopts retaining that exact constructor-proven empty result in the existing simple_cached_runs carrier as Some(Vec::new()) at parse_empty_simple_field success only. This is an explicit lower returned-representation change from absent carrier to present empty carrier for that constructor. Keep shared Field::parsed defaults, every other constructor, parsing/admission, public API, source cursor and all budgets unchanged. Create no CT_R, CT_P, parser, global None-to-zero rule or default Native coverage. Preserve the exact failing operands and expected count, complete repeat1/2 attributed-tail and interval-corruption controls, Started-empty versus physical Empty r distinctions, missing-row/association/occurrence negatives, old semantic stop and atomic snapshots. Add direct discriminating constructor/getter evidence in an existing test module. The lower compatibility and exact owned occurrence must receive a genuinely independent contract assessment before source work, then a separate product fix, different affected microscope and actual qualified lower controls plus whole42. No test-only green, full LOCAL, provider or final acceptance is claimed. Preserve all previous failures and frozen evidence. No formal story status changed.
+
+
+## F-X345 design approval after actual Source6 representative
+
+On 2026-12-04 INT approves the sole F345 design after actual Root15859/ccfc7c complete4HTMLPASS, Source5 Native1PASS explicitly reused with fresh input equivalence, clean Source6 source pass6 and independent source6-design-closure-contract-pass2 with0defects0smells0nitpicks. Final manifestc5f109f53217778fd519c93133ccd972a1e9fb1e4028d459109602fbb51700f6. This changes draft to approved in sprint run state. The delivery row remains pending and unclaimed. F358 genuine provider completion/integrated ancestry still gates claim. Native checked-Field, complete F335 neighbors/marks, actual BaseRED/GREEN, eleven mutants, samples/HLD/scoped/microscope and all final union obligations remain explicit. No implementation/provider completion, external-reader acceptance, push or release follows.
+
+
+## Q-S961-INT-2322, frozen lower selector evidence omits the text module
+
+Independent Q2321 lower-tests applied pass73 cites frozen LOWER-SELECTORS3.json:2-4 and HANDOVER.md:19/21-23. The three new functions live under pub mod text and its existing mod tests, so exact libtest names start text::tests:: rather than tests::. INT adopts correcting only those three evidence names and their three handover labels in a separate evidence successor. Preserve the historical33-member packet, exact Rust bytes, lower production, Native source, test operands and methods. No source rename, constructor fix, catalogue weakening, inferred actual selector discovery or semantic RED follows. The existing max3 method already uses the correct names. A different affected metadata assessment must verify the successor, carrying the prior actual source assessment without a redundant full source audit. Root baseline BUILD/CAT/BODY remains separately due after actual cleanup23 END. No formal story status changed.
+
+
+## Q-S961-INT-2323, new test counts lexical Empty r as a retained typed Run
+
+Actual lower baseline Root40380/661bee, postauthef154f, passes BUILD and catalogue then returns1PASS2FAIL0ignored. First text.rs:67378 is genuine Q2321 missing-carrier RED. The separate new shape control fails67403 for literal <w:r/> expecting retained count1 but receiving0. Actual old flat Started-Simple collector18016-18048 only builds CT_R for Event::Start(r), while an Empty r remains preserved in original raw. Constructor18086 retains its genuine selected Some(empty) vector. The physical getter13036 borrows that vector rather than counting XML elements. This is a new-test premise error, not authorization to expand parsing or infer source coverage from scalar emptiness.
+
+INT adopts preserving the exact lexical Empty-r input with retained model count0 and independently distinguishing its original source bytes from the no-result input. Label the assertion as retained model count. Add a distinct literal <w:r></w:r> partner with expected retained count1 from the actual existing Start constructor. That new positive is source-predicted and unrun until the complete successor body executes. Preserve all unavailable/shared-default/header/foreign-namespace negatives, clone/held/scalar checks, actual eighteen old-writer outcomes and first genuine Q2321 RED. No source model row may be invented for an unmatched XML child, and Some(empty) cannot close an arbitrary started source containing children. Preserve whole42 original source/occurrence/missing-model/interval/atomic controls. After different contract assessment, a separate bounded fix may apply this exact new-test correction alongside Q2321 constructor-local retention. No broad lower parser, public API, budget, source cursor or old writer change is selected. No formal story status changed.
+
+
+## Q-S961-INT-2324, packed-parent source proof remains pending at an unresolved first-loss seat
+
+Actual combined gate Root28589/ab3ba8, postauthc52c4a, passes normal CHECK, combined BUILD, both catalogues and lower3GREEN. Native completes41PASS1FAIL0ignored at comparison.rs:55467 for a packed Complex QUOTE parent and actual Simple DATE child. The parent constructor supplies the expected three model rows, and prior root/repeated Empty controls are now reached. The printed next_run values are old semantic capture counters, not independent source cursors. Current evidence proves the failed required source-proof assertion but does not establish its first loss event or classify a product or test-premise cause. The actual late lexical Empty rPr/source projection boundary remains disclosed, not blamed without operands.
+
+INT adopts a separate cfg(test)-only diagnostic in the existing Native source, exposing the exact first independent source pending/loss stage and already available source owner/context/phase/physical/model/child/association operands. Label old semantic counters separately. Preserve every input, assertion, Result, source decision, budget/counter, parser, getter and public API. Add no traversal, source reread, favorable replacement fact or counter reset. Use existing test-only print seats and safe borrowed/scalar operands, with no production logging. Independent affected source review precedes one exact existing acquisition BUILD/CAT/BODY diagnostic run. That one-body failure is causal evidence, never a full42 result or semantic fix. Repair or new-test correction follows only after the concrete predicate is established. Preserve all current source and actual44PASS1FAIL evidence. No fixture reordering, parser expansion, source waiver or snapshot weakening is selected. No formal story status changed.
+
+
 ## F393 integrated LOCAL prefix completion, 2026-12-04
 
 F-X393 completes its approved genuine LOCAL dependency-prefix checkpoint from integrationf513eacb with actual F331 ancestry, applicable original regression/mutation/scoped/independent clean review and current canonical three-control reconciliation Root24817/wait8fc430/postautha1372d,3PASS0FAIL0ignored. The owner is cleared. Plan remains approved and final ledgers and every named final rider remain pending. Q865 historical FAILED aggregate and unchanged expected13b, M12 survivor and four HELD limits are retained. This unblocks only the formal F393 edge. F362 still needs its other completed providers, including F405. The required post-status suite actually ran256 tests in37.294seconds with seven existing environment errors, two skips and outer1, Root22273/wait55ffc1. Six unavailable process-check errors and one DNS error remain UNPASSED. No policy bypass, broader-access retry or new product failure is claimed. Log .claude/scratch/S96.1-F393-prefix-completion-policy-20261204.log retains the actual attempt. No source, baseline, push, tag or publication change.
 
 
+## Q-S961-INT-2329, aggregate assignment owners require explicit source scope
+
+The frozen actual CT_BorderEdge assignment core is existing crates/rdocx-oxml/src/borders.rs:156, outside the reviewed nine-file lower A lease. Its17 true private-core callers include six table.rs branches at323/327/333/339/343/347. The CT_Shd private core properties.rs:206 is already in A, but its two true table.rs callers at1343/3108 are outside A. Root fully read Q2327-RPR-AGGREGATE-SUPPORT2 HANDOVER at74bf93 and the preceding assignment/capture support at778285. Conditional actual Native publication retains modeled shading/border operands, so excluding all aggregate assignments would leave the approved Property context incomplete. Coarse Styles assigned and whole-child holes do not repair this omission.
+
+INT adopts extending A with these two existing files only. borders.rs receives substantive optional direct successful member-assignment handback in its existing private qualified attribute core. table.rs receives only mechanical None at the eight exactly enumerated private core calls. Existing public from_xml_attrs signatures and local-name-tolerant behavior remain unchanged. The other true borders private calls, including its own surgical writer and paragraph routes plus the two already leased document.rs page-border calls, receive inactive None. The selected actual run bdr and shd calls receive the genuine mapped assignment observer through their already leased run_properties chain. The exact selected value source operand and current member come from the original parser branch, never a duplicate attribute parser, source search, serialization or guessed child allowlist. Reuse the existing approved concrete observation representation, with no additional public type, endpoint, trait, generic, module or file.
+
+Preserve distinct successful, invalid, missing/default, clear, duplicate and superseded member behavior. Invalid border val preserves the prior/default enum and does not supply a new successful value span. Failed shading byte decode preserves the earlier member and appends raw extra attributes. Fresh aggregate replacement differs from partial per-member replacement. Border source_xml, Started/raw/revision bodies, unknown/root attributes, foreign namespaces and every unused/superseded operand remain protected. No aggregate-wide modeled permission follows. Preserve original Result, attribute decode order, Styles observation, inactive None, allocation/copy/attempted-prefix work and current Weak/input/source-map eligibility.
+
+The immutable borders object3945acfb3c4e3a738b29617ab19c1bf01103aa04 has62765B SHA256465106f21495849fece5fe3f289a4ff0bacd616ba93ff730070cbc0786dc0b88. The frozen Source89 AFTER table has316168B SHA25683493bcae6e1e59569951ff716ae4c10f7da53f626df00b35af503660e920699. Both match the original7H source355 census. SUPPORT2 records all42 lexical matches,17 true border calls and3 true shading calls after authenticating191 frozen Rust files. All unrelated same-name types remain unchanged. Genuine affected controls must distinguish per-member success/default/failure, raw extras, duplicate selection and unchanged ordinary table/paragraph behavior in existing test modules. Independent affected contract assessment and explicit writer ACK precede either added file edit. This adoption creates no source lease, parser/capture bridge decision, compile result, provider completion or formal story status change.
+
+
+## Q-S961-INT-2330, opaque capture must expose reached events from its one actual loop
+
+Frozen crates/oxml-core/src/raw_xml.rs:206 contains the single substantive capture_element_in shared by public capture_element at12 and capture_element_with_source_ranges at21. Actual reader.read_event_into is at230, source transcript validation at231-242 and the original event/write/depth/stop/error dispatch at243-321. The existing cursor at frozen lower document.rs:3588 composes its returned copy pieces into WordSourceMap with generated gaps. No reached-event sidecar currently crosses that neutral core. Recording a later captured-byte parser or duplicating this capture algorithm would violate the approved first-pass provenance requirement. Root fully read the immutable core at50b1b9.
+
+INT adopts one additive doc-hidden neutral infrastructure endpoint by promoting the EXISTING substantive capture_element_in core, with its implementation staying in the same existing raw_xml.rs. Keep both old public signatures unchanged. Its concrete signature is pub fn capture_element_in(reader: &mut Reader<&[u8]>, start: &BytesStart<'_>, source: Option<(&[u8], Range<usize>)>, observe: Option<&mut dyn FnMut(Option<&Event<'_>>, Range<u64>, usize)>) -> Result<(Vec<u8>, Option<Vec<(Range<usize>, Range<usize>)>>)> . The callback is a borrowed standard FnMut, not a new trait, generic, heap trait object, retained closure or framework. No Word type or reverse rdocx dependency enters oxml-core. The sole named consumer is the existing selected Word ControlSourceCursor capture path and genuine first-pass Field context handback.
+
+Initialize optional CaptureSourceRanges with its unchanged begin at the same entry frontier before the existing output allocation. The old plain wrapper passes source None and observe None. The old mapped wrapper passes its actual input/opening pair and observe None. These remain their existing wrappers over one substantive core, with unchanged generated-gap/transcript behavior. No additional forwarding-only endpoint is added. This is one additional public infrastructure function, separate from the15 lower data types and two lower contextual endpoints already approved. Reconcile the existing HLD03/04/10/12/14 impact and actual public API inventory, maintained external Rust client and final three-host SemVer/F321 union before acceptance. Doc-hidden is not an API exemption. No binding exposure is inferred.
+
+The callback protocol is exact. It sees ONLY actual inner read attempts and successful borrowed events, not fabricated replay events. Immediately before each original read_event_into, selected Some receives (None, before..before, current_output_len), where before is this actual reader.buffer_position(). This invoices the attempt even if that read fails. After the same read succeeds, selected Some receives (Some(&event), before..after, current_output_len), where after is the actual same reader.buffer_position and output length is still before its original event write. Invoke the success notification after the existing source-range bookkeeping and before the unchanged match/write/depth dispatch. That includes the actual final closing event and any actual reached EOF. On reader error there is no fabricated successful event, and the old Err still returns from its original match arm. The already reached attempt remains billed. The supplied opening is recorded once at the caller's genuine existing Start handback, not falsely counted as another inner read.
+
+The callback cannot return Result, retain event borrows, access the live reader through its arguments or change parser configuration. Its metadata failures only invalidate optional observation and retain reached work. It cannot replace the original reader/writer Result, change write/depth/stop order, add an event read, retain copied event XML or initiate another parser. It may retain only the existing approved numeric original operand/event records and reference owners. Inactive None performs no selected notification, event copy or new dynamic observer work. No new source allowance or counter reset is created. Existing output allocation/writes and old copied transcript are unchanged.
+
+The callback ranges are reader logical buffer coordinates, expressly NOT automatically original physical part ranges. The Word caller must compose its already qualified actual buffer/BOM displacement, actual input identity, original source-map copy pieces and generated gaps. A missing/invalid transcript, unsupported expanded mode, trimmed/normalized lexical gaps, foreign input, overflow or unavailable selected context never becomes Closed, an empty successful tape or original source coverage. Preserve the existing old fixed-point capture fallback as old behavior without inferring favorable observation from equal bytes. Each actual selected event/attribute/operand must satisfy the approved source relation. Existing successful rPr parsing remains its one old captured-input parse, with real original assignment handbacks composed through the map.
+
+Before source grant, an independent affected contract pass must check this concrete signature/protocol and its error/mapping/work implications against the complete immutable source and selected caller. The exclusive A owner must acknowledge the additional existing raw_xml.rs scope and API exception. Existing-module controls must compare old plain/mapped output, transcript and Result with observe None and Some for nested same-name, Empty, text trim, comments, PI, CDATA, general refs, final-close/EOF, BOM, expanded mode and reader failure. Distinguish attempted failed read from successful events and preserve the complete failure work prefix. A genuine external Rust client must invoke the infrastructure endpoint and old signatures, separately from lower/context consumer proof. No new source file, module, crate, type or generic is authorized. No runtime, source lease, provider completion or formal status change follows this contract adoption.
+
+
+## Q-S961-INT-2331, cursor capture signature needs its complete ordinary caller closure
+
+The existing substantive ControlSourceCursor::capture_element at frozen lower document.rs:3588 is the actual map/capture owner. Its20 true calls include9 ordinary calls outside the12-file A scope. Root read bounded Q2331-CURSOR-CALLER-SUPPORT1 HANDOVER at eeddf7 and authenticated all7 manifest members plus full CALLERS/PINS at91e8dc. Omitting these callers or introducing a compatibility-only forwarding layer would leave the neutral callback route incomplete.
+
+INT adopts appending exactly the Q2330 optional borrowed notification operand to this EXISTING private cursor method, preserving its one substantive input/BOM/range qualification, original map generation and fixed-point fallback. Pass that operand to the original promoted raw core. Do not add another wrapper, capture algorithm, parser, ambient observer, type or public API. Record the opening only at its genuine caller handback. Preserve original output/maps/Result, failure order, generated gaps, source eligibility and actual work.
+
+Add three existing files solely for nine mechanical None operands: comments.rs114/331, drawing.rs2436/2482 and placeholder.rs4328/4377/4479/4532/4795 in the frozen census. No other edit or active context acquisition is granted there. Four already leased ordinary calls also receive None: content_control.rs3635 and document.rs15131/34233/34345, the latter two existing tests. The seven existing text.rs calls at16293/28356/28383/28437/28544/28821/37463 receive the genuine already active selected Field observer only when their original producer/input context qualifies, otherwise None. Caller presence, property selection or matching bytes cannot create that context. Existing structured/control healthy context still requires its genuine producer/read handback and controls. Mechanical None neither closes that obligation nor widens the admitted domain.
+
+The support packet preserves whole three ordinary files and immutable existing A BEFORE inputs, all matched to original355. All20 calls are classified by actual receiver, not free function names or raw lexical count. Ordinary controls must retain old output/maps/errors with inactive observation. Active controls must prove the same actual read event/input/map relation and failure-prefix work. This existing-file scope change needs independent affected assessment and owner ACK before edits outside12. The resulting roster is15 existing files, still one A product writer. Native B remains ungranted. No runtime, provider, final acceptance or formal status change follows.
+
+
+## Q-S961-INT-2332, selected property operand must come from its actual delegated iterator
+
+The actual get_word_val_attr iterator and selected attribute_text decode are at frozen properties.rs:620-632. Its old returned String does not identify the original selected source operand. Root fully read ASSIGNMENT-CALLER-CLOSURE1 HANDOVER at462ed1. Its191-source inventory authenticates87 actual declaration/call rows and identifies one further ordinary existing file plus table migrations. Re-scanning attributes or matching final values would not satisfy the approved actual assignment provenance.
+
+INT adopts the complete bounded HANDOVER.md9309B SHA25661f02e9da23fc1e5f9b8ff7776a159879b51958b505a6f9fa90e5b8611f78487 as the concrete delegated private helper/caller contract, refining this sole plan. Append its exact optional borrowed standard FnMut(Option<&Attribute<'_>>,bool) to existing get_word_val_attr, preserving the executing old iterator/decoder and Result. None,false invoices each actual returned attribute attempt including AttrError before old propagation. Some(attribute),false identifies a reached unselected attribute. Some(attribute),true occurs only after the original selected Word val decoder succeeds. It is provisional selected source, not modeled assignment success. The existing caller confirms or clears that numeric operand at its real assignment branch. No callback Result, retained borrow/XML, duplicate parser/attribute scan, decoded-value clone, ambient observer, new allowance, type, generic, module or public API is introduced.
+
+Propagate that optional operand through existing parse_word_toggle, empty_bold_value, empty_bold_retention_preflight and empty_toggle_retention_preflight, preserving their substantive behavior and old results. retained_toggle_preflight receives already decoded data and needs no changed signature. Full actual closure is41 value calls and21 toggle calls, with exact active/None dispositions in the sealed packet. The actual Run selected branches alone receive genuine active context. Unknown/default/invalid/clear/missing/superseded outcomes and failed-prefix work retain their distinct meaning. Pure enum/numeric decoders are unchanged.
+
+Add existing ruby.rs ONLY for four mechanical None additions at343/359/368/378, frozen36043B SHA2565b8e46db8906c8a40b99fbb4c4a759a56867ae43ffb5ba534ef820d4ad6a2e21. Expand already leased table.rs scope by18 value and9 toggle mechanical None calls alongside its8 aggregate None calls. Already leased paragraph/document/style wrappers/tests also propagate required inactive None. No Ruby or table model/parser/writer/current behavior change follows. Together with Q2331 the source roster is16 existing files, still one exclusive A owner and at most two product writers overall.
+
+Existing private fitText, eastAsianLayout and language loops in run_properties receive the existing context operand at their actual assignment seats and exact1/1/2 caller closure. Existing numbering/rPr cores propagate optional context at the enumerated actual callers, preserving Styles finish before original model error. Direct font/color/language and qualified shading/border success loops supply per-member operands, never Styles assigned or whole-child holes. FitText missing required width grants no provisional hole. Invalid color/shading byte and border enum/default semantics remain exact. Started language/rtl retain their old actual captured-payload-empty admission. Revision raw-backed channels remain protected and create no revision.rs callback/parser scope.
+
+All mandatory source-map/current/Weak/context, raw event, constructor/builder/lifecycle, attempted work and success-prefix rules remain. No helper adds a source capability or changes the public15 lower types/two contextual endpoints plus one Q2330 infrastructure endpoint inventory. Genuine controls must distinguish selected operand versus successful use and retain ordinary None/errors across all changed helper calls. Independent combined affected assessment of Q2331 and Q2332 and exclusive owner ACK precede any newly scoped file or expanded ordinary migration. No source grant, compile result, complete provider or formal status change follows this adoption.
+
+
+## Q-S961-INT-2333, full-WIP row transport has an unclosed work charge call
+
+Actual ordinary full-WIP CHECK Root64213, personally waited8e13e1 and fully postauthenticatedd25a6e, returns child101 in0.407231583seconds. Rust emits two copies of the same syntax diagnostic for library and test target: text.rs27360 has an unclosed add call in the ruby_paragraph_roots transport loop. Root read both actual diagnostics at1dc66b and the exact frozen source at0aa440. The nested size_of, checked_mul and and_then close, but the outer ruby_publication_work.add is missing its closing parenthesis. This is one source finding, not two independent defects or a semantic regression RED.
+
+INT adopts adding exactly that missing closing parenthesis, preserving the actual capacity delta expression, checked multiplication, work unit, surrounding invalid/try_reserve order and eventual row push. Do not omit any WIP function, replace unfinished helpers with success stubs, alter an assertion or suppress a diagnostic. Preserve this failed full source/method/execution evidence and all69 original test bodies plus updated58 full function bodies. After the source repair, obtain fresh coherent ordinary compiler feedback against the actual complete WIP and current canonical/progress/source guards. Remaining handwritten current owners, no-map/range transport, private-root proof, late whole-prior installation and all semantic/provider/final duties remain unfinished. An ordinary compiler check does not require an acceptance microscope first and supplies no semantic pass or complete provider. The final actual implementation still requires independent applied review and its normal gates.
+
+
+## Q-S961-INT-2334, rewrite publication retains a whole-work borrow across its mutable core
+
+Actual full-WIP2 CHECK Root31482, personally waited1ce8b2 and postauthenticated70846/456fa8, returns101 after11.130208417seconds with42 compiler errors and36 warnings across library/test targets. The known incomplete current-owner helper references are still the previously disclosed unfinished feature work. The distinct E0502 at text.rs45004 is a new lifetime defect: state.publication at45001 retains the immutable whole WordOperationWork until state.finish45014 while replace_typed_cache_record requires that same work mutably. Root deduplicated actual primary diagnostics at7183a1 and inspected the genuine fields/methods at4dd431/2fdb24.
+
+INT adopts retaining the EXISTING normalized_output Arc in FieldRewriteState instead of an &'a WordOperationWork. WordOperationWork already owns Arc<Mutex<NormalizedOutputWork>> at6413 onward. The state needs only that same ledger at publication_copied41174 and successful finish41497. Change the existing private holder to an optional concrete Arc of that existing ledger, clone it only for selected Some row custody, and end the whole-work borrow before calling the old mutable replacement core. Preserve Some(empty) as genuine selected row data and ordinary None as no selected dynamic retention. Use as_ref or take at actual consume seats so no accidental extra clone is introduced. This creates no new ledger, bank, source capability, strong FieldSource, trait, generic, public API, module or file.
+
+Charge the actual shared handle copy through existing publication_arc_copies and preserve sticky invalidity, fixed private layout/lifetime accounting and failed prefixes. Hold no mutex guard across the old core, rewrite callback or final result. Preserve original Result/error order, one actual copied-range schedule, complete row movement, successful-old-result-only relocation and late install. Early failure/drop retires only this handle, leaving the same original ledger and its reached work intact. No private budget replacement, work reset, deep copy or lifetime escape is permitted. Audit all actual publication call and finish paths and include genuine failure/None/Some(empty)/drop/work controls in the normal implementation. Final independent microscopy and complete semantic/provider gates remain due.
+
+Resume the complete Source17 implementation after actual released compiler custody, including the explicitly unfinished current owners and real handwritten helpers. Do not omit them, replace them with true/None stubs, apply compiler suggested similarly named unrelated functions, weaken assertions or report known missing implementations as passed. Preserve actual42-error feedback and all prior source/runtime evidence. Ordinary targeted compiler feedback remains appropriate between real changes, without acceptance-review prerequisites or unaffected full gates. No formal story status, executable/runtime qualification or provider acceptance changes.
+
+
+## Q-S961-INT-2335, a deferred-input test omits the optional scope operand
+
+Actual ordinary three-package WIP CHECK Root97864, personally waitede293a2 and postauthenticated2648/53e5c9, returns child101 after41.703952042seconds with1 compiler error and4 warnings. The actual diagnostic at frozen text.rs42280 calls read.begin(deferred_xml.as_bytes()) with the former one-argument signature. The actual existing private begin at3030 now also takes Option<&Arc<FieldInputScopeView>>. Root read the full actual diagnostic at2604d9 and exact frozen caller at11dfc8.
+
+INT adopts adding None at this one ordinary deferred-input test call, preserving its original XML, admission, observation, source facts, all assertions and error/work behavior. This explicitly selects unavailable namespace scope and cannot fabricate a complete context or successful empty tape. Do not infer a scoped producer from the test or change the begin signature back. Preserve the whole failed source/method/actual feedback, all current WIP and every7 new test body as unqualified until actual execution. Finish the previously disclosed complete A property, opaque/context/source-map, ordered/Complex/NestedField and lifecycle work under its existing16-file scope. Ordinary coherent compiler feedback remains appropriate without omission, stub, assertion weakening or acceptance-review prerequisites. No formal status, new executable, test runtime, Native B or provider completion follows. Final independent applied review and all semantic/client/HLD/resource/final gates remain due.
+
+
+## Q-S961-INT-2336, Native provider control is nested inside another function
+
+Actual Root97864 compiler warnings include cannot test inner items at comparison.rs103962 and dead function at103963 for f387_lower_provider_work_is_reconciled_once_and_on_native_drop. Root fully read all4 actual warnings at71a741 and frozen source at29cf7f/a0746a/5059c9. The appended test is inside the trailing cfg(test) coalesced_run_equality_preserves_actual_whitespace_edge_policy function, not the existing comparison::tests module beginning55130. The promised selector is therefore not registered. Actual compilation is feedback only and no test body or catalogue has run.
+
+INT adopts relocating the complete unchanged attributed test item into the existing comparison::tests module at a verified module-level seat. Preserve its body, local imports, XML, public scope data, work/overflow/Drop assertions and selector name byte for byte. Remove it only from the wrong nested seat. Preserve the enclosing original function and its complete body. No new test binary, module, file, source behavior, allowance or fixture is selected. Do not suppress the registration/dead-code warning or rename the expected selector. After actual compilation, an exact positive libtest catalogue must find comparison::tests::f387_lower_provider_work_is_reconciled_once_and_on_native_drop before claiming its actual body result. Ordinary coherent type feedback remains appropriate first.
+
+The separate unread context_copy warning identifies the already disclosed unfinished transcript consumption. It is not evidence of completed annotation and must be resolved through the real approved connection, not an allow attribute or a no-op read. Whole A/source/lifecycle/context, independent applied review, clients/HLD/resources/Native B/provider/final obligations remain unchanged. Preserve actual failed WIP1 evidence. This relocation needs the exclusive owner's current canonical ACK before source edit. No formal story status or implementation/runtime acceptance follows.
+
+
+## Q-S961-INT-2337, local feedback runner shadows its environment specification
+
+Actual Root synchronous invocation db9211 of A2 local9 ends outer1 during SETUP before any Cargo, catalogue or test child. STOP reports UnboundLocalError with children_actual0. Root read the complete failed setup atf14bdf and actual method seats atd02ed5. RUN.py218 reads the enclosing environment spec, but the nested auth function later assigns its own for spec at233. Python treats spec as local to auth, so the earlier environment check reads an uninitialized local even while old artifacts are unchanged. No Rust result, test failure or semantic RED follows. The latest actual compiler remains42092.
+
+INT adopts renaming only the artifact-contract loop variable and its two target/manifest references to artifact_spec. Preserve the enclosing ENV specification, every guard, authorized old-original transition, exact BUILD/CAT/nine BODY protocol, source/test bytes and all results. Preserve this failed method and its zero-child execution unchanged. A fresh unused successor preparation/execution must carry the exact relative fix and actual fresh bindings, with the source author still held. An independent affected assessment must verify the scope repair and unchanged guard/protocol before another run. Do not retry into the consumed execution directory, bypass ENV qualification or fabricate a persistent session ID for the completed synchronous tool. Actual metadata-only reconciliation may update the live canonical pin while retaining the immutable39-member source snapshot and unchanged product contract. No feature status or provider acceptance changes.
+
+
+## Q-S961-INT-2338, Drawing cannot retire the crate-private root-row bag
+
+Actual ordinary full-WIP3 CHECK Root96034, personally waited01976c and postauthenticated72930/6dc146, returns101 after11.061859584seconds with42 errors and39 warnings. The already disclosed unfinished current-helper families remain pending. The distinct new E0616 at drawing.rs1203/2534 accesses WordBlockSourceMaps.ruby_paragraph_roots, which is private to text.rs27078. Root read the actual diagnostics at22d413 and complete retirement seats/type visibility atf0a9c4/8543ba. RubyCurrentRootRead itself is already pub(crate) at2317, and the sibling publication/run bags have crate visibility.
+
+INT adopts marking exactly that existing ruby_paragraph_roots field pub(crate), matching the sibling optional observation bags. No data field/type/method, public API, parser, source capability, budget, allocation, observer selection or retention behavior changes. Keep the actual Drawing replacement clears and all original model assignment/error order unchanged. Reached work and invalidity remain retained when replaced rows are retired. Do not add a forwarding-only getter, new collection, broad visibility change or namespace/current waiver. No separate test mirroring this visibility keyword is needed. The real existing Drawing/current controls, compiler feedback and final independent applied review still qualify its behavior.
+
+Q2334's whole-work borrow error and the missing source-map comparison no longer appear in this actual CHECK. That is narrow compiler feedback, not runtime or complete implementation acceptance. Finish the remaining real private current helpers, genuine original private-root operands, transport/range/source validation and late whole-prior installation. Preserve full WIP, all69 original test bodies, updated58 functions and all failed source/method/result evidence. No stub/omission, false Source role, model-equality substitute or favorable missing tape is authorized. No formal feature status or provider acceptance changes.
+
+
+## Q-S961-INT-2339, scoped-read failure control uses an admitted wrong-root input
+
+Actual Root69869 BUILD exits0 after82.344359833seconds. Root personally waited3c2e6c and postauthenticated10304/7a1abf. Three actual positive catalogues and nine exact bodies ran. Eight bodies pass and the scoped-read body fails at text.rs69010 with root_states1 versus expected0. Root read the full failed stdout/stderr at2dcb0a and exact test and executing endpoint atfd591b/2fe1db. The fixture at text.rs69004 is well-formed <wrong/>, while document.rs15620 allocates the observation after admission and before the later document parser rejects the root. Existing unscoped admission-failure control text.rs42785-42805 uses the actually malformed <w:document input. No product admission result changed in this evidence.
+
+INT adopts correcting the scoped admission-failure fixture to genuine malformed XML, preserving exact old/new error equality, one attempted root, zero allocated root states, zero scope visits and zero scope Arc copies. Preserve the well-formed wrong-root input as a distinct reached-parser failure control with its actual attempted work, state allocation and invalid supplied scope behavior asserted from the executing path. Do not change allocation/admission order, discard failed-prefix work, weaken assertions or claim the source-only scope grants Native provenance. The successful eight controls and failed whole source/method/result remain immutable. Re-run the corrected affected controls on the next meaningful complete source checkpoint. Full A implementation, Native B, material cases, client and final provider gates remain pending. No feature status or dependency changes.
+
+
+## Q-S961-INT-2340, empty property operands lose their actual source anchor
+
+Author18 identifies that an actually assigned empty encoded attribute must retain its physical operand identity. Root read frozen A2 text.rs3635-3638 and4222-4251 at8a0a88. FieldInputContextRead::span currently returns a default span without pieces before translating every empty range, while span_in_slot rejects every zero-length piece. Thus an actual empty attribute cannot remain distinguishable from a virtual zero-length boundary in the selected property context. This is a source-contract finding, not an executed new failure.
+
+INT adopts the direction of one genuine numeric Input/source/output anchor for an actually reached empty operand, with a distinct default/no-piece virtual boundary. Do not convert absence, an unselected/defaulted value or an empty ResultRoot into an actual assignment. A concrete contract must bind checked reader/source coordinates, the genuine input and same successful constructor slot, actual selected attribute and copy/parent/deferred/BOM mappings. Define exact boundary ownership and refuse ambiguous, foreign, uncovered, overflowed or unavailable anchors rather than guessing from adjacent equal values. No new public field, type, signature, source bytes, parser, allowance or favorable missing tape is selected. All actual metadata visits, copies, capacity and Arc work remain charged. Preserve old parser results, errors and failure-prefix work.
+
+The source author must provide the bounded concrete representation and caller/validation/transport contract plus genuine empty-assignment, virtual-zero, sibling/foreign-slot and boundary controls. A different independent clean contract assessment and exact owner ACK precede anchor source changes. Unrelated approved property wiring may continue. Batch its affected checks with the next meaningful source checkpoint. No feature status, Native B, complete A or provider acceptance changes.
+
+
+## Q-S961-INT-2341, public constructor-data capsule can be reassigned independently
+
+Different contract pass1 reports1 defect,0 smells,0 nitpicks in PRIVATE-ROOT-COOWNED-CONSTRUCTOR-PROPOSAL1. Root fully read proposal atc6540f, authenticated all6members at73c8c4 and read the ended report at7c0d71. Review SHA2564db87b0ba2b24d1f9a99c5abb293d6cc17a596760fbb4cf57c64ee8569901843 cites PROPOSAL.md7/11/35/54/59-60. A public cloneable capsule field can be reassigned from another root with matching public metadata bytes but different original frame/knownness. The named current/read comparisons do not independently establish that capsule's original-root relation. This is a concrete design gap, not an executed product failure.
+
+INT adopts revising the recommendation to crate-private coowned constructor data on CT_P/CT_R with a crate-private opaque carrier, retaining genuine original capture and whole-root move/Clone. No separately assignable public observed capsule, public carrier setter or fresh-read-derived old expectation is selected. The revision must concretely trace existing public construction, whole-root cloning/movement, public metadata and child mutation, ordinary None, New Ruby, observed-empty, Unobserved and Invalid. Merely hiding the carrier's internal fields while exposing its cloneable field does not close the defect. Real source/map/fact/current/namespace checks and late whole-prior installation remain independent and mandatory.
+
+The direction explicitly accepts a material source-API consequence for review: cross-crate exhaustive AND struct-update CT_P/CT_R literals can no longer initialize a private field. Migrate actual callers using existing constructors and concrete public field assignments in the original evaluation/error/drop order, with Unobserved for new construction and the same genuine data only for actual whole-owner clone/move. Preserve old logical PartialEq and public Debug behavior explicitly. Do not introduce a new public convenience API, parser, Source permission, keyed bank, shadow model or metadata decoder. Disclose fixed default layout, initial ordinary-None retention, real copy/clone/frame costs and fallible metadata decline. HLD03/04/10/12/14, actual external clients and three-host SemVer/F321 must cover the full API consequence.
+
+The normal designer must supply the complete concrete successor and actual type-disambiguated caller roster, followed by a different independent affected contract pass. This is direction adoption only. No new source lease, private field implementation, complete original-root proof or feature status change follows until the concrete reviewed contract and exact exclusive owner ACK. Other approved Source17 implementation continues.
+
+
+### Q2340 concrete anchored-empty contract selected
+
+Root fully read the bounded HANDOVER and complete12063-byte proposal at e1ee7c and authenticated all7members at af66e9. Root fully read the actual different-agent contract pass1 at c2c7c2. It reports0 defects,0 smells,0 nitpicks, SHA256158e7e911cfc5da3f9352fabb5072628eb52cf46c6e13e76bc412f6aa6f2879d. Select the complete Q2340-ANCHORED-EMPTY-CONTRACT1 proposal SHA256d2f1c3ffee67bf82356d2e26c459e163dcac8f658c192f1468f3f6308c8d24db, manifest1244a921b4eccbf544a6c30a51868e66cb42e81f0fc70058d00af4d9829a30ce, as the exact private implementation refinement. This includes distinct role-permitted virtual zeros versus genuine assigned anchored zeros, checked both-neighbor unique owner/coordinate mapping, same successful slot recipe, actual deferred completion-holder identity/drop and charged work, actual copy/BOM/current Weak transport and zero modeled cuts without byte deletion. None, invalid/default/unknown/unavailable and residual cases retain their existing meaning.
+
+The same exclusive A16 owner may implement this refinement in its existing source lease only after acknowledging this canonical revision. No public field/signature/type, neutral-core signature, Source allowance, Native B or additional file scope follows. The exact required genuine controls remain unrun, and complete A/current/source/client/HLD/resource/provider/final gates remain pending. Preserve the old successful8 and failed local9 evidence and Q2339 correction. No formal status or dependency change.
+
+
+### Q2341 concrete private-root revision2 selected and implementation scope
+
+Root fully read revision2 HANDOVER and complete22778-byte proposal at5312e8 and authenticated all9members at eb9900. Root fully read the actual different-agent pass2 at52c8c6. It reports0 defects,0 smells,0 nitpicks, SHA256ba3dd05aa35c75cb6145d2a82f35a0dc85ef641126b17833e1c7518819d5e4aa. Select the complete proposal SHA256aa176bf131aa6d0d8aea4a17182ffd0dbace846431aa225de555b4567e996561 and manifest2b658051891211f387639658de395b0e8b4ff48298751752094dbc0616636b84 as the original-constructor DATA refinement. Historical proposal1 and D1 remain immutable.
+
+Explicitly select crate-private root_construction and WordRootConstruction, real original private-body acquisition independently of observation None, same successful P/R constructor capture, classified actual attrs/frame/root-record snapshot, Unobserved versus observed-empty/open/Closed/Invalid, metadata mutation integrity and independent complete current/read/source/Unknown checks. Genuine whole-owner clone/move carries data, with no separately assignable public capsule or Source permission. Preserve old logical PartialEq/Debug, old parser/error order and failed work, late whole-prior state/fact installation, actual fallible metadata copying and all disclosed default-layout/initial-None/clone/COW/resource costs. The existing5-reference public helper remains a distinct API.
+
+The sole F358 writer may implement after exact canonical ACK and before-edit reconciliation of each actual source consumer against the frozen roster/pins. Keep the existing13 lower-file lease, and add ONLY these9 existing mechanical compatibility files: crates/rdocx-layout/src/engine.rs, crates/rdocx-py/src/document.rs, crates/rdocx/src/comments.rs, crates/rdocx/src/comparison.rs, crates/rdocx/src/document.rs, crates/rdocx/src/epub.rs, crates/rdocx/src/field.rs, crates/rdocx/src/run.rs and crates/rdocx/src/table.rs. This is one exclusive22-file worker lease, not a second writer. The nine additions allow ONLY the actual56 external constructions and7 patterns from ACTUAL-ROOT-SYNTAX-ROSTER plus necessary exact source-equivalent reconciliation, not new Native behavior, producer APIs or unrelated cleanup. Any changed/unmatched consumer, additional file or semantic edit needs its exact normal cited reconciliation before editing. Retain whole beforeimages and complete diffs/inverses. No new product file/module/trait/generic is selected.
+
+The material public API break includes exhaustive literals, struct-update literals and exhaustive patterns. Follow the exact old expression/base evaluation and drop rules. Reuse the same original constructor/default seed for the actual12 updates, and preserve all old inherited public values. Disclose actual added empty-Text allocation/retirement for exhaustive Run migrations. New reconstruction remains Unobserved, never a neighboring observed capsule. Preserve all69 original test bodies and assertions. Root3f6562 authenticates all69 at their correct text/content_control modules and finds no exact exhaustive lower-roster literal inside them, a finite membership fact rather than universal semantic proof.
+
+Actual internal Observed assignment/constructor/caller closure, literal evaluation/drop comparisons, maintained positive and compile-fail external clients, all source/current/Unknown/None/work/lifetime controls and different applied review remain due. Update HLD03/04/10/12/14, API/release inventory and actual three-host SemVer/F321 consequences before acceptance. No compiler result, provider completion, root evidence acceptance or formal feature status change follows this grant. Rust remains Root-controlled and final F286/resource/full gates remain pending.
+
+
+## Q-S961-INT-2342, actual Field clone drops coowned cached-run constructor data
+
+Root read the actual immutable current3982980-byte text snapshot SHA256aa6c7879a6c4ba9f93431ea25f3b48daa450b9a3b131509467c04bbc46cbb113 in Q2341-PHYSICAL-CACHE-HEADER-CONSTRAINT1. Root read the relevant complete carrier and cached clone at370212 and all three real clone callers at87a9bd, authenticating all4packetmembers. Field::clone_with_children calls clone_field_runs for simple_cached_runs, typed_cached_runs and parsed_cached_runs at4816/4820/4824. The helper clones the whole Run's old public data and actual already-cloned child Fields, but initializes root_construction to Default at4890. A genuine observed cached Run therefore loses its constructor data during this real whole-Field clone. This is a static uncompiled implementation finding, not a new runtime failure or a physical-cache projection permission.
+
+INT adopts retaining the SAME cached Run's coowned data in this existing real whole-owner clone path through the substantive fallible copy_for_publication operation and its actual existing optional snapshot work. Keep the actual child iterator order, old source/span/receipt identity, clone/equality/Debug behavior, iterative child disposal and all old Results. Do not clone whole children again, add a source hold, infer original context from equality, allocate a new bank or copy a neighboring root's data. Actual copied metadata/attrs/frame handles and reserve/overflow failure prefixes are charged once, without a second accounting walk. Metadata clone failure produces Invalid under the selected existing policy and does not change an old public return into a new error.
+
+This corrects implementation of the already selected genuine whole-owner Clone rule. It does not authorize header-only physical-cache projection at physical_cache_run or observed data on synthetic field_run. Those remain a separate pending concrete producer refinement. The existing sole22-file lease and exact69-body preservation remain. Preserve complete before/after/diff/inverse, then demonstrate genuine ordinary and metered complete-Field clone/COW controls using real original private-body acquisition, including all three actual cache forms and failure/drop/work distinctions. No fabricated Observed test setup or favorable Unobserved equality qualifies acquisition. Independent applied review and affected compiler/runtime gates remain due, with no formal story status or provider acceptance change.
+
+
+## Q-S961-INT-2343, real physical-cache partitions need their original header handback
+
+Root read and authenticated the frozen Q2341-PHYSICAL-CACHE-HEADER-CONSTRAINT1 packet at7c135c/87a9bd. Actual text27226-27248 builds a new cached Run from the real source Run properties/root metadata, called at28641/28666/28674 by the same Complex event loop. It is a header-only physical partition, not a successful original root constructor or whole-owner clone, so the current Q2341 producer rule leaves it Unobserved even when a genuine private-body header was consumed before partition. Synthetic field_run remains a separate generated wrapper. This is a concrete source-contract handback gap, not an executed new failure or accepted healthy fixture.
+
+INT adopts the direction of a narrow checked same-original physical-Run HEADER projection at this one existing builder, preserving source and target root-record integrity, original classified attrs/frame, observed-empty/Unknown/Invalid meaning, real initial-work accounting and all independent child/current/source/map/fact tests. Do not copy a generic public capsule, clone full Run children, infer Source from equality, create a bank/parser or change synthetic field_run. The concrete normal INT proposal is Q2343-PHYSICAL-CACHE-HEADER-PROPOSAL1,7302B SHA2567ec8dd03f37ff76703ed1f6b93b9825f4646cd5e5e39ffb242c40d4b3514ce67, manifest179e4641781bb1efa3f12ba779c89ac9f2a84e383d7287eb28c62a6dac8d4d76. It defines the sole private producer, exact source/projected operands, three caller seats, optional initial-work forwarding and genuine controls.
+
+A genuinely different independent contract assessment and exact canonical adoption/owner ACK precede producer changes. This direction grants no implementation, additional source file, public API, compiler result, completeness or formal status. Existing22-file work and Q2342 whole-Field clone correction continue. Preserve all69 bodies and every actual old result/error/source obligation.
+
+
+### Q2343 precise private physical-cache header producer selected
+
+Root fully read the actual different-agent contract pass1 at1858c3. It reports0 defects,0 smells,0 nitpicks, SHA256839da4ed98e1fda5fea6db801ddb5abfc10ec0ede47f14b7cfc064283ecda8c6. Select the complete7302-byte Q2343-PHYSICAL-CACHE-HEADER-PROPOSAL1 SHA2567ec8dd03f37ff76703ed1f6b93b9825f4646cd5e5e39ffb242c40d4b3514ce67, manifest179e4641781bb1efa3f12ba779c89ac9f2a84e383d7287eb28c62a6dac8d4d76, as the exact narrow producer amendment. After exact canonical ACK, the existing sole22-file worker may implement it in text.rs and already leased actual private request callers only.
+
+The sole private project_physical_run_header call belongs inside the existing physical_cache_run after its old root-record copy and before actual push. Preserve all three actual same-runs[index] callers, real source AND projected record integrity, genuine original classified DATA, one copy per created partition and real initial NamespaceConstructionWork forwarding. None is unreported real work. Do not widen the old record filter, use Ruby work conversion, clone complete child models, infer Source from metadata equality or change synthetic field_run. Lost/mutated/unknown/invalid operands retain the exact unavailable disposition and old Result/error order. Complete current/read/child/source/map/fact tests remain independent and mandatory. All genuine controls, actual initial work/None/resources, internal call census, applied review and runtime gates remain unrun. No formal status or provider acceptance changes.
+
+
+## Q-S961-INT-2344, scalar property-role observation names a value outside its real helper scope
+
+Actual WIP4 CHECK Root34266, personally waited35a5a1 and postauthenticated70579/b8fa3a, returns101 after11.433441083seconds with46 errors and43 warnings. Root read the complete deduplicated actual errors at38fe48 and the exact writer at ebb22e/c317c2/da0e9f. text.rs48492 names result_properties, but write_field_result_run receives properties at48374 and shadows it with the actual optional New-cache fallback at48455.
+
+INT adopts this normal implementation correction: Capture the actual incoming properties.is_some() before that existing fallback, then use that flag to distinguish ResultProperties from FirstNewCachedRun in GeneratedScalar. Effective None remains None, and explicit Some(empty) remains explicit. Preserve the actual writer arguments, fallback and error order, bytes, old work and cache-role meaning. Do not derive the role from a borrowed address, decoded equality or a current snapshot. Preserve all active22-file WIP and every69 original test body. Retain exact beforeimages/diffs/inverses, then include meaningful affected source controls and independent applied review. The already disclosed seven current-helper families and full transport/selected holds/late installation remain unfinished, not new discoveries or passed work. No standalone test mirroring this borrow/identifier change is required. Batch the next compiler feedback with substantive remaining implementation. No formal status, provider acceptance, executable or client result changes.
+
+
+## Q-S961-INT-2345, program source-key selection borrows a ledger field across metered comparison
+
+The same actual WIP4 CHECK reports E0502 at text.rs10998. Root read its complete rendered diagnostic atda0e9f and whole selection at ebb22e. Matching output.ruby_current_field_source keeps an immutable place borrow while same_index mutates output.ruby_handback_work in the guard.
+
+INT adopts this normal implementation correction: Copy the existing Option<(usize,usize)> numeric relation into a local before the match. Keep the same prepared/current comparison, same metered visit and original fallback to the actual source address. This adds no Source hold, clone, allocation, ledger or authority and must not replace the same-call relation with equality or stale context. Preserve all active22-file WIP and every69 original test body. Retain exact beforeimages/diffs/inverses, then include meaningful affected source controls and independent applied review. The already disclosed seven current-helper families and full transport/selected holds/late installation remain unfinished, not new discoveries or passed work. No standalone test mirroring this borrow/identifier change is required. Batch the next compiler feedback with substantive remaining implementation. No formal status, provider acceptance, executable or client result changes.
+
+
+## Q-S961-INT-2346, empty-root capture borrows the request mutably and immutably in one call
+
+The same actual WIP4 CHECK reports E0502 at text.rs21098 and33015. Root read both exact Empty Run/Paragraph call sites at ebb22e and complete diagnostics atda0e9f. The optional work borrow from original.as_mut remains live while a later argument calls original.as_ref to select original_namespaces.
+
+INT adopts this normal implementation correction: Capture only the request-presence bit before taking its mutable work borrow and use that bit for the optional attrs/namespaces handbacks. Preserve Some(request with work=None) as selected ordinary-None acquisition. Do not infer selection from whether work is Some, change either old decoder or add a second read, context or allocation. Keep original Result/error order, NamespaceConstructionWork prefix, Empty scope declarations and observed-empty versus Unobserved/Invalid. Apply the same precise fix to both existing call seats. Preserve all active22-file WIP and every69 original test body. Retain exact beforeimages/diffs/inverses, then include meaningful affected source controls and independent applied review. The already disclosed seven current-helper families and full transport/selected holds/late installation remain unfinished, not new discoveries or passed work. No standalone test mirroring this borrow/identifier change is required. Batch the next compiler feedback with substantive remaining implementation. No formal status, provider acceptance, executable or client result changes.
+
+
+## Q-S961-INT-2347, property observer holds a mutable context across the fitText branch
+
+Actual Root23826, personally waited5b6cd5, returns outer1 and Cargo101 after10.140407750seconds. The fullWIP3 CHECK reports the same E0499 cause twice across targets. At crates/rdocx-oxml/src/run_properties.rs:1301 the observe_value closure captures input_context mutably. The fitText branch at1652 borrows that same context directly, while the closure remains used by the later attribute reader at1686. Source39, tracked7109, source355, config30, HLD5 and actual224 retained artifacts authenticate unchanged after the run. Native/lower executable roles remain69869. No semantic test ran.
+
+INT adopts a normal narrow ownership correction in the existing A16 source lease. Scope each real observer borrow to its actual parser branch, or otherwise reborrow the same existing context without overlapping mutable ownership. Preserve the exact fitText selection condition, attribute parsing and errors, modeled assignment order, numeric operand attribution, None behavior and failed-prefix work. Do not add a second parser, clone context/source data, suppress the error, change admission or weaken tests. Retain complete beforeimages and forward/inverse patches. Batch the next meaningful compiler check with the remaining actual Complex, wrapper, splice and current-context implementation. Fifteen current controls remain unrun. Full A, Native B, applied review, client, HLD, provider and final sprint gates stay pending. No formal status or dependency change.
+
+
+## Q-S961-INT-2348, grouped feedback method does not enforce the complete retained inventory
+
+Actual different-agent grouped16 method pass1 records D1 at .claude/scratch/F-X387-lower-A-WIP4-local16-grouped7-preparation1-20261204/RUN.py:239-247. Root fully read the report and actual guard at0d1a2d. The guard accepts any nonempty unique list and checks only supplied members, so a truncated list can omit immutable copies outside the three selected role receipts. No runtime artifact drift or test result is claimed. The unused failed preparation remains preserved.
+
+INT adopts binding the complete authentic Root-qualified224 inventory source and enforcing its exact expected path set, count and original byte/hash pins at every phase. Preserve the existing narrow same-role genuine CargoJSON transition only for actual old executable originals during the authorized BUILD. Every immutable copy and all other original paths remain exact. Do not add resource discovery, accept arbitrary replacements, drop old core mapping or derive completeness from a nonempty list. Keep future actual inventory-source and role pins null until Root qualifies them. Prepare a fresh unused successor with the exact bounded fix, full baseline/diffs/inverse and unchanged fourteen generic routines, then obtain a different clean affected assessment before grant. Source16, all16 actual controls and their assertions remain unchanged and unrun. This is a method retention correction, with no new Source permission, Native B, product contract, feature status, provider or final acceptance.
+
+
+## Q-S961-INT-2349, supported Complex protection handbacks disappear at the completed factory
+
+Actual Root42338, personally waited85b2d1, completed BUILD0 in76.961817833seconds, three positive catalogues and all16 whole controls. The result is11 PASS,5 FAIL,0 ignored. Root postauth32385/71d55f authenticated source39/7109/355/config30/HLD5/index/ENV/tools and the actual same-role BUILD original transitions, with all other selected224 paths and immutable copies exact. Root read complete lower stdout atf5698c and exact frozen test seats at29fede. Three actual controls reach retained_input_observation_with_protection=None at crates/rdocx-oxml/src/text.rs:70124, :70521 and :70639. The first retains its separate old membership proof at70123. Cases include packed shared Begin headers, the prefinish ordered Complex publisher and actual cached-member/property transfer. These remain supported mandatory positives, not excluded shapes.
+
+INT adopts tracing the first failed real constructor/holder/view/slot/recipe/transport qualifier and repairing the genuine producer handback. Preserve old membership independently, exact pre-COW enrollment and genuine pending completion, original flags/data, actual cached member/property/source order and each physical sibling. Keep optional full-context availability distinct from independently valid header data according to the selected contract. Never label a partial tape complete, fabricate Closed scope from None, match equal bytes/ordinals, bypass actual source/slot validation or weaken any positive. Keep all three failed controls distinct and add a genuinely different affected companion if the shared invariant needs one. If tracing finds independent causes, register them separately rather than assuming one cause. Batch current runtime with the next meaningful complete source checkpoint. Full A/B and final gates remain pending.
+
+
+## Q-S961-INT-2350, BOM empty-source anchors point before their actual encoded value
+
+Actual Root42338, personally waited85b2d1, completed BUILD0 in76.961817833seconds, three positive catalogues and all16 whole controls. The result is11 PASS,5 FAIL,0 ignored. Root postauth32385/71d55f authenticated source39/7109/355/config30/HLD5/index/ENV/tools and the actual same-role BUILD original transitions, with all other selected224 paths and immutable copies exact. Root read complete lower stdout atf5698c and exact frozen test seats at29fede. The real BOM fixture at crates/rdocx-oxml/src/text.rs:70272 produces an empty assigned flag span with one physical piece, but70288 reads bytes116,121 (ty) instead of the two actual quote delimiters. The test composes receipt input physical.start plus the piece source offset at70287. Later context checks are unvisited, not passing.
+
+INT adopts reconciling genuine reader, original-input, copy and constructor coordinates before changing the mapping. Correct the actual BOM origin once at its real boundary, if confirmed, and retain checked two-sided unique ownership, real empty anchors versus virtual no-piece roots, same-slot recipes and every existing refusal. Do not repair this by adjusting the assertion, adding a guessed getter offset, searching equal empty strings or granting source from adjacency alone. Preserve a non-BOM partner, nonempty value/scalar coordinates and genuine copied/deferred behavior so a broad or double compensation fails. Any error/resource prefix remains real. All unvisited assertions and wider gates remain due.
+
+
+## Q-S961-INT-2351, property failure fixture contradicts the ordinary decoder result
+
+Actual Root42338, personally waited85b2d1, completed BUILD0 in76.961817833seconds, three positive catalogues and all16 whole controls. The result is11 PASS,5 FAIL,0 ignored. Root postauth32385/71d55f authenticated source39/7109/355/config30/HLD5/index/ENV/tools and the actual same-role BUILD original transitions, with all other selected224 paths and immutable copies exact. Root read complete lower stdout atf5698c and exact frozen test seats at29fede. At crates/rdocx-oxml/src/text.rs:70493-70495 the negative loop expects the ordinary parser to reject rFonts ascii containing the literal &missing; value. Its first ordinary CT_Document::from_xml instead returns Ok with font_ascii Some of that literal, before the observed parser is called. The other later loop entries are not runtime-qualified by this failed body.
+
+INT adopts preserving that existing successful decode behavior. Move this actual accepted input into a genuine old-versus-observed success control with its selected-member/residual and work semantics asserted. Characterize each remaining negative through the old shared reader and retain only genuinely failing premises there, including the already reached invalid numeric property, with exact old/observed first error and failed-prefix billing. Preserve an accepted encoded-value partner. Do not change the production decoder to force this fixture to fail, drop failure-prefix assertions, use a new stricter XML policy or weaken the partial/default/clear controls. A source-only correction is not a runtime pass. Full affected checks and independent review remain required.
+
+
+## Q-S961-INT-2352, finite binding gate expects the wrong Cargo feature label
+
+Actual Root87961, personally waited1bdc2b, completed the default rdocx-py libtest BUILD with exit0 in84.938431542seconds. Its genuine CargoJSON artifact lists features [default], while the prepared method expected an empty list at .claude/scratch/F-X298-finite-LOCAL78-finalizer-preparation2-20261204/FINALIZATION1/FINALIZED-METHOD/RUN.py:172 and validates that incorrect expectation at199. The binding crate declares an empty default feature, which Cargo still names in its artifact record. The method stopped after one completed child, before any catalogue or body. This is a method error, not a product failure or semantic RED. Original output and failed method remain immutable.
+
+INT adopts exact features [default] for this actual default binding artifact, with extension-module still absent. Root postauth18510/122434 authenticated the original method guard, all actual source/configuration/HLD/index/ENV/tool and224 artifact pins, and preserved the genuine binding executable plus its whole hash and Cargo record. Prepare a fresh four-child continuation that reuses this exact qualified binding artifact and the already qualified Native24817 artifact, then runs the two positive catalogues before both complete body groups. Preserve all78 selectors, zero ignored requirements, ordinary failure handling and every original assertion. No Cargo rebuild is needed. Require an independent affected method assessment before the narrow runtime grant. No LOCAL completion, provider status or final acceptance follows the successful BUILD alone.
+
+
+## Q-S961-INT-2353, binding picture control disagrees with actual ordinary writer count
+
+Actual Root42822, personally waited6273a8, completed both exact catalogues and all78 complete controls with33 Native PASS,44 binding PASS,1 binding FAIL and0 ignored. The failure is document::fx268_picture_bridge_preserves_binding_publication_and_refusal at crates/rdocx-py/src/document.rs:22938. The body target case passed. The cell target with text_edit=false reached ordinary.assembled_current_writer count18 against expected20, after exact legacy inventory/location, whole serialized bytes, reopened pictures, selected text and bold assertions passed. The text_edit=true iteration and later assertions remain unvisited. Root postauth86077/05e2d8 authenticated the complete original guard and all source/index/ENV/configuration/tools/HLD/224/current artifacts. No BUILD occurred in this continuation. Actual latest compiler remains87961.
+
+INT adopts tracing actual ordinary writer invocations and counter updates against the current owner sharing path before editing either implementation or expectation. An independent read-only diagnosis is assigned. Preserve all semantics and complete third-case execution. If the exact expectation is stale because genuine calls disappeared, replace it only with an independently justified current causal count, keeping exact evidence of every real call and all mandatory work accounting. If billing is missing, repair the real producer accounting rather than weakening the control. Do not drop this required binding selector, use Native passes as a substitute, call the finite gate passed or rerun the complete78 solely for one repaired body. The full conjunctive LOCAL gate remains unpassed until a genuine applicable repair and affected GREEN evidence resolve this failure. All final riders remain pending.
+
+
+## Q-S961-INT-2354, external capture client mixes BOM physical and logical opening bounds
+
+Root read the frozen actual client at3618c9. In Q2349-EXPLICIT-TRANSCRIPT-WORK-CONTRACT1-20261204/positive.rs:217-221 and228-238, the BOM fixture opening starts at its physical3-byte displacement but ends at logical Reader.buffer_position. Both independent old mapped and selected new calls can therefore agree on unavailable transcript. That equality does not prove genuine BOM coverage. The client has not run and this is a source-only fixture defect.
+
+INT adopts the real remaining-input boundary at each original Start: checked xml.len() minus the same Reader.get_ref().len(). Keep the independently authored BOM/plain opening start, independent readers, same original bytes/configuration/results/positions/callback prefix and all prior controls. Add an independent literal opening-end check and require actual Some transcript with genuine original-source opening coverage for successfully supported plain/BOM fixtures. Mere None equality cannot pass that positive. Malformed/error-prefix cases retain their actual old errors and attempted work. No production parser, source capability, API, scope or baseline changes. Apply only to the newly prepared client successor, preserve original frozen source and complete inverse. Genuine external artifact qualification/runtime and all full A/B/HLD/resource/final obligations remain pending.
+
+
+## Q-S961-INT-2355, private cursor migration misses two ordinary comment readers
+
+Actual Root99883, personally waited1cd9e0, ordinary full WIP6 three-package all-targets CHECK returned101 in15.034918542seconds with8 error diagnostics and0 warnings. Four unique errors are duplicated in lib/libtest. At crates/rdocx-oxml/src/comments.rs:113-114 and330-331, two ordinary calls still pass four arguments and destructure a pair against the adopted five-argument/triple-return cursor at document.rs3597. Root read every rendered diagnostic at8f7644 and the actual A16 roster at63bc85. comments.rs is already an authorized A16 file. Root postauth32979/b9676a authenticated source39/tracked7109/full modes/source355/config30/HLD5/raw+NUL/index/ENV/tools and all224 plus all three role original/copy pairs. No executable transition or body run occurred.
+
+INT adopts the narrow mechanical correction at both ordinary seats: pass None for transcript work and discard the third numeric handback, preserving the old raw/input pair, Result propagation, field/control map and every parser/error/model behavior. Correct the complete actual cursor census to include both comment routes, using a whitespace-tolerant full355/191 Rust call search and actual caller classification rather than the incomplete six-file subset. The earlier18-call completeness claim is withdrawn. No new source scope, API, parser or source allowance is selected. Preserve all17 current controls, including error prefixes and ordinary None behavior, then freeze the complete source and run the affected ordinary CHECK. All earlier failed evidence, full A/B and final debt remain. No status or provider completion.
+
+
+## Q-S961-INT-2356, new core work control can skip its supported transcript assertions
+
+Independent affected WIP6 review at .claude/reviews/F-X387-lower-a-wip6-affected-implementation-pass1-20261204.md reports2 defects,0 smells,0 nitpicks. D1 is existing Q2355. Root fully read D2 at4d4852 and its exact core body atfd430d. At frozen raw_xml.rs856, successful Some is conditional before capacity/coalesced/split checks. The earlier byte-only comparator at817/845 cannot establish that the healthy joined/split cases actually returned a transcript. An erroneous None could therefore skip the promised positive checks. No runtime failure or new production defect is inferred.
+
+INT adopts an explicit mandatory successful Some premise for each supported joined/split fixture in nonexpanded mode, including both plain/BOM and all configured trim partners, before its genuine final capacity and joined/split geometry assertions. Preserve actual old Result/Reader positions, original work accounting, every existing assertion, overflow/sticky cases and real first/later error prefixes. Unsupported expanded mode and other genuinely unavailable/error outcomes retain their separate honest expectations. Do not force a transcript for EOF or unsupported input, change production to fit the fixture, waive capacity checks or let another client replace this core positive. Keep all17 selectors and all16 older bodies. Strengthen only the existing new body17, retain full before/after/inverse and independently review the actual fix. Batch the next ordinary CHECK with Q2355's mechanical migration rather than compiling the intermediate source alone. Full source/client/A/B/HLD/resource/provider/final obligations remain pending.
+
+
+## Q-S961-INT-2357, current namespace guard still calls an Option method after enum migration
+
+Actual Root60386, personally waitedd5d826, FULLWIP6 ordinary lower all-targets CHECK returned101 in11.233998458017595seconds with2 duplicate error diagnostics and45 warnings. The earlier26 missing-owner diagnostics are gone. The sole unique E0599 at crates/rdocx-oxml/src/text.rs:2773 calls parent.is_some_and after parent became RubyCurrentNamespaceData at2738. Root read the actual frozen enum and guard at39007e and every rendered unique error at53bdb4. Root postauth82884/742aee authenticated complete source52/22/7807/raw+NUL/index/source355/config29/HLD5/ENV/tools/224 and separate artifact roles. No body/client/new executable outcome follows.
+
+INT adopts the narrow actual variant check: refuse when work.invalid or when parent matches RubyCurrentNamespaceData::Frame(frame) with frame.invalid. Preserve Unknown, Frame and Bindings meanings and the existing later binding lookup, known-missing distinction, fixed xml binding, actual checked work order and every original Result. Do not invent an Option adapter, wrapper, binding, Source or favorable unknown scope. All69 original bodies,58 retained definitions and15 controls remain, with no other ancillary expansion before the next coherent compiler checkpoint. Keep all scalar/private/cache/namespace/transport/three-root/late-install work explicitly pending. The45 unfinished-use warnings remain actual debt, not a clean lint or acceptance claim. No formal status change.
+
+
 ## F-X298 approved local provider checkpoint
 
 F-X298 implementation is completed under the approved LOCAL provider-prefix exception. Current Native33 and binding45 pass with0 ignored, composed from77 applicable current passes and the normal corrected picture control GREEN. Its plan remains approved and every named final memory, timing, native, API, hash and sprint acceptance obligation remains pending. No final AS_BUILT or SPRINT_TRACKER delivery entry is created here.
+
+
+## Q-S961-INT-2358, private empty-root state prevents existing sibling-module struct updates
+
+Actual Root60771, personally waiteda93691, FULLWIP7 lower all-targets CHECK returned101 in11.430326709058136seconds with39 error diagnostics and338 warnings. Root read every rendered error at16c37b. They all report E0451 for the new current_empty_root field during existing WordBlockSourceMaps struct updates across content_control, document, placeholder and table, including the test variant. At text.rs28547 the containing struct is already pub(crate), its surrounding fields are pub(crate), but current_empty_root at28561 is private and its existing RubyEmptyRootContext type at2357 is private. Root read those actual frozen declarations ata42038/550622. Root postauth68611/572c93 authenticated source48/22/7807/355/config29/HLD5/index/modes/ENV/tools/224/separate roles, with no executable/body result.
+
+INT adopts crate-only visibility for that existing optional field and its existing concrete RubyEmptyRootContext type, matching the containing internal carrier and actual sibling consumers. Keep the context payload fields and substantive constructors private. No external public surface, new type, wrapper, getter, builder or Source allowance is selected. Preserve actual default/clone/child transport, only the three genuine current transactions assigning a real root context, None behavior and full work/footprint accounting. Do not replace the existing struct updates with another forwarding layer or drop the context. Keep all69 original bodies,58 definitions and15 controls. All338 warnings and unfinished private/raw/namespace/three-root/late-install source remain actual pending debt, not suppressed or declared accepted. Batch the next coherent ordinary compiler feedback after the exact visibility fix and substantive remaining integration. No formal status, semantic/provider or final acceptance.
+
+
+## Q-S961-INT-2359, actual WIP8 property error-prefix accounting and remaining complex transport
+
+Actual Root12820, personally waited889139, grouped17 completed BUILD0, all three positive catalogues and all three complete BODY groups. Result15 passed,2 failed,0 ignored. The core2 and Native1 passed. Lower12 passed and2 failed. Root full diagnostics6f85f2 and frozen source3794ab show text.rs70665 still observes zero protection_source_events on a genuine failed property-read prefix, and text.rs70805 still receives no protection handback for a genuine matched Complex Begin/Separate/End with current publisher transport. All earlier parser/model/result checks remain live. Root postauth48492/89d6f7 authenticated the complete unchanged source/index/config/HLD/ENV/tools and all224 retained paths, allowing only actual same-role CargoJSON executable-original transitions and preserving every old copy. Final execution manifest1d9a2c226115c3b3c3ab512d311c4a39b668144c3df3ab67a91a4aeb88dd2346.
+
+INT adopts repairing actual producer-side attempted property work on errors and finishing the already-required current Complex publisher/cache transport. Diagnose each concrete reached original read and selected constructor/slot/recipe path. Preserve old first errors, model/scalar/property/raw ordering, both failing assertions and all17 controls. Bill genuine attempted work before error propagation without fabricated ticks, reset tricks or success-only folding. Do not force a healthy Complex to None, substitute byte equality for current ownership or shrink the matched scope. No diagnostic parser, replay, source allowance, wrapper, new API or new file is selected. Keep full A and Native B, client/API/HLD/resource/provider/final obligations pending. Native B remains ungranted. Register this actual remaining feedback without erasing earlier Q2349 to Q2351 or their failed evidence. No formal status change.
+
+
+## Q-S961-INT-2360, current executable copies are separate from the historical224 inventory
+
+Root FULLWIP8 method finalizer8234/c00ebc failed before any Cargo or execution directory. The current actual12820 Native and lower executable copies are new receipt-backed paths outside the authentic retained224 map. Requiring those new copy paths to be members of that old map is impossible without deleting old evidence or substituting same-count members. The complete224 map and every old copy remain valid and unchanged. This is a method preflight defect, not a product compiler failure.
+
+INT adopts preserving every existing224 path and pin exactly, with separate ordinary regular-file, no-symlink and whole-byte/hash checks for each current actual receipt-backed role original and copy. A current role path that is already in224 must also match its exact inventory pin. Preserve actual released owner/END/final receipts, unique real CargoJSON target/manifest and distinct Native/lower roles. No inventory substitution, count relaxation, source change or artifact transition is granted by this correction. Preserve preparation1's failed log and unused source, build a distinct preparation2 and independently assess the exact guard diff before Root finalization and the one ordinary CHECK. All source52/22/7807/355/config29/HLD5/index/69/58 and final duties remain. No formal status change.
+
+
+## Q-S961-INT-2361, selected tab numeric forwarding misses the current styles-aware chain
+
+Independent F394 B3 contract pass1 reports1 defect,0 smells,0 nitpicks at .claude/reviews/F-X394-b3-selected-lookup-transaction-proposal1-contract-pass1-20261204.md. Root fully read the report9315e8 and actual source143e90. The proposed inherited lower map reaches parse_scoped_ppr_with_observation, but numbering.rs1675 delegates into parse_scoped_ppr_with_styles_observation, whose real parser at1705 calls CT_PPr::from_xml_with_styles_observation. That executing producer bypasses the named property-observation wrapper. Its real tabs branches at paragraph_properties.rs1253/1444 call CT_Tabs::from_source_xml_with_styles_observation, bypassing the named old public from_source_xml wrapper. The substantive styles-aware root/loop reaches the actual numeric constructors. Adding facts only to bypassed wrappers would leave the selected operand disconnected. No runtime failure is inferred.
+
+INT adopts reconciling the complete optional offered/pending numeric facts through the actual styles-aware shared producer chain and every real constructor/caller. Census all affected current call seats, keeping ordinary and unrelated styles callers explicitly inactive. Preserve existing public no-facts signatures, styles begin/emitted/finish/assignment effects, actual resource/namespace/attribute/error ordering, unchanged old decoder semantics, successful-result publication and late optional retention behavior. Do not bypass the styles producer, introduce another parser, fabricate available facts or broaden numeric memoization into typed/source/Field authority. Revise the existing B3 support and sole draft after independent clean assessment. All A1 to A14, the separate unresolved A5/A9 hyperlink operand, full B4/public latency and provider/final gates remain due. No formal status change.
+
+
+## Q-S961-INT-2362, current body-content COW clones omit required box construction
+
+Actual Root12760, personally waited725aa3, FULLWIP8 ordinary lower all-targets CHECK returned101 in11.545420125010423seconds with4 diagnostics and45 warnings. Root fully read every rendered error atd8f648. Two unique E0308 errors are repeated in lib/libtest: frozen text.rs90184/90185 construct BodyContent::Paragraph/Table with unboxed CT_P/CT_Tbl, while the existing enum requires Box. The preceding visibility errors are gone. Root read the complete actual local branch ate72a40, including the already boxed control clone. Postauth54128/3b94dd authenticated full source52/22/7807/355/config29/HLD5/index/ENV/tools and authentic224 plus separate current role original/copy pairs. No new executable or semantic result follows.
+
+INT adopts constructing the existing boxed paragraph and table variants from their existing metered clone results. Charge each actual new CT_P/CT_Tbl backing allocation through the existing snapshot_box mechanism, with the same checked work-invalid stop order already used by the content-control branch, before Box::new. Keep the existing outer BodyContent Arc allocation and its separate charge, actual shared/weak/unique COW policy, private receiver paths and original Result ordering. Do not add a wrapper/type/source scope, suppress warnings or use unmetered clone. Preserve all69 and15 complete controls. Freeze the narrow repair for actual compiler and then semantic feedback while the substantive independent FULLWIP8 source review proceeds. All remaining private/raw/context/transport/provider/client/final duties stay due. No formal status change.
+
+
+## Q-S961-INT-2363, optional current refusal skips the original outer revision alias Result
+
+Independent FULLWIP8 microscope pass1 at .claude/reviews/F-X358-fullWIP8-three-root-source-pass1-20261204.md reports2 defects,0 smells,0 nitpicks. D1 is knownQ2362. Root fully read D2 atd730cd. Frozen revision.rs1514-1524 propagates the new current helper Result before unchanged normalized.synchronize_source_fact_aliases at1527. The new helper at text.rs24902/24917 can return current-metadata refusal after its own old identity and inner revision alias loops succeed. That optional refusal skips the distinct containing revision outer alias operation, including its original errors, contradicting the selected old-Result-first contract. No runtime reproduction is inferred from this static finding.
+
+INT adopts deferring only the new optional current-refusal disposition through the existing outer revision alias Result. Preserve old semantic/path/identity and all original errors at their actual first seats. The containing outer alias operation still runs at its old reached position, and its old failure takes precedence over a pending new refusal. New current validation and late whole-prior installation must still succeed before external publication. Retain every reached attempted work charge and state restoration. Do not swallow old errors, duplicate the alias call, treat the inner loop as the outer operation or install unqualified current state. Add a focused genuine revision-root optional-refusal partner in an existing inline test module with real outer alias-path evidence and original-error precedence, retaining all69 and15 old bodies. No new file/API/type/source scope. Apply with Q2362, independently review the actual successor, compile and qualify the affected control without claiming the whole provider complete. All original private/raw/current/source/resource/final debt remains. No formal status change.
+
+
+## Q-S961-INT-2364, adopted admission-prefix prose punctuation
+
+Actual prose_check42681/811c27 found prohibited prose punctuation on two newly adopted contract lines in F387-design14515/14529. Root copied the ignored proposal into tracked Markdown without converting its five prose semicolons. INT adopts five full-stop sentence splits only. The frozen proposal and independent report remain unchanged, and every signature, caller, Some/None, Result and source-grant obligation is identical. No source, test, artifact, capability or formal status change. Run prose_check again after this correction.
+
+
+## Q-S961-INT-2365, Math current qualification rejects actual inserted children
+
+Actual Root4845, personally waited2b48e7, FULLWIP9 all-features lower85 completed BUILD0, positive CAT85 and whole BODY82PASS3FAIL0ignored. Root read every failure at9e36c1 and the complete actual Math fixture at157473. At math.rs5873, math_current_inline rejects the genuine current model and its real old-writer/read result after supported radical degree, nary sub/superscript and fraction-type insertions. The preceding assertions prove actual original raw ordering, retained attributes and matrix/delimiter tails. No setup failure or expected refusal is inferred. Root postauth95815/b3b348 passed complete source50/22/7807/355/config29/HLD5/index/ENV/tools/224 and all three separate F387 roles, with only actual authorized F358 original transitions.
+
+INT adopts locating and repairing the first actual false current predicate using the existing writer's insertion/presence/order policy and full typed/raw constructor correspondence. Historical absent-source flags cannot reject a slot that the actual original writer genuinely inserts. Finish the selected insertion-only raw recipe and compare the actual semantic/current operands, preserving every retained raw event, namespace, position, work and refusal boundary. Keep all five real forms and every assertion, with no healthy-shape exclusion, guessed source span, new allowance, reconstructed writer replay or relaxed raw ordering. No new file/API/type or broader source grant. Preserve original69/current16 bodies and qualify the actual failing complete control after repair. Full Math/provider/resource/final obligations remain pending.
+
+No formal status change.
+
+
+## Q-S961-INT-2366, Current revision handback rejects the existing valid refresh
+
+The same actual FULLWIP9 Root4845/2b48e7 has one regression among old69: text.rs86747 in fx358_source16_deferred_revision_and_real_refresh_preserve_original_parent returns the new InvalidValue normalized Ruby current/read facts changed during the real normalize_pending_fields_in call. Root read the full actual fixture at157473. Its retained revision carries a local default reset, outer x binding and locally shadowed Field x binding. It requires preserved original opening, identifier/author, changed cached value and held original owner, followed by the original legacy None path. Actual old69 result is68PASS1FAIL. The postauthenticated full85 evidence remains preserved.
+
+INT adopts completing the actual revision publication/read/current handback for this genuine deferred semantic constructor and refresh. Trace the first false qualification through actual wrapper coordinates, synthetic top shell, real nested roots, inherited/default-reset context and exact current/prior receiver paths. Preserve all original namespace/private work, alias and first-Result order and late install requirements. Do not replace this valid refresh by a new metadata error, label its complete actual parent Unknown, skip private checks or waive the supported case. Keep the complete old regression and held/legacy assertions. Repair the producer/transport at its real seat with genuine source/constructor evidence. No guessed coordinate, copied output stand-in or new Source permission. Full wider current/private/provider/client/final duties remain.
+
+No formal status change.
+
+
+## Q-S961-INT-2367, Failed actual raw reader leaves selected collection healthy
+
+The same actual FULLWIP9 run fails text.rs83033 in fx358_source17_actual_raw_reader_retains_shadowed_and_absent_value_uses. The genuine malformed mc:ProcessContent value preserves the old decode error but leaves both ruby_publication_failed and work.invalid false. Root read that whole negative prefix at157473. The requested current-read collector has its real cumulative range_visits at usize::MAX. Original error equality already passed. No later unvisited assertion is claimed. Current16 result is14PASS2FAIL, including the separate Math failure, while the new Q2363 alias-order control passed.
+
+INT adopts preserving failure state for the genuinely requested current-read collection when its original root reader returns Err, including original early admission/value errors before later current rows. Retain actual attempted-work prefixes and sticky overflow at reached operations, with zero invented work for unvisited operations. Use the existing requested-collection/failure lifecycle, release its borrows correctly and keep the original decode error and its first seat. Do not manufacture event ticks, move successful admission, create a new state/reader/flag framework or mark an incomplete failed read complete. Preserve all source/shadow/known-absence/copy/overflow assertions and ordinary None behavior. Add no source allowance or API. Qualify the genuine body and keep all provider/final debt pending.
+
+No formal status change.
+
+
+## Q-S961-INT-2368, B4 binding reference cannot call private Native seams
+
+Independent B4 contract pass1 at .claude/reviews/F-X394-b4-full-reference-visibility-bounds-proposal1-contract-pass1-20261204.md reports2 defects,0 smells,0 nitpicks. Root fully read the report atae1d1b. Proposal50-51 requires rdocx-py composition to call private Native transaction helpers and a Native cfg(test) reference core at19/35. Actual binding document11830/11836 uses public Native Document, while that core is private in Native tests at62036/119159. Neither crate can access the other's private composition by moving its test. The promised complete inactive binding reference is therefore not callable.
+
+INT adopts a concrete substantive ordinary-debug Native reference-composition boundary in an existing implementation, callable by both actual Native and binding paired tests, with explicit parameters, Results, output custody and old-provider symmetry. Retain binding-private WordPieces observation at its actual binding seat. Preserve old public production signatures and the old cfg(test) generic-ZIP reference purpose. Select only the necessary debug visibility/API/HLD/SemVer/client changes, with actual old/new callers and all inactive new offers named. Do not create a forwarding-only endpoint, ambient flag or pretend a cfg(test) item enters the normal dependency. Do not relabel separate component tests as executed combined binding reference or drop that consumer. Supply the exact feasible cross-crate composition for different review, no source implementation yet. All A1-A14 and remaining public policy/final gates stay due.
+
+No formal status change.
+
+
+## Q-S961-INT-2369, B4 reference does not expose its actual ZIP output lengths
+
+The same independent B4 report identifies proposal37's false extent source. The proposed core owns both ZIP Cursors and returns only Result<bool>. Existing OPC observation package.rs46 discards extents, and its counters at616/671/839/843/919/923 measure entries or supplied/read/uncompressed data. zip.finish at938 does not export final Cursor lengths. Primary Native33239 reads real Cursor Vec lengths, while historical generic reference119159 intentionally has no equivalent update. The current claimed caller cannot obtain the two produced ZIP lengths.
+
+INT adopts recording or handing back each actual completed Cursor length while its real producer still owns that Cursor. Use an explicit optional numeric output or the selected existing observation state at that genuine Native source seat, preserving the old reference caller's inactive behavior. Preserve actual receiver-before-other preparation/write order and each original error. Retain a completed first-write extent if the second side fails, and represent an unreached or reread-only extent as unavailable rather than0. Carry the real reached values across the newly specified debug composition boundary where needed. No extra save, ZIP copy, compression-ratio inference, uncompressed-byte substitution or expected-value counter is selected. Reconcile precise signatures, consumers, failure prefixes and units in the existing B4 proposal and independently review them. No runtime or whole B4 success is inferred.
+
+No formal status change.
+
+
+## Q-S961-INT-2370, namespace signature migration misses an Option map function reference
+
+Actual Root25074, personally waited8b053e, A17 FULLWIP10 ordinary three-package all-target CHECK returned101 with10 diagnostics and0 warnings. Root read every rendered error ateab8a7 and the exact frozen caller at3eb8e7. document.rs11459 passes raw_namespace_declarations directly to Option::map, but the adopted helper now needs an explicit second optional work operand. The primary E0593 produces four downstream inference diagnostics, repeated in lib/libtest. The direct-call-only census omitted this actual function-value use. Root postauthb1f249 passed complete40/17/7109/355/config30/HLD5/index/ENV/tools/224 plus separate current Native/lower and explicit core original/copy pins. FinalMF07b1454ceabaf90e541c579c31cc29b3cb7350706fffb6c238ec36d325291c9f. No linked executable or body outcome follows.
+
+INT adopts the minimal existing expression closure, mapping each present root through raw_namespace_declarations(root,None). Preserve Option absence, exactly one old namespace-helper invocation on Some, transpose/default behavior, original errors and styles/source work. No named wrapper, helper, API, type, source-scope expansion or observer activation. Correct the complete six-symbol Rust191/355 occurrence census to classify bare callable references and higher-order uses as well as direct parenthesized calls, with explicit inactive None disposition here. Preserve the frozen old63 direct-call evidence and mark its earlier completeness claim superseded. Record actual new full use/caller counts and all21 unchanged body assertions. Freeze the narrow repair, compile and independently assess the actual successor. Full A/Native B/client/provider/final obligations stay pending. No formal status change.
+
+
+## Q-S961-INT-2371, frozen checkpoint mislabels the normal lower artifact as diagnostic
+
+Root read WIP11 CHECKPOINT.json1562 at0ee2b8 after independent source reviewer54 identified the discrepancy. It names actual lower21659 but retains last_lower_is_temporary_diagnostic_only=true. Actual normal two-body21659/26cc37 and postauth11202/507571 qualify its ordinary build and2PASS. The operative Root role already correctly has temporary_diagnostic_only=false. The checkpoint HANDOVER also says normal. This is one inherited documentary false label, not an implementation or executable defect.
+
+INT adopts an exact one-boolean correction beside the immutable original checkpoint. ROOT-CORRECTED-MANIFEST-Q2371.json binds the corrected checkpoint and the same39 other members, retaining exactly40 current entries. Original source, manifests, prior evidence and all21 bodies stay unchanged. Root's next method uses this explicit corrected manifest and checkpoint path, actual normal lower role and correction proof. No Rust re-execution is required solely for this metadata fix. Independently assess the bounded correction before full clean disposition. No formal status change or full A/Native B/client/provider acceptance.
+
+
+## Q-S961-INT-2372, selected F394 geometry has no consuming expression
+
+Independent remaining-contract review72 found1 defect,0 smells,0 nitpicks in the381069-byte draft at plan3058/3064/3070/3164/3433. Root fully read report98e65b. The selected opening-span storage and current-slot join explicitly return unchanged owners and leave their metadata unused. Adopted B1 preserves the complete fresh producer, while A5 uses only complete ordered numeric hyperlink ranges. No selected pure expression consumes geometry. Earlier bounded custody safety remains valid, but it cannot justify unused collection, storage and potentially quadratic cold lookup.
+
+INT adopts the smallest recommendation: unselect ALL new F394 OpeningParagraphSpans collection, persistent storage, host/current-slot geometry lookup and B2 join from this implementation. This supersedes incompatible earlier B2 and B4 geometry selections, including presence-gating the unused join. Add no replacement geometry observer, dummy consumer or new permit. Keep the complete original opening snapshot and ordered paragraph reads, standalone owner producer, current context/full-value/physical-owner checks, Field/source/private work and F298 providers executing in their original order. A5 retains its concrete numeric-only calculation transport. B3 retains its concrete styles-aware reader-tab memo. B1 retains its complete fresh producer. No existing model/source/current capability is removed or broadened.
+
+The implementation census, debug Native16 extent table, B4 reference and deterministic resource disclosures must now classify formerly proposed new geometry-only fields, hooks and steps as UNSELECTED, with no fabricated zero-work or unavailable observation presented as success. Preserve any actual old mandatory current/context/source visits and count them at their existing real producers where the remaining whole-route bound needs them. No new metadata storage or traversal is justified solely for a counter. Geometry-specific allocation or new-join sensitivity is unselected together with its unused mechanism. ALL A1-A14, cold first-edit cases, alias/equal-new/moved children, semantic-before-work omission/duplication sensitivities, whole-route reduction and both full public latency inputs stay mandatory. This changes the proposed mechanism, never acceptance.
+
+F295, F297 and F298 genuine LOCAL prefix integrations and F298 checkpoint21c381142 are actual ancestors of current RootHEAD21c381142. F298 is formally done at its approved LOCAL checkpoint. Earlier historical in-progress wording is superseded for readiness only. The future claim must bind its actual Base ancestry and retain all final riders. No product gate is repeated solely for this factual reconciliation. Whole F394 stays draft and unclaimed pending A12 actual ordinary-release local baseline, frozen justified policy and a different full canonical contract-closure pass. No formal status change.
+
+
+## Q-S961-INT-2373, release-wheel method omits substantive current artifact role guards
+
+Independent A12 method pass1 found a nonempty metadata-pin list and a Boolean cannot preserve every actual current role original/copy outside the unchanged224 inventory. Root fully read report55c0f6 at RUN282-286. INT adopts an exact six-role roster reconciled against actual run state, actual role receipt/Cargo/manifest/test/executable interpretation, Root-owned wait/release provenance and repeated immutable original/copy byte guards at every existing auth boundary. Keep all224 unchanged, with no substitution or original replacement in this fresh-target build. Separate actual compiler and artifact roles, including current F387 core/Native/lower, F358 lower, canonical Native and canonical binding. Historical normal/diagnostic purpose remains explicit. No new BODY or prerequisite artifact is invented.
+
+No formal status change.
+
+
+## Q-S961-INT-2374, release-wheel method does not repeat nested build-input pin checks
+
+Independent A12 method pass1 found actual_input_and_version_proof_pins are checked only before the repeated phase guard. Root fully read report55c0f6 at RUN264-265/277/310. INT adopts rehashing every selected finite nested tool/input/version proof at each existing pre/post-child and final wheel-auth boundary, with exact consistent membership and no hidden pointee exemption. Preserve the current scoped Python ABI/sysconfig/shared-library and SDK/linker input qualification and ordinary release profile, with no broad filesystem probe or extra child. Both findings require a separately preserved corrected method and different independent assessment before any producer grant. No build, installed, latency, threshold or final acceptance is supplied.
+
+No formal status change.
+
+
+## Q-S961-INT-2375, Native paragraph default needs an explicit constructor type
+
+Actual Root54497, personally waited0750f8, FULL11 four-package all-target/all-feature CHECK returned101 with two E0282 diagnostics and46 warnings. Both diagnostics identify the same production prepared_field_result_owner expression at comparison.rs27882, repeated for lib/libtest. Root read every rendered errorb39484 and actual function2a6f44. The local Default::default type cannot be inferred before its .runs field is accessed. Root postauth7255/8bdc1e qualified complete source68/22/7807/355/config29/HLD5/index/PyO3/ENV/tools/224, all3 F387 roles and separately pinned F358 current original/copy, finalMF7df2f10129e3ee3236cc2c19faf840a115dab0bf20afd63dc486a80c3e42bd03. No selected executable changed.
+
+INT adopts the minimal explicit CT_P::default() constructor at that existing local. Preserve the actual cached-result owner selection, original empty-source guard/error, runs.to_vec, existing replacement/drop order, all private/default construction, Result and output behavior. Census equivalent bare Default locals in the actual leased source before a precise repair, without speculative unrelated edits. All lower85 sources/bodies and their normal7911/a9f433 85PASS remain unchanged and reusable. Independently assess the exact successor and rerun the affected four-package CHECK without replaying unaffected lower bodies. Upper/runtime/client/lint/HLD/provider/final obligations remain pending. No formal status change.
+
+
+## Q-S961-INT-2376, cached-frame edits drop Instruction and Cache publication rows
+
+The FULL12 completion inventory identifies the actual unfinished continuation at text.rs44860. Root fully read inventoryea71be and actual source22665b. assemble_cached_source_edits takes incoming ruby_handback_rows, then creates output with that vector None. finish_cached_assembly_ruby44655 through44742 reconstructs only separate DirectRuby emitted metadata. The empty-edit early return preserves input but does not qualify an actual splice. This remains part of the approved same-vector transport obligation, not a warning fixed by underscoring or discarding the operand. Actual normal85 and CHECK4 success do not establish this missing composition.
+
+INT adopts completing actual Instruction/Cache row continuation over the existing ordered cached-frame recipe. Move or project only genuinely supplied same-ledger rows through the actual retained/copied/replacement spans and real source/owner/path relation. Preserve map-present/map-absent, partial rows, transformed and insertion-only source recipes, all original old Result/error order and reached work prefixes. Never synthesize observations from a model, independent reparse, equal bytes, fresh quota or new metadata bank. Keep DirectRuby emission and its actual old work independent and intact. Optional metadata loss, crossed owners/ledgers, overflow or incomplete correspondence must preserve the original semantic result and truthful refusal, never a favorable healthy tape or new Source permission.
+
+The existing sole F358 writer may change existing text.rs and progress, with meaningful new controls in its existing inline test module. Use a genuine changed cached frame containing Instruction/Cache rows plus a DirectRuby partner, actual subsequent consumer agreement, partial/crossed refusals and reached old-error prefixes. Preserve all85 existing complete bodies and58 helper definitions unless a necessary existing helper change is explicitly recorded with full before/current/inverse proof. Capture an honest RED or leave it explicitly pending until Root runs its approved finite method. No author Cargo, new product file/module/type/public API, Root tracker edit or warning waiver is authorized. After the complete affected source is frozen, obtain different independent assessment and Root's affected scoped compiler/body evidence. Remaining healthy raw/context/private/M1-M16/three-root, warning, upper Native/layout/client/HLD/API/LOCAL and final obligations stay required. No formal status change.
+
+
+## Q-S961-INT-2377, release-wheel finalizer rejects its own required target override
+
+Actual Root capture21841, personally waited4a2671, exited1 before staging or any compiler child. The preserved log reports profile_target_ENV_requires_explicit_new_assessment. Root read actual failureab1a44 and environmenta2ef00, which had no inherited nonempty Cargo profile/target/build overrides. The finalizer itself sets the declared CARGO_TARGET_DIR before rejecting every nonempty CARGO_TARGET_ name except CARGO_BUILD_TARGET. It therefore rejects its own required fresh-target selection. No ROOT-CAPTURE1 or build output was created.
+
+INT adopts a minimal successor finalizer that permits ONLY the already declared effective CARGO_TARGET_DIR, requires it equal the exact request-owned target, and retains complete inherited/effective ENV capture plus all other profile/target/driver/config exclusions. Preserve the original failed script and log. Do not unset an inherited field, admit arbitrary overrides or weaken the reviewed runtime producer. The reviewed one-child METHOD2 code, six artifact-role checks, full224 preservation and finite repeated tool-input checks remain unchanged. Root reauthenticates and personally retries capture before any readiness or compiler grant. No build, artifact, installed, timing or policy result follows. No formal status change.
+
+
+## Q-S961-INT-2378, public subject verifier calls unsupported Table.columns
+
+Independent A12 installed/subject/control method pass1 found1 defect,0 smells,0 nitpicks. Root fully read report39f38e. SUBJECT.py116 reads Table.columns before the original Table.add_row call117. The released binding deliberately raises PyNotImplementedError for columns at crates/rdocx-py/src/table.rs763. This is a verifier-induced failure, not the original operation outcome. Preserve the failed unexecuted preparation and report.
+
+INT adopts one constructor-appropriate supported operand in a separately sealed successor method. Native Table.add_row at crates/rdocx/src/table.rs1775 copies the last row's actual physical cells, preserving their spans. Native Row.cell_count3068 and binding PyCellCollection.len1826 expose that physical count through existing row.cells. Read len(table.rows[-1].cells) only when the already observed before_rows is nonzero. With no old row, do not add an indexing error before the original add_row refusal. Preserve the original call/return, row-count, new physical-cell count, save/reopen, held/current and full ten-row assertions. Do not add a product API, use grid width as physical cell count, omit a row, weaken a condition or accept the verifier error as original behavior.
+
+Only the ignored method changes. All original public and synthetic input/selection/clock/operation contracts, actual release wheel and product source remain unchanged. Refresh exact canonical and metadata pins, preserve whole before/after and inverse, obtain different affected review, then Root finalizes against the fresh complete tracked metadata with its product map exactly equal to the authenticated release producer. No install, semantic call, timing, threshold or feature completion follows. No formal status change.
+
+
+## Q-S961-INT-2379, installed-runtime finalizer assumes an unwrapped retained inventory
+
+Actual Root finalization76f33b exited1 before any runtime path staging or child. Root read failure6386ca and actual inventory schemae725f2. The authoritative retained receipt is a six-field object whose selected_current_and_historical_artifacts member is the exact224 map. The setup adapter incorrectly asserted that the whole receipt itself had224 keys. Preserve the failed script, log and partial finalized copy. No install, import, subject or timing ran.
+
+INT adopts selecting only that exact existing member and binding the real one-element receipt pointer. Keep the immutable receipt whole pin, exact224 cardinality and every whole original/copy check. Do not flatten the original receipt, substitute an inventory, relax a role or change the reviewed nine-phase protocol. Use a fresh finalized copy, with exact Q2378/Q2379 metadata compatibility and the complete unchanged release product map. Root reauthenticates before any phase grant. No formal status change.
+
+
+## Q-S961-INT-2380, Unchanged-body public edit comparison fails after successful primary calls
+
+Actual Creative SUBJECT41331/0e255c completed three primary calls in nine edit rows then failed SUBJECT148. Taylor13169/a4698c append, cell and table rows also reached three calls then failed148. Independent raw-input preservation remains required. Root bounded diagnostic85554/bdaa25, postauth3471/1b1fd2, shows both unedited open/save structural comparisons have0 differences. Append changes unmodified section attributes, and Taylor also loses explicit conditional-style attributes. INT adopts source-cited disposition and genuine preservation repairs where required, not a blanket normalization or saved-baseline waiver. Actual original failures remain unaccepted. Root54 traces page/column attributes and b2 traces conditional style. All original full public inputs, ten edits, private/source/work and final duties remain.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2381, Footnote verifier omits the source-authored marker space
+
+Creative SUBJECT143 failed its compound return assertion after the original call and before appending its call record. Source research shows create_footnote_at allocates IDs from2 and authors marker, explicit space and supplied text. Actual bounded diagnostic returns integer IDs7 and25, one paragraph each, five characters with hash9080cf12fbb7fd67228eb661104e7bd77e54353321a5fa4ec44c9fa4518f7bf5, and exact source-space-plus-authored-note equality on both full inputs. INT adopts a separately reviewed literal source-faithful oracle correction retaining positive ID and actual paragraph/returned/held behavior. Do not strip arbitrary whitespace, change the producer or treat unvisited later calls as passing.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2382, Public subject verifier confuses raw paragraph ranks with facade ranks
+
+Taylor raw XML has428 direct paragraphs while the facade has438 because its iterator also enters body controls. With original unchanged ordinals198/199/200, actual find_content_index values are215/216/217, while raw direct-paragraph selections were224/225/226. SUBJECT open and seven rows failed this coordinate equality before the original call. INT adopts preserving every original target and call while using the actual supported facade/model identity and independently justified raw correspondence. Do not retarget the public script or certify a raw token projection as a Native index. The diagnostic also shows expected old Conservative insertion retirement and live append results. Any lifetime-oracle refinement needs precise old-contract classification and independent review, never an arbitrary stale-owner waiver.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2383, Root post-audit receipt used a placeholder wait citation
+
+Actual POST-AUDIT31300 was personally waited at5fe491 with child0 and unchanged site. Root mistakenly passed a literal placeholder to postauth70603/93802a. Its invalid owner, proof and manifest remain preserved and are not eligible authority. Corrected successor78318/6d362d repeats the full guard and records actual31300/5fe491, selecting CORRECTED owner/auth/final-manifest paths with manifest048b7bbf3a9f9b91c49d442d263a2ae81253aedb17a4c24c4b06f1e9a7ef36ed. No raw child, audit, product or timing result changed. Future postauth now refuses non-hexadecimal wait tokens before writing receipts. INT adopts this exact metadata correction and preservation rule.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2384, Diagnostic invocation drops the original isolation and bytecode controls
+
+Independent diagnostic method pass1 d86ed8e1 found METHOD omitted original -I/-B and the original no-bytecode environment handling. INT adopts exact original isolated runtime invocation and targeted ENV, including PYTHONDONTWRITEBYTECODE=1, in a separate max1 diagnostic grant. Preparation3 and different pass2 c29ee938 resolve this with0 defects,0 smells,0 nitpicks. No original nine-phase grant was extended and no installer/probe child was added.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2385, Diagnostic difference parser drops comments and processing instructions
+
+Independent diagnostic pass1 d86ed8e1 found xml_diffs used the default parser although the original canonical oracle retained comments and processing instructions. INT adopts the same retaining parser and stable comment/PI labels through the actual difference walk, preserving child order, privacy-safe summaries, max200 detailed rows, complete counts and truncation reporting. Preparation3 and independent pass2 c29ee938 resolve this with0 defects,0 smells,0 nitpicks. Preparation4 adds only a privacy-safe existing footnote text summary and exact source-space contrast, with no extra getter or primary call. Independent pass3 6aae6d94 is clean. Actual separate diagnostic85554/bdaa25 and full postauth3471/1b1fd2 emitted qualified diagnostic facts only, not semantic, timing, threshold or feature acceptance.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2386, F358 Root finalizer assumes the wrong retained-transition schema
+
+Root final read fa61a8 found FINALIZE116 calls items on actual_authorized_original_transitions, but actual qualified93089 receipt carries a one-entry list with path, role, old, actual_new and authority. Its row is a foreign F387 Native transition and supplies no F358 Cargo origin. INT adopts explicit actual-list versus future own-successor dictionary interpretation, exact nested224/whole receipt and origin checks, foreign history as provenance only and all qualification before source overlay. Original templates/seals are preserved. Different54 preparation2-Q2386 and b2 affected review83053a0b are clean. No overlay or compiler ran. This corrects Root-only method metadata and changes no F358 product contract, source or sealed canonical revision.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2387, F358 method guard shadows its source staging receipt
+
+Actual Root finalization7048/3e516b exited1 before any compiler or runtime child after staging the reviewed tests-only RED source. Nested auth reads stage at RUN207 but later binds the same local name while decoding index modes at221. INT adopts renaming the index-entry stage variable in both paired method helpers, preserving the original failed method and partial packet. Authenticate the actual staged RED source and durable original GREEN before continuing through a fresh recovery packet. No rollback or test outcome is inferred. Different-author assessment is required before use. This is a method repair and changes no F358 product contract.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2388, F387 control callers omit the original input context base
+
+Actual WIP13 BUILD28554/5dddcf exited101 before CAT or BODY. Compiler E0308 identifies text.rs21164 and21176 passing two input_context operands where TextReadOptions requires three. Full Root postauth preserves source, all6 prior executable roles and current224. INT adopts the actual original input root/base operand at both callers, with no virtual-root substitution or weakened test. Preserve all23 complete cases and obtain a fresh independent source pass before the affected gate. No test result or complete A/B acceptance is inferred.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2389, F-X408 in S96.1
+
+Repair the source-proven Empty page-size unsupported-attribute loss and absent column defaults materialized during unrelated dirty publication. Preserve complete unmodeled qualified source, schema order and original modeled effective defaults without public struct-field or API changes. Cover Empty and Start forms, scalar and child edits, clearing, actual Native and installed Python append, original public-input controls and layout behavior. Reconcile document.rs source leases before implementation. Adopt the proposed existing section raw storage representation only after its complete consumer census and independent contract review. All49 hash baselines remain unchanged and are never rerecorded.
+
+INT adopts separate preservation ownership under the standing user direction to fix every S96.1 finding. The story is pending and unclaimed. Its sole draft and independent contract review remain required before implementation.
+
+
+## Q-S961-INT-2390, F-X409 in S96.1
+
+Preserve all unmodeled qualified cnfStyle attributes, children and occurrence order through row and cell typed regeneration. The actual installed public append loses12 named attributes from each of16 rows. Keep the existing val-only projection and public APIs. Selected val assignment or clear changes only owned val, retaining opaque named flags without a new semantic decoder or normalization waiver. Charge actual additional row raw storage in the existing layout retained-key cost helper without a larger budget. Prove real old-source RED and fixed GREEN, unrelated dirty public append, save and reopen, observed/source writer results and all49 unchanged baselines.
+
+INT adopts separate preservation ownership under the standing user direction to fix every S96.1 finding. The story is pending and unclaimed. Its sole draft and independent contract review remain required before implementation.
+
+
+## Q-S961-INT-2391, F-X410 in S96.1
+
+Repair the distinct source-derived attributed paragraph cnfStyle route that passes a twelve-bit String through a Boolean writer. Preserve current scalar identity and unmodeled qualified payload through actual dirty writes, genuine Some and None assignments and save/reopen. Keep existing genuine toggles and justification unchanged. Its deciding regression must produce an actual old-source semantic RED, since the two public diagnostic inputs contain no paragraph cnfStyle. Use existing paragraph_properties.rs and existing test entrypoints without an API, decoder or struct-field change. All49 baselines remain unchanged and are never rerecorded.
+
+INT adopts separate preservation ownership under the standing user direction to fix every S96.1 finding. The story is pending and unclaimed. Its sole draft and independent contract review remain required before implementation.
+
+
+## Q-S961-INT-2392, F358 recovery input occupies its fresh failure output
+
+Independent Q2387 recovery pass1 D1 finds the sealed historical ROOT-FINALIZER-STOP.json occupies the exact exclusive-create output for a new failure. INT adopts a fresh successor preserving that historical input at HISTORICAL-Q2387-ROOT-FINALIZER-STOP.json and leaving the fresh failure path absent. Executable template/helper bytes, source variants and earlier failed evidence remain unchanged. No execution or source write occurred. Different affected assessment is required before finalization.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2393, F408 opacity proposal changes existing Empty page geometry and errors
+
+Independent F-X408 contract pass1 D1 proves the proposed Empty pgSz opaque fallback drops modeled dimensions and changes invalid scalar errors. INT adopts preserving each original Empty and Start projection and Result domain, with exact source retention and current page-size setter merge rather than copying the lossy parity proposal. The raw-position, default, child-projection and cache-consumer census remains required before approval. F-X408 remains draft.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2394, F410 scalar event repair omits the no-event clear route
+
+Independent F-X410 contract pass1 D1 proves public None emits no generated cnfStyle event while generic replay excludes selected and duplicate carriers. INT adopts a cnfStyle-only pre-event raw selection and val-removal path inside the existing positioned writer, preserving opaque payload and actual source or observed raw output without changing other toggle filtering. Genuine public None, duplicate, named-only and Some partners remain required. F-X410 remains draft.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2395, F358 negative fixture assumes an unproved original recipe error
+
+Actual normal GREEN76711/cd4690 has2PASS1FAIL0ignored. The failed negative case panics at text.rs83525 when the original unmapped assemble call returns Ok and err().unwrap is None. The earlier crossed, partial and overflow checks completed before this fixture assumption. INT adopts source-based diagnosis and a real original operation failure with matched inactive and active controls, preserving the actual original Result and reached-work prefix rather than weakening or skipping the negative case. Full postauth98547/5073c1 preserves the failure and all artifact custody. No complete GREEN or provider acceptance is claimed.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2396, F387 capture snapshot type is too private for its existing callers
+
+Actual WIP14 BUILD46615/5a5879 exits101 with18 error records from lib and libtest. All identify the existing FieldInputContextPiece struct at text.rs3606 appearing in crate-visible capture methods used by sibling control and revision modules. No CAT or BODY ran. The narrow failed-build full postauth6234/8a07e4 preserves all6 prior executable roles and current224. INT escalates the complete affected interface and caller/type census to the independent reviewer before another source repair. Adopt the minimum crate-internal visibility for the existing snapshot type, with private fields and no new public API or semantic change, if that audit confirms the concrete need. Preserve all23 complete controls and real source, result, work and restoration contracts. Source remains held until Root disposition.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2397, Section DATA marker must remain distinct from original unknown XML
+
+Root full-read F408 proposal4 at c40fde identifies a valid original unknown sectPr subtree with the complete unqualified rdocxSectionLeaf shape as a collision with the proposed internal DATA envelope after public position-vector clearing. It must remain opaque original XML, not become a projected page-size or columns record. INT adopts an explicit source-origin escape distinction at the original unknown-node acquisition and one-time opaque replay, preserving its original bytes and Result domain. Complete caller-built DATA records remain subject to the expressly selected checked DATA policy, with no Source authority. Add actual original-input lookalike, nested marker, ordinary foreign-name, aligned and legacy-vector discriminators. F-X408 stays draft until the exact representation and complete consumer law pass independent assessment.
+
+No formal feature status change.

@@ -1,12 +1,12 @@
 # F-X345, Write ruby base and annotation in Markdown
 
-**Status**: draft
+**Status**: approved
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X337, F-X349, F-X358
 **Test gate**: regression
 
-Design-only continuation at integrated read-time HEAD b7d2f9c3affc3675db8d685110917deaa8b20240 on 2026-11-24. This sole plan remains draft. The governing Q446 shared Field-display decision is incorporated into the main contract below, with the original reconciliations retained as historical evidence. No provider API availability, prototype, runtime, approval, claim or product edit follows. A different actual agent must independently assess this continuation.
+Design approved on 2026-12-04 after the actual Source6 representative and independent design closure pass2. Root15859/ccfc7c observed four complete HTML PASS, with Source5 Native1PASS explicitly reused under fresh input equivalence and zero fresh Native executions. The earlier read-time reconciliations and failures below remain historical evidence. Approval does not claim provider completion, formal implementation, final reader acceptance or sprint completion.
 
 ## Problem
 
@@ -25,7 +25,7 @@ Current Markdown has no ruby dispatch. Its complete RunContent match in referenc
 
 ## Dependency readiness
 
-At this 2026-11-27 reconciliation, BACKLOG/CURRENT retain F337 done, F349 done and F358 pending. F349's shared Field-display implementation is integrated and callable, while F358's design remains draft. These completed provider facts are not F345 annotation evidence. No dependency status is changed here.
+Current BACKLOG/CURRENT retain F337 done, F349 done and F358 in-progress. F349's shared Field-display implementation is integrated and callable. F358 has an approved operative contract and a distinct working implementation, with incomplete LOCAL qualification and integration. Its actual current borrowed Ruby readers exist in that worker. These facts are not F345 annotation evidence or a claim of integrated Ruby availability. Historical read-time sections below retain their original source and status. No dependency status is changed here.
 
 Q446 selects ALL three providers in the header and HLD14. F358 now has the approved typed-owner/getter/factory contract identified above. Before F345 approval, require its composition with F349's approved current-selection contract, the mandatory source-pinned representative callability and valid-typed preparation/projection discriminators below, and different-agent assessment. Before claim, ALL three must be genuinely complete with required integrated ancestry. F349's actual prepare_field_display implementation and existing Markdown selection path are available. Integrated Root lower source and F358's dedicated working implementation are distinct epochs, as recorded in the current-provider reconciliation below. Missing integrated provider completion is not F345 semantic RED or permission to create a local substitute.
 
@@ -52,7 +52,7 @@ fn collect_run_pieces(
 );
 ```
 
-Use inherited.overlay(run.properties.as_ref()) for ordinary marks, including explicit false overrides. Code-style selection remains the actual physical run/style decision. This changes one substantive policy owner rather than adding a forwarding wrapper. Keep distinct physical child-code run boundaries as F337 requires. An outer run in the code style still emits one code span for its physical content, including the ruby reading form. Its projection uses existing code rules for tabs, breaks, specials and cached display, rather than feeding escaped Markdown back into code. Ordinary ruby child code runs retain their own code semantics. Exact code/source-kind and field-cache controls must prove this design before approval.
+Use inherited.overlay(run.properties.as_ref()) for ordinary marks, including explicit false overrides. Code-style selection remains the actual physical run/style decision. This changes one substantive policy owner rather than adding a forwarding wrapper. Keep actual physical child-code boundaries and source kinds through collection as F337 requires. The existing renderer may join adjacent code runs when nothing is emitted between them, exactly as F337 selects, rather than forcing separate reader Code nodes. An outer run in the code style still emits one code span for its physical content, including the ruby reading form. Its projection uses existing code rules for tabs, breaks, specials and cached display, rather than feeding escaped Markdown back into code. Ordinary ruby child code runs retain their own code semantics. Exact code/source-kind and field-cache controls must prove this design before approval.
 
 Update reference_text and bounded reference_ahead to see the same actually emitted ruby reading form. An ampersand before, within or after the base/annotation must not accidentally create an entity across an item boundary. Keep REFERENCE_REACH bounded and actual source traversal accounted, without building unrelated paragraph text repeatedly. Ordinary emission uses push_escaped_text for literal content and the existing image/link/mark paths, never raw unescaped annotation HTML. The reading parentheses cannot authorize a link destination, raw tag, image or new container from input text.
 
@@ -65,7 +65,7 @@ Do not duplicate annotation in accepted_view_with_field_owners, hyperlink segmen
 | Native | Document::to_markdown(&self)->String and to_markdown_with_diagnostics(&self)->(String,Vec<String>) | Current authored/imported owner, mutate, save/reopen, unchanged diagnostics except existing chart policy |
 | Lower exporter | to_markdown and to_markdown_with_charts through HtmlInput | Same typed base/annotation source as Native, no duplicate flat runs |
 | Formatted pieces | Ordinary run, outer code early branch, field display and reference lookahead | Exact text/marks/order and source-kind semantics, A1-A6 |
-| Containers | Paragraph, heading, list/quote, body table cell and admitted nested accepted owners | Existing paragraph/cell and one_line policies, A4/A7 |
+| Containers | Paragraph, heading, list/quote, body table cell, admitted accepted owners and both existing preformatted paragraph styles | Existing paragraph/cell and one_line policies, raw block source kinds, fence and quote rules, A4/A7 |
 | Python | Existing Document.to_markdown(self) -> str, binding document.rs:13705 and _rdocx.pyi:1098 | Same current body through Native, actual installed 3.9/3.12 same-input final qualification, no method/option/stub change |
 | WASM | Existing Rust to_markdown(&self) -> String, JavaScript toMarkdown(), rdocx-wasm/src/lib.rs:102-104 | Same Native body delegation, final WASM check and same-input body comparison, no new export |
 | CLI | Existing convert md/markdown arm, commands.rs:909-919, Native to_markdown_with_diagnostics then push_markdown_stories | Compare the same body separately from the unchanged readable-story suffix and chart diagnostics, not whole CLI/Native String equality |
@@ -83,19 +83,19 @@ Do not duplicate annotation in accepted_view_with_field_owners, hyperlink segmen
 
 ## Acceptance criteria
 
-A1 Actual F358 Native add_ruby and schema-valid imported run-owned Ruby produce exact visible base plus annotation, once, in reading order. For surrounding L/R, plain BASE/READING gives LBASE (READING)R. Current core base loss is attributed to F358. Provider Base without only F345 annotation logic must compile and fail the annotation assertion, then fixed passes the identical assertion.
+A1 Actual F358 Native add_ruby and schema-valid imported run-owned Ruby produce exact visible base plus annotation, once, in reading order. For surrounding L/R, plain BASE/READING gives LBASE (READING)R. Any core base loss remains owned by F358. Provider Base without only F345 annotation logic must compile and fail the annotation assertion, then fixed passes the identical assertion.
 
 A2 Mixed outer run L/Ruby1/M/Ruby2/R and multiple base/annotation runs preserve physical order, each annotation once, no old flat-range duplicate. Empty annotation/base/both and whitespace-only content use the declared notation and existing container normalization. Two neighboring ruby owners never share an annotation accidentally.
 
 A3 All existing applicable F335 fourteen neighbor-space vectors and punctuation classes, ordinary/bold/italic/bold-italic/strike/code, empty inline owners and hyperlinks. Both judges must agree on expected visible text and marks, with exact tabs and line tokens kept separately from whitespace-normalized comparisons. No raw HTML ruby fallback is introduced.
 
-A4 Code outer run, code base/annotation child, literal backticks/brackets/ampersand/entity-looking sequences/raw-tag text, Unicode and specials. Escaping and source kind remain correct before/inside/after Ruby. Existing field cached display in admitted Ruby children stays visible through its actual provider projection. No code-path wildcard silently drops Ruby or field text.
+A4 Code outer run, code base/annotation child, both existing HTMLPreformatted and HTMLQuotedPreformatted paragraph styles, literal backticks/brackets/ampersand/entity-looking sequences/raw-tag text, Unicode and specials. Escaping and source kind remain correct before/inside/after Ruby. Existing field cached display in admitted Ruby children stays visible through its actual provider projection. No code-path wildcard silently drops Ruby or field text.
 
 A5 Literal boundary adversaries include ampersand before Ruby, annotation beginning a named/numeric reference continuation, trailing ampersand and following ordinary run, marker punctuation split between base/annotation, link label and link-adjacent punctuation. Expected original characters and annotation notation remain literal in both readers, with no generated link/image/raw HTML.
 
 A6 Fresh output after actual approved Ruby mutable annotation/property/base edits, including checked child base replacement/split, and held fresh Native handles plus save/reopen. Export is read-only and has no persistent ruby cache. Invalid provider edit leaves document unchanged and export agrees with the prior value. Do not invent a Ruby mutation API before F358 approval.
 
-A7 Paragraph, heading1..6, quote/list and table cells use the existing container transformations. Breaks and tabs follow current Word Markdown policy, including exact br where one_line already writes it. No promise of Markdown reimport preserving native Ruby geometry or creating a Ruby node. Literal base/annotation remains readable after ordinary Markdown import where its existing scope permits, without making F344/F351 implementation prerequisites implicitly.
+A7 Paragraph, heading1..6, quote/list, table cells and both existing preformatted paragraph styles use the existing container transformations. Breaks and tabs follow current Word Markdown policy, including exact br where one_line already writes it. No promise of Markdown reimport preserving native Ruby geometry or creating a Ruby node. Literal base/annotation remains readable after ordinary Markdown import where its existing scope permits, without making F344/F351 implementation prerequisites implicitly.
 
 A8 Existing non-Ruby F335/F337 expectations and seven sample exports remain unchanged, with applicability checked by source. Current typed Ruby sample output changes, if any, must be enumerated from actual provider source before commit. No speculative baseline repin or claim that native render geometry changed through this exporter. Final binding, hash and three-host compatibility remain due.
 
@@ -105,22 +105,22 @@ A8 Existing non-Ruby F335/F337 expectations and seven sample exports remain unch
 |---|---|---|
 | Authored/imported, simple/mixed/multiple owner | A1/A2 exact sequence and multiplicity | Annotation omission, old flat-range duplicate |
 | Fourteen neighbor-space vectors and marks | A3 both reader semantics | Raw concatenation causing emphasis/link activation |
-| Outer/inner code, literal/field/special content | A4 exact chars and code tokens | Early return omission or double escaping |
-| Cross-boundary ampersands and markup punctuation | A5 literal text and no new semantic node | Stale/inconsistent reference lookahead |
+| Outer/inner code, literal/field/special content | A4 exact chars, source kinds and code tokens under F337's actual join law | Early return omission, forced wrong code split or double escaping |
+| Cross-boundary ampersands and markup punctuation | A5 literal input text with no synthesized link/image/tag. Existing writer-owned emphasis/br tags and actual link context keep their selected behavior | Stale/inconsistent reference lookahead or treating annotation literals as markup |
 | Actual child edit/split, fresh and reopened output | A6 | Snapshot projection or wrong physical owner |
 | Heading/list/quote/table | A7 | Paragraph-only annotation or container-normalization bypass |
 
 ## Test plan
 
-Design prototype remains unperformed. Its F358 model contract is now approved, while a separate source lease and genuine source-pinned representative composition remain required. Do not pretend that a hand-built new enum on today's core proves final provider composition. Once approved provider prototypes exist, qualify a fresh private current composition with its own tree/target and exact guarded source, actual callsites and both judges. All public operations must be callable using actual approved signatures before contract approval.
+The source-qualified annotation representative is complete for the preapproval boundary. Source6 Root15859/ccfc7c passed all four complete HTML bodies, including both-side checked Complex children, Simple/Complex outer Fields, noncontiguous ordered current owners, annotation-only edits, held state, scalar override, real optional refusal and the full28-row context tail. Source5 Root58370/af218a supplies its explicitly reused Native lifecycle PASS. Independent source pass6 and design closure pass2 each report0defects0smells0nitpicks. Both-reader calls, finite inputs and independent tokens are prepared, while actual external comparisons remain final-integrated-only. This does not supply actual claim-Base RED or full implementation acceptance.
 
 Implementation tests belong in the existing Markdown module and Native regression entrypoint, no new test binary. At actual claim add assertions first and run unchanged provider Base semantic RED. Fixed GREEN must use the same assertions and exact artifact/input guards. Preserve already-passing base projection, ordinary code and literal controls as controls. Add no new tests for the unchanged layout implementation.
 
-Pinned judges are pulldown-cmark0.13.6 and cmark-gfm0.29.0.gfm.13 via cmarkgfm2025.10.22, tables/strike/raw HTML kept. Authenticate versions/artifacts before actual execution. Compare explicit base/annotation text and formatted tokens against independently specified source expectations, not importer output as its own oracle. Original F335 whitespace-blind judgment alone cannot prove tabs/breaks. No reader run is claimed here.
+Pinned judges are pulldown-cmark0.13.6 and cmark-gfm0.29.0.gfm.13 via cmarkgfm2025.10.22. Use pulldown_cmark::Parser::new_ext with Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH. Use cmarkgfm.cmark.markdown_to_html_with_extensions with extensions=["table", "strikethrough"] and options=Options.CMARK_OPT_UNSAFE to retain the writer's existing raw inline formatting. The inspected cmarkgfm wrapper exposes these callables. Do not use github_flavored_markdown_to_html, whose extra autolink, tagfilter and tasklist extensions exceed this target. Retain raw writer HTML, without adding those unrelated dialect extensions or treating input annotation text as raw HTML. Authenticate exact versions/artifacts before execution. Prepare exact inputs and independent visible-character, mark/code and inline-token expectations during design. Actual two-reader comparisons run once in the final integrated union. Importer roundtrip is not its own oracle, and F335 whitespace-blind judgment cannot prove tabs/breaks. No reader run is claimed here.
 
 Required precise mutants: drop annotation, drop base, emit annotation twice, restore old paragraph span addressing, omit Ruby from outer code projection, omit Ruby from reference lookahead, treat literal annotation as raw Markdown/HTML, merge separate physical code child owners, lose inherited or explicit child marks, stale snapshot after edit, and emit delimiters for empty annotation. Each must compile and fail a concrete named assertion or judge vector. Retain exact restored sources and fixed rerun. A fixture that the provider does not admit is not a semantic kill.
 
-Earned local checks are Ruby assertions, affected F337 exact code boundary guards, source-applicable F335 focused neighbor controls, both readers, formatting, strict changed-crate Clippy, prose/adapters and independent microscope. Final integrated whole/lower/Native/Python/CLI/hash/risk/three-host gates run once on the union. No native Word, geometry, timing/RSS or external layout claim follows from Markdown success.
+Earned local checks are the named in-repo Ruby assertions, affected F337 exact code boundary guards, source-applicable F335 focused neighbor controls, formatting, strict changed-crate Clippy, prose/adapters and independent microscope. Both pinned external readers remain mandatory once in the final integrated union with whole/lower/Native/Python/CLI/hash/risk/three-host gates. No native Word, geometry, timing/RSS or external layout claim follows from Markdown success.
 
 ## HLD impact
 
@@ -139,25 +139,25 @@ Expected unchanged only if the actual provider's harness samples contain no emit
 
 ## Implementation checklist
 
-- [ ] Reconcile the approved F358 typed-owner/getter/factory contract through mandatory source-pinned F349/F358 representative composition, then obtain different-agent review/INT approval.
+- [x] Reconcile the approved F358 typed-owner/getter/factory contract through mandatory source-pinned F349/F358 representative composition, then obtain different-agent review/INT approval.
 - [ ] Claim only after genuine F337/F349/F358 completion and required integrated ancestry, re-pin source/config/callers and use exclusive own target.
 - [ ] Actual provider-Base semantic RED and fixed GREEN, no missing API or core import failure called F345 RED.
-- [ ] Base/annotation/code/reference/literal/container and current mutable/reopened assertions, both real judges.
+- [ ] Local base/annotation/code/reference/literal/container and current mutable/reopened assertions. Prepare independent reader vectors during design and retain actual both-reader qualification once in the final integrated union.
 - [ ] Exact meaningful mutants, source restoration and source-applicable existing controls.
 - [ ] Both listed HLD10 and HLD14 intent updates, scoped checks and independent microscope until0defects0smells0nitpicks.
 - [ ] Workflow prepare/integrate, final union and delivery records remain pending.
 
 ## Contract closure
 
-The reading notation and existing consumer list are concrete recommendations. F358's provider shape and factories now have an approved contract. Actual source-pinned callability and valid typed preparation/projection composition remain unqualified, so F345 is not yet approval-ready. No modified source, test-only new enum, compiled prototype, judge vector or shipping gate is supplied by this draft. Old Native authoring and imported schema failure remain precisely attributed. No new outside finding is asserted.
+The reading notation, actual consumer callables and minimum current-owner composition are approved after Source6 and independent design closure pass2. Actual four HTML PASS and explicitly reused Source5 Native lifecycle PASS qualify the bounded preapproval representative. Native checked-Field composition, complete source-applicable F335 neighbors/marks, actual claim-Base RED/GREEN, eleven meaningful mutants, seven-sample model/delta inventory, HLD10/HLD14 intent, scoped checks and implementation microscope remain due. Genuine completed F337/F349/F358 providers and integrated ancestry still precede claim. Both readers and all final union riders remain unperformed. Historical Source3 and failed later prototypes retain their actual source-bound outcomes.
 
-## Open questions
+## Adopted decisions and outstanding evidence
 
 | ID | Scope | Recommendation and adopted direction | Status |
 |---|---|---|---|
-| Q-F345-1 | Visible annotation notation | Literal base plus ASCII space and parenthesized annotation, not raw ruby HTML. Empty annotation emits no added punctuation | INT recommendation adopted under standing user instruction, actual judges/prototype pending |
-| Q-F345-2 | Marks and code | Preserve actual child marks over outer marks, keep physical code boundaries and outer-code reading form | Concrete recommendation, prove current provider projection before approval |
-| Q-F345-3 | Core imports and geometry | Consume F358, never repair core owner/default/layout here or promote its base fix as F345 evidence | Actual dependency remains binding |
+| Q-F345-1 | Visible annotation notation | Literal base plus ASCII space and parenthesized annotation, not raw ruby HTML. Empty annotation emits no added punctuation | INT recommendation adopted. Source6 representative qualified and independently assessed, actual final judges pending |
+| Q-F345-2 | Marks and code | Preserve actual child marks over outer marks, keep physical code boundaries and outer-code reading form | INT direction adopted. Source6 representative and independent assessment complete. Both-reader inputs/invocations/independent tokens prepared, actual comparison retained once in the final integrated union |
+| Q-F345-3 | Core imports and geometry | Consume F358, never repair core owner/default/layout here or promote its base fix as F345 evidence | Selected ownership boundary. Genuine provider completion and ancestry remain mandatory before claim |
 | Q-F345-4 | Sample deltas | Inspect actual provider samples, enumerate any Ruby export delta, never re-record49baseline | Unverified implementation/final inventory |
 
 No user question or self-review is requested. The independent reviewer must be a different actual agent. No product source slot is held by this draft.
@@ -334,7 +334,7 @@ The old Field route choice is answered by Q446 and the ended shared-field-displa
 
 Keep status draft and every implementation/local/final checklist item unticked. Claim waits for genuine completion of F337/F349/F358 and required integrated ancestry. Product scope remains exactly markdown.rs and existing Native regression_test.rs, with tests inside those existing carriers. Shared emitter.rs changes remain F349-owned, all core Ruby/editing/schema/layout changes remain F358-owned, and F354's running Document/Field ownership is untouched.
 
-Risk routing retains shared-semantic, cached/current read projection, grammar/empty-state, formatted serialization/reader and public-behavior concerns under the canonical risk-routing and differential-testing skills. Required local discriminators remain exact old/fixed annotation behavior, both pinned readers, F335 neighbor/marks and F337 source-kind controls, meaningful restored mutants and scoped/independent checks. Final package/read-preservation, installed binding/WASM/CLI, immutable49/seven samples, actual sample-delta inventory and three-host SemVer/F321 remain pending in the existing final union. No oracle, native Word, geometry, timing or runtime threshold result follows this design-only continuation.
+Risk routing retains shared-semantic, cached/current read projection, grammar/empty-state, formatted serialization/reader and public-behavior concerns under the canonical risk-routing and differential-testing skills. Required local discriminators remain exact old/fixed annotation behavior, F335 neighbor/marks and F337 source-kind controls, meaningful restored mutants and scoped/independent checks. Both pinned external readers retain prepared inputs and independent expectations during design, with actual comparison once in the final integrated union. Final package/read-preservation, installed binding/WASM/CLI, immutable49/seven samples, actual sample-delta inventory and three-host SemVer/F321 remain pending in the existing final union. No oracle, native Word, geometry, timing or runtime threshold result follows this design-only continuation.
 
 
 ## F349 completed-provider factual reconciliation, 2026-11-27
@@ -358,6 +358,216 @@ Integrated Root still has its older lower representation. Distinct sealed F358 w
 
 The actual prospective Markdown seats in the F358 working composition are reference_text at1051, segmented collect_run_segments Ruby dispatch at1141, collect_run_pieces outer-code Ruby branch at1346 and ordinary Ruby branch at1432. These Source1 adaptations emit base only. They are concrete F345 annotation adaptation points, not implemented reading notation or annotation RED. The current shared F349 emitter preparation, selected Field lifetime, ordered projection, authoritative nonordered route and exact original fallback remain governing. Reuse the existing inherited Marks operand in its actual last position. Preserve physical code boundaries and make ordinary, outer-code and bounded reference requests observe the same selected base-plus-annotation reading form.
 
-The remaining preapproval step is the already required separately authorized, source-pinned representative composition on a genuine qualified F358 provider epoch. Prove actual typed annotation survives F349 preparation/current projection in BOTH directions: Field children inside Ruby and Ruby inside selected Field results, with Simple/Complex OUTER Fields, noncontiguous ordered owners, nested current edits, scalar override suppression and invalid optional preparation contrasts. Typed Fields inside Ruby retain F358's actual admitted form boundary. The representative must also exercise ordinary/code/reference reading text, inherited/explicit-false marks, empty cases and literal/entity boundaries under both pinned readers. A valid typed fallback is failed qualification, never a waiver. Missing API, invalid fixture, construction/projection failure or old core base loss remains its real earlier stage. Only omission of F345 annotation on an otherwise qualified provider Base can establish semantic RED.
+The remaining preapproval step is the already required separately authorized, source-pinned representative composition on a genuine qualified F358 provider epoch. Prove actual typed annotation survives F349 preparation/current projection in BOTH directions: Field children inside Ruby and Ruby inside selected Field results, with Simple/Complex OUTER Fields, noncontiguous ordered owners, nested current edits, scalar override suppression and invalid optional preparation contrasts. Typed Fields inside Ruby retain F358's actual admitted form boundary. The in-repo representative must also exercise ordinary/code/reference reading text, inherited/explicit-false marks, empty cases and literal/entity boundaries against independently specified expectations. During design pin the corresponding both-reader inputs/invocations/tokens, with actual external comparison once in the final integrated union. A valid typed fallback is failed qualification, never a waiver. Missing API, invalid fixture, construction/projection failure or old core base loss remains its real earlier stage. Only omission of F345 annotation on an otherwise qualified provider Base can establish semantic RED.
 
 This amendment supplies no prototype, source change, compiler, reader or runtime result. Every A1-A8, exactly two existing consumer/test carriers, both pinned readers, HLD10/HLD14 work list and all LOCAL/final riders remain unchanged. Genuine F358 completion and required integrated ancestry with completed F337/F349 remain mandatory before F345 claim or implementation. No status, approval, dependency, public surface, Source input, allowance, hash baseline or provider completion changes. Different-agent assessment and Root disposition follow this bounded design-author phase.
+
+
+## Current draft design closure and representative qualification, 2026-12-02
+
+This bounded operative amendment supersedes present-tense availability claims in earlier dated sections, without changing their historical source/read-time statements or ended reports. F345 remains draft, pending and unclaimed. F337/F349 are done, F358 is in-progress. Latest bounded provider-amendment review assessed c19bd80a6501f2ca7c8dbe4ca4fd4073d68d7b9f501f47f8067145f366d2fe14 with0defects0smells0nitpicks and explicitly withheld design approval. The reading form, marks, Field-selection policy, public signatures, A1-A8, two-file scope, HLD impact and local/final duties remain selected. There is no unresolved user preference, proposed getter or alternative normalization policy.
+
+### Actual callable contract, separate from completion
+
+The operative F358 approved contract at this read time is 1643342B SHA568416fe5724aaee91f7850ff1b354324f7bba68923073e754931ef9ae907454. Its stable current-read boundary is RunContent::Ruby in the actual CT_R content, CT_Ruby::base_runs/ruby_text/properties borrowed getters, current COW mutable accessors and physical accepted-owner selection. Current worker ruby.rs641-660 implements those methods. They read actual current state, not its baseline/source snapshot. Paragraph::add_ruby1084, ruby_mut1116, ruby_position1130 and split_ruby_base_run1137 are actual working public entrypoints. Their presence and current source compilation do not establish every lifecycle/default/REF/evaluator/LOCAL obligation. Native selected property reset and fresh cached-Field factory remain separately pending and are not fictitiously invoked by this consumer.
+
+F358 Source23's actual ordinary batch Root71507/wait2853b has26 complete bodies:23PASS and3FAIL. Its endpoint/fallback/raw-block positives do not qualify the failing Minimal-package fixture, original revision Ruby identity or unrelated anchor count. The follow-up contracts and repairs remain separate. This is working-source history, not completed provider or an annotation prototype. Re-pin the actual later qualified complete source before any representative lease. Integrated Root and the dedicated F358 worker are still different compositions.
+
+Current worker Markdown already has base-only Ruby dispatch at reference_text1051, collect_run_segments1141, outer-code collect_run_pieces1346 and ordinary Ruby1432. These are the existing F345 adaptation seats. Its existing collect_field_segments1191 keeps the prepared candidate alive, retains an owned ordered CT_P through collect_paragraph_segments or selected nonordered runs under F349's authority predicate, and falls back through original effective scalar pieces. Keep that actual signature and existing inherited-last Marks operand. No new request carrier, public reader or F345 emitter.rs edit is selected.
+
+### Qualified finite representative and retained contract
+
+The preapproval representative and different-agent assessment are now satisfied by actual Source6 evidence and independent design closure pass2. This qualified isolated composition does not complete F358. Claim and product implementation still require genuine completed F337/F349/F358 and integrated ancestry. The following table remains the discriminating representative contract and the actual latest evidence section records its bounded fulfillment.
+
+Use one expressly granted new isolated composition/own target, existing Markdown module and Native regression carrier only. Authenticate complete source/config/dependency identities, including actual integrated F349 selection and the chosen qualified F358 source. Do not overlay guessed whole files or create a toy Ruby enum. The minimum prototype consumes these already selected states in substantive existing-module families:
+
+| Actual input and preparation | Decisive required observation | Earlier failure disposition |
+| --- | --- | --- |
+| Independently authored run-owned Ruby with complete explicit CT_RubyPr and independently schema-valid imported run Ruby, direct/mixed/multiple/empty base and annotation | Actual borrowed owner holds expected base/annotation before export. Provider Base preserves base. Only absent reading annotation is F345 RED. Fixed ordinary/code/reference sinks emit the exact independently specified reading form | Missing typing, invalid properties/import or base loss is its genuine provider/setup failure, never annotation RED |
+| Complex Field children in BOTH base and rt, with actual typed operands/cache and complete enclosing Ruby properties | Existing F349 preparation/selected projection preserves each actual current typed child and annotation through synchronous traversal | Authored Simple inner Field or unsupported opaque input is not a positive fixture. Do not classify a valid admitted complex child as fallback-only |
+| Ruby in Simple and Complex OUTER Field results, including real noncontiguous ordered owner and nested current change | prepare_field_display succeeds. The selected owner retains actual Ruby structure and current annotation, then Markdown emits it once | Scalar-only or lost valid typed content cannot pass by base-only semantic equality |
+| Independent explicit parent scalar override, plus actual invalid optional preparation partner | Exact original effective fallback and marks, no resurrected cached Ruby/annotation, no model/package mutation | The invalid partner is separate from valid typed success and cannot waive it |
+| Actual current annotation/base accessor edits, direct checked base split, held prior generation, empty annotation and refused checked edit, separately saved/reopened owner | Fresh export sees current owner, held clone retains prior state, failed edit preserves old output, no exporter mutation/cache | Pending contextual None reset remains a genuine later provider lifecycle qualification, not a fabricated callable |
+| Literal/entity boundaries, outer/child code and explicit false marks in the same actual owners | Both pinned readers see expected text and code/mark tokens, no new links/images/raw tags, exact tab/break evidence | Neither importer roundtrip nor whitespace-blind normalization proves these characters |
+
+Existing ordinary lower source gives a concrete valid Field-inside-Ruby construction at text.rs46756-46805: complete explicit properties, an actual checked Complex child, and owned base/rt run vectors. Reuse its actual construction law with independent F345 literal expectations, not a copied generated result as Source authority or any historical observer executable. Simple/Complex outer Field inputs must pass their real checked constructor or independently valid parser before the F349 request. Noncontiguous/current-override inputs must come from the real existing ordered-owner paths, not a hand-built impossible mutable cache. No fresh contextual factory is required merely to construct an explicit complete positive.
+
+The existing proposed three body names and A1-A8 remain the qualification map. Provider scope must not expand to repair a composition failure covertly. If a valid required owner cannot reach existing preparation/projection, record the exact current provider/consumer failure for Root disposition. This amendment does not assume which pending source repair or version will qualify it.
+
+### Errors, costs, readers and delivery
+
+Public exporter return signatures remain String or the existing diagnostics tuple. Invalid optional Field preparation uses the exact Q446/F349 original effective semantic fallback. No new Result, retry, parser, font manager, publication warmup or live mutation is selected. Each actual read/lookahead request retains its existing preparation/projection clone, traversal and allocation work. REFERENCE_REACH bounds the requested continuation, not the whole Field preparation cost. No constant-work, new input or Source permission claim is added.
+
+Both exact pinned readers remain mandatory: pulldown-cmark0.13.6 and cmarkgfm2025.10.22 with cmark-gfm0.29.0.gfm.13. Their exact table/strikethrough-only calls and retained writer HTML are specified in Test plan. A policy Python executable is not evidence of the second reader's installed distribution. Acquisition now supplies its separately authenticated package/extension/linked-version evidence below. Pin the inputs/invocations and independent expected tokens during design. A source-qualified in-repo representative precedes approval, while actual external two-reader comparison runs once in the final integrated union. No reader or source result is supplied here.
+
+The HLD10/HLD14 file list and risk riders remain exact. No core HLD04 rewrite, layout/oracle/geometry promise, new binding surface or baseline rerecord is introduced. The minimum source-qualified representative and independent assessment are complete, while actual sample model/delta inventory, unticked implementation controls, installed Python/WASM/CLI, both external readers, hash, three-host SemVer/F321 and final sprint gates remain pending. No additional user preference is needed. Approval retains all these implementation and final obligations.
+
+
+## INT Q2076 exact reader acquisition evidence
+
+The initial offline resolution failure is retained. A separately authorized Root acquisition now supplies the exact pinned second reader in its existing isolated Python3.12.13 environment. Actual wheel-only hash-locked resolve/install exit0, with cmarkgfm2025.10.22 and locked cffi2.1.1/pycparser3.12. The real inspected cffi version API reports linked cmark-gfm0.29.0.gfm.13 exactly. The package wrapper's stale constant is not linked-version evidence. No source build, global environment change, Markdown parse or Ruby/F349 prototype occurred.
+
+Durable .claude/scratch/F-X345-reader-acquisition1-20261202/HANDOVER.md and27-member manifest011ff9591a760953baaffdfadf960efdabf1a1c62c60cd7f073af922ce7c928b retain actual tools, lock, installed file identities, metadata/linkage/version query and all three exact wheel archives. Every archive matches its package metadata, lock hash and installed contents. The approved-prefix environment remains explicitly in use. Restore only that owned environment from these durable wheels and lock after restart, authenticating the same real linked version before any representative execution.
+
+Q2076 acquisition is resolved on that bounded evidence. F345 remains draft. Actual source-bound private Ruby/F349 representative and both-reader outcomes, different assessment and integrated completed-provider ancestry remain mandatory. Pulldown-cmark0.13.6 retains its separate source/lock identity. No implementation, status, acceptance, version substitution or49-baseline change is authorized by reader installation.
+
+
+## Current reader and representative timing clarification, Q2149-Q2151
+
+This operative clarification retains the reading notation, all A1-A8, the three
+existing proposed body families, two existing product/test carriers, HLD10/HLD14
+impact list, all three provider dependencies, complete mutants and immutable49
+baselines. F345 remains draft/pending/unclaimed. Earlier dated source identities,
+ended reviews and reader-acquisition receipts retain their historical meanings.
+No product, prototype, reader execution or approval is supplied by this revision.
+
+### Exact target dialect and literal versus writer markup
+
+HLD10 Word Markdown selects CommonMark with GFM tables and strikethrough. The
+existing cmarkgfm2025.10.22 wheel wrapper cmark.py:45 supplies
+markdown_to_html_with_extensions(text, options=0, extensions=None). Use exactly
+table and strikethrough extensions. Preserve raw inline writer HTML through its
+existing Options.CMARK_OPT_UNSAFE at wrapper:13. Match this with pulldown-cmark
+0.13.6 Parser::new_ext and Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH.
+The convenience github_flavored_markdown_to_html wrapper at :94-118 additionally
+enables autolink, tagfilter and tasklist and is not the selected dialect call.
+Do not substitute its extra syntax or its wrapper version constant for the actual
+linked-version proof. This is a reader configuration, with no dependency or API
+addition. Source-established callability is not an executed dialect result.
+
+Literal annotation text that resembles an HTML tag, link, image or character
+reference stays document text through the existing escaping policy. It cannot
+create a new semantic node. Separately, the existing renderer may legitimately
+write strong/em/del emphasis fallback and one_line br under HLD10. Plain literal
+controls require no synthesized markup. Marked/container controls require the
+actual expected writer tags and marks, not a blanket ban on inline HTML events.
+A real containing hyperlink or selected Field-result link keeps its actual label
+and inherited context once, including Ruby reading delimiters. Empty owners do
+not acquire an empty link. No unsupported raw Ruby subtree is parsed by F345.
+
+Keep the same exact independently authored expected characters under both readers,
+including tabs, breaks, backticks, brackets and split entity-looking text. Do not
+remove whitespace or compare only normalized plain text to establish mark/code/
+link correctness. Reader adapter/token handling remains prospective until actual
+execution establishes its outcome. Acquisition27MF011ff959 proves package and
+linked implementation identity only.
+
+### Empty visible output and physical code boundaries
+
+The empty cases mean actual empty emitted base/annotation content, not merely
+zero entries in a child Vec. Include zero rt runs, an rt run with empty Text,
+empty formatting-only runs, whitespace-only rt, breaks, and the existing present/
+missing image and actual hyperlink paths. Empty visible annotation adds no
+punctuation. Whitespace is not trimmed by this Ruby projection. Empty visible
+base with nonempty annotation has no leading spacer. Both empty emit nothing.
+Use the existing substantive piece/segment pipeline and actual selected current
+content. CT_R::text or physical vector length alone cannot decide these cases.
+Do not add another parser, Source operation, reader API or annotation cache.
+
+Ordinary, raw outer-code and reference requests retain the selected reading form
+and existing Field authority. Keep the current reference helper's conservative
+image treatment with literal-boundary controls, rather than inventing image
+output from a missing relationship. A qualified prototype must establish actual
+behavior for those paths before any annotation omission is called semantic RED.
+
+Physical code-run/source-kind boundaries remain real through collection. F337's
+existing renderer can join adjacent code runs when nothing is emitted between
+them. This contract does not demand separate reader Code nodes in that joined
+case. A physical outer-code run reads raw base plus annotation notation once,
+without feeding escaped Markdown back into code_span. Ordinary child code keeps
+its current source kinds and existing final joining rules.
+
+### One explicit local and final schedule
+
+WORKFLOW:35-36 wins on process. Differential-testing execution timing:227-232
+requires external oracle inputs pinned/prepared during design and actual external
+comparison once in the final integrated union. Apply that schedule to every
+repeated reader/prototype sentence and table in this sole plan, including earlier
+dated appendices and the acquisition disposition. Those references preserve the
+mandatory readers, not a second preapproval or per-story external run.
+
+Before design approval, complete the separately authorized source-qualified
+in-repo representative and actual callable/current-owner composition, then obtain
+different-agent assessment. It must prove correct typed Ruby survives F349 in
+both directions, with the already selected valid/override/refusal/current-edit
+contrasts. Prepare exact reader invocations, finite inputs and independent text/
+mark/code/inline-token expectations during design. Keep real external outcomes
+pending. Acquisition, successful input construction and internal consumer
+agreement cannot substitute for those outcomes.
+
+At implementation use the existing named local RED/GREEN regressions, scoped
+checks and independent microscope. Actual both-reader qualification runs once
+on the final integrated source/tools/inputs/configuration union with the existing
+external riders. Installed Python/WASM/CLI body, hash/seven-sample inventory,
+actual output-delta review, three-host SemVer/F321 and final sprint gates remain
+mandatory. No global suite or oracle replay is selected per story.
+
+Before claim or product implementation, all F337/F349/F358 providers must be
+genuinely complete with their required integrated ancestry. An expressly granted
+isolated design representative can precede full F358 completion only on its
+actual coherent and qualified callable source epoch. Missing typing/API, failed
+construction or core base loss stays its real earlier failure. A valid typed
+owner lost in preparation is failed composition, not a permitted scalar fallback
+or annotation RED. No provider gate or scope is waived.
+
+The existing three bodies remain ruby_markdown_keeps_owned_reading_pieces,
+ruby_markdown_exports_current_field_owners and
+ruby_markdown_follows_current_edits_and_reopen in their already selected existing
+carriers. No new body bank, product file/module/API or dependency is granted.
+Status stays draft and implementation checklists stay unticked. END.
+
+
+## 2026-12-03 current representative evidence and Q2305 reconciliation
+
+This addendum supplies current evidence and the operative next isolated representative contract. Earlier unperformed or core-loss statements describe their historical epochs. The plan remains draft, pending and unclaimed. This is not design approval, provider completion or permission to bypass genuine F337/F349/F358 completion and integrated ancestry before claim or product implementation. A separately granted isolated design representative remains subject to the existing source-qualified exception and two-writer limit.
+
+Root70950/cbebbb completed the exact Source3 six-child gate. Both builds and both nonzero exact catalogs passed, with zero compiler errors and twelve reported warnings. The complete checked-Field body passed both Simple and Complex outer forms, fresh and edited Complex child Fields in both Ruby sides, actual Some preparation and the same selected typed owner, synchronous collection and held tails. The direct imported and Native bodies reached their final annotation-only omissions after the preceding typed and lifecycle assertions. The actual result is one complete PASS and two complete FAIL, not annotation GREEN or full representative closure. Rootca4d51/96cfff authenticated all source, method, input and artifact records. Final manifest is4f592354d9910f9ca8270f364a6170f82a8c24b2937f1749e86d55bf36386e74.
+
+Independent next-representative contract pass1 is zero defects, smells and nitpicks. Its tracked report is `.claude/reviews/F-X345-next-representative-contract-pass-1.md`,11955 bytes SHA256 bcb9a4b42a2dcf8eeb4c1efa30417b3d85d274838b2278a5bd8882dd71397cba. Root read the full24948-byte supporting notes and report, then authenticated all eleven packet members and24 input pins before this reconciliation. Those notes, four independently authored XML fixtures,28 independent vectors and exact prepared final-reader calls remain immutable supporting evidence under NEXT-DELTA-NOTES-20261203. They do not form another canonical plan or claim executed outcomes.
+
+### Adopted complete Markdown consumer coverage
+
+Q-S961-INT-2305 includes the existing HTMLPreformatted and HTMLQuotedPreformatted paragraph consumers in this Markdown-only scope. Frozen source markdown.rs268-278 overwrites collected pieces with accepted.text, and lower text.rs19110-19121 projects Ruby base only. Ordinary Ruby changes cannot reach that overwrite. Use raw current base plus annotation through the same actual F349 selected owner and exact original fallback, before the existing paragraph fence algorithm. Preserve old non-Ruby output, quote nesting, one trailing newline removal, fence length at least three and one longer than the longest backtick run, raw content and outer framing. Never put already Markdown-escaped annotation into a raw code block.
+
+Preserve the existing block source-kind law independently of inline F337 code. Block raw Text and DeletedText retain their old bytes after the actual accepted view, Tab remains tab, Break and CarriageReturn remain newline, custom footnote/endnote marks retain their existing text and the other old no-text variants remain no-text. Inline code retains its different existing typed no-break hyphen, soft, positional and break rules. Add both styles with direct and admitted Field-contained Ruby, both outer forms, annotation-only current edit, scalar CURRENT override and genuine preparation refusal. Require normal CodeBlock and Quote plus CodeBlock structure, actual typed-owner premises and old non-Ruby partner outputs. These new expectations remain unrun.
+
+### Adopted private current-owner and context mechanism
+
+The actual four Ruby dispatches serve ordinary, raw code and reference roles at source3 markdown.rs1051,1141,1346 and1432. The reference Field scalar branch at1047 and the fenced overwrite are included. Keep F349 prepare_field_display as the sole normalization policy. An original Field request prepares once at its actual boundary. Its Some candidate and any ordered CT_P projection stay alive for the whole synchronous traversal. Nonordered selection retains its current cached-result authority predicate. None or error ends that typed route and uses original effective-display segments, with no failed-candidate retry or stored-Ruby resurrection after scalar override.
+
+Propagate the actual existing prepared-fields Boolean and borrowed style, URL and mutable image context through the existing private reference_text, reference_ahead, run_has_ampersand, collect_run_segments, collect_field_segments and collect_run_pieces callsites. Original entry is unprepared and selected candidate traversal is prepared. Do not introduce a public getter, request carrier, trait, generic, new product module or copied normalizer. Some paragraph code marks currently also mean prepared-fields, so they cannot stand in for an original fenced Field request. A substantive in-file raw content walk may be factored while retaining these distinct operands and original block laws.
+
+Collect each actual Ruby side once per rendering request through the existing substantive current collector. Decide annotation presence from emitted pieces, not source vector length. Empty boundaries and unresolved image-only content cannot create delimiters. Whitespace remains payload before existing container normalization. Keep only base if annotation emits nothing. Otherwise use a space only after emitted base, then parentheses around actual annotation pieces. Delimiters use the containing run marks and side pieces retain their actual overlays. Preserve real Field and physical code boundaries without fabricated empty boundaries. Code renders once from raw source-kind content.
+
+Reference lookahead includes the same current reading text and delimiter boundaries, including Ruby within selected Field results. Its reach remains32. Separate existing lookahead, ampersand and rendering requests are real separate work. One selected request must not normalize its children again per leaf or discard and recreate the ordered projection. Additional emitted-side vectors, traversal, owner preparation/projection, image resolution/base64 and optional image cache work are material. Existing F301 fallback remains intact. No constant-work, zero-copy, hidden cache or Source allowance is claimed.
+
+### Next finite representative and retained obligations
+
+Reconcile only the new pre-feature Base-only sink expectation with intentional annotation-positive `BASE (READING)` and edited `BASE\_EDIT (READING\_EDIT)`. Keep every raw core/current/Some/owner/held assertion and frozen Source3 history. The next five-body composition extends that setup with actual annotation-only edits, a genuinely noncontiguous revision-owned Ruby and accepted-path traversal, separate valid scalar override and real locked normalization refusal, ordinary/code/reference/mark/literal/empty/container vectors and Native split/clear/reopen. Use `set_locked(Some(true))`, the actual callable optional setter. The four combined ordered XML fixtures must first pass their real constructors and preparation stages. A different actual stage is reported, never turned into an invented refusal or semantic RED.
+
+The28 independently authored vectors, exact token/mark/code/block expectations and final-only reader calls are prepared evidence, not learned exporter outputs or executed external judgments. Keep the fourteen F335 neighbors, all remaining cross combinations and containers, Native checked-Field composition, samples, mutants, local scoped checks, HLD10/HLD14 intent work, bindings/CLI/WASM/hash49/three-host/SemVer/resource/Word/full sprint obligations explicit. This finite next grant does not reduce A1-A8 or approve the plan.
+
+Risk routing remains the existing shared-consumer, serializer, cached-current and public-behavior rows. The complete consumer and same-input lifecycle checks now include the two paragraph styles and real additional image/context work. External readers and complete riders still execute once in the final integrated union. No new layout/font/unit/crate/feature/public-signature or hash baseline change is selected.
+
+## Q-S961-INT-2310, fenced Ruby dispatch changes unrelated Simple Field visibility
+
+Independent Source4 applied pass4 cites markdown.rs:270 and1125-1140 against lower text.rs:14599-14612 and19096-19101. The new raw route emits TEXT for a no-Ruby New Simple Field whose old accepted.text() intentionally emits nothing. Changed Parsed Simple owners can have the same visibility mismatch. INT adopts preserving the existing non-Ruby block contract, including each unrelated Field in a paragraph that also contains Ruby. The Ruby annotation scope does not authorize broadening Simple Field visibility. Reconcile actual current Ruby selection with the original fenced raw source-kind and Field visibility laws, retaining current typed Some ownership, original None/error fallback, context lifetimes and all valid Ruby/current/override/refusal behavior. Add independently expected New Simple and changed Parsed Simple no-Ruby partners in BOTH HTMLPreformatted and HTMLQuotedPreformatted, plus a mixed Ruby and unrelated Field paragraph so a blanket paragraph-has-Ruby test cannot change that Field. Preserve old bodies and raw-special output. Correct only newly authored prototype expectations that conflict with the old no-Ruby law, with their exact premise and correction disclosed. Do not amend production lower getters, Field APIs, preparation policy or broaden the feature. Source4 and its failed static review remain immutable. Separate normal remediation, genuinely different affected review and actual five-body execution remain due. F345 stays draft/pending/unclaimed, with provider and ancestry gates unchanged. No runtime outcome or formal story status changed.
+
+## Q-S961-INT-2316, marked vector expects one span across the existing formatter gap
+
+Actual Source5 Root58370/af218a completes4PASS1FAIL0ignored, with the four other whole bodies passing and context row19 failing at markdown.rs:2691. The unchanged renderer8505B9a0d8a89 closes marks at every nonempty gap. INT adopts only test-oracle corrections after independent marked-vector contract pass1 reached0defects,0smells,0nitpicks. Preserve the whole normal implementation and every other359source/config/caller member. Keep literal row19 output **BASE** **(READING)** plus two newlines, independently derived from actual four marked pieces and the existing gap rule. Add exact nonempty piece/mark/multiplicity premises for all-bold. Preserve row22's correct raw pieces and strengthen its negative-only final assertion to independently derived **BASE** <strong>(</strong>READING<strong>)</strong> plus two newlines. Keep the separator plain in final tokens while BASE and each parenthesis stay bold and READING stays explicitly not bold. Row22 is predicted from unchanged gap/flank/HTML-escalation rules, not an observed outcome. Keep row20 BASE (**READING**) and every other literal/current/owner/Some/refusal/held predicate unchanged. This does not authorize a formatter, source policy, projection, whitespace normalization or visible-text-only oracle change.
+
+Prepared final reader expectations for only rows19/22 adopt the exact literal source and independent final plain-gap/glyph marks in Q2316 PROPOSED-MARKED-EXPECTATIONS.json. All prior prepared notes and actual failures stay immutable. Both external readers remain final-integrated-only, unrun. Actual rows1to18 completed, row19 stopped before its tail, rows20to28 and ten new Q2310 context cases remain unvisited. The four Q2310 ordered scalar/refusal partners passed in the separate whole body. No full matrix completion is inferred.
+
+For the actual successor only, permit the affected max3 BUILD-HTML/CATexact4/BODYcomplete4 gate IF independent affected source review proves its entire Rust delta is within the cfg(test)-compiled-out top-level context test item and all production, other359files, manifest/feature, Native carrier/caller/dependency/tool/ENV inputs remain equivalent. Carry actual Source5 Native1PASS from Root58370/af218a with its original artifact/config/final-manifest provenance as unaffected evidence. Never claim a fresh successor Native run or five fresh bodies. A relevant production or input change invalidates reuse and requires its affected Native gate. A per-row rerun cannot replace the whole context body or later tail. Every other local/scoped/provider/HLD/ancestry/final gate remains. F345 stays draft/pending/unclaimed. Separate normal new test-only successor, genuinely different applied review and actual whole HTML outcomes remain due.
+
+
+## Actual Source6 approval evidence and residual implementation work
+
+On 2026-12-04 Root15859 personally waited ccfc7c outer0 and postauthenticated1ebb4b. BUILD0 took21.173928seconds, catalogue0 discovered exactly four selectors, and the whole body returned4PASS0FAIL0ignored. All28 context rows and the entire later container/image/reference/Q2310 tail completed. Source6 source360 manifest is a6824923e5c2e076496e62c3a7b66ffaf49cb9292c71b298eccad0d6945e7611. Its actual Root final manifest is c5f109f53217778fd519c93133ccd972a1e9fb1e4028d459109602fbb51700f6. Root verified source, modes, actual compiler/SDK/dependencies/environment/configuration and artifact pairs. Source5 Native1PASS remains explicitly reused Source5 evidence under the test-only normal-input equivalence boundary. Source6 executed zero fresh Native bodies. All earlier failed source/runtime packets remain immutable.
+
+Independent Source6 source pass6 is0defects0smells0nitpicks. Independent source6-design-closure-contract-pass2 is0defects0smells0nitpicks, SHA256440aa32c32fb8e4a5d94ed929cbbe8effe7f14a4ac40be98b6a66eedc02069aa, fully read by Root570fde. That distinct assessment establishes the minimum preapproval callable/current-owner composition. INT approves the design under the standing adopt-recommendation ruling. Older missing-prototype/unvisited/draft statements describe their named historical epochs and do not override this current disposition. No clean confirmation pass is required.
+
+Carry all actual complete HTML and reused Native outcomes forward where their inputs remain applicable. Preserve the prepared final reader bank, with only adopted rows19/22 superseded by Source6 FINAL-MARKED-EXPECTATIONS. Actual external readers remain final-only and unrun. Remaining implementation work includes real Native checked-Field attachment/current/scalar/refusal/reopen coverage, the complete source-applicable fourteen-space F335 neighbor/mark campaign, meaningful actual provider-Base RED/GREEN, eleven compilable mutant mechanisms with restoration, seven actual generated sample models and Markdown deltas, HLD10/HLD14 intent, earned local checks and independent implementation microscope. No source7 continuation is granted by approval itself.
+
+F337 and F349 are completed prerequisites. F358 remains an approved running implementation with LOCAL/integration and ancestry outstanding. F345 stays pending and unclaimed until that genuine completion barrier is met. All final installed bindings/CLI/WASM, both readers, hash49, resources/Word, three-host SemVer/F321, full verification, sprint review and close remain due. Approval is not implementation completion or provider unblocking.

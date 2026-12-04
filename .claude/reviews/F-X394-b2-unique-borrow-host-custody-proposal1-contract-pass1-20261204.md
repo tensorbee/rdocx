@@ -1,0 +1,29 @@
+# F-X394 B2 unique-borrow host custody proposal1, independent contract review
+
+Review date: 2026-12-04. Reviewer: Codex independent contract reviewer, not proposal author. Scope is the exact bounded proposal, not whole F394 approval or implementation review.
+
+Defects: 0. Smells: 0. Nitpicks: 0. D/S/N: 0/0/0.
+
+## Identity and inputs
+
+Read AGENTS.md, CLAUDE.md and the complete .claude/WORKFLOW.md first. Read this packet's HANDOVER before its proposal, pins, caller inventory and source excerpts. Branch was sprint/s96.1. Existing tracked modifications were inspected without changes. F394 remains draft in .claude/plans/F-X394-design.md:3, with provider readiness retained at line1953 and current reconciliation at line2799. Read the actual opening contract, consumer map, acceptance criteria, test plan, HLD list and current progress.
+
+Authenticated PROPOSAL.md: 14346 bytes, SHA-256 99ba11e7cbbfd6a82072dca4c8c9b17d09c2983678571b84d2cef6fe9032b9a5. Authenticated MANIFEST.json: 633 bytes, SHA-256 5f0e31eb0b6eb50e56a8124a7b1e7813899086267eef97301f3aeb315d51d46a. Every listed manifest entry and every named PINS input matched. The actual sole plan and progress still matched both proposal pins during review. The frozen Native source in the separately supplied B4 packet matched the same Native pin.
+
+## Contract assessment
+
+The current borrowed item selects an occurrence only after a complete pointer census. Zero matches and multiple occurrences both decline, retaining detached-table behavior. The actual unique slot must then pass exact context, role, both pure-value predicates, lexical Field exclusion and staged full-value equality. Pointer identity creates no Source authority. These requirements are explicit at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B2-UNIQUE-BORROW-HOST-CUSTODY-PROPOSAL1-20261204/PROPOSAL.md:40 and :42. The actual binding passes a detached pending table at crates/rdocx-py/src/document.rs:12065 and uses the substantive body_item_owners after its existing direct-paragraph fast path at crates/rdocx-py/src/document.rs:5507. No new current-model strong or Weak edge is selected.
+
+Custody starts at the actual serialized_main_part return, after its existing body_spans success, rather than a new emission. Temporary joins use the actual paragraph push, checked containment and local offsets. Source namespace closure remains separate. See .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B2-UNIQUE-BORROW-HOST-CUSTODY-PROPOSAL1-20261204/PROPOSAL.md:21 and :26, crates/rdocx/src/document.rs:34185 and :42428. The frozen source confirms staged allocation is a clone at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B4-SAVED-PACKAGE-REFERENCE-KERNEL-SUPPORT1-20261204/Native-document.rs:13109, while block hosts are shared through MainPartBlocks at line12117.
+
+The complete snapshot construction remains before every typed paragraph read. The paragraph vector retains its original order, first error, native conversion and per-entry drops. Every entry must still parse exactly once when optional joining or reservation declines. The explicit requirement at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B2-UNIQUE-BORROW-HOST-CUSTODY-PROPOSAL1-20261204/PROPOSAL.md:32 prevents interpreting its zip wording as permission to truncate mandatory iteration. All pending optional installations wait for complete typed success at :34. A later failed paragraph installs nothing. Existing opening behavior is crates/rdocx-py/src/document.rs:12676. The new slot resets on fresh-context hosts, with incompatible occupied keys declining at proposal lines34 to36. This retains geometry, not typed-read completion.
+
+The first-edit lookup is after existing substantive work and cannot suppress parser, owner or private work by itself. It snapshots host handles under a short lock, avoids a whole MainPartBlocks clone and releases the lock before eligibility and equality. Current partition rebasing remains mandatory. Source versus Publication and standalone w14 differences remain an explicit later transport barrier at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B2-UNIQUE-BORROW-HOST-CUSTODY-PROPOSAL1-20261204/PROPOSAL.md:43 and :46. The current canonical/public divergence is documented in crates/rdocx/src/document.rs:34202 and standalone w14 handling in crates/rdocx-oxml/src/document.rs:15814. No additional Source allowance follows.
+
+Costs are source-derived and qualified: full N-slot census, possible N-length partition scan, actual context/value/range work, temporary and persistent capacities, and potentially quadratic cold WordPieces visits. Ordering/merge costs are additional, not hidden in the containment-visit expression. Arc allocation is not claimed recoverable. See .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B2-UNIQUE-BORROW-HOST-CUSTODY-PROPOSAL1-20261204/PROPOSAL.md:52 and :54. Required failure, alias, moved-prefix, occupied-slot, held-COW and reservation controls are explicit at :56.
+
+## Disposition and limits
+
+The bounded private custody and unique-current-borrow proposal is suitable for Root's sole-plan reconciliation. It supplies no runtime evidence or whole B2 closure. The pure producer cut and delivery, complete B1 to B4 bounds, original A1 to A14, provider completion, public latency, API/HLD and resource qualification remain pending as stated at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B2-UNIQUE-BORROW-HOST-CUSTODY-PROPOSAL1-20261204/PROPOSAL.md:58 and .claude/plans/F-X394-design.md:2833. No finding or question ID is reserved.
+
+Only this review report was written for this pass. Ordinary Rust/XML source was read, not changed. No held or moving source worktree, stopped controller, Cargo, target, executable, network, process or resource probe was accessed or run. Review ends here without remediation.

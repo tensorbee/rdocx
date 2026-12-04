@@ -1,0 +1,29 @@
+# F-X394 B4 saved-package reference kernel support1, independent contract review
+
+Review date: 2026-12-04. Reviewer: Codex independent contract reviewer, not proposal author. Scope is the exact bounded comparison-shape proposal, not a full F394 reference implementation.
+
+Defects: 0. Smells: 0. Nitpicks: 0. D/S/N: 0/0/0.
+
+## Identity and inputs
+
+Read AGENTS.md, CLAUDE.md and the complete .claude/WORKFLOW.md first. Read this packet's HANDOVER before its proposal and pins. Read the actual sole F394 plan and current progress, including the existing B4 observation-window obligations at .claude/plans/F-X394-design.md:2929. Branch was sprint/s96.1. F394 remains draft and unclaimed. Existing tracked modifications were not changed.
+
+Authenticated PROPOSAL.md: 8700 bytes, SHA-256 b57face1385467feaa4a01d1a50e70aca43b7b28e85774f33116b52de0342749. Authenticated MANIFEST.json: 635 bytes, SHA-256 9ce6c719719b1e603c90313b7f409744a36687cf8e556109a97f11570068830b. Every listed manifest entry and every named PINS input matched, including the actual sole plan and progress. Native-document.rs and OPC-package.rs are frozen ordinary source evidence.
+
+## Contract assessment
+
+The proposed reuse identifies an actual private same-module helper, not a hypothetical bridge. It already branches on both read_package operands before preparation and uses saved_package(None). The receiver completes preparation plus reread or write before any other-side preparation. A failed receiver prefix prevents later other-side work. Compare .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B4-SAVED-PACKAGE-REFERENCE-KERNEL-SUPPORT1-20261204/Native-document.rs:33220 with :119159 and .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B4-SAVED-PACKAGE-REFERENCE-KERNEL-SUPPORT1-20261204/PROPOSAL.md:15. The existing F297 test genuinely calls the helper and distinguishes ordinary metadata reads at frozen Native line119258.
+
+The ZIP route difference is real and is correctly retained as an explicit reconciliation requirement rather than silently declared equivalent. Public saves_as uses fresh-Cursor write_to_buffer, while the helper uses generic write_to. Frozen OPC-package.rs:818 serializes and writes ordinary entries. Its line873 buffer route can qualify retained compressed entries and raw-copy at line909, returning a failure once raw output starts. Equal successful bytes do not prove equal error paths or compression/allocation work. The proposal preserves the historic F297 generic-writer purpose and requires a deliberate current-route distinction before use as an exact reference, at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B4-SAVED-PACKAGE-REFERENCE-KERNEL-SUPPORT1-20261204/PROPOSAL.md:7 and :19. No new parameter is treated as already justified or implemented.
+
+The semantic reference preserves current source/publication and mandatory preparation. Frozen Native-document.rs:33427 validates, stages, prepares and persists invalidated signatures. At :33729 comments custody precedes the ordered Field, style, resource, typed-ID, signature, related-part, drawing, cache and flush work at :33616. saved_package does not perform to_bytes's conditional normalized reopen and receiver replacement at :33450. These distinctions are explicit at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B4-SAVED-PACKAGE-REFERENCE-KERNEL-SUPPORT1-20261204/PROPOSAL.md:25. Rejecting clone_for_debug_reference for equivalent private-state setup is supported by its removal of parsed/block/scan state at frozen Native line30327. Independent held/private operand setup remains honestly unresolved.
+
+The protocol retains original Results, compares discriminants/displays without inventing Error equality, and ends acquired same-thread observation windows before inspection. It does not pause real reference work to improve counters. Semantic and held/source agreement precedes work assertions. See .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B4-SAVED-PACKAGE-REFERENCE-KERNEL-SUPPORT1-20261204/PROPOSAL.md:23 to27 and the actual error comparison at frozen Native line119035. The two-call maxima at proposal line31 count only reached top-level saved_package, reread or explicit comparison-write calls. Internal scans, writes, allocations and failed offered/consumed/output extents retain their own costs.
+
+saved_package(None) bypasses only the existing four metadata receipt families, whose actual representation is frozen Native-document.rs:10058. Retained canonical block offers remain active at :34076. The proposal therefore correctly refuses to call this a complete F394 bypass, and rejects a broader provider-proof switch as an automatic substitute. See .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B4-SAVED-PACKAGE-REFERENCE-KERNEL-SUPPORT1-20261204/PROPOSAL.md:35. No new Source authority, cache, writer/storage selection or public API is granted.
+
+## Disposition and limits
+
+The finite comparison-shape and existing-kernel recommendation is suitable for Root's sole-plan reconciliation. Current-route ZIP reconciliation must precede claims of exact reference execution. Actual future F394 offer inventory and reference-side bypass, complete private Field/source effects, full B1 to B4 bounds, original A1 to A14, provider/resource/API/HLD and public latency obligations remain pending, exactly as .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B4-SAVED-PACKAGE-REFERENCE-KERNEL-SUPPORT1-20261204/PROPOSAL.md:37 and :39 state. Their absence is not a defect in this bounded contribution. No runtime outcome or question ID is supplied.
+
+Only this review report was written for this pass. Ordinary frozen Rust/XML source was read, not changed. No held or moving source worktree, stopped controller, Cargo, target, executable, network, process or resource probe was accessed or run. Review ends here without remediation.

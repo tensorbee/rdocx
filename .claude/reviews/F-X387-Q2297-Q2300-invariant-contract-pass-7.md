@@ -1,0 +1,65 @@
+# F-X387 Q2297/Q2300 invariant contract, pass7
+
+Verdict: 0 defects, 0 smells, 0 nitpicks in the sealed revision7 proposal. Q2300 is resolved at the contract level. This does not approve an implementation, predict a test result or supply provider/final acceptance. Root must explicitly adopt the full material contract, including its additional standard-reader allocation boundary, before a product source grant.
+
+## Custody and actual causal scope
+
+Read REVISION7-PROPOSAL-20261203/HANDOVER.md first,3838 bytes SHA-256f8cd252a3820d75b811e35a7d3d92e066019409c3bcb1327d44c39ce5aa60193. Independently authenticated all8 dictionary manifest members and all67 INPUT-PINS. Manifest1029 bytes is3f6287b190053a0fc7781131f13e824b37d2587992af0271537bea8cd5a13429. Full proposal35931 bytes is729989aa73e5d2318eb8702c7c50cf0c28cadc0c31073750d3d426c34da1142e. Reconstructed the complete R6-to-R7 unified diff from both immutable proposals and verified the exact retained diff. No moving designer source or product code was read.
+
+P below is .claude/scratch/F-X387-Q2271-reconciliation-proposal-20261203/PAIRED-IMPLEMENTATION/REVISION7-PROPOSAL-20261203/PROPOSAL.md. C is the pinned MESSAGE1/comparison.FINAL.rs19c8ef4f in the same PAIRED-IMPLEMENTATION parent. L is its actual REVISION3-PROPOSAL-20261203/lower-text.FROZEN.rs064e. Read canonical a7d6f5be, prior applied66/message67 and independent R6 contract6 with its registered Q2300. This reviewer has not coauthored R7.
+
+Actual Root12070/087c95 remains BUILD0/CAT0/BODY101 on the ONE complete diagnostic lifecycle body,0PASS1FAIL0ignored. Same-body messages establish parent2/3, matching child1/1 or0/0, source_binding_pending, source_model_complete=false and late readonly relation1 role0 pending-proof. Earlier full42 remains36PASS6FAIL. The source/progress19c8ef4f/4ef06d60 remain unchanged, and all proposed R7 controls are UNRUN. These facts select the source-correlation cause, not a successful repair or a diagnosed first guard for every other family.
+
+## Q2300 closure through actual source ownership and final consumption
+
+P:15-23 now co-owns parent key, actual constructor edge role/ordinal, independent instruction/result child cursors, source phase and completion with the existing typed-owner value. The existing owner-builder acquires those links during its actual child visits. P:55-59 uses one source_current plus actual root/validity state and a unique numeric parent/role/ordinal lookup in that same cohort. The numeric candidate alone proves nothing: actual original occurrence/display association, external role/story/owner/slot, parent-child edge, stamp and physical projection remain required. A stale semantic child returned under the wrong parent cannot be reused.
+
+This addresses the actual source mismatch rather than popping old fields or advancing semantic next_run. The semantic FieldDisplayCapture slots/properties/provenance/current/next/pending and old return/error path remain governed by the original code at C:21201,C:21446,C:21529,C:21592,C:21621. P:17/P:29 explicitly separate source completion from that semantic state, including an old None model/property bind. Actual source failure still cannot suppress or retry the old semantic body.
+
+The Empty mechanism is now concrete at P:61-63. L:17784 supplies a genuine Event::Empty fldSimple constructor. Its original selected child and constructor-associated PRESENT zero Run/control/child coverage are required. The whole actual event range must map through the parent's real projection to EQUAL the child's entire part_span, with all existing edge/role/story/owner/slot/ancestor checks. This is stronger than the current contained-marker policy at C:21058-21086. A private concrete closure-mode operand has both actual callers: existing contained-marker semantic use and the new actual whole Empty event. The proposal leaves the former exact behavior intact.
+
+After reached old work, the exact Empty source frame closes once. Nested completion acknowledges only its selected direct wrapper or actual in-Run Field slot, restores the genuine source parent/phase immediately and leaves old semantic fields/simple_depths untouched. Root Empty completes actual source-root state rather than inventing a later End. Missing zero coverage, an extra child, partial/foreign extent, duplicate acknowledgement or wrong occurrence remains sticky loss. Thus present0/0 is not model-None success.
+
+Started Simple and Complex use the same actual independent source ancestry and real closing marker/physical association at P:41-45/P:65. Logical child closure and physical Run closure are explicitly distinct. The later actual End r still closes matching source cursors across the existing owner cohort, including owners whose Field phase popped earlier. Direct wrappers cannot also take the in-Run route. Packed/repeated/control/hyperlink and real run-free forms retain their actual source ownership rather than borrowing a sibling's proof.
+
+Crucially P:67-69 replaces final source proof operands. Source flags/fldData/scalar acquisition follows actual source_current/phase/role once. Final input_protection.pending uses actual source origin/data/context, independent observed root/completion/current/child/Run/carrier/count state and sticky source loss. It excludes the stale semantic !supported,!root_seen,!root_done,!fields.is_empty operands from C:25258. The latter still control their exact original semantic/display finalization. This closes the R6 gap where a correct new Run count could otherwise remain defeated by the old unclosed Empty semantic frame, without merely clearing pending or accepting a missing source.
+
+## Same reader, atomic handbacks and old Result prefix
+
+P:73-83 keeps one actual NsReader and one bounded input window. Source planning uses the actual current event/namespace before a consuming operation can change scope, and commits only after the event's reached old semantic work. The explicit semantic_live transition freezes the complete original semantic state and counters at an original optional stop. Subsequent reads are source-only new work, with separate actual physical bookkeeping, rather than a second parser/qualifier, rewind or continuation of old semantic work after its stop.
+
+The actual qualifier has exactly four consuming read_to_end callsites, independently inspected at C:23685,C:24054,C:24793,C:24820. P:79-83 classifies all four and requires their real successful before/end interval handbacks: typed/raw special scalar, actual property subtree, atomic control-property versus source fldData, and actual next opaque model row. The existing semantic call and its old Result/counters stay at the old seat. A consumed atomic source region cannot supply fabricated descendant events, and a source role requiring real nested typed events cannot be disguised as an opaque atom. Actual source-only continuation classifies its real raw/data/instruction role before any new same-reader bounded skip.
+
+The proposal separately preserves mandatory old Err immediately and contains newly reached metadata-only reader/namespace/normalization Result loss. It does not format an unobserved new failure into an earlier public error, suppress a required old read or call source-only tail work prepaid. Exact applied review must verify each original stop/Err/consuming branch, and each actual physical interval, because a correct top-level state type alone would not establish this closure. No arbitrary unowned tail after root completion is accepted.
+
+## Material allocation, fallibility, work and None policy
+
+P:87-93 explicitly selects a material standard-library boundary for actual newly reached same-reader source-only operations and genuinely new selected borrowed marker normalization. The pinned quick-xml0.41.0 NsReader process_event at ns_reader.rs:83-87 calls the resolver push, and name.rs:661-693 uses ordinary Vec buffer/binding growth. These calls are not try_reserve-backed metadata Results. The policy covers the actual existing-reader operation boundary, with its unexposed internal growth/capacity reported unobserved, rather than pretending just the application-owned vectors are the whole resource cost.
+
+The marker path uses actual borrowed Attribute, real decoder, XML1.0/predefined resolver/depth1 and a static marker enum. No retained marker String or into_owned clone is selected. The pinned no-encoding/no-escape-html proof makes initial UTF8 decoding borrowed and normalized output no larger than submitted input for this rule set. CowOwned normalization and its unknown-entity error-name allocation remain explicit. Actual raw/input/event/operation counts and observable initialized bytes/capacities are required, while library-private capacity/header/internal visit facts remain unknown. An allocator-rounded or internal peak is not fabricated from logical input bytes.
+
+The selected standard operation boundary includes ordinary allocation panic/abort limitations. It cannot promise graceful metadata loss or later old-Result priority after abort. Root's explicit adoption is required. This is an honest resource/compatibility policy amendment, not permission for arbitrary new owned metadata allocation, another Reader or a global allocator hook. All new owned borrowed-ancestor scratch, numerical raw rows and retained copies outside that boundary use checked arithmetic and try_reserve. Returned metadata-only failure remains sticky source loss, while diagnostic counter overflow alone preserves the existing successful-Result control.
+
+The actual wider typed-map/model-slot/physical-frame values and fixed source-current/root/live fields are material. Existing mandatory container allocations retain their old API/failure behavior and their true enlarged element widths. Their growth is not mislabeled fallible. The new operation-local raw-source Vec is separately fallible and stores actual owner/model/raw/start/event intervals, never a semantic property index, CT_RPr clone, XML, String or Arc. It drops after proof acquisition and cannot leak into atoms/provenance/display/source authority. Source rows advance only after a genuine successful append and physical close, with sticky reserve/range loss and real reached work.
+
+P:109-113 retains initial qualification/None resource debt, actual initialized/capacity/copy/selection/close work, and existing relation copy/hold/suffix rollback/pending restoration/nested transfer/host/no-effect laws. A discarded output cannot retain a constraint for unrelated output. No additional source arrays, borrowed-fact lifetime, publication capture activation, Source allowance or broad encoding exception is granted. Final RSS/timing and None/layout costs remain required actual measurements, not outcomes of this proposal review.
+
+## Retained Q2298 and genuine control obligations
+
+P:119-121 retains the bounded new R5 successful-receiver oracle correction: zero revisions and real Readonly/no-ID/no-conversion checks, exact sorted parts, independently expected current logical/content-type/relationship values, plus full unaffected original/edited/genuine held snapshots. Failed-operation full atomicity remains. No production commit/no-op/identity behavior or original291 assertion is changed, beyond the already selected Q2284/Q2293 old wrappers. This review does not broaden the new-case correction into a Debug identity scrub.
+
+The matrix retains all42/old35/seven complete bodies,298 tests,37 initializers/facade41, all actual now-green acquisition/header/raw/typed/attribute/host/loss/diagnostic-overflow controls and the five still-failed nested families/whole issue425 lifecycle. Added E1-E7 distinguish present0/0 versus missing, exact Empty event versus contained opening, one/repeated/direct/in-Run/packed/SDT/hyperlink/root/started counterpart, true parent tail after old stop, wrong/foreign/partial/missing child association, actual source-only errors/allocations and old mandatory errors. No helper-produced proof or cursor-returned number is its expected oracle. No full body or old negative is truncated.
+
+## Findings and handback
+
+Defects: 0.
+
+Smells: 0.
+
+Nitpicks: 0.
+
+Q2300's missing Empty completion/source owner/final-consumer contract is resolved by the explicit mechanism above. Q2297 production repair is still unimplemented. The sound Q2298 fixture decision remains prospective. No new finding ID is allocated.
+
+Return to Root for full canonical adoption of this exact proposal and allocation/resource boundary, then a separate normal source implementation under a sole writer lease. Actual caller/state/error/source preservation, complete controls, different applied microscope and Root's genuine full42 BUILD/CAT/BODY remain required. Existing MESSAGE1 outcome is diagnosis only. All provider/client/resource/HLD/full sprint duties remain pending.
+
+Only this review file was written. No product, source, canonical, progress, tracker, method, fixture, compiler/runtime, formatter, target/artifact, process, held/stopped-task or commit action occurred. END.

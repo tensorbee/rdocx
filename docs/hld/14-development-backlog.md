@@ -17391,3 +17391,45 @@ work and observed storage without changing its six-value protocol. Independent
 review and actual LOCAL evidence govern implementation completion. Schema,
 Word, hash49, resource, installed typing, CI, SemVer and final sprint gates
 remain separate acceptance requirements.
+
+
+### F-X408, Preserve imported section page size and columns XML
+
+**Sprint**: S96.1
+**Size**: L
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md, Producer read and writer authority. 07-inheritance-and-resolution.md, Word defaults and source ownership. 10-bindings-spec.md, existing conditional-region and document edit contracts. 12-testing-strategy.md, source-sensitive current publication and The hash harness.
+
+Repair the source-proven Empty page-size unsupported-attribute loss and absent column defaults materialized during unrelated dirty publication. Preserve complete unmodeled qualified source, schema order and original modeled effective defaults without public struct-field or API changes. Cover Empty and Start forms, scalar and child edits, clearing, actual Native and installed Python append, original public-input controls and layout behavior. Reconcile document.rs source leases before implementation. Adopt the proposed existing section raw storage representation only after its complete consumer census and independent contract review. All49 hash baselines remain unchanged and are never rerecorded.
+
+Intake Q-S961-INT-2389. Independent design approval, exclusive source leases and the ordinary lifecycle remain required. F-X394 remains performance-only. No source, runtime, acceptance or release authority follows registration.
+
+
+
+The explicit preservation footprint includes existing lower document.rs and the Native comparison.rs paired raw-data/position handoff, with existing test entrypoints. The draft retains exact Empty/Start errors and projections, repeated pgSz per-field state and cols whole-last and nested-item behavior. The revised XML DATA carrier remains subject to independent contract assessment.
+
+### F-X409, Preserve imported row and cell cnfStyle payload during typed writes
+
+**Sprint**: S96.1
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md, Producer read and writer authority. 07-inheritance-and-resolution.md, Word defaults and source ownership. 10-bindings-spec.md, existing conditional-region and document edit contracts. 12-testing-strategy.md, source-sensitive current publication and The hash harness.
+
+Preserve all unmodeled qualified cnfStyle attributes, children and occurrence order through row and cell typed regeneration. The actual installed public append loses12 named attributes from each of16 rows. Keep the existing val-only projection and public APIs. Selected val assignment or clear changes only owned val, retaining opaque named flags without a new semantic decoder or normalization waiver. Charge actual additional row raw storage in the existing layout retained-key cost helper without a larger budget. Prove real old-source RED and fixed GREEN, unrelated dirty public append, save and reopen, observed/source writer results and all49 unchanged baselines.
+
+Intake Q-S961-INT-2390. Independent design approval, exclusive source leases and the ordinary lifecycle remain required. F-X394 remains performance-only. No source, runtime, acceptance or release authority follows registration.
+
+
+### F-X410, Preserve paragraph cnfStyle scalar identity through attributed replay
+
+**Sprint**: S96.1
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md, Producer read and writer authority. 07-inheritance-and-resolution.md, Word defaults and source ownership. 10-bindings-spec.md, existing conditional-region and document edit contracts. 12-testing-strategy.md, source-sensitive current publication and The hash harness.
+
+Repair the distinct source-derived attributed paragraph cnfStyle route that passes a twelve-bit String through a Boolean writer. Preserve current scalar identity and unmodeled qualified payload through actual dirty writes, genuine Some and None assignments and save/reopen. Keep existing genuine toggles and justification unchanged. Its deciding regression must produce an actual old-source semantic RED, since the two public diagnostic inputs contain no paragraph cnfStyle. Use existing paragraph_properties.rs and existing test entrypoints without an API, decoder or struct-field change. All49 baselines remain unchanged and are never rerecorded.
+
+Intake Q-S961-INT-2391. Independent design approval, exclusive source leases and the ordinary lifecycle remain required. F-X394 remains performance-only. No source, runtime, acceptance or release authority follows registration.
