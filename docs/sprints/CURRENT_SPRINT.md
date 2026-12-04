@@ -14112,3 +14112,202 @@ No formal feature status change.
 The same actual FULL16 batch fails the revision control at document.rs22322 on its outer-Field lookup before the edit callback. INT adopts actual constructor and instruction/root census to determine the precise admission or selector frontier. Keep mandatory original read-context validation, ordered direct and nested Math, Ruby facts, surviving child map and Some/None work preconditions. A corrected supported fixture or actual production repair needs source-backed diagnosis and independent assessment, with no fake root, cleared context or weakened coverage. No revision callback or later assertion has passed in this failed body.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2413, CHECK retained layout operand must include the latest genuine affected artifact
+
+The unapplied F387 WIP16 CHECK finalizer selects all four upper retained pins from historical F358 upper27. Actual Q2404 BUILD20049 produced a distinct new layout executable path and body copy, omitted by that historical-only selection. Root actual63df51 authenticates genuine ARTIFACT, exact BUILD Cargo row, full execution manifest and current pair. The old distinct executable remains unchanged. INT adopts separate genuine role custody for the current affected-layout pair with the unchanged upper Native pair, preserving every historical original/copy and exact224 inventory. Do not rehash an arbitrary file into current authority. Initial suspicion of an in-place replacement is corrected by the actual distinct-path evidence. Preserve template1 and independently assess the successor.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2414, CHECK postauth must not advance compiler authority from an incomplete attempt
+
+Independent CHECK template review identifies unconditional qualifying compiler projection after a permitted zero-child STOP, with compiler exit None. INT adopts a single complete actual CHECK predicate before any qualifying GLOBAL or same-F387 pointer projection. Require one actual compiler child, normal END, no STOP, completed guarded epoch and matching actual outer result. Ordinary complete CHECK101 remains failed type feedback with an honest compiler receipt. A stopped or incomplete attempt retains all raw child and Root wait/release evidence, with qualifying compiler pointer fields absent and an explicit Root disposition required. No setup-only attempt becomes a new compiler authority. Preserve template1 and independently assess the corrected successor before execution.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2415, Q2404 new-layout scalar labels contain the old distinct original hash
+
+Actual20049 ARTIFACT and BUILD Cargo identify the genuine new5dd2c0 executable and body copy as80439360/540c8d16. END.new_layout_original and TRANSITION.actual_new_original_whole instead contain80775168/36ac0416, the unchanged old4f2b83 executable hash. Root independently authenticated both paths and the complete original manifest. INT adopts the preserved provenance supplement distinguishing the two real artifacts and disclosing the mislabeled scalar fields. Keep all original evidence immutable. Future current-layout authority uses genuine ARTIFACT/Cargo/owner/wait/body-copy custody, without changing prior test outcomes or inventing a new run.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2416, Keep the cnfStyle explanation with the extracted helper
+
+Independent F409 extraction pass1 finds the existing cnfStyle-only lexical explanation left above the broader positioned PPr writer after its helper moves. INT adopts moving those same three comment lines with the exact shared helper in properties.rs. Preserve all helper body bytes, five caller expressions and baseline test controls. No behavior change belongs in the extraction commit. Repeat independent affected assessment before the separate extraction checkpoint.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2417, Additional table carrier validation needs genuine traversal accounting
+
+F409 implementation preparation identifies that PropertyReplayContext exposes FieldXmlEmission, whose existing normalized output ledger tracks actual emitted reservation and transport rather than parser visits. The approved table-only same-Reader structural validation adds real traversal and failed-prefix work. INT adopts a concrete source-backed accounting closure before extending the four-file source footprint. Do not bill parser visits as invented output bytes, add an unowned work bank, increase an allowance or fabricate a fresh operation. Preserve the current extraction and baseline controls. Actual existing ledger owner, acquisition path, None behavior and failure priority require independent affected contract assessment before any additional source grant. Other bounded candidate work and genuine old-source baseline tests continue.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2418, Reconcile the actual historical lower executable rebuilt by RED
+
+Actual F387 RED37940/wait84bdc4 has BUILD0 followed by a failed postguard, no catalogue or body. Exactly one retained224 path changed: historical own lower libtest319aa9a, identified by the actual BUILD Cargo record. The current lower4fe4d329 and all other selected paths remain unchanged. The predeclared transition guard allowed only the current lower path and correctly refused this undeclared historical-path transition. INT adopts a separate explicit Root custody reconciliation proving actual Cargo/source/owner/wait and preserved old copy, retaining the new artifact with temporary old-production purpose and updating only its exact current inventory pin. Do not advance qualifying compiler or normal role pointers from this incomplete attempt. Revalidate the complete source, normal roles, other artifacts and environment before releasing the lane. A fresh separately granted bounded protocol may then continue with actual updated inventory, without claiming any test already ran or weakening unrelated guards.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2419, F409 baseline compiler projection must share complete feedback predicate
+
+Independent baseline5 method audit finds the compiler receipt emitted whenever BUILD exists, despite a failed build or later STOP/incomplete groups. Baseline artifact feedback already uses the complete5 predicate. INT adopts that same actual all-five normal END, no STOP, full guards and outer/body agreement before qualifying compiler projection. Preserve raw attempts and Root wait/release evidence on incomplete paths without advancing qualifying compiler pointers. Ordinary complete baseline failures remain failed feedback. Preserve preparation1 and independently assess the corrected successor before execution.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2420, F409 affected-layout preflight must use its actual receipt schema
+
+Independent baseline5 audit finds FINALIZE expects actual_Root_session, actual_Root_wait_chunk and outer_exit inside Q2404 ROOT-AUTH, whose real schema records body coverage rather than those fields. INT adopts the genuine20049 owner/wait/END/Cargo/body/final-manifest and Q2415 supplement mechanism, with each fact read from its actual owner. Never fabricate missing keys or treat another controller schema as this receipt. Preserve actual evidence, historical layout copy and all normal/current retained artifacts. Independently assess the corrected finalizer before target creation.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2421, F409 must bind the actual retained inventory acquisition
+
+Independent baseline5 audit identifies retention_acquisition left null by FINALIZE although RUN requires its actual state_value and receipt. The later extracted guard would fail after target creation. INT adopts binding the genuine dynamic retained224 state and authenticated receipt before any dependent guard, retaining the exact source path/hash set and actual owner/wait custody. No default or invented acquisition may replace that evidence. Preserve preparation1 and fix this omission together with Q2419 and Q2420 in one independently assessed successor.
+
+
+The same acquisition rule also applies to F387 normalcurrent25 and F358 Q2411 diagnostic consumers. Independent current25 pass1 and Root diagnostic followup identify the same missing selected-live-pointer and inventory owner/auth/final-manifest link. Bind the real selected source, rather than authenticating only the map or a separate compiler/role. Actual F387 completed records use complete_feedback/stopped/guard with their manifest-bound END and epoch. Custody-only inventory remains valid without BODY qualification. After two unsuccessful Q2421 repair attempts, INT escalated this concrete schema contract to fresh independent reviewer f409_baseline_review3, then entered a distinct normal remediation phase with different-agent review retained. Fix all three copied consumers consistently under this existing shared ID.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2422, Correct the real Cell-to-TcPr forwarding citation
+
+Independent Q2417 accounting contract review has no defect or smell and identifies one citation nit. The actual Cell-to-TcPr emission forwarding seat is table.rs3967, not3892. INT adopts correcting only that reference in a preserved successor proposal, retaining the substantive acquisition, Some/None, error-prefix and private-cost contract. Actual canonical amendment and any fifth-file source grant remain separate and pending baseline5 evidence.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2423, Derive finalization digest arguments from the actual reviewed files
+
+Two Root finalization calls stopped before compilation because manually supplied review-digest arguments were incorrect. Preserve both failed preflight receipts and do not treat either as an execution. INT adopts a structured invocation that reads actual review/source/receipt files, verifies their known full hashes, and derives each digest argument directly before calling the unchanged reviewed finalizer. Record the exact actual argv. A fresh operational directory preserves the failed attempts. This corrects argument construction without relaxing any digest, source or execution gate.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2424, Accept the actual singular one-test catalogue summary
+
+Actual F409 baseline19879/wait2b7fbf has BUILD0, positive CATlower4 and CATlayout1, all three child guards qualified, then controller STOP before any BODY. The runner expected 1 tests while actual pinned libtest correctly emits 1 test. POSTAUTH repeats that assumption and expects a readback the stopped runner did not write. INT adopts exact count-aware singular/plural classification, separate Root reconciliation of the actual positive catalogue without rewriting old raw evidence, and full partial-attempt custody before release. Preserve no-BODY/no-qualifying-compiler status. A fresh bounded five-child retry may reuse only the genuinely owned same-story target under explicit original acquisition and partial-custody proof. Do not label an existing target newly empty or replay any completed body.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2425, Preserve occupied opaque prefixes during table value insertion
+
+Independent F409 candidate review pass 1 found that missing-val insertion collects only root attribute name prefixes. A new root Word declaration can change an opaque mc:Ignorable token or expanded descendant QName that originally had unknown meaning. INT adopts collection of actual occupied uses through the same validation Reader, including namespace-bearing values and descendant scope, with discriminating Some and None partners. Keep original opaque bytes, error order and actual work accounting. Repair the unapplied candidate, then obtain independent re-review before application. The actual worker remains unchanged while baseline feedback is obtained.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2426, Preserve the genuine five-case baseline acquisition schema
+
+Independent F409 repaired23 method review pass1 found that the incoming52106 baseline predicate had been mechanically renamed to all23_pass. The genuine historical ROOT-AUTH records all5_pass=false. INT adopts the actual five-case acquisition predicate, preserving all historical receipts and keeping all23_pass only for the future repaired run. Re-review the bounded correction before actual finalization. No compiler attempt occurred.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2427, Borrow the actual counter fixture cached-result string
+
+Actual F409 repaired23 gate85121/wait502a9b stopped at BUILD-lib101 with one E0308 at crates/rdocx-oxml/src/text.rs:32720. The new accounting fixture passes a String from repeat(256), but the existing Field::new signature takes a borrowed str. INT adopts the one-borrow fixture correction, preserving test behavior and every production byte. No catalogue or BODY ran, and no lower/layout libtest Cargo artifact was emitted. Fully qualify failed-build custody before changing source, then rebind the exact corrected source and retry the finite gate. No repaired acceptance is claimed.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2428, Preserve distinct artifact receipts across both repaired builds
+
+Actual F40980917/wait058a56 has both guarded BUILD-lib0 and BUILD-native0, then FileExistsError before any catalogue or BODY. The two-build loop creates ARTIFACTS.json twice through an exclusive writer. INT adopts distinct append-only per-build records and one final aggregate, with honest stopped-prefix custody. Preserve the genuine Native copy and Cargo row that were created before the failed aggregate, and authenticate current owned originals from the actual partial compile before a fresh same-target retry. Historical52106 RED and copies stay immutable, and partial80917 gains no qualifying compiler or normal role. No arbitrary repinning, restored old executable, foreign224/current6 exception or completed BODY replay is permitted.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2429, Explicitly restart idle agent tasks
+
+The Q2428 recovery request was sent with send_message after its author had ended the preceding phase. Queued messages do not start an idle agent turn, which delayed recovery preparation. INT adopts followup_task for an idle assigned agent and checks actual collaboration state after triggering it. Root explicitly restarted the task and confirmed all four active roles. No source or acceptance outcome is inferred from a queued message.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2430, Preserve ended review seals and separate later evidence
+
+A reviewer appended actual custody evidence to an already ended Q2428 report after Root finalization had bound its original5805-byte seal. INT adopts immutable ended review paths and separate later supplements. Root preserved the complete later6795-byte version separately, verified and restored the exact original5805-byte report to its original path, and recorded both full hashes and the transparent restoration. No compiler was launched with the mismatch, no verdict changed, and no source or execution evidence was discarded. Reauthenticate before grant.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2431, Match the complete F358 tracked-file receipt schema
+
+The F358 pre-edit applicator stopped before source, plan or progress writes when it compared three freshly computed pin fields with an existing five-field tracked receipt. The additional actual fields are stat_mode and index_mode. INT adopts authenticating all five fields, deriving index modes from the actual raw git stage records. Preserve the stopped authoring attempt and exact normal beforeimages. This is setup feedback, with no Rust, source mutation or product acceptance consequence.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2432, Use the unchanged Boolean writer spelling in the row fixture
+
+Actual F40993932/waitb8d3ad completed both builds, three catalogues and all23 bodies, with22PASS and one row-fixture failure. The new assertion expects w:hidden val0, while the unchanged write_word_toggle emits false. INT adopts a test-only exact spelling correction after original-writer verification. Preserve every preceding cnfStyle assertion and production byte. Re-review and rerun the affected whole case, retaining the actual old-source RED and22 unaffected PASS records under explicit source applicability. No product acceptance is inferred.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2433, Count the complete27 selected F387 catalogue cases
+
+Independent F387 current27 method review found RUN.py still requires25 total catalogued cases while the actual selected groups are core2, lower24 and Native1. INT adopts the exact27 total, preserving distinctness and all-three-catalogues-before-BODY requirements. Correct the sealed method in a new preparation and obtain independent affected re-review before runtime. No compiler or BODY ran for this method.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2434, Retain genuine cache constructor data across repeated edits
+
+Independent F358 FULL17 review traced that the first accepted Ruby property operation forwards Field identity and Ruby state but does not forward the retained sibling Run constructor metadata. The fresh current parser deliberately leaves this metadata absent. A second operation therefore lacks the genuine old cache-header operand required by the selected retained route. INT adopts a repair through the existing successful receiver handback using the same old identity and constructor DATA, with real repeated public operations and held-result partners. Preserve atomic ordering, old failures and actual work accounting. Missing DATA remains unavailable, with no new authority, bank or fallback. Source stays held until the independent report and bounded repair contract are reconciled.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2435, Use the genuine current lower acquisition for historical original custody
+
+Actual F387 Root finalizer40876/wait5e06ef stopped before compiler launch. Its historical98797 lower guard still requires the old whole for an original already genuinely replaced by normal15636. INT adopts qualification through the authenticated current same-role same-path acquisition, preserving historical copies, receipts and BODY evidence exactly. The current original must match its genuine complete current acquisition before BUILD, and only an actual same-role same-path Cargo BUILD may replace it afterward. No arbitrary repinning, foreign-role exception or restored executable is permitted. Preserve the partial finalized packet and STOP, create a fresh successor and obtain affected independent review.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2436, Match permission and full stat mode receipt schemas
+
+Root static Q2432 verification initially compared a permission-only mode420 receipt with full stat mode33188 and stopped without source or state mutation. INT adopts the actual per-packet mode schema, using permission bits for this8190 receipt and retaining full stat comparisons only where the receipt records full stat mode. Corrected Root verification672b17 authenticated all8190 files and modes, source8 and stage-NUL index. No product failure or test result is inferred.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2437, Read the actual list-based HLD receipt
+
+Independent review of the unused Root scoped-check preparation found that its guard treats HLD5 as a dictionary although the actual receipt is a list of five path-bearing records. The initial guard would raise AttributeError before any format or lint child. INT adopts iteration over the actual HLD record paths, preserving CONFIG30 dictionary handling and every other check. Retain preparation1, create a fresh successor and independently re-review the affected change before runtime. No source or compiler action occurred.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2438, Include the explicit existing-target retry grant
+
+Root omitted the existing same-target retry grant flag from the actual F409 execution authority. The reviewed runner stopped at SETUP with zero children in synchronous tool63e3c9, before any compiler or target mutation. INT adopts the complete explicit grant in a fresh unused byte-exact operational copy, preserving old authority, STOP and raw manifest. No session ID was returned, so custody records the actual tool chunk without inventing one. Reuse only the existing exact source/method/preflight applicability and unchanged actual live pointers. No test or compiler result is claimed.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2439, Consume the final optional Styles observer directly
+
+Actual F409 scoped16084/wait509abf records FMT0 and CLIPPY101. The compiler diagnostic identifies needless_option_as_deref at table.rs299 in the final observer use. INT adopts direct consumption of the existing optional observer at that final use, preserving callback order and emission behavior without a lint suppression. Fully authenticate source and artifact custody, make only the minimal correction, independently assess it and rerun affected lint. Existing local test outcomes remain subject to exact behavior applicability, with no broad replay solely for this expression.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2440, Keep incomplete lower11 feedback out of compiler projections
+
+Independent F358 FULL18 lower11 method review found that POSTAUTH offers a new released compiler receipt whenever a BUILD child exists even when complete_feedback is false. INT adopts complete normal END, no STOP, final guard and whole selected BODY agreement as prerequisites for a qualifying compiler projection. Preserve incomplete attempts separately with no role or predecessor credit. Repair in a fresh method successor and independently re-review before execution.
+
+No formal feature status change.

@@ -1,0 +1,7 @@
+# F-X409 Q2430 ended-review seal restoration
+
+Root preserves both exact independently authored review versions. The initial5805-byte Q2428 retry report, SHAe5e1f145da17e394bc53fc39091e371ba1319354d1e2a1960972180ee8e40924, had ended and was consumed by successful ungranted finalization60043/3a883e. The author subsequently added actual custody metadata at the same path after handing off the initial report. The resulting6795-byte report, SHAe92ad16b9d2f3a9d7d059187b9fdc3221b8c22a7128f7189118f7583f3a8e2c0, changed that already bound textual pin. No Rust launch followed the mismatch.
+
+The full6795-byte version is retained byte exact as F-X409-Q2428-retry-method-pass1-actual-custody-supplement-20261204.md. Root recovered the exact initial5805 bytes by separating only the added metadata section and its two corresponding sentence edits. Its complete original hash was independently checked before restoring the initial report path. Both versions remain present with their exact seals. Neither verdict nor finding changed, and no original execution, source, grant or artifact was rewritten.
+
+The ungranted operational method still binds the genuine initial report it actually consumed. The later factual custody validation remains independently preserved in the supplement, alongside actual Root custody48939/43341b. Future additions after an ended handoff use a separate supplement or numbered report. Root will reauthenticate all operational inputs before any grant. This record changes no product acceptance or compiler/role pointer.
