@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 435 | 353 | 56 | 22 |
-| **Total** | 766 | 635 | 56 | 71 |
+| X, Cross-cutting | 435 | 353 | 57 | 21 |
+| **Total** | 766 | 635 | 57 | 70 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1010,7 +1010,7 @@ HLD14 contract before adopting contributor changes.
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | S96.1 | M | done |
 | F-X407 | Prevent template publication from orphaning retained comment roots | S96.1 | M | in-progress |
 
-| F-X408 | Preserve imported section page size and columns XML | S96.1 | L | pending |
+| F-X408 | Preserve imported section page size and columns XML | S96.1 | L | in-progress |
 
 | F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | S96.1 | M | in-progress |
 

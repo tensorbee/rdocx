@@ -146,7 +146,7 @@
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | M | done | - |
 | F-X407 | Prevent template publication from orphaning retained comment roots | M | in-progress | codex |
 
-| F-X408 | Preserve imported section page size and columns XML | L | pending | - |
+| F-X408 | Preserve imported section page size and columns XML | L | in-progress | codex |
 
 | F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | M | in-progress | codex |
 
