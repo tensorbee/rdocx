@@ -14007,3 +14007,59 @@ No formal feature status change.
 Root full-read F408 proposal4 at c40fde identifies a valid original unknown sectPr subtree with the complete unqualified rdocxSectionLeaf shape as a collision with the proposed internal DATA envelope after public position-vector clearing. It must remain opaque original XML, not become a projected page-size or columns record. INT adopts an explicit source-origin escape distinction at the original unknown-node acquisition and one-time opaque replay, preserving its original bytes and Result domain. Complete caller-built DATA records remain subject to the expressly selected checked DATA policy, with no Source authority. Add actual original-input lookalike, nested marker, ordinary foreign-name, aligned and legacy-vector discriminators. F-X408 stays draft until the exact representation and complete consumer law pass independent assessment.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2398, F387 caller applicability must name its historical scope
+
+Independent applied WIP15 pass10 reports0 defects,0 smells,1 provenance nit at CALLER-APPLICABILITY.json:6. The inherited two-tuple correction flag belongs to WIP14 versus WIP13, while current WIP15 versus WIP14 changes only existing type visibility by11 bytes. INT adopts a separate corrected operative caller record and PROJECT source-manifest67 adapter, preserving every original66 member and all physical source/progress. The corrected field explicitly names its historical scope. Independent affected pass11 f77e4667 closes the nit with0 defects,0 smells,0 nitpicks. New method bindings must authenticate the operative67, corrected caller and fresh handover rather than silently treat old documentary flags as current. No compiler or body acceptance is supplied.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2399, Opaque section page size assignments need a single-leaf output law
+
+Independent F408 contract pass2 reports D1 at .claude/plans/F-X408-design.md:65. Preserving an opaque Start pgSz while generating a second pgSz for a real Section::set_page_size call violates schema cardinality. INT adopts an explicit preserve-or-refuse assignment and publication law, retaining original unsupported payload and actual parser domains. No silent payload loss, duplicate schema leaf or permissive reopen waiver qualifies. Revise the draft with an actual opaque Start plus genuine setter discriminator and atomic refusal coverage before independent reassessment.
+
+No formal feature status change. F-X408 remains draft.
+
+
+## Q-S961-INT-2400, Section DATA envelopes need an exact default namespace representation
+
+Independent F408 contract pass2 reports D2 at .claude/plans/F-X408-design.md:33. An unqualified marker cannot simultaneously inherit a nonempty default namespace and contain an unchanged unprefixed Word leaf under that binding. INT adopts an exact representation and symmetric marker recognition and original-ingress escape law. Cover inherited nonempty default, explicit empty default, local leaf override and foreign marker partners for original ingestion and caller-built DATA. Preserve original bytes and namespace meaning, without Source authority or a new public field. Obtain independent contract closure before approval.
+
+No formal feature status change. F-X408 remains draft.
+
+
+## Q-S961-INT-2401, Upper feedback must retain a stopped runner outcome
+
+Independent F358 upper27 method pass1 reports D1 at ROOT-TEMPLATES/POSTAUTH.py:55. A runner STOP after the five child records can leave complete true and publish successful upper custody despite outer exit1. INT adopts absence of STOP, genuine successful END and final guard, and actual outer/body agreement as completion prerequisites. Preserve raw child outcomes, compiler provenance and retention, with explicit Root disposition and no successful upper artifact projection for a stopped run. Ordinary complete101 body failures stay failed feedback. Remediate the unused method and obtain independent affected assessment before execution.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2402, Paragraph conditional formatting getters belong to immutable views
+
+Actual F410 RED2 Native compiler diagnostics identify the design claim of Paragraph::conditional_formatting as incorrect. The setter is on mutable Paragraph at paragraph.rs2538, the getter on ParagraphRef at3438. INT adopts existing sequential immutable pre-edit, mutable setter, fresh and reopened observations, respecting real Rust borrow domains and preserving Python held-object coverage where callable. No new public API or fictional simultaneous borrow is introduced. Independent affected contract assessment precedes product remediation. Genuine lower scalar/clear RED remains recorded separately.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2403, Fresh design and review prose must pass the standing punctuation gate
+
+Actual prose_check after intake reports28 prose semicolons in the F408 draft and1 in the F358 source pass6 review. INT adopts punctuation-only repair. The next F408 draft removes its28 semicolons without changing contracts. Root preserves the complete original F358 review under scratch before replacing its prose semicolon with a full stop. Historical completed seals retain original hashes as historical evidence, and fresh method bindings must authenticate the corrected current report. No source, acceptance or historical test result changes.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2404, Nested signed ruby child baseline control fails current layout
+
+Actual current FULL14 upper27 Root46140/wait5c4c16 completes BUILD and all five children with Native12PASS and layout14PASS1FAIL, zero ignored, no runner STOP. engine::tests::fx358_nested_signed_child_uses_real_metrics_for_base_rt_and_missing_ancestor_raise fails at crates/rdocx-layout/src/engine.rs:20405 on the exact baseline versus top assertion. INT adopts independent source and fixture diagnosis against the actual bundled metrics, nested base/annotation ownership and missing ancestor raise contract before a minimal repair. Do not weaken the assertion to a ceiling, claim a passing suite, or rerun unaffected lower87. Preserve the original full failing body, actual26 successes and real compiler/artifact provenance. F-X358 remains running with complete provider and final riders pending.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2405, Grouped placement interface must migrate the inactive caller
+
+Independent F387 placement proposal pass1 d099f03a reports D1 at candidate text.rs23285 and content_control.rs1773/1781/1794. The proposed shared helper accepts range/window tuples but the real inactive projection caller still passes bare physical ranges also retained in public content_spans. INT adopts the smallest explicit inactive caller adaptation, retaining its existing content_spans and None context, ordinary Result and actual allocation/copy costs. No fabricated parent/window, new parser or optional hidden backing is authorized. The proposal remains unapplied and incomplete until caller and full grouped-row lifetime/transport/commit obligations are independently closed.
+
+No formal feature status change.
