@@ -28393,3 +28393,46 @@ def test_fragment_selected_modern_comment_metadata(surface, policy_name, case):
     assert held_source.text == "F378-source"
     assert source.comments == source_comments
     print(f"F381 PYTHON_END surface={surface} policy={policy_name} case={case}")
+
+
+def test_paragraph_cnf_style_scalar_survives_public_append(tmp_path):
+    import rdocx
+    from xml.etree import ElementTree as ET
+
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    original = rdocx.Document()
+    original.add_paragraph("selector owner")
+    payload = original.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    carrier = (b"<w:pPr><w:cnfStyle w:val='100000000001' "
+               b"xmlns:x='urn:producer' x:keep='a&#38;b'/></w:pPr>")
+    body, count = re.subn(rb"(<w:p(?:\s[^>]*)?>)",
+                          lambda match: match[1] + carrier,
+                          parts["word/document.xml"], count=1)
+    assert count == 1
+    parts["word/document.xml"] = body
+    supplied = io.BytesIO()
+    with zipfile.ZipFile(supplied, "w") as archive:
+        for name, content in parts.items():
+            archive.writestr(name, content)
+    document = rdocx.Document.from_bytes(supplied.getvalue())
+    held = document.paragraphs[0]
+    assert held.text == "selector owner"
+    assert "100000000001" in held.xml
+    returned = document.add_paragraph("dirty append")
+    assert returned.text == "dirty append"
+    assert held.text == document.paragraphs[0].text == "selector owner"
+    path = tmp_path / "cnf-scalar.docx"
+    document.save(str(path))
+    reopened = rdocx.Document(str(path))
+    assert [p.text for p in reopened.paragraphs] == ["selector owner", "dirty append"]
+    for saved in [path.read_bytes(), reopened.to_bytes()]:
+        with zipfile.ZipFile(io.BytesIO(saved)) as archive:
+            current = archive.read("word/document.xml")
+        assert b"x:keep='a&#38;b'" in current
+        assert b"xmlns:x='urn:producer'" in current
+        node = ET.fromstring(current).find(".//{" + word + "}cnfStyle")
+        assert node is not None
+        assert node.attrib["{" + word + "}val"] == "100000000001"
+        assert node.attrib["{urn:producer}keep"] == "a&b"

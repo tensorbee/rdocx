@@ -1839,7 +1839,15 @@ and `w:tcPr` are modeled at their schema ranks beside its `w:tblPr`.
 conversion applies. `w:cnfStyle` on `w:pPr` is modeled at its schema slot
 between `w:divId` and `w:rPr`, and the source element is retained as an
 attribute carrier so the per-region attribute form of `CT_Cnf` survives being
-modeled.
+modeled. Its scalar remains a String and never enters Boolean toggle replay.
+An unchanged selected carrier keeps its lexical attributes, while a current
+scalar edit splices only namespace-qualified Word `val` content. Clearing the
+scalar removes owned `val` attributes from the selected and earlier assigned
+carriers at their original positions, without erasing opaque attributes or
+reviving an earlier value. Named-only and expanded raw-only occurrences stay
+nonprojecting. Retained output uses the actual property namespace and resource
+checks. A cleared raw carrier has no generated scalar assignment to report to
+Styles observation, so unsupported correspondence declines conservatively.
 
 The native table facade authors auto, fixed-twip, and percentage widths through
 one typed width mode. Checked physical measurements must be nonnegative and fit

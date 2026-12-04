@@ -21584,6 +21584,110 @@ for image in (first, second):
     }
 
     #[test]
+    fn cnf_style_scalar_carrier_keeps_val_after_dirty_append() {
+        let mut document = Document::new();
+        let mut paragraph = document.add_paragraph("selector");
+        paragraph.set_conditional_formatting(Some(TableConditionalFormatting {
+            first_row: true,
+            last_row_first_column: true,
+            ..TableConditionalFormatting::default()
+        }));
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+        let body =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let original = r#"<w:cnfStyle w:val="100000000001"/>"#;
+        assert_eq!(body.matches(original).count(), 1);
+        let retained =
+            r#"<w:cnfStyle w:val='100000000001' xmlns:x='urn:producer' x:keep='a&#38;b'/>"#;
+        package.set_part(
+            "/word/document.xml",
+            body.replace(original, retained).into_bytes(),
+        );
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut carried = Document::from_bytes(bytes.get_ref()).unwrap();
+        assert!(
+            carried
+                .paragraph(0)
+                .unwrap()
+                .conditional_formatting()
+                .unwrap()
+                .first_row
+        );
+        let unchanged =
+            OpcPackage::from_reader(std::io::Cursor::new(carried.to_bytes().unwrap())).unwrap();
+        let unchanged_body =
+            std::str::from_utf8(unchanged.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(unchanged_body.contains(retained), "no-edit source partner");
+        assert_eq!(carried.add_paragraph("dirty append").text(), "dirty append");
+        let saved = carried.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        let selection = reopened
+            .paragraph(0)
+            .unwrap()
+            .conditional_formatting()
+            .expect("dirty publication keeps the twelve-bit scalar");
+        assert!(selection.first_row && selection.last_row_first_column);
+        let package = OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(body.contains("x:keep='a&#38;b'"), "{body}");
+        assert_eq!(body.matches("cnfStyle").count(), 1, "{body}");
+    }
+
+    #[test]
+    fn cnf_style_scalar_public_clear_keeps_nonowned_payload_after_dirty_append() {
+        let mut document = Document::new();
+        let mut paragraph = document.add_paragraph("selector");
+        paragraph.set_conditional_formatting(Some(TableConditionalFormatting {
+            first_row: true,
+            ..TableConditionalFormatting::default()
+        }));
+        let mut package =
+            OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+        let body =
+            String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+        let original = r#"<w:cnfStyle w:val="100000000000"/>"#;
+        assert_eq!(body.matches(original).count(), 1);
+        let retained = concat!(
+            "<w:cnfStyle w:val='100000000000' xmlns:x='urn:producer' x:first='kept'/>",
+            "<w:cnfStyle w:val='000000000001' xmlns:x='urn:producer' x:last='kept'/>",
+        );
+        package.set_part(
+            "/word/document.xml",
+            body.replace(original, retained).into_bytes(),
+        );
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut carried = Document::from_bytes(bytes.get_ref()).unwrap();
+        assert!(
+            carried
+                .paragraph(0)
+                .unwrap()
+                .conditional_formatting()
+                .unwrap()
+                .last_row_first_column
+        );
+        carried
+            .paragraph_mut(0)
+            .unwrap()
+            .set_conditional_formatting(None);
+        assert_eq!(carried.paragraph(0).unwrap().conditional_formatting(), None);
+        carried.add_paragraph("dirty append");
+        let saved = carried.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(
+            reopened.paragraph(0).unwrap().conditional_formatting(),
+            None
+        );
+        let package = OpcPackage::from_reader(std::io::Cursor::new(saved)).unwrap();
+        let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        assert!(body.contains("x:first='kept'"), "{body}");
+        assert!(body.contains("x:last='kept'"), "{body}");
+        assert_eq!(body.matches("cnfStyle").count(), 2, "{body}");
+    }
+
+    #[test]
     fn untouched_conditional_regions_serialize_byte_for_byte() {
         let region = concat!(
             r#"<w:tblStylePr w:type="firstRow" x:note="kept" xmlns:x="urn:producer">"#,

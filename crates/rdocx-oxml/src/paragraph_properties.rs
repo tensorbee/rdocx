@@ -3547,6 +3547,145 @@ fn write_justification<W: std::io::Write>(
     start.write(writer, true)
 }
 
+// This branch owns only Word val on a reader-selected cnfStyle carrier.
+// Attribute and namespace checks precede lexical span selection. The original
+// header, quotes, declarations and opaque suffix otherwise remain byte exact.
+fn write_cnf_style_source<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    value: Option<&str>,
+    context: &crate::text::PropertyReplayContext<'_>,
+) -> Result<()> {
+    let invalid =
+        || crate::error::OxmlError::InvalidValue("cnfStyle scalar source bounds missing".into());
+    let mut reader = Reader::from_reader(raw);
+    let (start, close) = match reader.read_event()? {
+        Event::Empty(start) => (start, 2usize),
+        Event::Start(start) => (start, 1usize),
+        _ => return Err(invalid()),
+    };
+    let snapshot = crate::text::emitted_bindings();
+    let bindings = context
+        .original
+        .map_or_else(|| snapshot.bindings(), |original| original.to_vec());
+    let mut prefixes = crate::numbering::property_scalar_prefixes(&start, &bindings)?;
+    if context.original.is_none() && !crate::text::scoped_property_names(context.role) {
+        // The ordinary legacy reader admits its conventional w alias. Real
+        // local declarations still override it, including a foreign shadow.
+        prefixes = word_prefixes_at(&start, &["w".to_owned()])?.into_owned();
+    }
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        std::str::from_utf8(attribute.key.as_ref())?;
+        attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
+    }
+    if value.is_some() && get_word_val_attr(&start, &prefixes)?.as_deref() == value {
+        let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
+        return context.write_raw(writer, &raw);
+    }
+    let attrs = start.attributes_raw();
+    let offset = usize::try_from(reader.buffer_position())
+        .map_err(|_| invalid())?
+        .checked_sub(close)
+        .and_then(|n| n.checked_sub(attrs.len()))
+        .ok_or_else(invalid)?;
+    let mut edits = Vec::new();
+    let mut cursor = 0usize;
+    while cursor < attrs.len() {
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        if cursor == attrs.len() {
+            break;
+        }
+        let key_start = cursor;
+        while attrs
+            .get(cursor)
+            .is_some_and(|b| !b.is_ascii_whitespace() && *b != b'=')
+        {
+            cursor += 1;
+        }
+        let key = &attrs[key_start..cursor];
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        if attrs.get(cursor) != Some(&b'=') {
+            return Err(invalid());
+        }
+        cursor += 1;
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        let quote = *attrs
+            .get(cursor)
+            .filter(|b| matches!(**b, b'\'' | b'"'))
+            .ok_or_else(invalid)?;
+        cursor += 1;
+        let value_start = cursor;
+        while attrs.get(cursor).is_some_and(|b| *b != quote) {
+            cursor += 1;
+        }
+        if cursor == attrs.len() {
+            return Err(invalid());
+        }
+        if is_word_attribute(key, b"val", &prefixes) {
+            edits.push(if value.is_some() {
+                offset + value_start..offset + cursor
+            } else {
+                offset + key_start..offset + cursor + 1
+            });
+        }
+        cursor += 1;
+    }
+    if edits.is_empty() {
+        return Err(invalid());
+    }
+    let added = value
+        .unwrap_or("")
+        .bytes()
+        .try_fold(0usize, |length, byte| {
+            length
+                .checked_add(match byte {
+                    b'&' => 5,
+                    b'<' | b'>' => 4,
+                    b'\'' | b'"' => 6,
+                    b'\t' => 4,
+                    b'\n' | b'\r' => 5,
+                    _ => 1,
+                })
+                .ok_or_else(invalid)
+        })?;
+    let mut length = raw.len();
+    for span in &edits {
+        length = length
+            .checked_sub(span.len())
+            .and_then(|n| n.checked_add(added))
+            .ok_or_else(invalid)?;
+    }
+    if length > isize::MAX as usize {
+        return Err(invalid());
+    }
+    if let Some(emission) = context.emission {
+        emission.reserve_inner_xml(length)?;
+    }
+    let mut merged = Vec::with_capacity(length);
+    let mut copied = 0usize;
+    for span in edits {
+        merged.extend_from_slice(&raw[copied..span.start]);
+        if let Some(value) = value {
+            crate::text::append_escaped_attribute(&mut merged, value);
+        }
+        copied = span.end;
+    }
+    merged.extend_from_slice(&raw[copied..]);
+    let raw = crate::text::without_publication_word_declaration(&merged, context.role)?;
+    let _transport = context
+        .emission
+        .map(|emission| emission.prepaid_xml_transport(&raw))
+        .transpose()?;
+    context.write_raw(writer, &raw)
+}
+
 fn write_ppr_with_positioned_raw<W: std::io::Write>(
     writer: &mut Writer<W>,
     generated: &[u8],
@@ -3567,8 +3706,9 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
     let mut raw_order = (0..ppr.revision_xml.len())
         .filter(|index| {
             let position = ppr.revision_xml_positions[*index];
-            (matches!(position.0, PPR_TABS_SLOT | PPR_BORDER_SLOT)
-                && raw_is_modeled_attribute_carrier(position))
+            (position.0 == PPR_CNF_STYLE_SLOT && ppr.cnf_style.is_none())
+                || (matches!(position.0, PPR_TABS_SLOT | PPR_BORDER_SLOT)
+                    && raw_is_modeled_attribute_carrier(position))
                 || replay_modeled_toggle_raw(position, ppr_modeled_toggle_present(ppr, position.0))
         })
         .collect::<Vec<_>>();
@@ -3652,58 +3792,70 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                     styles.as_deref_mut(),
                 )?;
                 let styles_start = styles.as_ref().map(|observer| observer.position.get());
-                let attributes = crate::properties::modeled_toggle_attributes(
-                    &ppr.revision_xml,
-                    &ppr.revision_xml_positions,
-                    slot,
-                )?;
-                if !attributes.is_empty() {
-                    let local = element.local_name();
-                    let mut lexical = BytesStart::new("toggle");
-                    for (name, value) in &attributes {
-                        crate::text::push_attribute_value(
-                            &mut lexical,
-                            name.as_ref(),
-                            value.as_ref(),
-                        );
-                    }
-                    let retained = lexical
-                        .attributes()
-                        .map(|attribute| {
-                            let attribute = attribute?;
-                            Ok((
-                                std::str::from_utf8(attribute.key.as_ref())?.to_owned(),
-                                std::str::from_utf8(&attribute.value)?.to_owned(),
-                            ))
-                        })
-                        .collect::<Result<Vec<_>>>()?;
-                    if slot == PPR_JUSTIFICATION_SLOT {
-                        let value = ppr.jc.expect("generated selected justification");
-                        let name = element.name();
-                        let prefix = std::str::from_utf8(name.as_ref())?
-                            .split_once(':')
-                            .map_or("", |(prefix, _)| prefix);
-                        write_justification(writer, prefix, value, context, &retained)?;
-                    } else {
-                        let event_prefixes =
-                            crate::numbering::word_prefixes_at(&element, &root_word_prefixes)?;
-                        let value = parse_word_toggle(&element, &event_prefixes)?;
-                        crate::run_properties::write_word_toggle(
-                            writer,
-                            std::str::from_utf8(local.as_ref())?,
-                            value,
-                            context.role,
-                            context.original,
-                            emission,
-                            &retained,
-                        )?;
-                    }
+                if slot == PPR_CNF_STYLE_SLOT
+                    && let Some(index) = ppr.modeled_source_index(PPR_CNF_STYLE_SLOT)
+                {
+                    write_cnf_style_source(
+                        writer,
+                        &ppr.revision_xml[index],
+                        ppr.cnf_style.as_deref(),
+                        context,
+                    )?;
                 } else {
-                    let mut element = crate::text::FieldXmlStart::from_start(element, emission)?;
-                    for (name, value) in attributes {
-                        element.push(&name, &value)?;
+                    let attributes = crate::properties::modeled_toggle_attributes(
+                        &ppr.revision_xml,
+                        &ppr.revision_xml_positions,
+                        slot,
+                    )?;
+                    if !attributes.is_empty() {
+                        let local = element.local_name();
+                        let mut lexical = BytesStart::new("toggle");
+                        for (name, value) in &attributes {
+                            crate::text::push_attribute_value(
+                                &mut lexical,
+                                name.as_ref(),
+                                value.as_ref(),
+                            );
+                        }
+                        let retained = lexical
+                            .attributes()
+                            .map(|attribute| {
+                                let attribute = attribute?;
+                                Ok((
+                                    std::str::from_utf8(attribute.key.as_ref())?.to_owned(),
+                                    std::str::from_utf8(&attribute.value)?.to_owned(),
+                                ))
+                            })
+                            .collect::<Result<Vec<_>>>()?;
+                        if slot == PPR_JUSTIFICATION_SLOT {
+                            let value = ppr.jc.expect("generated selected justification");
+                            let name = element.name();
+                            let prefix = std::str::from_utf8(name.as_ref())?
+                                .split_once(':')
+                                .map_or("", |(prefix, _)| prefix);
+                            write_justification(writer, prefix, value, context, &retained)?;
+                        } else {
+                            let event_prefixes =
+                                crate::numbering::word_prefixes_at(&element, &root_word_prefixes)?;
+                            let value = parse_word_toggle(&element, &event_prefixes)?;
+                            crate::run_properties::write_word_toggle(
+                                writer,
+                                std::str::from_utf8(local.as_ref())?,
+                                value,
+                                context.role,
+                                context.original,
+                                emission,
+                                &retained,
+                            )?;
+                        }
+                    } else {
+                        let mut element =
+                            crate::text::FieldXmlStart::from_start(element, emission)?;
+                        for (name, value) in attributes {
+                            element.push(&name, &value)?;
+                        }
+                        element.write(writer, true)?;
                     }
-                    element.write(writer, true)?;
                 }
                 if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
                     if let Ok(end) = usize::try_from(reader.buffer_position()) {
@@ -3797,7 +3949,20 @@ fn write_ppr_raw_before<W: std::io::Write>(
         if position > before {
             break;
         }
-        if ppr.revision_xml_positions[index].0 == PPR_BORDER_SLOT
+        if ppr.revision_xml_positions[index].0 == PPR_CNF_STYLE_SLOT
+            && ppr.cnf_style.is_none()
+            && !replay_modeled_toggle_raw(ppr.revision_xml_positions[index], false)
+        {
+            // No generated cnfStyle event exists after a clear. Only actual
+            // selected/duplicate scalar carriers lose their owned Word val.
+            // Raw-only named or expanded source remains on ordinary replay.
+            write_cnf_style_source(writer, &ppr.revision_xml[index], None, context)?;
+            if let Some(observer) = styles.as_deref_mut() {
+                // This output has no modeled assignment to associate with the
+                // generated record. Keep the real raw write and decline proof.
+                observer.layer.decline();
+            }
+        } else if ppr.revision_xml_positions[index].0 == PPR_BORDER_SLOT
             && raw_is_modeled_attribute_carrier(ppr.revision_xml_positions[index])
         {
             let selected_index = ppr.modeled_source_index(PPR_BORDER_SLOT).unwrap();
@@ -3891,7 +4056,7 @@ fn write_ppr_raw_before<W: std::io::Write>(
 fn effective_ppr_raw_position(ppr: &CT_PPr, index: usize) -> (u8, usize) {
     let mut position = ppr.revision_xml_positions[index];
     position.1 = raw_occurrence(position);
-    if (position.0 == PPR_JUSTIFICATION_SLOT
+    if (matches!(position.0, PPR_JUSTIFICATION_SLOT | PPR_CNF_STYLE_SLOT)
         || PPR_MODELED_TOGGLES
             .iter()
             .any(|(_, slot)| *slot == position.0))
@@ -4317,6 +4482,220 @@ mod tests {
 
     fn parse_ppr(xml: &str) -> CT_PPr {
         try_parse_ppr(xml).unwrap()
+    }
+
+    #[test]
+    fn cnf_style_scalar_carrier_writer_modes() {
+        use crate::text::XmlWriteRole;
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let mut root = BytesStart::new("w:document");
+        root.push_attribute(("xmlns:w", W));
+        let _scope = crate::text::emitted_binding_scope(&root, false, false).unwrap();
+        let sources = [
+            r#"<w:cnfStyle w:val='100000000001' xmlns:x='urn:producer' x:keep='a&#38;b'/>"#,
+            r#"<q:cnfStyle xmlns:q='http://schemas.openxmlformats.org/wordprocessingml/2006/main' q:val='100000000001' xmlns:x='urn:producer' x:keep='a&#38;b'/>"#,
+        ];
+        for source in sources {
+            for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
+                for value in ["100000000001", "010000001000"] {
+                    let mut ppr = parse_ppr(source);
+                    assert_eq!(ppr.cnf_style.as_deref(), Some("100000000001"));
+                    ppr.cnf_style = Some(value.to_owned());
+                    let mut writer = Writer::new(Vec::new());
+                    ppr.write_xml_role(&mut writer, role, Some(&[("w", W)]))
+                        .unwrap();
+                    let bytes = writer.into_inner();
+                    let text = std::str::from_utf8(&bytes).unwrap();
+                    let mut reader = Reader::from_reader(bytes.as_slice());
+                    assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+                    let reopened = CT_PPr::from_xml(&mut reader).unwrap();
+                    assert_eq!(reopened.cnf_style.as_deref(), Some(value), "{text}");
+                    assert!(text.contains("x:keep='a&#38;b'"), "{text}");
+                    assert!(text.contains("xmlns:x='urn:producer'"), "{text}");
+                    assert_eq!(text.matches("cnfStyle").count(), 1, "{text}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cnf_style_scalar_set_and_clear_keep_nonowned_payload() {
+        use crate::text::XmlWriteRole;
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let mut root = BytesStart::new("w:document");
+        root.push_attribute(("xmlns:w", W));
+        let _scope = crate::text::emitted_binding_scope(&root, false, false).unwrap();
+        let source = concat!(
+            "<w:cnfStyle w:val='100000000000' xmlns:x='urn:producer' x:first='kept'/>",
+            "<w:cnfStyle w:val='000000000001' xmlns:x='urn:producer' x:last='kept'/>",
+        );
+        for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
+            let mut ppr = parse_ppr(source);
+            assert_eq!(ppr.cnf_style.as_deref(), Some("000000000001"));
+            ppr.cnf_style = None;
+            let mut writer = Writer::new(Vec::new());
+            ppr.write_xml_role(&mut writer, role, Some(&[("w", W)]))
+                .unwrap();
+            let bytes = writer.into_inner();
+            let text = std::str::from_utf8(&bytes).unwrap();
+            assert!(text.contains("x:first='kept'"), "{text}");
+            assert!(text.contains("x:last='kept'"), "{text}");
+            assert_eq!(text.matches("cnfStyle").count(), 2, "{text}");
+            let mut reader = Reader::from_reader(bytes.as_slice());
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let reopened = CT_PPr::from_xml(&mut reader).unwrap();
+            assert_eq!(reopened.cnf_style, None, "{text}");
+        }
+    }
+
+    #[test]
+    fn cnf_style_scalar_splice_keeps_actual_quota_and_namespace_refusal() {
+        use crate::text::{Field, PropertyReplayContext, WordOperationWork, XmlWriteRole};
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let ppr =
+            parse_ppr("<w:cnfStyle w:val='100000000001' xmlns:x='urn:producer' x:keep='a&#38;b'/>");
+        let index = ppr.modeled_source_index(PPR_CNF_STYLE_SLOT).unwrap();
+        let raw = &ppr.revision_xml[index];
+        let field = Field::new("PAGE", "1");
+        let work = WordOperationWork::model_fields(vec![&field]).unwrap();
+        let emission = work.field_xml_emission();
+        let bindings = [("w", W)];
+        let context = PropertyReplayContext {
+            role: XmlWriteRole::Source,
+            original: Some(&bindings),
+            foreign_word_namespace: None,
+            emission: Some(&emission),
+        };
+        let mut output = Writer::new(Vec::new());
+        let oversized = "&".repeat(100_000);
+        assert!(write_cnf_style_source(&mut output, raw, Some(&oversized), &context).is_err());
+        assert!(output.into_inner().is_empty());
+        assert!(work.resource_refused());
+
+        let mut destination = BytesStart::new("w:document");
+        destination.push_attribute(("xmlns:w", W));
+        destination.push_attribute(("xmlns:x", "urn:changed"));
+        let _scope = crate::text::emitted_binding_scope(&destination, false, false).unwrap();
+        // The actual retained carrier declares x locally, so it overrides the
+        // changed outer binding and remains a genuine successful partner.
+        let context = PropertyReplayContext {
+            role: XmlWriteRole::Publication,
+            original: Some(&bindings),
+            foreign_word_namespace: None,
+            emission: None,
+        };
+        let mut output = Writer::new(Vec::new());
+        write_cnf_style_source(&mut output, raw, None, &context).unwrap();
+        let output = output.into_inner();
+        assert!(
+            std::str::from_utf8(&output)
+                .unwrap()
+                .contains("x:keep='a&#38;b'")
+        );
+        // Remove only the test's local closure, then give the real original
+        // frame its binding. Scoped publication must refuse foreign replay.
+        let external = std::str::from_utf8(raw)
+            .unwrap()
+            .replace(" xmlns:x='urn:producer'", "");
+        let original = [("w", W), ("x", "urn:producer")];
+        let context = PropertyReplayContext {
+            original: Some(&original),
+            ..context
+        };
+        let mut refused = Writer::new(Vec::new());
+        assert!(write_cnf_style_source(&mut refused, external.as_bytes(), None, &context).is_err());
+        assert!(refused.into_inner().is_empty());
+    }
+
+    #[test]
+    fn cnf_style_scalar_styles_observer_preserves_some_and_clear() {
+        use crate::styles::CT_Styles;
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let xml = format!(
+            "<w:styles xmlns:w='{W}'><w:style w:type='paragraph' w:styleId='Selector'><w:pPr><w:cnfStyle w:val='100000000001' xmlns:x='urn:producer' x:keep='a&#38;b'/></w:pPr></w:style></w:styles>"
+        );
+        for value in [Some("100000000001"), Some("010000001000"), None] {
+            let mut model = CT_Styles::from_xml(xml.as_bytes()).unwrap();
+            model.styles[0].ppr.as_mut().unwrap().cnf_style = value.map(str::to_owned);
+            let plan = model.full_publication_plan().unwrap();
+            let output = plan.conservative_xml();
+            let text = std::str::from_utf8(output).unwrap().to_owned();
+            assert!(text.contains("x:keep='a&#38;b'"), "{text}");
+            assert_eq!(text.matches("cnfStyle").count(), 1, "{text}");
+            if value.is_none() {
+                assert!(!text.contains("w:val="), "{text}");
+            }
+            let reopened = CT_Styles::from_xml(output).unwrap();
+            assert_eq!(
+                reopened.styles[0]
+                    .ppr
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .as_deref(),
+                value
+            );
+            // The real observer's namespace qualification may conservatively
+            // decline a cleared raw carrier. Its output remains the writer's
+            // actual bytes, not a fabricated generated None assignment.
+            let (selected, _qualification) = plan.into_namespace_plan(None);
+            assert_eq!(selected, text.as_bytes());
+        }
+    }
+
+    #[test]
+    fn cnf_style_scalar_branch_does_not_change_toggle_neighbors() {
+        let ppr = parse_ppr(concat!(
+            "<w:keepNext w:val='0' xmlns:x='urn:producer' x:keep='yes'/>",
+            "<w:jc w:val='center'/>",
+            "<w:cnfStyle w:val='100000000001'/>",
+        ));
+        let mut writer = Writer::new(Vec::new());
+        ppr.to_xml(&mut writer).unwrap();
+        let bytes = writer.into_inner();
+        let mut reader = Reader::from_reader(bytes.as_slice());
+        assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+        let reopened = CT_PPr::from_xml(&mut reader).unwrap();
+        assert_eq!(reopened.keep_next, Some(false));
+        assert_eq!(reopened.jc, Some(ST_Jc::Center));
+        assert_eq!(reopened.cnf_style.as_deref(), Some("100000000001"));
+    }
+
+    #[test]
+    fn cnf_style_scalar_payload_keeps_order_and_context() {
+        use crate::text::XmlWriteRole;
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let mut root = BytesStart::new("w:document");
+        root.push_attribute(("xmlns:w", W));
+        let _scope = crate::text::emitted_binding_scope(&root, false, false).unwrap();
+        let source = concat!(
+            "<w:cnfStyle w:firstRow='1'/>",
+            "<w:cnfStyle w:val='010000001000' xmlns:x='urn:producer'>",
+            "<!--keep--><?keep data?><x:opaque x:keep='a&#38;b'/>",
+            "</w:cnfStyle>",
+        );
+        for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
+            let ppr = parse_ppr(source);
+            assert_eq!(ppr.cnf_style, None, "expanded and named-only stay raw");
+            let mut writer = Writer::new(Vec::new());
+            ppr.write_xml_role(&mut writer, role, Some(&[("w", W)]))
+                .unwrap();
+            let bytes = writer.into_inner();
+            let text = std::str::from_utf8(&bytes).unwrap();
+            assert!(text.contains("w:firstRow='1'"), "{text}");
+            assert!(
+                text.contains("<!--keep--><?keep data?><x:opaque x:keep='a&#38;b'/>"),
+                "{text}"
+            );
+            assert!(
+                text.find("w:firstRow").unwrap() < text.find("x:opaque").unwrap(),
+                "{text}"
+            );
+            let mut reader = Reader::from_reader(bytes.as_slice());
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let reopened = CT_PPr::from_xml(&mut reader).unwrap();
+            assert_eq!(reopened.cnf_style, None, "{text}");
+        }
     }
 
     #[test]
