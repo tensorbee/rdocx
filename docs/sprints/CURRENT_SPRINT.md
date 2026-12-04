@@ -14098,3 +14098,17 @@ No formal feature status change.
 Independent FULL16 lower3 method pass1 reports D2 at POSTAUTH.py54/59/75/78/79. Resetting epoch qualification alone still allows a lower-role projection after late runner STOP. INT adopts one genuine normal-END/no-STOP/final-guard/outer-body completion predicate governing every completed-feedback and completed-role claim. Preserve actual raw outcomes, compiler/artifact/retention evidence and ordinary complete BODY101 failed feedback. Stopped or incomplete feedback keeps the role absent and explicit Root disposition required. Assess all downstream claims, rather than repairing only one success flag. This applies the Q2401 completion law to this separate inherited three-child consumer before execution.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2411, Actual mapped Math and Ruby parent operations fail current read-fact validation
+
+Actual FULL16 M11 Root17927/waitb9f8e4 has BUILD0/CAT3/BODY0PASS3FAIL, zero ignored and no STOP. The real scoped normalization at document.rs22283 and public Ruby property rebuild at22388 both return InvalidValue normalized Ruby current/read facts changed. INT adopts source and actual-fact diagnosis across both parent paths and every affected validator caller. Preserve real operation/source maps, prior Ruby identity, current facts, held COW and error/resource obligations. Do not bypass the validator, fabricate facts, substitute fresh work or drop Math to make a healthy control pass. Distinct concrete causes must be disclosed rather than inferred identical from the shared message. Full M11 remains unqualified.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2412, Revision parent fixture must reach its real admitted outer Field
+
+The same actual FULL16 batch fails the revision control at document.rs22322 on its outer-Field lookup before the edit callback. INT adopts actual constructor and instruction/root census to determine the precise admission or selector frontier. Keep mandatory original read-context validation, ordered direct and nested Math, Ruby facts, surviving child map and Some/None work preconditions. A corrected supported fixture or actual production repair needs source-backed diagnosis and independent assessment, with no fake root, cleared context or weakened coverage. No revision callback or later assertion has passed in this failed body.
+
+No formal feature status change.
