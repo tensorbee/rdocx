@@ -1,0 +1,17 @@
+# F358 FULL33 temporary Field selection diagnostic review
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Independent different-author affected review of the16-label increment against the clean FULL32 basis in F-X358-FULL32-Q2556-role-leaf-diagnostic-source-pass1-20261205.md. All48 PROJECT manifest members authenticated. No source, scratch, progress, state, runtime or target changes were made.
+
+At `.claude/scratch/F-X358-Source16-namespace-implementation-20261203/CHECKPOINT-CURRENT-FULL33-FIELD-SELECTION-DIAGNOSTIC-20261205/DIAGNOSTIC.text.rs:14555`, the added test-only gate uses exactly the existing three test-thread names. The row count is an O1 Vec length. The actual reverse scan, Cache-only matching, reached range-visit charge and invalid exits remain unchanged. No source key, address, path contents or XML is printed.
+
+The source-key and path-width comparison blocks at `.claude/scratch/F-X358-Source16-namespace-implementation-20261203/CHECKPOINT-CURRENT-FULL33-FIELD-SELECTION-DIAGNOSTIC-20261205/DIAGNOSTIC.text.rs:14581` evaluate each original metered predicate once and preserve the original lazy OR order. The actual path-step loop, break and invalid handling at14593 remain in the same order. Both new failure prints use only the already reached boolean and invalid state. No second lookup, traversal or comparison is added.
+
+At `.claude/scratch/F-X358-Source16-namespace-implementation-20261203/CHECKPOINT-CURRENT-FULL33-FIELD-SELECTION-DIAGNOSTIC-20261205/DIAGNOSTIC.text.rs:14611`, the kind-specific extent branch still selects read.full or calls the original ruby_generated_cache_extent once. The let-else preserves the former question-mark None return. The same_range AND invalid comparison at14624 is evaluated once before the existing then_some selection. Neither an earlier rejected row nor a missing extent is converted into success. Sticky work, failed prefixes, stop policy and owner/source custody remain unchanged.
+
+At `.claude/scratch/F-X358-Source16-namespace-implementation-20261203/CHECKPOINT-CURRENT-FULL33-FIELD-SELECTION-DIAGNOSTIC-20261205/DIAGNOSTIC.text.rs:113510`, the group and row counts are O1 lengths on the actual existing vectors. The emitted/nonemitted labels at113521 occur at the original origin branch without repeating its test. Existing range visits, prior selection, selected_cache calls, duplicate rejection and selection=None refusal remain unchanged. Labels cannot fabricate a selected Field or diagnose an unvisited cause.
+
+All133 label categories match their actual source lines, retain the exact prior117 subset and keep the original three thread gates. The two actual changed owners are selected_cache and ruby_current_field. Both full diagnostic patches and both incremental patches independently apply in memory to their exact whole before/after images. The full inverse restores normalfa0ed05a10b7d6a720ed4f4f999351b6adcd2e6b9c3ef2757e752ee998ba60be, byteexact FULL32. Saved normal progress4b653fa9 and normal/diagnostic22/355/7807 maps are consistent, differing only at Text. All22 complete body hashes were checked directly against the immutable snapshots and equal FULL32.
+
+This is temporary diagnostic source assessment only. No compilation, runtime outcome, original-failure closure, normal-role, provider, resource, client or final acceptance credit is awarded. Root owns actual finite execution, full postauthentication and exact normal source/progress restoration. Review ENDED.

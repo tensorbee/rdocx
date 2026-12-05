@@ -1,0 +1,15 @@
+# F408 Q2553 shorthand and standard-format delta review pass2
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+This independently assesses only the later B2/Root-authored shorthand and standard-formatter correction. It does not reassess or award this reviewer an independent verdict on the original WIP11 lint implementation authored by this reviewer. Agent72's prior pass1 remains the unchanged mechanism/applicability basis. No source, progress, scratch, state, runtime or target changes were made.
+
+All42 ROOT-APPLICATION-FINAL-MANIFEST members in .claude/scratch/F-X408-WIP11-standard-format-Root-preparation2-Q2555-20261205 authenticated. All six BEFORE images equal the earlier sealed WIP11 source. The exact whole Document transformation to SHORTHAND.document.AFTER.rs contains only23 before_known: before_known to before_known and three before_frame: before_frame to before_frame substitutions. Each shorthand names the identical local binding at the same borrowed replay literal. There is no new evaluation, value, borrow, scope, call, allocation or source policy. This closes prior source pass1 D1/Q2553 without a lint allowance.
+
+The complete six AFTER images were compared against the shorthand Document and other five BEFORE images. All18109 literal tokens are byte-exact, covering raw XML, byte strings and assertions. All2788 comment bodies preserve content apart from layout. Identifier, operator and value-bearing token sequences agree after standard layout/optional trailing-comma and bare-identifier unary-operand parenthesis normalization. No changed expression, predicate, call, assignment, Result or error/work ordering was found. This is source syntax-equivalence assessment, not a compiler AST parse or lint execution.
+
+Only Borders, Document, RunProperties and Table bytes changed, within the six-file grant. Numbering/Text are whole-byte exact before/after. All six complete inline test-module suffixes remain byte-exact. Therefore prior24 and Styles2/Source6 semantic-case applicability is preserved, using prior72 mechanism assessment as the base. No extra semantic-body replay is earned solely by this correction/formatting delta. Historical outcomes remain historical rather than newly executed.
+
+TRACKED8249.AFTER reconciles four changed existing paths and8245 byte-exact other tracked paths, with every mode unchanged. SOURCE23.AFTER and SOURCE355.AFTER hashes agree with the full current map. Config30/HLD5 content pins and actual ignored worker progress match the prior sealed images. Added mode fields in the refreshed config/HLD dictionaries are documentary, not content changes. Index/artifact preservation and actual formatter0 Root70041/wait3ec43d are bound by the authenticated END/owner/postguard evidence. No manual product edit beyond the explicit26 shorthands is included.
+
+The actual formatter application is neither a fresh fmt-check nor a strict-Clippy pass. Those scoped gates and remaining installed/full-input/resource/49/final obligations stay due. This pass closes only the reported shorthand defect and confirms formatting-only applicability. Review ENDED.

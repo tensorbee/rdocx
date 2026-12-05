@@ -13814,3 +13814,268 @@ Actual F408 Root98588 waited4d1faa compiles and executes all24 with23PASS1FAIL. 
 ## Q-S961-INT-2508, Correct the publication review punctuation and prose result record
 
 Prose check17525 returns1 for a semicolon in Q2503 metadata review line7. INT replaces only the punctuation and preserves the original report bytes. Commit0df32bb10 prematurely stated prose passed before that failed result was inspected. A follow-up commit records the actual corrected gate result without rewriting history. The same check also identifies the WIP8 default-control review prose semicolon after that new file is tracked. It receives the same punctuation-only correction with its original bytes retained. Review verdicts, published metadata, failed runtime outcomes and all binaries remain unchanged. No formal status or acceptance change.
+
+
+## Q-S961-INT-2509, Close retained-column Styles observation coverage locally
+
+The F408 actual24 gate passes, but the local readiness crosswalk confirms that those cases do not exercise the actual Styles emitted-interval observer or nested-column Unproved/refusal behavior required by the existing plan. INT adopts a bounded genuine retained-column Styles writer/read/refusal discriminator in an existing inline test module using existing real observation seats. Preserve actual original inputs, depth/interval ownership and refusal rather than substituting modeled-value projection or inventing Source facts. No new observer, API, allowance, file or parser. Reuse the existing compiled six Source/columns consumers without a new build when applicable. The existing F-X408 story owns this local coverage closure. No final or full resource acceptance is inferred.
+
+
+## Q-S961-INT-2510, Validate terse catalogue identities without an absent summary
+
+Actual F358 diagnostic Root85058 waitedfdcb14 compiles and catalogues the exact three names successfully, then its wrapper requires a summary line suppressed by libtest terse format. Full591 protected and281 metadata postguards pass, no BODY ran. INT adopts exact-name/count admission from the saved real CAT0 output and a finite body-only continuation on the same unchanged Cargo executable/source, without another BUILD or catalogue replay. Preserve all three whole cases, raw failed wrapper evidence, actual pre/post guards and ordinary semantic failures. No normal role, retained248 or product acceptance advances. The independent F387 failed6 controller review identifies the same absent-summary assertion before execution. Its immutable successor removes only that assertion and retains exact six-name/count admission and real BODY summaries. This is local INT orchestration under F-X358 and F-X387.
+
+
+## Q-S961-INT-2511, Preserve actual source-only component handbacks for rich Field publication
+
+Actual F387 Root84131 waited5d7261 passes two of six prior failures. Three remaining Complex routes lose their rich-parent context while actual scanner child receipts succeed. The existing component tuple rejects an absent enclosing destination at Text26115 and the actual Hyperlink producer is unnecessarily gated on that destination at Text33491. INT adopts the cited AFTER84131 component handback recommendation. Keep actual captured T/C source facts with an explicit optional destination in the existing private tuple, use genuine original Hyperlink and Empty event receipts, and consume those facts through the existing publisher geometry and late pending-constructor validation. Preserve actual enclosing Some gates, ordinary observer-None, accounting, old Results and all38 controls. No invented parent tape, model hull, new bank, public API or Source authority. The separate Simple493 late-invalid failure is unresolved and receives no speculative product fix. Existing F-X387 owns implementation and independent review before runtime qualification.
+
+
+## Q-S961-INT-2512, Apply repository formatting to the current F408 source
+
+Actual Root22899 waita9f265 reports cargo fmt --all --check exit1 in thirteen existing F408 source files. Full8249 source and679 protected55 metadata postguards pass. Strict Clippy was not run after the failed prerequisite. INT adopts the standard toolchain formatter on exactly that observed source delta, preserving every beforeimage and rejecting any unexpected tracked-file change. This is formatting only, with independent review and fresh format/lint gates before scoped completion. Earlier semantic test evidence stays historical and requires explicit formatting applicability. Existing F-X408 owns the correction. No normal executable role or formal status changes.
+
+
+## Q-S961-INT-2513, Join emitted Run reads by their actual writer opening
+
+Actual F358 Root64369 waitdc8d68 reaches emitted.selected_missing with valid work in Q2489. The writer row is already bound to its actual owner and logical publication path, but the independent Run scan compares that logical path to physical reader paths at Text111291 before testing the actual emitted opening. Complex projection collapses model Runs while those independent read rows remain physical. INT adopts unique selection by the actual owner-bound writer opening, genuine selected extent and independent emitted origin, carrying the selected actual reader path through existing save and restore. The actual owner-paragraph normalization transaction may have no enclosing Field Cache, so use its real selected content-only output extent and strict parent read prefix there. A genuine enclosing Cache keeps its actual narrower extent. Never invent a Cache or apply an unqualified whole-buffer fallback. Preserve exact header and occurrence validation, work accounting and all22 assertions. No guessed ordinal, value-based owner, new Root or proof waiver. Existing F-X358 owns the repair and independent review.
+
+
+## Q-S961-INT-2514, Stage authentic prior Run roots after completed current comparison
+
+Actual Root64369 identifies retained.kind as the first failure in revision and Q2484. The ordinary ct_p Run branch fully validates at Text112950 through112987 but does not stage its authentic prior Run before path restoration. OrderedField returns before the separate RetainedField-only staging loop. The later ordinary reparse intentionally lacks an original-root request and loses that unstaged receipt. INT adopts the existing stage_prior_owner call only after successful current Run comparison and only for an existing Some(Run) original construction. Existing late installation performs the checked root-only copy after old Results and prior revalidation. Never create a root for None or stage a synthetic Field wrapper. Preserve whole-prior Ruby descendant suppression, failure order, accounting and all22 controls. Existing F-X358 owns implementation and independent review.
+
+
+## Q-S961-INT-2515, Correct F408 private writer argument grouping
+
+Actual Root51733 waitedbabc05 strict Clippy reports `this function has too many arguments (8/7)` at `crates/rdocx-oxml/src/borders.rs:309`. INT adopts related private replay arguments as one substantive context, preserving every actual caller, borrow and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2516, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:12261`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2517, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:12734`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2518, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:12735`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2519, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:12830`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2520, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:12882`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2521, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:12911`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2522, Correct F408 lazy section failure branch
+
+Actual Root51733 waitedbabc05 strict Clippy reports `this `if` statement can be collapsed` at `crates/rdocx-oxml/src/document.rs:12920`. INT adopts an equivalent lazy let-chain at this existing failure branch, retaining the original error take and return order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2523, Correct F408 lazy section failure branch
+
+Actual Root51733 waitedbabc05 strict Clippy reports `this `if` statement can be collapsed` at `crates/rdocx-oxml/src/document.rs:12921`. INT adopts an equivalent lazy let-chain at this existing failure branch, retaining the original error take and return order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2524, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:13122`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2525, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:13123`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2526, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:13124`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2527, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:13130`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2528, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:14120`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2529, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:14172`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2530, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:14176`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2531, Correct F408 private writer argument grouping
+
+Actual Root51733 waitedbabc05 strict Clippy reports `this function has too many arguments (9/7)` at `crates/rdocx-oxml/src/document.rs:14167`. INT adopts related private replay arguments as one substantive context, preserving every actual caller, borrow and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2532, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:14239`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2533, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:14241`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2534, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:14243`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2535, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:16587`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2536, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:16591`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2537, Correct F408 private writer argument grouping
+
+Actual Root51733 waitedbabc05 strict Clippy reports `this function has too many arguments (10/7)` at `crates/rdocx-oxml/src/document.rs:16581`. INT adopts related private replay arguments as one substantive context, preserving every actual caller, borrow and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2538, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:16633`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2539, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:16637`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2540, Correct F408 private writer argument grouping
+
+Actual Root51733 waitedbabc05 strict Clippy reports `this function has too many arguments (11/7)` at `crates/rdocx-oxml/src/document.rs:16626`. INT adopts related private replay arguments as one substantive context, preserving every actual caller, borrow and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2541, Correct F408 private writer argument grouping
+
+Actual Root51733 waitedbabc05 strict Clippy reports `this function has too many arguments (8/7)` at `crates/rdocx-oxml/src/document.rs:16881`. INT adopts related private replay arguments as one substantive context, preserving every actual caller, borrow and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2542, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/document.rs:17172`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2543, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/numbering.rs:656`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2544, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/numbering.rs:658`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2545, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/numbering.rs:735`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2546, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/numbering.rs:737`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2547, Correct F408 final optional work reborrow
+
+Actual Root51733 waitedbabc05 strict Clippy reports `derefed type is same as origin` at `crates/rdocx-oxml/src/numbering.rs:823`. INT adopts direct use of the existing optional mutable loan at its last use, preserving the same actual work owner and accounting. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2548, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/text.rs:31799`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2549, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/text.rs:31868`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2550, Correct F408 final optional work reborrow
+
+Actual Root51733 waitedbabc05 strict Clippy reports `derefed type is same as origin` at `crates/rdocx-oxml/src/text.rs:31971`. INT adopts direct use of the existing optional mutable loan at its last use, preserving the same actual work owner and accounting. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2551, Correct F408 section data type complexity
+
+Actual Root51733 waitedbabc05 strict Clippy reports `very complex type used. Consider factoring parts into `type` definitions` at `crates/rdocx-oxml/src/text.rs:31990`. INT adopts named private aliases for repeated section leaf data types, preserving their exact tuple layout, ownership and operation order. No lint suppression, public API, quota, Source permission or semantic test change. Existing F-X408 owns the repair, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2552, Select the actual retained child rows in the F358 receipt matrix
+
+Actual Root99923 waitede1c8 runs22 with18PASS4FAIL. Mode12 at Text64829 selects every prior_run row and now includes the legitimate ordinary Ruby-host header stage alongside the two actual retained CHILD and OTHER Runs. INT adopts fixture selection by the existing borrowed CHILD and OTHER Run pointers, preserving the exact expected count2 and all late reserve-failure assertions. Add a separate assertion for the genuine ordinary Ruby-host header row from the actual previous paragraph and its existing Some(Run) constructor. Do not remove the production stage or change the expected2 to3. The other three failures remain unresolved and require reached-leaf diagnostics on the current source before another product remedy. Existing F-X358 owns the bounded control correction and independent review.
+
+
+## Q-S961-INT-2553, Use shorthand in the new F408 replay literals
+
+Independent F408 WIP11 source review pass1 finds one defect at Document15603 and the nested replay calls16508,16552 and16576. The23 new replay literals retain identical field/value names that violate strict redundant_field_names. INT adopts only the existing field-init shorthand for before_known and the identical before_frame operands, preserving all borrowed values, reborrows, call positions and Results. Apply standard formatting, independently review the correction and repeat strict lint. No suppression, policy or test change. Existing F-X408 owns this bounded correction.
+
+
+## Q-S961-INT-2554, Resolve the newly failing F387 shared-shell context control
+
+Actual Root20293 wait95bcfa completes37 affected cases with32PASS5FAIL and full7109/protected770 postguards passed. The shared-shell and suffix control now fails at Text74622 for the Complex157 body, after passing in Root84131. The original four context and late-completion failures also remain. INT adopts reached-predicate diagnosis against the actual current source before a further product remedy, preserving the healthy controls, all ownership requirements and the exact failing assertions. The new source-only Empty/holder control and Native comparison pass. Historical Core2 remains separately source-applicable, not newly executed. Existing F-X387 owns the regression correction and independent review.
+
+
+## Q-S961-INT-2555, Preserve actual list schemas in the F408 formatter postguard
+
+Root method review finds an unexecuted postguard error in the WIP11 standard-format controller. SOURCE355.FINAL.json and HLD5.FINAL.json are actual lists of path-bearing records, while the proposed loop asserts that all four maps are dictionaries after source mutation. INT adopts explicit handling of those two existing list schemas and the existing SOURCE23 and CONFIG30 dictionaries, preserving every path, index field and unchanged record. No source or formatter execution occurred on this method. Seal the bounded successor and review it before Root execution. Existing F-X408 owns this local orchestration correction.
+
+
+## Q-S961-INT-2556, Carry the actual content-only parent role through ordinary Run comparison
+
+Actual F358 Root96784 wait6353f1 reaches join.exit.21 with valid work in Q2489. The ordinary ct_p Run descent clears synthetic_root through enter before the emitted physical read selector can use the genuine content-only transaction scope. INT adopts carrying only that saved actual parent role through this ordinary Run comparison, with existing unconditional restoration. General enter, synthetic Field dispatch and nested descents retain their existing role clearing. Preserve actual writer owner/logical Root/opening, unique independent origin and extent, strict parent prefix and all negative controls. This grants no Source authority or fabricated Cache. The other two failures have passed their earlier Run-header frontier but remain unlocalized later and receive no speculative product repair. Existing F-X358 owns implementation, independent review and actual qualification.
+
+
+## Q-S961-INT-2557, Bind the agreed F387 method report path before launch
+
+Root94655 wait266bec stops before any lane claim or Rust child because the method report used a shorter filename than the bound canonical path. INT corrects the single report filename, preserves the failed preflight and retries the unchanged controller. No source, executable role or compiler acceptance changes. The failed setup attempt is not a failed product test. Existing F-X387 owns this orchestration correction.
+
+
+## Q-S961-INT-2558, Keep Hyperlink component Run coordinates in their actual physical domain
+
+Actual F387 Root13719 wait21c060 reaches successful component append followed by rich reconstruction refusal. Source tracing shows the Hyperlink producer at Text43055 already imports Run ordinals using run_base plus actual Run count. The new source-only rebuild at Text26799 adds the component start again before indexing the real publisher map. INT adopts using that already physical Hyperlink ordinal directly, keeping direct Run translation and Control/Revision-local domains unchanged. Preserve actual publisher map and bounds, source receipts, holder and child-cut validation. The separate common INSTALL_EXIT23 still needs its actual transport continue category and receives no guessed fix. Existing F-X387 owns the bounded correction, independent review and actual cases.
+
+
+## Q-S961-INT-2559, Migrate all four actual NoteProperties writer callers
+
+Actual Root29406 waitf4552f passes formatting then fails compilation in strict Clippy with four E0061 diagnostics at Document15726,15736,15781 and15791. Compiler resolution and the enclosing impl16874 confirm the grouped-name helper is CT_NoteProperties, also used by both footnote and endnote fields. The prior source assessment incorrectly treated those four calls as unrelated to the changed helper. INT adopts grouping each existing name with its existing actual_publication_prefix at those exact four callers, removing only the now-grouped trailing argument. Preserve role, context, emission and Styles operands and every evaluation and Result. No alias, helper, test, API or policy change. Repeat the actual compiler/lint gate and independently assess the bounded correction. Existing F-X408 owns this fix.
+
+
+## Q-S961-INT-2560, Construct three fixed F408 XML fixture strings directly
+
+Actual Root82543 wait972364 passes formatting and resolves the four prior caller type errors, then strict Clippy identifies three interpolation-free format macros at Document39922,39926 and39930. INT adopts owned literals with exactly the same XML bytes at those three sites. Preserve every assertion, input namespace distinction and actual observed operation. No production behavior, allowance or lint suppression changes. Existing F-X408 owns this small fixture correction, independent review and repeated strict gate.
+
+
+## Q-S961-INT-2561, Preserve complete feedback in the F387 adoption receipt
+
+Root reads the unexecuted9778 adoption script and finds its normalized END omits actual complete_feedback, final_guard and outer_exit fields required by the next compiler launcher. Its legacy lane release also writes descriptive text where the F358 launcher requires FREE. INT adopts carrying the actual raw END into the normalized receipt with the explicit actual outer1, whole5 and zero ignored, retaining all raw rows and postauthentication. Both lane fields release to exact FREE after the token and source checks. Root corrects these fields before executing the adoption, then actual263042 adopts the personally waited9778 result as0PASS5FAIL. No product result, normal artifact role or acceptance is changed. Existing F-X387 owns this orchestration correction.
