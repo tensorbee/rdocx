@@ -14129,3 +14129,37 @@ Actual Root82507 wait0283ae compiles and executes the four normal cases with0PAS
 ## Q-S961-INT-2571, Establish the genuine stored-child premise in the new F358 control
 
 Actual82507 reaches the additive Q2562 case but fails its precondition at Text64302: the stored rows do not contain the expected child Cache key. No positive output or negative-mode claim follows. INT adopts tracing the real successful producer and its actual stored row/source association, then correcting the fixture or genuine handback only against that observed flow. Preserve a meaningful actual Cache prerequisite, all missing/different-buffer negatives and original input-state checks. Do not weaken the assertion to accept absent or unrelated rows. Existing F-X358 owns this actual control correction.
+
+
+## Q-S961-INT-2572, Supply the genuine source parent at source-only rich reconstruction
+
+Actual F38767018 reaches rich publication followed by missing rebuilt context. Source tracing identifies the source-only append at normal Text26802 still supplies no source parent, although the captured Hyperlink inner Run window refers to its actual enclosing Container. The existing parent-aware path at Text26675 derives this operand from the real source tape, and append_run_events at Text5135 already validates holder, capture, enclosing close and every selected reference. INT adopts deriving that same genuine source parent at the source-only Run seat and passing the existing operand. Preserve ordinary no-parent behavior and all complete-subtree, window and remap checks. Do not accept absent context or infer a reader hull. Existing F-X387 owns the bounded correction, independent review and affected cases.
+
+
+## Q-S961-INT-2573, Check complete compiler receipt agreement before private cache cleanup
+
+Root cleanup supplement method pass1 finds the new current-receipt acquisition at RUN.py206 does not yet check complete feedback, planned child completion, normalized postauthentication, final guard or END outer-exit agreement. INT adopts matching those existing fields against the actual Root owner and authentication before any deletion. Require actual whole-case counts or genuine format/lint feedback, with no invented executable. Preserve the finite23 private incremental paths, selected artifacts, source pre/post checks and unchanged primary43 timer. The proposal remains unexecuted and is corrected in a bounded successor. Existing sprint cleanup orchestration owns this finding.
+
+
+## Q-S961-INT-2574, Preserve the actual nested model inventory after rich context reconstruction
+
+Actual F38741588 wait707721 passes the first case's prior completed-context assertion, then fails normal Text74712 because parent.all_nested_fields_in_source_order returns0 where the real fixture requires1. The other two original failures remain. INT adopts tracing the actual typed result model and its nested-field iterator at that reached frontier, preserving the expected real child and all Source/constructor/context checks. Do not manufacture a child from tape counts or relax the assertion. Existing F-X387 owns the bounded correction, independent review and affected cases.
+
+
+## Q-S961-INT-2575, Record actual byte-image hashes for the F387 inventory helper
+
+Independent review and Root9d760b confirm the Q2574 packet's PRESERVATION.json records ef6371ee and7e69ec87 as whole before/after hashes, while the immutable byte images are actually9884850f and5303b17f. INT adopts correcting the two documentary values in a new sealed metadata successor, preserving the original packet, source bytes, tests and existing complete reconstruction proofs. Recheck the affected metadata without inventing a compiler result or repeating unchanged product implementation. Existing F-X387 owns this evidence correction.
+
+
+## Q-S961-INT-2576, Create the F384 character style before linking the paragraph style
+
+Independent characterization review finds candidate comparison67818 creates F384Link with a reference to absent F384Character. The real public add_style API validates each addition and rejects that new missing target before the intended parent-property observations. INT adopts creating the actual character style first without an unresolved link, then adding the paragraph style through the existing reciprocal-link API. Preserve style IDs, real parent/run references and all characterization assertions. The candidate remains unapplied and unrun, with no product or provider failure inferred. Existing F-X384 owns this bounded fixture proposal correction and independent reassessment.
+
+
+## Q-S961-INT-2577, Carry actual Ruby read observations through Hyperlink children
+
+Independent source tracing finds the actual Hyperlink reader calls parse_run_raw_with_original_roots with ruby_output None at FULL40 normal Text60049 through60072. Its parsed-child result and parent import carry ordinary maps but no Ruby physical Run/root bank. The ordinary emitted Run comparison requires that actual observation at Text111470 through111534. This missing operand is consistent with the admitted fixture's paragraph refusal before Field labels, without proving the unique first runtime predicate. INT adopts transporting only the genuine already-requested read observation through that existing parser and import route, preserving actual root, offsets, parents, error priority and ordinary None behavior. Do not infer reader authority from typed Runs or replay parsing. Existing F-X358 owns the bounded correction, independent review and genuine regression qualification.
+
+## Q-S961-INT-2578, Distinguish stored inline Fields from opaque marker Runs
+
+F-X387 source tracing finds the body211 SDT fixture places Begin, instruction, Separate, text and End inside one physical Run. The existing project_complete_inline_fields path requires a pure Begin Run at crates/rdocx-oxml/src/content_control.rs:3860, and preserves the original marker Run when that admission fails at :3864. Both accepted and actual model inventories correctly find no stored child Field. INT adopts dedicated real marker Runs for the supported positive and preserves the original single-Run SDT as an explicit old-model or opaque negative. Do not project a new model merely to satisfy the count assertion. Existing F-X387 owns the correction, actual positive and negative checks and independent review. The previous inventory-only hypothesis did not resolve this fixture.
