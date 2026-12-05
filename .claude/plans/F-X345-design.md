@@ -1,7 +1,7 @@
 # F-X345, Write ruby base and annotation in Markdown
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X337, F-X349, F-X358
 **Test gate**: regression

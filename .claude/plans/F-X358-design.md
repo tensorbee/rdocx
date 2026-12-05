@@ -1,7 +1,7 @@
 # F-X358, Place ruby under its actual run owner and retain its imported base text
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: none
 **Test gate**: regression
@@ -11709,3 +11709,24 @@ Required controls use genuine producer operations and the actual existing consum
 ## Q2597 INT adoption and implementation authorization, 2026-12-05
 
 INT fully read the complete Q2597 amendment and the independent different-author contract assessment .claude/reviews/F-X358-Q2597-owner-receipt-contract-codex-pass1-20261205.md, 0 defects, 0 smells and0 nitpicks, SHA0ed89343 lineage. INT adopts this bounded amendment. Its prior pending-closure status is superseded only by this explicit adoption. The sole writer may implement the specified existing-owner receipt, genuine success producers/acquisition, clone accounting, constructor defaults and lifetime controls in existing text.rs, with existing progress. Preserve all25 assertions and inputs except disclosed mechanical None fields. None callback routing, Source/current/path/error/work laws remain. Q2489 receives no repair and Q2599 diagnostics remain held. No compiler/runtime, provider acceptance or formal completion follows this authorization. Different-author source assessment and Root actual feedback are required after source END.
+
+
+## Adopted completed current callback lineage, Q2895 and Q2897
+
+INT selects the complete independently reviewed contract2 at `.claude/scratch/F-X358-Q2895-Q2897-COMPLETED-CURRENT-CONTRACT2-20261205/PROPOSAL.md`, SHA256 `0c070a4fa876e30bf8a0f3d980799d509b5c1166363c38350657d915f8701ab9`. Independent pass2 is `.claude/reviews/F-X358-Q2895-Q2897-completed-current-contract-codex-pass2-20261205.md`, zero defects, smells and nitpicks. Root assessed the whole original proposal and exact successor delta. This amendment remains inside existing Text and Revision files and the existing F-X358 acceptance contract.
+
+Keep original registry resolution and found-entry proof first. Only genuinely absent original membership may use a separate CompletedCurrent disposition with the actual private completed owner, weak paragraph/XML binding, immutable descendant Field and stored path, unique eligible marked Cache and actual optional Program relation. The witness is an optional Weak on the existing Cache row, set only at the real successful selected fresh receiver completion. Only GeneratedTyped, GeneratedNewRuns, GeneratedScalar and SourceEditedField qualify. Both OrderedField states and RetainedField are excluded. Original obligations, found-entry failures and unchanged inherited originals never gain this exception. Numeric keys, equal XML or fresh allocation alone are insufficient.
+
+Preserve every old result and publication order, current predicate and original proof. Revalidate owner, Field, path, unique row relation, actual Weak and original absence at existing final validation. Copy and relocate through existing row functions with actual cumulative checked work. Replace the existing standard PartialEq/Eq derives with explicit implementations preserving all six variants and old payload order, plus optional Weak pointer identity. Keep charged comparison separate. No new registry, persistent bank, strong Source owner, parser, public API, module, quota or generic behavior is selected.
+
+The implementation owner must acknowledge this exact revision before source work. Original26 controls, unchanged four-mode M11 fixture, genuine current producer and retained SECOND original Arc/map/ingress, adverse owner/COW/Weak/duplicate/Program/original-entry and work/error-prefix controls remain required. This selection does not attribute the unprinted failing reference or promise runtime success. The Q2489 owner-side diagnostic stays separate and must restore exact normal source before product changes.
+
+
+### Adopted actual complete Field extent handback, Q2920
+
+INT selects `.claude/scratch/F-X358-Q2895-Q2897-CANDIDATE1-20261205/Q2920-PROPOSAL.md`, SHA256 `7a6afdb194f64389fa7f56c9b496846c42d2fd8b6189f90ec7dc18b21733495f`, independently reviewed clean in `.claude/reviews/F-X358-Q2920-field-extent-contract-Root-pass1-20261205.md`. This bounded amendment supersedes contract2's bare optional Weak spelling. Carry actual read.full as the fifth operand of the existing selected field association. Store the actual completed witness on the existing Cache row as Option of Weak plus complete Field Range. Keep generated Cache body intervals distinct from complete Program intervals. SourceEditedField Cache remains complete Field. The selected full proposal governs exact constructor/forwarding/copy/equality/charged comparison/strict relocation/late validation and work controls. Both relocated ranges must succeed before assignment, with no inferred hull, new reader, bank, public API or Source permission. All original assertions and original-first proof remain required.
+
+
+### Adopted private completed-witness record, Q2923
+
+INT selects `.claude/scratch/F-X358-Q2895-Q2897-CANDIDATE1-20261205/Q2923/PROPOSAL.md`, SHA256 `20b145f9c858d48a9ed4cfa436f2d2ef12e9252f6a931b41c09221ffd74e0854`, independently reviewed clean in `.claude/reviews/F-X358-Q2923-private-witness-contract-Root-pass1-20261205.md`. Replace the Q2920 tuple witness with exactly one crate-visible RubyCompletedFieldSource DATA record in existing Text, holding private source Weak and full Field Range fields. This explicit nominal-type exception keeps FieldSource private across the existing crate-visible Cache variant. No methods, constructor, new file, module, trait, generic behavior or public surface are selected. The selected proposal governs exact equality, copy, relocation, owner/range/source validation and actual checked work. All other Q2895/Q2897/Q2920 proof, finite-kind, error and test obligations remain.

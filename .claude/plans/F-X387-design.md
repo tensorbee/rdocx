@@ -1,7 +1,7 @@
 # F-X387, Track supported run formatting changes within protected owners
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X386
 **Test gate**: regression
@@ -14906,3 +14906,15 @@ This is a bounded extension to existing content_control.rs and text.rs only. It 
 F387 implementation exposes a real Container-to-content-only-ResultRoot import boundary. INT adopts the existing append_run_events optional numeric source-parent correspondence described in the immutable APPEND-PARENT-CORRESPONDENCE-PROPOSAL1. Only the qualified rich publisher may supply its actual common source ancestor and separately authenticated Separate/End windows. The core validates actual selected events, source capture, holder and closing before translating that same source Container parent to the existing destination ResultRoot. No role mutation, arbitrary parent, guessed hull or guard removal. None preserves old behavior. All14 existing production calls and one inline test migrate explicitly, with revision.rs2799 and3057 mechanical None only. Bill actual searches, comparisons, copy/reserve/handle prefixes through the existing work. Keep whole old Result priority and late private context installation. The existing F-X387 story owns it. No formal status or acceptance change.
 
 This extends the existing product footprint from Text and Control to the two exact inactive Revision calls. Root read the complete3142-byte proposal and adopts its same-ancestor, actual-window, closing and selected-event checks. New positive and wrong/missing/crossed-parent controls use the genuine original reader. Independent affected source review remains mandatory. No public API, new type/parser/bank or source allowance is introduced.
+
+## Selected structural lint remediation, Q2614 through Q2891
+
+INT selects the complete contract in .claude/scratch/F-X387-STRUCTURAL-LINT-CONTRACT-PROPOSAL1-20261205/CONTRACT.md, SHA2567287f4994c0e6394c1f0808a81ccec3e116ae9884094585f9b93837d07880a5e. Independent Root contract review .claude/reviews/F-X387-structural104-contract-Root-pass1-20261205.md reports zero defects, smells and nitpicks. All nine support members and the exact104-finding mapping were authenticated. This selects76 transparent type reductions,21 private argument groupings and seven lexical closure-loan boundaries, rebased onto the separate174 mechanical fixes. It does not approve source copied from frozen pre-mechanical whole files.
+
+Q2709 explicitly selects a crate-private transparent CopyPieces alias inside the existing public FieldRunSourceObservation.fragments type. Its expanded Vec/Option/Range shape, public field and all15 concrete public carriers/66 work fields remain unchanged. No new public alias, nominal payload, trait, type-generic behavior, module, bank, Source right or allowance is selected. Existing observer lifetimes and independent Option layers remain exact. Keep owned producer and publication operands individual, preserve every original caller expression and borrow acquisition order, and use actual existing consumers rather than hypothetical extensibility.
+
+The seven lexical scopes end at the same original explicit closure-loan cuts. Return the existing captured Result or caught outcome, then preserve work folding, capture restoration, original question-mark propagation and resume_unwind order. No bare drop deletion, new closure wrapper, speculative allocation or erased failed prefix qualifies. The sole writer acknowledges this revision in existing progress before structural edits. Independent actual source assessment and affected current regression/compiler evidence remain required. Preserve every old43/client assertion and add a bounded external typed-use check of the original expanded fragments type when qualifying the current normal libraries. Earlier source/library identities remain historical. Strict lint, full-A, NativeB, provider and final acceptance remain pending.
+
+### Q2892 factual caller-census correction
+
+The selected Q2628 nine-argument Control parse_content has its genuine caller at frozen content_control.rs:2804. Frozen revision.rs:908 calls its own distinct six-argument private helper at2762 and remains unchanged. INT adopts this factual correction to the selected structural contract. The original proposal remains preserved, and the caller disposition successor must resolve remaining same-name cases by actual receiver/callee rather than lexical name alone. Other approved operand/lifetime and public-spelling laws remain.

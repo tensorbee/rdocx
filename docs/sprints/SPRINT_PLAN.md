@@ -3532,11 +3532,14 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 
 **Goal**: review actual performance and memory first, then implement the highest-value measured improvements and repair the separately carried Word-save note-comparison gaps and seven ordinary furniture-frame differences, resolve the separately carried historical native right-edge qualification, and repair the four measured legacy Word/line-number differences. Address every selected open GitHub issue and PR, including the Issue446 word-output, complete-thread movement, grid-span and default/sparse comparison regressions. Preserve existing API, output, Source/resource and ownership contracts. No implementation starts before the opening review and approved designs. All repair stories require approved designs before claims. Estimates and any delivery split follow review, with no invented completion date or new RSS ceiling.
 
+##### Approved closure boundary, 2026-12-05
+
+S96.1 retains106 integrated stories, comprising55 implementation-completed providers and51 integrated reviewed stories awaiting final acceptance. The21 unfinished stories move to S96.2. This user-approved split supersedes the earlier requirement to finish every registered implementation inside S96.1. It does not mark reviewed stories complete, waive applicable retained acceptance, change any numerical threshold or rerecord the49 hash baselines. Required source and evidence follow each carried owner. Publication follows S96.2, through separate reviewed-SHA release approval.
+
 | F-ID | Title | Size |
 |------|-------|------|
 | F-X284 | Review performance and memory and rank optimization work | M |
 | F-X285 | Complete carried numerical performance targets | L |
-| F-X286 | Qualify and reduce memory footprint and retained history | L |
 | F-X287 | Repair note comparison after Word-save normalization | L |
 | F-X288 | Repair seven native ordinary furniture-frame differences | L |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L |
@@ -3570,8 +3573,6 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S |
 | F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | L |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S |
-| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S |
-| F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M |
 | F-X323 | Return the current layout after an owned text replacement | S |
 | F-X324 | Escape story text and part names in CLI Markdown conversion | S |
 | F-X325 | Keep rpptx-cli lint-clean without the default template feature | S |
@@ -3583,36 +3584,24 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X330 | Keep document text literal in Markdown conversion | S |
 | F-X331 | Keep references from outside a template range resolving to its repeated bookmarks | S |
 | F-X332 | Make the CI gate fail when any required CI job fails | S |
-| F-X333 | Credit template range header copies in the scoped Field work ledger | S |
 | F-X334 | Write field results without a redundant run-level w namespace | M |
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S |
-| F-X336 | Render a scalar beside a field in a header or footer template range | S |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S |
-| F-X338 | Expand template ranges owned by a text box | S |
-| F-X339 | Evaluate loop variables inside notes and comments of a template range | S |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S |
 | F-X342 | Write retained run content without redundant namespace declarations | S |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S |
-| F-X345 | Write ruby text in Markdown conversion | S |
-| F-X346 | Expand template ranges that hold legacy form fields | S |
 | F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S |
 | F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S |
 | F-X349 | Keep no-break and soft hyphens in field result text | M |
-| F-X350 | Render templates that hold argument-free complex and simple fields | S |
 | F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S |
-| F-X352 | Render nested template ranges whose inner array is empty | S |
-| F-X353 | Align template copy field credits with XML spans and quoted switches | M |
 | F-X354 | Write generated note items with only destination-missing namespace bindings | S |
-| F-X355 | Give retained-content publication the final modeled-owner namespace scope | M |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M |
-| F-X358 | Place ruby under its actual run owner and retain its imported base text | L |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S |
-| F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M |
 | F-X363 | Use physical template table-child offsets in BOM parts | S |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S |
 | F-X365 | Return original qualified paragraph locations from template formatting | M |
@@ -3624,27 +3613,22 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S |
 | F-X372 | Align template callback aggregate expectations with original owners | S |
 | F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S |
-| F-X374 | Preserve companion ownership in Native document insertion | L |
 | F-X375 | Preserve row boundary XML through span and omission edits | M |
 | F-X376 | Keep semantic paragraph properties when merging table cells | M |
-| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S |
 | F-X378 | Remap note and comment references in copied fragment stories | M |
 | F-X379 | Preserve inherited numbering when consuming grid-edit cells | M |
 | F-X380 | Keep selected fragment story styles and numbering owned | M |
 | F-X381 | Preserve selected modern comment metadata during fragment import | M |
 | F-X382 | Preserve namespace context through copied comment serialization | M |
 | F-X383 | Compare changed text leaves containing XML character references | M |
-| F-X384 | Preserve equivalent split text within controls fields and text boxes | L |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | M |
-| F-X387 | Track supported run formatting changes within protected owners | L |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | M |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | M |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L |
 | F-X392 | Make moved footnote reference comparisons safe under exact native identity | L |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M |
-| F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL |
 | F-X395 | Preserve hyperlinks in imported simple field results | M |
 | F-X396 | Preserve optional hyphens during RTF import | S |
 | F-X397 | Preserve local hyperlink aliases during Native publication | M |
@@ -3654,6 +3638,12 @@ Outside the separately approved two-case Word-save carry to F-X287, seven-case o
 | F-X401 | Preserve inherited namespace scope in ordinary section readers | M |
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M |
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S |
+| F-X404 | Resolve Word paragraph moves across paired native range boundaries | M |
+| F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | M |
+| F-X407 | Prevent template publication from orphaning retained comment roots | M |
+| F-X408 | Preserve imported section page size and columns XML | L |
+| F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | M |
+| F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S |
 
 Run F-X284first. Its authenticated baseline and ranked findings determine the bounded work in F-X285andF-X286. Those two may use separate claimed worktrees only where resources do not overlap. Share one final integrated qualification. Keep the original79flat/5linear/Issue407andIssue437/445protocols, every failed observation, actual Native/Python consumers and A7/Q18/Q22policy. The memory input is openly reconstructed, not recovered historical bytes. No default threshold reduction, skipped Source reader or hidden warmup is approved. Correctness and ownership/resource checks accompany every optimization. Issue377 remains excluded. Keep Issues437and445open until their actual remaining scope is qualified.
 
@@ -3829,6 +3819,40 @@ All87intake rows remain accountable in the registration record. C20-C22, P21, N1
 Original numerical/resource/final contracts stay exact: strict79flat and5linear, both407protocols, Issue437A282-1/2/3 and Issue445A283-1/2/3/4. Keep25/100 six-run flat large<=1.5*small+5ms with original fresh-sample/minimum rules,250/1000 linear large<=5*small+5ms and actual work<=5*small with no additive count allowance,407mean-of-three plus cold/warm median-of-seven large<=3*max(small,1ms), all three Issue445setter results and same-build Linux Python/CLI<=1.2 including unmet case2. Keep the full F276seven routes/21inputs/213rows/2130paired samples/84untimed chart observations and uncapped Markdown report. Original four Issue446dense/sparse rows, unfavorable samples and exact clocks/subjects/order remain. No new RSS/latency ceiling, source credit, guard elision or normalization of mandatory state follows. Immutable49hash entries, seven samples, actual installed/typing/SDK/Word/WASM/security/archive, F286finalNativeAll/PythonAll/RSS/timing, three-host SemVer/F321 and full verify/review/close gates remain.
 
 The exact new rows and existing-owner riders are defined in docs/hld/14-development-backlog.md, authenticated GitHub scope 2026-11-17. Existing completed providers stay completed. Any needed new code beyond their completed scope requires a separately registered successor before claim.
+#### Sprint S96.2, Complete the carried optimization and document work
+
+**Goal**: complete exactly the21 unfinished S96.1 stories below using their preserved designs, workers, source and evidence. Finish the remaining implementation and actual dependency checkpoints, then qualify the final source and prepare the release. Existing technical approvals and draft decisions retain their actual status. No publication is authorized by opening this sprint.
+
+| F-ID | Title | Size |
+|------|-------|------|
+| F-X286 | Qualify and reduce memory footprint and retained history | L |
+| F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S |
+| F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M |
+| F-X333 | Credit template range header copies in the scoped Field work ledger | S |
+| F-X336 | Render a scalar beside a field in a header or footer template range | S |
+| F-X338 | Expand template ranges owned by a text box | S |
+| F-X339 | Evaluate loop variables inside notes and comments of a template range | S |
+| F-X345 | Write ruby text in Markdown conversion | S |
+| F-X346 | Expand template ranges that hold legacy form fields | S |
+| F-X350 | Render templates that hold argument-free complex and simple fields | S |
+| F-X352 | Render nested template ranges whose inner array is empty | S |
+| F-X353 | Align template copy field credits with XML spans and quoted switches | M |
+| F-X355 | Give retained-content publication the final modeled-owner namespace scope | M |
+| F-X358 | Place ruby under its actual run owner and retain its imported base text | L |
+| F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M |
+| F-X374 | Preserve companion ownership in Native document insertion | L |
+| F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S |
+| F-X384 | Preserve equivalent split text within controls fields and text boxes | L |
+| F-X387 | Track supported run formatting changes within protected owners | L |
+| F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL |
+| F-X405 | Preserve current Body ownership through empty nested template results | M |
+
+Respect the preserved formal dependency graph before claims. F-X358 precedes F-X345, and F-X387 precedes F-X384. Blocked and held work stays preserved. Carrying a story does not complete its provider or grant access to a held tree. Reconcile each carried worker against the reviewed main source without history rewrite or forced Git.
+
+Retained S96.1 features still receive their applicable acceptance on its actual106-story integrated source. The F-X286-owned composed comparison and memory protocols remain required there. Future-provider composition, the F-X321 final version change and release-only qualification follow their actual S96.2 owners, with every original obligation and failed attempt preserved. Resolve any cross-sprint acceptance disposition explicitly before declaring a retained story complete.
+
+After S96.2 final verification and review, publication requires separate approval at the exact reviewed main merge SHA. S97 and later planned work remain unchanged.
+
 #### Sprint S97, Fillable PDF forms
 
 

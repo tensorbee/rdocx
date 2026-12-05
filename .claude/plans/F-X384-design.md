@@ -1,7 +1,7 @@
 # F-X384, Preserve equivalent split text within controls fields and text boxes
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X387
 **Test gate**: regression

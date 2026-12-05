@@ -1,7 +1,7 @@
 # F-X350, Render templates that hold argument-free complex and simple fields
 
 **Status**: draft
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X346
 **Test gate**: regression

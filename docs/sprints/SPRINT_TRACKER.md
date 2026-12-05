@@ -1303,3 +1303,9 @@ Old S96 splits into S97 AcroForms and S98 native/bibliography recovery to expose
 ## S96 release scope and S96.1 planning, 2026-11-08
 
 Q-S96-16records the user's release-best-with-limitations decision. Numerical targets and unfinished performance/RSS/history/calibration qualification carry explicitly to S96.1 Optimization Sprint. F-X284starts with review, then F-X285andF-X286own the ranked performance and memory work. All three are planned/pending, with no implementation, completion, actual-day or velocity credit. S97AcroForms and later slots retain their numbers. Latest complete ordinary snapshot is76/79flat,5linear andboth407passing, before final namespace allocation changes. Three flat misses remain failed, memory qualification remains unperformed, and release notes disclose both. Current correctness/ownership/resource safety, native/installed/typing/hash/oracle/packaging/hosted gates and exact-SHApublicationapproval remain. Completion ledgers and final S96counts wait for real amended-scope acceptance and close.
+
+## S96.1 approved carry rationale, 2026-12-05
+
+The user approves final qualification of106 integrated stories and carries21 unfinished stories to S96.2. The final summary row and per-feature delivery entries remain pending actual final acceptance. The carry reason is the bounded delivery split, with source, technical approval, dependency restrictions and evidence preserved. No final completion or timing is invented by this planning record.
+
+F-X286, F-X321, F-X322, F-X333, F-X336, F-X338, F-X339, F-X345, F-X346, F-X350, F-X352, F-X353, F-X355, F-X358, F-X362, F-X374, F-X377, F-X384, F-X387, F-X394, F-X405.

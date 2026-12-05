@@ -7222,6 +7222,78 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertFalse(readme_doctests.validate_inventory())
         self.assertIn("('oxml-core', 'crates/oxml-core')", errors.getvalue())
 
+        for target_kind in ("unset", "relative", "absolute"):
+            with (
+                self.subTest(target_kind=target_kind),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                temporary = Path(directory)
+                temporary_root = temporary / "repo"
+                temporary_root.mkdir()
+                root_archive = temporary_root / "target/package/oxml-core-0.15.0.crate"
+                root_archive.parent.mkdir(parents=True)
+                root_archive.write_bytes(b"stale root archive")
+                environment = os.environ.copy()
+                if target_kind == "unset":
+                    environment.pop("CARGO_TARGET_DIR", None)
+                    selected_target = temporary_root / "target"
+                elif target_kind == "relative":
+                    environment["CARGO_TARGET_DIR"] = "fresh-target"
+                    selected_target = temporary_root / "fresh-target"
+                else:
+                    selected_target = temporary / "absolute-target"
+                    environment["CARGO_TARGET_DIR"] = str(selected_target)
+                selected_archive = selected_target / "package/oxml-core-0.15.0.crate"
+
+                def produce_selected_archive(
+                    command: list[str], **kwargs: object
+                ) -> subprocess.CompletedProcess[str]:
+                    self.assertEqual(command[:3], ["cargo", "package", "--locked"])
+                    self.assertEqual(kwargs["cwd"], temporary_root)
+                    selected_archive.parent.mkdir(parents=True, exist_ok=True)
+                    selected_archive.write_bytes(b"fresh selected archive")
+                    return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+                with (
+                    patch.dict(os.environ, environment, clear=True),
+                    patch.object(readme_doctests, "REPO_ROOT", temporary_root),
+                    patch.object(
+                        readme_doctests.subprocess,
+                        "run",
+                        side_effect=produce_selected_archive,
+                    ) as producer,
+                ):
+                    actual = readme_doctests.build_package_archive(
+                        {"name": "oxml-core", "version": "0.15.0"}
+                    )
+                producer.assert_called_once()
+                self.assertEqual(actual, selected_archive)
+                self.assertEqual(actual.read_bytes(), b"fresh selected archive")
+                if target_kind != "unset":
+                    self.assertEqual(root_archive.read_bytes(), b"stale root archive")
+                    selected_archive.unlink()
+                    errors = io.StringIO()
+                    with (
+                        patch.dict(os.environ, environment, clear=True),
+                        patch.object(readme_doctests, "REPO_ROOT", temporary_root),
+                        patch.object(
+                            readme_doctests.subprocess,
+                            "run",
+                            return_value=subprocess.CompletedProcess(
+                                ["cargo", "package"], 0, stdout="", stderr=""
+                            ),
+                        ) as producer,
+                        contextlib.redirect_stderr(errors),
+                    ):
+                        self.assertIsNone(
+                            readme_doctests.build_package_archive(
+                                {"name": "oxml-core", "version": "0.15.0"}
+                            )
+                        )
+                    producer.assert_called_once()
+                    self.assertIn(str(selected_archive), errors.getvalue())
+                    self.assertEqual(root_archive.read_bytes(), b"stale root archive")
+
     def test_root_readme_leads_with_proven_capabilities(self) -> None:
         readme = (workflow.REPO / "README.md").read_text(encoding="utf-8")
         self.assertTrue(readme_doctests.validate_root_narrative(readme))

@@ -1,7 +1,7 @@
 # F-X322, Close the Word body baseline residuals at 11 and 24 pt
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X290
 **Test gate**: differential

@@ -1,7 +1,7 @@
 # F-X338, Expand template ranges owned by a text box
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X372
 **Test gate**: regression

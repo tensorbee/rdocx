@@ -1,7 +1,7 @@
 # F-X339, Evaluate loop variables inside notes and comments of a template range
 
 **Status**: draft
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X329, F-X331, F-X333, F-X341
 **Test gate**: regression

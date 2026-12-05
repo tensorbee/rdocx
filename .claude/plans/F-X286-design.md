@@ -1,7 +1,7 @@
 # F-X286, Qualify and reduce memory footprint and retained history
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X284
 

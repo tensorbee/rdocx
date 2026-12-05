@@ -1,7 +1,7 @@
 # F-X336, Render a scalar beside a field in a related-part template range
 
 **Status**: draft
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X333
 **Test gate**: regression

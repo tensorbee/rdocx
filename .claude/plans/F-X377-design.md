@@ -1,7 +1,7 @@
 # F-X377, Qualify read-only process snapshots without setuid ownership assumptions
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: none
 **Test gate**: regression

@@ -2,11 +2,21 @@
 
 **Milestone**: X contribution and issue repair, ahead of the remaining M24 and AcroForm feature work.
 
-**Goal**: review actual performance and memory first, then implement the highest-value measured improvements and repair the separately carried Word-save note-comparison gaps and seven ordinary furniture-frame differences, resolve the separately carried historical native right-edge qualification, and repair the four measured legacy Word/line-number differences. Address the included Issue446 comparison, complete-thread movement and grid-span regressions, including the separate default/sparse comparison slowdown. Preserve existing API, output, Source/resource and ownership contracts. No implementation starts before the opening review and approved designs. All repair stories require completed design approval before claims. Estimates and any delivery split follow review, with no invented completion date or new RSS ceiling.
+**Goal**: deliver the106 already integrated stories after their applicable final verification and review. Carry the21 unfinished stories into S96.2 with source, design and evidence intact. This is a sprint closure, with publication following the successor sprint and separate release approval.
 
 **Released baseline**: Word 0.17.0 and Shared/PowerPoint 0.15.0 at `eb980e94c8ae1f8b42612f918482bc627e0141a0`. Both approved publications, exact notes, registry contents, assets, provenance, fresh installed priority and typing checks, owner roles and 23 release notifications are complete. S96 closure reconciliation is complete: ten issues and nine superseded unmerged PRs are closed, four partially addressed issues stay open with follow-ups, and the unrelated open records are preserved. All eleven successor stories start pending.
 
-**Sizing**: the 127 registered stories comprise 50 S, 53 M, 22 L, 2 XL. Sizes remain provisional planning inputs. Estimates and delivery splits follow the approved dependency contracts. No completion date or new RSS ceiling is committed.
+**Sizing**:127 stories were registered. The approved closure boundary retains106 integrated stories and explicitly carries21 unfinished stories to S96.2. No story is finally completed by this scheduling change.
+
+## Approved closure scope, Q-S961-INT-3166
+
+The user directs S96.1 to finish its106 integrated stories and carry exactly21 unfinished stories into S96.2. The51 reviewed stories still require actual final acceptance. The55 completed run-state records are implementation/provider checkpoints with named final debt, not invented final delivery entries. All applicable retained gates, including shared comparison and memory qualification, remain required before closure. Existing future-provider or release-only debt needs an explicit owner and disposition. No baseline, threshold, held-tree boundary or release approval is waived.
+
+The following stories are explicitly carried to S96.2. Their pending wave cells match BACKLOG, while the run state records carried. Existing technical plan status and dirty worker contents are preserved.
+
+F-X286, F-X321, F-X322, F-X333, F-X336, F-X338, F-X339, F-X345, F-X346, F-X350, F-X352, F-X353, F-X355, F-X358, F-X362, F-X374, F-X377, F-X384, F-X387, F-X394, F-X405.
+
+The carry reason is the approved bounded delivery split. Running implementations retain their exact source and progress, blocked stories retain their dependency restrictions, approved designs remain approved and drafts remain draft. Only obsolete S96.1 resources may be removed after closure, after the carried source and required evidence are secured for the successor.
 
 ## Spec references
 
@@ -23,7 +33,7 @@
 |------|-------|------|--------|-------|
 | F-X284 | Review performance and memory and rank optimization work | M | done | - |
 | F-X285 | Complete carried numerical performance targets | L | in-progress | codex |
-| F-X286 | Qualify and reduce memory footprint and retained history | L | in-progress | claude |
+| F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |
 | F-X287 | Repair note comparison after Word-save normalization | L | in-progress | claude |
 | F-X288 | Repair seven native ordinary furniture-frame differences | L | in-progress | codex |
 | F-X289 | Requalify historical native kerning and right-edge coverage | L | in-progress | codex |
@@ -75,7 +85,7 @@
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S | done | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S | done | - |
-| F-X338 | Expand template ranges owned by a text box | S | in-progress | codex |
+| F-X338 | Expand template ranges owned by a text box | S | pending | - |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | done | - |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S | in-progress | codex |
@@ -95,7 +105,7 @@
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
 | F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | in-progress | codex |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M | done | - |
-| F-X358 | Place ruby under its actual run owner and retain its imported base text | L | in-progress | codex |
+| F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
 | F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | in-progress | codex |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | done | - |
 | F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
@@ -111,7 +121,7 @@
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | done | - |
 | F-X372 | Align template callback aggregate expectations with original owners | S | done | - |
 | F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S | in-progress | codex |
-| F-X374 | Preserve companion ownership in Native document insertion | L | in-progress | codex |
+| F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
 | F-X375 | Preserve row boundary XML through span and omission edits | M | in-progress | codex |
 | F-X376 | Keep semantic paragraph properties when merging table cells | M | done | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |
@@ -124,7 +134,7 @@
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | in-progress | codex |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | M | done | - |
-| F-X387 | Track supported run formatting changes within protected owners | L | in-progress | codex |
+| F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
 | F-X388 | Compare paragraph count and alignment changes inside table cells | M | done | |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | done | - |
 | F-X390 | Carry supported bookmarked heading boundaries during comparison | M | in-progress | codex |
@@ -142,7 +152,7 @@
 | F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | in-progress | codex |
 | F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | done | - |
-| F-X405 | Preserve current Body ownership through empty nested template results | M | in-progress | codex |
+| F-X405 | Preserve current Body ownership through empty nested template results | M | pending | - |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | M | done | - |
 | F-X407 | Prevent template publication from orphaning retained comment roots | M | in-progress | codex |
 
@@ -15182,3 +15192,2263 @@ F-X387 Root40664 passes all41 focused cases. Remaining approved lower-A evidence
 Q2606 source-census correction: the existing f387_atomic_staging_counts_successful_reserve_prefix_before_later_capacity_failure at frozen text.rs:75381 already exercises real earlier reserves followed by later capacity-overflow requests in each buffer position. It preserves charged prefixes and was included in actual Root40664 all41 PASS. Reuse that evidence and preserve its body exactly. Do not add a duplicate reserve test. The new control scope is only the genuine completed opaque handback before a later original error and conservative child-owned parity.
 
 Q2590 additional prose occurrence: precommit explicit review scanning finds one prose semicolon in the ended Q2603 source assessment at line9. Preserve its exact original bytes and punctuation-only forward/inverse at .claude/scratch/S96.1-Q2590-review-prose-history-20261205/Q2603-ADDITIONAL2, then use a full stop. Current selected F387 and F358 binding metadata/protected maps contain no direct pin to this live report. Technical assertions and verdict remain unchanged.
+
+## Q-S961-INT-2607, Distinguish the client gate and callback None meanings
+
+Independent lower-A HLD/API proposal review reports one defect and one smell. Proposed HLD12:423 incorrectly requires whole-case catalogue summaries in the maintained external-client paragraph, while that client has exactly direct COMPILE and BODY children with no catalogue. Proposed HLD10:4104 also conflates an absent observer with an installed callback receiving a None event argument. INT adopts distinguishing catalogue/body test gates from the maintained client's compile/body gate and stating the two None meanings from actual core raw_xml.rs:257. Preserve the five-file scope, exact API/work inventory, independent optional transcript-work operand and all unfinished NativeB/provider/final obligations. Existing F-X387 owns the bounded unapplied documentation correction, historical beforeimages and independent reassessment. No source or API change follows.
+
+## Q-S961-INT-2608, Type the maintained client opening offset as usize
+
+Actual maintained Rust client Root60604 compiles against current normal43 libraries but fails E0689 at positive.rs:222 before BODY. Its preceding opening literal at :221 has no concrete integer type for checked_add. INT adopts the minimal explicit usize annotation for this genuine byte offset, preserving every input, assertion, call and numerical value. Preserve exact SOURCE2 and failed compiler evidence, then create a reviewed client successor and fresh output/evidence attempt using the same earned current normal libraries. No Cargo rebuild or product API change is needed for this client type error. Existing F-X387 owns the correction, independent assessment and actual COMPILE then BODY qualification. The failed attempt is not a client or provider pass.
+
+## Q-S961-INT-2609, Exclude an open manifest from its own inventory
+
+The Root restoration continuation completed exact F-X358 normal source and progress restoration and verified all7806 other tracked files and modes. Its NORMAL-RESTORATION1/MANIFEST.json:10 incorrectly includes itself with the empty-file hash because Root opened the manifest before constructing its member map. INT adopts preserving that complete original, authenticating its actual BEFORE and END members, then writing a distinct MANIFEST2 whose member map is computed before its exclusive output is opened. The successor pins the original manifest as historical bytes and verifies every member. Do not rerun or relabel product execution or restoration. Existing F-X358 owns this Root evidence correction and subsequent actual receipt adoption.
+
+## Q-S961-INT-2610, Format the selected F-X387 Rust source
+
+Actual Root70544 formatting check personally waited ccfdb3 exits1. Its retained post-HLD formatting log reports fourteen files, all inside the existing selected17 F-X387 source inventory. INT adopts the pinned formatter on exactly those fourteen files, preserving complete beforeimages and avoiding the seven carried Rust files outside that inventory. No behavioral repair or acceptance change is intended. Preserve current43 and client30614 evidence with its original hashes, assess the actual formatting delta, renew affected source applicability and rerun the formatting check before strict three-crate Clippy. Existing F-X387 owns this bounded remediation, independent assessment and scoped gate. No NativeB, provider or final acceptance follows.
+
+## Q-S961-INT-2611, Move the final capture-start work loan directly
+
+Actual Root56968 strict Clippy exits101. Frozen formatted oxml-core raw_xml.rs:80 needlessly calls as_deref_mut on its Option of the same mutable reference type. This is the final use of begin's work operand. INT adopts passing work directly at that final record call and removing the now-unused parameter mutability, preserving the same borrow, data and parser operations. Existing F-X387 owns this minimal lint correction and independent assessment. No lint suppression, observer change, new test or acceptance waiver is selected.
+
+## Q-S961-INT-2612, Move the final capture-piece work loan directly
+
+The same actual strict Clippy reports needless_option_as_deref at frozen formatted oxml-core raw_xml.rs:260. The final self.push in the generic event branch can consume the existing work operand directly. INT adopts that exact final-use move while preserving the other branch reborrows, original event and copy order, counters and errors. Existing F-X387 owns the bounded correction, independent review and affected strict-lint rerun. Earlier failed Clippy evidence remains preserved.
+
+## Q-S961-INT-2613, Reformat the shortened capture-start call
+
+Root affected pinned rustfmt check21b775 exits1 after the Q2611 final-loan correction. Frozen raw_xml.AFTER.rs:73 now has a shorter record call that fits one line, while retaining its old multiline layout. INT adopts applying the pinned formatter to this one existing Core file, preserving Q2611/Q2612 semantics and all prior source/method packets. Run the affected one-file formatting check, independently assess the layout-only successor and bind the upcoming strict-Clippy method to its actual source manifest. No workspace-wide rewrite, extra test or lint waiver is selected. Existing F-X387 owns this bounded formatting followup.
+
+## Q-S961-INT-2614, Resolve unstable_name_collisions at text.rs:27147
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27147` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2615, Resolve collapsible_if at borders.rs:177
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/borders.rs:177` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2616, Resolve too_many_arguments at content_control.rs:2535
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:2535` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2617, Resolve too_many_arguments at content_control.rs:2602
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:2602` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2618, Resolve too_many_arguments at content_control.rs:2705
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:2705` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2619, Resolve collapsible_if at content_control.rs:2734
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:2734` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2620, Resolve type_complexity at content_control.rs:3486
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:3486` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2621, Resolve collapsible_if at content_control.rs:3726
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:3726` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2622, Resolve collapsible_if at content_control.rs:3762
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:3762` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2623, Resolve collapsible_if at content_control.rs:3811
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:3811` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2624, Resolve unnecessary_lazy_evaluations at content_control.rs:3829
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:3829` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2625, Resolve needless_option_as_deref at content_control.rs:3927
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:3927` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2626, Resolve type_complexity at content_control.rs:4016
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4016` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2627, Resolve too_many_arguments at content_control.rs:4004
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4004` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2628, Resolve too_many_arguments at content_control.rs:4184
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4184` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2629, Resolve type_complexity at content_control.rs:4200
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4200` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2630, Resolve type_complexity at content_control.rs:4250
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4250` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2631, Resolve collapsible_if at content_control.rs:4255
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4255` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2632, Resolve collapsible_if at content_control.rs:4298
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4298` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2633, Resolve collapsible_if at content_control.rs:4299
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4299` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2634, Resolve unnecessary_lazy_evaluations at content_control.rs:4345
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4345` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2635, Resolve collapsible_if at content_control.rs:4402
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4402` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2636, Resolve unnecessary_lazy_evaluations at content_control.rs:4409
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4409` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2637, Resolve collapsible_if at content_control.rs:4432
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4432` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2638, Resolve collapsible_if at content_control.rs:4433
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4433` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2639, Resolve unnecessary_lazy_evaluations at content_control.rs:4488
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4488` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2640, Resolve collapsible_if at content_control.rs:4543
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4543` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2641, Resolve collapsible_if at content_control.rs:4570
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4570` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2642, Resolve collapsible_if at content_control.rs:4571
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4571` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2643, Resolve collapsible_if at content_control.rs:4611
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4611` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2644, Resolve collapsible_if at content_control.rs:4612
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4612` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2645, Resolve collapsible_if at content_control.rs:4689
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4689` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2646, Resolve collapsible_if at content_control.rs:4690
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4690` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2647, Resolve collapsible_if at content_control.rs:4809
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4809` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2648, Resolve collapsible_if at content_control.rs:4810
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4810` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2649, Resolve collapsible_if at content_control.rs:4851
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4851` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2650, Resolve collapsible_if at content_control.rs:4852
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4852` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2651, Resolve collapsible_if at content_control.rs:4903
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4903` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2652, Resolve needless_option_as_deref at content_control.rs:4995
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/content_control.rs:4995` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2653, Resolve needless_option_as_deref at document.rs:2201
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/document.rs:2201` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2654, Resolve type_complexity at document.rs:3329
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/document.rs:3329` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2655, Resolve type_complexity at document.rs:3602
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/document.rs:3602` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2656, Resolve type_complexity at document.rs:3606
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/document.rs:3606` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2657, Resolve too_many_arguments at document.rs:4254
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/document.rs:4254` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2658, Resolve needless_option_as_deref at document.rs:5710
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/document.rs:5710` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2659, Resolve too_many_arguments at document.rs:9179
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/document.rs:9179` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2660, Resolve too_many_arguments at document.rs:15110
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/document.rs:15110` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2661, Resolve type_complexity at properties.rs:662
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:662` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2662, Resolve type_complexity at properties.rs:756
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:756` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2663, Resolve collapsible_if at properties.rs:1697
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:1697` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2664, Resolve collapsible_if at properties.rs:1711
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:1711` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2665, Resolve type_complexity at properties.rs:2982
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:2982` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2666, Resolve single_range_in_vec_init at properties.rs:3011
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:3011` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2667, Resolve single_range_in_vec_init at properties.rs:3132
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:3132` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2668, Resolve collapsible_if at properties.rs:3729
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:3729` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2669, Resolve collapsible_if at properties.rs:3730
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:3730` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2670, Resolve collapsible_if at properties.rs:3749
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:3749` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2671, Resolve collapsible_if at properties.rs:3827
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:3827` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2672, Resolve cloned_ref_to_slice_refs at properties.rs:3953
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:3953` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2673, Resolve collapsible_if at properties.rs:4074
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:4074` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2674, Resolve collapsible_if at properties.rs:4519
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:4519` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2675, Resolve collapsible_if at properties.rs:5143
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:5143` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2676, Resolve collapsible_if at properties.rs:5148
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:5148` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2677, Resolve collapsible_if at properties.rs:5156
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:5156` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2678, Resolve type_complexity at properties.rs:5412
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:5412` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2679, Resolve type_complexity at properties.rs:5425
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:5425` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2680, Resolve collapsible_if at properties.rs:5514
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:5514` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2681, Resolve needless_option_as_deref at properties.rs:5582
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:5582` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2682, Resolve type_complexity at properties.rs:6068
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:6068` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2683, Resolve too_many_arguments at properties.rs:6058
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:6058` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2684, Resolve collapsible_if at properties.rs:6459
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:6459` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2685, Resolve too_many_arguments at properties.rs:6659
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:6659` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2686, Resolve too_many_arguments at properties.rs:6731
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:6731` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2687, Resolve collapsible_if at properties.rs:7135
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:7135` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2688, Resolve collapsible_if at properties.rs:7288
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:7288` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2689, Resolve needless_option_as_deref at properties.rs:7322
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/properties.rs:7322` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2690, Resolve needless_option_as_deref at revision.rs:711
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:711` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2691, Resolve collapsible_if at revision.rs:919
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:919` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2692, Resolve needless_option_as_deref at revision.rs:926
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:926` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2693, Resolve drop_non_drop at revision.rs:2651
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:2651` in the retained Q2613 source epoch. INT adopts the following remediation. Replace the explicit non-Drop ending with a source-proven lexical borrow boundary while preserving the original subsequent handoff and lifetime effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2694, Resolve unnecessary_lazy_evaluations at revision.rs:2820
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:2820` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2695, Resolve collapsible_if at revision.rs:2917
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:2917` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2696, Resolve unnecessary_lazy_evaluations at revision.rs:2924
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:2924` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2697, Resolve too_many_arguments at revision.rs:3122
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:3122` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2698, Resolve unnecessary_lazy_evaluations at revision.rs:3208
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:3208` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2699, Resolve collapsible_if at revision.rs:3322
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:3322` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2700, Resolve unnecessary_lazy_evaluations at revision.rs:3332
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/revision.rs:3332` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2701, Resolve type_complexity at run_properties.rs:30
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/run_properties.rs:30` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2702, Resolve type_complexity at run_properties.rs:207
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/run_properties.rs:207` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2703, Resolve type_complexity at run_properties.rs:219
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/run_properties.rs:219` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2704, Resolve collapsible_if at run_properties.rs:475
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/run_properties.rs:475` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2705, Resolve collapsible_if at run_properties.rs:1360
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/run_properties.rs:1360` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2706, Resolve too_many_arguments at table.rs:3714
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/table.rs:3714` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2707, Resolve too_many_arguments at table.rs:4312
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/table.rs:4312` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2708, Resolve too_many_arguments at table.rs:4972
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/table.rs:4972` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2709, Resolve type_complexity at text.rs:2256
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:2256` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2710, Resolve collapsible_if at text.rs:2341
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:2341` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2711, Resolve type_complexity at text.rs:2575
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:2575` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2712, Resolve type_complexity at text.rs:3270
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:3270` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2713, Resolve needless_option_as_deref at text.rs:3337
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:3337` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2714, Resolve type_complexity at text.rs:3847
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:3847` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2715, Resolve type_complexity at text.rs:4391
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:4391` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2716, Resolve type_complexity at text.rs:4489
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:4489` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2717, Resolve collapsible_if at text.rs:4519
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:4519` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2718, Resolve collapsible_if at text.rs:4540
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:4540` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2719, Resolve type_complexity at text.rs:5012
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5012` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2720, Resolve drop_non_drop at text.rs:5051
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5051` in the retained Q2613 source epoch. INT adopts the following remediation. Replace the explicit non-Drop ending with a source-proven lexical borrow boundary while preserving the original subsequent handoff and lifetime effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2721, Resolve type_complexity at text.rs:5169
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5169` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2722, Resolve type_complexity at text.rs:5359
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5359` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2723, Resolve type_complexity at text.rs:5368
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5368` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2724, Resolve type_complexity at text.rs:5374
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5374` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2725, Resolve too_many_arguments at text.rs:5357
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5357` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2726, Resolve collapsible_if at text.rs:5483
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5483` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2727, Resolve collapsible_if at text.rs:5727
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:5727` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2728, Resolve collapsible_if at text.rs:6904
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:6904` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2729, Resolve collapsible_if at text.rs:6944
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:6944` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2730, Resolve collapsible_if at text.rs:7476
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:7476` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2731, Resolve some_filter at text.rs:9128
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:9128` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2732, Resolve question_mark at text.rs:9191
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:9191` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2733, Resolve collapsible_if at text.rs:10178
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:10178` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2734, Resolve collapsible_if at text.rs:14829
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:14829` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2735, Resolve collapsible_if at text.rs:14997
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:14997` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2736, Resolve collapsible_if at text.rs:15017
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:15017` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2737, Resolve collapsible_if at text.rs:15118
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:15118` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2738, Resolve unnecessary_lazy_evaluations at text.rs:16621
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:16621` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2739, Resolve unnecessary_lazy_evaluations at text.rs:16635
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:16635` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2740, Resolve type_complexity at text.rs:18278
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:18278` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2741, Resolve unnecessary_lazy_evaluations at text.rs:20627
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:20627` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2742, Resolve collapsible_if at text.rs:20630
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:20630` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2743, Resolve drop_non_drop at text.rs:20665
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:20665` in the retained Q2613 source epoch. INT adopts the following remediation. Replace the explicit non-Drop ending with a source-proven lexical borrow boundary while preserving the original subsequent handoff and lifetime effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2744, Resolve collapsible_if at text.rs:21092
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:21092` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2745, Resolve collapsible_if at text.rs:21128
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:21128` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2746, Resolve type_complexity at text.rs:22137
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:22137` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2747, Resolve type_complexity at text.rs:22147
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:22147` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2748, Resolve drop_non_drop at text.rs:22791
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:22791` in the retained Q2613 source epoch. INT adopts the following remediation. Replace the explicit non-Drop ending with a source-proven lexical borrow boundary while preserving the original subsequent handoff and lifetime effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2749, Resolve collapsible_if at text.rs:22874
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:22874` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2750, Resolve collapsible_if at text.rs:22904
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:22904` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2751, Resolve collapsible_if at text.rs:25016
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:25016` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2752, Resolve collapsible_if at text.rs:25017
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:25017` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2753, Resolve collapsible_if at text.rs:25020
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:25020` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2754, Resolve collapsible_if at text.rs:25687
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:25687` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2755, Resolve collapsible_if at text.rs:25738
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:25738` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2756, Resolve collapsible_if at text.rs:25775
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:25775` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2757, Resolve collapsible_if at text.rs:25929
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:25929` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2758, Resolve collapsible_if at text.rs:25930
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:25930` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2759, Resolve type_complexity at text.rs:26273
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26273` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2760, Resolve collapsible_if at text.rs:26299
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26299` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2761, Resolve collapsible_if at text.rs:26300
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26300` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2762, Resolve collapsible_if at text.rs:26358
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26358` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2763, Resolve collapsible_if at text.rs:26539
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26539` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2764, Resolve type_complexity at text.rs:26691
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26691` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2765, Resolve type_complexity at text.rs:26699
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26699` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2766, Resolve type_complexity at text.rs:26709
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26709` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2767, Resolve type_complexity at text.rs:26712
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26712` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2768, Resolve type_complexity at text.rs:26732
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26732` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2769, Resolve question_mark at text.rs:26817
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:26817` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2770, Resolve type_complexity at text.rs:27178
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27178` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2771, Resolve collapsible_if at text.rs:27508
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27508` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2772, Resolve type_complexity at text.rs:27672
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27672` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2773, Resolve type_complexity at text.rs:27683
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27683` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2774, Resolve type_complexity at text.rs:27691
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27691` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2775, Resolve type_complexity at text.rs:27702
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27702` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2776, Resolve type_complexity at text.rs:27716
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27716` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2777, Resolve type_complexity at text.rs:27801
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27801` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2778, Resolve type_complexity at text.rs:27816
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27816` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2779, Resolve collapsible_if at text.rs:27828
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27828` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2780, Resolve collapsible_if at text.rs:27829
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:27829` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2781, Resolve collapsible_if at text.rs:28090
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28090` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2782, Resolve collapsible_if at text.rs:28091
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28091` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2783, Resolve collapsible_if at text.rs:28114
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28114` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2784, Resolve collapsible_if at text.rs:28207
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28207` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2785, Resolve collapsible_if at text.rs:28281
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28281` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2786, Resolve collapsible_if at text.rs:28379
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28379` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2787, Resolve collapsible_if at text.rs:28777
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28777` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2788, Resolve collapsible_if at text.rs:28882
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28882` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2789, Resolve collapsible_if at text.rs:28914
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28914` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2790, Resolve collapsible_if at text.rs:28965
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28965` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2791, Resolve collapsible_if at text.rs:28972
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:28972` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2792, Resolve map_identity at text.rs:29142
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29142` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2793, Resolve collapsible_if at text.rs:29421
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29421` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2794, Resolve collapsible_if at text.rs:29505
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29505` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2795, Resolve needless_borrow at text.rs:29545
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29545` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2796, Resolve collapsible_if at text.rs:29564
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29564` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2797, Resolve collapsible_if at text.rs:29571
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29571` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2798, Resolve needless_option_as_deref at text.rs:29744
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29744` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2799, Resolve type_complexity at text.rs:29970
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29970` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2800, Resolve too_many_arguments at text.rs:29969
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:29969` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2801, Resolve type_complexity at text.rs:30094
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:30094` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2802, Resolve type_complexity at text.rs:30102
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:30102` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2803, Resolve type_complexity at text.rs:30243
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:30243` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2804, Resolve type_complexity at text.rs:30372
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:30372` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2805, Resolve type_complexity at text.rs:30612
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:30612` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2806, Resolve type_complexity at text.rs:30642
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:30642` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2807, Resolve type_complexity at text.rs:30651
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:30651` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2808, Resolve type_complexity at text.rs:30893
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:30893` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2809, Resolve type_complexity at text.rs:31005
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:31005` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2810, Resolve type_complexity at text.rs:31040
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:31040` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2811, Resolve type_complexity at text.rs:31301
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:31301` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2812, Resolve collapsible_if at text.rs:31512
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:31512` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2813, Resolve type_complexity at text.rs:31949
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:31949` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2814, Resolve type_complexity at text.rs:31960
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:31960` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2815, Resolve type_complexity at text.rs:31968
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:31968` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2816, Resolve needless_range_loop at text.rs:32096
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32096` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2817, Resolve type_complexity at text.rs:32354
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32354` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2818, Resolve type_complexity at text.rs:32370
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32370` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2819, Resolve collapsible_match at text.rs:32479
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32479` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2820, Resolve type_complexity at text.rs:32613
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32613` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2821, Resolve type_complexity at text.rs:32624
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32624` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2822, Resolve type_complexity at text.rs:32632
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32632` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2823, Resolve question_mark at text.rs:32697
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32697` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2824, Resolve collapsible_if at text.rs:32724
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:32724` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2825, Resolve type_complexity at text.rs:33191
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33191` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2826, Resolve type_complexity at text.rs:33306
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33306` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2827, Resolve type_complexity at text.rs:33447
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33447` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2828, Resolve collapsible_if at text.rs:33463
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33463` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2829, Resolve collapsible_if at text.rs:33475
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33475` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2830, Resolve collapsible_if at text.rs:33501
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33501` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2831, Resolve collapsible_if at text.rs:33517
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33517` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2832, Resolve collapsible_if at text.rs:33525
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33525` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2833, Resolve collapsible_if at text.rs:33713
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33713` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2834, Resolve collapsible_if at text.rs:33714
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33714` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2835, Resolve type_complexity at text.rs:33878
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33878` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2836, Resolve type_complexity at text.rs:33884
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33884` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2837, Resolve type_complexity at text.rs:33896
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33896` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2838, Resolve type_complexity at text.rs:33900
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33900` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2839, Resolve too_many_arguments at text.rs:33867
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33867` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2840, Resolve collapsible_if at text.rs:33979
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:33979` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2841, Resolve type_complexity at text.rs:34343
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:34343` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2842, Resolve too_many_arguments at text.rs:34341
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:34341` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2843, Resolve type_complexity at text.rs:34472
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:34472` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2844, Resolve collapsible_if at text.rs:39193
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39193` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2845, Resolve collapsible_if at text.rs:39253
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39253` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2846, Resolve collapsible_if at text.rs:39254
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39254` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2847, Resolve unnecessary_lazy_evaluations at text.rs:39377
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39377` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2848, Resolve drop_non_drop at text.rs:39415
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39415` in the retained Q2613 source epoch. INT adopts the following remediation. Replace the explicit non-Drop ending with a source-proven lexical borrow boundary while preserving the original subsequent handoff and lifetime effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2849, Resolve collapsible_if at text.rs:39499
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39499` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2850, Resolve collapsible_if at text.rs:39663
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39663` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2851, Resolve unnecessary_lazy_evaluations at text.rs:39669
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39669` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2852, Resolve collapsible_if at text.rs:39712
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39712` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2853, Resolve unnecessary_lazy_evaluations at text.rs:39783
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39783` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2854, Resolve drop_non_drop at text.rs:39840
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39840` in the retained Q2613 source epoch. INT adopts the following remediation. Replace the explicit non-Drop ending with a source-proven lexical borrow boundary while preserving the original subsequent handoff and lifetime effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2855, Resolve collapsible_if at text.rs:39895
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39895` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2856, Resolve unnecessary_lazy_evaluations at text.rs:39901
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:39901` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2857, Resolve collapsible_if at text.rs:40392
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40392` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2858, Resolve unnecessary_lazy_evaluations at text.rs:40398
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40398` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2859, Resolve collapsible_if at text.rs:40535
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40535` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2860, Resolve collapsible_if at text.rs:40536
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40536` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2861, Resolve collapsible_if at text.rs:40552
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40552` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2862, Resolve collapsible_if at text.rs:40756
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40756` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2863, Resolve collapsible_if at text.rs:40772
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40772` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2864, Resolve collapsible_if at text.rs:40773
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40773` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2865, Resolve collapsible_if at text.rs:40788
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40788` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2866, Resolve collapsible_if at text.rs:40789
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40789` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2867, Resolve collapsible_if at text.rs:40807
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40807` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2868, Resolve collapsible_if at text.rs:40808
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40808` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2869, Resolve collapsible_if at text.rs:40863
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40863` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2870, Resolve collapsible_if at text.rs:40901
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:40901` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2871, Resolve collapsible_if at text.rs:41352
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:41352` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2872, Resolve collapsible_if at text.rs:41357
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:41357` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2873, Resolve needless_option_as_deref at text.rs:41381
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:41381` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2874, Resolve some_filter at text.rs:42483
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:42483` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2875, Resolve unnecessary_lazy_evaluations at text.rs:42540
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:42540` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2876, Resolve too_many_arguments at text.rs:42900
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:42900` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2877, Resolve unnecessary_lazy_evaluations at text.rs:43617
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:43617` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2878, Resolve type_complexity at text.rs:45300
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:45300` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2879, Resolve type_complexity at text.rs:47227
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:47227` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2880, Resolve collapsible_if at text.rs:49073
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49073` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2881, Resolve too_many_arguments at text.rs:49620
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49620` in the retained Q2613 source epoch. INT adopts the following remediation. Group genuinely coherent existing operands in an existing concrete owner or a justified concrete aggregate with actual current callers. Review the signature and caller contract before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2882, Resolve collapsible_if at text.rs:49644
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49644` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2883, Resolve collapsible_if at text.rs:49645
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49645` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2884, Resolve unnecessary_lazy_evaluations at text.rs:49741
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49741` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2885, Resolve drop_non_drop at text.rs:49785
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49785` in the retained Q2613 source epoch. INT adopts the following remediation. Replace the explicit non-Drop ending with a source-proven lexical borrow boundary while preserving the original subsequent handoff and lifetime effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2886, Resolve collapsible_if at text.rs:49871
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49871` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2887, Resolve collapsible_if at text.rs:49872
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49872` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2888, Resolve collapsible_if at text.rs:49982
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49982` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2889, Resolve unnecessary_lazy_evaluations at text.rs:49988
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:49988` in the retained Q2613 source epoch. INT adopts the following remediation. Apply the smallest source-proven correction for this exact diagnostic. Preserve lazy allocation and side effects instead of blindly evaluating former closures eagerly. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2890, Resolve type_complexity at text.rs:51946
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:51946` in the retained Q2613 source epoch. INT adopts the following remediation. Use an existing concrete shape or a locally named reused concrete type alias where it clarifies the actual payload. Review structural and signature changes before implementation. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2891, Resolve collapsible_if at text.rs:52072
+
+Actual Root93935 strict Clippy reports this finding at `crates/rdocx-oxml/src/text.rs:52072` in the retained Q2613 source epoch. INT adopts the following remediation. Combine the existing conditions with the same lazy order and bindings, preserving all reached work and branch effects. Preserve the actual predicate evaluation, borrow and source identity, parser error order, counters, retained lifetimes and test assertions. No blanket lint suppression or unsupported API change is selected. Existing F-X387 owns this finding, bounded implementation, independent assessment and affected scoped verification. The original diagnostic and failed run remain preserved.
+
+## Q-S961-INT-2892, Resolve the Control parser caller by its actual callee
+
+Structural proposal RESOLVED-ARITY-CALLERS.json:95 incorrectly includes revision.rs:908 as a caller of the nine-argument Control parse_content covered by Q2628. Frozen revision.rs:2762 defines its distinct six-argument private parse_content, and the call at908 resolves there. Frozen content_control.rs:2804 is the actual selected Control caller. INT adopts preserving the unrelated Revision call exactly and migrating only the genuine Control caller. Preserve the original proposal and correct the resolved caller disposition in a successor, checking all remaining name collisions by actual callee/receiver. No extra source scope, API change or wrapper is authorized. Existing F-X387 owns this factual contract-census correction and independent reassessment.
+
+## Q-S961-INT-2893, Format the structural import-size calculation
+
+Actual affected format check94249, personally waited b327a4, exits1 at the structural candidate content_control.rs:4881. The retained STRUCTURAL104-APPLIED1/AFFECTED-FMT-CHECK.stdout shows only the OriginalFieldImport size_of closure layout. INT adopts the already-authorized pinned formatter on the same seven changed files, preserving that failed check and every semantic transformation. Actual successor call40159, personally waited c999cd, records formatter0 and affected check0. Existing F-X387 owns this layout correction, immutable before/after proof and independent assessment. No compiler or test pass follows from formatting.
+
+## Q-S961-INT-2894, Accept the actual Clippy-only cleanup receipt
+
+Scheduled cleanup46 actual Root62773, personally waited51f49d, exits1 before deletion. RUN.py:228 requires both fmt_exit and clippy_exit in every empty-artifact compiler result, while the current real93935 receipt has one strict Clippy child and no format child. INT adopts a preserved cleanup46 retry successor that authenticates the actual single-Clippy0/101 schema separately from the historical FMT/Clippy schema, including actual owner/wait/release/fullpost/END/Auth/outer agreement and no artifact credit. Keep all retained pins, source guards, the same three private incremental-cache families and exclusive deletion paths. Do not widen cleanup, alter old receipts or claim reclaimed space for the failed attempt. Existing sprint resource cleanup owns the bounded method correction, independent assessment and immediate actual retry.
+
+## Q-S961-INT-2895, Distinguish completed current callback lineage from missing original membership
+
+Actual F-X358 Root31609/f623d2 reaches the Revision rebuild after successful ordinary callback normalization. FULL54 reports source_disposition unavailable.10 and selected disposition_unavailable with valid work. Frozen text.rs:112705 rejects a missing original-registry entry under the inherited required flag, while revision.rs:1444 captures the edited callback paragraph against its prior original read context. Other selected registered membership still passes Weak, incoming, map and original-Arc checks. INT adopts a bounded source-grounded repair contract that distinguishes a genuinely completed current-only factory handback from an unproved missing original obligation per reference. Qualification must require the actual private completed owner, weak paragraph/XML bindings and unique eligible producer/read association, never a source key or equal model alone. Retained-original references still require their original registered proof. No fresh original registration, Source permission, map overwrite, strong Source graph, quota or blanket readonly flag is authorized. Existing F-X358 owns the design, independent review, original m11 four-mode regression and adverse companions before implementation acceptance.
+
+## Q-S961-INT-2896, Preserve the observer loan lifetime across the alias
+
+Actual F-X387 Root64858, personally waited714e3a, exits1 with the same single lifetime error for lib and lib test at document.rs:3625. The alias spelling at document.rs:3608 separates the mutable observer loan from its object lifetime, while forwarding requires the original relationship. INT adopts the smallest explicit lifetime correction preserving the prior effective borrow, separately quantified event lifetimes and existing private signature behavior. No static bound, unsafe conversion or API widening is authorized. Existing F-X387 owns the source correction, independent assessment and affected strict Clippy rerun. The failed compile supplies no downstream lint clearance.
+
+## Q-S961-INT-2897, Preserve publication row equality with the completed witness
+
+Independent contract pass1 finds that text.rs:11621 derives PartialEq and Eq for RubyFieldPublication. The Q2895 proposal adds an optional Weak FieldSource witness, which cannot retain those derives. INT adopts an explicit bounded equality decision covering all existing variants and consumers, with the new optional witness compared by shape and Weak pointer identity. Preserve ordinary row semantics, no strong owner or new wrapper. Existing F-X358 owns the corrected contract, independent review and eventual source verification. This finding supplies no implementation or runtime credit.
+
+## Q-S961-INT-2898, Resolve actual F387 lint at content_control.rs:4001
+
+Actual Root82927/4f5d99 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx-oxml/src/content_control.rs:4001. INT adopts a transparent tuple type alias preserving all existing independent loan and payload lifetimes, with no nominal wrapper or behavior change. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2899, Resolve actual F387 lint at content_control.rs:4009
+
+Actual Root82927/4f5d99 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx-oxml/src/content_control.rs:4009. INT adopts a transparent tuple type alias preserving all existing independent loan and payload lifetimes, with no nominal wrapper or behavior change. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2900, Resolve actual F387 lint at properties.rs:6735
+
+Actual Root82927/4f5d99 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx-oxml/src/properties.rs:6735. INT adopts a transparent tuple type alias preserving all existing independent loan and payload lifetimes, with no nominal wrapper or behavior change. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2901, Resolve actual F387 lint at properties.rs:6742
+
+Actual Root82927/4f5d99 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx-oxml/src/properties.rs:6742. INT adopts a transparent tuple type alias preserving all existing independent loan and payload lifetimes, with no nominal wrapper or behavior change. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2902, Resolve actual F387 lint at text.rs:33531
+
+Actual Root82927/4f5d99 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx-oxml/src/text.rs:33531. INT adopts a transparent tuple type alias preserving all existing independent loan and payload lifetimes, with no nominal wrapper or behavior change. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2903, Resolve actual F387 lint at text.rs:42456
+
+Actual Root82927/4f5d99 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx-oxml/src/text.rs:42456. INT adopts a transparent tuple type alias preserving all existing independent loan and payload lifetimes, with no nominal wrapper or behavior change. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2904, Resolve actual F387 lint at text.rs:46772
+
+Actual Root82927/4f5d99 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx-oxml/src/text.rs:46772. INT adopts a transparent tuple type alias preserving all existing independent loan and payload lifetimes, with no nominal wrapper or behavior change. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2905, Resolve actual F387 lint at text.rs:49171
+
+Actual Root82927/4f5d99 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx-oxml/src/text.rs:49171. INT adopts a transparent tuple type alias preserving all existing independent loan and payload lifetimes, with no nominal wrapper or behavior change. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2906, Resolve actual F387 lint at properties.rs:7648
+
+Actual Root82927/4f5d99 reports an array of `Range` that is only one element at crates/rdocx-oxml/src/properties.rs:7648. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2907, Resolve actual F387 lint at properties.rs:7908
+
+Actual Root82927/4f5d99 reports an array of `Range` that is only one element at crates/rdocx-oxml/src/properties.rs:7908. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2908, Resolve actual F387 lint at properties.rs:7930
+
+Actual Root82927/4f5d99 reports a `Vec` of `Range` that is only one element at crates/rdocx-oxml/src/properties.rs:7930. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2909, Resolve actual F387 lint at properties.rs:7931
+
+Actual Root82927/4f5d99 reports a `Vec` of `Range` that is only one element at crates/rdocx-oxml/src/properties.rs:7931. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2910, Resolve actual F387 lint at properties.rs:10840
+
+Actual Root82927/4f5d99 reports an array of `Range` that is only one element at crates/rdocx-oxml/src/properties.rs:10840. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2911, Resolve actual F387 lint at properties.rs:11164
+
+Actual Root82927/4f5d99 reports unnecessary use of `clone` to create a slice from a reference at crates/rdocx-oxml/src/properties.rs:11164. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2912, Resolve actual F387 lint at text.rs:53879
+
+Actual Root82927/4f5d99 reports an array of `Range` that is only one element at crates/rdocx-oxml/src/text.rs:53879. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2913, Resolve actual F387 lint at text.rs:55330
+
+Actual Root82927/4f5d99 reports taken reference of right operand at crates/rdocx-oxml/src/text.rs:55330. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2914, Resolve actual F387 lint at text.rs:55364
+
+Actual Root82927/4f5d99 reports taken reference of right operand at crates/rdocx-oxml/src/text.rs:55364. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2915, Resolve actual F387 lint at text.rs:79731
+
+Actual Root82927/4f5d99 reports an array of `Range` that is only one element at crates/rdocx-oxml/src/text.rs:79731. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2916, Resolve actual F387 lint at text.rs:80749
+
+Actual Root82927/4f5d99 reports the following explicit lifetimes could be elided: 'a at crates/rdocx-oxml/src/text.rs:80749. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2917, Resolve actual F387 lint at text.rs:80864
+
+Actual Root82927/4f5d99 reports a `Vec` of `Range` that is only one element at crates/rdocx-oxml/src/text.rs:80864. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2918, Resolve actual F387 lint at text.rs:83054
+
+Actual Root82927/4f5d99 reports a `Vec` of `Range` that is only one element at crates/rdocx-oxml/src/text.rs:83054. INT adopts the smallest lint correction preserving the exact original Range elements, test inputs, assertions and evaluation order, without lint suppression. Existing F-X387 owns the exact source correction, independent affected assessment and strict Clippy rerun. Original failed receipt and all normal roles remain unchanged.
+
+## Q-S961-INT-2919, Authenticate the release BUILD as current compiler history
+
+Independent F-X394 controller inspection finds that ACQUIRE-CUSTODY.py:38 accepts empty-artifact GLOBAL results only as Clippy, while the prepared fresh release BUILD has its own genuine build and wheel receipt. STAGE-RUNTIME.py:18 requires fresh current custody after that BUILD. INT adopts reuse of the dedicated actual release BUILD qualifier for both GLOBAL and same-F394 history, preserving real owner, wait, Auth, END, manifest, durable wheel, RECORD, source and profile proof. No old pin, artifact result or role is waived. Existing F-X394 owns the bounded method successor and independent review before execution.
+
+## Q-S961-INT-2920, Preserve complete Field and cache-body extent domains
+
+F-X358 stage_current_field_association at text.rs:112314 selects the whole read.full for Field-extent kinds and the independently derived cache-body extent for generated kinds. Program selection at text.rs:114119 compares its full interval to the complete read.full. Contract2 must not equate these distinct Cache and Program intervals. INT adopts the smallest same-carrier numeric handback of the actual selected read.full through the existing staged association to its completed weak witness, preserving both original interval domains and actual copy, relocation, equality and checked work. No inferred raw length, new bank, reader or Source permission is selected. Existing F-X358 owns the bounded contract amendment, independent assessment and actual implementation controls.
+
+## Q-S961-INT-2921, Restore sealed metadata after the lint packet authoring incident
+
+The F-X387 author reports that a reused body-extractor prefix rebound the packet variable to the sealed STRUCTURAL104 directory. It overwrote that packet HANDOVER.md and PRESERVATION.json and added unmanifested test disclosure files before stopping. Product source and the original111-member manifest remain unchanged. INT adopts immediate preservation of all accidental bytes, exact restoration from authenticated original bytes and complete111-member reauthentication before any dependent controller launch. No historical manifest rewrite, reconstruction of a verdict or custody evidence deletion is permitted. Existing F-X387 owns this bounded metadata correction and independent proof. Current lint21 source stays frozen, and no runtime result follows from this repair.
+
+## Q-S961-INT-2922, Authenticate the actual release full-guard record shape
+
+Actual Root F-X394 acquisition541549 exits1 before any output or compiler at preparation3 ACQUIRE-CUSTODY.py:61. The real49482 Root Auth stores all_full_guards_qualified as its complete qualified guard dictionary, matching END.after_wheel_auth, with HEAD and tracked, product, retained and configuration counts. The method incorrectly requires the field to be boolean True. INT adopts exact dictionary-shape and source/count/HEAD agreement with the real ended producer, preserving all independent postguard, wheel, profile and source checks. Do not replace historical evidence, cast its shape away or claim a build. Existing F-X394 owns the immutable method successor, complete actual-schema inspection and independent review before acquisition retry.
+
+## Q-S961-INT-2923, Encapsulate the private completed Field witness
+
+RubyFieldPublication at text.rs:11623 is crate-visible and FieldSource at26432 is Text-private. An exposed tuple Weak marker would cross that visibility boundary. INT adopts exactly one crate-visible completed-witness DATA record inside existing Text, with private Weak FieldSource and actual complete Range fields. No method, public constructor, new file, module, trait or generic behavior is selected. Keep FieldSource and its private payloads private. This explicitly amends the former no-nominal-type choice while preserving actual original-first, owner, range, copy, equality, relocation and work contracts. Existing F-X358 owns the source and independent verification.
+
+## Q-S961-INT-2924, Preserve genuine historical durable-wheel custody
+
+Actual F-X394 acquisition52766, personally waited d4bf5b, exits1 before output or build at preparation4 ACQUIRE-CUSTODY.py:113. Historical49482 has no wheel entries in its final manifest. Its actual Root Auth is a verified manifest member and binds the exact durable-copy path and whole SHA, independently matching the original wheel. INT adopts that genuine Auth-to-copy chain, keeping any actual direct wheel manifest entry strict when present. Preserve whole original/copy SHA, complete ZIP member and RECORD, source/profile and Root owner/wait/END proof. Do not rewrite history or invent wheel membership. Existing F-X394 owns the immutable method correction and independent review before retry.
+
+## Q-S961-INT-2925, Resolve actual Native lint at comparison.rs:786:22
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:786:22. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2926, Resolve actual Native lint at comparison.rs:800:24
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:800:24. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2927, Resolve actual Native lint at comparison.rs:814:22
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:814:22. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2928, Resolve actual Native lint at comparison.rs:839:22
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:839:22. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2929, Resolve actual Native lint at comparison.rs:845:36
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:845:36. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2930, Resolve actual Native lint at comparison.rs:859:30
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:859:30. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2931, Resolve actual Native lint at comparison.rs:976:28
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:976:28. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2932, Resolve actual Native lint at comparison.rs:995:41
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:995:41. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2933, Resolve actual Native lint at comparison.rs:1160:9
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:1160:9. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2934, Resolve actual Native lint at comparison.rs:2631:48
+
+Actual Root19201/f75245 reports you seem to use `.enumerate()` and immediately discard the index at crates/rdocx/src/comparison.rs:2631:48. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2935, Resolve actual Native lint at comparison.rs:2970:29
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:2970:29. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2936, Resolve actual Native lint at comparison.rs:6784:14
+
+Actual Root19201/f75245 reports using `map` over `inspect` at crates/rdocx/src/comparison.rs:6784:14. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2937, Resolve actual Native lint at comparison.rs:6832:9
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:6832:9. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2938, Resolve actual Native lint at comparison.rs:7390:18
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:7390:18. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2939, Resolve actual Native lint at comparison.rs:7395:6
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:7395:6. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2940, Resolve actual Native lint at comparison.rs:7617:21
+
+Actual Root19201/f75245 reports this `if` can be collapsed into the outer `match` at crates/rdocx/src/comparison.rs:7617:21. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2941, Resolve actual Native lint at comparison.rs:11782:22
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11782:22. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2942, Resolve actual Native lint at comparison.rs:11811:27
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11811:27. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2943, Resolve actual Native lint at comparison.rs:11903:17
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:11903:17. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2944, Resolve actual Native lint at comparison.rs:11907:29
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:11907:29. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2945, Resolve actual Native lint at comparison.rs:11908:30
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:11908:30. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2946, Resolve actual Native lint at comparison.rs:11909:32
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:11909:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2947, Resolve actual Native lint at comparison.rs:11919:81
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:11919:81. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2948, Resolve actual Native lint at comparison.rs:11920:52
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:11920:52. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2949, Resolve actual Native lint at comparison.rs:11922:89
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:11922:89. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2950, Resolve actual Native lint at comparison.rs:11926:21
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:11926:21. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2951, Resolve actual Native lint at comparison.rs:11927:105
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:11927:105. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2952, Resolve actual Native lint at comparison.rs:11937:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11937:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2953, Resolve actual Native lint at comparison.rs:11938:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11938:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2954, Resolve actual Native lint at comparison.rs:11943:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11943:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2955, Resolve actual Native lint at comparison.rs:11951:35
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11951:35. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2956, Resolve actual Native lint at comparison.rs:11952:36
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11952:36. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2957, Resolve actual Native lint at comparison.rs:11952:64
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11952:64. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2958, Resolve actual Native lint at comparison.rs:11958:23
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:11958:23. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2959, Resolve actual Native lint at comparison.rs:11959:33
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11959:33. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2960, Resolve actual Native lint at comparison.rs:11960:33
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11960:33. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2961, Resolve actual Native lint at comparison.rs:11960:434
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11960:434. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2962, Resolve actual Native lint at comparison.rs:11961:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11961:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2963, Resolve actual Native lint at comparison.rs:11963:47
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11963:47. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2964, Resolve actual Native lint at comparison.rs:11965:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11965:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2965, Resolve actual Native lint at comparison.rs:11967:90
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:11967:90. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2966, Resolve actual Native lint at comparison.rs:11968:47
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11968:47. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2967, Resolve actual Native lint at comparison.rs:11969:43
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11969:43. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2968, Resolve actual Native lint at comparison.rs:11971:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11971:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2969, Resolve actual Native lint at comparison.rs:11972:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:11972:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2970, Resolve actual Native lint at comparison.rs:11973:27
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:11973:27. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2971, Resolve actual Native lint at comparison.rs:12006:23
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:12006:23. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2972, Resolve actual Native lint at comparison.rs:12012:203
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12012:203. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2973, Resolve actual Native lint at comparison.rs:12012:457
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12012:457. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2974, Resolve actual Native lint at comparison.rs:12012:718
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12012:718. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2975, Resolve actual Native lint at comparison.rs:12016:23
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12016:23. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2976, Resolve actual Native lint at comparison.rs:12019:92
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12019:92. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2977, Resolve actual Native lint at comparison.rs:12023:66
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12023:66. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2978, Resolve actual Native lint at comparison.rs:12033:40
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12033:40. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2979, Resolve actual Native lint at comparison.rs:12034:94
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12034:94. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2980, Resolve actual Native lint at comparison.rs:12042:129
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12042:129. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2981, Resolve actual Native lint at comparison.rs:12043:40
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12043:40. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2982, Resolve actual Native lint at comparison.rs:12043:88
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12043:88. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2983, Resolve actual Native lint at comparison.rs:12045:74
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12045:74. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2984, Resolve actual Native lint at comparison.rs:12051:70
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12051:70. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2985, Resolve actual Native lint at comparison.rs:12052:40
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12052:40. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2986, Resolve actual Native lint at comparison.rs:12052:88
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12052:88. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2987, Resolve actual Native lint at comparison.rs:12055:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12055:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2988, Resolve actual Native lint at comparison.rs:12055:564
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12055:564. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2989, Resolve actual Native lint at comparison.rs:12057:74
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12057:74. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2990, Resolve actual Native lint at comparison.rs:12063:71
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12063:71. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2991, Resolve actual Native lint at comparison.rs:12064:40
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12064:40. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2992, Resolve actual Native lint at comparison.rs:12064:88
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12064:88. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2993, Resolve actual Native lint at comparison.rs:12066:74
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12066:74. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2994, Resolve actual Native lint at comparison.rs:12074:115
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12074:115. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2995, Resolve actual Native lint at comparison.rs:12074:369
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12074:369. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2996, Resolve actual Native lint at comparison.rs:12074:630
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12074:630. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2997, Resolve actual Native lint at comparison.rs:12075:229
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12075:229. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2998, Resolve actual Native lint at comparison.rs:12098:32
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:12098:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-2999, Resolve actual Native lint at comparison.rs:12105:84
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12105:84. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3000, Resolve actual Native lint at comparison.rs:12105:345
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12105:345. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3001, Resolve actual Native lint at comparison.rs:12108:24
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12108:24. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3002, Resolve actual Native lint at comparison.rs:12110:31
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12110:31. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3003, Resolve actual Native lint at comparison.rs:12115:72
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12115:72. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3004, Resolve actual Native lint at comparison.rs:12119:38
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12119:38. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3005, Resolve actual Native lint at comparison.rs:12120:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12120:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3006, Resolve actual Native lint at comparison.rs:12121:56
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12121:56. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3007, Resolve actual Native lint at comparison.rs:12121:449
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12121:449. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3008, Resolve actual Native lint at comparison.rs:12122:40
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12122:40. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3009, Resolve actual Native lint at comparison.rs:12123:166
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12123:166. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3010, Resolve actual Native lint at comparison.rs:12125:41
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12125:41. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3011, Resolve actual Native lint at comparison.rs:12127:90
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12127:90. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3012, Resolve actual Native lint at comparison.rs:12151:31
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12151:31. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3013, Resolve actual Native lint at comparison.rs:12157:36
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12157:36. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3014, Resolve actual Native lint at comparison.rs:12158:36
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12158:36. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3015, Resolve actual Native lint at comparison.rs:12159:166
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12159:166. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3016, Resolve actual Native lint at comparison.rs:12160:116
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12160:116. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3017, Resolve actual Native lint at comparison.rs:12166:52
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12166:52. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3018, Resolve actual Native lint at comparison.rs:12174:37
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12174:37. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3019, Resolve actual Native lint at comparison.rs:12175:107
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12175:107. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3020, Resolve actual Native lint at comparison.rs:12178:49
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12178:49. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3021, Resolve actual Native lint at comparison.rs:12180:71
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12180:71. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3022, Resolve actual Native lint at comparison.rs:12185:36
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12185:36. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3023, Resolve actual Native lint at comparison.rs:12186:28
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12186:28. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3024, Resolve actual Native lint at comparison.rs:12194:100
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12194:100. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3025, Resolve actual Native lint at comparison.rs:12196:62
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12196:62. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3026, Resolve actual Native lint at comparison.rs:12199:60
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12199:60. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3027, Resolve actual Native lint at comparison.rs:12207:33
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12207:33. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3028, Resolve actual Native lint at comparison.rs:12208:114
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12208:114. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3029, Resolve actual Native lint at comparison.rs:12213:83
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12213:83. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3030, Resolve actual Native lint at comparison.rs:12216:36
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12216:36. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3031, Resolve actual Native lint at comparison.rs:12217:74
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12217:74. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3032, Resolve actual Native lint at comparison.rs:12217:815
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12217:815. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3033, Resolve actual Native lint at comparison.rs:12218:119
+
+Actual Root19201/f75245 reports deref which would be done by auto-deref at crates/rdocx/src/comparison.rs:12218:119. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3034, Resolve actual Native lint at comparison.rs:12218:202
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12218:202. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3035, Resolve actual Native lint at comparison.rs:12225:58
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12225:58. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3036, Resolve actual Native lint at comparison.rs:12226:62
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12226:62. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3037, Resolve actual Native lint at comparison.rs:12226:326
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12226:326. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3038, Resolve actual Native lint at comparison.rs:12227:60
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12227:60. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3039, Resolve actual Native lint at comparison.rs:12227:322
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12227:322. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3040, Resolve actual Native lint at comparison.rs:12228:24
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12228:24. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3041, Resolve actual Native lint at comparison.rs:12232:27
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12232:27. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3042, Resolve actual Native lint at comparison.rs:12232:78
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12232:78. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3043, Resolve actual Native lint at comparison.rs:12240:28
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12240:28. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3044, Resolve actual Native lint at comparison.rs:12261:28
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12261:28. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3045, Resolve actual Native lint at comparison.rs:12262:55
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12262:55. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3046, Resolve actual Native lint at comparison.rs:12264:70
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12264:70. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3047, Resolve actual Native lint at comparison.rs:12290:33
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12290:33. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3048, Resolve actual Native lint at comparison.rs:12291:72
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12291:72. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3049, Resolve actual Native lint at comparison.rs:12291:813
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12291:813. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3050, Resolve actual Native lint at comparison.rs:12296:113
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12296:113. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3051, Resolve actual Native lint at comparison.rs:12300:47
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12300:47. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3052, Resolve actual Native lint at comparison.rs:12301:45
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12301:45. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3053, Resolve actual Native lint at comparison.rs:12302:46
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12302:46. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3054, Resolve actual Native lint at comparison.rs:12303:44
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12303:44. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3055, Resolve actual Native lint at comparison.rs:12304:39
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12304:39. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3056, Resolve actual Native lint at comparison.rs:12307:27
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12307:27. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3057, Resolve actual Native lint at comparison.rs:12314:56
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12314:56. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3058, Resolve actual Native lint at comparison.rs:12329:38
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12329:38. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3059, Resolve actual Native lint at comparison.rs:12336:89
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12336:89. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3060, Resolve actual Native lint at comparison.rs:12338:91
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12338:91. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3061, Resolve actual Native lint at comparison.rs:12344:70
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12344:70. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3062, Resolve actual Native lint at comparison.rs:12352:36
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12352:36. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3063, Resolve actual Native lint at comparison.rs:12388:34
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12388:34. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3064, Resolve actual Native lint at comparison.rs:12398:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12398:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3065, Resolve actual Native lint at comparison.rs:12399:56
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12399:56. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3066, Resolve actual Native lint at comparison.rs:12401:32
+
+Actual Root19201/f75245 reports unnecessary closure used to substitute value for `Option::None` at crates/rdocx/src/comparison.rs:12401:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3067, Resolve actual Native lint at comparison.rs:12402:109
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12402:109. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3068, Resolve actual Native lint at comparison.rs:12406:83
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12406:83. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3069, Resolve actual Native lint at comparison.rs:12407:173
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12407:173. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3070, Resolve actual Native lint at comparison.rs:12408:46
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12408:46. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3071, Resolve actual Native lint at comparison.rs:12428:104
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12428:104. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3072, Resolve actual Native lint at comparison.rs:12438:43
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12438:43. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3073, Resolve actual Native lint at comparison.rs:12477:107
+
+Actual Root19201/f75245 reports unnecessary operation at crates/rdocx/src/comparison.rs:12477:107. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3074, Resolve actual Native lint at comparison.rs:12516:19
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:12516:19. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3075, Resolve actual Native lint at comparison.rs:13376:5
+
+Actual Root19201/f75245 reports this block may be rewritten with the `?` operator at crates/rdocx/src/comparison.rs:13376:5. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3076, Resolve actual Native lint at comparison.rs:13462:25
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:13462:25. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3077, Resolve actual Native lint at comparison.rs:13474:25
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:13474:25. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3078, Resolve actual Native lint at comparison.rs:13754:35
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:13754:35. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3079, Resolve actual Native lint at comparison.rs:13821:6
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:13821:6. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3080, Resolve actual Native lint at comparison.rs:14450:9
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:14450:9. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3081, Resolve actual Native lint at comparison.rs:15210:15
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:15210:15. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3082, Resolve actual Native lint at comparison.rs:15385:19
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:15385:19. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3083, Resolve actual Native lint at comparison.rs:15508:17
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:15508:17. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3084, Resolve actual Native lint at comparison.rs:15509:21
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:15509:21. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3085, Resolve actual Native lint at comparison.rs:18211:1
+
+Actual Root19201/f75245 reports large size difference between variants at crates/rdocx/src/comparison.rs:18211:1. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3086, Resolve actual Native lint at comparison.rs:19187:1
+
+Actual Root19201/f75245 reports large size difference between variants at crates/rdocx/src/comparison.rs:19187:1. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3087, Resolve actual Native lint at comparison.rs:20569:21
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:20569:21. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3088, Resolve actual Native lint at comparison.rs:20922:13
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:20922:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3089, Resolve actual Native lint at comparison.rs:20923:17
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:20923:17. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3090, Resolve actual Native lint at comparison.rs:21142:32
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:21142:32. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3091, Resolve actual Native lint at comparison.rs:23699:13
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:23699:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3092, Resolve actual Native lint at comparison.rs:24797:14
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:24797:14. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3093, Resolve actual Native lint at comparison.rs:25482:17
+
+Actual Root19201/f75245 reports usage of `contains_key` followed by `insert` on a `HashMap` at crates/rdocx/src/comparison.rs:25482:17. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3094, Resolve actual Native lint at comparison.rs:25511:17
+
+Actual Root19201/f75245 reports usage of `contains_key` followed by `insert` on a `HashMap` at crates/rdocx/src/comparison.rs:25511:17. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3095, Resolve actual Native lint at comparison.rs:25801:13
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:25801:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3096, Resolve actual Native lint at comparison.rs:26081:25
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:26081:25. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3097, Resolve actual Native lint at comparison.rs:26201:34
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:26201:34. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3098, Resolve actual Native lint at comparison.rs:26616:17
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:26616:17. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3099, Resolve actual Native lint at comparison.rs:26719:29
+
+Actual Root19201/f75245 reports calling `as_bytes` after slicing a string at crates/rdocx/src/comparison.rs:26719:29. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3100, Resolve actual Native lint at comparison.rs:31402:14
+
+Actual Root19201/f75245 reports using `map` over `inspect` at crates/rdocx/src/comparison.rs:31402:14. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3101, Resolve actual Native lint at comparison.rs:31417:10
+
+Actual Root19201/f75245 reports using `map` over `inspect` at crates/rdocx/src/comparison.rs:31417:10. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3102, Resolve actual Native lint at comparison.rs:31825:10
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:31825:10. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3103, Resolve actual Native lint at comparison.rs:33186:33
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:33186:33. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3104, Resolve actual Native lint at comparison.rs:33236:61
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:33236:61. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3105, Resolve actual Native lint at comparison.rs:33276:33
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:33276:33. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3106, Resolve actual Native lint at comparison.rs:33427:33
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:33427:33. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3107, Resolve actual Native lint at comparison.rs:35716:21
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:35716:21. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3108, Resolve actual Native lint at comparison.rs:35858:10
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:35858:10. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3109, Resolve actual Native lint at comparison.rs:35884:15
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:35884:15. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3110, Resolve actual Native lint at comparison.rs:36442:16
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:36442:16. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3111, Resolve actual Native lint at comparison.rs:38997:36
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:38997:36. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3112, Resolve actual Native lint at comparison.rs:42132:10
+
+Actual Root19201/f75245 reports using `map` over `inspect` at crates/rdocx/src/comparison.rs:42132:10. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3113, Resolve actual Native lint at comparison.rs:44527:6
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:44527:6. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3114, Resolve actual Native lint at comparison.rs:52203:22
+
+Actual Root19201/f75245 reports an array of `Range` that is only one element at crates/rdocx/src/comparison.rs:52203:22. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3115, Resolve actual Native lint at comparison.rs:52209:38
+
+Actual Root19201/f75245 reports an array of `Range` that is only one element at crates/rdocx/src/comparison.rs:52209:38. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3116, Resolve actual Native lint at comparison.rs:52482:9
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:52482:9. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3117, Resolve actual Native lint at comparison.rs:52496:10
+
+Actual Root19201/f75245 reports using `map` over `inspect` at crates/rdocx/src/comparison.rs:52496:10. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3118, Resolve actual Native lint at comparison.rs:52595:14
+
+Actual Root19201/f75245 reports using `map` over `inspect` at crates/rdocx/src/comparison.rs:52595:14. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3119, Resolve actual Native lint at comparison.rs:52675:50
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:52675:50. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3120, Resolve actual Native lint at comparison.rs:52734:18
+
+Actual Root19201/f75245 reports using `map` over `inspect` at crates/rdocx/src/comparison.rs:52734:18. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3121, Resolve actual Native lint at comparison.rs:52941:13
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:52941:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3122, Resolve actual Native lint at comparison.rs:54478:37
+
+Actual Root19201/f75245 reports an array of `Range` that is only one element at crates/rdocx/src/comparison.rs:54478:37. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3123, Resolve actual Native lint at comparison.rs:54664:5
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:54664:5. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3124, Resolve actual Native lint at comparison.rs:54727:5
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/comparison.rs:54727:5. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3125, Resolve actual Native lint at comparison.rs:59191:9
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:59191:9. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3126, Resolve actual Native lint at comparison.rs:59192:9
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/comparison.rs:59192:9. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3127, Resolve actual Native lint at comparison.rs:59522:6
+
+Actual Root19201/f75245 reports very complex type used. Consider factoring parts into `type` definitions at crates/rdocx/src/comparison.rs:59522:6. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3128, Resolve actual Native lint at document.rs:17498:77
+
+Actual Root19201/f75245 reports derefed type is same as origin at crates/rdocx/src/document.rs:17498:77. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3129, Resolve actual Native lint at comparison.rs:17807:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:17807:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3130, Resolve actual Native lint at comparison.rs:17810:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:17810:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3131, Resolve actual Native lint at comparison.rs:17855:25
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:17855:25. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3132, Resolve actual Native lint at comparison.rs:22845:313
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22845:313. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3133, Resolve actual Native lint at comparison.rs:22845:333
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22845:333. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3134, Resolve actual Native lint at comparison.rs:22845:371
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22845:371. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3135, Resolve actual Native lint at comparison.rs:22845:396
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22845:396. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3136, Resolve actual Native lint at comparison.rs:22864:131
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22864:131. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3137, Resolve actual Native lint at comparison.rs:22864:138
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22864:138. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3138, Resolve actual Native lint at comparison.rs:22864:293
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22864:293. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3139, Resolve actual Native lint at comparison.rs:22933:9
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22933:9. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3140, Resolve actual Native lint at comparison.rs:22933:18
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22933:18. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3141, Resolve actual Native lint at comparison.rs:22937:60
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22937:60. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3142, Resolve actual Native lint at comparison.rs:22943:9
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:22943:9. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3143, Resolve actual Native lint at comparison.rs:23140:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23140:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3144, Resolve actual Native lint at comparison.rs:23141:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23141:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3145, Resolve actual Native lint at comparison.rs:23160:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23160:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3146, Resolve actual Native lint at comparison.rs:23161:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23161:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3147, Resolve actual Native lint at comparison.rs:23201:26
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23201:26. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3148, Resolve actual Native lint at comparison.rs:23262:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23262:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3149, Resolve actual Native lint at comparison.rs:23268:26
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23268:26. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3150, Resolve actual Native lint at comparison.rs:23392:205
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23392:205. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3151, Resolve actual Native lint at comparison.rs:23596:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23596:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3152, Resolve actual Native lint at comparison.rs:23623:23
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23623:23. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3153, Resolve actual Native lint at comparison.rs:23828:13
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23828:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3154, Resolve actual Native lint at comparison.rs:23935:22
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:23935:22. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3155, Resolve actual Native lint at comparison.rs:28400:29
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:28400:29. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3156, Resolve actual Native lint at comparison.rs:29007:29
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:29007:29. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3157, Resolve actual Native lint at comparison.rs:29249:17
+
+Actual Root19201/f75245 reports redundant reference in `eprintln!` argument at crates/rdocx/src/comparison.rs:29249:17. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3158, Resolve actual Native lint at comparison.rs:59885:26
+
+Actual Root19201/f75245 reports a `Vec` of `Range` that is only one element at crates/rdocx/src/comparison.rs:59885:26. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3159, Resolve actual Native lint at comparison.rs:64344:33
+
+Actual Root19201/f75245 reports a `Vec` of `Range` that is only one element at crates/rdocx/src/comparison.rs:64344:33. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3160, Resolve actual Native lint at comparison.rs:65663:13
+
+Actual Root19201/f75245 reports field assignment outside of initializer for an instance created with Default::default() at crates/rdocx/src/comparison.rs:65663:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3161, Resolve actual Native lint at comparison.rs:66173:13
+
+Actual Root19201/f75245 reports field assignment outside of initializer for an instance created with Default::default() at crates/rdocx/src/comparison.rs:66173:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3162, Resolve actual Native lint at document.rs:17508:13
+
+Actual Root19201/f75245 reports this `if` statement can be collapsed at crates/rdocx/src/document.rs:17508:13. INT adopts a bounded source-grounded correction preserving operands, laziness, evaluation order, Range domains, lifetimes, work, errors and ownership, with an independent contract for structural changes. Do not apply an eager replacement to a lazy test diagnostic or suppress the lint. Existing F-X387 owns correction, independent review and affected strict feedback. The overall failed gate supplies no Native acceptance or baseline change.
+
+## Q-S961-INT-3163, Authenticate the actual cleanup retention count
+
+Root review of cleanup49 finds that its preceding48 ownership check requires retained_pins_unchanged to be boolean True. The real Root ownership record stores the exact retained-pin count269, consistent with END.actual_retained_artifact_pins. INT adopts the exact integer agreement plus authenticated owner, END and manifest pins, preserving independent source and evidence True flags. Do not rewrite the actual ownership receipt. Existing sprint cleanup owns the immutable method correction and independent review before execution. No failed cleanup or reclaimed-space result is inferred from source inspection.
+
+## Q-S961-INT-3164, Normalize enriched custody artifact pins
+
+Actual custody debug-collateral controller98087, personally waited0685ef, exits1 before any bundle deletion. Six protected basis rows include provenance fields alongside bytes and SHA, while retain_pair expects only the whole-file pair. INT adopts normalization of the whole-file pair while retaining all actual provenance separately and preserving every protected path. The41-bundle action remains unperformed. The exact method and original failure remain preserved for post-close cleanup.
+
+## Q-S961-INT-3165, End the mutable test setup loan before shared prior capture
+
+Independent actual F-X358 source pass1 reports a borrow conflict in the new positive control at text.rs:64848 and64910. Finish mutation, then reacquire the actual outer Field by shared reference before deriving owner and child references. Preserve every identity and assertion. Existing F-X358 carries this bounded correction and independent rerun to S96.2. No production or test pass is inferred.
+
+## Q-S961-INT-3167, Preserve composed retained-feature qualification across the split
+
+The independent boundary audit cites retained F-X297, F-X298, F-X301 and F-X303 contracts requiring F-X286-owned final comparison and memory qualification. INT adopts actual qualification of those applicable existing protocols against the frozen retained106 source. Carrying the unfinished F-X286 implementation does not erase these gates or qualify future changed source. Keep original controls, inputs, thresholds and raw outcomes. No final acceptance is inferred from the schedule change.
+
+## Q-S961-INT-3168, Resolve packaged README archives under the actual Cargo target
+
+scripts/readme_doctests.py:1281 reads Root target/package while cargo package inherits CARGO_TARGET_DIR. INT adopts honoring the actual environment target path, including relative paths resolved at the actual Root command cwd, with the existing Root target default unchanged. A stale Root archive must not qualify a fresh private-target build. This bounded verification-gate correction requires a discriminating existing-module regression and independent review before source freeze.
+
+## Q-S961-INT-3169, Keep nested verification Cargo commands locked
+
+scripts/hash_harness.py:319 and scripts/readme_doctests.py:1195 omit locked in nested Cargo invocations. INT adopts explicit locked there under the standing offline/jobs2 verification envelope. Preserve every harness input and all49 expected entries, with no baseline rerecord. These are verification orchestration corrections, not product or sample changes.
+
+## Q-S961-INT-3170, Restore registered feature rows in the canonical sprint plan
+
+The authoritative127-story state, CURRENT_SPRINT, BACKLOG and HLD include F-X404 through F-X410, but the S96.1 plan table omitted those seven registered rows. INT adopts restoring their actual titles and sizes before the106/21 split, with F-X405 then moved to S96.2 and the six integrated stories retained. No new feature, source, approval or acceptance is inferred.
+
+## Q-S961-INT-3171, Retain the actual child exit before semantic qualification
+
+Independent final-floor method review identifies RUN-FLOOR.py:87 through103 delaying the child exit receipt until after Cargo parsing, the postguard and required libtest summaries. A genuine compile failure can have no test summary and must remain an authenticated failed build. INT adopts sealing the waited child exit immediately, followed by separate semantic and guard qualification. Preserve all failed attempts and do not invent test execution. This is a verification-controller correction before any final-floor execution.
+
+## Q-S961-INT-3172, Resolve the active F329 aggregate before ordinary sprint close
+
+Independent boundary review identifies the active assertion at crates/rdocx/tests/integration_test.rs:37894 and the retained F-X341 final clause at its design plan:257. Carrying F-X355 does not discharge the original70-row aggregate, whose expected13b1e535 and recorded actual9e78bd05 remain unchanged. INT adopts identifying the actual declaration producer and qualifying a narrow reviewed repair before a normal passing-gate close. Whole F-X355 and future composition remain in S96.2. No ignored test, replacement expectation, baseline change, completed provider or closure exception is authorized.

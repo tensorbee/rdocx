@@ -8,6 +8,7 @@ from collections import Counter
 from dataclasses import dataclass
 import datetime
 import json
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -1194,7 +1195,7 @@ def validate_fences(readme: Path, expected: int) -> bool:
 
 def cargo_metadata() -> dict[str, object] | None:
     result = subprocess.run(
-        ["cargo", "metadata", "--no-deps", "--format-version", "1"],
+        ["cargo", "metadata", "--locked", "--no-deps", "--format-version", "1"],
         cwd=REPO_ROOT,
         stdout=subprocess.PIPE,
         text=True,
@@ -1279,7 +1280,10 @@ def build_package_archive(package: dict[str, object]) -> Path | None:
     if result.returncode != 0:
         print(result.stderr, file=sys.stderr, end="")
         return None
-    archive = REPO_ROOT / f"target/package/{name}-{version}.crate"
+    target_dir = Path(os.environ.get("CARGO_TARGET_DIR", "target"))
+    if not target_dir.is_absolute():
+        target_dir = REPO_ROOT / target_dir
+    archive = target_dir / "package" / f"{name}-{version}.crate"
     if not archive.is_file():
         print(
             f"README doctest error: missing generated archive {archive}",

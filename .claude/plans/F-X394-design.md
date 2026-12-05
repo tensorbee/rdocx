@@ -1,7 +1,7 @@
 # F-X394, Bound saved-body edit work across qualified unchanged blocks
 
 **Status**: draft
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: XL
 **Depends on**: F-X295, F-X298
 **Test gate**: regression
@@ -4075,3 +4075,11 @@ No formal feature status change.
 Independent diagnostic pass1 d86ed8e1 found xml_diffs used the default parser although the original canonical oracle retained comments and processing instructions. INT adopts the same retaining parser and stable comment/PI labels through the actual difference walk, preserving child order, privacy-safe summaries, max200 detailed rows, complete counts and truncation reporting. Preparation3 and independent pass2 c29ee938 resolve this with0 defects,0 smells,0 nitpicks. Preparation4 adds only a privacy-safe existing footnote text summary and exact source-space contrast, with no extra getter or primary call. Independent pass3 6aae6d94 is clean. Actual separate diagnostic85554/bdaa25 and full postauth3471/1b1fd2 emitted qualified diagnostic facts only, not semantic, timing, threshold or feature acceptance.
 
 No formal feature status change.
+
+## Reviewed A12 verifier mapping selection, Q2382
+
+INT selects the complete bounded verifier contract in .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/A12-OWNER-SLOT-RAW-MAPPING-CONTRACT1-20261205/PROPOSAL.md, SHA256 af9edf6ff2e453ec1774422880e9d5a9f435c55525e0a60b9fd61cb76f2ecb71. Different-author contract assessment .claude/reviews/F-X394-A12-owner-slot-raw-mapping-contract-codex-pass1-20261205.md reports zero defects, smells and nitpicks, SHA256 ae4613c5d665cff4cc12d408d55142b9f156b0e9f104404b4a596e85f0b6591a. Root read the full proposal and authenticated all12 packet members before selection. This closes the mapping design decision only, not execution or feature approval.
+
+Use the actual same-document direct-owner API plus a unique complete canonical original raw P/table occurrence join, retaining distinct facade q, modeled m and raw r coordinates. Original ordinals, integer removal calls and all ten operations remain unchanged. Insert/remove/duplicate/fresh/reopen expectations use the independently predicted ledgers and source-proven splice laws. Append uses the qualified unique last direct P/table anchor and the independently proved zero/three-subtree suffix for the two fixed complete inputs. Do not derive an expected result from the returned API value, retarget an original call, discard unknown nodes or weaken preservation and held-handle checks. Missing or ambiguous joins remain qualification failures.
+
+The two leading-space note-oracle literals in preparation3 are separately source-reviewed by Root at .claude/reviews/F-X394-A12-marker-space-Root-pass1-20261205.md. They reflect the real marker then space then supplied-text constructor and introduce no general whitespace exception. The executable subject successor must preserve every other original input, call, control, strict raw oracle, first-error and timing obligation. Actual coherent release-artifact qualification, owner/removal availability, current rebasing, save/reopen, held lifetimes and both genuine control results remain required. The five-millisecond and relative latency rule remain unadopted until the existing genuine baseline protocol completes. The sole plan remains draft and no claim or product-source grant follows.

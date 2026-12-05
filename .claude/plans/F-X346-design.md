@@ -1,7 +1,7 @@
 # F-X346, Expand template ranges that hold legacy form fields
 
 **Status**: draft
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X362, F-X355
 **Test gate**: regression

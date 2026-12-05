@@ -1,7 +1,7 @@
 # F-X352, Render nested template ranges with an empty inner array
 
 **Status**: draft
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X339, F-X405
 **Test gate**: regression

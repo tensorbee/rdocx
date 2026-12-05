@@ -1,7 +1,7 @@
 # F-X321, Move the stable family to 0.18.0 and the incubating family to 0.16.0
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X298, F-X301
 **Test gate**: regression

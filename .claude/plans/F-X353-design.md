@@ -1,7 +1,7 @@
 # F-X353, Align template copy Field credits with XML spans and quoted switches
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X331, F-X360, F-X362
 **Test gate**: regression

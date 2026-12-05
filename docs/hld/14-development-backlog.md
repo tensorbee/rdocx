@@ -9061,7 +9061,7 @@ Own the numerical acceptance carried from F-X268, F-X282andF-X283under Q-S96-16.
 
 ### F-X286, Qualify and reduce memory footprint and retained history
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X284
 **Test gate**: complete approved A7/Q18/Q22equivalence, calibration, paired RSS/history and lifetime observations.
@@ -9459,7 +9459,7 @@ The Native story editor route, `edit_story_paragraph`, saves an edited cell para
 
 ### F-X321, Move the stable family to 0.18.0 and the incubating family to 0.16.0
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X298, F-X301
 **Test gate**: regression
@@ -9469,7 +9469,7 @@ F-X298 changes the public body content vector and F-X301 changes the public imag
 
 ### F-X322, Close the Word body baseline residuals at 11 and 24 pt
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X290
 **Test gate**: differential
@@ -9581,7 +9581,7 @@ The repository ruleset requires only the `CI gate` status, and the `ci-gate` job
 
 ### F-X333, Credit template range header copies in the scoped Field work ledger
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X329, F-X353
 **Test gate**: regression
@@ -9622,7 +9622,7 @@ Word Markdown conversion writes a bold or italic run as `**text**` or `*text*` j
 
 ### F-X336, Render a scalar beside a field in a header or footer template range
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X333
 **Test gate**: regression
@@ -9644,7 +9644,7 @@ Word Markdown conversion writes two adjacent code runs as `` `c``c` ``, which Co
 
 ### F-X338, Expand template ranges owned by a text box
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X372
 **Test gate**: regression
@@ -9656,7 +9656,7 @@ The separately registered callback aggregate expectation maintenance F372 must r
 
 ### F-X339, Evaluate loop variables inside notes and comments of a template range
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X329
 **Test gate**: regression
@@ -9720,7 +9720,7 @@ Word Markdown conversion falls back to inline `<strong>`, `<em>` and `<del>` HTM
 
 ### F-X345, Write ruby text in Markdown conversion
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X337, F-X349, F-X358
 **Test gate**: regression
@@ -9732,7 +9732,7 @@ Use F-X349 shared current Field-display preparation for admitted Field-contained
 
 ### F-X346, Expand template ranges that hold legacy form fields
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X331, F-X362, F-X355
 **Test gate**: regression
@@ -9779,7 +9779,7 @@ The field display projection in rdocx-oxml (`CT_R::content_text`) writes nothing
 
 ### F-X350, Render templates that hold argument-free complex and simple fields
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X346
 **Test gate**: regression
@@ -9801,7 +9801,7 @@ Word Markdown conversion writes a line break inside a heading or a table cell as
 
 ### F-X352, Render nested template ranges whose inner array is empty
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: F-X339, F-X405
 **Test gate**: regression
@@ -9813,7 +9813,7 @@ Preserve the actual qualified root and Body metadata through successful nested-r
 
 ### F-X353, Align template copy field credits with XML spans and quoted switches
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X331, F-X360, F-X362
 **Test gate**: regression
@@ -9845,7 +9845,7 @@ Registered under Q-S961-INT-66 by the standing user ruling to fix every S96.1 fi
 
 ### F-X355, Give retained-content publication the final modeled-owner namespace scope
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X342, F-X357
 **Test gate**: regression
@@ -9931,7 +9931,7 @@ SemVer/version/review/close sequence. Local results do not complete these riders
 
 ### F-X358, Place ruby under its actual run owner and retain its imported base text
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: none
 **Test gate**: regression
@@ -9991,7 +9991,7 @@ Validate all original edit ranges, ordering and overlaps before filtering exact 
 
 ### F-X362, Borrow qualified template inventory Source ranges without duplicate materialization
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X331, F-X363, F-X393, F-X405
 **Test gate**: regression
@@ -10176,7 +10176,7 @@ F-X373 also owns Q-S961-INT-108 and Q-S961-INT-109. Honor every parent TERM capt
 
 ### F-X374, Preserve companion ownership in Native document insertion
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X378, F-X380
 **Test gate**: regression
@@ -10237,7 +10237,7 @@ The regression gate requires actual admitted Base loss, fixed complete paragraph
 
 ### F-X377, Qualify read-only process snapshots without setuid ownership assumptions
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: S
 **Depends on**: none
 **Test gate**: regression
@@ -10546,7 +10546,7 @@ Registration is not a sole design plan, contract approval, Source lease or test 
 
 ### F-X384, Preserve equivalent split text within controls fields and text boxes
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X387
 **Test gate**: regression
@@ -10612,7 +10612,7 @@ F286, three-host compatibility and the final sprint gates remain required.
 
 ### F-X387, Track supported run formatting changes within protected owners
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X386
 **Test gate**: regression
@@ -11669,7 +11669,7 @@ F387 Source7 reviewc0f269e3 found Q279 and Q280, both adopted into a separate no
 
 ### F-X394, Bound saved-body edit work across qualified unchanged blocks
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: XL
 **Depends on**: F-X295, F-X298
 **Test gate**: regression
@@ -17084,7 +17084,7 @@ Regression qualification includes genuine Word main input and controlled no-note
 
 ### F-X405, Preserve current Body ownership through empty nested template results
 
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X329, F-X331, F-X372
 **Test gate**: regression

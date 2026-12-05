@@ -1,7 +1,7 @@
 # F-X405, Preserve current Body ownership through empty nested template results
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X329, F-X331, F-X372
 **Test gate**: regression

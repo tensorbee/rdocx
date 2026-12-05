@@ -1,7 +1,7 @@
 # F-X355, Give retained-content publication the final modeled-owner namespace scope
 
 **Status**: draft
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: M
 **Depends on**: F-X342, F-X357
 **Test gate**: regression

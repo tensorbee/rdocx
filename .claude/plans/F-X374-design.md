@@ -1,7 +1,7 @@
 # F-X374, Preserve companion ownership in Native document insertion
 
 **Status**: approved
-**Sprint**: S96.1
+**Sprint**: S96.2
 **Size**: L
 **Depends on**: F-X378, F-X380
 **Test gate**: regression
