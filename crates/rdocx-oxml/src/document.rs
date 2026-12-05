@@ -15585,11 +15585,40 @@ impl CT_SectPr {
             } else {
                 child_context.as_deref()
             };
+            // Generated relationship names use the actual Publication destination.
+            // Original leaf and Source contexts keep their separate binding law.
+            let relationship_publication_context = if role == crate::text::XmlWriteRole::Publication
+                && leaf_overlay
+            {
+                match source_declarations
+                    .as_ref()
+                    .map(|declarations| {
+                        borrowed_source_overlay(&actual_before, declarations, Some(&mut leaf_work))
+                    })
+                    .transpose()
+                {
+                    Ok(frame) => frame,
+                    Err(error) => {
+                        self.section_leaf_common_failure(
+                            &mut leaves,
+                            &mut leaf_failure,
+                            error,
+                            &mut leaf_work,
+                        );
+                        None
+                    }
+                }
+            } else {
+                None
+            };
             let mut relationship_scratch = [0u8; 6 + std::mem::size_of::<usize>() * 3];
             let (relationship_prefix, declare_relationship) =
                 if role == crate::text::XmlWriteRole::Source || scoped || leaf_overlay {
                     source_relationship_prefix(
-                        child_context.as_deref().unwrap_or(&[]),
+                        relationship_publication_context
+                            .as_deref()
+                            .or(child_context.as_deref())
+                            .unwrap_or(&[]),
                         &mut relationship_scratch,
                     )
                 } else {
@@ -39664,6 +39693,184 @@ mod tests {
             .body
             .sect_pr
             .unwrap()
+    }
+
+    #[test]
+    fn f408_section_relationship_names_distinguish_real_document_and_detached_frames() {
+        let relationships = crate::namespace::R_NS;
+        let page = format!(r#"<w:pgSz xmlns:w="{W_NS}" w:w='9000' w:h='12000' w:code='keep'/>"#);
+        let opaque = r#"<r:opaque xmlns:r="urn:foreign" r:flag='keep'/>"#;
+        let input = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{relationships}"><w:body><w:sectPr><w:headerReference w:type='default' r:id='rId7'/><w:footerReference w:type='default' r:id='rId8'/>{page}<w:cols w:space='720'/>{opaque}</w:sectPr></w:body></w:document>"#
+        );
+        let source = CT_Document::from_xml(input.as_bytes()).unwrap();
+        for legacy in [false, true] {
+            let mut document = source.clone();
+            if legacy {
+                document
+                    .body
+                    .sect_pr
+                    .as_mut()
+                    .unwrap()
+                    .extra_xml_positions
+                    .clear();
+            }
+            let output = document.to_xml().unwrap();
+            let text = std::str::from_utf8(&output).unwrap();
+            for local in ["headerReference", "footerReference"] {
+                let start = text.find(&format!("<w:{local}")).unwrap();
+                let end = start + text[start..].find('>').unwrap();
+                let reference = &text[start..=end];
+                assert!(reference.contains(" r:id="), "{reference}");
+                assert!(
+                    !reference.contains("xmlns:r="),
+                    "real document root already binds r"
+                );
+            }
+            assert_eq!(text.matches(page.as_str()).count(), 1);
+            assert_eq!(text.matches(opaque).count(), 1);
+            let reopened = CT_Document::from_xml(&output).unwrap();
+            let actual = reopened.body.sect_pr.unwrap();
+            assert_eq!(actual.header_refs[0].rel_id, "rId7");
+            assert_eq!(actual.footer_refs[0].rel_id, "rId8");
+            assert_eq!(actual.page_width, Some(Twips(9000)));
+            assert_eq!(actual.page_height, Some(Twips(12000)));
+
+            // The same model has no enclosing declarations in this real detached writer.
+            let section = document.body.sect_pr.as_ref().unwrap();
+            let mut detached = Writer::new(Vec::new());
+            section.to_xml(&mut detached).unwrap();
+            let detached = detached.into_inner();
+            let text = std::str::from_utf8(&detached).unwrap();
+            for local in ["headerReference", "footerReference"] {
+                let start = text.find(&format!("<w:{local}")).unwrap();
+                let end = start + text[start..].find('>').unwrap();
+                assert!(text[start..=end].contains(&format!("xmlns:r=\"{relationships}\"")));
+            }
+            assert_eq!(text.matches(page.as_str()).count(), 1);
+            assert_eq!(text.matches(opaque).count(), 1);
+            // Unknown section children use the genuine ordinary-ingress domain.
+            let reopened = f408_section_in_ordinary_document(&detached);
+            assert_eq!(reopened.header_refs[0].rel_id, "rId7");
+            assert_eq!(reopened.footer_refs[0].rel_id, "rId8");
+            let operation = crate::text::WordOperationWork::empty();
+            let emission = operation.field_xml_emission();
+            let mut observed = Writer::new(Vec::new());
+            section
+                .write_xml_role_in(
+                    &mut observed,
+                    crate::text::XmlWriteRole::Publication,
+                    None,
+                    Some(&emission),
+                )
+                .unwrap();
+            assert_eq!(detached, observed.into_inner(), "Some/None detached output");
+        }
+    }
+
+    #[test]
+    fn f408_section_relationship_names_keep_foreign_parent_r_and_use_its_real_alias() {
+        let relationships = crate::namespace::R_NS;
+        let page = format!(r#"<w:pgSz xmlns:w="{W_NS}" w:w='9000' w:code='keep'/>"#);
+        let opaque = r#"<r:opaque xmlns:r="urn:foreign" r:flag='keep'/>"#;
+        let input = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{relationships}"><w:body><w:sectPr><w:headerReference w:type='default' r:id='rId7'/><w:footerReference w:type='default' r:id='rId8'/>{page}{opaque}</w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(input.as_bytes()).unwrap();
+        let section = document.body.sect_pr.unwrap();
+        for legacy in [false, true] {
+            for observed in [false, true] {
+                let mut selected = section.clone();
+                if legacy {
+                    selected.extra_xml_positions.clear();
+                }
+                let mut writer = Writer::new(Vec::new());
+                let mut parent = BytesStart::new("host");
+                parent.push_attribute(("xmlns:r", "urn:foreign"));
+                parent.push_attribute(("xmlns:rel", relationships));
+                writer.write_event(Event::Start(parent.borrow())).unwrap();
+                {
+                    // This is the real start just emitted by this writer, not Source authority.
+                    let _scope =
+                        crate::text::emitted_root_binding_scope(&parent, 0, false).unwrap();
+                    let operation = crate::text::WordOperationWork::empty();
+                    let emission = operation.field_xml_emission();
+                    selected
+                        .write_xml_role_in(
+                            &mut writer,
+                            crate::text::XmlWriteRole::Publication,
+                            None,
+                            observed.then_some(&emission),
+                        )
+                        .unwrap();
+                }
+                writer
+                    .write_event(Event::End(BytesEnd::new("host")))
+                    .unwrap();
+                let output = writer.into_inner();
+                let text = std::str::from_utf8(&output).unwrap();
+                assert!(text.starts_with(&format!(
+                    "<host xmlns:r=\"urn:foreign\" xmlns:rel=\"{relationships}\">"
+                )));
+                for local in ["headerReference", "footerReference"] {
+                    let start = text.find(&format!("<w:{local}")).unwrap();
+                    let end = start + text[start..].find('>').unwrap();
+                    let reference = &text[start..=end];
+                    assert!(reference.contains(" rel:id="), "{reference}");
+                    assert!(
+                        !reference.contains("xmlns:r="),
+                        "foreign parent r is not rebound"
+                    );
+                    assert!(
+                        !reference.contains("xmlns:rel="),
+                        "real parent alias is already bound"
+                    );
+                }
+                assert_eq!(text.matches(page.as_str()).count(), 1);
+                assert_eq!(text.matches(opaque).count(), 1);
+            }
+        }
+    }
+
+    #[test]
+    fn f408_relationship_binding_overlay_retains_reached_allocation_and_old_io_error() {
+        let local = vec![("w".to_owned(), W_NS.to_owned())];
+        let actual_parent = [("r", crate::namespace::R_NS)];
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let frame = borrowed_source_overlay(&actual_parent, &local, Some(&mut work)).unwrap();
+        assert_eq!(frame, [("r", crate::namespace::R_NS), ("w", W_NS)]);
+        assert!(work.1 >= 2 * std::mem::size_of::<(&str, &str)>());
+        assert!(work.2 >= frame.capacity() * std::mem::size_of::<(&str, &str)>());
+        assert!(!work.3);
+        let mut overflow = (Vec::new(), 0usize, usize::MAX, false);
+        assert!(borrowed_source_overlay(&actual_parent, &local, Some(&mut overflow)).is_err());
+        assert!(
+            overflow.3,
+            "actual completed reserve cannot become false qualification"
+        );
+
+        let input = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{}"><w:body><w:sectPr><w:headerReference w:type='default' r:id='rId7'/><w:pgSz w:w='9000' w:code='keep'/></w:sectPr></w:body></w:document>"#,
+            crate::namespace::R_NS
+        );
+        let document = CT_Document::from_xml(input.as_bytes()).unwrap();
+        let section = document.body.sect_pr.unwrap();
+        let mut ordinary = section.clone();
+        ordinary.extra_xml.clear();
+        ordinary.extra_xml_positions.clear();
+        let mut old_storage = [0u8; 0];
+        let mut old = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old_error = ordinary.to_xml(&mut old).unwrap_err();
+        let mut current_storage = [0u8; 0];
+        let mut current = Writer::new(std::io::Cursor::new(current_storage.as_mut_slice()));
+        let current_error = section.to_xml(&mut current).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&old_error),
+            std::mem::discriminant(&current_error)
+        );
+        assert_eq!(old_error.to_string(), current_error.to_string());
+        assert_eq!(old.get_ref().position(), 0);
+        assert_eq!(current.get_ref().position(), 0);
     }
 
     #[test]

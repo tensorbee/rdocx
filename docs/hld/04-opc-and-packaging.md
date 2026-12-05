@@ -2072,6 +2072,12 @@ Word root before owned scalar surgery. Its canonical owned-only snapshots are
 calculation operands, while the physical raw namespace scope remains unchanged.
 The prefix loan grants neither Source identity nor paragraph scope.
 
+Generated section header and footer references also use the relationship
+bindings of the actual emitted parent and final section root. Detached output
+declares its needed binding. An in-scope relationship alias can be reused
+without rewriting a foreign prefix binding. Original leaf and Source contexts
+continue to govern their own replay bytes.
+
 Word table styles parse modeled children and attributes by expanded name.
 Base table properties and conditional regions retain self-contained source XML
 with every inherited namespace binding they use. Typed table, cell, border,

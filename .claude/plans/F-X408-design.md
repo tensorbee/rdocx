@@ -462,3 +462,9 @@ Eleven additional existing lower files must be named before a grant: comments.rs
 The amendment should retain the actual None/Some error partnership and add a producer-level discriminator for inherited clone followed by local shadow retain, successful namespace-value ownership before later error, and exact returned Borrowed-versus-Owned handling. Root must adopt concrete scope before any source edit. This packet supplies no code candidate, compile result, resource acceptance or new source permission. Phase ENDED.
 
 The existing nine-file source epoch remains immutable before remediation. Actual implementation, independent affected microscope until0 defects,0 smells and0 nitpicks, actual compiler/case feedback and all named final gates remain required. This scope is approved, but its source lease is queued behind the current two product writers.
+
+## INT amendment, Q-S961-INT-3188
+
+For Publication with a retained section-leaf overlay, select generated header and footer relationship names from the actual emitted parent bindings as overlaid by the final section root declarations. Keep the original Source and raw-leaf contexts separate. A genuinely detached writer still declares the relationship namespace it needs. A foreign parent binding is preserved and an actual relationship alias may be reused. The new borrowed frame uses the existing metered section work and failure path.
+
+The lower regression compares ordinary, detached and foreign-parent writers, including original bytes, parsed reference identities, capacity accounting and reached I/O priority. The deciding generated-sample check removes exactly four extra relationship declarations from feature_showcase and three from report. The two remaining raw hash differences are the existing F-X342 declaration removals. The other 47 entries match and the 49 baseline entries remain unchanged. The raw check exits 1 and remains recorded independently of the reviewed F-X342 accounting.
