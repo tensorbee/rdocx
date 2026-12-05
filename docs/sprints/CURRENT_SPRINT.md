@@ -14443,3 +14443,31 @@ No formal feature status change.
 The same review D3 cites revision.rs2037 to2047 and text.rs45565 and17521. Inventory acquires transient vectors and traverses paths and Runs before charging only the final result count and capacity. A prior metadata refusal also bypasses that final charge. INT adopts metering actual reached traversal, temporary backing and copy work before discard or subsequent refusal. Preserve the existing singleton and empty batch, same cumulative ledger and one activation commit. No fabricated ticks, earlier activation, parser retry or allowance increase. Candidate remains unapplied pending repair and independent assessment.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2459, Use the capture API offset type in the new staging control
+
+Actual F387 Root20443 waited694ed0 fails BUILD101 at text.rs73620 with E0308. The new multi-Run control passes usize to capture_element, whose actual event_start is u64. No catalogue or BODY ran. INT adopts the bounded checked numeric conversion in that test, preserving the actual Reader offset and every assertion. Retain failed build and its actual partial Native artifact separately. Rebuild and positively catalogue before normal feedback or role advancement.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2460, Remove the descriptor range method collision
+
+The same actual build reports unstable_name_collisions at text.rs4461 for descriptors.is_empty. INT adopts an explicit equivalent range-empty operation after checking the actual type and old empty or reversed range semantics, without warning suppression or changed acceptance. Preserve the original following coverage and copy-bound checks and their order. Include this source correction in the next affected review and scoped lint gate.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2461, Retain only the real observation helper consumers
+
+The same build reports dead_code for parse_run_raw_with_observation at text.rs19990. The actual call census currently finds only two lower document test consumers at document.rs33277 and33309. INT adopts confirming that complete census and limiting this existing private helper to its real test consumers when no production consumer exists. Do not remove a promised live provider, invent a caller, suppress the diagnostic or weaken observer coverage. Public signatures and all original assertions remain.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2462, Keep the map prefix control within real counter visibility
+
+The F358 author identifies a static control issue in immutable candidate2 revision.rs2982 and2987, authenticated by Root in a4f914 and ec724a. The new genuine-map test reads RubyPublicationWork.path_entries, private at text.rs12750 across the module boundary. INT adopts a control-only replacement using actual crate-visible publication payload work, isolating the completed PATH prefix before destination failure and excluding the checkpoint header and unrelated payload. Preserve row capacity, retained owner and no-publication assertions. Do not widen visibility, add a getter, weaken the witness or claim a compiler run. Include the exact assertion replacement and stronger discriminator in the next independent affected assessment.
+
+No formal feature status change.
