@@ -13674,3 +13674,16 @@ Actual F408 generated section output can retain foreign w and select q for Word.
 ## Q-S961-INT-2479, Run the old identity transaction in the isolated Math installer control
 
 Actual Root96171 waited372ea7 compiles and catalogues20 whole controls with18PASS and2FAIL. Public Ruby source custody and the new occurrence/overflow control pass. The old Q2449 isolated Math continuation now fails installed at text.rs64306. Source-backed diagnosis confirms that its T64297 to64304 path compares current state and installs all rows while skipping the production old identity handback at T31150 to31181. The newly proved RetainedField rows require that actual handback before the late receiver consistency check. INT adopts invoking the existing old identity operation and revalidating the actually selected preheld sources before the existing geometry/failure mutations and complete installer. Keep every row and all current Math, source occurrence, geometry, held owner and overflow assertions. No row filtering or weakened source predicate is permitted. This is a private control transaction correction, not permission to normalize a product error. The existing F-X358 story owns it. No formal status or runtime acceptance.
+
+
+## Q-S961-INT-2480, Bind the actual baseline requirement vector
+
+Independent F408 WIP2 microscope pass1 D1 cites document.rs12523 discarding the decoded requirement vector, followed by unbound required accesses at12525 to12527. INT adopts retaining that real decoded owner or moving the reserve to its actual producer. Preserve capacity-prefix accounting, sticky invalid and old Result order. No dummy vector may replace it. This is an uncompiled source defect under F-X408, with no formal status change.
+
+## Q-S961-INT-2481, Close the ordinary Styles binding-helper callers
+
+The same pass D2 cites properties.rs1241,1263 and1276 calling the former five-argument record_external_bindings_used after text.rs31835 adds the section-work operand. INT adopts explicit inactive None at those genuine ordinary callers, preserving validation, Reader order and Results, and adds them to the complete caller census. No formal status or runtime acceptance. F-X408 owns this finding.
+
+## Q-S961-INT-2482, Observe scalar and Cow namespace ownership at its real producers
+
+The same pass D3 cites document.rs12208 to12224 observing only a returned scalar-prefix vector, while numbering.rs657 to664 creates and drops a separate owned vector before returning its clone. Local-declaration Cow clones and selected descendant calls at document.rs12543,12635 and12659 also omit completed ownership. INT adopts the existing private scalar and word-prefix producers borrowing the same actual section-work tuple, observing completed decoder ownership, inherited clone storage before retain, real push growth and returned Borrowed-versus-Owned behavior. Preserve every completed prefix, unknown failed-decoder invalidation and old errors. Remove duplicate caller billing. No guessed multiplier, extra namespace grammar, observer, registry, Source permission or quota. The exact expanded existing-file/caller scope below is selected before any edits. F-X408 owns this finding. No formal status change or resource acceptance.

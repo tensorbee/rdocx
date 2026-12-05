@@ -377,3 +377,84 @@ Use the EXISTING snapshot flags for selected genuinely owned started edges: befo
 This needs exactly one added lower file, borders.rs, beyond the granted eight. Mechanical None changes are confined to the already granted run_properties/table plus the existing Borders wrapper/paragraph caller. D forwards only a borrowed real output prefix through its existing PageBorders core. D-only note/page-number/docGrid helpers use the same actual prefix duty, with ordinary and Source callers None. No extra file beyond borders is required. HLD04 remains the sole HLD edit.
 
 Deciding control is a real parsed section with Word alias q and foreign w. Its retained q:pgSz uses a w-qualified producer attribute so the actual root must retain foreign w. Include typed pgBorders/top, footnotePr/numStart and docGrid plus an authored pgNumType, then save/reopen and require Word-namespace descendants and current values without changing the leaf bytes. Add a genuinely owned started edge with local declarations and opaque attributes, changing one modeled scalar while preserving opaque spelling/URI and raw QName. Include a default-only Word raw edge so the existing surgical fallback alias is exercised without extending raw ownership. Old None ordinary/Source/paragraph controls remain unchanged. This packet claims no compile or runtime result.
+
+
+## WIP2 microscope remediation and exact D3 footprint adopted 2026-12-05
+
+INT adopts the three findings in `.claude/reviews/F-X408-WIP2-producer-chain-microscope-pass1-20261205.md` and the complete source-backed footprint note below. This preserves the already approved actual allocation/resource law and closes its implementation producer coverage. The lower footprint is20 existing files. The eleven newly named files are mechanical trailing None only at the exact frozen census seats. Numbering and Document carry the substantive new loan/ownership accounting. The separate properties word-prefix homonym and font_table remain unchanged. No new public API, file, module, type, duplicate parser or wrapper-only forwarder is selected.
+
+
+## Q-S961-INT-2480, Bind the actual baseline requirement vector
+
+Independent F408 WIP2 microscope pass1 D1 cites document.rs12523 discarding the decoded requirement vector, followed by unbound required accesses at12525 to12527. INT adopts retaining that real decoded owner or moving the reserve to its actual producer. Preserve capacity-prefix accounting, sticky invalid and old Result order. No dummy vector may replace it. This is an uncompiled source defect under F-X408, with no formal status change.
+
+## Q-S961-INT-2481, Close the ordinary Styles binding-helper callers
+
+The same pass D2 cites properties.rs1241,1263 and1276 calling the former five-argument record_external_bindings_used after text.rs31835 adds the section-work operand. INT adopts explicit inactive None at those genuine ordinary callers, preserving validation, Reader order and Results, and adds them to the complete caller census. No formal status or runtime acceptance. F-X408 owns this finding.
+
+## Q-S961-INT-2482, Observe scalar and Cow namespace ownership at its real producers
+
+The same pass D3 cites document.rs12208 to12224 observing only a returned scalar-prefix vector, while numbering.rs657 to664 creates and drops a separate owned vector before returning its clone. Local-declaration Cow clones and selected descendant calls at document.rs12543,12635 and12659 also omit completed ownership. INT adopts the existing private scalar and word-prefix producers borrowing the same actual section-work tuple, observing completed decoder ownership, inherited clone storage before retain, real push growth and returned Borrowed-versus-Owned behavior. Preserve every completed prefix, unknown failed-decoder invalidation and old errors. Remove duplicate caller billing. No guessed multiplier, extra namespace grammar, observer, registry, Source permission or quota. The exact expanded existing-file/caller scope below is selected before any edits. F-X408 owns this finding. No formal status change or resource acceptance.
+
+### Adopted actual producer and caller footprint
+
+Normal read-only remediation support, not source implementation or a new plan. The ended WIP2 source remains unchanged. All citations use the exact WIP2 SOURCE355 epoch. INPUT-PINS records all 27 real lower Rust files. The nine supplied lower snapshots were read directly. The other 18 canonical files were read only after whole byte/hash equality with their immutable WIP2 source records. No moving F408 worker or target was read.
+
+### Smallest existing-producer change
+
+Add the existing optional section-work tuple borrow to numbering::property_scalar_prefixes at numbering.rs:653 and numbering::word_prefixes_at at numbering.rs:675. Use the same operation-owned `(Vec<(usize, usize)>, usize, usize, bool)` loan. No new observer, named type, parser, persistent state, Source capability or quota is needed. Do not add a second namespace grammar or a forwarding-only compatibility wrapper.
+
+The actual selected call chain is document.rs:12168, :12530 and :12609 through section_leaf_prefixes at :12211 and property_scalar_prefixes at :12215, then numbering.rs:664. All three loans are the existing section work argument. The direct selected descendant calls are document.rs:12543, :12635 and :12659. Those also borrow that same work. No other word-prefix call becomes Some merely because it is in document or border code.
+
+After producer-side billing is installed, remove the existing section_leaf_prefixes return-buffer charging to avoid counting the same returned ownership twice. Prefer replacing its three calls with direct property_scalar_prefixes(..., Some(work)) and removing the now-redundant private wrapper. Preserve its sticky-error behavior in the substantive producer. This removes an existing forwarder rather than adding one. Under this choice the current four scalar-helper call sites become six: three selected document calls plus three inactive callers.
+
+### Actual allocation frontiers
+
+At property_scalar_prefixes, the initial Vec and encoded binding/Word-alias String ownership at numbering.rs:657-662 is real and separate from the returned collection. Observe each completed String immediately, each initialized descriptor and actual Vec capacity delta immediately after its existing push, before the next fallible semantic step. namespace_binding at :629 returns the actual String, so no change to its ordinary signature or separate grammar is required.
+
+At word_prefixes_at, observe a successful owned decoder Cow at :691-692 before the next operation. Borrowed decoder bytes are not newly owned payload. Preserve the actual attribute, UTF8 and decoded-value Result order. A dependency failure with unobservable storage sets the same invalid bit and propagates the same old error while retaining every known prefix.
+
+The first actual Cow::to_mut at :693 clones the inherited Vec and every inherited String. Observe those completed clones immediately after that existing conversion and BEFORE retain at :694 can drop replaced binding strings. Later calls to to_mut on an already-owned Cow do not create another inherited clone. Then observe the actual encoded declaration String at :699, optional Word alias String at :701 and each real push's descriptor/capacity delta. Dropped strings remain attempted work and must not be subtracted. Distinct copies with equal contents are distinct work.
+
+At property_scalar_prefixes :664, into_owned clones when the returned Cow is Borrowed and moves when it is Owned. Measure the actual completed clone only for the Borrowed case. The moved Owned case has already been observed at its true conversion/push seats. No guessed multiple of final capacity can replace this distinction, especially after retain dropped clones. Keep None's old allocation sequence and values/errors. Numeric receipt overflow keeps representable fields and invalid sticky without bypassing an old later semantic error. Only a successful semantic return reaches the existing section qualification/refusal boundary. Standard allocator abort remains separate from returning failure receipts.
+
+Also close the existing selected document root-dependency temporary at document.rs:13761-13762 in the same document scope: observe a successful owned decoded value and the actual Vec of borrowed prefixes returned by text::root_attribute_value_prefixes. Its grammar at text.rs:1021-1044 stays unchanged. The equivalent completed-value/Vec accounting already exists at text.rs:31888-31904. Do not bill borrowed token text as new String storage, nor treat a hidden failed decoder suffix as observed zero. The unrelated ordinary root-planning calls at document.rs:2469 and :2556 remain unchanged.
+
+### Complete caller and file closure
+
+CALLERS.json contains exact direct-call line arrays including existing tests, not substring matches of fx268_legacy_word_prefixes_at. There are 315 calls to numbering::word_prefixes_at in 19 files and four calls to numbering::property_scalar_prefixes in four files. The overlapping union is 20 files. No bare function-value consumer was found. The separate properties::word_prefixes_at definition and its font_table consumers are homonyms and remain unchanged.
+
+| Existing file | word helper calls | scalar helper calls | Selection |
+|---|---:|---:|---|
+| borders.rs | 10 | 0 | All None |
+| comments.rs | 5 | 0 | All None |
+| content_control.rs | 16 | 0 | All None |
+| document.rs | 16 | 1 | Three direct word Some, scalar chain Some, other word calls None |
+| drawing.rs | 5 | 0 | All None |
+| footnotes.rs | 3 | 0 | All None |
+| glossary.rs | 17 | 0 | All None |
+| header_footer.rs | 3 | 0 | All None |
+| numbering.rs | 42 | 0 | :664 forwards actual scalar loan, other 41 None |
+| paragraph_properties.rs | 8 | 1 | All None |
+| placeholder.rs | 8 | 0 | All None |
+| properties.rs | 0 | 1 | Scalar :1205 None, own homonym unchanged |
+| revision.rs | 8 | 0 | All None |
+| ruby.rs | 9 | 0 | All None |
+| run_properties.rs | 7 | 1 | All None |
+| settings.rs | 17 | 0 | All None |
+| styles.rs | 40 | 0 | All None |
+| table.rs | 25 | 0 | All None |
+| text.rs | 75 | 0 | All None |
+| web_settings.rs | 1 | 0 | None |
+
+Thus four current word-helper seats are Some-capable, counting the actual internal forward, and 311 are None-only. The scalar helper has document Some and pPr:3607, rPr:3600 and properties:1205 None. With direct replacement of the three document wrapper calls, it has three Some calls and those same three None calls. Test calls in the census remain None, apart from any separately adopted new discriminating control.
+
+### Explicit scope amendment before implementation
+
+Numbering is already one of the nine granted lower files, but its selected producer bodies now need substantive accounting, not just the prior mechanical None migration. Document needs the selected calls, duplicate-billing removal and root-dependency accounting. Existing text, borders, pPr, properties, revision, rPr and table need only the identified helper-argument migrations for this D3 amendment, apart from separately reported D1/D2 repairs.
+
+Eleven additional existing lower files must be named before a grant: comments.rs, content_control.rs, drawing.rs, footnotes.rs, glossary.rs, header_footer.rs, placeholder.rs, ruby.rs, settings.rs, styles.rs and web_settings.rs. Their changes are trailing None only at the exact current call sites, preserving every other operand, invocation count, error and ordinary domain. These files are canonical WIP2-exact inputs, not permission to read or change a different story's worker. No font_table change is needed. No new product file, module, type or public API is selected.
+
+The amendment should retain the actual None/Some error partnership and add a producer-level discriminator for inherited clone followed by local shadow retain, successful namespace-value ownership before later error, and exact returned Borrowed-versus-Owned handling. Root must adopt concrete scope before any source edit. This packet supplies no code candidate, compile result, resource acceptance or new source permission. Phase ENDED.
+
+The existing nine-file source epoch remains immutable before remediation. Actual implementation, independent affected microscope until0 defects,0 smells and0 nitpicks, actual compiler/case feedback and all named final gates remain required. This scope is approved, but its source lease is queued behind the current two product writers.
