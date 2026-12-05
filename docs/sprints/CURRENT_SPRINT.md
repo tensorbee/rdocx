@@ -17548,3 +17548,15 @@ Workspace continuation 2 advanced through chart and the next six package suites 
 ## Q-S961-INT-3192, Reconcile README package measurements with final source
 
 Stage 15 exited 1 because 18 recorded archive measurements differ from the actual pinned package archives. The largest observed archive was oxml-layout at 9721288 bytes, with 764472 bytes of headroom under 10 MiB. After the source fixes settle, use the existing measurement workflow, update the measured rows, and run the ordinary README gate and final archive ceiling.
+
+## Q-S961-INT-3193, Resolve note comparisons after a real Word save
+
+The current F287 producer passed and generated both pending families. Word 16.115.3 opened each without recovery, saved to a distinct DOCX, and reopened both saves. Office 2019 and Office 2021 SDK validations each passed 12 documents with zero errors. The actual CLI lists revisions in each Word save, but all 12 original all, author and date resolution calls refuse with the same message, versioned custody interval is not reference-only. The current note reference and definition renumber from 2 to 1 while the encoded O remains 2. Preserve the immutable fixtures and SDK results. Trace the actual interval transformation and repair within the documented owner and refusal contract, with a reproducing Word-saved fixture and independent review.
+
+## Q-S961-INT-3194, Restrict enclosed revision admission to V1 markers
+
+The initial F287 candidate admits a paragraph-enclosed revision before checking that the marker has the decoded V1 topology. That could expand legacy marker admission while the new site, pending and rebind checks stay V1-specific. Preserve the legacy successful/refusal domain. Gate only the new enclosed-wrapper alternative on decoded V1 topology and add a legacy-shaped negative control. Review the successor before staging.
+
+## Q-S961-INT-3195, Check new review prose before staging
+
+The tracked prose sweep missed an untracked F408 review before integration. A later sweep found one prose semicolon there, and an explicit file check found one in the incoming F301 review. The tracked copies use sentence breaks. The original independent reports remain preserved with exact bytes. Check the explicit new review paths alongside the ordinary prose sweep and commit-message check.
