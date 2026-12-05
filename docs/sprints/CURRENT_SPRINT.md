@@ -14668,3 +14668,42 @@ The same actual run fails the alias descendant case at document.rs37901 before i
 ## Q-S961-INT-2498, Use a genuine old I/O failure in section error-priority controls
 
 Two Root10957 controls expect a NUL relationship String to make the reference Vec writer fail, but that unchanged writer returns Ok. Grounded diagnosis identifies the actual escaping and write boundary. INT adopts retaining the real reference Ok partner, then using the existing generic writer with a standard exhausted Cursor over a mutable slice to obtain a genuine old root-write I/O error. Compare actual old/current errors and zero publication, preserving every DATA decoder, unavailable-header, work and refusal assertion. Do not invent semantic errors, counters or budgets, and report the actual root I/O seat honestly. Scope remains existing Document tests and progress with all24 cases required. The existing F-X408 story owns it. No production or formal status change and no runtime acceptance.
+
+
+## Q-S961-INT-2499, Observe the actual physical cache in the multi-Run control
+
+Actual F358 Root70448 reaches19PASS3FAIL. The Q2489 Simple-outer fixture stops at text.rs64201 before normalization because cached_result_runs intentionally filters plain Text-only parsed runs through the typed projection predicate. Grounded diagnosis75fbc639 identifies the retained original physical bank at37516 and existing cached_result_physical_runs getter at21460. INT adopts using that actual physical getter for the unchanged two-Run assertion, preserving all subsequent collapse, marker, Ruby, current-read and restoration obligations. Do not infer a missing physical bank from its absence in the typed getter. The original revision and Q2484 comparisons remain unlocalized failures and require targeted reached-predicate diagnostics before any new product remedy. The existing F-X358 story owns this control-domain correction. No product, formal status or acceptance change.
+
+
+## Q-S961-INT-2500, Close the remaining six-member component window consumer
+
+Actual F387 Root66179 waited845626 fails BUILD with one E0308 at text.rs26984. An existing windows loop still destructures five members after the approved Control-to-Text component receipt grows to six. INT adopts an explicit ignored sixth operand at this old first-five-only geometry consumer after inspecting its actual use, preserving its logic and all38 controls, and corrects the real tuple-destructure census. No new behavior or receipt bypass. Full7109 source and418 protected paths passed postauth, no BODY ran and no normal role or retained242 advance. The existing F-X387 story owns this mechanical closure. No formal status or acceptance change.
+
+
+## Q-S961-INT-2501, Place diagnostic labels in the exact owner predicates
+
+Independent F358 FULL27 diagnostic source pass1 reports1 defect,0 smells and0 nitpicks. Prefix matching instrumented ruby_current_ct_pbdr at105132 and ruby_current_ct_rpr at106329 while labeling them as ct_p and ct_r. Actual lifetime-bearing owner predicates at112615 and112899 remained uninstrumented. INT adopts exact function-boundary selection for the two intended owner functions, removes or truthfully names any property-helper labels, and regenerates the complete label map and exact corrected-normal inverse. Preserve every predicate, short circuit, work, restoration and return seat. No product remedy may be inferred from the mislabeled source. The existing F-X358 story owns this temporary diagnostic correction. No compiler, normal-role, formal status or acceptance change.
+
+
+## Q-S961-INT-2502, Publish execution receipts in the established retention schema
+
+Actual cleanup41 session19854 waited0f391f refuses before removal because the latest END lacks all_actual_children_END. INT also identifies that its newly published retained242/248 receipts used a hash-pin object where new_artifact_metadata requires a path String and omitted prior-owner fields from previous_inventory. These are INT serialization defects, not missing tests or changed artifacts. INT adopts immutable schema-only successor copies derived from actual Root70448 and Root60271 records, preserving every selected file, byte/hash, owner/wait,19PASS3FAIL and32PASS6FAIL. Normalize explicit child-END/count fields only from their actually completed3 and7 child rows. Preserve both original packets as evidence, independently review corrected chain/pointers, then retry the same cleanup scope. No new execution, acceptance, deletion permission or product change.
+
+
+## Q-S961-INT-2503, Publish the normalized compiler END paths with retention pointers
+
+Independent Q2502 metadata review pass1 reports1 defect,0 smells and0 nitpicks. Corrected242/248 chains authenticate, but the sealed proposal omitted compiler pointer publication, leaving cleanup41 line39 on raw60271 END. INT adopts an explicit same-execution patch for GLOBAL and same-F387 END/owner/auth/finalMF to normalized248, and same-F358 to normalized242, alongside the current retained248 pointer. Preserve every actual session, wait, outer failure, result and all six artifact roles. Apply only if exact relevant old pointers still match. No runtime, binary change or acceptance is inferred. This is local INT orchestration under the existing sprint.
+
+
+## Q-S961-INT-2504, Clear the scanner review prose gate without changing its verdict
+
+Prose check finds one semicolon in the committed F387 Q2492/Q2493 pass2 review at line17. INT adopts a full stop and sentence capitalization, preserving the original whole report under the ignored prose-repair evidence packet. Findings, source assessment, actual tests and executable hashes remain unchanged. This is review prose only under F-X387, with no formal status or acceptance change.
+
+
+## Q-S961-INT-2505, Select the genuine numeric scanner translator independently of enclosing context
+
+Grounded F387 current38 diagnosis identifies original_mapping assigned only under input_context Some at text.rs24702, while the real initial CT_P route supplies None. Nested handback requires that translator at25228 and clears outer context when absent at25248, including the pure-Run frontier. INT adopts selecting the existing numeric translator from the actual requested InitialParagraph producer independently of the unrelated enclosing-context branch, retaining real constructor/state/holder/bounds checks and actual work. This translator is not a captured parent or Source proof. No missing rich rows, original ancestor or late receipt becomes available by this change. Keep all remaining guards and use the bounded failed6 diagnostics to locate the residual actual losses. The existing F-X387 story owns it. No formal status or runtime acceptance.
+
+## Q-S961-INT-2506, Give the direct hyperlink control its genuine inherited root scope
+
+The same diagnosis identifies text.rs74609 passing an empty inherited scope to the direct hyperlink reader, unlike its real paragraph caller. Child w:r has no local declaration, and the existing helper parses children with supplied scope, explaining actual zero versus expected two Runs at74611 before correspondence checks. INT adopts deriving the positive scope once from the actually read root and preserving the ordinary empty-scope zero-Run negative. No invented bindings, product parser relaxation or removed mapping/overflow assertions. All38 whole controls remain required. The existing F-X387 story owns this fixture-domain correction. No formal status or acceptance change.
