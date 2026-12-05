@@ -14402,3 +14402,12 @@ No formal feature status change.
 The same independent review D2 cites text.CANDIDATE.rs25849 and26250. Inner uniqueness searches can perform quadratic comparisons while recording only outer visits. INT adopts counting each reached comparison in the existing cumulative ledger with original short-circuit and invalid-prefix behavior, plus a multi-Run and multi-Outside contrast and overflow control. No new registry or quota. Candidate remains unapplied pending remediation and independent review.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2454, Carry retained section namespace frames to the actual output root
+
+F408 drafting identifies a concrete original namespace-only root gap. Existing text.rs1108 drops root records when ordinary attributes are empty, document.rs12779 installs only records with aligned root positions, and document.rs13464 skips root records in legacy output. A preserved unprefixed page leaf under a Word default, or a q-qualified leaf relying on its old root, therefore needs actual containing output declarations. Bindings inside an internal DATA envelope do not reach the emitted section root. Root authenticated these seats in a18810.
+
+INT adopts a bounded actual-root namespace contract closure within the approved footprint before applying the candidate. Preserve exact leaf bytes, original expanded names, aligned and legacy public-vector states, real Source and Publication qualification, Styles observations, reached work and old error priority. Explicitly resolve conflicting caller-built frames and the root prelude. Do not silently change shared root-record meaning, insert declarations into preserved leaves, infer Source from stored bindings or expand text.rs scope. Obtain independent assessment of the concrete proposal before implementation.
+
+No formal feature status change.
