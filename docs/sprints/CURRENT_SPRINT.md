@@ -14536,3 +14536,8 @@ The existing S96.1 F-X358 story owns this finding. No formal feature status chan
 The same run fails at text.rs64117 with actual old inventory ROOT, ROOT, REV. Its paragraph reader selects SdtOwner::Inline and retains the control p and tbl children as opaque XML, so CTRL and CELL are not typed Field owners. INT adopts retaining this opaque-domain negative and adding a genuinely admitted block-control inventory through the existing owner parser. Preserve the exact old-versus-borrowed order, physical pointer equality and zero-Field traversal and allocation accounting. No new XML grammar or ignored nested fields are permitted.
 
 The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
+
+
+## Q-S961-INT-2472, Retain Complex parent context across a genuine nested closure
+
+Actual Root13212 waited455d36 reaches three failed Complex labels after BUILD0 and catalogue0. For BODY157 and216, source-backed diagnosis locates the successful nested End branch at text.rs24922 to24941 discarding the open outer builder context at24938. The outer Field is genuinely modeled and later installs that missing context. INT adopts extending the existing genuine nested-child handback using its actual constructor slot, selected source transcript and retained capture rows. Stage the optional context and commit only after the old semantic operations succeed. Preserve exact shared-shell intervals, event order, repeated occurrences, all completed allocation and traversal prefixes, and None on absent or crossed proof. No guessed whole-Run source, parser replay, unconditional restoration, extra allowance or Source authority is permitted. The existing F-X387 story owns this finding. No formal feature status change or acceptance.
