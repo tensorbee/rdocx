@@ -16617,3 +16617,31 @@ The current8495-file input preparation records actual modes, but RUN-FLOOR-Q3174
 ### Actual current whole70 qualification for Q3172 and Q3176 through Q3183
 
 At clean91a20f56067ae9ba06709bc05006827c487d9ef5, actual Root24440, personally waited96ca3c, completes BUILD0, exact CAT0 and the unchanged original whole-case BODY0. One libtest passes with zero failed or ignored, and all70 printed rows exactly match the independently reviewed adopted expected bank. Root authenticates all23 execution members,8495 unchanged normal inputs,224 canonical product inputs, actual executable/copy equality and the retained custody guards. No diagnostic instrumentation, capture or source restoration is present in this current run. The original namespace/output-contract reconciliation blocker now has an actual current pass. Earlier failures stay failed, all49 harness baselines remain unchanged, and NativeAll/full106/final-oracle acceptance is not claimed.
+
+## Q-S961-INT-3186, Bind the pinned reader tools before workspace tests
+
+Stage 06 exited 101 with three chart test startup failures because soffice was absent from PATH. Use the existing pinned LibreOffice and Poppler prefix, authenticate version and provenance, and retry stage 06 with the fixture admission below. Preserve the original failed attempt and passing stages 01 through 05.
+
+## Q-S961-INT-3187, Bind mandatory same-input test fixtures before execution
+
+The general workspace suite reaches an unignored F380 native case that requires a pinned immutable input manifest and 70 fixtures. Resolve its exact durable paths and allocate fresh native output. Installed Python additionally requires the F379 and F380 bindings. Keep all mandatory tests enabled.
+
+## Q-S961-INT-3188, Trace two changes to immutable sample hashes
+
+The actual final-source hash check exited 1. The two changed keys are feature_showcase:word/document.xml and report:word/document.xml. The other 47 entries match. The actual generated DOCXs, XML and whole hashes are retained in HASH49-Q3188-ACTUAL. Locate or regenerate the exact S96 reference and compare both XML parts, identify the producer, and repair the applicable output path through an independently reviewed regression. Keep the 49-entry baseline immutable. The two TOC-bearing sample names also changed in the prior sprint, which is a useful discriminator, but does not identify this change.
+
+## Q-S961-INT-3189, Give the presentation oracle an owned offline cache
+
+Stage 12 exited 101 after 325 passed, 2 failed and 16 ignored. Both original failures were uv cache initialization before Python ran. Prepare an owned private cache from the exact retained wheel closure, with no home cache write. Authenticate uv and Python, run the actual pinned dependency preflight, then retry the two affected original test cases.
+
+## Q-S961-INT-3190, Run the pinned LibreOffice readers with macOS app services
+
+The first stage 06 continuation identified the pinned tools and reached the chart conversion, but produced no PDF. A separate 40-second bounded conversion of the actual F123 fixture failed to produce a PDF and reported an invalid macOS application services connection. The same bytes and tool converted successfully with normal host app services. The stalled workspace continuation was interrupted, outer exit 130 and no child verdict. Run the original workspace test command on the same source and target with the proven native app transport, fresh F380 outputs and the proven offline Python oracle cache.
+
+## Q-S961-INT-3191, Trace the F301 raster control digest mismatch
+
+Workspace continuation 2 advanced through chart and the next six package suites with zero failures, then exited 101 in oxml-pdf. The raster test fails on the first window-off comparison, actual FNV 2344961683373452801 versus 453273465762793236. The remaining PDF suite count was 142 passed, one failed and one ignored. Authenticate the actual historical run, features and bytes, and distinguish pixel changes from encoding or environment differences before selecting a repair. Keep the original failure and expected value.
+
+## Q-S961-INT-3192, Reconcile README package measurements with final source
+
+Stage 15 exited 1 because 18 recorded archive measurements differ from the actual pinned package archives. The largest observed archive was oxml-layout at 9721288 bytes, with 764472 bytes of headroom under 10 MiB. After the source fixes settle, use the existing measurement workflow, update the measured rows, and run the ordinary README gate and final archive ceiling.
