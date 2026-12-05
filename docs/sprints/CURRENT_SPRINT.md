@@ -14612,3 +14612,8 @@ F387 implementation exposes a real Container-to-content-only-ResultRoot import b
 ## Q-S961-INT-2486, Read capacity from the actual owned namespace control vector
 
 Independent F408 WIP3 producer-chain microscope pass2 reports1 defect,0 smells and0 nitpicks. D1 cites numbering.rs7984 binding observed as Cow of a String slice, then7996 calling its unavailable capacity method. INT adopts borrowing the existing Owned Vec variant to read its actual capacity, preserving the dropped inherited ownership assertion and all24 controls. No new clone may replace the measured allocation. The existing F-X408 story owns this finding. Remediation requires a separate source slot and affected independent review before compilation. No formal status or runtime acceptance.
+
+
+## Q-S961-INT-2487, Clear inherited ordered root binding before nonqualifying descent
+
+F358 Q2484 implementation caller audit identifies that an OrderedField without an affirmative retained_roots receipt could inherit an outer cache_root_binding or ordered_cache_read. INT adopts clearing both private current operands before testing the local affirmative receipt, while restoring the saved prior values on every outcome. This keeps changed or unavailable nested owners from borrowing an outer proof. Preserve all old20 controls and add the actual nested negative to the new whole control. The existing F-X358 story owns this finding under its active source grant. No formal status, compiler result or acceptance change.
