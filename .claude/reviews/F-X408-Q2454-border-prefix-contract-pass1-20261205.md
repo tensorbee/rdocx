@@ -1,0 +1,27 @@
+# F408 Q2454 border output-prefix contract pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Independent bounded contract and scope assessment. Read HANDOVER first, then the complete proposal, census and five whole frozen source files. Authenticated all eight PROJECT manifest members. Proposal5460 has SHA-256 8a94cfa64769ac0e2142a06d6b7ffb78c8c68d1aa32b98661da7f42e86eb2908. These are the explicitly pinned author snapshots, not a claim that the moving eight-file implementation has been reviewed. No source, scratch, state, runtime, target or tool changes.
+
+## Contract assessment
+
+The underlying output defect is concrete. Frozen .claude/scratch/F-X408-Q2454-BORDER-OUTPUT-PREFIX-SUPPORT1-20261205/SOURCE/crates/rdocx-oxml/src/borders.rs:383 can choose the supplied tag, but :391 still supplies fixed w to modeled attributes on the ordinary Publication branch. The proposed private optional output-prefix borrow addresses that actual producer. Its None policy preserves the old byte, allocation, role, Result and snapshot domains. See .claude/scratch/F-X408-Q2454-BORDER-OUTPUT-PREFIX-SUPPORT1-20261205/PROPOSAL.md:3 and :5.
+
+The exact pinned census is seven calls and one definition, matching CALLERS.json. Existing Borders wrapper and paragraph calls are borders.rs:306 and :784. Run calls are run_properties.rs:2640 and :2655. The table call is table.rs:533. The two section calls are document.rs:14732 and :14747. All source paths in this paragraph are beneath the packet's SOURCE/crates/rdocx-oxml/src directory. Proposal.md:7 closes them as five None-only calls and two conditional section calls. Some requires an actual selected leaf overlay, Publication role and the actual qualified output prefix. Source is explicitly None even through the section branch. There is no new public signature, owner, Source capability or paragraph admission.
+
+For fresh edges, the contract requires retained attributes to be installed once before qualification against the real emitted frame and local declarations, followed by modeled attributes using the selected edge prefix. The local binding cannot be overwritten by the parent's loan, and rebound or unknown opaque meaning refuses at the reached edge. This avoids both fixed-w attributes and duplicated retained attributes from the current include_retained path at borders.rs:233. The actual comparison and output observations remain required. See Proposal.md:9.
+
+For started edges, the old Reader and namespace-complete raw source remain the ownership operand. Some requires the expected Word expanded root under that actual raw scope, while an unowned root refuses without promotion. This preserves the distinction currently computed at borders.rs:334 to :341, extending selected Publication ownership rather than impersonating Styles or Source. Opaque source declarations and raw QName remain physical data. See Proposal.md:11.
+
+The snapshot correction is supported by existing APIs. borders.rs:255 to :265 already permits a canonical w local name with retained attributes excluded. styles.rs:5858 to :5860 explicitly reads its before/after calculation operands under canonical w. Selecting snapshot(name, true, false, emission) only for genuinely owned started Some edges avoids allowing opaque declarations to shadow that canonical calculation prefix. The actual raw source remains the merger input, so its opaque spelling, declarations and children remain there. The proposal does not add the section alias to raw scope or manufacture ownership for previously unbound attributes. See Proposal.md:13 and :15.
+
+The default-only Word-root case is meaningful. styles.rs:5874 derives actual raw scope, :5878 rejects an empty/default prefix as a qualified attribute prefix, and :5882 onward selects a collision-free defaultsWord alias when needed. The proposal uses that existing merger behavior without changing its signature or domain. Ordinary None retains its old snapshot flags. Existing semantic decode, merge and IO order, Source and Styles checks, and actual generated-record output cost remain explicit at Proposal.md:15. No temporary QName receives fake emitted-output billing or input credit at :9.
+
+## Scope, controls and limits
+
+Proposal.md:17 selects exactly the ninth existing lower file borders.rs. Mechanical None changes remain in the already granted files and existing Borders callers. Existing D forwards the real prefix through PageBorders and covers its note, page-number and docGrid descendants. It selects no additional file, type, parser, generic, module, observer, public API, quota or snapshot protocol. HLD04 remains the sole HLD edit.
+
+Proposal.md:19 names discriminating real section controls with Word alias q and foreign w, descendant borders and numbering/grid properties, a genuinely owned started edge with opaque local declarations, and the default-only raw edge fallback. Save/reopen must preserve current Word descendants and original opaque leaf bytes, while ordinary None, Source and paragraph behavior remain unchanged. These controls decide prefix and preservation behavior rather than merely checking successful serialization.
+
+This is a clean assessment of the bounded proposed contract and ninth-file scope. No implementation, compilation, resource, fifteen-case runtime, full F408 or final acceptance is inferred. Root adoption, actual source implementation, independent source assessment and applicable execution remain separate. Review phase ENDED.
