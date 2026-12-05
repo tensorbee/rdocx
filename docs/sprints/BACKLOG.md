@@ -13714,3 +13714,13 @@ Independent F408 WIP3 producer-chain microscope pass2 reports1 defect,0 smells a
 ## Q-S961-INT-2487, Clear inherited ordered root binding before nonqualifying descent
 
 F358 Q2484 implementation caller audit identifies that an OrderedField without an affirmative retained_roots receipt could inherit an outer cache_root_binding or ordered_cache_read. INT adopts clearing both private current operands before testing the local affirmative receipt, while restoring the saved prior values on every outcome. This keeps changed or unavailable nested owners from borrowing an outer proof. Preserve all old20 controls and add the actual nested negative to the new whole control. The existing F-X358 story owns this finding under its active source grant. No formal status, compiler result or acceptance change.
+
+
+## Q-S961-INT-2488, Keep the Properties prefix helper callers at their actual arity
+
+Actual Root81797 waited24e2a1 fails F408 BUILD1 with six E0061 errors. paragraph_properties.rs1100,1391,1792,1879 and run_properties.rs1244,1643 resolve word_prefixes_at to the unchanged Properties two-argument helper, but the mechanical Numbering migration added a third None. INT adopts restoring those six actual two-argument calls while preserving genuine Numbering three-argument calls, and distinguishing resolved helpers in the caller census. All24 whole controls remain required. Full8249 and315 protected pins passed postauth, no BODY ran and no normal role advances. The existing F-X408 story owns this finding. No formal status or acceptance change.
+
+
+## Q-S961-INT-2489, Match ordered result Runs by their actual physical read path
+
+Independent F358 FULL24 microscope pass10 reports1 defect,0 smells and0 nitpicks. New text.rs112880 passes a logical paragraph Run index to cache_read_run, whose113653 helper counts physical references inside the whole Field extent. Complex marker Runs are included at12622 but excluded from the ordered logical result at34105, and whole child Fields collapse to one logical Run at34139. These domains need not have equal ordinals. INT adopts selecting the unique actual physical reference through the existing independently authenticated current read path within the selected Field extent, preserving origin/header/current metadata and old Result checks, charging the reached search and restoring all operands. No guessed marker offset or synthesized path. Preserve21 and add genuine Complex-marker and following-Run-after-multi-Run-child positives. The existing F-X358 story owns this finding. Source remediation waits for the other short source lease to end and a fresh grant. No formal status, compiler result or acceptance change.
