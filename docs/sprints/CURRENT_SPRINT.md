@@ -14632,3 +14632,17 @@ Independent F358 FULL24 microscope pass10 reports1 defect,0 smells and0 nitpicks
 ## Q-S961-INT-2490, Bind the actual Word namespace constant in namespace controls
 
 Actual F408 Root60706 waited19a01b compiles production but fails libtest with three E0425 errors. The two added namespace controls refer to unbound W_NS at text.rs55682,55701 and55710. INT adopts local imports of the existing crate::namespace::W_NS in those two complete control bodies, preserving their XML, assertions, completed-allocation expectations and old Result checks. No alternate namespace or product behavior change. Source remediation uses a separate short writer lease, then affected independent review before the same24 gate. Full8249 and324 protected pins passed postauth. One partial Native original/copy is authenticated but no BODY ran and no normal role advances. The existing F-X408 story owns this finding. No formal status or acceptance change.
+
+
+## Q-S961-INT-2491, Guard the actual compiler claim without freezing unrelated run state
+
+INT method review finds F358 FULL25 normal22 RUN.py comparing the entire final live-state dictionary to its initial snapshot. Root must add the actual owned exec session and launch receipt after the shared claim and tool return, and scheduled unrelated state may also change. That whole-dictionary equality would reject a valid run. INT adopts checking only pinned inventory, six roles, GLOBAL and same-F358 receipts plus the same actual claim token, purpose, script, source manifest and BUSY dispositions. Keep all source, tools, environment and protected hashes exact, and run lightweight claim checks around each child. No waiver of a changed relevant pointer or compiler owner. This is local INT orchestration under F-X358, with no formal status, runtime or product acceptance.
+
+
+## Q-S961-INT-2492, Carry the actual rich publication requirement to delayed installation
+
+Independent F387 scanner source microscope pass1 reports2 defects,0 smells and0 nitpicks. D1 cites text.rs24924 and24933 computing requires_rich_context, but25024 to25029 never copying it into delayed row.5 initialized false at4081. The actual late gate26360 therefore cannot demand the genuine rich receipt. INT adopts carrying the real producer decision into that existing row and discriminating rich-required metadata with unavailable rich receipt from an ordinary flat route. Preserve all source/capture/holder/slot, old Result and final installation checks. The existing F-X387 story owns it. No formal status or runtime acceptance.
+
+## Q-S961-INT-2493, Charge every reached child occurrence search row
+
+The same independent pass D2 cites the repeated actual child occurrence lookup at text.rs23411 to23413 traversing rows without charging the cumulative work, unlike the separate adjacent context search. INT adopts charging each reached child row at that actual lookup, including missing or duplicate refusal prefixes, preserving sticky overflow and old semantic Result priority. Add a real multi-child or missing/duplicate prefix discriminator and retain all36 existing whole controls. Tuple capacity and later installation scans cannot substitute for this different operation. The existing F-X387 story owns it. No formal status or resource acceptance.
