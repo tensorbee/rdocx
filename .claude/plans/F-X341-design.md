@@ -254,7 +254,7 @@ The test gate is regression. Broad design observations do not replace the final 
 - [x] HLD 04 and HLD 10 current-intent sentences as above.
 - [x] Actual local44-record GREEN, seven meaningful sensitivity sets and exact restored GREEN, scoped strict Clippy, fmt, prose, adapters and diff checks. F329's current full aggregate retains the sole Q865 failure, explicitly carried below.
 - [x] Independent full working review0 defects,0 smells,0 nitpicks and the authorized feature-local behavior commit preparation.
-- [ ] Resolve F355-owned Q865 and obtain the actual final original F329 aggregate outcome without changing expected13b1e535 or any49 harness baseline.
+- [ ] Qualify the actual original F329 whole aggregate under the explicitly adopted F395 six-family current-epoch output disposition, preserving historical13b evidence and all49 harness baselines.
 - [ ] Qualify future actual F353/F333/F339 composition under A11 and final acceptance without pretending unfinished providers are done.
 - [ ] Final installed Python template consumers, applicable native Word/schema and complete integrated workspace/union verification and sprint review.
 - [ ] Final unchanged49-entry deterministic hash qualification. No baseline rerecord.
@@ -385,3 +385,11 @@ The user-approved106/21 sprint split bounds S96.1 F-X341 delivery to the three i
 Q865 remains a separately owned F-X355 limitation. Preserve the original70-row vector, expected13b1e535, actual9e78bd05 and failed outcome. Q-S961-INT-3172 requires actual attribution and a narrow reviewed reconciliation of the active F-X329 control before ordinary S96.1 close. No aggregate, baseline, future provider or final release pass follows from the boundary change. All applicable final installed, schema/Word, workspace, harness and sprint review obligations remain pending until performed.
 
 INT adopts the exact bounded recommendation in independent review `.claude/reviews/S96.1-F341-F329-Q865-acceptance-boundary-codex-pass1-20261205.md`. That review identifies one contract-boundary defect and grants no product repair or acceptance-policy exception. No final story status changes here.
+
+## Q865 final-debt reference after F395 output qualification
+
+INT adopts the exact five-case F-X329 output ruling and independent review `.claude/reviews/S96.1-Q865-F395-five-output-contract-reconciliation-codex-pass1-20261205.md`. Q865's final whole70 requirement now uses the explicit current-epoch F-X395 lexical disposition. Historical13b remains genuine predecessor evidence, not an asserted current output. All old failed observations stay failed. No whole aggregate is yet passed, A19 remains outside that ruling, and future F-X353/F-X333/F-X339 composition plus all other final gates remain due at their adopted boundaries. This is no F-X355 implementation or completed-provider claim.
+
+## A19 reference now qualifies the exact F395 composition extension
+
+INT adopts the `INT adopted A19 extension of the qualified F395 output class` ruling in the sole F-X329 plan, independently assessed in `.claude/reviews/S96.1-Q865-A19-historical-F395-extension-codex-pass1-20261205.md`. Its genuine F-X331 source capture supplies the previously missing31946ffe reference. A19's same12-member package and exact1226-byte paragraph-namespace-only difference qualify the four current f7603707 rows under the same declared F-X395 policy. This expressly supersedes earlier A19-pending wording for this exact family. The independent current oracle candidate and actual whole70 outcome remain required. All historical failures, Source/raw/resource obligations, carried work and49 immutable baselines remain. No current whole pass, broad F-X355 implementation or final acceptance follows.

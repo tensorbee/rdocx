@@ -16561,3 +16561,47 @@ Independent floor-controller pass2 identifies RUN-FLOOR-Q3171.py:45 counting the
 ## Q-S961-INT-3175, Reconcile completed F407 local amendment checkboxes
 
 The retained51 metadata audit finds F-X407 design lines409 through412 still unchecked despite the independently reviewed eight-call implementation and actual focused Root qualification integrated with F-X381 at d755883a. INT reconciles those four local amendment boxes using the existing contract, integration and runtime reviews. Keep exact historical source applicability and all final rider debt. No rerun, provider completion, final acceptance or delivery-ledger entry is authorized by this metadata correction.
+
+## Q-S961-INT-3176, Reconcile the original F329 comment-bookmark consumer with retained-comment publication
+
+Actual current-source Root53376, personally waitedd04b02, builds and catalogues successfully but the unchanged whole F-X329 body exits101. The complete70-row comparison records row24 A2 comment bookmark now returns invalid-template orphan retained comment root0 instead of its original successful copied-comment result. F-X329 and F-X407 and INT own reconciliation against the approved composition contracts. INT adopts source-backed classification and correction of unintended regressions. Any genuinely approved intentional output change requires its exact declaration and independent payload/contract assessment before a bounded test-expectation correction. Do not presume stale expectations or weaken semantic assertions. Preserve all actual failed observations and the49 harness baselines.
+
+## Q-S961-INT-3177, Reconcile the F329 Y1 control and condition package
+
+Actual current-source Root53376, personally waitedd04b02, builds and catalogues successfully but the unchanged whole F-X329 body exits101. The complete70-row comparison records row28 A9 Y1 package expected0b7de88b, actual3746861f. F-X329 and INT own reconciliation against the approved composition contracts. INT adopts source-backed classification and correction of unintended regressions. Any genuinely approved intentional output change requires its exact declaration and independent payload/contract assessment before a bounded test-expectation correction. Do not presume stale expectations or weaken semantic assertions. Preserve all actual failed observations and the49 harness baselines.
+
+## Q-S961-INT-3178, Reconcile the F329 Y2 control and scalar package
+
+Actual current-source Root53376, personally waitedd04b02, builds and catalogues successfully but the unchanged whole F-X329 body exits101. The complete70-row comparison records row29 A9 Y2 package expected05371fcd, actualb3097029. F-X329 and INT own reconciliation against the approved composition contracts. INT adopts source-backed classification and correction of unintended regressions. Any genuinely approved intentional output change requires its exact declaration and independent payload/contract assessment before a bounded test-expectation correction. Do not presume stale expectations or weaken semantic assertions. Preserve all actual failed observations and the49 harness baselines.
+
+## Q-S961-INT-3179, Reconcile the F329 Y6 bookmark and scalar package
+
+Actual current-source Root53376, personally waitedd04b02, builds and catalogues successfully but the unchanged whole F-X329 body exits101. The complete70-row comparison records row30 A9 Y6 package expectede52df617, actual035cf92a. F-X329 and INT own reconciliation against the approved composition contracts. INT adopts source-backed classification and correction of unintended regressions. Any genuinely approved intentional output change requires its exact declaration and independent payload/contract assessment before a bounded test-expectation correction. Do not presume stale expectations or weaken semantic assertions. Preserve all actual failed observations and the49 harness baselines.
+
+## Q-S961-INT-3180, Reconcile the F329 Y3 reference-before-range package
+
+Actual current-source Root53376, personally waitedd04b02, builds and catalogues successfully but the unchanged whole F-X329 body exits101. The complete70-row comparison records row31 A9 Y3 package expectedade0cebd, actual759e4534. F-X329 and INT own reconciliation against the approved composition contracts. INT adopts source-backed classification and correction of unintended regressions. Any genuinely approved intentional output change requires its exact declaration and independent payload/contract assessment before a bounded test-expectation correction. Do not presume stale expectations or weaken semantic assertions. Preserve all actual failed observations and the49 harness baselines.
+
+## Q-S961-INT-3181, Reconcile repeated F329 twin-header package outcomes
+
+Actual current-source Root53376, personally waitedd04b02, builds and catalogues successfully but the unchanged whole F-X329 body exits101. The complete70-row comparison records rows66 through69 A19 twin headers retain deterministic repetition but expected31946ffe is actualf7603707 in all four runs. F-X329 and INT own reconciliation against the approved composition contracts. INT adopts source-backed classification and correction of unintended regressions. Any genuinely approved intentional output change requires its exact declaration and independent payload/contract assessment before a bounded test-expectation correction. Do not presume stale expectations or weaken semantic assertions. Preserve all actual failed observations and the49 harness baselines.
+
+### Current-source supplement for Q-S961-INT-3172
+
+The new actual original aggregate remains FAILED, with BUILD0, CAT0 and BODY101 at Root53376/d04b02. Its Q865 Z1 package is nowca9f0987 on the current integrated source, while expected13b1e535 remains protected. Historical actual9e78bd05 stays attributed to its older source. The bounded trace records two actual scoped-formatting calls, each missing its emitted Word binding and successfully pushing a generated declaration. No unscoped formatter or parsed-extra Word declaration occurs in this delimited witness. These observations support further producer attribution, not deletion eligibility or a repair pass. Exact current all70 comparison has10 differences, with the six additional grouped findings Q3176 through Q3181 registered separately.
+
+## Q-S961-INT-3182, Bind the actual retained canonical source map
+
+Root Source2 archive-launch precheck610707 exits1 before a compiler claim or any BUILD, CAT or BODY. The launcher assumed a duplicate224-input JSON inside Source2, but its actual normal224 validation deliberately reuses the authenticated Source1 map. INT corrects only the binding path in an immutable launcher successor, preserving the failed launcher/log and actual full8479 normal restoration before restaging the same independently reviewed candidate. No semantic retry, body result or product change follows from the precheck.
+
+## Q-S961-INT-3183, Select the historical epoch that owns the twin-header oracle
+
+Before any historical build, exact Git-object inspection shows F-X329 headac00e1db expects A19 digest3ec6f474. F-X331 explicitly changes that control to31946ffe. INT selects qualified F-X331 integration71b2cb7d1fabdcfe2d8b9e12fd4dda013d8277c8 for the missing-reference capture. The clean isolated tree moved to that exact commit without force, and the unexecuted ac00 candidates and methods remain preserved. No historical result is credited at the wrong source.
+
+### Adopted current F395 output disposition for Q3172 and Q3177 through Q3180
+
+INT selects the independently reviewed exact five-case lexical ruling now recorded in the sole F-X329/F-X393/F-X355/F-X341 plans. Preserve all actual historical archives, failed observations and49 hash baselines. Only the enumerated paragraph-frame additions have output-policy acceptance. No package digest has yet changed and no actual whole70 pass follows. A19 remains excluded pending genuine F-X331 reference material.
+
+### Adopted A19 extension for Q-S961-INT-3181
+
+The genuine qualified F-X331 historical capture Root48809/7f77a0 passes its original70 unchanged and recovers the missing full31946ffe archive. Independent review2af86cb4 qualifies the exact current A19 difference: same12-member order, eleven payloads unchanged, main-only four paragraph namespace insertions totaling1226 bytes and equal expanded trees. INT explicitly adopts this four-row extension of F-X395's declared lexical class in the sole F-X329/F-X393/F-X355/F-X341 plans before digest edits. Current candidate review and actual whole70 remain pending. No historical result, product capability, carried provider or49-entry baseline is rewritten.
