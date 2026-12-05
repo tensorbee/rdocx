@@ -13517,3 +13517,24 @@ Actual F408 Root73190 ends13569e with both builds successful but the Native unit
 INT adopts moving the exact new body to the existing test module scope, preserving every old body, production byte, other eight controls and index. Rebuild and authenticate the corrected catalogue before executing the finite whole-body batch. Retain this failed attempt and its actual compiled binaries separately. No warning suppression, test removal or fabricated baseline failure.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2456, Pass owned numeric lengths to checked Math reservations
+
+Independent F358 FULL20 review0aa12bf9 D1 cites candidate math.rs7722 and7793. Both raw-byte reserve expressions borrow the numeric length and pass a usize reference to try_reserve_exact. INT adopts removing only those two redundant numeric borrows while retaining checked reservation, sticky failure and actual capacity accounting. This is a source type finding, not an executed compiler failure. Candidate remains unapplied.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2457, Account selected semantic map assembly at its real producers
+
+The same review D2 cites revision.rs2387 to2409 and975, plus text.rs35540 and35705. The selected map snapshot precedes later paragraph and text row insertion, prefixed path and destination growth, and fresh paragraph Arc construction. Those additional allocations have no corresponding charge. INT adopts charging the real selected transfer and allocation frontiers, including successful prefixes, without double counting the old nested payload or adding a bank or quota. Preserve one Reader, old Results and ordinary None behavior. Obtain independent affected reassessment before application.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2458, Meter activation inventory before temporary work is lost
+
+The same review D3 cites revision.rs2037 to2047 and text.rs45565 and17521. Inventory acquires transient vectors and traverses paths and Runs before charging only the final result count and capacity. A prior metadata refusal also bypasses that final charge. INT adopts metering actual reached traversal, temporary backing and copy work before discard or subsequent refusal. Preserve the existing singleton and empty batch, same cumulative ledger and one activation commit. No fabricated ticks, earlier activation, parser retry or allowance increase. Candidate remains unapplied pending repair and independent assessment.
+
+No formal feature status change.
