@@ -10548,9 +10548,11 @@ Registration is not a sole design plan, contract approval, Source lease or test 
 
 **Sprint**: S96.1
 **Size**: L
-**Depends on**: none
+**Depends on**: F-X387
 **Test gate**: regression
 **Spec reference**: 03-architecture.md physical source/owner and transaction lifetime, 04-opc-and-packaging.md preserved XML/relationship identity, 10-bindings-spec.md comparison/resolution/public consumer contracts, 12-testing-strategy.md source-bound old/fixed/native/installed and final qualification.
+
+F-X387 is the required provider for supported direct modeled run-property publication inside cached Simple/Complex Field result owners. This dependency does not attribute equivalent-split or all text-publication failures to that provider and adds no F385 edge. The approved F384 contract does not authorize implementation before genuine F387 LOCAL completion, integration and provider ancestry at the actual F384 Base. Provider and integrated final acceptance remain required.
 
 Q-S961-INT-136 registers RESPLIT as pending and unclaimed in NEW-GAPS order. Intake MATRIX rows C09 C15 C19 retain their complete source/claim distinction and missing controls. Sizes are provisional. No formal donor-stack edge is adopted, actual provider dependencies require independently reviewed design before claim.
 

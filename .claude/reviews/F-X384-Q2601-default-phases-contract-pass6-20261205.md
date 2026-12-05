@@ -1,0 +1,45 @@
+# F-X384 Q2601 default phases, contract pass 6
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Independent complete draft-contract assessment of author54's Q2601 remediation. This closes pass5 D1 at the design-contract level. It is not approval, implementation review, compiled ownership proof or runtime/provider qualification. Only this report is written. Sole plan101816 SHA2560090daf32c43c1b1d6fa27823f593f0c6226f1df25adcce2ff6eb83d5cd26017 and progress20817 SHA256acf77c5d5d837d48c1a61541951ce889a61dd02d3e94cd03c07bef19dcdf52c0 were read with the prior reports and actual source. Canonical comparison remains SHA256512e25a968d96f06681d767df86c770efa95bd8dafba481230d01ce514148192.
+
+## Pass5 D1 closure
+
+The actual policies are now separated. `.claude/plans/F-X384-design.md:380` requires IgnoreFormatting to use None prepared records and retain its current next-host/next-box preparation, comparison, resolution and restoration order. This matches the actual mutable operation inside the existing loop at `crates/rdocx/src/comparison.rs:31351`, `:31362` and `:31438` through `:31459`. No later eligibility check is hoisted over that legacy operation.
+
+For EquivalentResplit, plan `:384` explicitly selects a material new A/B/C default order and supersedes the conflicting interleaving requirement. This is not a claim that default already has the IgnoreFormatting route or that the old per-host error order is unchanged. A owns the actual outer inventory. B visits candidates in encounter order and performs the actual structural/source/model/snapshot/shared-root/metadata preparation before pure eligibility. The first real B Err propagates and the first valid None stops B with old outer continuation. No later B candidate or C operation runs after either outcome. See `:407` through `:411`.
+
+The formerly missing state boundary is concrete. prepare_equivalent_textboxes receives immutable Metadata at `:399`. Plan `:409` prohibits IDs, diagnostics, conversion/leaf state, inserted/source mutation and tracked comparison during B. Only newly owned local prepared data changes. Thus an earlier equal host followed by a later non-equivalent host can drop the B prefix and select the original whole-host publisher with actual mutable state untouched. An already invoked old Result is not caught or replaced.
+
+The changed first-error consequence is stated rather than hidden at `:411`: a later B source/path error can precede an earlier would-be C late error because C was not selected or invoked. Conversely, earlier B None stops before that later B error. IgnoreFormatting can retain a different first error under its original interleaved execution. This resolves the prior contradictory promise without a Metadata clone, speculative mutation or generic rollback.
+
+Plan `:413` moves the same A inventory and every complete prepared box into C. Default requires Some prepared records, legacy requires None. The already executed B prelude is consumed rather than repeated. Existing C parsing inside compare_story_inner_impl remains independent real work. C has no optional fallback after entry at `:415`. Existing actual compare, temporary-ID, resolve, leaf restoration, held/source/drawing and final guard Results remain required. The eventual substitution and outer publication wait for those checks. This matches the existing separate prelude at `crates/rdocx/src/comparison.rs:31368` through `:31436` and mutable operation beginning at `:31438` without granting reader elision.
+
+## Owned prepared operands and lifetime
+
+PreparedTextboxBox at plan `:389` owns encounter identity, both inner ranges/content/values, actual SourceSnapshots and their actual CT_Document models. The preparation function and one-to-one record law at `:399` through `:405` make the move and C consumer concrete. Missing, repeated or reordered records cannot be silently paired to another owner. The carrier supplies no value to an independent guard and escapes no operation.
+
+The source-backed move argument at `:421` is valid for the named representation. CT_Document owns CT_Body at `crates/rdocx-oxml/src/document.rs:18458`. Its body stores Vec<Arc<BodyContent>> at `:17759`. The actual SourceSnapshots body capture keys boxed paragraph/table/control payloads, not the stack address of CT_Document or SourceSnapshots, at `crates/rdocx/src/comparison.rs:12807` through `:12815`. Moving record, document and map/vector handles therefore does not itself relocate those allocated owners. This does not prove that arbitrary subsequent model edits would preserve keys.
+
+The required restriction is explicit at plan `:423`: freeze the prepared model after capture, including no model clone/COW, take/splice, vector growth or reparse that can change a referenced allocation. C consumes references to these frozen models while retaining its existing separately staged parsed outputs. A needed alternative allocation must use actual existing clone correspondence and Q2593 remapping or decline before C. Equal values cannot repair a stale address.
+
+Q2593 remains the unchanged basis for fresh-frame physical ancestry, role-bound styles, proved None versus unavailable context and actual entry/return value copies. Plan `:425` retains those rules inside B source preparation. An outer numeric slot never addresses a new frame, and prepared profiles cannot invent a synthetic parent. At `:427`, local source frames drop before their owning models, completed temporary clone bindings unbind before model drop, successful records live through their actual C uses and no owner key/reference/profile survives the operation. Implementation still must demonstrate borrow, cleanup and exact current caller feasibility.
+
+## Costs, consumers and discriminators
+
+The existing source collector and actual eight projector operands remain concrete. The new final operand at plan `:372` now includes optional owned prepared records rather than an unproved Boolean. Actual raw VML, typed/compatible DML, main and related source/part/role/path selection remain required at `:358` through `:368`. Empty/unmatched default inventories decline before inner work, while checked collection errors remain Err. IgnoreFormatting keeps its actual inserted-property override. Independent GuardHost values still use the guard's own Document/source at `:443`, not the producer inventory or B success.
+
+Plan `:431` accounts for A scans/backing, every reached B parse/snapshot/graph/metadata/context-copy/value walk, actual headers/capacities and failed prefixes. Peak includes earlier accepted records, the current temporary, both role frames and C output/leaf/resolve backing. It does not assume two models is the total live bound or treat a moved prelude as zero work. Existing limits and final resource obligations remain.
+
+The deciding contrasts at `:433` through `:439` use both two hosts and two boxes: earlier equivalence then later non-equivalence with zero C calls, new default B error versus legacy earlier C error, all-B success followed by actual C failure, earlier B None stopping later validation, and complete equal success with all old reads/guards/destinations. They require genuine existing late errors, exact state/ID/diagnostic/leaf cleanup and no partial output. These are implementation obligations, not outcomes inferred from future tests.
+
+## Complete-contract readiness boundary
+
+No new inconsistency is established in the remaining current contract. The earlier Q2593 pass4 clean assessment remains the basis for unchanged format-context copy/remap and independent value/guard representation. All five owner surfaces, three granularities, actual real edits, source/direct/effective distinctions, both destinations, all-story and literal-member lifecycle, original checked reads/errors, HLD5 and the full acceptance/discrimination matrix remain required. The finite proposed private types/functions are substantive concrete producers/consumers inside existing comparison.rs, not a public API, trait, feature, parser, source bank or reusable authority.
+
+The F387 edge remains capability-specific at plan `:130` and `:132`. Genuine reviewed provider LOCAL completion and integrated ancestry at the actual F384 Base are required before claim. Actual lower feedback or an approved provider plan is not provider completion. Current Root23249 characterization at `:475` onwards remains factual and conditional, not new carrier, default-admission, cleanup, read-budget or resource qualification.
+
+F384 remains a draft without approval or claim. Actual implementation/source feasibility, original-source RED and fixed GREEN, sensitivity, complete independent microscope, provider/material/local Native and applicable installed Python/CLI evidence, HLD and scoped handoff/integration remain due. Full external/oracle/schema/hash49/Word/resources/SemVer/final integrated gates remain separate. No acceptance or future runtime result is awarded by this clean contract pass.
+
+Review phase ENDED. No source, scratch, plan, progress, state or runtime changes were made.
