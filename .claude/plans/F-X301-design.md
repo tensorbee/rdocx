@@ -839,3 +839,9 @@ The claude INT approves the scoped local gate as the genuine LOCAL provider gate
 ## F-X306 composition note 2, 2026-11-13
 
 Under the INT composition note 2 in `.claude/plans/F-X306-design.md`, the deterministic legs of `fx301_native_engines_start_cold_stay_separate_and_hold_replaced_bytes` change from cold to warm once F-X306 retains one deterministic Engine per Document, because that Engine keeps its own media registry. The bundled separation, the one-shot caller legs and the normal Engine legs are unchanged, and a deterministic same-length replacement leg is added.
+
+## INT amendment, Q-S961-INT-3191
+
+The raster control requires exact historical dimensions and opaque RGBA for the PNG cases across feature closures. Within one build, its page-window, legacy and single-page routes still require identical encoded PNG bytes. The TIFF byte expectation and the actual preparation, peak and live-byte counts remain mandatory.
+
+The original scoped case passed its encoded expectations and supplied the pinned pixel references. The workspace selected a different PNG compression backend and failed its first encoded digest. Independent decoding established identical pixels for all five corresponding direct pages. The updated control passes the original complete case in both feature closures. No production encoder or baseline changes are required by this test amendment.

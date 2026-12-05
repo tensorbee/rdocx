@@ -3396,13 +3396,28 @@ mod tests {
         PageFrame::new(1, 60.0, 40.0, elements).into()
     }
 
-    fn fx301_raster_fnv(chunks: &[Vec<u8>]) -> u64 {
-        chunks
-            .iter()
-            .flatten()
-            .fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
-                (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
-            })
+    const FX301_FNV_OFFSET: u64 = 0xcbf2_9ce4_8422_2325;
+
+    fn fx301_hash_bytes(seed: u64, bytes: &[u8]) -> u64 {
+        bytes.iter().fold(seed, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    }
+
+    fn fx301_png_pixels_fnv(pages: &[Vec<u8>]) -> u64 {
+        pages.iter().fold(FX301_FNV_OFFSET, |hash, page| {
+            let pixmap = tiny_skia::Pixmap::decode_png(page).expect("decode opaque F301 page");
+            assert_eq!((pixmap.width(), pixmap.height()), (60, 40));
+            assert!(
+                pixmap
+                    .data()
+                    .iter()
+                    .skip(3)
+                    .step_by(4)
+                    .all(|alpha| *alpha == 255)
+            );
+            fx301_hash_bytes(hash, pixmap.data())
+        })
     }
 
     fn fx301_counted<T>(
@@ -3422,12 +3437,12 @@ mod tests {
         (value, super::fx301_take_raster_counts(&probe))
     }
 
-    const FX301_RASTER_DIGESTS: [u64; 4] = [
-        453273465762793236,
-        2034456691696215465,
-        4864001577409736389,
-        12527122644668270887,
-    ];
+    // PNG compression can differ when the workspace unifies flate2 backends.
+    // Preserve the historical decoded pixels and compare exact PNG bytes for
+    // routes sharing the same encoder in each build.
+    const FX301_DIRECT_PIXELS: u64 = 14828079529323674517;
+    const FX301_SEQUENCE_PIXELS: u64 = 7540710330726780733;
+    const FX301_TIFF_BYTES: u64 = 2034456691696215465;
 
     #[test]
     fn fx301_recent_pixels_keep_each_paint_context() {
@@ -3479,7 +3494,7 @@ mod tests {
                         RasterOutput::MultiPageTiff(_) => unreachable!(),
                     }
                 });
-            assert_eq!(fx301_raster_fnv(&pages), FX301_RASTER_DIGESTS[0], "{name}");
+            assert_eq!(fx301_png_pixels_fnv(&pages), FX301_DIRECT_PIXELS, "{name}");
             assert_eq!(counts.preparations, expected, "{name} render_pages");
             assert_eq!(counts.live_bytes, 0, "{name} memos dropped");
             assert_eq!(
@@ -3487,11 +3502,11 @@ mod tests {
                 if window_pairs { 2 * slot } else { slot },
                 "{name} concurrent memo slots"
             );
-            separate.push(pages);
             let (legacy, counts) = fx301_counted(force_sequential, fail_spawn, || {
                 super::render_all_pages(&direct, 72.0)
             });
-            assert_eq!(fx301_raster_fnv(&legacy), FX301_RASTER_DIGESTS[0], "{name}");
+            assert_eq!(legacy, pages, "{name} legacy PNG bytes");
+            separate.push(pages);
             assert_eq!(counts.preparations, expected, "{name} render_all_pages");
             let (container, counts) = fx301_counted(force_sequential, fail_spawn, || {
                 match render_pages(&direct, &all, tiff).unwrap() {
@@ -3500,8 +3515,8 @@ mod tests {
                 }
             });
             assert_eq!(
-                fx301_raster_fnv(&[container]),
-                FX301_RASTER_DIGESTS[1],
+                fx301_hash_bytes(FX301_FNV_OFFSET, &container),
+                FX301_TIFF_BYTES,
                 "{name}"
             );
             assert_eq!(counts.preparations, 1, "{name} tiff");
@@ -3559,7 +3574,7 @@ mod tests {
                 RasterOutput::MultiPageTiff(_) => unreachable!(),
             }
         });
-        assert_eq!(fx301_raster_fnv(&outputs), FX301_RASTER_DIGESTS[2]);
+        assert_eq!(fx301_png_pixels_fnv(&outputs), FX301_SEQUENCE_PIXELS);
         // Page 0 prepares A, B, A. Page 1 hits A, tries the invalid image three
         // times and hits A between them. Page 2 skips the empty image and the
         // transparent group and hits A in the marked content.
@@ -3568,7 +3583,10 @@ mod tests {
         let (single, counts) = fx301_counted(true, false, || {
             super::render_page_to_png(&sequences, 1, 72.0).unwrap()
         });
-        assert_eq!(fx301_raster_fnv(&[single]), FX301_RASTER_DIGESTS[3]);
+        assert_eq!(
+            single, outputs[1],
+            "single-page and selected-page PNG bytes"
+        );
         assert_eq!(counts.preparations, 1 + 3);
     }
 
