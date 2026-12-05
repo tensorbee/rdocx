@@ -14433,6 +14433,8 @@ No formal feature status change.
 
 The same review D2 cites revision.rs2387 to2409 and975, plus text.rs35540 and35705. The selected map snapshot precedes later paragraph and text row insertion, prefixed path and destination growth, and fresh paragraph Arc construction. Those additional allocations have no corresponding charge. INT adopts charging the real selected transfer and allocation frontiers, including successful prefixes, without double counting the old nested payload or adding a bank or quota. Preserve one Reader, old Results and ordinary None behavior. Obtain independent affected reassessment before application.
 
+Pass2 continuation: independent review5b171374 closes the semantic-map and fresh-Arc portions but finds the later Ruby read-row suffix still local after the earlier operation merge at revision.rs2421. INT retains this same Q2457 and adopts returning the actual post-reader relocation and transfer suffix exactly once, without rebilling the reader prefix or losing failure work. Extend the genuine-map discriminator to isolate Ruby work from semantic vector capacity. Corrected source remains unapplied pending affected pass3.
+
 No formal feature status change.
 
 
