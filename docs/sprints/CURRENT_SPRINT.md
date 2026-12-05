@@ -14508,3 +14508,31 @@ No formal feature status change.
 The same build reports E0616 across revision.rs2978 to3087 and text.rs64115 to64140 because the new controls access ScopedWordOperation.field_work, private to document.rs. INT adopts relocating genuine operation setup to its owning module or a substantive test fixture bridge that lends or moves that exact actual work and parsed owner. Keep private field visibility, original receipt, same-registry Weak, unchanged source/namespace/error/held-owner assertions and all control purposes. Do not create a replacement budget, use a generic getter or weaken controls to compile. A new generic is permitted only with actual named distinct consumers under the repository rule.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2468, Use a genuinely ordered original-setup fixture
+
+Actual Root63153 normal19 fails at document.rs22371 because the new original-setup control unwraps ordered_result for a Simple Field whose fixture has no ordered carrier. The real existing parser may keep its nested Field in the flat cache. INT adopts preserving the flat-domain partner and using a genuinely admitted ordered carrier for the required Math and child-source assertions. No parser-domain expansion or assertion removal is selected.
+
+The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
+
+
+## Q-S961-INT-2469, Use a real old materialization error witness
+
+The same run fails result.is_err at document.rs22401. BAD followed by an unmatched quote is retained by the existing infallible instruction lexer and is not a returned old decoder error. INT adopts an actual existing fallible reader witness reached after a valid child, preserving failed setup atomicity, input nonactivation and old error priority. Confirm the witness against the old callable path before credit. Retain the failed syntax assumption as evidence, without changing accepted instruction syntax.
+
+The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
+
+
+## Q-S961-INT-2470, Distinguish direct constructors from attached produced contexts
+
+The same run fails at revision.rs3071 when the control unwraps a context after directly calling try_from_raw_with_read_output. That constructor does not attach the read context. The genuine from_raw_with_original_roots wrapper performs attachment. INT adopts an explicit direct-constructor nonauthority partner and a genuine attached produced-context witness for the original-delivery refusal. Preserve extent and different-operation negatives without widening visibility or minting original authority.
+
+The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
+
+
+## Q-S961-INT-2471, Keep inline control inventory within its admitted grammar
+
+The same run fails at text.rs64117 with actual old inventory ROOT, ROOT, REV. Its paragraph reader selects SdtOwner::Inline and retains the control p and tbl children as opaque XML, so CTRL and CELL are not typed Field owners. INT adopts retaining this opaque-domain negative and adding a genuinely admitted block-control inventory through the existing owner parser. Preserve the exact old-versus-borrowed order, physical pointer equality and zero-Field traversal and allocation accounting. No new XML grammar or ignored nested fields are permitted.
+
+The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.

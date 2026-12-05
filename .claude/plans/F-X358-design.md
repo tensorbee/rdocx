@@ -11596,3 +11596,38 @@ At the existing late handback, after all old identity, alias and final selected-
 Use the same cumulative work loan and old optional-refusal law. Charge row and path backing, receiver COW, real initialized payload and graph/vector/string/byte capacities, captured evidence Arc handle copies and every successful allocation before a later failure. Preserve genuine prior holds until installation finishes. Any failed optional copy invalidates the unpublished candidate without hiding an older semantic error or publishing a partial graph. Ordinary no-current behavior stays unchanged. Both scoped Some and model-only None paths need actual discriminating coverage under their existing transaction, without a second budget.
 
 Keep all original assertions and add the adopted intended typed-edit, mismatch, used-binding, raw/property residue, evidence lifetime, failed-prefix and whole-Ruby overlap controls. Actual source implementation, all-variant review and bounded fixed feedback remain pending. Q2412 is separate. Full original inputs, resource, provider, HLD, client and 49-entry final gates remain unreduced. Root grants no HLD04 write while F408 owns it.
+
+
+## Root63153 actual normal19 and fixture-domain corrections
+
+Actual BUILD0 and catalogue0 reached all19 whole controls. Results are13 passed,6 failed,0 ignored. Complete source and270 protected pins remained unchanged. This is failed normal feedback and supplies no provider acceptance. The M11 mapped Ruby ownership loss and revision current/read refusal remain unresolved product investigations, separate from the four invalid control assumptions below.
+
+
+## Q-S961-INT-2468, Use a genuinely ordered original-setup fixture
+
+Actual Root63153 normal19 fails at document.rs22371 because the new original-setup control unwraps ordered_result for a Simple Field whose fixture has no ordered carrier. The real existing parser may keep its nested Field in the flat cache. INT adopts preserving the flat-domain partner and using a genuinely admitted ordered carrier for the required Math and child-source assertions. No parser-domain expansion or assertion removal is selected.
+
+The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
+
+
+## Q-S961-INT-2469, Use a real old materialization error witness
+
+The same run fails result.is_err at document.rs22401. BAD followed by an unmatched quote is retained by the existing infallible instruction lexer and is not a returned old decoder error. INT adopts an actual existing fallible reader witness reached after a valid child, preserving failed setup atomicity, input nonactivation and old error priority. Confirm the witness against the old callable path before credit. Retain the failed syntax assumption as evidence, without changing accepted instruction syntax.
+
+The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
+
+
+## Q-S961-INT-2470, Distinguish direct constructors from attached produced contexts
+
+The same run fails at revision.rs3071 when the control unwraps a context after directly calling try_from_raw_with_read_output. That constructor does not attach the read context. The genuine from_raw_with_original_roots wrapper performs attachment. INT adopts an explicit direct-constructor nonauthority partner and a genuine attached produced-context witness for the original-delivery refusal. Preserve extent and different-operation negatives without widening visibility or minting original authority.
+
+The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
+
+
+## Q-S961-INT-2471, Keep inline control inventory within its admitted grammar
+
+The same run fails at text.rs64117 with actual old inventory ROOT, ROOT, REV. Its paragraph reader selects SdtOwner::Inline and retains the control p and tbl children as opaque XML, so CTRL and CELL are not typed Field owners. INT adopts retaining this opaque-domain negative and adding a genuinely admitted block-control inventory through the existing owner parser. Preserve the exact old-versus-borrowed order, physical pointer equality and zero-Field traversal and allocation accounting. No new XML grammar or ignored nested fields are permitted.
+
+The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
+
+INT adopts these source-backed control-domain corrections. Preserve the complete prior bodies and failed observations as beforeimages. Use the actual existing reader or owner boundary and obtain independent assessment of the changed source before new feedback. No source grammar, allowance, ownership or final-gate reduction follows. The exact later revision refusal predicate still requires genuine reached diagnostic evidence.
