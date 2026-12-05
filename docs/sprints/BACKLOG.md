@@ -13804,3 +13804,8 @@ Grounded F387 current38 diagnosis identifies original_mapping assigned only unde
 ## Q-S961-INT-2506, Give the direct hyperlink control its genuine inherited root scope
 
 The same diagnosis identifies text.rs74609 passing an empty inherited scope to the direct hyperlink reader, unlike its real paragraph caller. Child w:r has no local declaration, and the existing helper parses children with supplied scope, explaining actual zero versus expected two Runs at74611 before correspondence checks. INT adopts deriving the positive scope once from the actually read root and preserving the ordinary empty-scope zero-Run negative. No invented bindings, product parser relaxation or removed mapping/overflow assertions. All38 whole controls remain required. The existing F-X387 story owns this fixture-domain correction. No formal status or acceptance change.
+
+
+## Q-S961-INT-2507, Keep genuine default-namespace output as a checked positive
+
+Actual F408 Root98588 waited4d1faa compiles and executes all24 with23PASS1FAIL. Only the second default-only partner in the root-prelude case fails at document.rs37769 because its corrected test requires checked rejection, but the actual emitted fragment is accepted. INT adopts preserving this genuine namespace-closed output as a checked positive with the required height, keeping its ordinary-document positive and a separate explicitly unbound w negative. All other checked negatives and23 successful whole controls remain required. Do not change namespace policy or production to make valid output fail. The existing F-X408 story owns this newly reached fixture premise. No formal status or acceptance change.
