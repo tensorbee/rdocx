@@ -14982,3 +14982,23 @@ Actual Root82543 wait972364 passes formatting and resolves the four prior caller
 ## Q-S961-INT-2561, Preserve complete feedback in the F387 adoption receipt
 
 Root reads the unexecuted9778 adoption script and finds its normalized END omits actual complete_feedback, final_guard and outer_exit fields required by the next compiler launcher. Its legacy lane release also writes descriptive text where the F358 launcher requires FREE. INT adopts carrying the actual raw END into the normalized receipt with the explicit actual outer1, whole5 and zero ignored, retaining all raw rows and postauthentication. Both lane fields release to exact FREE after the token and source checks. Root corrects these fields before executing the adoption, then actual263042 adopts the personally waited9778 result as0PASS5FAIL. No product result, normal artifact role or acceptance is changed. Existing F-X387 owns this orchestration correction.
+
+
+## Q-S961-INT-2562, Carry genuine child Field publications through ordered raw output
+
+Actual F358 Root27962 wait576d96 completes the three diagnostic cases with0PASS3FAIL and intact full7807 postauthentication. At the final descent each emitted child Field rejects the available Cache source identity, then reports no selection. The distinct path-width diagnostic is not reached. Existing register_result at normal Text9454 retains genuine child publication rows under a Weak reference to the exact normalized result allocation. The ordered emitter at Text49799 reads only its result map, then Text49880 supplies no Ruby output or retained child rows. INT adopts transporting those existing genuine rows through the actual selected replacement recipe and actual enclosing path, with exact live allocation, prepared paragraph and output-buffer proof. Publish only after successful whole output. Preserve child source identity, work charges, existing refusal and old errors. Do not rekey a child to the outer source or infer rows from XML. Existing F-X358 owns the bounded handback correction, independent review and actual affected cases.
+
+
+## Q-S961-INT-2563, Retain the actual nested Complex child transport
+
+Actual F387 Root9778 wait25d1c9 preserves five failing diagnostic cases. Normal Text25301 moves the parsed nested child into its real parent cache and records the actual NestedField event and slot, but emits no handback for the child's previously staged context. INT adopts an operation-local receipt at this genuine unchanged child move, using existing binding, holder, source identity and recorded placement. Retain it through the final all-row commit. Preserve protection Arc, Weak and child checks, all39 bodies and original Result priority. Existing F-X387 owns implementation and independent qualification.
+
+
+## Q-S961-INT-2564, Forward genuine rich child insertions through the final source replacement
+
+Actual F3879778 reports dead Weak followed by absent child triples in rich-route243 and Simple493. The successful earlier rich publisher records actual insertion triples, but normal Text28389 replaces the source through Arc::make_mut and Text28449 emits the final transport with no children. INT adopts moving only the matching genuine numeric receipt through that final publication, authenticated by actual old source identity, protection Arc, pending holder and slot. Preserve exact live final source Weak and original registry, Result and enrollment order. Missing, ambiguous or crossed rows remain refusal. Charge reached work and failed prefixes without a new source hold. Existing F-X387 owns this bounded handback repair.
+
+
+## Q-S961-INT-2565, Preserve captured Hyperlink child source windows
+
+The normal source-only Hyperlink path at Text33918 retains the child facts but discards the already captured wrapper-local source window. Rich reconstruction at Text26765 copies the whole wrapper while its child cut requires the actual first and last Run windows. INT adopts retaining that existing window with the same captured wrapper Arc, then translating it through the genuine whole-wrapper append relation into the existing copied-Run table. This is a source window, never an enclosing destination. Preserve exact allocation, window, slot and subtree checks with charged searches. Do not infer a reader hull or claim the separately unclassified zero-transport case is repaired. Existing F-X387 owns implementation and independent qualification.
