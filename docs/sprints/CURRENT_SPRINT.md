@@ -14411,3 +14411,12 @@ F408 drafting identifies a concrete original namespace-only root gap. Existing t
 INT adopts a bounded actual-root namespace contract closure within the approved footprint before applying the candidate. Preserve exact leaf bytes, original expanded names, aligned and legacy public-vector states, real Source and Publication qualification, Styles observations, reached work and old error priority. Explicitly resolve conflicting caller-built frames and the root prelude. Do not silently change shared root-record meaning, insert declarations into preserved leaves, infer Source from stored bindings or expand text.rs scope. Obtain independent assessment of the concrete proposal before implementation.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2455, Register the comparison regression at test module scope
+
+Actual F408 Root73190 ends13569e with both builds successful but the Native unit catalogue empty. Its new comparison regression was placed inside issue446_compaction_uses_source_space_ranges_and_segments, so Rust warns cannot test inner items at comparison.rs68120. Root authenticated the compiler diagnostic and source in7ee408. All test bodies remain unexecuted, and no semantic RED or normal artifact-role advance is claimed.
+
+INT adopts moving the exact new body to the existing test module scope, preserving every old body, production byte, other eight controls and index. Rebuild and authenticate the corrected catalogue before executing the finite whole-body batch. Retain this failed attempt and its actual compiled binaries separately. No warning suppression, test removal or fabricated baseline failure.
+
+No formal feature status change.
