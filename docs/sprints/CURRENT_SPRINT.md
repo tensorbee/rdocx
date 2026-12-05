@@ -14646,3 +14646,25 @@ Independent F387 scanner source microscope pass1 reports2 defects,0 smells and0 
 ## Q-S961-INT-2493, Charge every reached child occurrence search row
 
 The same independent pass D2 cites the repeated actual child occurrence lookup at text.rs23411 to23413 traversing rows without charging the cumulative work, unlike the separate adjacent context search. INT adopts charging each reached child row at that actual lookup, including missing or duplicate refusal prefixes, preserving sticky overflow and old semantic Result priority. Add a real multi-child or missing/duplicate prefix discriminator and retain all36 existing whole controls. Tuple capacity and later installation scans cannot substitute for this different operation. The existing F-X387 story owns it. No formal status or resource acceptance.
+
+
+## Q-S961-INT-2494, Compare the actual following Run text value
+
+Actual F358 Root93840 waited14d6ce fails libtest with E0277 at text.rs64209. The new ordered physical-path control compares CT_Text to str, while its actual existing String is CT_Text.text at7049. INT adopts comparing that existing value, preserving the following-Run assertion and all22 controls. This is test-only name/type correction under F-X358, with no product behavior, formal status or runtime acceptance.
+
+## Q-S961-INT-2495, Preserve the four-member inherited receipt tuple
+
+The same actual build has E0308 at text.rs64345, where inherited.map destructures three members from the actual four-member owner/group/field/kind receipt. INT adopts destructuring all four and ignoring only kind when forming the three-member ordered read binding. Keep the separate kind-bearing root binding and every refusal/restoration assertion. Full385 protected pins and source postauth passed, no BODY ran and no normal role advances. The existing F-X358 story owns this test-only correction. No formal status or acceptance change.
+
+
+## Q-S961-INT-2496, Exercise preserved section data in its real reader domain
+
+Actual F408 Root10957 reaches four checked standalone reopens with unbound w, plus a checked-positive child-bearing pgSz rejection. Grounded diagnosis d74b4d81 confirms unchanged nested-owner output may rely on its actual containing document namespace, while the checked standalone constructor requires closed namespaces and rejects known leaf children. It also identifies unvisited checked-positive invalid-orientation and duplicate-pgSz premises. INT adopts retaining every explicit checked refusal and using the genuine ordinary containing-document reader for the corresponding preserved-input and permissive-orientation positives. Preserve exact raw XML, counts, assignments and refusal assertions. No checked grammar, namespace policy, source fact, modeled value or production change. The existing F-X408 story owns these control-domain corrections. No formal status or runtime acceptance.
+
+## Q-S961-INT-2497, Keep the alias descendant fixture in actual section child order
+
+The same actual run fails the alias descendant case at document.rs37901 before its assertions. Its fixture puts pgSz slot5 before footnotePr slot2, contrary to unchanged checked schema order. INT adopts retaining that original input as an explicit checked Err negative, then placing the same footnotePr before the same page in the positive. Preserve all namespaces, values, raw leaf bytes and generated/started descendant partners. No schema or serializer change. The existing F-X408 story owns this fixture correction. No formal status or acceptance change.
+
+## Q-S961-INT-2498, Use a genuine old I/O failure in section error-priority controls
+
+Two Root10957 controls expect a NUL relationship String to make the reference Vec writer fail, but that unchanged writer returns Ok. Grounded diagnosis identifies the actual escaping and write boundary. INT adopts retaining the real reference Ok partner, then using the existing generic writer with a standard exhausted Cursor over a mutable slice to obtain a genuine old root-write I/O error. Compare actual old/current errors and zero publication, preserving every DATA decoder, unavailable-header, work and refusal assertion. Do not invent semantic errors, counters or budgets, and report the actual root I/O seat honestly. Scope remains existing Document tests and progress with all24 cases required. The existing F-X408 story owns it. No production or formal status change and no runtime acceptance.
