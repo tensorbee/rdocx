@@ -13809,3 +13809,8 @@ The same diagnosis identifies text.rs74609 passing an empty inherited scope to t
 ## Q-S961-INT-2507, Keep genuine default-namespace output as a checked positive
 
 Actual F408 Root98588 waited4d1faa compiles and executes all24 with23PASS1FAIL. Only the second default-only partner in the root-prelude case fails at document.rs37769 because its corrected test requires checked rejection, but the actual emitted fragment is accepted. INT adopts preserving this genuine namespace-closed output as a checked positive with the required height, keeping its ordinary-document positive and a separate explicitly unbound w negative. All other checked negatives and23 successful whole controls remain required. Do not change namespace policy or production to make valid output fail. The existing F-X408 story owns this newly reached fixture premise. No formal status or acceptance change.
+
+
+## Q-S961-INT-2508, Correct the publication review punctuation and prose result record
+
+Prose check17525 returns1 for a semicolon in Q2503 metadata review line7. INT replaces only the punctuation and preserves the original report bytes. Commit0df32bb10 prematurely stated prose passed before that failed result was inspected. A follow-up commit records the actual corrected gate result without rewriting history. The same check also identifies the WIP8 default-control review prose semicolon after that new file is tracked. It receives the same punctuation-only correction with its original bytes retained. Review verdicts, published metadata, failed runtime outcomes and all binaries remain unchanged. No formal status or acceptance change.
