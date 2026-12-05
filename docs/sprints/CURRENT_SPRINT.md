@@ -17508,3 +17508,15 @@ INT selects the independently reviewed exact five-case lexical ruling now record
 ### Adopted A19 extension for Q-S961-INT-3181
 
 The genuine qualified F-X331 historical capture Root48809/7f77a0 passes its original70 unchanged and recovers the missing full31946ffe archive. Independent review2af86cb4 qualifies the exact current A19 difference: same12-member order, eleven payloads unchanged, main-only four paragraph namespace insertions totaling1226 bytes and equal expanded trees. INT explicitly adopts this four-row extension of F-X395's declared lexical class in the sole F-X329/F-X393/F-X355/F-X341 plans before digest edits. Current candidate review and actual whole70 remain pending. No historical result, product capability, carried provider or49-entry baseline is rewritten.
+
+## Q-S961-INT-3184, Use the installed verification tool's offline interface
+
+Actual help-only qualification of the installed dependency-policy tool rejects check --disable-fetch with exit2. Its global help supports offline and locked, and its check help supports the selected licenses, bans and sources checks. INT adopts the exact global offline/locked invocation for this authorized subset, preserving the user's excluded advisory scope. No scan, network acquisition, full-gate result or blanket tool pass occurred during qualification. Review the bounded command successor before execution.
+
+## Q-S961-INT-3185, Authenticate source modes in the integrated floor
+
+The current8495-file input preparation records actual modes, but RUN-FLOOR-Q3174.py compares only whole-file bytes and SHA. INT adopts a shared pin check that authenticates recorded file modes as well as bytes and SHA, with current regular-file and nonsymlink requirements. Apply it to source, metadata, protected/input and tool pins while preserving the full immutable49 baseline authentication and entry count. No mode change or full-floor execution is inferred from preparation.
+
+### Actual current whole70 qualification for Q3172 and Q3176 through Q3183
+
+At clean91a20f56067ae9ba06709bc05006827c487d9ef5, actual Root24440, personally waited96ca3c, completes BUILD0, exact CAT0 and the unchanged original whole-case BODY0. One libtest passes with zero failed or ignored, and all70 printed rows exactly match the independently reviewed adopted expected bank. Root authenticates all23 execution members,8495 unchanged normal inputs,224 canonical product inputs, actual executable/copy equality and the retained custody guards. No diagnostic instrumentation, capture or source restoration is present in this current run. The original namespace/output-contract reconciliation blocker now has an actual current pass. Earlier failures stay failed, all49 harness baselines remain unchanged, and NativeAll/full106/final-oracle acceptance is not claimed.
