@@ -11631,3 +11631,19 @@ The same run fails at text.rs64117 with actual old inventory ROOT, ROOT, REV. It
 The existing S96.1 F-X358 story owns this finding. No formal feature status change or product acceptance.
 
 INT adopts these source-backed control-domain corrections. Preserve the complete prior bodies and failed observations as beforeimages. Use the actual existing reader or owner boundary and obtain independent assessment of the changed source before new feedback. No source grammar, allowance, ownership or final-gate reduction follows. The exact later revision refusal predicate still requires genuine reached diagnostic evidence.
+
+
+## Root86964 bounded normal repair candidates adopted 2026-12-05
+
+Root read the complete `.claude/scratch/F-X358-PUBLIC-CHILD-SOURCE-CUSTODY-DIRECTION2-20261205/DIRECTION.md` and adopts its two bounded existing-mechanism candidates. Restore the exact reviewed normal handback function while retaining all four corrected controls before product implementation. Temporary diagnostics supply no ordinary artifact credit. No new type, public API, sidecar, registry, parser or quota is selected. Existing Ruby, Run and Math prior-install producers explicitly supply None for the added borrowed Field operand. Keep current work, refusal, source and error laws and all original19 selectors and assertions.
+
+
+## Q-S961-INT-2473, Restore the genuine ordered-cache synthetic shell role
+
+Actual Root86964 waited5ad169 compiles and reaches all19 diagnostic controls with17PASS and2FAIL. The revision trace has valid work and successful prefix entry, then ruby_current_ct_p returns false. Source analysis separately locates an existing content-only OrderedField cache descent that enters its receiver with synthetic_root reset to false. Its emitted result has no physical p header. INT adopts the bounded candidate using the existing saved position, setting synthetic_root only for that genuine content-only paragraph, invoking the same comparison and restoring on both outcomes. Preserve child physical-root checks, all paths, read pairs, namespace and Source facts, counters and old error priority. Do not alter general enter behavior or waive arbitrary missing headers. This is a source-backed candidate, not an observed first subpredicate or runtime success. The existing F-X358 story owns it. No formal status change.
+
+## Q-S961-INT-2474, Retain proved surviving child source custody in public rebuild
+
+The same run still fails the original public Ruby edit registry lookup after the edit succeeds. The public rebuild uses a fresh model-operation registry and reparsed child source Arc, while the held original registry indexes the prior source Arc. INT adopts using the existing late prior-install row with an optional borrowed prior Field only after complete genuine RetainedField publication, reader extent and current/source/path proof. Install only that proved unchanged source handle after all old Results and final selected-prior validation, preserving fresh caches, values, geometry, current-map forwarding and original-facts policy. Generated, edited, ordered and new Field kinds gain no continuation. Bill actual row/path work and Arc cloning through the same cumulative loan, preserve whole-prior Ruby overlap suppression and refuse invalid work. No fresh original registration, registry copy, source-map overwrite, whole Field restoration, Eq/name/ID inference or allowance increase. The original identity, map, Math, ingress and held-owner assertions remain required. The existing F-X358 story owns it. No formal status change or product acceptance.
+
+Source implementation remains queued behind the two active product-source leases. A different-author affected microscope and genuine ordinary19 feedback decide the candidate. The diagnostic17PASS2FAIL is not normal qualification. Normal restoration, all unreduced provider, Source/resource, HLD, binding, client and final49 gates remain pending.
