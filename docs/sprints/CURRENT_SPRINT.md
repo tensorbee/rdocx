@@ -14388,3 +14388,17 @@ No formal feature status change.
 Alternative3 review7c321744 D2 finds that leaving newly materialized original-owner activation to a later writer changes the preserved ingress snapshot. INT adopts the existing deduplicated activation only after the complete old materializer, recursive, map and context success and before the original snapshot. Failed setup cannot activate input credit or mint quota. Preserve existing failed Weak-registration/work prefixes and avoid a source-factory replay. Correct the proposal and independently re-review before source grant.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2452, Charge successful reservation prefixes before later failure
+
+Independent F387 atomic candidate review144454c2 D1 cites text.CANDIDATE.rs25806 and27524. Consecutive reservations account capacity only after all succeed, losing the actual successful prefix when a later reserve fails. INT adopts sequential successful-delta accounting before each next reserve, with checked overflow, sticky optional loss and unchanged old semantic Results. Audit equivalent new blocks and add a source-grounded reached-prefix control without a global allocator hook. Candidate remains unapplied pending remediation and independent review.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2453, Count reached uniqueness comparisons in parent staging
+
+The same independent review D2 cites text.CANDIDATE.rs25849 and26250. Inner uniqueness searches can perform quadratic comparisons while recording only outer visits. INT adopts counting each reached comparison in the existing cumulative ledger with original short-circuit and invalid-prefix behavior, plus a multi-Run and multi-Outside contrast and overflow control. No new registry or quota. Candidate remains unapplied pending remediation and independent review.
+
+No formal feature status change.
