@@ -17452,3 +17452,7 @@ Independent final-floor method review identifies RUN-FLOOR.py:87 through103 dela
 ## Q-S961-INT-3172, Resolve the active F329 aggregate before ordinary sprint close
 
 Independent boundary review identifies the active assertion at crates/rdocx/tests/integration_test.rs:37894 and the retained F-X341 final clause at its design plan:257. Carrying F-X355 does not discharge the original70-row aggregate, whose expected13b1e535 and recorded actual9e78bd05 remain unchanged. INT adopts identifying the actual declaration producer and qualifying a narrow reviewed repair before a normal passing-gate close. Whole F-X355 and future composition remain in S96.2. No ignored test, replacement expectation, baseline change, completed provider or closure exception is authorized.
+
+## Q-S961-INT-3173, Preserve the harness executable mode during source replacement
+
+The Q3169 atomic source replacement retained the harness contents but changed its tracked mode from100755 to100644 in c71b12a43. INT restores100755 before any final source freeze. The correction changes no bytes, command, expected entry or test. Future source replacement must preserve the original file mode as well as the authenticated contents.
