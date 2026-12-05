@@ -17560,3 +17560,39 @@ The initial F287 candidate admits a paragraph-enclosed revision before checking 
 ## Q-S961-INT-3195, Check new review prose before staging
 
 The tracked prose sweep missed an untracked F408 review before integration. A later sweep found one prose semicolon there, and an explicit file check found one in the incoming F301 review. The tracked copies use sentence breaks. The original independent reports remain preserved with exact bytes. Check the explicit new review paths alongside the ordinary prose sweep and commit-message check.
+
+## Q-S961-INT-3196, Check the actual V1 marker names in vendor outputs
+
+Independent review found that the vendor checker only rejected legacy custody names. The actual fixtures use the V1 prefix. Check both recognized prefixes before giving settled output credit.
+
+## Q-S961-INT-3197, Preserve the original Word note whitespace in vendor evidence
+
+The actual Word source has a leading space in each retained note payload. The initial checker expected text without that space. Use the exact pinned source payload as the expected value, and require its whitespace unchanged.
+
+## Q-S961-INT-3198, Prove preserved package content outside the settled note interval
+
+The initial vendor checker reported unrelated byte changes but still considered the graph qualified. Require exact unrelated part bytes, stable non-note relationship and content type rows, and explain all changes within the actual revision and marker interval. Retain any actual unexpected difference as a failed observation for investigation.
+
+## Q-S961-INT-3199, Preserve namespace frames in the Word output comparison
+
+An expanded-name tree alone misses declaration changes for value prefixes such as mc:Ignorable. Compare the actual root prefix maps and require no added descendant declaration in the pinned fixture shape. Compare full retained relationship and content type structure, including their root and remaining rows.
+
+## Q-S961-INT-3200, Account for the selected empty property shell in Word outputs
+
+The structural check initially rejected a legitimate removal of the exact empty note paragraph property shell left by the selected contextual marker. The existing revision writer removes such a shell only when its selected content is gone and it has no attributes or declarations. Recognize the exact unadorned source shell in these pinned files without allowing any other property or namespace loss.
+
+## Q-S961-INT-3201, Qualify exact settings companion retirement when the note part is removed
+
+The vendor checker observed one settings change on create-reject. The existing part retirement branch removes direct footnote settings references. These files remove only the exact separator references with IDs -1 and 0. Require that exact settings byte deletion only when the declared destination removes the footnote part. All other settings bytes remain strict.
+
+## Q-S961-INT-3202, Verify only the normal OPC reserialization on part retirement
+
+The structural check encountered Writer indentation and deterministic content type row ordering when create-reject removes the footnote part. Restrict the comparison rule to empty known OPC declaration rows in that exact retirement branch, requiring matching root and row attributes, all other XML payload, relationship order, and actual canonical content type order. Other destination paths retain exact text and tails.
+
+## Q-S961-INT-3203, Remove the unused F287 test import
+
+The first strict scoped lint build rejected one unused glob import in the new shared-reference test. Remove only that import. The production source and test assertions are byte-identical outside that line, and the earlier actual vendor and test receipts retain their scope.
+
+## Q-S961-INT-3204, Distinguish Word resave package normalization from the CLI destination
+
+The initial exact Word output graph comparison observed that Word recreates an empty footnotes part containing only separator and continuation owners when saving the create-reject result. The CLI output before Word correctly omits the part. Require zero normal owners and references, unchanged unrelated text, no revisions or custody markers, and both SDK passes on the actual Word save. The other three Word outputs retained their original settled note graph.

@@ -2406,9 +2406,13 @@ are used to make this candidate acceptable.
 
 Normal-definition topology custody uses qualified standard bookmark endpoints.
 V1 names carry token, actual original/edited part and definition presence, and
-signed owner provenance. The B pair encloses one reference-only run inside its
-actual revision wrapper, retaining properties and opaque run attributes. The N
-pair is empty in the first actual normal-note paragraph. Recognition retains
+signed owner provenance. A generated B pair encloses one reference-only run
+inside its actual revision wrapper, retaining properties and opaque run
+attributes. An imported paragraph-level V1 B pair can instead enclose exactly
+one qualified insertion or deletion wrapper with one admitted reference-only
+run. That reference must bind the actual current site in the same paragraph and
+revision span. Legacy marker admission remains unchanged. The N pair is empty
+in the first actual normal-note paragraph. Recognition retains
 actual pair cardinality, source scopes, admitted owner paths and full current
 reference closure. Known endpoint elements cannot contain unrelated interior
 payload. A valid nonempty B interval contains its payload between the endpoints,

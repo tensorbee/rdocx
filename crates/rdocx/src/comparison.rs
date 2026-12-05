@@ -5518,6 +5518,8 @@ struct NoteMarker {
     pair_id: i32,
     owner: Option<i32>,
     reference: Option<i32>,
+    // Actual sole ins/del enclosed by paragraph-level B endpoints after Word save.
+    enclosed_reference_revision: Option<Range<usize>>,
     topology: Option<NoteTopology>,
     place: NoteMarkerPlace,
 }
@@ -5863,6 +5865,7 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
                 }
             }
             let mut reference = None;
+            let mut enclosed_reference_revision = None;
             if family == 'B' && node.end != end.start {
                 let wrapper = &tree.elements[parent];
                 let between = siblings
@@ -5882,17 +5885,51 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
                         "versioned custody interval has no single reference revision run".into(),
                     ));
                 }
-                let run = &tree.elements[between[0]];
-                if !run.word
-                    || run.local != "r"
-                    || !run.modeled
-                    || !source[node.end..run.start]
+                let payload_index = between[0];
+                let payload = &tree.elements[payload_index];
+                if !payload.word
+                    || !payload.modeled
+                    || !source[node.end..payload.start]
                         .iter()
                         .all(u8::is_ascii_whitespace)
-                    || !source[run.end..end.start]
+                    || !source[payload.end..end.start]
                         .iter()
                         .all(u8::is_ascii_whitespace)
                 {
+                    return Err(Error::Other(
+                        "versioned custody interval is not reference-only".into(),
+                    ));
+                }
+                let run_index = if payload.local == "r" {
+                    payload_index
+                } else if topology.is_some()
+                    && wrapper.local == "p"
+                    && matches!(payload.local.as_str(), "ins" | "del")
+                    && payload.revision.is_some()
+                    && payload.children.len() == 1
+                {
+                    let run_index = payload.children[0];
+                    let run = &tree.elements[run_index];
+                    if !source[payload.open_end..run.start]
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                        || !source[run.end..payload.close_start]
+                            .iter()
+                            .all(u8::is_ascii_whitespace)
+                    {
+                        return Err(Error::Other(
+                            "versioned custody revision contains unrelated source payload".into(),
+                        ));
+                    }
+                    enclosed_reference_revision = Some(payload.start..payload.end);
+                    run_index
+                } else {
+                    return Err(Error::Other(
+                        "versioned custody interval is not reference-only".into(),
+                    ));
+                };
+                let run = &tree.elements[run_index];
+                if !run.word || run.local != "r" || !run.modeled {
                     return Err(Error::Other(
                         "versioned custody interval is not reference-only".into(),
                     ));
@@ -6039,6 +6076,7 @@ fn note_markers(document: &Document) -> Result<Vec<NoteMarker>> {
                 pair_id,
                 owner,
                 reference,
+                enclosed_reference_revision,
                 topology,
                 place: if root {
                     NoteMarkerPlace::MainBody
@@ -6262,6 +6300,15 @@ pub(crate) fn validate_footnote_custody(
                     && site.part == body.part
                     && site.element.start >= body.endpoints[0].end
                     && site.element.end <= body.endpoints[1].start
+                    && body
+                        .enclosed_reference_revision
+                        .as_ref()
+                        .is_none_or(|revision| {
+                            site.revision.as_ref() == Some(revision)
+                                && site.paragraph == body.paragraph
+                                && site.run.start >= revision.start
+                                && site.run.end <= revision.end
+                        })
             })
         {
             return Err(Error::Other(
@@ -6298,7 +6345,10 @@ pub(crate) fn validate_footnote_custody(
         let mut reference_count = 0;
         if let Some(work) = work {
             if body.topology.is_some()
-                && (body.place != NoteMarkerPlace::Revision || body.reference.is_none())
+                && (!(body.place == NoteMarkerPlace::Revision
+                    || body.place == NoteMarkerPlace::Paragraph
+                        && body.enclosed_reference_revision.is_some())
+                    || body.reference.is_none())
                 && !work.revisions.is_empty()
             {
                 return Err(Error::Other(
@@ -6882,7 +6932,23 @@ fn retain_footnote_tombstones(
             if current.place == NoteMarkerPlace::MainBody
                 || current.reference != unit.body.reference
                 || current.reference != unit.owner
-                || unit.body.topology.is_some() && current.place != NoteMarkerPlace::Revision
+                || unit.body.topology.is_some()
+                    && !(current.place == NoteMarkerPlace::Revision
+                        || current.place == NoteMarkerPlace::Paragraph
+                            && current.enclosed_reference_revision.as_ref().is_some_and(
+                                |revision| {
+                                    sites.iter().any(|site| {
+                                        Some(site.id) == current.reference
+                                            && site.part == current.part
+                                            && site.paragraph == current.paragraph
+                                            && site.revision.as_ref() == Some(revision)
+                                            && site.element.start >= current.endpoints[0].end
+                                            && site.element.end <= current.endpoints[1].start
+                                            && site.run.start >= revision.start
+                                            && site.run.end <= revision.end
+                                    })
+                                },
+                            ))
                 || unit.note.is_some() && note.is_none()
                 || work.revisions != unit.revisions
                 || work.reference_count != unit.reference_count
@@ -45557,6 +45623,318 @@ mod tests {
                 .iter()
                 .all(|marker| marker.pair_id != 80 && marker.pair_id != 81)
         );
+    }
+
+    // Generated XML mirrors the actual Word-saved parent/child topology, while
+    // the exact vendor packages and their native/SDK receipts stay in Root custody.
+    fn q3193_word_reference_interval_input(
+        addition: bool,
+        payload: &str,
+        extra: &str,
+    ) -> super::Document {
+        use super::*;
+        let mut document = Document::new();
+        document.add_paragraph("seller");
+        document.add_paragraph("payment");
+        document.add_footnote("assembly seed");
+        document.flush_to_package(None).unwrap();
+        let tag = if addition { "ins" } else { "del" };
+        let scalar = if addition { "t" } else { "delText" };
+        let token = if addition { 3 } else { 4 };
+        let bits = if addition { "P01D01" } else { "P11D10" };
+        let payload = if payload.is_empty() {
+            format!(
+                r#"<w:{tag} w:id="1" w:author="ReviewerB" w:date="2026-11-06T10:00:00Z"><w:r><w:footnoteReference w:id="1"/></w:r></w:{tag}>"#
+            )
+        } else {
+            payload.to_owned()
+        };
+        let body = format!(
+            r#"{extra}<w:p><w:r><w:t>seller</w:t></w:r><w:bookmarkStart w:id="0" w:name="_rdocxCmpN1F{token}{bits}O00000002B"/>{payload}<w:bookmarkEnd w:id="0"/></w:p><w:p><w:r><w:t>payment</w:t></w:r></w:p><x:keep xmlns:x="urn:q3193" x:flag="keep"/>"#
+        );
+        let main = replace_body_inner(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            &body,
+        )
+        .unwrap();
+        let notes = format!(
+            r#"<w:footnotes xmlns:w="{W_NS}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:pPr><w:rPr><w:{tag} w:id="2" w:author="ReviewerB" w:date="2026-11-06T10:00:00Z"/></w:rPr></w:pPr><w:bookmarkStart w:id="3" w:name="_rdocxCmpN1F{token}{bits}O00000002N"/><w:bookmarkEnd w:id="3"/><w:{tag} w:id="4" w:author="ReviewerB" w:date="2026-11-06T10:00:00Z"><w:r><w:footnoteRef/></w:r><w:r><w:{scalar}>Q3193 note</w:{scalar}></w:r></w:{tag}></w:p></w:footnote></w:footnotes>"#
+        );
+        let main_name = document.doc_part_name.clone();
+        let note_name = document.footnotes_part_name.clone().unwrap();
+        document.package.set_part(&main_name, main.into_bytes());
+        document.package.set_part(&note_name, notes.into_bytes());
+        Document::from_package(document.package).unwrap()
+    }
+
+    #[test]
+    fn issue430_word_saved_enclosed_reference_revision_resolves_all_author_and_date() {
+        use super::*;
+        for addition in [true, false] {
+            for accept in [true, false] {
+                for selector in ["all", "author", "date"] {
+                    let mut document = q3193_word_reference_interval_input(addition, "", "");
+                    let units =
+                        validate_footnote_custody(&document, &crate::revision::RevisionScope::All)
+                            .unwrap();
+                    assert_eq!(units.len(), 1);
+                    assert!(units[0].body.place == NoteMarkerPlace::Paragraph);
+                    let revision = units[0].body.enclosed_reference_revision.as_ref().unwrap();
+                    assert!(revision.start >= units[0].body.endpoints[0].end);
+                    assert!(revision.end <= units[0].body.endpoints[1].start);
+                    assert_eq!(
+                        units[0].owner,
+                        Some(1),
+                        "current reference, never emitted O2"
+                    );
+                    assert_eq!(units[0].reference_count, 1);
+                    let inventory = document.story_revisions().unwrap().len();
+                    assert_eq!(inventory, 3);
+                    let count = match (accept, selector) {
+                        (true, "all") => document.accept_all(),
+                        (false, "all") => document.reject_all(),
+                        (true, "author") => document.accept_revisions_by_author("ReviewerB"),
+                        (false, "author") => document.reject_revisions_by_author("ReviewerB"),
+                        (true, "date") => document.accept_revisions_in_date_range(
+                            "2026-11-06T10:00:00Z",
+                            "2026-11-06T10:00:00Z",
+                        ),
+                        (false, "date") => document.reject_revisions_in_date_range(
+                            "2026-11-06T10:00:00Z",
+                            "2026-11-06T10:00:00Z",
+                        ),
+                        _ => unreachable!(),
+                    }
+                    .unwrap();
+                    assert_eq!(count, inventory);
+                    assert_eq!(document.footnotes().len(), usize::from(addition == accept));
+                    assert!(document.story_revisions().unwrap().is_empty());
+                    assert_eq!(document.paragraphs()[0].text(), "seller");
+                    assert_eq!(document.paragraphs().last().unwrap().text(), "payment");
+                    let has_part = FootnotePart::of(&document).unwrap().is_some();
+                    assert_eq!(has_part, !addition || accept, "P01 versus P11 settlement");
+                    if addition == accept {
+                        assert_eq!(document.footnotes()[0].0, 1);
+                        assert!(document.footnotes()[0].1.contains("Q3193 note"));
+                    }
+                    let saved = document.to_bytes().unwrap();
+                    let reopened = Document::from_bytes(&saved).unwrap();
+                    assert_eq!(reopened.footnotes(), document.footnotes());
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                    let main = reopened.package.get_part(&reopened.doc_part_name).unwrap();
+                    assert!(
+                        std::str::from_utf8(main)
+                            .unwrap()
+                            .contains(r#"<x:keep xmlns:x="urn:q3193" x:flag="keep"/>"#)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn issue430_word_saved_interval_refuses_non_reference_wrapper_shapes_atomically() {
+        use super::*;
+        let reference = r#"<w:r><w:footnoteReference w:id="1"/></w:r>"#;
+        let revision = |inner: &str| {
+            format!(
+                r#"<w:ins w:id="1" w:author="ReviewerB" w:date="2026-11-06T10:00:00Z">{inner}</w:ins>"#
+            )
+        };
+        let payloads = [
+            revision(&format!("{reference}{reference}")),
+            revision(r#"<w:r><w:footnoteReference w:id="1"/><w:t>unrelated</w:t></w:r>"#),
+            revision(
+                r#"<w:r><w:footnoteReference w:id="1"/><w:footnoteReference w:id="1"/></w:r>"#,
+            ),
+            revision(&format!("<!--unrelated-->{reference}")),
+            format!(r#"<x:ins xmlns:x="urn:q3193:foreign">{reference}</x:ins>"#),
+            revision(r#"<x:r xmlns:x="urn:q3193:foreign"><w:footnoteReference w:id="1"/></x:r>"#),
+        ];
+        for payload in payloads {
+            for accept in [true, false] {
+                let mut document = q3193_word_reference_interval_input(true, &payload, "");
+                let before = document
+                    .package
+                    .parts
+                    .iter()
+                    .map(|(name, bytes)| (name.clone(), bytes.as_slice().to_vec()))
+                    .collect::<std::collections::BTreeMap<_, _>>();
+                assert!(note_markers(&document).is_err());
+                assert!(
+                    if accept {
+                        document.accept_all()
+                    } else {
+                        document.reject_all()
+                    }
+                    .is_err()
+                );
+                let after = document
+                    .package
+                    .parts
+                    .iter()
+                    .map(|(name, bytes)| (name.clone(), bytes.as_slice().to_vec()))
+                    .collect::<std::collections::BTreeMap<_, _>>();
+                assert_eq!(
+                    before, after,
+                    "refusal must preserve every immediate source part"
+                );
+            }
+        }
+        // Legacy names decode without V1 topology. They must not acquire the
+        // new paragraph-enclosed revision admission from a shape near-twin.
+        for addition in [true, false] {
+            let token = if addition { 3 } else { 4 };
+            let bits = if addition { "P01D01" } else { "P11D10" };
+            let legacy_bits = if addition { "P01" } else { "P11" };
+            for accept in [true, false] {
+                let mut document = q3193_word_reference_interval_input(addition, "", "");
+                for part in [
+                    document.doc_part_name.clone(),
+                    document.footnotes_part_name.clone().unwrap(),
+                ] {
+                    let mut xml = std::str::from_utf8(document.package.get_part(&part).unwrap())
+                        .unwrap()
+                        .to_owned();
+                    for family in ['B', 'N'] {
+                        let old_name = format!("_rdocxCmpN1F{token}{bits}O00000002{family}");
+                        let legacy_name = format!("_rdocxCmpNoteF{token}{legacy_bits}{family}");
+                        assert!(note_marker_name(&legacy_name).unwrap().topology.is_none());
+                        xml = xml.replace(&old_name, &legacy_name);
+                    }
+                    document.package.set_part(&part, xml.into_bytes());
+                }
+                let mut document = Document::from_package(document.package).unwrap();
+                let before = document
+                    .package
+                    .parts
+                    .iter()
+                    .map(|(name, bytes)| (name.clone(), bytes.as_slice().to_vec()))
+                    .collect::<std::collections::BTreeMap<_, _>>();
+                assert!(
+                    note_markers(&document).is_err(),
+                    "legacy physical near-twin stays outside the new V1 domain"
+                );
+                assert!(
+                    if accept {
+                        document.accept_all()
+                    } else {
+                        document.reject_all()
+                    }
+                    .is_err()
+                );
+                let after = document
+                    .package
+                    .parts
+                    .iter()
+                    .map(|(name, bytes)| (name.clone(), bytes.as_slice().to_vec()))
+                    .collect::<std::collections::BTreeMap<_, _>>();
+                assert_eq!(
+                    before, after,
+                    "legacy refusal preserves every immediate source part"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn issue430_word_saved_interval_preserves_partial_and_unselected_rebind_proofs() {
+        use super::*;
+        for accept in [true, false] {
+            let mut partial = q3193_word_reference_interval_input(true, "", "");
+            let before = partial
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.clone(), bytes.as_slice().to_vec()))
+                .collect::<std::collections::BTreeMap<_, _>>();
+            let error = if accept {
+                partial.accept_revision_id(1)
+            } else {
+                partial.reject_revision_id(1)
+            }
+            .unwrap_err();
+            assert!(error.to_string().contains("partial footnote custody"));
+            let after = partial
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.clone(), bytes.as_slice().to_vec()))
+                .collect::<std::collections::BTreeMap<_, _>>();
+            assert_eq!(before, after);
+
+            let other = r#"<w:p><w:ins w:id="90" w:author="Other" w:date="2026-11-07T10:00:00Z"><w:r><w:t>other</w:t></w:r></w:ins></w:p>"#;
+            let mut document = q3193_word_reference_interval_input(true, "", other);
+            let before =
+                validate_footnote_custody(&document, &crate::revision::RevisionScope::All).unwrap();
+            let before_span = before[0].body.enclosed_reference_revision.clone().unwrap();
+            assert_eq!(
+                if accept {
+                    document.accept_revisions_by_author("Other")
+                } else {
+                    document.reject_revisions_by_author("Other")
+                }
+                .unwrap(),
+                1
+            );
+            let after =
+                validate_footnote_custody(&document, &crate::revision::RevisionScope::All).unwrap();
+            assert_eq!(after.len(), 1);
+            assert_eq!(after[0].owner, Some(1));
+            assert!(after[0].body.place == NoteMarkerPlace::Paragraph);
+            assert!(after[0].body.enclosed_reference_revision.is_some());
+            assert_ne!(
+                after[0].body.enclosed_reference_revision,
+                Some(before_span),
+                "re-read current spans after real preceding edit"
+            );
+            assert!(before[0].revisions == after[0].revisions);
+            assert_eq!(after[0].reference_count, 1);
+            assert_eq!(document.story_revisions().unwrap().len(), 3);
+            assert_eq!(document.accept_revisions_by_author("ReviewerB").unwrap(), 3);
+        }
+    }
+
+    #[test]
+    fn issue430_word_saved_interval_keeps_all_shared_reference_selection_guards() {
+        for tracked in [true, false] {
+            let reference = r#"<w:r><w:footnoteReference w:id="1"/></w:r>"#;
+            let extra = if tracked {
+                format!(
+                    r#"<w:p><w:ins w:id="91" w:author="Other" w:date="2026-11-07T10:00:00Z">{reference}</w:ins></w:p>"#
+                )
+            } else {
+                format!("<w:p>{reference}</w:p>")
+            };
+            for accept in [true, false] {
+                let mut document = q3193_word_reference_interval_input(true, "", &extra);
+                let before = document
+                    .package
+                    .parts
+                    .iter()
+                    .map(|(name, bytes)| (name.clone(), bytes.as_slice().to_vec()))
+                    .collect::<std::collections::BTreeMap<_, _>>();
+                let result = if accept {
+                    document.accept_revisions_by_author("ReviewerB")
+                } else {
+                    document.reject_revisions_by_author("ReviewerB")
+                };
+                let message = result.unwrap_err().to_string();
+                if tracked {
+                    assert!(message.contains("partial footnote custody"));
+                } else {
+                    assert!(message.contains("lost its revision wrapper"));
+                }
+                let after = document
+                    .package
+                    .parts
+                    .iter()
+                    .map(|(name, bytes)| (name.clone(), bytes.as_slice().to_vec()))
+                    .collect::<std::collections::BTreeMap<_, _>>();
+                assert_eq!(before, after);
+                assert_eq!(document.footnotes().len(), 1);
+            }
+        }
     }
 
     #[test]

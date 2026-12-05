@@ -3623,9 +3623,12 @@ release disclosure and the actual family compatibility assessment.
 Added and removed normal definitions carry V1 standard bookmark custody through
 the existing Native, Python and CLI comparison routes. Names persist token,
 actual original/edited part presence, actual definition presence and emitted
-signed owner provenance. B surrounds one reference-only run inside its actual
-revision wrapper, and N is empty in the first actual normal-note paragraph.
-Surviving counterparts must agree. After N loss, positive qualified containment
+signed owner provenance. Generated B surrounds one reference-only run inside
+its actual revision wrapper. An imported paragraph-level V1 B can surround
+that exact revision wrapper if its single reference-only run binds the
+current reference in the same actual paragraph and revision span. N is empty
+in the first actual normal-note paragraph. Surviving counterparts must agree.
+After N loss, positive qualified containment
 can bind the actual current reference to its unique normal definition. The
 provenance id never becomes a current lookup or selector.
 
