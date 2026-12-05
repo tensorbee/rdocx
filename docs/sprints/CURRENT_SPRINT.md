@@ -15002,3 +15002,33 @@ Actual F3879778 reports dead Weak followed by absent child triples in rich-route
 ## Q-S961-INT-2565, Preserve captured Hyperlink child source windows
 
 The normal source-only Hyperlink path at Text33918 retains the child facts but discards the already captured wrapper-local source window. Rich reconstruction at Text26765 copies the whole wrapper while its child cut requires the actual first and last Run windows. INT adopts retaining that existing window with the same captured wrapper Arc, then translating it through the genuine whole-wrapper append relation into the existing copied-Run table. This is a source window, never an enclosing destination. Preserve exact allocation, window, slot and subtree checks with charged searches. Do not infer a reader hull or claim the separately unclassified zero-transport case is repaired. Existing F-X387 owns implementation and independent qualification.
+
+
+## Q-S961-INT-2566, Consume the staged F408 handoff before recording integration
+
+The first F408 integration attempt receives Git refusal when removing the newly staged handoff, but the shell continues and creates source commit195f8cfd3 with that handoff present. INT adopts checked sequential mutations for subsequent Git steps. Root consumes the now-tracked handoff without force in ordinary follow-up commitb209285a7, preserving history and all handoff facts in the approved plan and durable integration custody. Only then does mark-feature record reviewed with handoff consumed. The complete integrated23 source and HLD hashes equal independently reviewed WIP14. No additional product change or final acceptance follows from this metadata correction.
+
+
+## Q-S961-INT-2567, Authenticate the complete predecessor END before the F387 lease
+
+Root method pass1 finds the unexecuted normal5 launcher reads predecessor END at line49 but does not require complete feedback, all actual and planned children, postauthentication, final guard or actual outer/result agreement. INT adopts checking those existing fields against the actual owner and Root authentication for each independent released compiler receipt. Preserve genuine empty Clippy executable metadata and actual formatting/lint outcomes. Keep the sealed proposal and prepare a bounded successor before Root invocation. No source or runtime occurred and no product failure is inferred. Existing F-X387 owns this orchestration correction.
+
+
+## Q-S961-INT-2568, End the new F358 test's mutable paragraph borrow before writing
+
+Actual Root24537 wait2ae230 fails the normal4 BUILD with one E0502 at Text64315. The additive test borrows word_prefixes from the mutable outer Field, then carries that borrow through context into the immutable whole-paragraph writer. No catalogue or body runs. INT adopts owning the fixture prefix facts before constructing that existing borrowed scope, ending the mutable paragraph loan before writing. Preserve every case, assertion and observed operation. Production is unchanged. The actual failed build,24 carried warnings and intact full7807 postauthentication remain retained separately without a whole-case result. Existing F-X358 owns the bounded test correction, independent review and retry.
+
+
+## Q-S961-INT-2569, Preserve the full numeric F-ID in compiler manifest matching
+
+Actual F38723514 waitbedb5a stops in preflight before lane claim or Rust execution. The normal5 launcher's path check slices F358 with index2, producing58 and rejecting the actual rdocx-s961-f-x358-codex Cargo manifest path. INT adopts slicing after the single F prefix with index1, preserving the actual358,387 and408 suffixes. Keep the failed proposal and setup receipt, change only the bounded successor and repeat Root method assessment. Qualified compiler seats and every artifact remain unchanged. Existing F-X387 owns this setup correction.
+
+
+## Q-S961-INT-2570, Diagnose newly invalid F358 child publication work
+
+Actual Root82507 wait0283ae compiles and executes the four normal cases with0PASS4FAIL and intact full7807 postauthentication. The original Q2484 and Q2489 now stop at publication.failed, before their former current/read comparison assertions. INT adopts locating the actual first invalid work or transfer predicate introduced by the child-row handback. Preserve incurred work, source identity and all original errors and assertions. Do not clear invalidity or inflate a quota. Existing F-X358 owns the bounded diagnosis, correction and independent qualification.
+
+
+## Q-S961-INT-2571, Establish the genuine stored-child premise in the new F358 control
+
+Actual82507 reaches the additive Q2562 case but fails its precondition at Text64302: the stored rows do not contain the expected child Cache key. No positive output or negative-mode claim follows. INT adopts tracing the real successful producer and its actual stored row/source association, then correcting the fixture or genuine handback only against that observed flow. Preserve a meaningful actual Cache prerequisite, all missing/different-buffer negatives and original input-state checks. Do not weaken the assertion to accept absent or unrelated rows. Existing F-X358 owns this actual control correction.
