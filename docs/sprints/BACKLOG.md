@@ -13568,3 +13568,40 @@ No formal feature status change.
 The F358 author identifies a static control issue in immutable candidate2 revision.rs2982 and2987, authenticated by Root in a4f914 and ec724a. The new genuine-map test reads RubyPublicationWork.path_entries, private at text.rs12750 across the module boundary. INT adopts a control-only replacement using actual crate-visible publication payload work, isolating the completed PATH prefix before destination failure and excluding the checkpoint header and unrelated payload. Preserve row capacity, retained owner and no-publication assertions. Do not widen visibility, add a getter, weaken the witness or claim a compiler run. Include the exact assertion replacement and stronger discriminator in the next independent affected assessment.
 
 No formal feature status change.
+
+
+## Q-S961-INT-2463, Qualify the remaining atomic parent model-shape failures
+
+Actual repaired F387 Root9568 waiteddd8090 completes34 whole controls with31PASS and3FAIL, zero ignored. All27 prior controls and both new accounting controls pass. The three positive parent cases now stop at text.rs73373 with real scoped containing Field, before their later context assertion. Root read every body in3e1a86. This is a different reached frontier from old51375 contextNone, and does not yet prove which helper loop iteration or whether an old unsupported shape is involved.
+
+INT adopts independent old-versus-current ordinary/scoped model characterization before a repair. Preserve all original assertions and error partners. Distinguish a newly changed public model from a preexisting unmodeled physical wrapper. Do not promote unsupported grammar, infer Source from the synthetic scope or silently weaken the containing-field expectation to declare success. Fix the causally established invariant or explicitly reconcile an invalid fixture with its genuine admitted-domain discriminator. Current normal artifact feedback remains failed and supplies no provider acceptance.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2464, Keep original child fact assertions within real registry visibility
+
+Actual F358 Root41313 waited0ef7d7 fails BUILD101 with E0624 at document.rs22359 because the new control calls FieldOriginRegistry.original_for, private in text.rs9389. INT adopts a callable owning-module test proof of the same per-child genuine original fact, without widening production visibility or substituting an aggregate count or source-map resemblance. Keep every source, identity and dedup assertion. No test body executed.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2465, Call the existing original-input test-state helper
+
+The same build reports E0599 for original_input_state at document.rs22360,22363,22384 and22390. The actual existing helper is original_input_state_for_test. INT adopts correcting the new controls to that actual API and auditing the new text/revision control uses for the same spelling. Preserve the exact state, no-activation and no-renewal comparisons, without adding an alias solely to hide a test error.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2466, Supply the actual Ruby loan to retained namespace frame copying
+
+The same build reports E0308 at revision.rs964. RetainedNamespaceFrame.context_frame takes an optional RubyPublicationWork borrow, but the selected materializer passes NamespaceConstructionWork from the original-read request. INT adopts using the same actual operation Ruby loan for that frame-copy work and retaining the separate namespace-construction observation on its genuine original-reader path. No counter conversion, fresh ledger or quota, omitted Some work or lost old-error priority. Independently reassess the real borrow and handback before source acceptance.
+
+No formal feature status change.
+
+
+## Q-S961-INT-2467, Construct cross-module controls through the owning operation boundary
+
+The same build reports E0616 across revision.rs2978 to3087 and text.rs64115 to64140 because the new controls access ScopedWordOperation.field_work, private to document.rs. INT adopts relocating genuine operation setup to its owning module or a substantive test fixture bridge that lends or moves that exact actual work and parsed owner. Keep private field visibility, original receipt, same-registry Weak, unchanged source/namespace/error/held-owner assertions and all control purposes. Do not create a replacement budget, use a generic getter or weaken controls to compile. A new generic is permitted only with actual named distinct consumers under the repository rule.
+
+No formal feature status change.

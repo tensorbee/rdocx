@@ -265,3 +265,85 @@ A complete source candidate and actual full GREEN still require all earlier pgSz
 Root24926/wait9c8853 completed the corrected nine-case old-production batch. One affected Native unit rebuild and all three catalogues succeeded. All nine whole bodies failed on their intended preservation, refusal or placement assertions, with zero ignored. Root personally read all raw bodies in a9c21f and authenticated full post-checks over247 protected files in4fed7b. This is genuine semantic RED, not product GREEN. Earlier73190 successful builds and empty comparison catalogue remain a separately preserved failed attempt. Q2455 is corrected by the actual catalogue, not warning suppression.
 
 No production implementation has been applied. The worker must acknowledge this canonical revision before continuing. Root must separately grant its source lease, retaining the two-writer limit and HLD04 ownership. All original local and final acceptance criteria remain.
+
+## Q2454 observed namespace allocation amendment adopted 2026-12-05
+
+INT adopts the complete amendment below after the independent contract pass1 reported 0 defects, 0 smells and 0 nitpicks. The review is `.claude/reviews/F-X408-Q2454-observed-namespace-allocation-contract-pass1-20261205.md`. This supplements the existing approved contract and retains all named final gates. Allocation-free header continuation is permitted only when the actual producer can provide it. Entity-bearing decoded metadata may own storage, so unavailable-header and sticky-invalid refusal apply otherwise. No guessed placement or additional parser is authorized.
+
+### Adopted amendment
+
+### Selection
+
+INT recommendation is to amend the existing namespace-declaration producer with an optional borrow of the actual F408 section work tuple. Select this together with the failed-table rule below. Keep the namespace grammar, old None behavior, public API and quota unchanged. The actual WIP1 remains held until different independent assessment, Root adoption and an explicit source grant. This packet is a proposed amendment to the sole plan, not another plan.
+
+The reachable witness is an envelope containing complete metadata, valid `xmlns:w` and `xmlns:a`, then `xmlns:b='&undefined;'`. The envelope metadata loop skips namespace value decoding at frozen document.rs:12102. Existing text.rs:31779 completes earlier owned allocations and then loses its local Vec on the later decoder Err. A returned capacity cannot describe that failure. The same issue is reachable through payload declarations at document.rs:12146 and raw traversal at 12433/12439. The independent SUPPORT.md supplies that causal evidence. No runtime of this witness is claimed.
+
+### Exact producer and units
+
+Change the existing private signature only:
+
+```rust
+pub(crate) fn raw_namespace_declarations(
+    element: &BytesStart<'_>,
+    mut section_work: Option<&mut (Vec<(usize, usize)>, usize, usize, bool)>,
+) -> Result<Vec<(String, String)>>
+```
+
+The loan is the actual section-owned tuple created by write_xml_role_observed, not a replacement, copied ledger or ambient observer. Its fields remain actual Reader pairs, initialized application-owned payload/descriptor bytes, application-owned capacity bytes and sticky invalid. This helper performs no Reader event and never pushes a read pair. It changes only the last three fields through checked arithmetic when Some. No new persistent bank or allowance is created.
+
+Preserve the existing loop and sequence at text.rs:31783-31798: attribute iteration, exact xmlns name tests, prefix UTF8 check, the existing decoded_and_normalized_value call, into_owned, prefix ownership and declaration push. Keep the same duplicate/error and semantic Result behavior. None performs the old allocations in the old order and returns exactly the old values/errors. Do not add a reserve, String copy, measurement Vec or hidden observer allocation to None.
+
+For Some, account each completed allocation before the next fallible semantic step:
+
+1. Immediately after value.into_owned completes, record its actual String capacity and initialized len. An owned decoder result is moved and counted once. A borrowed result becomes the actual newly owned String and is counted once.
+2. Immediately after prefix.to_owned completes, record that actual String capacity and initialized len, before declaration insertion.
+3. Save declaration Vec capacity before its existing push. Immediately after the successful push, record the actual capacity delta multiplied by size_of of the stored pair, and one newly initialized pair descriptor. Do not count its String buffers again.
+
+The observer is numeric only. It observes actual returned ownership, not an allocation request, guessed Vec growth, output length, allocator-internal relocation or hypothetical maximum. Retain every representable successful prefix when another numeric addition overflows. Set the supplied invalid bit and continue the original semantic loop. Never clear invalid. Numeric overflow must not replace an original later attribute/UTF8/entity Err that the unchanged semantic operation actually reaches. A successful semantic return with invalid observation cannot qualify a successful section or parent publication.
+
+On an actual decoder Err whose dependency-internal temporary allocation is not exposed, Some sets the existing invalid bit before propagating that exact original error. Treat attribute-iterator errors conservatively the same way when their hidden temporary work is unavailable. Preserve all completed app-owned prefix facts already recorded. Do not record the unobservable suffix as zero, exact, emitted XML or Source credit. None keeps its old error behavior and gains no observation side effects.
+
+This closes the application-owned declaration/String prefix frontier without claiming an impossible global allocator trace. Standard allocator aborts have no successful Result or qualifying receipt in either mode. Successful owned capacities are observable at their actual producer. A returning dependency failure with hidden allocation is explicitly unqualified. Global/transient allocator internals and RSS remain the existing real resource-gate obligations, not quantities asserted by this tuple. There is no accepted successful package or qualifying exact-allocation receipt containing an unknown decoder suffix.
+
+### Exact caller and footprint closure
+
+CURRENT-CALLERS is the actual WIP1 Source355 census with exact identifier matching, comments excluded. It contains48 calls plus1 definition across8 lower files. It includes both bare map references. The earlier80-row keyword census included33 unrelated append_raw_namespace_declarations occurrences and missed2 bare maps. Preserve that historical packet, use this exact census for the amendment.
+
+| Existing file | Actual calls | Amendment |
+|---|---:|---|
+| text.rs | 19 | Definition substantive, every existing call explicit None. |
+| document.rs | 16 | Seven selected writer-owned seats below, nine other calls None. |
+| properties.rs | 5 | Mechanical None only. |
+| table.rs | 3 | Mechanical None only. |
+| run_properties.rs | 2 | Mechanical None only. |
+| paragraph_properties.rs | 1 | Mechanical None only. |
+| revision.rs | 1 | Mechanical None only. |
+| numbering.rs | 1 | Mechanical None only. Unrelated append helper unchanged. |
+
+Some-capable document seats are frozen12110 envelope declarations,12146 actual payload event declarations,12433/12439 raw/opaque event declarations,13331 actual root prelude and13392/13411 actual post-overlay root/child frames. The last two old call sites receive Some only on the selected has_leaf path. Their no-carrier branches pass None. The other five execute with their real section tuple. All other ordinary, ingress, test and non-F408 call sites remain None. In particular document.rs:11287 and11307 become same-call closures `map(|root| raw_namespace_declarations(root, None))`, preserving Option None zero calls, Some exactly one call, transpose and defaults. No additional read, namespace parse, wrapper or forwarding endpoint is introduced.
+
+Native comparison.rs remains its already approved paired-vector correction, without another namespace consumer. HLD04 remains the sole HLD edit. Its resource statement must name observed app-owned prefixes and conservative invalidation of unobservable decoder failures. No HLD14 lease, public signature/type/field/layout, SemVer surface or new dependency is selected. Private caller compilation and old public clients still need actual verification.
+
+### Failed temporary-table allocation has one real owner
+
+Before qualifying application, replace infallible growth of new F408 temporary descriptor/namespace/splice/output tables with checked growth at their actual producer. Each successful capacity delta and actual initialized/copied payload is recorded before a later reserve can fail. This includes decoded rows, mask/output/ordinal/requirement/column-interval tables, scope/borrowed-reference tables, splice/child/appended descriptors, output assembly and root-planning storage. No fabricated allocation-failure flag or allowance increase is selected.
+
+Keep one operation-local failure ticket, represented by ordinary local tuple/Option operands, not another named type or Vec. It holds the actual first-unrepresented raw-vector index, an optional actually decoded output-placement key, the first allocation error and scalar receipts for any actual header reads that could not be retained in the read-pair Vec. It is not retained in the model or shared with another operation. None and Some ticket header/storage costs are disclosed rather than called zero.
+
+Obtain each record's borrowed envelope event and scalar family/slot/occurrence/ordinal header before requiring a descriptor-table allocation. A header is decoded by that record's same actual Reader, not a second parser or a Reader replay. If the read-pair Vec itself cannot grow, retain its actual failed pair in the ticket and mark local qualification invalid. Completing this already-read header does not fabricate a read or allocate another capture. A malformed header retains its real validation failure and has no invented modeled seat or Source authority.
+
+On a table reserve failure, retain the successfully constructed prefix. Stop building payload descriptors for that record and later unrepresented records. Allocation-free header discovery may continue using each remaining record's first actual Reader event only to identify the earliest genuine output seat among unrepresented records. Keep only the scalar minimum key and checked aggregate receipts of header reads that cannot be stored. Those aggregates are explicitly unqualified evidence, never reconstructed into invented individual read pairs or silently billed into the parent's exact read ledger. Any overflow or unavailable receipt keeps invalid sticky. Do not claim payload validation or payload reads that were not reached.
+
+Dispatch the stored failure at that genuine reached seat. Existing header/footer/raw anchoring and schema-versus-legacy rules determine placement, not raw Vec order or a guessed parent0. For an unproved/malformed header with no valid placement, retain a pending section failure, emit no unrepresented retained payload, and return failure before successful section closure/publication. Existing older semantic/output validation still runs with its original Result priority. Do not generate a success receipt or Source/Styles completion for discarded metadata. Unknown placement is not a license to guess a physical interval or accept generated replacement bytes.
+
+A root-planning reserve belongs to the actual record whose requirements it is processing. It uses that already decoded ticket. Arrange shared preparation around actual known entries so a bulk clone cannot fail before any entry can own its failure. A stored failure is not returned from a later cols prelude before an earlier real header error. Original field/raw validation errors encountered before the ticket's actual seat win normally. On any otherwise successful path, pending or invalid metadata prevents parent publication. No partial Vec, guessed capacity or favorable absence can become a completed table.
+
+At section Result finish, fold all retained actual read pairs through the existing FieldXmlEmission method, including on Err, and keep any older established section Err. Unretained-read receipts stay explicitly invalid/unqualified and never enter a completed exact ledger. Sticky invalid or a pending ticket prevents success if the body otherwise succeeded. Do not set the parent refused flag early, reset work, or replace old error priority. This is a fail-closed metadata refusal, not a relaxation of preservation or resource acceptance.
+
+### Deciding controls and gates
+
+Use existing inline test modules only. Add direct helper None/Some partners for multiple successful declarations, actual Vec/String capacity/initialized facts, and valid w/a followed by undefined-entity b. Compare the exact original error class/value and successful output/ordering, preserve the completed prefix, and assert Some invalid on the unobservable decoder suffix. A real tuple checked-overflow partner must retain representable prefix and the original later decoder error, while successful semantic decoding with invalid work is refused before parent publication.
+
+Run the same witness through caller-built DATA and an actual selected raw/payload event. Pair an earlier real header writer error with a later namespace/table failure and prove the earlier error survives. No Source fact, fresh parser, fake Err or global fault injection substitutes for these paths. Directly exercise the real concrete reserve operation with a genuine impossible capacity request to verify the first-unrepresented ticket, actual successful prefix and no partial completion. Test known-seat and unavailable-header fallback, including read-vector failure, without inventing individual lost read pairs. Inspect actual returned-owner/Source/Styles refusal, not equality alone.
+
+Preserve all original9 and additive6 whole controls, public Some/None and no-carrier behavior, actual old RED identities, current field/default/error laws and unrelated function bodies. The Root55559 ordinary CHECK is neither this resource qualification nor a test pass. Independent contract assessment, canonical scope amendment, explicit source grant, source microscope, real compiler/whole-case feedback and the original full-input/layout/public/Source/Styles/copy/cache/49/final gates remain required. No accepted-state reduction, new successful unknown receipt or new public bridge is supplied by this amendment.
