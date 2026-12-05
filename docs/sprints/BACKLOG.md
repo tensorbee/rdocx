@@ -16553,3 +16553,11 @@ Independent boundary review identifies the active assertion at crates/rdocx/test
 ## Q-S961-INT-3173, Preserve the harness executable mode during source replacement
 
 The Q3169 atomic source replacement retained the harness contents but changed its tracked mode from100755 to100644 in c71b12a43. INT restores100755 before any final source freeze. The correction changes no bytes, command, expected entry or test. Future source replacement must preserve the original file mode as well as the authenticated contents.
+
+## Q-S961-INT-3174, Count entries in the genuine hash baseline schema
+
+Independent floor-controller pass2 identifies RUN-FLOOR-Q3171.py:45 counting the top-level object, which has entries and reason, instead of its49 entries. INT adopts checking the cardinality of entries while preserving authentication of the entire original baseline file. No expected value, baseline bytes, harness selection or acceptance threshold changes. This corrects the prelaunch verification guard and supplies no executed full-gate result.
+
+## Q-S961-INT-3175, Reconcile completed F407 local amendment checkboxes
+
+The retained51 metadata audit finds F-X407 design lines409 through412 still unchecked despite the independently reviewed eight-call implementation and actual focused Root qualification integrated with F-X381 at d755883a. INT reconciles those four local amendment boxes using the existing contract, integration and runtime reviews. Keep exact historical source applicability and all final rider debt. No rerun, provider completion, final acceptance or delivery-ledger entry is authorized by this metadata correction.

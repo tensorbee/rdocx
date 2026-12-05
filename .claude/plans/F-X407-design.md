@@ -406,7 +406,15 @@ The existing five-file HLD impact list remains the complete work list. Root coor
 
 Matched risk rows remain shared semantics/cached projections, grammar/empty compatibility and parser/error/copy preservation. Follow differential-testing composition guidance with same actual caller/input, live/held/saved/reopened states, zero/one/many and true/false/None isolation. Existing HLD04/06 preservation and final schema/application checks remain, with no new writer or PresentationML behavior. No public Rust/Python surface or package feature is added. Existing final SemVer/WASM/packaging and binding exclusions remain rather than inventing a new public-API rider. Completion-policy checks occur only when Root changes shared delivery state.
 
-- [ ] Different changed-contract assessment of this entire amendment, then explicit Root product grant.
-- [ ] Implement the one common-walk operand and complete eight-call/direct-test migration with real work and old-error preservation.
-- [ ] Freeze complete source/inverses/caller and test preservation, obtain different applied assessment, then execute the separately granted affected batch.
-- [ ] Reconcile owned current HLD intent and remaining local/installed/final debt against the actual amended source, without relabeling old records.
+- [x] Different changed-contract assessment of this entire amendment, then explicit Root product grant.
+- [x] Implement the one common-walk operand and complete eight-call/direct-test migration with real work and old-error preservation.
+- [x] Freeze complete source/inverses/caller and test preservation, obtain different applied assessment, then execute the separately granted affected batch.
+- [x] Reconcile owned current HLD intent and remaining local/installed/final debt against the actual amended source, without relabeling old records.
+
+## Local amendment completion reconciliation
+
+Q-S961-INT-3175 reconciles the four preceding implementation checkboxes with already integrated evidence, without a new product run. The changed selection-role contract was independently assessed in `.claude/reviews/F-X381-F407-selection-role-contract-pass-1.md`. The common graph, actual eight-call roles, retained F-X407 controls and five HLD hunks were independently assessed in `.claude/reviews/F-X381-integration-pass-1.md`. Product integration d755883a is an ancestor of the current sprint source.
+
+Actual Root integration qualification has14 children, each exit0, including the original51 aggregate and retained F-X407 parser, logical, None and physical-alias controls. Its execution manifest is4ae64c2f1c4c9f3189f6e9ed539b1c18f16dd33fb5ebd4a7b1751e96177249fe. `.claude/reviews/F-X381-integration-runtime-evidence-pass-1.md` retains the actual command, source, artifact, wait and outcome assessment. These are existing local and focused integration observations at their actual epochs. They do not become current full-suite results.
+
+Plan status remains approved, sprint state remains reviewed and every applicable final native, installed, schema, resource, harness, compatibility and full sprint obligation remains pending. The four corrected boxes record completion of the local amendment only. No completed-provider, final acceptance, release or repeated execution follows.
