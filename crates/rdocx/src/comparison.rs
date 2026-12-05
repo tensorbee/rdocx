@@ -22543,6 +22543,7 @@ fn section_properties_xml(
     if original.extra_xml != edited.extra_xml {
         formatting_diagnostic(diagnostics, location.to_owned());
         edited_modeled.extra_xml = original.extra_xml.clone();
+        edited_modeled.extra_xml_positions = original.extra_xml_positions.clone();
     }
     let previous = section_property_xml(&original_modeled)?;
     let change = metadata.ids.revision(
@@ -67545,6 +67546,67 @@ mod tests {
             "F392_WORK_END prefixes=true repeated=1,2,4 depth=3,4,5 storage=true None=true admission_reused=true errors=true"
         );
         Ok(())
+    }
+
+    #[test]
+    fn f408_section_comparison_restores_raw_bytes_and_positions_as_one_pair() {
+        use super::*;
+        use rdocx_oxml::document::{CT_SectPr, CT_SectPrRawPosition};
+        let mut original = CT_SectPr::default_letter();
+        original.extra_xml = vec![
+            br#"<x:page-neighbor xmlns:x="urn:producer"/>"#.to_vec(),
+            br#"<x:columns-neighbor xmlns:x="urn:producer"/>"#.to_vec(),
+        ];
+        original.extra_xml_positions = vec![
+            CT_SectPrRawPosition::Schema {
+                slot: 4,
+                occurrence: 0,
+            },
+            CT_SectPrRawPosition::Schema {
+                slot: 7,
+                occurrence: 0,
+            },
+        ];
+        let mut edited = original.clone();
+        edited.page_width = Some(oxml_core::Twips(13000));
+        edited.extra_xml = vec![br#"<x:edited xmlns:x="urn:producer"/>"#.to_vec()];
+        edited.extra_xml_positions = vec![CT_SectPrRawPosition::Schema {
+            slot: 9,
+            occurrence: 0,
+        }];
+        let options = ComparisonOptions::default();
+        let mut metadata = Metadata {
+            author: "F408",
+            timestamp: "2026-12-05T00:00:00Z",
+            options: &options,
+            ids: IdAllocator::new(HashSet::new()),
+            existing_revisions: false,
+            source_frames: Vec::new(),
+            projected_textbox_noop: false,
+            leaf_capture: false,
+            paired_field_story: None,
+            leaf_publications: Vec::new(),
+            field_conversions: Vec::new(),
+        };
+        let mut diagnostics = Vec::new();
+        let xml = section_properties_xml(
+            Some(&original),
+            Some(&edited),
+            "body-final",
+            &mut metadata,
+            &mut diagnostics,
+        )
+        .unwrap();
+        let current = xml.split("<w:sectPrChange").next().unwrap();
+        assert_eq!(current.matches("<x:page-neighbor").count(), 1);
+        assert_eq!(current.matches("<x:columns-neighbor").count(), 1);
+        assert!(
+            current.find("<x:page-neighbor").unwrap() < current.find("<w:pgMar").unwrap(),
+            "restored bytes must use their own original placement rather than edited legacy positions"
+        );
+        assert!(current.contains("13000"));
+        assert!(!current.contains("<x:edited"));
+        assert!(!diagnostics.is_empty());
     }
 
     // END F392 remaining approved Native controls.

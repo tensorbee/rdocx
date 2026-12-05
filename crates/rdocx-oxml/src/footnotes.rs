@@ -121,7 +121,7 @@ impl CT_Footnotes {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, &word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"footnote", &prefixes)
                         || is_word_element(name.as_ref(), b"endnote", &prefixes)
                     {
@@ -312,7 +312,7 @@ fn parse_footnote_content(
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref e)) => {
                 let name = e.name();
-                let prefixes = word_prefixes_at(e, word_prefixes)?;
+                let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                 if is_word_element(name.as_ref(), b"p", &prefixes) {
                     let mut extras = Vec::new();
                     let mut texts = Vec::new();
@@ -341,7 +341,7 @@ fn parse_footnote_content(
                 }
             }
             Ok(Event::Empty(ref e)) => {
-                let prefixes = word_prefixes_at(e, word_prefixes)?;
+                let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                 if is_word_element(e.name().as_ref(), b"p", &prefixes) {
                     paragraphs.push(CT_P::from_empty_root(e, &prefixes)?);
                 }

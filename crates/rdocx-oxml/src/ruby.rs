@@ -169,10 +169,11 @@ impl CT_RubyPr {
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(element) => {
                     if depth == 0 {
-                        word_prefixes = word_prefixes_at(&element, &word_prefixes)?.into_owned();
+                        word_prefixes =
+                            word_prefixes_at(&element, &word_prefixes, None)?.into_owned();
                         depth = 1;
                     } else {
-                        let prefixes = word_prefixes_at(&element, &word_prefixes)?;
+                        let prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
                         let raw = capture_element(&mut reader, &element)?;
                         child = Some((element.into_owned(), prefixes, Some(raw)));
                     }
@@ -181,7 +182,7 @@ impl CT_RubyPr {
                     if depth == 0 {
                         return Ok(Some(properties));
                     }
-                    let prefixes = word_prefixes_at(&element, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
                     child = Some((element.into_owned(), prefixes, None));
                 }
                 event if depth == 1 && rejects_direct_characters(&event) => return Ok(None),
@@ -438,10 +439,11 @@ impl CT_Ruby {
                         if has_foreign_attributes(&element)? {
                             return Ok(None);
                         }
-                        word_prefixes = word_prefixes_at(&element, &word_prefixes)?.into_owned();
+                        word_prefixes =
+                            word_prefixes_at(&element, &word_prefixes, None)?.into_owned();
                         depth = 1;
                     } else {
-                        let prefixes = word_prefixes_at(&element, &word_prefixes)?;
+                        let prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
                         let name = element.name().as_ref().to_vec();
                         let child = capture_element(&mut reader, &element)?;
                         let local = element.local_name();
@@ -492,7 +494,7 @@ impl CT_Ruby {
                         // `<w:ruby/>` carries no base line to annotate.
                         return Ok(None);
                     }
-                    let prefixes = word_prefixes_at(&element, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
                     let name = element.name();
                     let local = element.local_name();
                     let action = RubyChildAction::for_names(
@@ -688,10 +690,10 @@ fn parse_ruby_content(
                     if has_foreign_attributes(&element)? {
                         return Ok(None);
                     }
-                    word_prefixes = word_prefixes_at(&element, &word_prefixes)?.into_owned();
+                    word_prefixes = word_prefixes_at(&element, &word_prefixes, None)?.into_owned();
                     depth = 1;
                 } else {
-                    let prefixes = word_prefixes_at(&element, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
                     if RubyContentAction::for_names(
                         element.local_name().as_ref(),
                         is_word_element(element.name().as_ref(), b"r", &prefixes),
@@ -730,7 +732,7 @@ fn parse_ruby_content(
                 if depth == 0 {
                     return Ok(None);
                 }
-                let prefixes = word_prefixes_at(&element, &word_prefixes)?;
+                let prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
                 if RubyContentAction::for_names(
                     element.local_name().as_ref(),
                     is_word_element(element.name().as_ref(), b"r", &prefixes),

@@ -398,7 +398,7 @@ impl CT_TblBorders {
             match event {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"top", &prefixes) {
                         borders.top =
                             Some(CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?);
@@ -532,7 +532,7 @@ impl CT_TblBorders {
                 let slot = [0, 2, 1, 3, 4, 5][slot];
                 edge.write_xml_in_observed(
                     writer,
-                    if source { local } else { qualified },
+                    (if source { local } else { qualified }, None),
                     role,
                     source_context,
                     emission,
@@ -639,7 +639,7 @@ impl CT_TblCellMar {
             match event {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"top", &prefixes) {
                         mar.top = Self::parse_edge(e, &prefixes)?;
                         styles_slot = Some(0);
@@ -864,7 +864,7 @@ impl CT_TblWidth {
     }
 
     pub fn from_xml_attrs(e: &BytesStart) -> Result<Self> {
-        let word_prefixes = word_prefixes_at(e, &["w".to_owned()])?.into_owned();
+        let word_prefixes = word_prefixes_at(e, &["w".to_owned()], None)?.into_owned();
         Self::from_xml_attrs_with_prefixes(e, &word_prefixes)
     }
 
@@ -1358,7 +1358,7 @@ impl CT_TblPr {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tbl_pr_raw_boundary(name.as_ref(), boundary, &prefixes);
                     styles_slot = u8::try_from(at).ok();
                     if is_word_element(name.as_ref(), b"tblStyle", &prefixes) {
@@ -1459,7 +1459,7 @@ impl CT_TblPr {
                 }
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tbl_pr_raw_boundary(name.as_ref(), boundary, &prefixes);
                     styles_slot = u8::try_from(at).ok();
                     if is_word_element(name.as_ref(), b"bidiVisual", &prefixes) {
@@ -2115,7 +2115,7 @@ impl CT_TblGrid {
         loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(e.name().as_ref(), b"gridCol", &prefixes) {
                         columns.push(Self::parse_grid_column(e, &prefixes)?);
                     } else {
@@ -2127,7 +2127,7 @@ impl CT_TblGrid {
                     }
                 }
                 Ok(Event::Start(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(e.name().as_ref(), b"gridCol", &prefixes) {
                         columns.push(Self::parse_grid_column(e, &prefixes)?);
                         capture_element(reader, e)?;
@@ -2339,7 +2339,7 @@ impl CT_TrPr {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tr_pr_raw_boundary(name.as_ref(), boundary, &prefixes);
                     styles_slot = u8::try_from(at).ok();
                     if is_word_element(name.as_ref(), b"trHeight", &prefixes) {
@@ -2430,7 +2430,7 @@ impl CT_TrPr {
                     boundary = next;
                 }
                 Ok(Event::Start(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tr_pr_raw_boundary(e.name().as_ref(), boundary, &prefixes);
                     styles_slot = u8::try_from(at).ok();
                     if is_word_element(e.name().as_ref(), b"tblHeader", &prefixes) {
@@ -3027,7 +3027,7 @@ impl CT_TcPr {
             let mut styles_composite = false;
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tc_pr_raw_boundary(e.name().as_ref(), boundary, &prefixes);
                     styles_slot = u8::try_from(at).ok();
                     if is_word_element(e.name().as_ref(), b"cnfStyle", &prefixes) {
@@ -3060,7 +3060,7 @@ impl CT_TcPr {
                 }
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tc_pr_raw_boundary(name.as_ref(), boundary, &prefixes);
                     styles_slot = u8::try_from(at).ok();
                     if is_word_element(name.as_ref(), b"tcBorders", &prefixes) {
@@ -3675,7 +3675,7 @@ impl CT_Tc {
         loop {
             match reader.read_event()? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     let bindings = local_namespace_overrides(&root, &[])?;
                     let mut model = Self::from_xml_with_prefixes_and_owner_bindings_at_depth(
                         &mut reader,
@@ -3689,7 +3689,7 @@ impl CT_Tc {
                     return Ok(model);
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     let mut model = Self::new();
                     model.retain_root_attributes(&root, &prefixes)?;
                     return Ok(model);
@@ -3815,7 +3815,7 @@ impl CT_Tc {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"tcPr", &prefixes) {
                         let local_bindings = local_namespace_overrides(e, word_prefixes)?;
                         let property_bindings =
@@ -3961,7 +3961,7 @@ impl CT_Tc {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"p", &prefixes) {
                         let paragraph = CT_P::from_empty_root(e, &prefixes)?;
                         if let Some(output) = source_maps.as_deref_mut() {
@@ -4061,7 +4061,7 @@ impl CT_Tc {
             start.restore_word_binding()?;
             "w".to_owned()
         };
-        let local = crate::text::raw_namespace_declarations(start.element())?;
+        let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
         for (name, uri) in &local {
             context.retain(|(known, _)| *known != name);
@@ -4272,7 +4272,7 @@ impl CT_Row {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"tblPrEx", &prefixes)
                         && table_property_exception.is_none()
                     {
@@ -4383,7 +4383,7 @@ impl CT_Row {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"tblPrEx", &prefixes)
                         && table_property_exception.is_none()
                     {
@@ -4507,7 +4507,7 @@ impl CT_Row {
             start.restore_word_binding()?;
             "w".to_owned()
         };
-        let local = crate::text::raw_namespace_declarations(start.element())?;
+        let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
         for (name, uri) in &local {
             context.retain(|(known, _)| *known != name);
@@ -4654,7 +4654,7 @@ impl CT_Tbl {
         loop {
             match reader.read_event()? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     let bindings = local_namespace_overrides(&root, &[])?;
                     let mut model =
                         Self::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
@@ -4670,7 +4670,7 @@ impl CT_Tbl {
                     return Ok(model);
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     let mut model = Self::new();
                     model.retain_root_attributes(&root, &prefixes)?;
                     return Ok(model);
@@ -4826,7 +4826,7 @@ impl CT_Tbl {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"tblPr", &prefixes) {
                         let local_bindings = local_namespace_overrides(e, word_prefixes)?;
                         let property_bindings =
@@ -4939,7 +4939,7 @@ impl CT_Tbl {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     // tblPr and tblGrid have fixed positions ahead of the rows,
                     // so a self-closing one must not be re-emitted from here.
                     if is_word_element(name.as_ref(), b"tblPr", &prefixes) {
@@ -5042,7 +5042,7 @@ impl CT_Tbl {
             start.restore_word_binding()?;
             "w".to_owned()
         };
-        let local = crate::text::raw_namespace_declarations(start.element())?;
+        let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
         for (name, uri) in &local {
             context.retain(|(known, _)| *known != name);
@@ -5835,7 +5835,7 @@ mod tests {
         loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref element)) if element.local_name().as_ref() == b"tbl" => {
-                    let prefixes = word_prefixes_at(element, &["w".to_owned()])?.into_owned();
+                    let prefixes = word_prefixes_at(element, &["w".to_owned()], None)?.into_owned();
                     let owner_bindings = local_namespace_overrides(element, &["w".to_owned()])?;
                     return CT_Tbl::from_xml_with_prefixes_and_owner_bindings(
                         &mut reader,
@@ -6214,7 +6214,7 @@ mod tests {
         let table = loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref element)) if element.local_name().as_ref() == b"tbl" => {
-                    let prefixes = word_prefixes_at(element, &[]).unwrap();
+                    let prefixes = word_prefixes_at(element, &[], None).unwrap();
                     break CT_Tbl::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
                 }
                 Ok(Event::Eof) => panic!("missing table"),
@@ -6244,7 +6244,7 @@ mod tests {
         let table = loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref element)) if element.local_name().as_ref() == b"tbl" => {
-                    let prefixes = word_prefixes_at(element, &[]).unwrap();
+                    let prefixes = word_prefixes_at(element, &[], None).unwrap();
                     break CT_Tbl::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
                 }
                 Ok(Event::Eof) => panic!("missing table"),
@@ -6431,7 +6431,7 @@ mod tests {
                 Ok(Event::Start(element))
                     if matches_local_name(element.name().as_ref(), b"tbl") =>
                 {
-                    let prefixes = word_prefixes_at(&element, &[]).expect("root bindings");
+                    let prefixes = word_prefixes_at(&element, &[], None).expect("root bindings");
                     break CT_Tbl::from_xml_with_prefixes(&mut reader, &prefixes)
                         .expect("table parses");
                 }

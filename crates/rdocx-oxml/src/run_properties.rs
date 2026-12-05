@@ -2639,7 +2639,7 @@ impl CT_RPr {
                 if role == crate::text::XmlWriteRole::Source {
                     border.write_xml_in_observed(
                         writer,
-                        "bdr",
+                        ("bdr", None),
                         role,
                         source_context,
                         emission,
@@ -2654,7 +2654,7 @@ impl CT_RPr {
                 } else {
                     border.write_xml_in_observed(
                         writer,
-                        "w:bdr",
+                        ("w:bdr", None),
                         role,
                         source_context,
                         emission,
@@ -3402,7 +3402,7 @@ fn close_language_attribute_scope(
         consumer_bindings,
         &mut lexical,
     )?;
-    let local = crate::text::raw_namespace_declarations(start)?;
+    let local = crate::text::raw_namespace_declarations(start, None)?;
     let actual = crate::numbering::merged_owner_bindings(read_bindings, &local);
     let mut additions = Vec::new();
     for (name, _) in lexical.into_iter().skip(existing) {
@@ -3595,7 +3595,7 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                     snapshot.bindings()
                 };
                 root_word_prefixes =
-                    crate::numbering::property_scalar_prefixes(&element, &bindings)?;
+                    crate::numbering::property_scalar_prefixes(&element, &bindings, None)?;
                 if let Some(emission) = emission {
                     emission.write_copy(
                         writer,
@@ -3609,7 +3609,7 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                 let slot = rpr_slot_for_name(element.local_name().as_ref());
                 let paragraph_marker = if mode.paragraph_mark() {
                     let prefixes =
-                        crate::numbering::word_prefixes_at(&element, &root_word_prefixes)?;
+                        crate::numbering::word_prefixes_at(&element, &root_word_prefixes, None)?;
                     is_word_element(element.name().as_ref(), b"ins", &prefixes)
                         || is_word_element(element.name().as_ref(), b"del", &prefixes)
                 } else {
@@ -3647,7 +3647,7 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
                 let slot = rpr_slot_for_name(element.local_name().as_ref());
                 let paragraph_marker = if mode.paragraph_mark() {
                     let prefixes =
-                        crate::numbering::word_prefixes_at(&element, &root_word_prefixes)?;
+                        crate::numbering::word_prefixes_at(&element, &root_word_prefixes, None)?;
                     is_word_element(element.name().as_ref(), b"ins", &prefixes)
                         || is_word_element(element.name().as_ref(), b"del", &prefixes)
                 } else {
@@ -4808,7 +4808,8 @@ mod tests {
                             || attribute.key.as_ref().starts_with(b"xmlns:")
                     })
                 {
-                    let declarations = crate::text::raw_namespace_declarations(&record).unwrap();
+                    let declarations =
+                        crate::text::raw_namespace_declarations(&record, None).unwrap();
                     assert!(!declarations.is_empty());
                     complete_frames.push(declarations);
                 }
@@ -4892,6 +4893,7 @@ mod tests {
                             let scope = crate::numbering::word_prefixes_at(
                                 &element,
                                 scopes.last().unwrap(),
+                                None,
                             )
                             .unwrap()
                             .into_owned();

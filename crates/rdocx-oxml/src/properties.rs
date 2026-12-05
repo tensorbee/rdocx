@@ -90,7 +90,7 @@ pub(crate) fn close_property_attribute_scope(
     consumer_bindings: &[(String, String)],
     extra_attributes: &mut Vec<(String, String)>,
 ) -> Result<()> {
-    let local = crate::text::raw_namespace_declarations(start)?;
+    let local = crate::text::raw_namespace_declarations(start, None)?;
     let read = crate::numbering::merged_owner_bindings(read_bindings, &local);
     let retained_local = local
         .into_iter()
@@ -1202,7 +1202,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
     let bindings = context
         .original
         .map_or_else(|| snapshot.bindings(), |original| original.to_vec());
-    let mut prefixes = crate::numbering::property_scalar_prefixes(&start, &bindings)?;
+    let mut prefixes = crate::numbering::property_scalar_prefixes(&start, &bindings, None)?;
     if context.original.is_none() && !crate::text::scoped_property_names(context.role) {
         prefixes = word_prefixes_at(&start, &["w".to_owned()])?.into_owned();
     }
@@ -1237,13 +1237,14 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         }
         first_charge?;
         if collect_names {
-            let declarations = crate::text::raw_namespace_declarations(&start)?;
+            let declarations = crate::text::raw_namespace_declarations(&start, None)?;
             crate::text::record_external_bindings_used(
                 &start,
                 &namespace_scopes,
                 &declarations,
                 &insertion_bindings,
                 &mut namespace_uses,
+                None,
             )?;
             if !empty {
                 namespace_scopes.push(declarations);
@@ -1259,26 +1260,28 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
             match event {
                 Event::Start(element) => {
                     if collect_names {
-                        let declarations = crate::text::raw_namespace_declarations(&element)?;
+                        let declarations = crate::text::raw_namespace_declarations(&element, None)?;
                         crate::text::record_external_bindings_used(
                             &element,
                             &namespace_scopes,
                             &declarations,
                             &insertion_bindings,
                             &mut namespace_uses,
+                            None,
                         )?;
                         namespace_scopes.push(declarations);
                     }
                     depth = depth.checked_add(1).ok_or_else(invalid)?;
                 }
                 Event::Empty(element) if collect_names => {
-                    let declarations = crate::text::raw_namespace_declarations(&element)?;
+                    let declarations = crate::text::raw_namespace_declarations(&element, None)?;
                     crate::text::record_external_bindings_used(
                         &element,
                         &namespace_scopes,
                         &declarations,
                         &insertion_bindings,
                         &mut namespace_uses,
+                        None,
                     )?;
                 }
                 Event::End(_) => {
@@ -1394,7 +1397,7 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
             let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
             return context.write_raw(writer, &raw);
         };
-        let local = crate::text::raw_namespace_declarations(&start)?;
+        let local = crate::text::raw_namespace_declarations(&start, None)?;
         let mut names = insertion_bindings;
         for (prefix, uri) in &local {
             names.retain(|(known, _)| *known != prefix);

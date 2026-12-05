@@ -2029,9 +2029,48 @@ pitch or space that is not an integer, is retained as an unmodelled attribute
 rather than typed in part. `w:pgBorders`, `w:paperSrc` and `w:lnNumType` write their retained
 attributes before the modeled ones, exactly as a border edge does. A modeled
 child whose source element carried an attribute the model does not own is
-replayed in place of the canonical form rather than typed in part, which is the
-choice `w:pgSz` already makes and which keeps a parse and save of an untouched
-section byte identical.
+replayed in place of the canonical form rather than typed in part.
+
+Section page-size and column leaves retain their original lexical XML in the
+existing positioned raw vectors. Empty page-size leaves keep their permissive
+per-attribute projection and Start leaves keep their opaque-versus-projecting
+selection. Repeated page-size contributions accumulate per member. Edits patch
+the last contributing occurrence and clear earlier contributions without
+reviving stale values. Column selection is whole-last, including the reader's
+existing Empty child assignment behavior. Clearing columns removes every
+projecting column owner. Unchanged producer attributes, comments, wrappers and
+nonprojecting children keep their spelling and relative positions.
+
+The private XML DATA envelope carries original leaf bindings and occurrence
+coordinates without adding public fields or granting Source authority. Original
+unknown input with the reserved lexical envelope name is escaped once as opaque
+DATA and restored without recursive marker interpretation. Valid records work
+with aligned and legacy raw vectors. Malformed records and incompatible actual
+namespace requirements refuse publication. The real section root supplies only
+required declarations, while leaf bytes remain unchanged. Raw siblings whose
+meaning cannot be preserved under that root refuse at their reached seats.
+Opaque-only page-size owners preserve unchanged state and refuse an authored
+Some value they cannot own. Direct assignment is not rolled back by that refusal.
+Source identity and Styles selection remain independent checks. Emitted column
+intervals follow actual token splices, and nested assignments retain their
+existing Unproved selection. Comparison restores raw bytes and their position
+vector together before serializing a section change.
+
+The section's existing operation-work loan records completed application-owned
+namespace strings, descriptors and actual capacity growth at their producers.
+Ordinary namespace and prefix consumers pass no loan and retain their old
+results. Hidden failed decoder storage is unavailable, so the selected loan
+retains its known prefix and becomes invalid without inventing a zero cost.
+Checked temporary-table failures keep the first actual owner header when it is
+available. An unavailable header cannot supply a guessed placement or a valid
+partial publication. Older reached semantic errors retain priority.
+
+Generated section descendants borrow the actual Publication Word qualifier
+when the retained leaves require a real namespace overlay. Border edges retain
+their own local declarations and opaque bytes. A started edge must be a genuine
+Word root before owned scalar surgery. Its canonical owned-only snapshots are
+calculation operands, while the physical raw namespace scope remains unchanged.
+The prefix loan grants neither Source identity nor paragraph scope.
 
 Word table styles parse modeled children and attributes by expanded name.
 Base table properties and conditional regions retain self-contained source XML

@@ -87,7 +87,7 @@ impl CT_Comments {
             let event_start = reader.buffer_position();
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref element)) => {
-                    let prefixes = word_prefixes_at(element, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(element, &word_prefixes, None)?;
                     let name = element.name();
                     if is_word_element(name.as_ref(), b"comments", &prefixes) {
                         root_attributes = capture_attributes(element, &[], &prefixes)?;
@@ -125,7 +125,7 @@ impl CT_Comments {
                     }
                 }
                 Ok(Event::Empty(ref element)) => {
-                    let prefixes = word_prefixes_at(element, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(element, &word_prefixes, None)?;
                     let name = element.name();
                     if is_word_element(name.as_ref(), b"comments", &prefixes) {
                         root_attributes = capture_attributes(element, &[], &prefixes)?;
@@ -295,7 +295,7 @@ fn parse_comment(
         let event_start = reader.buffer_position();
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref element)) => {
-                let child_prefixes = word_prefixes_at(element, prefixes)?;
+                let child_prefixes = word_prefixes_at(element, prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"p", &child_prefixes) {
                     let child_w14_prefixes = namespace_prefixes_at(element, &w14_prefixes, W14_NS)?;
                     paragraph_ids.push(namespace_attribute(
@@ -340,7 +340,7 @@ fn parse_comment(
                 }
             }
             Ok(Event::Empty(ref element)) => {
-                let child_prefixes = word_prefixes_at(element, prefixes)?;
+                let child_prefixes = word_prefixes_at(element, prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"p", &child_prefixes) {
                     let child_w14_prefixes = namespace_prefixes_at(element, &w14_prefixes, W14_NS)?;
                     paragraph_ids.push(namespace_attribute(
@@ -408,7 +408,7 @@ type CommentAttributes = (
 );
 
 fn comment_attributes(start: &BytesStart<'_>, prefixes: &[String]) -> Result<CommentAttributes> {
-    let prefixes = word_prefixes_at(start, prefixes)?;
+    let prefixes = word_prefixes_at(start, prefixes, None)?;
     let id = required_i32_attribute(start, b"id", &prefixes)?;
     let author = word_attribute(start, b"author", &prefixes)?;
     let date = word_attribute(start, b"date", &prefixes)?;

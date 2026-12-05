@@ -84,7 +84,7 @@ impl RevisionSourceFacts {
             Event::Start(root) | Event::Empty(root) => root,
             _ => return Ok(()),
         };
-        let prefixes = word_prefixes_at(&root, &revision.parse_word_prefixes)?;
+        let prefixes = word_prefixes_at(&root, &revision.parse_word_prefixes, None)?;
         if optional_word_attribute(&root, b"author", &prefixes)?.is_none() {
             return Ok(());
         }
@@ -217,7 +217,7 @@ impl RevisionSourceFacts {
             Event::Start(root) => root,
             _ => return Ok(()),
         };
-        let prefixes = word_prefixes_at(&root, prefixes)?;
+        let prefixes = word_prefixes_at(&root, prefixes, None)?;
         parse_run_content_container(
             &mut reader,
             b"hyperlink",
@@ -715,7 +715,7 @@ impl CT_Revision {
             let empty = matches!(event, Event::Empty(_));
             match event {
                 Event::Start(start) | Event::Empty(start) => {
-                    let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                    let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                     let RevisionHeader {
                         kind,
                         id,
@@ -980,7 +980,7 @@ impl CT_Revision {
                 ));
             }
         };
-        let local = crate::text::raw_namespace_declarations(&root)?;
+        let local = crate::text::raw_namespace_declarations(&root, None)?;
         let mut context = crate::text::field_scope_bindings(&self.parse_word_prefixes);
         for (prefix, uri) in &local {
             context.retain(|(known, _)| *known != prefix);
@@ -1294,7 +1294,7 @@ impl CT_Revision {
         })?;
         let mut reader = Reader::from_reader(self.raw_xml.as_slice());
         let own_prefixes = match reader.read_event()? {
-            Event::Start(root) => word_prefixes_at(&root, &self.parse_word_prefixes)?,
+            Event::Start(root) => word_prefixes_at(&root, &self.parse_word_prefixes, None)?,
             _ => {
                 return Err(crate::OxmlError::MissingElement(
                     "revision source root".into(),
@@ -2028,7 +2028,7 @@ fn parse_accepted_revision_content(
     let (content_start, content_end) = revision_content_bounds(raw_xml)?;
     let mut root_reader = Reader::from_reader(raw_xml);
     let prefixes = match root_reader.read_event()? {
-        Event::Start(root) => word_prefixes_at(&root, word_prefixes)?,
+        Event::Start(root) => word_prefixes_at(&root, word_prefixes, None)?,
         _ => {
             return Err(crate::OxmlError::MissingElement(
                 "revision source root".into(),
@@ -2256,7 +2256,7 @@ fn parse_content(
         let event_start = reader.buffer_position();
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 let name = start.name();
                 let local = start.local_name();
                 let action = RevisionContentAction::for_names(
@@ -2346,7 +2346,7 @@ fn parse_content(
                 }
             }
             Event::Empty(start) => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 let local = start.local_name();
                 if RevisionContentAction::for_names(
                     Some(kind),
@@ -2393,7 +2393,9 @@ fn revision_scope_at(
         let attribute = attribute?;
         let name = attribute.key.as_ref();
         if name == b"xmlns" || name.starts_with(b"xmlns:") {
-            return Ok(Arc::new(word_prefixes_at(start, inherited)?.into_owned()));
+            return Ok(Arc::new(
+                word_prefixes_at(start, inherited, None)?.into_owned(),
+            ));
         }
     }
     Ok(Arc::clone(inherited))

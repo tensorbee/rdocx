@@ -2438,7 +2438,7 @@ fn remove_emptied_runs_in(
             let quick_xml::events::Event::Start(root) = reader.read_event().ok()? else {
                 return None;
             };
-            word_prefixes_at(&root, &inherited)
+            word_prefixes_at(&root, &inherited, None)
                 .ok()
                 .map(std::borrow::Cow::into_owned)
         })
@@ -2966,7 +2966,7 @@ fn edit_text_box_block(
     let Ok(Event::Start(start)) = reader.read_event_into(&mut buffer) else {
         return Ok(unchanged());
     };
-    let Ok(prefixes) = word_prefixes_at(&start, word_prefixes) else {
+    let Ok(prefixes) = word_prefixes_at(&start, word_prefixes, None) else {
         return Ok(unchanged());
     };
     let Ok(bindings) = local_namespace_overrides(&start, word_prefixes) else {
@@ -3371,7 +3371,7 @@ pub(crate) fn try_replace_in_block_with_constructors_in(
             ));
         }
     };
-    let prefixes = word_prefixes_at(&start, &[])?;
+    let prefixes = word_prefixes_at(&start, &[], None)?;
     let bindings = local_namespace_overrides(&start, &[])?;
     let root_kind = [
         b"p".as_slice(),
@@ -3607,7 +3607,7 @@ fn scoped_container_starts(raw: &[u8]) -> crate::Result<Vec<ScopedContainerStart
         match event {
             Event::Start(ref start) | Event::Empty(ref start) => {
                 let inherited = stack.last().map_or(&[][..], |entry| entry.0.as_slice());
-                let scope = word_prefixes_at(start, inherited)?;
+                let scope = word_prefixes_at(start, inherited, None)?;
                 let parent = stack.last().and_then(|entry| entry.1);
                 let local = [b"tbl".as_slice(), b"tc".as_slice()]
                     .into_iter()
@@ -4347,7 +4347,7 @@ fn rewrite_text_boxes_within(
                     continue;
                 }
                 let word_prefixes =
-                    word_prefixes_at(e, scopes.last().map_or(inherited, Vec::as_slice))?;
+                    word_prefixes_at(e, scopes.last().map_or(inherited, Vec::as_slice), None)?;
                 // We found a txbxContent element. Parse and edit each paragraph
                 // and copy every other child through verbatim, in document order.
                 writer.write_event(Event::Start(e.clone()))?;
@@ -4556,7 +4556,7 @@ fn rewrite_text_boxes_within(
             }
             Ok(Event::Start(e)) => {
                 scopes.push(
-                    word_prefixes_at(&e, scopes.last().map_or(inherited, Vec::as_slice))?
+                    word_prefixes_at(&e, scopes.last().map_or(inherited, Vec::as_slice), None)?
                         .into_owned(),
                 );
                 writer.write_event(Event::Start(e))?;
@@ -4668,7 +4668,8 @@ fn rewrite_notes(
         match reader.read_event_into(&mut buffer)? {
             Event::Eof => break,
             Event::Start(start) => {
-                let prefixes = word_prefixes_at(&start, scopes.last().map_or(&[], Vec::as_slice))?;
+                let prefixes =
+                    word_prefixes_at(&start, scopes.last().map_or(&[], Vec::as_slice), None)?;
                 // A note is a child of the root. Its children are rewritten
                 // with the `w` prefix, so the part must bind it.
                 if scopes.len() == 1
@@ -4770,7 +4771,7 @@ fn rewrite_alternate_content(
             map: input.map(|input| input.projection_parts().0.clone()),
         });
     };
-    let prefixes = word_prefixes_at(&start, inherited)?;
+    let prefixes = word_prefixes_at(&start, inherited, None)?;
     writer.write_event(Event::Start(start.into_owned()))?;
     textbox_transport(
         &mut map,

@@ -271,7 +271,7 @@ impl CT_HdrFtr {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, &word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"p", &prefixes) {
                         paragraphs.push(CT_P::from_xml_with_revision_facts(
                             &mut reader,
@@ -319,7 +319,7 @@ impl CT_HdrFtr {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, &word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"p", &prefixes) {
                         paragraphs.push(CT_P::from_empty_root(e, &prefixes)?);
                     } else if !matches_local_name(name.as_ref(), b"hdr")
@@ -820,7 +820,7 @@ fn ancestor_namespace_bindings(source: &[u8], offset: usize) -> Result<Vec<(Stri
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
                 let inherited = scopes.last().expect("namespace root scope exists");
-                scopes.push(word_prefixes_at(&start, inherited)?.into_owned());
+                scopes.push(word_prefixes_at(&start, inherited, None)?.into_owned());
             }
             Event::End(_) => {
                 scopes.pop().ok_or_else(|| {

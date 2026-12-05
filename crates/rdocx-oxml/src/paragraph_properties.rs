@@ -2315,7 +2315,10 @@ impl CT_PPr {
                 num_pr.push_raw(name, value)?;
             }
             let retained_declarations = if scoped {
-                Some(crate::text::raw_namespace_declarations(num_pr.element())?)
+                Some(crate::text::raw_namespace_declarations(
+                    num_pr.element(),
+                    None,
+                )?)
             } else {
                 None
             };
@@ -3604,7 +3607,7 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                     snapshot.bindings()
                 };
                 root_word_prefixes =
-                    crate::numbering::property_scalar_prefixes(&element, &bindings)?;
+                    crate::numbering::property_scalar_prefixes(&element, &bindings, None)?;
                 if let Some(emission) = emission {
                     emission.write_copy(
                         writer,
@@ -3699,8 +3702,11 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                                 .map_or("", |(prefix, _)| prefix);
                             write_justification(writer, prefix, value, context, &retained)?;
                         } else {
-                            let event_prefixes =
-                                crate::numbering::word_prefixes_at(&element, &root_word_prefixes)?;
+                            let event_prefixes = crate::numbering::word_prefixes_at(
+                                &element,
+                                &root_word_prefixes,
+                                None,
+                            )?;
                             let value = parse_word_toggle(&element, &event_prefixes)?;
                             crate::run_properties::write_word_toggle(
                                 writer,

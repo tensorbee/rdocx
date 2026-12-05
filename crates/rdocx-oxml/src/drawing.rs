@@ -628,7 +628,7 @@ pub(crate) fn parse_alternate_content_admitted(
                         return None;
                     };
                     let drawing_prefixes =
-                        crate::numbering::word_prefixes_at(&start, &prefixes).ok()?;
+                        crate::numbering::word_prefixes_at(&start, &prefixes, None).ok()?;
                     let drawing = CT_Drawing::from_xml_with_prefixes(
                         &mut projection,
                         &drawing_prefixes,
@@ -1962,7 +1962,7 @@ fn text_box_body(
             "missing text-box body root".into(),
         ));
     };
-    let prefixes = crate::numbering::word_prefixes_at(&root, &["w".to_owned()])?.into_owned();
+    let prefixes = crate::numbering::word_prefixes_at(&root, &["w".to_owned()], None)?.into_owned();
     crate::document::CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
         &mut body_reader,
         &prefixes,
@@ -2770,7 +2770,7 @@ mod tests {
             let Event::Start(start) = reader.read_event().unwrap() else {
                 unreachable!()
             };
-            let scope = crate::numbering::word_prefixes_at(&start, &parent).unwrap();
+            let scope = crate::numbering::word_prefixes_at(&start, &parent, None).unwrap();
             let drawing = CT_Drawing::from_xml_with_prefixes(&mut reader, &scope, &parent).unwrap();
             let retained = drawing
                 .inline
@@ -2863,7 +2863,7 @@ mod tests {
         let prefixes = loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) if matches_local_name(e.name().as_ref(), b"drawing") => {
-                    break crate::numbering::word_prefixes_at(e, &[]).unwrap();
+                    break crate::numbering::word_prefixes_at(e, &[], None).unwrap();
                 }
                 _ => {}
             }
@@ -3244,7 +3244,7 @@ mod tests {
             let Event::Start(root) = reader.read_event_into(&mut buffer).unwrap() else {
                 unreachable!()
             };
-            let prefixes = crate::numbering::word_prefixes_at(&root, &[]).unwrap();
+            let prefixes = crate::numbering::word_prefixes_at(&root, &[], None).unwrap();
             let direct = CT_Drawing::from_xml_with_prefixes(&mut reader, &prefixes, &[]).unwrap();
             let alternate = format!(
                 r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice Requires="wps">{raw}</mc:Choice><mc:Fallback><w:r xmlns:w="{}"><w:t>UNSELECTED</w:t></w:r></mc:Fallback></mc:AlternateContent>"#,

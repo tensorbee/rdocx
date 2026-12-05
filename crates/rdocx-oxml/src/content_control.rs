@@ -100,7 +100,7 @@ pub struct CT_DataBinding {
 
 impl CT_DataBinding {
     fn parse(start: &BytesStart<'_>, inherited: &[String]) -> Result<Self> {
-        let prefixes = word_prefixes_at(start, inherited)?;
+        let prefixes = word_prefixes_at(start, inherited, None)?;
         let mut binding = Self::default();
         for attribute in start.attributes() {
             let attribute = attribute?;
@@ -359,7 +359,7 @@ impl CT_SdtPr {
             for (name, value) in &element.attributes {
                 push_attribute_value(&mut start, name.as_str(), value.as_str());
             }
-            let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
+            let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
             let matching: Vec<_> = element
                 .attributes
                 .iter()
@@ -388,7 +388,7 @@ impl CT_SdtPr {
                 for (name, value) in &element.attributes {
                     push_attribute_value(&mut start, name.as_str(), value.as_str());
                 }
-                let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
+                let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
                 let local = element
                     .control_type
                     .element_name()
@@ -424,7 +424,7 @@ impl CT_SdtPr {
             if let PropertySlot::Raw(raw) = slot {
                 let mut reader = Reader::from_reader(raw.as_slice());
                 if let Event::Start(start) | Event::Empty(start) = reader.read_event()? {
-                    let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
+                    let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
                     if is_word_element(start.name().as_ref(), b"showingPlcHdr", &prefixes) {
                         remove.push(index);
                     }
@@ -504,7 +504,7 @@ impl CT_SdtPr {
             if let PropertySlot::Raw(raw) = slot {
                 let mut reader = Reader::from_reader(raw.as_slice());
                 if let Event::Start(start) | Event::Empty(start) = reader.read_event()? {
-                    let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
+                    let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
                     let local = start.local_name();
                     if is_supported_type_element(start.name().as_ref(), local.as_ref(), &prefixes)
                         && SdtType::from_element(local.as_ref()).is_some()
@@ -745,7 +745,7 @@ impl CT_SdtPr {
         start: &BytesStart<'_>,
         inherited: &[String],
     ) -> Result<Self> {
-        let prefixes = word_prefixes_at(start, inherited)?;
+        let prefixes = word_prefixes_at(start, inherited, None)?;
         let mut properties = Self {
             extra_attributes: capture_attributes(start, &prefixes, &[])?,
             source_prefixes: prefixes.to_vec(),
@@ -755,7 +755,7 @@ impl CT_SdtPr {
         loop {
             match reader.read_event_into(&mut buffer) {
                 Ok(Event::Start(child)) => {
-                    let child_prefixes = word_prefixes_at(&child, &prefixes)?;
+                    let child_prefixes = word_prefixes_at(&child, &prefixes, None)?;
                     if properties.parse_modelled(&child, &child_prefixes)? {
                         if let (Some(control_type), Some(PropertySlot::Type)) =
                             (properties.control_type, properties.slots.last())
@@ -789,7 +789,7 @@ impl CT_SdtPr {
                     }
                 }
                 Ok(Event::Empty(child)) => {
-                    let child_prefixes = word_prefixes_at(&child, &prefixes)?;
+                    let child_prefixes = word_prefixes_at(&child, &prefixes, None)?;
                     if properties.parse_modelled(&child, &child_prefixes)? {
                         if let (Some(control_type), Some(PropertySlot::Type)) =
                             (properties.control_type, properties.slots.last())
@@ -1536,8 +1536,11 @@ impl CT_Sdt {
                                         (reader.buffer_position() as usize).saturating_sub(2)
                                             ..reader.buffer_position() as usize,
                                     ) == Some(b"/>");
-                                    let scope =
-                                        word_prefixes_at(&child, &self.content_word_prefixes)?;
+                                    let scope = word_prefixes_at(
+                                        &child,
+                                        &self.content_word_prefixes,
+                                        None,
+                                    )?;
                                     let raw = if empty {
                                         capture_empty_element(&child)?
                                     } else {
@@ -2454,7 +2457,7 @@ impl CT_Sdt {
 
     /// Parse a content control at the reader's current `w:sdt` start.
     pub fn from_xml(reader: &mut Reader<&[u8]>, start: &BytesStart<'_>) -> Result<Self> {
-        let prefixes = word_prefixes_at(start, &["w".to_owned()])?.into_owned();
+        let prefixes = word_prefixes_at(start, &["w".to_owned()], None)?.into_owned();
         crate::document::admit_word_reader(
             reader,
             &prefixes,
@@ -2602,7 +2605,7 @@ impl CT_Sdt {
         mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
         mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
     ) -> Result<Self> {
-        let prefixes = word_prefixes_at(start, inherited)?;
+        let prefixes = word_prefixes_at(start, inherited, None)?;
         let mut sdt = Self {
             properties: None,
             content: Vec::new(),
@@ -2619,7 +2622,7 @@ impl CT_Sdt {
         loop {
             match reader.read_event_into(&mut buffer) {
                 Ok(Event::Start(child)) => {
-                    let child_prefixes = word_prefixes_at(&child, &prefixes)?;
+                    let child_prefixes = word_prefixes_at(&child, &prefixes, None)?;
                     if is_word_element(child.name().as_ref(), b"sdtPr", &child_prefixes)
                         && sdt.properties.is_none()
                     {
@@ -3165,7 +3168,7 @@ fn parse_inline_run_with_property(
         let empty = matches!(event, Event::Empty(_));
         match event {
             Event::Start(start) | Event::Empty(start) => {
-                let prefixes = word_prefixes_at(&start, inherited)?;
+                let prefixes = word_prefixes_at(&start, inherited, None)?;
                 if is_word_element(start.name().as_ref(), b"fldSimple", &prefixes) {
                     return crate::text::parse_simple_field(xml, &prefixes, None)?
                         .map(|field| crate::text::field_run(field, None))
@@ -3233,7 +3236,7 @@ fn append_modeled_content_child(
     mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
     mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
 ) -> Result<()> {
-    let prefixes = word_prefixes_at(child, inherited)?;
+    let prefixes = word_prefixes_at(child, inherited, None)?;
     match (child.local_name().as_ref(), empty) {
         (b"p", false) => {
             let mut maps = source_maps.as_ref().map(|_| Vec::new());
@@ -3701,7 +3704,7 @@ fn parse_content(
         let content_before = content.len();
         match reader.read_event_into(&mut buffer) {
             Ok(Event::Start(child)) => {
-                let prefixes = word_prefixes_at(&child, inherited)?;
+                let prefixes = word_prefixes_at(&child, inherited, None)?;
                 let owned_word_child = [
                     b"p".as_slice(),
                     b"tbl".as_slice(),
@@ -3802,7 +3805,7 @@ fn parse_content(
                 }
             }
             Ok(Event::Empty(child)) => {
-                let prefixes = word_prefixes_at(&child, inherited)?;
+                let prefixes = word_prefixes_at(&child, inherited, None)?;
                 let owned_word_child = [
                     b"p".as_slice(),
                     b"tbl".as_slice(),

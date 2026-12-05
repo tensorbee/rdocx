@@ -524,7 +524,7 @@ impl<'root> StylesUnitRootContext<'root> {
         }
         self.owner = Some(header);
         if self.word_prefixes.is_none() {
-            self.word_prefixes = Some(word_prefixes_at(header, &[])?.into_owned());
+            self.word_prefixes = Some(word_prefixes_at(header, &[], None)?.into_owned());
         }
         if self.lexical_bindings.is_none() {
             self.lexical_bindings = Some(namespace_bindings_at(header, &[])?);
@@ -544,7 +544,7 @@ fn styles_read_style_unit(
         Event::Empty(root) => (root.into_owned(), true),
         _ => return Err(OxmlError::InvalidValue("styles unit root missing".into())),
     };
-    let prefixes = word_prefixes_at(&root, context.word_prefixes.as_deref().unwrap_or(&[]))?;
+    let prefixes = word_prefixes_at(&root, context.word_prefixes.as_deref().unwrap_or(&[]), None)?;
     if !is_word_element(root.name().as_ref(), b"style", &prefixes) {
         return Err(OxmlError::InvalidValue(
             "styles unit root is not owned".into(),
@@ -4100,7 +4100,7 @@ impl CT_Style {
     }
 
     pub fn from_xml(reader: &mut Reader<&[u8]>, attrs: &BytesStart) -> Result<Self> {
-        let prefixes = word_prefixes_at(attrs, &["w".to_string()])?.into_owned();
+        let prefixes = word_prefixes_at(attrs, &["w".to_string()], None)?.into_owned();
         let namespace_bindings = namespace_bindings_at(attrs, &[])?;
         Self::from_xml_with_prefixes(reader, attrs, &prefixes, &namespace_bindings, None)
     }
@@ -4196,7 +4196,7 @@ impl CT_Style {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
                     let ename = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let bindings = namespace_bindings_at(e, namespace_bindings)?;
                     if is_word_element(ename.as_ref(), b"pPr", &prefixes)
                         || is_word_element(ename.as_ref(), b"rPr", &prefixes)
@@ -4316,7 +4316,7 @@ impl CT_Style {
                 }
                 Ok(Event::Start(ref e)) => {
                     let ename = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let bindings = namespace_bindings_at(e, namespace_bindings)?;
                     let scalar_rank = style_scalar_rank(ename.as_ref(), &prefixes);
                     if let Some(rank) = scalar_rank {
@@ -5069,7 +5069,7 @@ impl CT_DocDefaults {
             }
             observation.decline();
         }
-        let prefixes = word_prefixes_at(&root, inherited)?;
+        let prefixes = word_prefixes_at(&root, inherited, None)?;
         if let Some(completed) = completed {
             *completed =
                 is_word_element(root.name().as_ref(), b"docDefaults", &prefixes).then_some(end);
@@ -5094,7 +5094,7 @@ impl CT_DocDefaults {
                 }
                 observation.decline();
             }
-            let scope = word_prefixes_at(&start, &prefixes)?;
+            let scope = word_prefixes_at(&start, &prefixes, None)?;
             let run = is_word_element(start.name().as_ref(), b"rPrDefault", &scope);
             let paragraph = is_word_element(start.name().as_ref(), b"pPrDefault", &scope);
             if !run && !paragraph {
@@ -5135,7 +5135,7 @@ impl CT_DocDefaults {
                 else {
                     continue;
                 };
-                let property_scope = word_prefixes_at(&start, &scope)?;
+                let property_scope = word_prefixes_at(&start, &scope, None)?;
                 let actual_run =
                     run && is_word_element(start.name().as_ref(), b"rPr", &property_scope);
                 let actual_paragraph =
@@ -5232,7 +5232,7 @@ impl CT_DocDefaults {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if matches_local_name(name.as_ref(), b"rPrDefault") {
                         // Read into rPrDefault, expecting rPr child
                         defaults.rpr = Self::parse_pr_default(reader, b"rPrDefault")?;
@@ -5293,7 +5293,7 @@ impl CT_DocDefaults {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"pPr", &prefixes) {
                         let raw = capture_element(reader, e)?;
                         ppr = Some(parse_scoped_ppr(&raw, word_prefixes)?);
@@ -5634,7 +5634,7 @@ fn parse_style_rpr_with_styles(
             .then(StylesProjectionScratch::new)
     });
     let (root, children) = defaults_source_children(raw, None, scratch.as_mut())?;
-    let scope = word_prefixes_at(&root, inherited)?;
+    let scope = word_prefixes_at(&root, inherited, None)?;
     let end = std::str::from_utf8(root.name().as_ref())?.to_owned();
     let mut projection = Writer::new(Vec::new());
     projection.write_event(Event::Start(root))?;
@@ -5812,7 +5812,7 @@ fn defaults_owned_child_name(raw: &[u8], inherited: &[String]) -> Result<Option<
     let Some((root, _)) = defaults_optional_children(raw)? else {
         return Ok(None);
     };
-    let scope = word_prefixes_at(&root, inherited)?;
+    let scope = word_prefixes_at(&root, inherited, None)?;
     let local = root.name().local_name().as_ref().to_vec();
     Ok(is_word_element(root.name().as_ref(), &local, &scope).then_some(local))
 }
@@ -5825,7 +5825,7 @@ fn defaults_owned_attributes(
 ) -> Result<std::collections::HashMap<Vec<u8>, Vec<u8>>> {
     let mut values = std::collections::HashMap::new();
     if let Some((root, _)) = defaults_optional_children(raw)? {
-        let scope = word_prefixes_at(&root, inherited)?;
+        let scope = word_prefixes_at(&root, inherited, None)?;
         for attr in root.attributes() {
             let attr = attr?;
             let local = attr.key.local_name().as_ref().to_vec();
@@ -5871,7 +5871,7 @@ pub(crate) fn merge_defaults_scalar_attributes_in(
         return Ok(raw.to_vec());
     }
     let (root, _) = defaults_source_children(raw, None, None)?;
-    let scope = word_prefixes_at(&root, inherited)?;
+    let scope = word_prefixes_at(&root, inherited, None)?;
     let bindings = namespace_bindings_at(&root, &[])?;
     // Reuse an existing qualified Word binding. A new binding is needed only
     // when the physical owner has no usable attribute prefix.
@@ -6112,7 +6112,7 @@ fn write_style_border_source<W: std::io::Write>(
         )
     });
     let (root, source) = defaults_source_children(raw, None, None)?;
-    let scope = word_prefixes_at(&root, inherited)?;
+    let scope = word_prefixes_at(&root, inherited, None)?;
     let canonical = vec!["w".to_owned()];
     let mut previous = std::collections::HashMap::new();
     if let Some(before) = before {
@@ -6122,7 +6122,7 @@ fn write_style_border_source<W: std::io::Write>(
             emission,
         )?;
         let (before_root, children) = defaults_source_children(&before, None, None)?;
-        let before_scope = word_prefixes_at(&before_root, &canonical)?;
+        let before_scope = word_prefixes_at(&before_root, &canonical, None)?;
         let bindings = namespace_bindings_at(&before_root, &[])?;
         for child in children {
             if let Some(name) = defaults_owned_child_name(&child, &before_scope)? {
@@ -6136,7 +6136,7 @@ fn write_style_border_source<W: std::io::Write>(
     let bindings = [("w".to_owned(), W_NS.to_owned())];
     let after = crate::text::raw_with_external_bindings_in(after, &bindings, emission)?;
     let (generated_root, generated) = defaults_source_children(&after, None, None)?;
-    let generated_scope = word_prefixes_at(&generated_root, &[])?;
+    let generated_scope = word_prefixes_at(&generated_root, &[], None)?;
     let mut supplied = std::collections::HashMap::new();
     let mut order = Vec::new();
     for child in generated {
@@ -6401,7 +6401,7 @@ fn write_merged_defaults_property<W: std::io::Write>(
     {
         observer.layer.pending = Some(failure);
     }
-    let scope = word_prefixes_at(&root, inherited)?;
+    let scope = word_prefixes_at(&root, inherited, None)?;
     let mut before = Writer::new(Vec::new());
     let frame = styles
         .as_deref_mut()
@@ -6449,12 +6449,12 @@ fn write_merged_defaults_property<W: std::io::Write>(
     {
         observer.layer.pending = Some(failure);
     }
-    let generated_scope = word_prefixes_at(&generated_root, &[])?;
+    let generated_scope = word_prefixes_at(&generated_root, &[], None)?;
     let mut previous = std::collections::HashMap::new();
     if !before.get_ref().is_empty() {
         let raw_before = crate::text::raw_with_external_bindings(before.get_ref(), &bindings)?;
         let (before_root, before_children) = defaults_source_children(&raw_before, None, None)?;
-        let before_scope = word_prefixes_at(&before_root, &[])?;
+        let before_scope = word_prefixes_at(&before_root, &[], None)?;
         for child in before_children {
             if let Some(name) = defaults_owned_child_name(&child, &before_scope)? {
                 previous.insert(name, child);
@@ -6860,11 +6860,11 @@ fn write_merged_defaults_wrapper<W: std::io::Write>(
     mut styles: Option<&mut StylesWriterObservation<'_>>,
 ) -> Result<()> {
     let (root, children) = defaults_source_children(raw, None, None)?;
-    let scope = word_prefixes_at(&root, inherited)?;
+    let scope = word_prefixes_at(&root, inherited, None)?;
     let mut selected = None;
     for (index, child) in children.iter().enumerate() {
         if let Some((start, _)) = defaults_optional_children(child)? {
-            let scope = word_prefixes_at(&start, &scope)?;
+            let scope = word_prefixes_at(&start, &scope, None)?;
             if is_word_element(start.name().as_ref(), local, &scope) {
                 selected = Some(index);
             }
@@ -7039,12 +7039,12 @@ fn write_merged_defaults_source<W: std::io::Write>(
     {
         observer.layer.pending = Some(failure);
     }
-    let scope = word_prefixes_at(&root, &[])?;
+    let scope = word_prefixes_at(&root, &[], None)?;
     let mut run_slot = None;
     let mut paragraph_slot = None;
     for (index, child) in children.iter().enumerate() {
         if let Some((start, _)) = defaults_optional_children(child)? {
-            let child_scope = word_prefixes_at(&start, &scope)?;
+            let child_scope = word_prefixes_at(&start, &scope, None)?;
             if is_word_element(start.name().as_ref(), b"rPrDefault", &child_scope) {
                 run_slot = Some(index);
             }
@@ -7206,7 +7206,7 @@ impl CT_Styles {
                 match reader.read_event_into(&mut buf) {
                     Ok(Event::Start(ref e)) => {
                         let name = e.name();
-                        let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                        let prefixes = word_prefixes_at(e, &word_prefixes, None)?;
                         if is_word_element(name.as_ref(), b"docDefaults", &prefixes) {
                             let bindings = namespace_bindings_at(e, &namespace_bindings)?;
                             reader.config_mut().trim_text(false);
@@ -7238,7 +7238,7 @@ impl CT_Styles {
                         }
                     }
                     Ok(Event::Empty(ref e)) => {
-                        let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                        let prefixes = word_prefixes_at(e, &word_prefixes, None)?;
                         let bindings = namespace_bindings_at(e, &namespace_bindings)?;
                         if is_word_element(e.name().as_ref(), b"docDefaults", &prefixes) {
                             let raw = crate::text::raw_with_external_bindings(
@@ -7748,7 +7748,7 @@ fn parse_style_table_properties_observed(
             Event::Start(ref start)
                 if strict || is_word_element(start.name().as_ref(), b"tblPr", word_prefixes) =>
             {
-                let prefixes = word_prefixes_at(start, word_prefixes)?;
+                let prefixes = word_prefixes_at(start, word_prefixes, None)?;
                 if strict
                     && (oxml_core::xml::validate_xml_qname(start.name().as_ref()).is_err()
                         || !is_word_element(start.name().as_ref(), b"tblPr", &prefixes))
@@ -7809,7 +7809,7 @@ fn parse_style_table_properties_observed(
                 return Ok(model);
             }
             Event::Empty(ref start) if strict => {
-                let prefixes = word_prefixes_at(start, word_prefixes)?;
+                let prefixes = word_prefixes_at(start, word_prefixes, None)?;
                 if oxml_core::xml::validate_xml_qname(start.name().as_ref()).is_err()
                     || !is_word_element(start.name().as_ref(), b"tblPr", &prefixes)
                 {
@@ -7905,8 +7905,8 @@ fn observe_cached_style_table_copy(
     let owner = frame.index;
     let mut completed = None;
     let qualification = (|| {
-        let publication_prefixes = word_prefixes_at(headers.0, &[])?;
-        let style_prefixes = word_prefixes_at(headers.1, &publication_prefixes)?;
+        let publication_prefixes = word_prefixes_at(headers.0, &[], None)?;
+        let style_prefixes = word_prefixes_at(headers.1, &publication_prefixes, None)?;
         let parsed = parse_style_table_properties_observed(
             raw,
             &style_prefixes,
@@ -8009,7 +8009,7 @@ fn parse_conditional_style_properties_observed(
         match reader.read_event_into(&mut buf)? {
             Event::Start(ref start) => {
                 depth += 1;
-                let prefixes = word_prefixes_at(start, word_prefixes)?;
+                let prefixes = word_prefixes_at(start, word_prefixes, None)?;
                 if depth != 2 {
                     // Only the region's own children are layers. Anything
                     // deeper belongs to a layer or to a preserved subtree.
@@ -8151,7 +8151,7 @@ fn serialize_conditional_table_style_observed(
     loop {
         match reader.read_event_into(&mut buf)? {
             Event::Start(ref start) => {
-                prefixes = word_prefixes_at(start, &prefixes)?.into_owned();
+                prefixes = word_prefixes_at(start, &prefixes, None)?.into_owned();
                 original_region = get_word_attr(start, b"type", &prefixes)?;
                 break;
             }
@@ -8337,11 +8337,11 @@ fn preserved_conditional_style_children(raw: &[u8]) -> Result<Vec<(u8, Vec<u8>)>
     loop {
         match reader.read_event_into(&mut buf)? {
             Event::Start(ref start) if !inside => {
-                word_prefixes = word_prefixes_at(start, &word_prefixes)?.into_owned();
+                word_prefixes = word_prefixes_at(start, &word_prefixes, None)?.into_owned();
                 inside = true;
             }
             Event::Start(ref start) => {
-                let prefixes = word_prefixes_at(start, &word_prefixes)?;
+                let prefixes = word_prefixes_at(start, &word_prefixes, None)?;
                 let local = start.local_name();
                 if is_word_element(start.name().as_ref(), local.as_ref(), &prefixes)
                     && matches!(
@@ -8355,7 +8355,7 @@ fn preserved_conditional_style_children(raw: &[u8]) -> Result<Vec<(u8, Vec<u8>)>
                 }
             }
             Event::Empty(ref empty) => {
-                let prefixes = word_prefixes_at(empty, &word_prefixes)?;
+                let prefixes = word_prefixes_at(empty, &word_prefixes, None)?;
                 let local = empty.local_name();
                 if !(is_word_element(empty.name().as_ref(), local.as_ref(), &prefixes)
                     && matches!(
@@ -8416,7 +8416,7 @@ fn preserved_style_attribute(raw: &[u8], local: &[u8]) -> Result<Option<String>>
     loop {
         match reader.read_event_into(&mut buf)? {
             Event::Start(ref start) | Event::Empty(ref start) => {
-                let prefixes = word_prefixes_at(start, &["w".to_owned()])?.into_owned();
+                let prefixes = word_prefixes_at(start, &["w".to_owned()], None)?.into_owned();
                 return get_word_attr(start, local, &prefixes);
             }
             Event::Eof => return Ok(None),
@@ -8437,7 +8437,7 @@ fn rewritten_style_scalar_start(
     element: &BytesStart<'_>,
     value: &str,
 ) -> Result<BytesStart<'static>> {
-    let prefixes = word_prefixes_at(element, &["w".to_owned()])?.into_owned();
+    let prefixes = word_prefixes_at(element, &["w".to_owned()], None)?.into_owned();
     let element_name = std::str::from_utf8(element.name().as_ref())?.to_owned();
     let mut rewritten = BytesStart::new(element_name.clone());
     let mut wrote_value = false;
@@ -8572,7 +8572,7 @@ fn write_style_toggle<W: std::io::Write>(
                 let preserved = loop {
                     match reader.read_event_into(&mut buf)? {
                         Event::Start(ref start) | Event::Empty(ref start) => {
-                            let prefixes = word_prefixes_at(start, &prefixes)?;
+                            let prefixes = word_prefixes_at(start, &prefixes, None)?;
                             break parse_style_toggle(start, &prefixes)?;
                         }
                         Event::Eof => break None,
@@ -16336,7 +16336,7 @@ mod tests {
                 _ => return Err(OxmlError::MissingElement("actual Style start".into())),
             };
             let prefixes =
-                word_prefixes_at(&root, context.word_prefixes.as_deref().unwrap_or(&[]))?;
+                word_prefixes_at(&root, context.word_prefixes.as_deref().unwrap_or(&[]), None)?;
             assert!(
                 is_word_element(root.name().as_ref(), b"style", &prefixes),
                 "actual namespace-qualified Style premise"
@@ -16588,7 +16588,7 @@ mod tests {
 
         let captured = b"<w:rPr><w:sz w:val='not-number'/></w:rPr>";
         let opening = styles_captured_opening_end(captured).unwrap();
-        let prefixes = word_prefixes_at(&header, &[]).unwrap().into_owned();
+        let prefixes = word_prefixes_at(&header, &[], None).unwrap().into_owned();
         let mut priority = StylesLayerObservation::new();
         let frame = priority.begin_property(
             StylesLayerFamily::StyleProperty,
@@ -17194,5 +17194,303 @@ mod tests {
         assert_eq!(visited, 10);
         println!("F357_NAMESPACE_SCOPE cases=10 complete=true");
         assert!(failures.is_empty(), "{failures:?}");
+    }
+    #[test]
+    fn f408_retained_column_styles_intervals_follow_actual_written_and_read_tokens() {
+        use crate::document::{CT_Column, CT_SectPr};
+        use crate::units::Twips;
+
+        let parse = |xml: &[u8]| {
+            let mut reader = Reader::from_reader(xml);
+            let Event::Start(root) = reader.read_event().unwrap() else {
+                panic!("actual section root");
+            };
+            let root = root.into_owned();
+            let prefixes = word_prefixes_at(&root, &[], None).unwrap();
+            assert!(is_word_element(root.name().as_ref(), b"sectPr", &prefixes));
+            let bindings = crate::text::raw_namespace_declarations(&root, None).unwrap();
+            let mut layer = StylesLayerObservation::new();
+            let section = CT_SectPr::from_xml_with_styles_observation(
+                &mut reader,
+                &prefixes,
+                &bindings,
+                Some(&root),
+                None,
+                Some(&mut layer),
+            )
+            .unwrap();
+            (section, layer)
+        };
+        let first = "<w:col w:w='2000' x:keep='direct'/>";
+        let second = "<w:col w:w='3000' w:space='120' x:keep='second'/>";
+        let input = format!(
+            "<w:sectPr xmlns:w='{W_NS}' xmlns:x='urn:opaque'><w:cols w:equalWidth='0' x:producer='keep'><!--before-->{first}<!--between-->{second}<x:tail/></w:cols></w:sectPr>"
+        );
+        for legacy in [false, true] {
+            for edited in [false, true] {
+                let (mut section, original) = parse(input.as_bytes());
+                assert!(original.pending.is_none() && !original.vetoed);
+                let original_columns = original
+                    .rows
+                    .iter()
+                    .filter(|row| row.family == StylesLayerFamily::Columns)
+                    .collect::<Vec<_>>();
+                assert_eq!(original_columns.len(), 2);
+                for (item, token) in [first, second].iter().enumerate() {
+                    let row = original_columns
+                        .iter()
+                        .find(|row| row.item == Some(item))
+                        .unwrap();
+                    assert!(row.selection == StylesSelection::Selected);
+                    let start = input.find(*token).unwrap();
+                    assert_eq!(row.source, start..start + token.len());
+                    assert_eq!(&input.as_bytes()[row.source.clone()], token.as_bytes());
+                }
+                assert_eq!(section.columns.as_ref().unwrap().columns.len(), 2);
+                if edited {
+                    let columns = section.columns.as_mut().unwrap();
+                    columns.columns[0].width = Some(Twips(2100));
+                    columns.columns.push(CT_Column {
+                        width: Some(Twips(4000)),
+                        space: None,
+                    });
+                }
+                if legacy {
+                    section.extra_xml_positions.clear();
+                }
+                let mut plain = Writer::new(Vec::new());
+                section.to_xml(&mut plain).unwrap();
+                let position = std::cell::Cell::new(0);
+                let mut layer = StylesLayerObservation::new();
+                let mut writer = Writer::new(StylesWriteOutput {
+                    bytes: Vec::new(),
+                    position: &position,
+                });
+                {
+                    let mut observation = StylesWriterObservation {
+                        position: &position,
+                        layer: &mut layer,
+                    };
+                    section
+                        .write_xml_role_observed(
+                            &mut writer,
+                            crate::text::XmlWriteRole::Publication,
+                            None,
+                            None,
+                            Some(&mut observation),
+                        )
+                        .unwrap();
+                }
+                let output = writer.into_inner().bytes;
+                assert_eq!(position.get(), output.len());
+                assert_eq!(
+                    output,
+                    plain.into_inner(),
+                    "observation cannot change the actual writer bytes"
+                );
+                assert!(layer.pending.is_none() && !layer.vetoed);
+                for opaque in [
+                    "x:producer='keep'",
+                    "<!--before-->",
+                    "<!--between-->",
+                    "<x:tail/>",
+                ] {
+                    assert!(
+                        output
+                            .windows(opaque.len())
+                            .any(|bytes| bytes == opaque.as_bytes())
+                    );
+                }
+                assert!(
+                    !output
+                        .windows(b"rdocxSectionLeaf".len())
+                        .any(|bytes| bytes == b"rdocxSectionLeaf")
+                );
+                let first_current = if edited {
+                    "<w:col w:w='2100' x:keep='direct'/>"
+                } else {
+                    first
+                };
+                let mut expected = vec![first_current, second];
+                if edited {
+                    expected.push("<w:col w:w=\"4000\"/>");
+                }
+                let (reopened, independent) = parse(&output);
+                assert!(independent.pending.is_none() && !independent.vetoed);
+                assert_eq!(reopened.columns, section.columns);
+                let emitted = layer
+                    .rows
+                    .iter()
+                    .filter(|row| row.family == StylesLayerFamily::Columns)
+                    .collect::<Vec<_>>();
+                let read = independent
+                    .rows
+                    .iter()
+                    .filter(|row| row.family == StylesLayerFamily::Columns)
+                    .collect::<Vec<_>>();
+                assert_eq!(emitted.len(), expected.len());
+                assert_eq!(read.len(), expected.len());
+                let mut previous_end = 0;
+                for (item, token) in expected.iter().enumerate() {
+                    let row = emitted.iter().find(|row| row.item == Some(item)).unwrap();
+                    assert!(row.selection == StylesSelection::Selected);
+                    let range = row.emitted.as_ref().unwrap();
+                    assert!(range.start >= previous_end && range.end <= output.len());
+                    assert_eq!(
+                        &output[range.clone()],
+                        token.as_bytes(),
+                        "one emitted col token, never its containing raw subtree"
+                    );
+                    previous_end = range.end;
+                    let (parent, generation) = row.parent.unwrap();
+                    assert!(layer.rows[parent].family == StylesLayerFamily::Section);
+                    assert_eq!(layer.rows[parent].slot, 11);
+                    assert_eq!(layer.rows[parent].generation, generation);
+                    let actual_read = read.iter().find(|read| read.item == Some(item)).unwrap();
+                    assert!(actual_read.selection == StylesSelection::Selected);
+                    assert_eq!(
+                        &actual_read.source, range,
+                        "independent reader consumes the actual emitted interval"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn f408_nested_column_styles_assignment_remains_unproved_after_actual_output() {
+        use crate::document::CT_SectPr;
+        use crate::units::Twips;
+
+        let parse = |xml: &[u8]| {
+            let mut reader = Reader::from_reader(xml);
+            let Event::Start(root) = reader.read_event().unwrap() else {
+                panic!("actual section root");
+            };
+            let root = root.into_owned();
+            let prefixes = word_prefixes_at(&root, &[], None).unwrap();
+            assert!(is_word_element(root.name().as_ref(), b"sectPr", &prefixes));
+            let bindings = crate::text::raw_namespace_declarations(&root, None).unwrap();
+            let mut layer = StylesLayerObservation::new();
+            let section = CT_SectPr::from_xml_with_styles_observation(
+                &mut reader,
+                &prefixes,
+                &bindings,
+                Some(&root),
+                None,
+                Some(&mut layer),
+            )
+            .unwrap();
+            (section, layer)
+        };
+        let nested = "<w:col w:w='3000' x:keep='nested'/>";
+        let input = format!(
+            "<w:sectPr xmlns:w='{W_NS}' xmlns:x='urn:opaque'><w:cols w:equalWidth='0'><w:col w:w='2000'/><x:outer><x:inner>{nested}</x:inner></x:outer><w:col w:w='4000'/></w:cols></w:sectPr>"
+        );
+        for legacy in [false, true] {
+            let (mut section, original) = parse(input.as_bytes());
+            assert!(original.pending.is_none() && !original.vetoed);
+            assert_eq!(
+                section.columns.as_ref().unwrap().columns.len(),
+                3,
+                "old reader still assigns the actual nested Empty col"
+            );
+            let nested_row = original
+                .rows
+                .iter()
+                .find(|row| row.family == StylesLayerFamily::Columns && row.item == Some(1))
+                .unwrap();
+            assert!(nested_row.selection == StylesSelection::Unproved);
+            let start = input.find(nested).unwrap();
+            assert_eq!(nested_row.source, start..start + nested.len());
+            assert_eq!(
+                &input.as_bytes()[nested_row.source.clone()],
+                nested.as_bytes()
+            );
+            section.columns.as_mut().unwrap().columns[1].width = Some(Twips(3100));
+            if legacy {
+                section.extra_xml_positions.clear();
+            }
+            let mut plain = Writer::new(Vec::new());
+            section.to_xml(&mut plain).unwrap();
+            let position = std::cell::Cell::new(0);
+            let mut layer = StylesLayerObservation::new();
+            let mut writer = Writer::new(StylesWriteOutput {
+                bytes: Vec::new(),
+                position: &position,
+            });
+            {
+                let mut observation = StylesWriterObservation {
+                    position: &position,
+                    layer: &mut layer,
+                };
+                section
+                    .write_xml_role_observed(
+                        &mut writer,
+                        crate::text::XmlWriteRole::Publication,
+                        None,
+                        None,
+                        Some(&mut observation),
+                    )
+                    .unwrap();
+            }
+            let output = writer.into_inner().bytes;
+            assert_eq!(position.get(), output.len());
+            assert_eq!(
+                output,
+                plain.into_inner(),
+                "Styles refusal does not alter the old successful XML Result"
+            );
+            assert!(layer.pending.is_none());
+            assert!(
+                layer.vetoed,
+                "actual nested interval producer must decline Styles qualification"
+            );
+            assert!(
+                !layer
+                    .rows
+                    .iter()
+                    .any(|row| row.family == StylesLayerFamily::Columns
+                        && row.selection == StylesSelection::Selected)
+            );
+            assert!(
+                layer
+                    .rows
+                    .iter()
+                    .any(|row| row.family == StylesLayerFamily::Columns
+                        && row.item == Some(0)
+                        && row.emitted.is_some()
+                        && row.selection == StylesSelection::Unproved),
+                "real successful direct-column prefix remains, without surviving qualification"
+            );
+            let owner = layer
+                .rows
+                .iter()
+                .position(|row| row.family == StylesLayerFamily::Section && row.slot == u8::MAX)
+                .unwrap();
+            let owner = (owner, layer.rows[owner].generation);
+            assert!(
+                !layer.selected_merge_staged(Some(owner)),
+                "existing Styles consumer cannot qualify the vetoed actual owner"
+            );
+            let kept = "<x:outer><x:inner><w:col w:w='3100' x:keep='nested'/></x:inner></x:outer>";
+            assert!(
+                output
+                    .windows(kept.len())
+                    .any(|bytes| bytes == kept.as_bytes())
+            );
+            let (reopened, independent) = parse(&output);
+            assert_eq!(reopened.columns, section.columns);
+            let row = independent
+                .rows
+                .iter()
+                .find(|row| row.family == StylesLayerFamily::Columns && row.item == Some(1))
+                .unwrap();
+            assert!(
+                row.selection == StylesSelection::Unproved,
+                "successful physical reopen cannot heal nested selection"
+            );
+            assert!(row.emitted.is_none());
+        }
     }
 }

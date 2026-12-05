@@ -303,13 +303,13 @@ impl CT_BorderEdge {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        self.write_xml_in_observed(writer, name, role, source_context, emission, None)
+        self.write_xml_in_observed(writer, (name, None), role, source_context, emission, None)
     }
 
     pub(crate) fn write_xml_in_observed<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
-        name: &str,
+        qualified_name: (&str, Option<&str>),
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
@@ -319,6 +319,7 @@ impl CT_BorderEdge {
             u8,
         )>,
     ) -> Result<()> {
+        let (name, actual_output_prefix) = qualified_name;
         let styles_start = styles
             .as_ref()
             .map(|(observer, _, _)| observer.position.get());
@@ -331,19 +332,34 @@ impl CT_BorderEdge {
                     "started border source root missing".to_owned(),
                 ));
             };
-            let scope = crate::numbering::word_prefixes_at(&start, &[])?;
-            let owned_root = styles.as_ref().is_some_and(|_| {
+            let scope = crate::numbering::word_prefixes_at(&start, &[], None)?;
+            let owned_root = (styles.is_some() || actual_output_prefix.is_some()) && {
                 is_word_element(
                     start.name().as_ref(),
                     name.rsplit(':').next().unwrap_or(name).as_bytes(),
                     &scope,
                 )
-            });
+            };
+            if actual_output_prefix.is_some() && !owned_root {
+                return Err(OxmlError::InvalidValue(
+                    "section border source root is not the selected Word edge".into(),
+                ));
+            }
             let before = Self::from_xml_attrs_with_prefixes(&start, &scope)?;
             // These are the same canonical snapshots consumed by the surgical
             // merger. Each is a distinct generated record, never input credit.
-            let old = before.snapshot(name, source, !source, emission)?;
-            let generated = self.snapshot(name, source, !source, emission)?;
+            let old = before.snapshot(
+                name,
+                source || actual_output_prefix.is_some(),
+                !source && actual_output_prefix.is_none(),
+                emission,
+            )?;
+            let generated = self.snapshot(
+                name,
+                source || actual_output_prefix.is_some(),
+                !source && actual_output_prefix.is_none(),
+                emission,
+            )?;
             let result = crate::styles::merge_defaults_scalar_attributes_in(
                 raw,
                 Some(&old),
@@ -373,7 +389,13 @@ impl CT_BorderEdge {
             }
             return Ok(());
         }
-        let mut root = if source {
+        let mut root = if let Some(prefix) = actual_output_prefix {
+            crate::text::FieldXmlStart::word(
+                prefix,
+                name.rsplit(':').next().unwrap_or(name),
+                emission,
+            )?
+        } else if source {
             crate::text::FieldXmlStart::word(
                 "w",
                 name.rsplit(':').next().unwrap_or(name),
@@ -382,7 +404,7 @@ impl CT_BorderEdge {
         } else {
             crate::text::FieldXmlStart::new(name, emission)?
         };
-        let prefix = if source {
+        let prefix = if source || actual_output_prefix.is_some() {
             for (name, value) in &self.extra_attributes {
                 root.push_raw(name, value)?;
             }
@@ -390,11 +412,15 @@ impl CT_BorderEdge {
         } else {
             Cow::Borrowed("w")
         };
-        self.write_guarded_attrs(&mut root, &prefix, !source)?;
+        self.write_guarded_attrs(
+            &mut root,
+            &prefix,
+            !source && actual_output_prefix.is_none(),
+        )?;
         #[cfg(test)]
         crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS
             .set(crate::text::WORD_COMPOUND_EVENT_MATERIALIZATIONS.get() + 1);
-        if crate::text::scoped_property_names(role) {
+        if crate::text::scoped_property_names(role) || actual_output_prefix.is_some() {
             let destination = crate::text::emitted_bindings();
             crate::text::check_retained_property_attributes(
                 root.element(),
@@ -458,7 +484,7 @@ impl CT_PBdr {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"top", &prefixes) {
                         bdr.top = Some(CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?);
                         styles_slot = Some(0);
@@ -487,7 +513,7 @@ impl CT_PBdr {
                     }
                 }
                 Ok(Event::Start(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let name = e.name();
                     let slot = if is_word_element(name.as_ref(), b"top", &prefixes) {
                         Some((0u8, &mut bdr.top))
@@ -578,7 +604,7 @@ impl CT_PBdr {
             let layer_start = usize::try_from(reader.buffer_position()).ok();
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     if !is_word_element(root.name().as_ref(), b"pBdr", &prefixes) {
                         return Err(OxmlError::InvalidValue(
                             "expected owned Word pBdr root".to_owned(),
@@ -606,7 +632,7 @@ impl CT_PBdr {
                     return model;
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     if is_word_element(root.name().as_ref(), b"pBdr", &prefixes) {
                         if let Some(observation) = styles.as_deref_mut() {
                             let layer = observation.enter_layer(
@@ -783,7 +809,7 @@ impl CT_PBdr {
                 let slot = [0, 2, 1, 3, 4, 5][slot];
                 edge.write_xml_in_observed(
                     writer,
-                    if source { local } else { tag },
+                    (if source { local } else { tag }, None),
                     role,
                     source_context,
                     emission,
@@ -860,7 +886,7 @@ impl CT_TabStop {
 
     /// Parse a tab stop using the in-scope WordprocessingML prefixes.
     pub fn from_xml_attrs_with_prefixes(e: &BytesStart, word_prefixes: &[String]) -> Result<Self> {
-        let prefixes = word_prefixes_at(e, word_prefixes)?;
+        let prefixes = word_prefixes_at(e, word_prefixes, None)?;
         let mut val = ST_TabJc::Left;
         let mut pos = Twips(0);
         let mut leader = None;
@@ -951,7 +977,7 @@ impl CT_Tabs {
             let styles_start = usize::try_from(reader.buffer_position()).ok();
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, scopes.last().expect("outer scope"))?;
+                    let prefixes = word_prefixes_at(e, scopes.last().expect("outer scope"), None)?;
                     if scopes.len() == 1 && is_word_element(e.name().as_ref(), b"tab", &prefixes) {
                         let mut tab = CT_TabStop::from_xml_attrs_with_prefixes(e, &prefixes)?;
                         tab.source_occurrence = Some(tabs.len());
@@ -979,7 +1005,7 @@ impl CT_Tabs {
                             "tab XML depth exceeds {MAX_TAB_XML_DEPTH}"
                         )));
                     }
-                    let prefixes = word_prefixes_at(e, scopes.last().expect("outer scope"))?;
+                    let prefixes = word_prefixes_at(e, scopes.last().expect("outer scope"), None)?;
                     if scopes.len() == 1 && is_word_element(e.name().as_ref(), b"tab", &prefixes) {
                         let mut tab = CT_TabStop::from_xml_attrs_with_prefixes(e, &prefixes)?;
                         tab.source_occurrence = Some(tabs.len());
@@ -1041,7 +1067,7 @@ impl CT_Tabs {
             let layer_start = usize::try_from(reader.buffer_position()).ok();
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     if !is_word_element(root.name().as_ref(), b"tabs", &prefixes) {
                         return Err(OxmlError::InvalidValue(
                             "expected owned Word tabs root".to_owned(),
@@ -1069,7 +1095,7 @@ impl CT_Tabs {
                     return model;
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     if is_word_element(root.name().as_ref(), b"tabs", &prefixes) {
                         if let Some(observation) = styles.as_deref_mut() {
                             let layer = observation.enter_layer(

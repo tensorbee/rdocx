@@ -56730,3 +56730,75 @@ fn template_ranges_and_conditions_that_drop_a_header_render() {
     );
     println!("F341 COMPLETE 42 render legs + 2 media observations = 44 asserted records");
 }
+
+#[test]
+fn f408_checked_section_setter_keeps_projecting_leaf_metadata_through_publication() {
+    let seed = Document::new().to_bytes().unwrap();
+    let mut package = OpcPackage::from_reader(std::io::Cursor::new(seed)).unwrap();
+    let page = r#"<w:pgSz w:w='12240' w:h='15840' w:code='9'/>"#;
+    let source = format!(
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>kept</w:t></w:r></w:p><w:sectPr>{page}</w:sectPr></w:body></w:document>"#
+    );
+    package.set_part("/word/document.xml", source.into_bytes());
+    let mut archive = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut archive).unwrap();
+    let mut document = Document::from_bytes(archive.get_ref()).unwrap();
+    document
+        .section_mut(0)
+        .unwrap()
+        .set_page_size(Length::twips(13000), Length::twips(16000))
+        .unwrap();
+    let saved = document.to_bytes().unwrap();
+    let saved_package = OpcPackage::from_reader(std::io::Cursor::new(saved.clone())).unwrap();
+    let output =
+        std::str::from_utf8(saved_package.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(
+        output.contains("w:code='9'"),
+        "a real public setter cannot discard the imported unsupported page-size attribute"
+    );
+    assert_eq!(output.matches("<w:pgSz").count(), 1);
+    let reopened = Document::from_bytes(&saved).unwrap();
+    let size = reopened.section(0).unwrap().page_size().unwrap();
+    assert_eq!((size.0.to_twips(), size.1.to_twips()), (13000, 16000));
+}
+
+#[test]
+fn f408_checked_section_setter_refuses_opaque_only_publication_without_undoing_assignment() {
+    let seed = Document::new().to_bytes().unwrap();
+    let mut package = OpcPackage::from_reader(std::io::Cursor::new(seed)).unwrap();
+    let page = r#"<w:pgSz w:w='12240' w:h='15840' w:code='9'><x:opaque/></w:pgSz>"#;
+    let source = format!(
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:producer"><w:body><w:p><w:r><w:t>kept</w:t></w:r></w:p><w:sectPr>{page}</w:sectPr></w:body></w:document>"#
+    );
+    package.set_part("/word/document.xml", source.into_bytes());
+    let mut archive = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut archive).unwrap();
+    let mut document = Document::from_bytes(archive.get_ref()).unwrap();
+    assert!(document.section(0).unwrap().page_size().is_none());
+    let mut held_before = document.clone_for_staging();
+    let baseline = held_before.to_bytes().unwrap();
+    document
+        .section_mut(0)
+        .unwrap()
+        .set_page_size(Length::twips(13000), Length::twips(16000))
+        .unwrap();
+    let size = document.section(0).unwrap().page_size().unwrap();
+    assert_eq!((size.0.to_twips(), size.1.to_twips()), (13000, 16000));
+    assert!(
+        document.to_bytes().is_err(),
+        "the setter assigns but checked publication must refuse the opaque conflict instead of emitting a second pgSz"
+    );
+    let after_size = document.section(0).unwrap().page_size().unwrap();
+    assert_eq!(
+        (after_size.0.to_twips(), after_size.1.to_twips()),
+        (13000, 16000),
+        "no invented rollback of a completed direct assignment"
+    );
+    assert_eq!(
+        held_before.to_bytes().unwrap(),
+        baseline,
+        "the separate held owner remains unchanged"
+    );
+    let reopened = Document::from_bytes(&baseline).unwrap();
+    assert!(reopened.section(0).unwrap().page_size().is_none());
+}

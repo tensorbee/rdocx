@@ -449,7 +449,7 @@ fn emitted_scope(
     late_w14: bool,
     policy: u8,
 ) -> Result<RootBindingScope> {
-    let mut local = raw_namespace_declarations(start)?;
+    let mut local = raw_namespace_declarations(start, None)?;
     if replace && !local.iter().any(|(prefix, _)| prefix.is_empty()) {
         local.push((String::new(), String::new()));
     }
@@ -792,7 +792,7 @@ pub(crate) fn check_retained_property_attributes(
                 .map(|(_, uri)| *uri)
         }
     }
-    let local = raw_namespace_declarations(start)?;
+    let local = raw_namespace_declarations(start, None)?;
     let mut before = original.to_vec();
     let mut after = destination.to_vec();
     for (prefix, uri) in &local {
@@ -934,7 +934,7 @@ pub(crate) fn generated_word_start_in<'name>(
     } else {
         snapshot.bindings()
     };
-    let declarations = raw_namespace_declarations(&start)?;
+    let declarations = raw_namespace_declarations(&start, None)?;
     for (prefix, namespace) in &declarations {
         bindings.retain(|(known, _)| *known != prefix);
         bindings.push((prefix, namespace));
@@ -984,7 +984,7 @@ pub(crate) fn restore_generated_word_binding(start: &mut BytesStart<'_>) -> Resu
 }
 
 fn needs_generated_word_binding(start: &BytesStart<'_>) -> Result<bool> {
-    let local = raw_namespace_declarations(start)?;
+    let local = raw_namespace_declarations(start, None)?;
     let snapshot = emitted_bindings();
     Ok(!local.iter().any(|(prefix, _)| prefix == "w") && snapshot.has_foreign_word_binding())
 }
@@ -1186,7 +1186,7 @@ fn retain_foreign_word_alias_declaration(
     root: &BytesStart<'_>,
     word_prefixes: &[String],
 ) -> Result<Vec<u8>> {
-    let declarations = raw_namespace_declarations(root)?;
+    let declarations = raw_namespace_declarations(root, None)?;
     if !declarations
         .iter()
         .any(|(prefix, namespace)| prefix == "w" && namespace != crate::namespace::W_NS)
@@ -10574,7 +10574,7 @@ impl CT_R {
         loop {
             match reader.read_event()? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     return Self::from_xml_with_prefixes_and_root(
                         &mut reader,
                         &prefixes,
@@ -10583,7 +10583,7 @@ impl CT_R {
                     );
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     return Self::from_empty_root(&root, &prefixes);
                 }
                 Event::Eof => return Err(OxmlError::MissingElement("w:r root".into())),
@@ -10654,7 +10654,7 @@ impl CT_R {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let plan = RunChildPlan::read(
                         e,
                         &prefixes,
@@ -10799,7 +10799,7 @@ impl CT_R {
                     }
                 }
                 Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let plan = RunChildPlan::read(
                         e,
                         &prefixes,
@@ -10895,7 +10895,7 @@ impl CT_R {
         }
         let mut local_bindings = Vec::new();
         if let Some(root) = root {
-            let declarations = raw_namespace_declarations(root)?;
+            let declarations = raw_namespace_declarations(root, None)?;
             for drawing in content.iter().filter_map(|item| match item {
                 RunContent::Drawing(drawing) => Some(drawing),
                 _ => None,
@@ -11048,7 +11048,7 @@ impl CT_R {
             original_raw_bindings.push((prefix.clone(), uri.clone()));
         }
         let mut source_bindings = source_context.unwrap_or(&[]).to_vec();
-        let local_bindings = raw_namespace_declarations(run.element())?;
+        let local_bindings = raw_namespace_declarations(run.element(), None)?;
         for (prefix, uri) in &local_bindings {
             source_bindings.retain(|(known, _)| *known != prefix);
             source_bindings.push((prefix, uri));
@@ -11515,7 +11515,7 @@ fn run_xml_root_in<'emission>(
                     "invalid run root attributes".into(),
                 ));
             };
-            let declarations = raw_namespace_declarations(&record)?;
+            let declarations = raw_namespace_declarations(&record, None)?;
             let source_local = *position & RAW_RUN_LOCAL_BINDINGS_FLAG != 0;
             for binding in declarations {
                 if source_local
@@ -11565,7 +11565,7 @@ fn run_xml_root_in<'emission>(
                     }
                 }
             }
-            let prefixes = word_prefixes_at(&record, &[])?;
+            let prefixes = word_prefixes_at(&record, &[], None)?;
             let scope = prefixes
                 .iter()
                 .filter_map(|value| value.strip_prefix('\0')?.split_once('\0'))
@@ -11909,7 +11909,7 @@ pub(crate) fn parse_run_raw_with_observation(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) if matches_local_name(start.name().as_ref(), b"r") => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 return CT_R::from_xml_with_property_observation(
                     &mut reader,
                     &prefixes,
@@ -12102,7 +12102,7 @@ fn parse_simple_field_body(
     let (syntax, dirty, prefixes) = loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) if matches_local_name(start.name().as_ref(), b"fldSimple") => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 if !is_word_element(start.name().as_ref(), b"fldSimple", &prefixes) {
                     return Ok(None);
                 }
@@ -12115,7 +12115,7 @@ fn parse_simple_field_body(
                 break (syntax, header.dirty, prefixes);
             }
             Event::Empty(start) if matches_local_name(start.name().as_ref(), b"fldSimple") => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 if !is_word_element(start.name().as_ref(), b"fldSimple", &prefixes) {
                     return Ok(None);
                 }
@@ -12280,7 +12280,7 @@ fn parse_simple_field_body(
         let event_start = reader.buffer_position();
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
-                let child_prefixes = word_prefixes_at(&start, &prefixes)?;
+                let child_prefixes = word_prefixes_at(&start, &prefixes, None)?;
                 if is_word_element(start.name().as_ref(), b"r", &child_prefixes) {
                     let run_raw = capture_element(&mut reader, &start)?;
                     let child_input = cursor.as_ref().and_then(|cursor| {
@@ -12986,6 +12986,7 @@ pub(crate) fn source_has_ordered_field_owner(raw: &[u8], inherited: &[String]) -
                     let prefixes = word_prefixes_at(
                         &element,
                         stack.last().map_or(inherited, |frame| frame.0.as_slice()),
+                        None,
                     )?;
                     let local = element.local_name();
                     let word = is_word_element(element.name().as_ref(), local.as_ref(), &prefixes);
@@ -13060,6 +13061,7 @@ fn simple_result_ownership(
                     let current = word_prefixes_at(
                         &element,
                         contexts.last().map_or(prefixes, Vec::as_slice),
+                        None,
                     )?;
                     match simple_ownership_action(
                         element.local_name().as_ref(),
@@ -13100,6 +13102,7 @@ fn simple_result_ownership(
                     let current = word_prefixes_at(
                         &element,
                         contexts.last().map_or(prefixes, Vec::as_slice),
+                        None,
                     )?;
                     match simple_ownership_action(
                         element.local_name().as_ref(),
@@ -13198,7 +13201,7 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
     let run_prefixes = loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) if matches_local_name(start.name().as_ref(), b"r") => {
-                break word_prefixes_at(&start, word_prefixes)?;
+                break word_prefixes_at(&start, word_prefixes, None)?;
             }
             Event::Eof => return Ok(None),
             _ => {}
@@ -13210,7 +13213,7 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
         buffer.clear();
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
-                let prefixes = word_prefixes_at(&start, &run_prefixes)?;
+                let prefixes = word_prefixes_at(&start, &run_prefixes, None)?;
                 if is_word_element(start.name().as_ref(), b"t", &prefixes)
                     || is_word_element(start.name().as_ref(), b"delText", &prefixes)
                 {
@@ -13235,7 +13238,7 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
                 }
             }
             Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, &run_prefixes)?;
+                let prefixes = word_prefixes_at(&element, &run_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"t", &prefixes)
                     || is_word_element(element.name().as_ref(), b"delText", &prefixes)
                 {
@@ -13369,7 +13372,7 @@ fn parse_legacy_form_data(
                         "legacy form leaf property contains an element".to_owned(),
                     ));
                 }
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let word = is_word_element(
                     element.name().as_ref(),
                     local_name(element.name().as_ref()),
@@ -13416,7 +13419,7 @@ fn parse_legacy_form_data(
                         "legacy form leaf property contains an element".to_owned(),
                     ));
                 }
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let word = is_word_element(
                     element.name().as_ref(),
                     local_name(element.name().as_ref()),
@@ -14188,7 +14191,7 @@ fn complex_field_events(
     let mut reader = Reader::from_reader(raw);
     let run_prefixes = match reader.read_event()? {
         Event::Start(root) | Event::Empty(root) => {
-            let prefixes = word_prefixes_at(&root, word_prefixes)?;
+            let prefixes = word_prefixes_at(&root, word_prefixes, None)?;
             if legacy_consumed_owner
                 && matches_local_name(root.name().as_ref(), b"r")
                 && !element_prefix_has_binding(root.name().as_ref(), &prefixes)
@@ -14237,7 +14240,7 @@ fn complex_field_events(
             Event::Eof => break,
             _ => continue,
         };
-        let prefixes = word_prefixes_at(&root, &run_prefixes)?;
+        let prefixes = word_prefixes_at(&root, &run_prefixes, None)?;
         let name = root.name();
         let properties = !empty && is_word_element(name.as_ref(), b"rPr", &prefixes);
         let text = !empty && is_word_element(name.as_ref(), b"t", &prefixes);
@@ -14347,7 +14350,7 @@ fn complex_field_events(
             let paired = matches!(&event, Event::Start(_));
             match event {
                 Event::Start(root) | Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &run_prefixes)?;
+                    let prefixes = word_prefixes_at(&root, &run_prefixes, None)?;
                     if is_word_element(root.name().as_ref(), b"fldChar", &prefixes) {
                         let before = events.len();
                         push_field_char_event(&mut events, &root, &prefixes, index);
@@ -14443,7 +14446,7 @@ pub(crate) fn pure_complex_marker_run(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(root) if scope.is_none() => {
-                let prefixes = word_prefixes_at(&root, inherited)?;
+                let prefixes = word_prefixes_at(&root, inherited, None)?;
                 if !is_word_element(root.name().as_ref(), b"r", &prefixes) {
                     return Ok(false);
                 }
@@ -14453,7 +14456,7 @@ pub(crate) fn pure_complex_marker_run(
                 let Some(parent) = scope.as_ref() else {
                     return Ok(false);
                 };
-                let prefixes = word_prefixes_at(&child, parent)?;
+                let prefixes = word_prefixes_at(&child, parent, None)?;
                 let is_empty = raw.get(
                     (reader.buffer_position() as usize).saturating_sub(2)
                         ..reader.buffer_position() as usize,
@@ -15233,7 +15236,7 @@ pub(crate) fn inline_field_paragraph_from_facts(
                 let mut reader = Reader::from_reader(raw.as_slice());
                 let root = reader.read_event()?;
                 if let Event::Start(root) | Event::Empty(root) = root {
-                    let scope = word_prefixes_at(&root, prefixes)?;
+                    let scope = word_prefixes_at(&root, prefixes, None)?;
                     let name = root.name();
                     if is_word_element(name.as_ref(), b"commentRangeStart", &scope)
                         || is_word_element(name.as_ref(), b"commentRangeEnd", &scope)
@@ -15659,7 +15662,9 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             crate::document::admit_word_xml(source, word_prefixes, None)?;
             let mut reader = Reader::from_reader(source.as_slice());
             let prefixes = match reader.read_event()? {
-                Event::Start(root) | Event::Empty(root) => word_prefixes_at(&root, word_prefixes)?,
+                Event::Start(root) | Event::Empty(root) => {
+                    word_prefixes_at(&root, word_prefixes, None)?
+                }
                 _ => {
                     return Err(OxmlError::InvalidValue(
                         "hyperlink source namespace root changed".into(),
@@ -16638,7 +16643,7 @@ fn legacy_form_own_bookmark_start(
     let Event::Start(scope) = reader.read_event().ok()? else {
         return None;
     };
-    let mut reserved = raw_namespace_declarations(&scope).ok()?;
+    let mut reserved = raw_namespace_declarations(&scope, None).ok()?;
     reserved.push((
         "w15".into(),
         "http://schemas.microsoft.com/office/word/2012/wordml".into(),
@@ -16953,7 +16958,7 @@ fn field_span_parts(
         let event = reader.read_event_into(&mut buffer)?;
         let (run_start, run_prefixes) = match event {
             Event::Start(start) => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 if is_word_element(start.name().as_ref(), b"r", &prefixes) {
                     (before..reader.buffer_position() as usize, prefixes)
                 } else {
@@ -16986,13 +16991,13 @@ fn field_span_parts(
             let child_start = reader.buffer_position() as usize;
             let kind = match reader.read_event_into(&mut buffer)? {
                 Event::Start(child) => {
-                    let prefixes = word_prefixes_at(&child, &run_prefixes)?;
+                    let prefixes = word_prefixes_at(&child, &run_prefixes, None)?;
                     let kind = field_span_child_kind(&child, &prefixes);
                     reader.read_to_end_into(child.name(), &mut Vec::new())?;
                     kind
                 }
                 Event::Empty(child) => {
-                    let prefixes = word_prefixes_at(&child, &run_prefixes)?;
+                    let prefixes = word_prefixes_at(&child, &run_prefixes, None)?;
                     field_span_child_kind(&child, &prefixes)
                 }
                 Event::End(_) => {
@@ -17211,9 +17216,11 @@ fn field_span_is_bare(raw: &[u8], word_prefixes: &[String]) -> bool {
         };
         match event {
             Event::Start(element) => {
-                let Ok(prefixes) =
-                    word_prefixes_at(&element, run_prefixes.as_deref().unwrap_or(word_prefixes))
-                else {
+                let Ok(prefixes) = word_prefixes_at(
+                    &element,
+                    run_prefixes.as_deref().unwrap_or(word_prefixes),
+                    None,
+                ) else {
                     return false;
                 };
                 if run_prefixes.is_none() {
@@ -17238,7 +17245,7 @@ fn field_span_is_bare(raw: &[u8], word_prefixes: &[String]) -> bool {
                 let Some(inherited) = run_prefixes.as_deref() else {
                     return false;
                 };
-                let Ok(prefixes) = word_prefixes_at(&element, inherited) else {
+                let Ok(prefixes) = word_prefixes_at(&element, inherited, None) else {
                     return false;
                 };
                 break marker(&element, &prefixes, "begin");
@@ -17266,7 +17273,7 @@ fn field_span_is_bare(raw: &[u8], word_prefixes: &[String]) -> bool {
     matches!(
         reader.read_event_into(&mut buffer),
         Ok(Event::Empty(element))
-            if word_prefixes_at(&element, &prefixes)
+            if word_prefixes_at(&element, &prefixes, None)
                 .is_ok_and(|prefixes| marker(&element, &prefixes, "end"))
     ) && body[last..close].trim_ascii_end().ends_with(b"/>")
 }
@@ -17855,7 +17862,7 @@ fn paragraph_namespace_records(paragraph: &CT_P) -> Result<(bool, Vec<(String, S
                 only_namespaces = false;
             }
         }
-        local.extend(raw_namespace_declarations(&record)?);
+        local.extend(raw_namespace_declarations(&record, None)?);
         complete |= only_namespaces && !local.is_empty();
         for (prefix, uri) in local {
             if !bindings.iter().any(|(known, _)| *known == prefix) {
@@ -17889,7 +17896,7 @@ fn is_run_wrapper(raw: &[u8], inherited: &[String]) -> bool {
     let Ok(Event::Start(start)) = reader.read_event_into(&mut buffer) else {
         return false;
     };
-    let Ok(prefixes) = word_prefixes_at(&start, inherited) else {
+    let Ok(prefixes) = word_prefixes_at(&start, inherited, None) else {
         return false;
     };
     is_word_element(start.name().as_ref(), b"smartTag", &prefixes)
@@ -17947,7 +17954,7 @@ pub(crate) fn run_wrapper_paragraph_in(
         let Event::Start(start) = reader.read_event_into(&mut buffer)? else {
             return Ok(None);
         };
-        let prefixes = word_prefixes_at(&start, inherited)?;
+        let prefixes = word_prefixes_at(&start, inherited, None)?;
         if !["smartTag", "customXml", "fldSimple"]
             .iter()
             .any(|local| is_word_element(start.name().as_ref(), local.as_bytes(), &prefixes))
@@ -19135,7 +19142,7 @@ impl CT_P {
         let bindings = loop {
             match root_reader.read_event()? {
                 Event::Start(element) | Event::Empty(element) => {
-                    break raw_namespace_declarations(&element)?;
+                    break raw_namespace_declarations(&element, None)?;
                 }
                 Event::Eof => {
                     return Err(OxmlError::MissingElement("comment paragraph root".into()));
@@ -21879,7 +21886,7 @@ impl CT_P {
             let event_start = reader.buffer_position();
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(element) => {
-                    let prefixes = word_prefixes_at(&element, &[])?;
+                    let prefixes = word_prefixes_at(&element, &[], None)?;
                     if !is_word_element(element.name().as_ref(), b"p", &prefixes) {
                         return Err(OxmlError::MissingElement("w:p root".to_owned()));
                     }
@@ -21904,7 +21911,7 @@ impl CT_P {
                     );
                 }
                 Event::Empty(element) => {
-                    let prefixes = word_prefixes_at(&element, &[])?;
+                    let prefixes = word_prefixes_at(&element, &[], None)?;
                     if is_word_element(element.name().as_ref(), b"p", &prefixes) {
                         let paragraph = Self::from_empty_root(&element, &prefixes)?;
                         if let Some(output) = extra_maps {
@@ -21943,16 +21950,16 @@ impl CT_P {
                 _ => {}
             }
         };
-        let prefixes = word_prefixes_at(&root, &[])?;
+        let prefixes = word_prefixes_at(&root, &[], None)?;
         let bindings = bindings_outside_retained_root(
-            &raw_namespace_declarations(&root)?,
+            &raw_namespace_declarations(&root, None)?,
             Some(&root),
             &prefixes,
         )?;
         for run in &mut paragraph.runs {
             let (retained_root, _) =
                 run_xml_root(run, None, &mut Vec::new(), XmlWriteRole::Publication)?;
-            let retained_bindings = raw_namespace_declarations(&retained_root)?;
+            let retained_bindings = raw_namespace_declarations(&retained_root, None)?;
             let bindings = bindings
                 .iter()
                 .filter(|binding| !retained_bindings.contains(binding))
@@ -21992,7 +21999,7 @@ impl CT_P {
         let paragraph = loop {
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(element) => {
-                    let prefixes = word_prefixes_at(&element, inherited_word_prefixes)?;
+                    let prefixes = word_prefixes_at(&element, inherited_word_prefixes, None)?;
                     if !is_word_element(element.name().as_ref(), b"p", &prefixes) {
                         return Err(OxmlError::MissingElement("w:p root".to_owned()));
                     }
@@ -22003,7 +22010,7 @@ impl CT_P {
                     )?;
                 }
                 Event::Empty(element) => {
-                    let prefixes = word_prefixes_at(&element, inherited_word_prefixes)?;
+                    let prefixes = word_prefixes_at(&element, inherited_word_prefixes, None)?;
                     if is_word_element(element.name().as_ref(), b"p", &prefixes) {
                         break Self::from_empty_root(&element, &prefixes)?;
                     }
@@ -22130,7 +22137,7 @@ impl CT_P {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"pPr", &prefixes) {
                         let (raw, mapped) = if ordinary.is_some() {
                             if let Some(cursor) = control_facts.as_deref() {
@@ -22590,7 +22597,7 @@ impl CT_P {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"pPr", &prefixes)
                         && e.attributes().next().is_none()
                     {
@@ -23115,7 +23122,7 @@ impl CT_P {
             None
         };
         let word_prefix = start.qualify(&[], role, source_context)?;
-        let own_bindings = raw_namespace_declarations(start.element())?;
+        let own_bindings = raw_namespace_declarations(start.element(), None)?;
         let mut child_context = source_context.unwrap_or(&[]).to_vec();
         for (prefix, uri) in &own_bindings {
             child_context.retain(|(known, _)| *known != prefix);
@@ -24275,7 +24282,7 @@ fn source_contains_own_bookmark(raw: &[u8], prefixes: &[String], name: &str) -> 
         match &event {
             Event::Start(element) | Event::Empty(element) => {
                 let inherited = contexts.last().map(Vec::as_slice).unwrap_or(prefixes);
-                let current = word_prefixes_at(element, inherited)?;
+                let current = word_prefixes_at(element, inherited, None)?;
                 if is_word_element(element.name().as_ref(), b"bookmarkStart", &current)
                     && optional_word_attribute(element, b"name", &current).as_deref() == Some(name)
                 {
@@ -24317,7 +24324,7 @@ fn ordered_instruction_source_edit<'a>(
     if before.is_some_and(|limit| root_end > limit) {
         return Ok(None);
     }
-    let prefixes = word_prefixes_at(&root, word_prefixes)?;
+    let prefixes = word_prefixes_at(&root, word_prefixes, None)?;
     let attributes = root
         .attributes()
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -24360,7 +24367,7 @@ fn ordered_simple_flag_source_edits<'a>(
     if header_end > result.start {
         return Ok(None);
     }
-    let prefixes = word_prefixes_at(&root, word_prefixes)?;
+    let prefixes = word_prefixes_at(&root, word_prefixes, None)?;
     if !is_word_element(root.name().as_ref(), b"fldSimple", &prefixes) {
         return Ok(None);
     }
@@ -24477,6 +24484,7 @@ fn ordered_simple_flag_source_edits<'a>(
                 let current = word_prefixes_at(
                     &element,
                     contexts.last().map(Vec::as_slice).unwrap_or(word_prefixes),
+                    None,
                 )?;
                 contexts.push(current.into_owned());
             }
@@ -24484,6 +24492,7 @@ fn ordered_simple_flag_source_edits<'a>(
                 word_prefixes_at(
                     &element,
                     contexts.last().map(Vec::as_slice).unwrap_or(word_prefixes),
+                    None,
                 )?;
             }
             Event::End(_) => {
@@ -25203,7 +25212,7 @@ fn write_legacy_form_source<W: std::io::Write>(
     loop {
         match reader.read_event()? {
             Event::Start(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let local = word_local_name(&element, &local_prefixes);
                 let depth = stack.len();
                 if kind_depth.is_some_and(|kind| depth == kind + 1)
@@ -25272,7 +25281,7 @@ fn write_legacy_form_source<W: std::io::Write>(
                 }
             }
             Event::Empty(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let local = word_local_name(&element, &local_prefixes);
                 let depth = stack.len();
                 if ff_depth.is_some_and(|ff| depth == ff + 1) && local.as_deref() == Some(kind_name)
@@ -26159,7 +26168,7 @@ fn scan_complex_source(raw: &[u8], word_prefixes: &[String]) -> Result<ComplexSo
         let run_start = reader.buffer_position() as usize;
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let run_prefixes = word_prefixes_at(&element, word_prefixes)?;
+                let run_prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"fldSimple", &run_prefixes) {
                     reader.read_to_end_into(element.name(), &mut Vec::new())?;
                     if open_fields.len() == 1 && open_fields[0].separated {
@@ -26181,7 +26190,7 @@ fn scan_complex_source(raw: &[u8], word_prefixes: &[String]) -> Result<ComplexSo
                     let child_start = reader.buffer_position() as usize;
                     match reader.read_event_into(&mut buffer)? {
                         Event::Start(child) => {
-                            let prefixes = word_prefixes_at(&child, &run_prefixes)?;
+                            let prefixes = word_prefixes_at(&child, &run_prefixes, None)?;
                             let is_field_content =
                                 !is_word_element(child.name().as_ref(), b"rPr", &prefixes)
                                     && is_word_source_name(child.name().as_ref(), &prefixes);
@@ -26207,7 +26216,7 @@ fn scan_complex_source(raw: &[u8], word_prefixes: &[String]) -> Result<ComplexSo
                             }
                         }
                         Event::Empty(child) => {
-                            let prefixes = word_prefixes_at(&child, &run_prefixes)?;
+                            let prefixes = word_prefixes_at(&child, &run_prefixes, None)?;
                             let is_field_content =
                                 !is_word_element(child.name().as_ref(), b"rPr", &prefixes)
                                     && is_word_source_name(child.name().as_ref(), &prefixes);
@@ -26274,7 +26283,7 @@ fn field_source_has_unmodeled_semantic_attributes(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) | Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, word_prefixes)?;
+                let prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 let allowed = match form {
                     FieldForm::Simple
                         if is_word_element(element.name().as_ref(), b"fldSimple", &prefixes) =>
@@ -26531,8 +26540,11 @@ fn find_cached_field_source(
         let start = reader.buffer_position() as usize;
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let prefixes =
-                    word_prefixes_at(&element, scopes.last().map_or(inherited, Vec::as_slice))?;
+                let prefixes = word_prefixes_at(
+                    &element,
+                    scopes.last().map_or(inherited, Vec::as_slice),
+                    None,
+                )?;
                 let field_source = is_word_element(element.name().as_ref(), b"r", &prefixes)
                     || is_word_element(element.name().as_ref(), b"fldSimple", &prefixes);
                 if !scopes.is_empty()
@@ -26563,8 +26575,11 @@ fn find_cached_field_source(
                 }
             }
             Event::Empty(element) => {
-                let prefixes =
-                    word_prefixes_at(&element, scopes.last().map_or(inherited, Vec::as_slice))?;
+                let prefixes = word_prefixes_at(
+                    &element,
+                    scopes.last().map_or(inherited, Vec::as_slice),
+                    None,
+                )?;
                 if !scopes.is_empty()
                     && is_word_element(element.name().as_ref(), b"fldSimple", &prefixes)
                     && start >= from
@@ -26682,7 +26697,7 @@ fn update_simple_field_source<'a>(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let depth = contexts.len();
                 let parent_is_word_run = contexts.last().is_some_and(|context| context.word_run);
                 if depth == 0 && is_word_element(element.name().as_ref(), b"fldSimple", &prefixes) {
@@ -26953,7 +26968,7 @@ fn update_simple_field_source<'a>(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let depth = contexts.len();
                 if depth == 2
                     && contexts.last().is_some_and(|context| context.word_run)
@@ -27108,7 +27123,7 @@ fn update_complex_instruction_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let direct_run_child =
                     contexts.len() == 1 && contexts.last().is_some_and(|context| context.word_run);
                 if direct_run_child
@@ -27147,7 +27162,7 @@ fn update_complex_instruction_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let direct_run_child =
                     contexts.len() == 1 && contexts.last().is_some_and(|context| context.word_run);
                 if direct_run_child
@@ -27267,7 +27282,7 @@ fn cached_field_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let word_run = contexts.is_empty()
                     && is_word_element(element.name().as_ref(), b"r", &prefixes);
                 if word_run {
@@ -27624,7 +27639,7 @@ fn parsed_complex_cache_runs(
     let Event::Start(root) = reader.read_event_into(&mut buffer)? else {
         unreachable!("cache root");
     };
-    let prefixes = word_prefixes_at(&root, word_prefixes)?;
+    let prefixes = word_prefixes_at(&root, word_prefixes, None)?;
     let paragraph = CT_P::from_xml_with_prefixes_and_root(&mut reader, &prefixes, Some(&root))?;
     Ok((
         paragraph.runs().into_iter().cloned().collect(),
@@ -27734,7 +27749,7 @@ fn update_complex_field_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let canonical_word_binding = !inherited.iter().any(|prefix| prefix == "w");
                 let depth = contexts.len();
                 let direct_run_child =
@@ -27918,7 +27933,7 @@ fn update_complex_field_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let canonical_word_binding = !inherited.iter().any(|prefix| prefix == "w");
                 let direct_run_child =
                     contexts.len() == 1 && contexts.last().is_some_and(|context| context.word_run);
@@ -29190,6 +29205,7 @@ fn field_lock_owner<'a>(
                         .last()
                         .map(|context| context.0.as_slice())
                         .unwrap_or(word_prefixes),
+                    None,
                 )?;
                 let owner = match form {
                     FieldForm::Simple => {
@@ -29571,7 +29587,7 @@ pub(crate) fn raw_comment_range_marker(
         let has_child_content = matches!(event, Event::Start(_));
         match event {
             Event::Start(element) | Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, word_prefixes).ok()?;
+                let prefixes = word_prefixes_at(&element, word_prefixes, None).ok()?;
                 let name = element.name();
                 if !is_word_element(name.as_ref(), b"commentRangeStart", &prefixes)
                     && !is_word_element(name.as_ref(), b"commentRangeEnd", &prefixes)
@@ -29636,10 +29652,10 @@ fn parse_hyperlink_children(
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) if !inside => {
                 inside = true;
-                let _ = word_prefixes_at(&element, word_prefixes)?;
+                let _ = word_prefixes_at(&element, word_prefixes, None)?;
             }
             Event::Start(element) => {
-                let prefixes = word_prefixes_at(&element, word_prefixes)?;
+                let prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"r", &prefixes) {
                     let (raw, mapped) = if collect_properties {
                         if let Some(cursor) = &cursor {
@@ -29744,7 +29760,7 @@ fn parse_hyperlink_children(
                 }
             }
             Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, word_prefixes)?;
+                let prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 let raw = capture_empty_element(&element)?;
                 if is_content_revision_element(element.name().as_ref(), &prefixes) {
                     if let Some(revision) = CT_Revision::from_raw_with_input(
@@ -29858,7 +29874,7 @@ fn bookmark_marker_projection_from_raw(
             Event::Eof => return None,
             _ => return None,
         };
-        let prefixes = word_prefixes_at(&element, word_prefixes).ok()?;
+        let prefixes = word_prefixes_at(&element, word_prefixes, None).ok()?;
         let start = is_word_element(element.name().as_ref(), b"bookmarkStart", &prefixes);
         if !start && !is_word_element(element.name().as_ref(), b"bookmarkEnd", &prefixes) {
             return None;
@@ -30991,7 +31007,7 @@ pub(crate) fn bindings_outside_retained_root(
         Some(record) => {
             let mut reader = Reader::from_reader(record.as_slice());
             match reader.read_event()? {
-                Event::Empty(root) => raw_namespace_declarations(&root)?,
+                Event::Empty(root) => raw_namespace_declarations(&root, None)?,
                 _ => {
                     return Err(OxmlError::InvalidValue(
                         "retained root binding record is malformed".into(),
@@ -31464,7 +31480,7 @@ pub(crate) fn plan_empty_property_retention(
     element: &BytesStart<'_>,
     owner: &[(&str, &str)],
 ) -> Result<EmptyPropertyRetentionPlan> {
-    let declarations = raw_namespace_declarations(element)?;
+    let declarations = raw_namespace_declarations(element, None)?;
     let mut indices = Vec::new();
     let mut used = |prefix: &str| {
         if prefix == "xml" || declarations.iter().any(|(known, _)| known == prefix) {
@@ -31655,24 +31671,26 @@ fn external_namespace_uses(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let declarations = raw_namespace_declarations(&element)?;
+                let declarations = raw_namespace_declarations(&element, None)?;
                 record_external_bindings_used(
                     &element,
                     &scopes,
                     &declarations,
                     external_bindings,
                     &mut required,
+                    None,
                 )?;
                 scopes.push(declarations);
             }
             Event::Empty(element) => {
-                let declarations = raw_namespace_declarations(&element)?;
+                let declarations = raw_namespace_declarations(&element, None)?;
                 record_external_bindings_used(
                     &element,
                     &scopes,
                     &declarations,
                     external_bindings,
                     &mut required,
+                    None,
                 )?;
             }
             Event::End(_) => {
@@ -31778,10 +31796,34 @@ pub(crate) fn without_publication_word_declaration(
 
 pub(crate) fn raw_namespace_declarations(
     element: &BytesStart<'_>,
+    mut section_work: Option<&mut crate::document::SectionLeafWork>,
 ) -> Result<Vec<(String, String)>> {
+    // No observation allocation and no Reader event. Completed ownership is
+    // recorded before another decoder/attribute step can fail. None preserves
+    // the original allocation sequence, grammar and semantic Result.
+    let mut completed = |initialized: Option<usize>, capacity: Option<usize>| {
+        if let Some(work) = section_work.as_deref_mut() {
+            if let Some(value) = initialized.and_then(|value| work.1.checked_add(value)) {
+                work.1 = value;
+            } else {
+                work.3 = true;
+            }
+            if let Some(value) = capacity.and_then(|value| work.2.checked_add(value)) {
+                work.2 = value;
+            } else {
+                work.3 = true;
+            }
+        }
+    };
     let mut declarations = Vec::new();
     for attribute in element.attributes() {
-        let attribute = attribute?;
+        let attribute = match attribute {
+            Ok(attribute) => attribute,
+            Err(error) => {
+                completed(None, None);
+                return Err(error.into());
+            }
+        };
         let name = attribute.key.as_ref();
         let prefix = if name == b"xmlns" {
             ""
@@ -31790,10 +31832,29 @@ pub(crate) fn raw_namespace_declarations(
         } else {
             continue;
         };
-        let value = attribute
-            .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?
-            .into_owned();
-        declarations.push((prefix.to_owned(), value));
+        let value = match attribute
+            .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+        {
+            Ok(value) => value.into_owned(),
+            Err(error) => {
+                // The dependency's failed temporary storage is unavailable.
+                // Preserve completed prefix facts and the exact semantic Err.
+                completed(None, None);
+                return Err(error.into());
+            }
+        };
+        completed(Some(value.len()), Some(value.capacity()));
+        let prefix = prefix.to_owned();
+        completed(Some(prefix.len()), Some(prefix.capacity()));
+        let before = declarations.capacity();
+        declarations.push((prefix, value));
+        completed(
+            Some(std::mem::size_of::<(String, String)>()),
+            declarations
+                .capacity()
+                .checked_sub(before)
+                .and_then(|delta| delta.checked_mul(std::mem::size_of::<(String, String)>())),
+        );
     }
     Ok(declarations)
 }
@@ -31804,65 +31865,120 @@ pub(crate) fn record_external_bindings_used(
     declarations: &[(String, String)],
     external_bindings: &[(&str, &str)],
     required: &mut Vec<(String, Option<String>)>,
+    mut section_work: Option<&mut crate::document::SectionLeafWork>,
 ) -> Result<()> {
-    let element_name = element.name();
-    let element_prefix = qualified_name_prefix(element_name.as_ref()).unwrap_or("");
-    record_external_prefix_used(
-        element_prefix,
-        scopes,
-        declarations,
-        external_bindings,
-        required,
-    );
-    for attribute in element.attributes() {
-        let attribute = attribute?;
-        let name = attribute.key.as_ref();
-        if name == b"xmlns" || name.starts_with(b"xmlns:") {
-            continue;
-        }
-        if let Some(prefix) = qualified_name_prefix(name) {
-            record_external_prefix_used(prefix, scopes, declarations, external_bindings, required);
-            let namespace = declarations
-                .iter()
-                .rev()
-                .chain(scopes.iter().rev().flat_map(|scope| scope.iter().rev()))
-                .find(|(candidate, _)| candidate == prefix)
-                .map(|(_, namespace)| namespace.as_str())
-                .or_else(|| {
-                    external_bindings
-                        .iter()
-                        .find(|(candidate, _)| *candidate == prefix)
-                        .map(|(_, namespace)| *namespace)
-                });
-            let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
-            let namespace_value = namespace == Some(crate::namespace::MC_NS)
-                && matches!(
-                    local,
-                    b"Ignorable"
-                        | b"MustUnderstand"
-                        | b"ProcessContent"
-                        | b"PreserveAttributes"
-                        | b"PreserveElements"
-                )
-                || namespace == Some("http://www.w3.org/2001/XMLSchema-instance")
-                    && local == b"type";
-            if !namespace_value {
+    let mut allocation_failed = false;
+    let semantic = (|| -> Result<()> {
+        let element_name = element.name();
+        let element_prefix = qualified_name_prefix(element_name.as_ref()).unwrap_or("");
+        record_external_prefix_used(
+            element_prefix,
+            scopes,
+            declarations,
+            external_bindings,
+            required,
+            &mut section_work,
+            &mut allocation_failed,
+        );
+        for attribute in element.attributes() {
+            let attribute = attribute?;
+            let name = attribute.key.as_ref();
+            if name == b"xmlns" || name.starts_with(b"xmlns:") {
                 continue;
             }
-            let value = attribute
-                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?;
-            for prefix in root_attribute_value_prefixes(namespace, local, &value) {
+            if let Some(prefix) = qualified_name_prefix(name) {
                 record_external_prefix_used(
                     prefix,
                     scopes,
                     declarations,
                     external_bindings,
                     required,
+                    &mut section_work,
+                    &mut allocation_failed,
                 );
+                let namespace = declarations
+                    .iter()
+                    .rev()
+                    .chain(scopes.iter().rev().flat_map(|scope| scope.iter().rev()))
+                    .find(|(candidate, _)| candidate == prefix)
+                    .map(|(_, namespace)| namespace.as_str())
+                    .or_else(|| {
+                        external_bindings
+                            .iter()
+                            .find(|(candidate, _)| *candidate == prefix)
+                            .map(|(_, namespace)| *namespace)
+                    });
+                let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
+                let namespace_value = namespace == Some(crate::namespace::MC_NS)
+                    && matches!(
+                        local,
+                        b"Ignorable"
+                            | b"MustUnderstand"
+                            | b"ProcessContent"
+                            | b"PreserveAttributes"
+                            | b"PreserveElements"
+                    )
+                    || namespace == Some("http://www.w3.org/2001/XMLSchema-instance")
+                        && local == b"type";
+                if !namespace_value {
+                    continue;
+                }
+                let value = attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?;
+                let prefixes = root_attribute_value_prefixes(namespace, local, &value);
+                if let Some(work) = section_work.as_deref_mut() {
+                    let initialized = prefixes.len().checked_mul(std::mem::size_of::<&str>());
+                    let capacity = prefixes.capacity().checked_mul(std::mem::size_of::<&str>());
+                    if let Some(total) = initialized.and_then(|n| work.1.checked_add(n)) {
+                        work.1 = total;
+                    } else {
+                        work.3 = true;
+                    }
+                    if let Some(total) = capacity.and_then(|n| work.2.checked_add(n)) {
+                        work.2 = total;
+                    } else {
+                        work.3 = true;
+                    }
+                    if let Cow::Owned(value) = &value {
+                        if let Some(total) = work.1.checked_add(value.len()) {
+                            work.1 = total;
+                        } else {
+                            work.3 = true;
+                        }
+                        if let Some(total) = work.2.checked_add(value.capacity()) {
+                            work.2 = total;
+                        } else {
+                            work.3 = true;
+                        }
+                    }
+                }
+                for prefix in prefixes {
+                    record_external_prefix_used(
+                        prefix,
+                        scopes,
+                        declarations,
+                        external_bindings,
+                        required,
+                        &mut section_work,
+                        &mut allocation_failed,
+                    );
+                }
             }
         }
+        Ok(())
+    })();
+    if semantic.is_err() {
+        if let Some(work) = section_work {
+            work.3 = true;
+        }
+        return semantic;
     }
-    Ok(())
+    if allocation_failed {
+        return Err(OxmlError::InvalidValue(
+            "section external-prefix table allocation failed".into(),
+        ));
+    }
+    semantic
 }
 
 fn record_external_prefix_used(
@@ -31871,6 +31987,8 @@ fn record_external_prefix_used(
     declarations: &[(String, String)],
     external_bindings: &[(&str, &str)],
     required: &mut Vec<(String, Option<String>)>,
+    section_work: &mut Option<&mut crate::document::SectionLeafWork>,
+    allocation_failed: &mut bool,
 ) {
     let internally_bound = declarations
         .iter()
@@ -31881,12 +31999,67 @@ fn record_external_prefix_used(
             .rev()
             .any(|scope| scope.iter().rev().any(|(candidate, _)| candidate == prefix));
     if !internally_bound && prefix != "xml" && !required.iter().any(|(known, _)| known == prefix) {
+        if let Some(work) = section_work.as_deref_mut() {
+            if *allocation_failed {
+                return;
+            }
+            let before = required.capacity();
+            if required.try_reserve(1).is_err() {
+                work.3 = true;
+                *allocation_failed = true;
+                return;
+            }
+            let growth = required
+                .capacity()
+                .checked_sub(before)
+                .and_then(|n| n.checked_mul(std::mem::size_of::<(String, Option<String>)>()));
+            if let Some(total) = growth.and_then(|n| work.2.checked_add(n)) {
+                work.2 = total;
+            } else {
+                work.3 = true;
+            }
+        }
         let namespace = external_bindings
             .iter()
             .find(|(candidate, _)| *candidate == prefix)
             .map(|(_, namespace)| (*namespace).to_owned())
             .or_else(|| prefix.is_empty().then(String::new));
-        required.push((prefix.to_owned(), namespace));
+        if let (Some(work), Some(namespace)) = (section_work.as_deref_mut(), &namespace) {
+            if let Some(total) = work.1.checked_add(namespace.len()) {
+                work.1 = total;
+            } else {
+                work.3 = true;
+            }
+            if let Some(total) = work.2.checked_add(namespace.capacity()) {
+                work.2 = total;
+            } else {
+                work.3 = true;
+            }
+        }
+        let owned_prefix = prefix.to_owned();
+        if let Some(work) = section_work.as_deref_mut() {
+            if let Some(total) = work.1.checked_add(owned_prefix.len()) {
+                work.1 = total;
+            } else {
+                work.3 = true;
+            }
+            if let Some(total) = work.2.checked_add(owned_prefix.capacity()) {
+                work.2 = total;
+            } else {
+                work.3 = true;
+            }
+        }
+        required.push((owned_prefix, namespace));
+        if let Some(work) = section_work.as_deref_mut() {
+            if let Some(total) = work
+                .1
+                .checked_add(std::mem::size_of::<(String, Option<String>)>())
+            {
+                work.1 = total;
+            } else {
+                work.3 = true;
+            }
+        }
     }
 }
 
@@ -34140,7 +34313,7 @@ mod tests {
         use super::{OxmlError, SelectorFailure, SelectorInputError};
         let mut element =
             quick_xml::events::BytesStart::from_content("x xmlns:q='a' xmlns:q='b'", 1);
-        let error = crate::numbering::word_prefixes_at(&element, &[]).unwrap_err();
+        let error = crate::numbering::word_prefixes_at(&element, &[], None).unwrap_err();
         let SelectorFailure::Input(error) = SelectorFailure::from(error) else {
             panic!("attribute reader error must retain its typed payload");
         };
@@ -34152,7 +34325,7 @@ mod tests {
         // UTF-8 is a prefix-name failure, not a converted invalid-value error.
         element = quick_xml::events::BytesStart::new("x");
         element.push_attribute((b"xmlns:\xff".as_slice(), b"scope".as_slice()));
-        let error = crate::numbering::word_prefixes_at(&element, &[]).unwrap_err();
+        let error = crate::numbering::word_prefixes_at(&element, &[], None).unwrap_err();
         assert!(matches!(
             SelectorFailure::from(error),
             SelectorFailure::Input(SelectorInputError::Utf8(_))
@@ -36656,7 +36829,7 @@ mod tests {
                 let quick_xml::events::Event::Empty(root) = reader.read_event().unwrap() else {
                     panic!("empty root");
                 };
-                let prefixes = super::word_prefixes_at(&root, &[]).unwrap();
+                let prefixes = super::word_prefixes_at(&root, &[], None).unwrap();
                 super::CT_R::from_empty_root(&root, &prefixes).unwrap()
             } else {
                 super::CT_R::new("leaf")
@@ -39741,7 +39914,7 @@ mod tests {
         assert!(localized.is_empty());
         assert!(proof.contains(&("wp".into(), WP_NS.into())));
         assert!(proof.contains(&("r".into(), R_NS.into())));
-        let declarations = raw_namespace_declarations(&root).unwrap();
+        let declarations = raw_namespace_declarations(&root, None).unwrap();
         assert!(declarations.contains(&("wp".into(), WP_NS.into())));
         assert!(declarations.contains(&("r".into(), R_NS.into())));
         let mut output = Vec::new();
@@ -40880,7 +41053,7 @@ mod tests {
             let quick_xml::events::Event::Empty(element) = reader.read_event().unwrap() else {
                 panic!("record")
             };
-            let prefixes = crate::numbering::word_prefixes_at(&element, &[]).unwrap();
+            let prefixes = crate::numbering::word_prefixes_at(&element, &[], None).unwrap();
             let bindings = prefixes
                 .iter()
                 .filter_map(|value| value.strip_prefix('\0')?.split_once('\0'))
@@ -45091,7 +45264,7 @@ mod tests {
                 _ => buffer.clear(),
             }
         };
-        let prefixes = word_prefixes_at(&start, &["w".to_owned()])
+        let prefixes = word_prefixes_at(&start, &["w".to_owned()], None)
             .unwrap()
             .into_owned();
         let mut paragraph = CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
@@ -46383,7 +46556,7 @@ mod tests {
         let Event::Start(start) = reader.read_event_into(&mut buffer).unwrap() else {
             panic!("reparsed paragraph start")
         };
-        let prefixes = word_prefixes_at(&start, &["w".to_owned()])
+        let prefixes = word_prefixes_at(&start, &["w".to_owned()], None)
             .unwrap()
             .into_owned();
         let reparsed = CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
@@ -46407,7 +46580,7 @@ mod tests {
         let Event::Start(start) = reader.read_event_into(&mut buffer).unwrap() else {
             panic!("paragraph start")
         };
-        let prefixes = word_prefixes_at(&start, &[]).unwrap();
+        let prefixes = word_prefixes_at(&start, &[], None).unwrap();
         let mut paragraph = CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
             panic!("legacy field")
@@ -46427,7 +46600,7 @@ mod tests {
         let Event::Start(start) = reader.read_event_into(&mut buffer).unwrap() else {
             panic!("reparsed paragraph start")
         };
-        let prefixes = word_prefixes_at(&start, &["w".to_owned()])
+        let prefixes = word_prefixes_at(&start, &["w".to_owned()], None)
             .unwrap()
             .into_owned();
         let reparsed = CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
@@ -47337,7 +47510,7 @@ mod tests {
                     let Event::Start(root) = reader.read_event_into(&mut buffer).unwrap() else {
                         panic!("root");
                     };
-                    let prefixes = word_prefixes_at(&root, &[]).unwrap();
+                    let prefixes = word_prefixes_at(&root, &[], None).unwrap();
                     let work = super::WordOperationWork::model_field(&field).unwrap();
                     let updated = update_complex_field_source(
                         &field,
@@ -55589,5 +55762,82 @@ mod tests {
                 "F395_FALSE_PPR source={source} actual_frame/borrowed_alias/retained_attributes/false/reopen/noMutation qualified"
             );
         }
+    }
+    #[test]
+    fn f408_namespace_handback_counts_completed_owned_buffers_without_reader_events() {
+        use crate::namespace::W_NS;
+        let xml = format!(r#"<x xmlns:w="{W_NS}" xmlns:a="urn:a"/>"#);
+        let mut reader = Reader::from_reader(xml.as_bytes());
+        let Event::Empty(element) = reader.read_event().unwrap() else {
+            panic!("real namespace event")
+        };
+        let ordinary = raw_namespace_declarations(&element, None).unwrap();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let observed = raw_namespace_declarations(&element, Some(&mut work)).unwrap();
+        assert_eq!(ordinary, observed);
+        assert!(work.0.is_empty(), "the helper performed no Reader event");
+        assert_eq!(
+            work.1,
+            observed.len() * std::mem::size_of::<(String, String)>()
+                + observed
+                    .iter()
+                    .map(|(prefix, uri)| prefix.len() + uri.len())
+                    .sum::<usize>()
+        );
+        assert_eq!(
+            work.2,
+            observed.capacity() * std::mem::size_of::<(String, String)>()
+                + observed
+                    .iter()
+                    .map(|(prefix, uri)| prefix.capacity() + uri.capacity())
+                    .sum::<usize>()
+        );
+        assert!(!work.3);
+        let mut overflow = (Vec::new(), usize::MAX, 0usize, false);
+        let semantic = raw_namespace_declarations(&element, Some(&mut overflow)).unwrap();
+        assert_eq!(
+            semantic, ordinary,
+            "numeric observation cannot change the old successful semantic Result"
+        );
+        assert!(overflow.3);
+        assert_eq!(overflow.1, usize::MAX);
+        assert!(overflow.2 > 0);
+    }
+
+    #[test]
+    fn f408_namespace_late_decoder_error_retains_owned_prefix_and_invalidates_unknown_suffix() {
+        use crate::namespace::W_NS;
+        let xml = format!(r#"<x xmlns:w="{W_NS}" xmlns:a="urn:a" xmlns:b="&undefined;"/>"#);
+        let mut reader = Reader::from_reader(xml.as_bytes());
+        let Event::Empty(element) = reader.read_event().unwrap() else {
+            panic!("real namespace event")
+        };
+        let ordinary = raw_namespace_declarations(&element, None).unwrap_err();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let observed = raw_namespace_declarations(&element, Some(&mut work)).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&ordinary),
+            std::mem::discriminant(&observed)
+        );
+        assert_eq!(ordinary.to_string(), observed.to_string());
+        assert!(work.0.is_empty());
+        let completed_initialized =
+            W_NS.len() + "urn:a".len() + 2 + 2 * std::mem::size_of::<(String, String)>();
+        assert_eq!(work.1, completed_initialized);
+        assert!(work.2 >= completed_initialized);
+        assert!(
+            work.3,
+            "dependency-internal failed decoder storage is unavailable, never zero/exact"
+        );
+        let mut overflow = (Vec::new(), usize::MAX, 0usize, false);
+        let old_error = raw_namespace_declarations(&element, Some(&mut overflow)).unwrap_err();
+        assert_eq!(
+            old_error.to_string(),
+            ordinary.to_string(),
+            "the actual later semantic Err wins over numeric observation overflow"
+        );
+        assert!(overflow.3);
+        assert_eq!(overflow.1, usize::MAX);
+        assert!(overflow.2 > 0);
     }
 }

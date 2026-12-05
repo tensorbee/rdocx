@@ -168,11 +168,15 @@ All49 entries remain unchanged. A newly exposed intended output delta cannot be 
 
 ## Implementation checklist
 
-- Authenticate exact integration source and exclusive file lease, including overlap with F358 and F387.
-- Implement unchanged Empty/Start domains, pgSz per-field and cols whole-last retention/edit laws in lower document.rs, plus the selected paired-vector comparison handoff.
-- Add real lower RED/GREEN, current model/layout and public append controls in existing modules.
-- Update the listed HLD intent and perform independent microscope until clean.
-- Execute scoped controls and final full-input/integrated gates through the normal lifecycle.
+- [x] Authenticate exact worker source and exclusive file lease, including overlap with F358 and F387.
+- [x] Implement unchanged Empty/Start domains, pgSz per-field and cols whole-last retention/edit laws in lower document.rs, plus the selected paired-vector comparison handoff.
+- [x] Add actual lower/native public append and current-model regression controls in existing modules. Root24926 supplies original RED9, Root4709 supplies GREEN24, and Root96251 supplies the additional Source/Styles8. Reviewed mechanical changes preserve those observations.
+- [x] Update the approved HLD04 intent, retaining Root's HLD14 registration separately.
+- [x] Pass local formatting and strict changed-crate all-target/all-feature Clippy on final WIP14 source, actual Root80388/waitc1fedb, complete full postauthentication.
+- [x] Finish the independent final affected aggregate microscope and Root assessment, binding all earlier clean substantive and affected reviews to the final source. Aggregate pass1 reports0 defects/0 smells/0 nitpicks, Root full read11b4d0.
+- [x] Finish the remaining cheap prose/adapters and structured handoff validation under authorized /complete-feature --prepare, using sprint-final-acceptance only. Worker checks pass and the actual source-Head handoff validates. Keep this plan approved and the feature in-progress.
+- [ ] Run A5 both original unreduced public-input successive3 append/save/reopen on the final installed wheel, with unchanged section subtrees and the original consumer/error/held-owner obligations.
+- [ ] Complete final deterministic-font model/layout and header/footer/cache-refusal checks, actual resource/copy-lifetime workload qualification, A7 maintained external literal/client/API evidence, unchanged49 hash harness, integrated /verify --full and sprint review.
 
 ## Current decisions and independent contract disposition
 

@@ -594,7 +594,7 @@ impl CT_Settings {
         let mut reader = Reader::from_reader(raw.as_slice());
         match reader.read_event()? {
             Event::Start(element) | Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let mut values = 0;
                 for attribute in element.attributes() {
                     if is_word_attribute(attribute?.key.as_ref(), b"val", &prefixes) {
@@ -636,7 +636,7 @@ impl CT_Settings {
                     match reader.read_event()? {
                         Event::Start(element) | Event::Empty(element) if root => {
                             root = false;
-                            let prefixes = word_prefixes_at(&element, inherited)?;
+                            let prefixes = word_prefixes_at(&element, inherited, None)?;
                             for attribute in element.attributes() {
                                 let attribute = attribute?;
                                 if attribute.key.as_ref() != b"xmlns"
@@ -729,7 +729,7 @@ impl CT_Settings {
                         Some((_, _, prefixes)) => prefixes,
                         None => &root_prefixes,
                     };
-                    let prefixes = word_prefixes_at(element, inherited)?;
+                    let prefixes = word_prefixes_at(element, inherited, None)?;
                     if !saw_root {
                         if !is_word_element(element.name().as_ref(), b"settings", &prefixes) {
                             return Err(OxmlError::MissingElement("settings root".to_owned()));
@@ -2850,7 +2850,7 @@ pub(crate) fn rewrite_word_root_attribute(
             _ => return Err(OxmlError::InvalidValue("missing property root".to_owned())),
         }
     };
-    let prefixes = word_prefixes_at(&element, inherited)?;
+    let prefixes = word_prefixes_at(&element, inherited, None)?;
     let mut owned = None;
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|error| OxmlError::InvalidValue(error.to_string()))?;
@@ -3190,11 +3190,11 @@ pub(crate) fn find_top_level_children(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) if depth == 0 => {
-                root_prefixes = word_prefixes_at(&element, &[])?.into_owned();
+                root_prefixes = word_prefixes_at(&element, &[], None)?.into_owned();
                 depth = 1;
             }
             Event::Start(element) if depth == 1 => {
-                let prefixes = word_prefixes_at(&element, &root_prefixes)?;
+                let prefixes = word_prefixes_at(&element, &root_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), local, &prefixes) {
                     matches.push((
                         capture_element(&mut reader, &element)?,
@@ -3205,7 +3205,7 @@ pub(crate) fn find_top_level_children(
                 }
             }
             Event::Empty(element) if depth == 1 => {
-                let prefixes = word_prefixes_at(&element, &root_prefixes)?;
+                let prefixes = word_prefixes_at(&element, &root_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), local, &prefixes) {
                     matches.push((capture_empty_element(&element)?, root_prefixes.clone()));
                 }
@@ -3231,7 +3231,7 @@ fn close_settings_group_children<'a>(
         return Ok(Cow::Borrowed(children));
     }
     let final_root = ["w".to_owned()];
-    let scope = word_prefixes_at(group_start, &final_root)?;
+    let scope = word_prefixes_at(group_start, &final_root, None)?;
     if scope.iter().any(|prefix| prefix == "w") {
         return Ok(Cow::Borrowed(children));
     }
@@ -3307,7 +3307,7 @@ fn rewrite_group_children(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) if depth == 0 => {
-                prefixes = word_prefixes_at(&element, inherited_prefixes)?.into_owned();
+                prefixes = word_prefixes_at(&element, inherited_prefixes, None)?.into_owned();
                 // Select retained children in their original scope. The outer
                 // rewrite_ordered_child supplies checked final root w=Word.
                 qualified = close_settings_group_children(modeled, &element)?;
@@ -3324,7 +3324,7 @@ fn rewrite_group_children(
                 inserted = true;
             }
             Event::Start(element) if depth == 1 => {
-                let child_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let child_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 if is_word_element(element.name().as_ref(), child_local, &child_prefixes) {
                     if !inserted {
                         writer.get_mut().extend_from_slice(qualified.as_ref());
@@ -3337,7 +3337,7 @@ fn rewrite_group_children(
                 }
             }
             Event::Empty(element) if depth == 1 => {
-                let child_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let child_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 if is_word_element(element.name().as_ref(), child_local, &child_prefixes) {
                     if !inserted {
                         writer.get_mut().extend_from_slice(qualified.as_ref());
@@ -3419,7 +3419,7 @@ fn rewrite_child_in_raw(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) if depth == 0 => {
-                prefixes = word_prefixes_at(&element, inherited_prefixes)?.into_owned();
+                prefixes = word_prefixes_at(&element, inherited_prefixes, None)?.into_owned();
                 // Select retained children in their original scope. The outer
                 // rewrite_ordered_child supplies checked final root w=Word.
                 qualified = close_settings_group_children(replacement, &element)?;
@@ -3440,7 +3440,7 @@ fn rewrite_child_in_raw(
                 }
             }
             Event::Start(element) if depth == 1 => {
-                let child_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let child_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 if is_word_element(element.name().as_ref(), child_local, &child_prefixes) {
                     if !inserted {
                         writer.get_mut().extend_from_slice(qualified.as_ref());
@@ -3457,7 +3457,7 @@ fn rewrite_child_in_raw(
                 }
             }
             Event::Empty(element) if depth == 1 => {
-                let child_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let child_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 if is_word_element(element.name().as_ref(), child_local, &child_prefixes) {
                     if !inserted {
                         writer.get_mut().extend_from_slice(qualified.as_ref());
@@ -3549,7 +3549,7 @@ pub(crate) fn rewrite_ordered_child(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) if depth == 0 => {
-                root_prefixes = word_prefixes_at(&element, &[])?.into_owned();
+                root_prefixes = word_prefixes_at(&element, &[], None)?.into_owned();
                 let mut root = element.into_owned();
                 ensure_fixed_word_prefix(&mut root)?;
                 writer.write_event(Event::Start(root))?;
@@ -3565,7 +3565,7 @@ pub(crate) fn rewrite_ordered_child(
                 inserted = true;
             }
             Event::Start(element) if depth == 1 => {
-                let prefixes = word_prefixes_at(&element, &root_prefixes)?;
+                let prefixes = word_prefixes_at(&element, &root_prefixes, None)?;
                 if matches(element.name().as_ref(), local, &prefixes) {
                     if !inserted {
                         writer.get_mut().extend_from_slice(replacement);
@@ -3582,7 +3582,7 @@ pub(crate) fn rewrite_ordered_child(
                 }
             }
             Event::Empty(element) if depth == 1 => {
-                let prefixes = word_prefixes_at(&element, &root_prefixes)?;
+                let prefixes = word_prefixes_at(&element, &root_prefixes, None)?;
                 if matches(element.name().as_ref(), local, &prefixes) {
                     if !inserted {
                         writer.get_mut().extend_from_slice(replacement);

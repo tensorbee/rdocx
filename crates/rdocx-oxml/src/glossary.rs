@@ -506,7 +506,7 @@ impl CT_GlossaryDocument {
                             "multiple top-level glossary roots".to_owned(),
                         ));
                     }
-                    let local_prefixes = word_prefixes_at(&element, &word_prefixes)?;
+                    let local_prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
                     let local = word_local_name(&element, &local_prefixes);
                     if !root_seen {
                         if local.as_deref() != Some("glossaryDocument") {
@@ -556,7 +556,7 @@ impl CT_GlossaryDocument {
                             "multiple top-level glossary roots".to_owned(),
                         ));
                     }
-                    let local_prefixes = word_prefixes_at(&element, &word_prefixes)?;
+                    let local_prefixes = word_prefixes_at(&element, &word_prefixes, None)?;
                     let local = word_local_name(&element, &local_prefixes);
                     if !root_seen {
                         return Err(OxmlError::MissingElement(
@@ -1006,7 +1006,7 @@ fn parse_doc_part(
         let event_start = reader.buffer_position() as usize;
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let local = word_local_name(&element, &local_prefixes);
                 if depth == 0 {
                     owner_prefixes = local_prefixes.to_vec();
@@ -1039,7 +1039,7 @@ fn parse_doc_part(
                 }
             }
             Event::Empty(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let local = word_local_name(&element, &local_prefixes);
                 if depth == 1 && local.as_deref() == Some("docPartPr") {
                     if properties_xml.is_some() {
@@ -1127,7 +1127,7 @@ fn parse_properties(raw_xml: &[u8], inherited_prefixes: &[String]) -> Result<CT_
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 if !root_seen {
                     root_seen = true;
                     root_start_xml = standalone_event(Event::Start(element.into_owned()))?;
@@ -1156,7 +1156,7 @@ fn parse_properties(raw_xml: &[u8], inherited_prefixes: &[String]) -> Result<CT_
                 }
             }
             Event::Empty(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 if !root_seen {
                     root_seen = true;
                     source_word_prefixes = local_prefixes.into_owned();
@@ -1317,7 +1317,7 @@ fn patch_root_word_value(
                     Event::Start(element) | Event::Empty(element) => element,
                     _ => unreachable!(),
                 };
-                let prefixes = word_prefixes_at(&element, inherited_prefixes)?;
+                let prefixes = word_prefixes_at(&element, inherited_prefixes, None)?;
                 let mut tag = if empty {
                     let mut writer = Writer::new(Vec::new());
                     writer.write_event(Event::Empty(element.clone()))?;
@@ -1482,7 +1482,7 @@ where
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let local = word_local_name(&element, &local_prefixes);
                 if depth == 1
                     && let Some(local) = local
@@ -1499,7 +1499,7 @@ where
                 }
             }
             Event::Empty(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let local = word_local_name(&element, &local_prefixes);
                 let raw_child = capture_empty_element(&element)?;
                 if depth == 1
@@ -1550,7 +1550,7 @@ fn prepare_container_output(
                 };
                 let tag_end = reader.buffer_position() as usize;
                 let mut start = raw[..tag_end].to_vec();
-                let prefixes = word_prefixes_at(&element, inherited_prefixes)?;
+                let prefixes = word_prefixes_at(&element, inherited_prefixes, None)?;
                 let (prefix, declare) = usable_word_prefix(&prefixes, &start, preferred);
                 if declare {
                     declare_word_prefix(&mut start, &prefix)?;
@@ -1728,7 +1728,7 @@ fn root_value(raw: &[u8], inherited_prefixes: &[String]) -> Result<Option<String
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) | Event::Empty(element) => {
-                prefixes = word_prefixes_at(&element, &prefixes)?.into_owned();
+                prefixes = word_prefixes_at(&element, &prefixes, None)?.into_owned();
                 return Ok(Some(word_value(&element, &prefixes)?.ok_or_else(|| {
                     OxmlError::MissingElement("modeled glossary w:val".to_owned())
                 })?));
@@ -1750,7 +1750,7 @@ fn nested_values(raw: &[u8], wanted: &[u8], inherited_prefixes: &[String]) -> Re
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 if depth == 1 && is_word_element(element.name().as_ref(), wanted, &local_prefixes) {
                     values.push(word_value(&element, &local_prefixes)?.ok_or_else(|| {
                         OxmlError::MissingElement("modeled glossary child w:val".to_owned())
@@ -1761,7 +1761,7 @@ fn nested_values(raw: &[u8], wanted: &[u8], inherited_prefixes: &[String]) -> Re
                 prefix_scopes.push(std::mem::replace(&mut prefixes, local_prefixes));
             }
             Event::Empty(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 if depth == 1 && is_word_element(element.name().as_ref(), wanted, &local_prefixes) {
                     values.push(word_value(&element, &local_prefixes)?.ok_or_else(|| {
                         OxmlError::MissingElement("modeled glossary child w:val".to_owned())
@@ -1812,7 +1812,7 @@ fn category_values(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 validate_category_child(
                     &element,
                     &local_prefixes,
@@ -1825,7 +1825,7 @@ fn category_values(
                 prefix_scopes.push(std::mem::replace(&mut prefixes, local_prefixes));
             }
             Event::Empty(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 validate_category_child(
                     &element,
                     &local_prefixes,
@@ -2000,7 +2000,7 @@ fn parse_doc_part_body(raw: &[u8], inherited_prefixes: &[String]) -> Result<CT_B
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                prefixes = word_prefixes_at(&element, &prefixes)?.into_owned();
+                prefixes = word_prefixes_at(&element, &prefixes, None)?.into_owned();
                 if is_word_element(element.name().as_ref(), b"docPartBody", &prefixes) {
                     return CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
                         &mut reader,
@@ -2012,7 +2012,7 @@ fn parse_doc_part_body(raw: &[u8], inherited_prefixes: &[String]) -> Result<CT_B
                 }
             }
             Event::Empty(element) => {
-                prefixes = word_prefixes_at(&element, &prefixes)?.into_owned();
+                prefixes = word_prefixes_at(&element, &prefixes, None)?.into_owned();
                 if is_word_element(element.name().as_ref(), b"docPartBody", &prefixes) {
                     return Ok(CT_Body {
                         content: Vec::new(),
