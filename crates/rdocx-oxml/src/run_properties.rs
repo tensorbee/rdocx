@@ -227,6 +227,93 @@ pub(crate) fn empty_toggle_retention_preflight(
     retained_toggle_preflight(element, value, prefixes, owner).map(Some)
 }
 
+impl CT_RPr {
+    pub(crate) fn protected_bold_spelling_indices(
+        &self,
+        other: &Self,
+        sources: [(&str, &[(String, String)]); 2],
+    ) -> Result<Option<(usize, usize)>> {
+        let [left, right] = sources;
+        let (Some((left_index, left_explicit)), Some((right_index, right_explicit))) = (
+            self.protected_bold_carrier(left)?,
+            other.protected_bold_carrier(right)?,
+        ) else {
+            return Ok(None);
+        };
+        let left_raw = &self.revision_xml[left_index];
+        let right_raw = &other.revision_xml[right_index];
+        let tails = match (left_explicit, right_explicit) {
+            (true, false) => (
+                left_raw.strip_prefix(b"<w:b w:val=\"true\""),
+                right_raw.strip_prefix(b"<w:b"),
+            ),
+            (false, true) => (
+                left_raw.strip_prefix(b"<w:b"),
+                right_raw.strip_prefix(b"<w:b w:val=\"true\""),
+            ),
+            _ => return Ok(None),
+        };
+        Ok(tails
+            .0
+            .zip(tails.1)
+            .filter(|(left, right)| left == right)
+            .map(|_| (left_index, right_index)))
+    }
+
+    fn protected_bold_carrier(
+        &self,
+        (xml, bindings): (&str, &[(String, String)]),
+    ) -> Result<Option<(usize, bool)>> {
+        if self.bold != Some(true) || self.revision_xml.len() != self.revision_xml_positions.len() {
+            return Ok(None);
+        }
+        let mut stored = self
+            .revision_xml_positions
+            .iter()
+            .enumerate()
+            .filter(|(_, (slot, _))| *slot == RPR_BOLD_SLOT);
+        let (Some((index, (_, occurrence))), None) = (stored.next(), stored.next()) else {
+            return Ok(None);
+        };
+        if *occurrence != crate::properties::modeled_attribute_carrier_occurrence(0) {
+            return Ok(None);
+        }
+
+        let mut reader = Reader::from_str(xml);
+        let Event::Empty(element) = reader.read_event()? else {
+            return Ok(None);
+        };
+        if element.name().as_ref() != b"w:b" || !matches!(reader.read_event()?, Event::Eof) {
+            return Ok(None);
+        }
+        let owner = bindings
+            .iter()
+            .map(|(name, uri)| (name.strip_prefix("xmlns:").unwrap_or(""), uri.as_str()))
+            .collect::<Vec<_>>();
+        let prefixes = crate::numbering::property_scalar_prefixes(&element, &owner, None)?;
+        let Some(retained) = empty_bold_retention_preflight(&element, &prefixes, &owner)? else {
+            return Ok(None);
+        };
+        if !retained.value
+            || !retained.carrier_required
+            || self.revision_xml[index]
+                != crate::text::materialize_empty_property_retention(
+                    &element,
+                    &owner,
+                    &retained.closure,
+                )
+        {
+            return Ok(None);
+        }
+        let explicit = match get_word_val_attr(&element, &prefixes)?.as_deref() {
+            Some("true") if xml.starts_with(r#"<w:b w:val="true" "#) => true,
+            None => false,
+            _ => return Ok(None),
+        };
+        Ok(Some((index, explicit)))
+    }
+}
+
 fn record_rpr_modeled(
     rpr: &mut CT_RPr,
     pending_raw: &mut Vec<Vec<u8>>,

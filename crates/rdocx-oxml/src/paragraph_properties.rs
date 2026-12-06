@@ -3504,6 +3504,141 @@ impl CT_PPr {
     }
 }
 
+enum JustificationEqualitySource {
+    Plain,
+    RedundantCarrier(usize),
+}
+
+impl CT_PPr {
+    /// Compare properties after proving only the retained paragraph-mark bold spelling differs.
+    ///
+    /// Each XML input is the unique direct bold event from the physical mark properties, with
+    /// its actual parent bindings. The caller separately proves whole-owner source equality.
+    #[doc(hidden)]
+    pub fn protected_bold_spelling_equality(
+        &self,
+        other: &Self,
+        sources: [(&str, &[(String, String)]); 2],
+    ) -> Result<Option<[usize; 2]>> {
+        let (Some(mark), Some(other_mark)) = (&self.rpr, &other.rpr) else {
+            return Ok(None);
+        };
+        let Some((slot, other_slot)) = mark.protected_bold_spelling_indices(other_mark, sources)?
+        else {
+            return Ok(None);
+        };
+        let mut projected = self.clone();
+        let Some(projected_mark) = &mut projected.rpr else {
+            return Ok(None);
+        };
+        projected_mark.revision_xml[slot].clone_from(&other_mark.revision_xml[other_slot]);
+        Ok((&projected == other).then_some([slot, other_slot]))
+    }
+
+    /// Compare properties with one proven redundant retained justification carrier omitted.
+    ///
+    /// The inputs are the unique physical direct justification elements and their
+    /// effective parent bindings. The caller separately proves whole-owner source
+    /// equality. The projected properties never leave this predicate.
+    #[doc(hidden)]
+    pub fn equal_with_redundant_justification_carrier(
+        &self,
+        other: &Self,
+        sources: [(&str, &[(String, String)]); 2],
+    ) -> Result<bool> {
+        use JustificationEqualitySource::{Plain, RedundantCarrier};
+
+        let [left, right] = sources;
+        let (carrier_owner, plain_owner, index) = match (
+            self.justification_equality_source(left)?,
+            other.justification_equality_source(right)?,
+        ) {
+            (Some(RedundantCarrier(index)), Some(Plain)) => (self, other, index),
+            (Some(Plain), Some(RedundantCarrier(index))) => (other, self, index),
+            _ => return Ok(false),
+        };
+        let mut projected = carrier_owner.clone();
+        projected.revision_xml.remove(index);
+        projected.revision_xml_positions.remove(index);
+        Ok(&projected == plain_owner)
+    }
+
+    fn justification_equality_source(
+        &self,
+        (xml, bindings): (&str, &[(String, String)]),
+    ) -> Result<Option<JustificationEqualitySource>> {
+        use JustificationEqualitySource::{Plain, RedundantCarrier};
+
+        let Some(value) = self.jc else {
+            return Ok(None);
+        };
+        if self.revision_xml.len() != self.revision_xml_positions.len() {
+            return Ok(None);
+        }
+        let mut reader = Reader::from_str(xml);
+        let Event::Empty(element) = reader.read_event()? else {
+            return Ok(None);
+        };
+        if element.name().as_ref() != b"w:jc" || !matches!(reader.read_event()?, Event::Eof) {
+            return Ok(None);
+        }
+
+        let mut has_value = false;
+        let mut has_declaration = false;
+        for attribute in element.attributes() {
+            let attribute = attribute?;
+            match attribute.key.as_ref() {
+                b"w:val" if attribute.value.as_ref() == value.to_str().as_bytes() => {
+                    has_value = true;
+                }
+                name if name.starts_with(b"xmlns:") && !has_declaration => {
+                    has_declaration = true;
+                }
+                _ => return Ok(None),
+            }
+        }
+
+        let owner = bindings
+            .iter()
+            .map(|(name, uri)| (name.strip_prefix("xmlns:").unwrap_or(""), uri.as_str()))
+            .collect::<Vec<_>>();
+        let scope = owner
+            .iter()
+            .map(|(prefix, uri)| namespace_binding(prefix, uri))
+            .collect::<Vec<_>>();
+        if !has_value || !local_namespace_overrides(&element, &scope)?.is_empty() {
+            return Ok(None);
+        }
+        let prefixes = crate::numbering::property_scalar_prefixes(&element, &owner, None)?;
+        let retained = empty_justification_retention_preflight(&element, &prefixes, &owner)?;
+        if retained.assignment != Some(Some(value)) || has_declaration != retained.carrier_required
+        {
+            return Ok(None);
+        }
+
+        let mut stored = self
+            .revision_xml_positions
+            .iter()
+            .enumerate()
+            .filter(|(_, (slot, _))| *slot == PPR_JUSTIFICATION_SLOT);
+        Ok(match (stored.next(), stored.next(), has_declaration) {
+            (None, None, false) => Some(Plain),
+            (Some((index, (_, occurrence))), None, true)
+                if *occurrence == modeled_attribute_carrier_occurrence(0)
+                    && self.revision_xml[index]
+                        == crate::text::materialize_empty_property_retention(
+                            &element,
+                            &owner,
+                            &retained.closure,
+                        ) =>
+            {
+                Some(RedundantCarrier(index))
+            }
+            _ => None,
+        })
+    }
+}
+
 pub(crate) struct EmptyJustificationRetention {
     assignment: Option<Option<ST_Jc>>,
     carrier_required: bool,
@@ -4392,6 +4527,95 @@ mod tests {
 
     fn parse_ppr(xml: &str) -> CT_PPr {
         try_parse_ppr(xml).unwrap()
+    }
+
+    #[test]
+    fn protected_justification_equality_uses_only_the_physical_redundant_carrier() {
+        let bindings = [
+            ("xmlns:w".to_owned(), W_NS.to_owned()),
+            ("xmlns:v".to_owned(), "urn:producer".to_owned()),
+        ];
+        let owner = [
+            ("w".to_owned(), W_NS.to_owned()),
+            ("v".to_owned(), "urn:producer".to_owned()),
+        ];
+        let parse = |child: &str| {
+            let xml = format!("<w:pPr>{child}</w:pPr>");
+            let mut reader = Reader::from_str(&xml);
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            CT_PPr::from_xml_with_prefixes_and_owner_bindings(
+                &mut reader,
+                &["w".to_owned()],
+                &owner,
+            )
+            .unwrap()
+        };
+        let plain_xml = r#"<w:jc w:val="left"/>"#;
+        let redundant_xml = r#"<w:jc xmlns:v="urn:producer" w:val="left"/>"#;
+        let plain = parse(plain_xml);
+        let redundant = parse(redundant_xml);
+        let checked = |other: &CT_PPr, xml| {
+            plain
+                .equal_with_redundant_justification_carrier(
+                    other,
+                    [(plain_xml, &bindings), (xml, &bindings)],
+                )
+                .unwrap()
+        };
+        assert_ne!(plain, redundant);
+        assert!(checked(&redundant, redundant_xml));
+        assert_eq!(
+            redundant.revision_xml[0],
+            format!(r#"<w:jc xmlns:v="urn:producer" w:val="left" xmlns:w="{W_NS}"/>"#).as_bytes()
+        );
+        let shadowed = r#"<w:jc xmlns:v="urn:changed" w:val="left"/>"#;
+        let foreign = r#"<w:jc xmlns:v="urn:producer" w:val="left" v:note="left"/>"#;
+        assert!(!checked(&parse(shadowed), shadowed));
+        assert!(!checked(&parse(foreign), foreign));
+        assert!(!checked(&redundant, plain_xml));
+    }
+
+    #[test]
+    fn protected_mark_bold_equality_preserves_every_other_carrier_byte() {
+        let bindings = [
+            ("xmlns:w".to_owned(), W_NS.to_owned()),
+            ("xmlns:v".to_owned(), "urn:producer".to_owned()),
+        ];
+        let owner = [
+            ("w".to_owned(), W_NS.to_owned()),
+            ("v".to_owned(), "urn:producer".to_owned()),
+        ];
+        let parse = |bold: &str| {
+            let xml = format!("<w:pPr><w:rPr>{bold}</w:rPr></w:pPr>");
+            let mut reader = Reader::from_str(&xml);
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            CT_PPr::from_xml_with_prefixes_and_owner_bindings(
+                &mut reader,
+                &["w".to_owned()],
+                &owner,
+            )
+            .unwrap()
+        };
+        let explicit = r#"<w:b w:val="true" w:unknown="word" v:note="producer"/>"#;
+        let implicit = r#"<w:b w:unknown="word" v:note="producer"/>"#;
+        let left = parse(explicit);
+        let right = parse(implicit);
+        assert_ne!(left, right);
+        let checked = |right: &CT_PPr, xml| {
+            left.protected_bold_spelling_equality(right, [(explicit, &bindings), (xml, &bindings)])
+                .unwrap()
+                .is_some()
+        };
+        assert!(checked(&right, implicit));
+        assert!(!checked(&right, explicit));
+        for changed in [
+            r#"<w:b w:unknown="changed" v:note="producer"/>"#,
+            r#"<w:b w:unknown="word" v:note="changed"/>"#,
+            r#"<w:b w:val="false" w:unknown="word" v:note="producer"/>"#,
+        ] {
+            assert!(!checked(&parse(changed), changed));
+        }
+        assert_ne!(left, right);
     }
 
     #[test]

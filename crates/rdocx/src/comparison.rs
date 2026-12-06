@@ -1778,8 +1778,8 @@ fn crossing_reply_additions(
         return Ok(None);
     }
     let markers = comparison_text_box_markers(&replay, edited, &stories, options)?;
-    if normalized_package(&replay, &stories, options, &markers)?
-        != normalized_package(edited, &other_stories, options, &markers)?
+    if normalized_package(&replay, &stories, options, &markers, None)?
+        != normalized_package(edited, &other_stories, options, &markers, None)?
     {
         return Ok(None);
     }
@@ -2051,6 +2051,7 @@ impl Document {
         metadata.ids.local_word_binding =
             foreign_word_binding(original_xml)? || foreign_word_binding(edited_xml)?;
         let mut diagnostics = Vec::new();
+        let mut protected_bold = Vec::new();
         let tracked_body = if !added_reply_ids.is_empty() {
             extract_body_inner(edited_xml)?.to_owned()
         } else if story_ignored(options, ComparisonStoryKind::Main) {
@@ -2109,6 +2110,7 @@ impl Document {
                 Some(([&original, &edited], &carried_links)),
                 &mut metadata,
                 &mut diagnostics,
+                Some(&mut protected_bold),
             )?
         };
         let mut tracked_xml = replace_body_inner(original_xml, &tracked_body)?.into_bytes();
@@ -2313,9 +2315,23 @@ impl Document {
             options,
             &text_box_markers,
             Some(&new_ids),
+            (!protected_bold.is_empty()).then_some((
+                protected_bold.as_slice(),
+                ProtectedBoldGuardRole::Accepted,
+                original.doc_part_name.as_str(),
+            )),
         )?;
-        let mut edited_package =
-            normalized_package(&edited, &edited_stories, options, &text_box_markers)?;
+        let mut edited_package = normalized_package(
+            &edited,
+            &edited_stories,
+            options,
+            &text_box_markers,
+            (!protected_bold.is_empty()).then_some((
+                protected_bold.as_slice(),
+                ProtectedBoldGuardRole::Edited,
+                edited.doc_part_name.as_str(),
+            )),
+        )?;
         let main_ignored = story_ignored(options, ComparisonStoryKind::Main);
         if main_ignored {
             edited_package.0 = accepted_body.0.clone();
@@ -2329,9 +2345,15 @@ impl Document {
                 options,
                 &text_box_markers,
                 Some(&new_ids),
+                None,
             );
-            let diagnostic_original =
-                normalized_package(&original, &original_stories, options, &text_box_markers);
+            let diagnostic_original = normalized_package(
+                &original,
+                &original_stories,
+                options,
+                &text_box_markers,
+                None,
+            );
             policy_diagnostic(
                 "global_guards",
                 serde_json::json!({
@@ -2408,9 +2430,19 @@ impl Document {
             options,
             &text_box_markers,
             Some(&new_ids),
+            (!protected_bold.is_empty()).then_some((
+                protected_bold.as_slice(),
+                ProtectedBoldGuardRole::Rejected,
+                original.doc_part_name.as_str(),
+            )),
         )?;
-        let mut original_package =
-            normalized_package(&original, &original_stories, options, &text_box_markers)?;
+        let mut original_package = normalized_package(
+            &original,
+            &original_stories,
+            options,
+            &text_box_markers,
+            None,
+        )?;
         if main_ignored {
             original_package.0 = rejected_package.0.clone();
         }
@@ -3777,6 +3809,7 @@ fn compare_story_inner_impl(
         None,
         metadata,
         diagnostics,
+        None,
     )
     .map_err(|error| Error::Other(format!("comparison failed in {location}: {error}")))
 }
@@ -9653,6 +9686,7 @@ fn resolved_package(
     options: &ComparisonOptions,
     text_box_markers: &TextBoxMarkers,
     custody_ids: Option<&HashSet<i32>>,
+    protected: ProtectedBoldGuard<'_>,
 ) -> Result<NormalizedPackage> {
     let mut resolved = candidate.clone_for_staging();
     let units = custody_ids
@@ -9662,7 +9696,7 @@ fn resolved_package(
     if let Some(units) = units {
         project_resolved_note_tombstones(candidate, &mut resolved, &units)?;
     }
-    normalized_package(&resolved, stories, options, text_box_markers)
+    normalized_package(&resolved, stories, options, text_box_markers, protected)
 }
 
 /// Comparison guards may omit only the current fully resolved units' transient
@@ -10342,11 +10376,21 @@ fn map_nested_conversion_metadata(
     Ok(())
 }
 
+#[derive(Clone, Copy)]
+enum ProtectedBoldGuardRole {
+    Edited,
+    Accepted,
+    Rejected,
+}
+
+type ProtectedBoldGuard<'a> = Option<(&'a [ProtectedBoldWitness], ProtectedBoldGuardRole, &'a str)>;
+
 fn normalized_package(
     document: &Document,
     stories: &[StoryPart],
     options: &ComparisonOptions,
     text_box_markers: &TextBoxMarkers,
+    protected: ProtectedBoldGuard<'_>,
 ) -> Result<NormalizedPackage> {
     let mut related = Vec::with_capacity(stories.len());
     for story in stories {
@@ -10437,6 +10481,7 @@ fn normalized_package(
         options,
         "body",
         Some((body_range.start, coordinates)),
+        protected,
     )?;
     Ok((main, related))
 }
@@ -11546,7 +11591,7 @@ fn guard_source_body(
     options: &ComparisonOptions,
 ) -> Result<Vec<GuardItem>> {
     guard_source_body_at(
-        model, source, bindings, document, owner, options, owner, None,
+        model, source, bindings, document, owner, options, owner, None, None,
     )
 }
 
@@ -11560,6 +11605,7 @@ fn guard_source_body_at(
     options: &ComparisonOptions,
     location: &str,
     coordinates: Option<SourceCoordinates>,
+    protected: ProtectedBoldGuard<'_>,
 ) -> Result<Vec<GuardItem>> {
     let ordinary_part = coordinates.is_some();
     #[cfg(test)]
@@ -11663,6 +11709,20 @@ fn guard_source_body_at(
     if let Some(inspection) = inspection {
         cleaned = inspection;
     }
+    if let Some((witnesses, role, expected_part)) = protected {
+        if owner != expected_part || owner != document.doc_part_name.as_str() {
+            return Err(Error::Other(
+                "comparison protected bold guard main part changed".into(),
+            ));
+        }
+        project_protected_guard_bold(
+            model,
+            &mut cleaned,
+            (source, &spans, bindings),
+            witnesses,
+            role,
+        )?;
+    }
     let content = project_source_body(
         model,
         &cleaned,
@@ -11689,6 +11749,57 @@ fn guard_source_body_at(
             }
         })
         .collect())
+}
+
+/// An earlier protected mark proof belongs to one actual source paragraph.
+/// Only the edited analysis clone receives the protected publication spelling.
+fn project_protected_guard_bold(
+    original: &CT_Document,
+    analysis: &mut CT_Document,
+    source: OriginalBodySource<'_>,
+    witnesses: &[ProtectedBoldWitness],
+    role: ProtectedBoldGuardRole,
+) -> Result<()> {
+    let (slot_role, input_role) = match role {
+        ProtectedBoldGuardRole::Edited => (1, 1),
+        ProtectedBoldGuardRole::Accepted => (1, 0),
+        ProtectedBoldGuardRole::Rejected => (0, 0),
+    };
+    let stale =
+        || Error::Other("comparison protected bold guard lost its exact owner or carrier".into());
+    for witness in witnesses {
+        let slot = witness.slots[slot_role];
+        let input = &witness.inputs[input_role];
+        let content = original.body.content.get(slot).ok_or_else(stale)?;
+        let (xml, actual) = ProtectedBoldInput::owner(source, slot, content, input.carrier_index)
+            .ok_or_else(stale)?;
+        let raw_owner: [u8; 32] = Sha256::digest(xml).into();
+        let scoped_owner: [u8; 32] = Sha256::digest(source_fragment(xml, source.2)?).into();
+        if actual != &input.carrier
+            || raw_owner != input.raw_owner
+            || scoped_owner != input.scoped_owner
+        {
+            return Err(stale());
+        }
+        if matches!(role, ProtectedBoldGuardRole::Edited) {
+            let BodyContent::Paragraph(paragraph) =
+                Arc::make_mut(analysis.body.content.get_mut(slot).ok_or_else(stale)?)
+            else {
+                return Err(stale());
+            };
+            let carrier = paragraph
+                .properties
+                .as_mut()
+                .and_then(|properties| properties.rpr.as_mut())
+                .and_then(|mark| mark.revision_xml.get_mut(input.carrier_index))
+                .ok_or_else(stale)?;
+            if *carrier != input.carrier {
+                return Err(stale());
+            }
+            carrier.clone_from(&witness.inputs[0].carrier);
+        }
+    }
+    Ok(())
 }
 
 fn guard_mask_coordinates(
@@ -11808,6 +11919,7 @@ fn guard_story_owners(
                 options,
                 &location,
                 Some((owner_start + inner.start, coordinates.clone())),
+                None,
             )?);
         }
     } else {
@@ -11821,6 +11933,7 @@ fn guard_story_owners(
             options,
             &format!("{}:{owner}", kind.label()),
             Some((root.start, coordinates)),
+            None,
         )?];
     }
     Ok(output)
@@ -14647,6 +14760,7 @@ fn compare_body(
     graph_documents: Option<([&Document; 2], &[CarriedRelationship])>,
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
+    protected_bold: Option<&mut Vec<ProtectedBoldWitness>>,
 ) -> Result<String> {
     let [original, edited] = documents;
     let mut frame = SourceSnapshots {
@@ -14739,6 +14853,7 @@ fn compare_body(
         held,
         metadata,
         diagnostics,
+        protected_bold,
     );
     metadata.source_frames.pop();
     result
@@ -14753,6 +14868,7 @@ fn compare_body_impl(
     held: [&HeldRevisions; 2],
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
+    mut protected_bold: Option<&mut Vec<ProtectedBoldWitness>>,
 ) -> Result<String> {
     let [held_original, held_edited] = held;
     let source_bindings = original_source.map_or(&[][..], |(_, _, bindings)| bindings);
@@ -14912,6 +15028,7 @@ fn compare_body_impl(
                 let edited_content = edited.body.content[right].as_ref();
                 let protected = held_original.holds(Some(left)) || held_edited.holds(Some(right));
                 let same_source = held_original.same_owner_source(left, held_edited, right);
+                let mut protected_spelling = None;
                 let equal = original_content == edited_content
                     || !metadata.leaf_capture
                         && if protected {
@@ -14920,7 +15037,17 @@ fn compare_body_impl(
                                 edited_content,
                                 &protected_equality_options,
                                 metadata,
-                            )
+                            ) || same_source
+                                && location == "body"
+                                && original_source.is_some_and(|source| {
+                                    protected_spelling =
+                                        protected_paragraph_property_spelling_equal(
+                                            [original_content, edited_content],
+                                            [(source, left), (edited_source, right)],
+                                        )
+                                        .unwrap_or(None);
+                                    protected_spelling.is_some()
+                                })
                         } else {
                             match (original_content, edited_content) {
                                 (BodyContent::Paragraph(left), BodyContent::Paragraph(right)) => {
@@ -14976,6 +15103,33 @@ fn compare_body_impl(
                 // required bindings additionally prove a field owner's no-op.
                 let field_dispatch = needs_field_dispatch && !same_physical_source;
                 let compared = if equal && !field_dispatch && (!protected || same_source) {
+                    if let (
+                        Some(witnesses),
+                        Some(ProtectedSpelling::Bold(carriers)),
+                        Some(original_source),
+                    ) = (
+                        protected_bold.as_deref_mut(),
+                        protected_spelling,
+                        original_source,
+                    ) {
+                        witnesses.push(ProtectedBoldWitness {
+                            slots: [left, right],
+                            inputs: [
+                                ProtectedBoldInput::observe(
+                                    original_source,
+                                    left,
+                                    original_content,
+                                    carriers[0],
+                                )?,
+                                ProtectedBoldInput::observe(
+                                    edited_source,
+                                    right,
+                                    edited_content,
+                                    carriers[1],
+                                )?,
+                            ],
+                        });
+                    }
                     if let Some((source, spans, _)) = original_source {
                         source
                             .get(spans[left].clone())
@@ -18150,6 +18304,185 @@ fn coalesced_paragraph_signature(paragraph: &CT_P, options: &ComparisonOptions) 
         "{}:{properties:?}:{unprotected_edges:?}",
         paragraph_signature_with_options(paragraph, &scalar)
     )
+}
+
+enum ProtectedSpelling {
+    Justification,
+    Bold([usize; 2]),
+}
+
+struct ProtectedBoldWitness {
+    slots: [usize; 2],
+    inputs: [ProtectedBoldInput; 2],
+}
+
+struct ProtectedBoldInput {
+    raw_owner: [u8; 32],
+    scoped_owner: [u8; 32],
+    carrier_index: usize,
+    carrier: Vec<u8>,
+}
+
+impl ProtectedBoldInput {
+    fn observe(
+        (source, spans, bindings): OriginalBodySource<'_>,
+        slot: usize,
+        content: &BodyContent,
+        carrier_index: usize,
+    ) -> Result<Self> {
+        let (xml, carrier) = Self::owner((source, spans, bindings), slot, content, carrier_index)
+            .ok_or_else(|| {
+            Error::Other("protected bold proof lost its exact input owner".into())
+        })?;
+        Ok(Self {
+            raw_owner: Sha256::digest(xml).into(),
+            scoped_owner: Sha256::digest(source_fragment(xml, bindings)?).into(),
+            carrier_index,
+            carrier: carrier.clone(),
+        })
+    }
+
+    fn owner<'source, 'model>(
+        (source, spans, _): OriginalBodySource<'source>,
+        slot: usize,
+        content: &'model BodyContent,
+        carrier_index: usize,
+    ) -> Option<(&'source str, &'model Vec<u8>)> {
+        let BodyContent::Paragraph(paragraph) = content else {
+            return None;
+        };
+        let xml = source.get(spans.get(slot)?.clone())?;
+        let carrier = paragraph
+            .properties
+            .as_ref()?
+            .rpr
+            .as_ref()?
+            .revision_xml
+            .get(carrier_index)?;
+        Some((xml, carrier))
+    }
+}
+
+/// Compare the proven physical spelling differences of the held paragraph properties.
+fn protected_paragraph_property_spelling_equal(
+    owners: [&BodyContent; 2],
+    sources: [(OriginalBodySource<'_>, usize); 2],
+) -> Result<Option<ProtectedSpelling>> {
+    let [BodyContent::Paragraph(left), BodyContent::Paragraph(right)] = owners else {
+        return Ok(None);
+    };
+    let (Some(left_properties), Some(right_properties)) = (&left.properties, &right.properties)
+    else {
+        return Ok(None);
+    };
+    // Keep the same typed equality for every field outside paragraph properties.
+    let [left_fields, right_fields] = [left.as_ref(), right.as_ref()].map(|paragraph| {
+        let CT_P {
+            properties: _,
+            runs,
+            hyperlinks,
+            comment_ranges,
+            bookmark_markers,
+            extra_xml,
+            content_controls,
+            revisions,
+            equations,
+            rubies,
+        } = paragraph;
+        (
+            runs,
+            hyperlinks,
+            comment_ranges,
+            bookmark_markers,
+            extra_xml,
+            content_controls,
+            revisions,
+            equations,
+            rubies,
+        )
+    });
+    if left_fields != right_fields {
+        return Ok(None);
+    }
+
+    fn unique_property_child<'a>(
+        owner: &'a str,
+        inherited: &NamespaceBindings,
+        local: &str,
+    ) -> Result<Option<(&'a str, NamespaceBindings)>> {
+        let spans = direct_word_element_spans_in_scope(owner, local, inherited)?;
+        let [span] = spans.as_slice() else {
+            return Ok(None);
+        };
+        let Some(xml) = owner.get(span.clone()) else {
+            return Ok(None);
+        };
+        Ok(Some((xml, actual_root_bindings(owner, inherited)?)))
+    }
+
+    fn select_properties<'source>(
+        ((story, spans, bindings), index): (OriginalBodySource<'source>, usize),
+    ) -> Result<Option<(&'source str, NamespaceBindings)>> {
+        let Some(paragraph) = spans.get(index).and_then(|span| story.get(span.clone())) else {
+            return Ok(None);
+        };
+        unique_property_child(paragraph, &bindings.to_vec(), "pPr")
+    }
+
+    let [original, edited] = sources;
+    let Some((original_properties, original_parent)) = select_properties(original)? else {
+        return Ok(None);
+    };
+    let Some((edited_properties, edited_parent)) = select_properties(edited)? else {
+        return Ok(None);
+    };
+    if let Some((original_xml, original_bindings)) =
+        unique_property_child(original_properties, &original_parent, "jc")?
+        && let Some((edited_xml, edited_bindings)) =
+            unique_property_child(edited_properties, &edited_parent, "jc")?
+        && left_properties.equal_with_redundant_justification_carrier(
+            right_properties,
+            [
+                (original_xml, &original_bindings),
+                (edited_xml, &edited_bindings),
+            ],
+        )?
+    {
+        return Ok(Some(ProtectedSpelling::Justification));
+    }
+
+    if ![left_properties, right_properties]
+        .iter()
+        .all(|properties| {
+            properties
+                .rpr
+                .as_ref()
+                .is_some_and(|mark| mark.bold == Some(true))
+        })
+    {
+        return Ok(None);
+    }
+    let (Some((original_mark, original_parent)), Some((edited_mark, edited_parent))) = (
+        unique_property_child(original_properties, &original_parent, "rPr")?,
+        unique_property_child(edited_properties, &edited_parent, "rPr")?,
+    ) else {
+        return Ok(None);
+    };
+    let (Some((original_xml, original_bindings)), Some((edited_xml, edited_bindings))) = (
+        unique_property_child(original_mark, &original_parent, "b")?,
+        unique_property_child(edited_mark, &edited_parent, "b")?,
+    ) else {
+        return Ok(None);
+    };
+    Ok(left_properties
+        .protected_bold_spelling_equality(
+            right_properties,
+            [
+                (original_xml, &original_bindings),
+                (edited_xml, &edited_bindings),
+            ],
+        )?
+        .map(ProtectedSpelling::Bold))
 }
 
 /// Compare complete protected owners, coalescing only their actual paragraph
@@ -35255,6 +35588,85 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 mod tests {
 
     #[test]
+    fn protected_bold_guard_requires_the_actual_source_slot_and_lexical_owner() {
+        use super::*;
+
+        let bindings = vec![
+            ("xmlns:w".to_owned(), W_NS.to_owned()),
+            ("xmlns:v".to_owned(), "urn:producer".to_owned()),
+        ];
+        let body = |attribute| {
+            format!(
+                r#"<w:p><w:pPr><w:rPr><w:b{attribute} w:unknown="word" v:note="producer"/></w:rPr></w:pPr><w:ins w:id="8" w:author="A"><w:r><w:t>old</w:t></w:r></w:ins></w:p><w:p/>"#
+            )
+        };
+        let before = body(r#" w:val="true""#);
+        let after = body("");
+        let [left, right] =
+            [&before, &after].map(|source| story_document(source, &bindings).unwrap());
+        let [left_spans, right_spans] =
+            [&before, &after].map(|source| story_content_spans(source, &bindings).unwrap());
+        let left_source = (before.as_str(), left_spans.as_slice(), bindings.as_slice());
+        let right_source = (after.as_str(), right_spans.as_slice(), bindings.as_slice());
+        let [left_owner, right_owner] = [&left, &right].map(|model| model.body.content[0].as_ref());
+        let Some(ProtectedSpelling::Bold(indices)) = protected_paragraph_property_spelling_equal(
+            [left_owner, right_owner],
+            [(left_source, 0), (right_source, 0)],
+        )
+        .unwrap() else {
+            panic!("actual held comparison must prove both mark carriers");
+        };
+        let mut witnesses = [ProtectedBoldWitness {
+            slots: [0, 0],
+            inputs: [
+                ProtectedBoldInput::observe(left_source, 0, left_owner, indices[0]).unwrap(),
+                ProtectedBoldInput::observe(right_source, 0, right_owner, indices[1]).unwrap(),
+            ],
+        }];
+        let mut projected = right.clone();
+        project_protected_guard_bold(
+            &right,
+            &mut projected,
+            right_source,
+            &witnesses,
+            ProtectedBoldGuardRole::Edited,
+        )
+        .unwrap();
+        assert_eq!(projected.body.content, left.body.content);
+        assert_ne!(right.body.content, left.body.content);
+        for role in [
+            ProtectedBoldGuardRole::Accepted,
+            ProtectedBoldGuardRole::Rejected,
+        ] {
+            let mut resolved = left.clone();
+            project_protected_guard_bold(&left, &mut resolved, left_source, &witnesses, role)
+                .unwrap();
+            assert_eq!(resolved.body.content, left.body.content);
+            assert!(
+                project_protected_guard_bold(
+                    &right,
+                    &mut projected,
+                    right_source,
+                    &witnesses,
+                    role
+                )
+                .is_err()
+            );
+        }
+        witnesses[0].slots[1] = 1;
+        assert!(
+            project_protected_guard_bold(
+                &right,
+                &mut projected,
+                right_source,
+                &witnesses,
+                ProtectedBoldGuardRole::Edited
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
     fn q3336_public_new_justification_survives_real_accept_and_reject() {
         use super::*;
         fn document(properties: &str, story: &str, source_opaque: bool) -> (Document, String) {
@@ -38728,6 +39140,7 @@ mod tests {
                     None,
                     &mut metadata,
                     &mut Vec::new(),
+                    None,
                 )
                 .unwrap();
                 let (wrapped, offset) = story_wrapper(&tracked, &lc).unwrap();
@@ -39133,6 +39546,7 @@ mod tests {
                 None,
                 &mut metadata,
                 &mut Vec::new(),
+                None,
             )
             .unwrap();
             let prior = metadata
@@ -39645,6 +40059,7 @@ mod tests {
                 None,
                 &mut metadata,
                 &mut Vec::new(),
+                None,
             )
             .unwrap();
             let (wrapped, body_offset) = story_wrapper(&tracked, &lc).unwrap();
@@ -43215,6 +43630,7 @@ mod tests {
                 &options,
                 "body",
                 Some((range.start, Vec::new())),
+                None,
             )
             .unwrap(),
             Vec::new(),
@@ -43222,7 +43638,7 @@ mod tests {
         assert_eq!(expected.0.len(), 2);
         let scope = Fx294WorkWindow::begin();
         let actual =
-            normalized_package(&document, &[], &options, &TextBoxMarkers::default()).unwrap();
+            normalized_package(&document, &[], &options, &TextBoxMarkers::default(), None).unwrap();
         let actual_work = scope.finish();
         assert_eq!(actual, expected);
         assert_eq!(document.document, before_model);
@@ -43516,11 +43932,11 @@ mod tests {
             main_body_source(selected_source.as_bytes()).unwrap();
             let one_scan = scope.finish();
             let scope = Fx294WorkWindow::begin();
-            let actual = normalized_package(&document, &[], &options, &markers).unwrap();
+            let actual = normalized_package(&document, &[], &options, &markers, None).unwrap();
             let current_work = scope.finish();
             let scope = Fx294WorkWindow::begin();
             FX294_LEGACY_BODY.with(|legacy| legacy.set(true));
-            let old = normalized_package(&document, &[], &options, &markers).unwrap();
+            let old = normalized_package(&document, &[], &options, &markers, None).unwrap();
             let old_work = scope.finish();
             assert_eq!(
                 actual, old,
@@ -43544,10 +43960,10 @@ mod tests {
         for bad in [b"not an XML Word root".as_slice(), b"<w:document xmlns:w='urn:foreign'><w:body/></w:document>", b"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body><w:p></w:body></w:document>"] {
             let mut document = Document::new();
             document.package.set_part(&document.doc_part_name, bad.to_vec());
-            let current = normalized_package(&document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default()).unwrap_err();
+            let current = normalized_package(&document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
             let scope = Fx294WorkWindow::begin();
             FX294_LEGACY_BODY.with(|legacy| legacy.set(true));
-            let old = normalized_package(&document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default()).unwrap_err();
+            let old = normalized_package(&document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
             let work = scope.finish();
             assert_eq!(std::mem::discriminant(&current), std::mem::discriminant(&old));
             assert_eq!(current.to_string(), old.to_string());
@@ -43725,9 +44141,10 @@ mod tests {
                     );
                 }
                 assert_eq!(
-                    normalized_package(&reopened, &[], &options, &TextBoxMarkers::default())
+                    normalized_package(&reopened, &[], &options, &TextBoxMarkers::default(), None)
                         .unwrap(),
-                    normalized_package(&wanted, &[], &options, &TextBoxMarkers::default()).unwrap()
+                    normalized_package(&wanted, &[], &options, &TextBoxMarkers::default(), None)
+                        .unwrap()
                 );
                 for i in 0..8 {
                     let word = if accept && i % 2 == 0 { "new" } else { "old" };
@@ -50616,8 +51033,8 @@ mod tests {
         assert_ne!(left_grouped, right_grouped);
         let markers = super::TextBoxMarkers::default();
         assert_ne!(
-            super::normalized_package(&left, &[], &options, &markers).unwrap(),
-            super::normalized_package(&right, &[], &options, &markers).unwrap()
+            super::normalized_package(&left, &[], &options, &markers, None).unwrap(),
+            super::normalized_package(&right, &[], &options, &markers, None).unwrap()
         );
     }
 
@@ -52197,6 +52614,7 @@ mod tests {
                 &options,
                 &markers,
                 None,
+                None,
             )
             .unwrap();
             let rejected = resolved_package(
@@ -52206,10 +52624,13 @@ mod tests {
                 &options,
                 &markers,
                 None,
+                None,
             )
             .unwrap();
-            let wanted_accepted = normalized_package(&edited, &[], &options, &markers).unwrap();
-            let wanted_rejected = normalized_package(&original, &[], &options, &markers).unwrap();
+            let wanted_accepted =
+                normalized_package(&edited, &[], &options, &markers, None).unwrap();
+            let wanted_rejected =
+                normalized_package(&original, &[], &options, &markers, None).unwrap();
             eprintln!(
                 "POLICY_SIGNATURE_DIAGNOSTIC {}",
                 serde_json::json!({
@@ -52483,7 +52904,7 @@ mod tests {
         let identity = |inner: &str, metadata: &str, options: &ComparisonOptions| {
             let document = issue425_guard_fixture(inner, metadata);
             let markers = comparison_text_box_markers(&document, &document, &[], options).unwrap();
-            normalized_package(&document, &[], options, &markers).unwrap()
+            normalized_package(&document, &[], options, &markers, None).unwrap()
         };
         let wanted = identity(baseline, "original", &options);
         assert_eq!(
@@ -53983,6 +54404,7 @@ mod tests {
                         &options,
                         &markers,
                         None,
+                        None,
                     );
                     let rejected = resolved_package(
                         &candidate,
@@ -53991,9 +54413,12 @@ mod tests {
                         &options,
                         &markers,
                         None,
+                        None,
                     );
-                    let wanted_accepted = normalized_package(&edited, &[], &options, &markers);
-                    let wanted_rejected = normalized_package(&before, &[], &options, &markers);
+                    let wanted_accepted =
+                        normalized_package(&edited, &[], &options, &markers, None);
+                    let wanted_rejected =
+                        normalized_package(&before, &[], &options, &markers, None);
                     policy_diagnostic(
                         "independent_paired_vectors",
                         serde_json::json!({"representation":representation,"equal_text":equal,"new_ids":metadata.ids.used,"suppressed":metadata.projected_textbox_noop,
@@ -55054,6 +55479,7 @@ mod tests {
                                     &story_parts_with_options(&reopened, &options).unwrap(),
                                     &options,
                                     &markers,
+                                    None,
                                 )
                                 .unwrap();
                                 let wanted = normalized_package(
@@ -55065,6 +55491,7 @@ mod tests {
                                     .unwrap(),
                                     &options,
                                     &markers,
+                                    None,
                                 )
                                 .unwrap();
                                 let actual_fields = actual
@@ -55163,9 +55590,14 @@ mod tests {
                         2
                     );
                     let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
-                    let package =
-                        normalized_package(&reopened, &[], &options, &TextBoxMarkers::default())
-                            .unwrap();
+                    let package = normalized_package(
+                        &reopened,
+                        &[],
+                        &options,
+                        &TextBoxMarkers::default(),
+                        None,
+                    )
+                    .unwrap();
                     let fields = package
                         .0
                         .iter()
@@ -55287,6 +55719,7 @@ mod tests {
                             &[],
                             &options,
                             &TextBoxMarkers::default(),
+                            None,
                         )
                         .unwrap();
                         let fields = package
@@ -55350,8 +55783,8 @@ mod tests {
                     );
                     let markers = TextBoxMarkers::default();
                     assert_ne!(
-                        normalized_package(&current, &[], &options, &markers).unwrap(),
-                        normalized_package(&changed, &[], &options, &markers).unwrap(),
+                        normalized_package(&current, &[], &options, &markers, None).unwrap(),
+                        normalized_package(&changed, &[], &options, &markers, None).unwrap(),
                         "opaque property payload must remain visible: control={control}, {payload}",
                     );
                     assert!(
@@ -55401,6 +55834,7 @@ mod tests {
                 None,
                 &mut metadata,
                 &mut Vec::new(),
+                None,
             )
             .unwrap();
             assert_eq!(metadata.field_conversions.len(), 1);
@@ -55415,6 +55849,7 @@ mod tests {
                     &[],
                     &options,
                     &markers,
+                    None,
                 )
                 .unwrap();
                 let mut resolved = candidate.clone_for_staging();
@@ -55427,7 +55862,8 @@ mod tests {
                     .unwrap(),
                     2
                 );
-                let mut actual = normalized_package(&resolved, &[], &options, &markers).unwrap();
+                let mut actual =
+                    normalized_package(&resolved, &[], &options, &markers, None).unwrap();
                 validate_field_conversion_role(
                     &candidate,
                     &mut actual,
@@ -55481,8 +55917,8 @@ mod tests {
                     let mut package = resolved.package.clone();
                     package.set_part(&resolved.doc_part_name, changed.into_bytes());
                     let changed = Document::from_package(package).unwrap();
-                    let result = normalized_package(&changed, &[], &options, &markers).and_then(
-                        |mut actual| {
+                    let result = normalized_package(&changed, &[], &options, &markers, None)
+                        .and_then(|mut actual| {
                             validate_field_conversion_role(
                                 &candidate,
                                 &mut actual,
@@ -55498,8 +55934,7 @@ mod tests {
                                 ));
                             }
                             Ok(())
-                        },
-                    );
+                        });
                     assert!(
                         result.is_err(),
                         "{label} role={role} ignore_formatting={ignore_formatting}"
@@ -55540,7 +55975,7 @@ mod tests {
                         _ => unreachable!(),
                     }
                     let mut actual =
-                        normalized_package(&resolved, &[], &options, &markers).unwrap();
+                        normalized_package(&resolved, &[], &options, &markers, None).unwrap();
                     assert!(
                         validate_field_conversion_role(
                             &candidate,
@@ -55555,7 +55990,8 @@ mod tests {
                         "{corruption} role={role}"
                     );
                 }
-                let mut unproven = normalized_package(&resolved, &[], &options, &markers).unwrap();
+                let mut unproven =
+                    normalized_package(&resolved, &[], &options, &markers, None).unwrap();
                 assert!(
                     validate_field_conversion_role(
                         &candidate,
@@ -55680,6 +56116,7 @@ mod tests {
                             &[],
                             &options,
                             &TextBoxMarkers::default(),
+                            None,
                         )
                         .unwrap();
                         let mut resolved = candidate.clone_for_staging();
@@ -55697,6 +56134,7 @@ mod tests {
                             &[],
                             &options,
                             &TextBoxMarkers::default(),
+                            None,
                         )
                         .unwrap();
                         validate_field_conversion_role(
@@ -55741,6 +56179,7 @@ mod tests {
                             &[],
                             &options,
                             &TextBoxMarkers::default(),
+                            None,
                         )
                         .unwrap();
                         assert!(
@@ -55864,6 +56303,7 @@ mod tests {
                     None,
                     &mut metadata,
                     &mut Vec::new(),
+                    None,
                 )
                 .unwrap();
                 assert_eq!(metadata.field_conversions.len(), 2);
@@ -55875,6 +56315,7 @@ mod tests {
                         &[],
                         &options,
                         &TextBoxMarkers::default(),
+                        None,
                     )
                     .unwrap();
                     let mut resolved = candidate.clone_for_staging();
@@ -55887,9 +56328,14 @@ mod tests {
                         .unwrap(),
                         4
                     );
-                    let mut actual =
-                        normalized_package(&resolved, &[], &options, &TextBoxMarkers::default())
-                            .unwrap();
+                    let mut actual = normalized_package(
+                        &resolved,
+                        &[],
+                        &options,
+                        &TextBoxMarkers::default(),
+                        None,
+                    )
+                    .unwrap();
                     validate_field_conversion_role(
                         &candidate,
                         &mut actual,
@@ -55909,9 +56355,14 @@ mod tests {
                         swapped[0].generated_spans, swapped[1].generated_spans,
                         "equal payloads must not supply occurrence identity"
                     );
-                    let mut actual =
-                        normalized_package(&resolved, &[], &options, &TextBoxMarkers::default())
-                            .unwrap();
+                    let mut actual = normalized_package(
+                        &resolved,
+                        &[],
+                        &options,
+                        &TextBoxMarkers::default(),
+                        None,
+                    )
+                    .unwrap();
                     assert!(
                         validate_field_conversion_role(
                             &candidate,
@@ -56080,8 +56531,14 @@ mod tests {
                     ..Default::default()
                 };
                 let identity = |document: &Document| {
-                    normalized_package(document, &stories, &options, &TextBoxMarkers::default())
-                        .unwrap()
+                    normalized_package(
+                        document,
+                        &stories,
+                        &options,
+                        &TextBoxMarkers::default(),
+                        None,
+                    )
+                    .unwrap()
                 };
                 let baseline = identity(&original);
                 assert_eq!(baseline, identity(&original.clone_for_staging()));
@@ -56188,8 +56645,9 @@ mod tests {
                 comparison_text_box_markers(&original, &edited, &original_stories, &options)
                     .unwrap();
             let original_vector =
-                normalized_package(&original, &original_stories, &options, &markers);
-            let edited_vector = normalized_package(&edited, &edited_stories, &options, &markers);
+                normalized_package(&original, &original_stories, &options, &markers, None);
+            let edited_vector =
+                normalized_package(&edited, &edited_stories, &options, &markers, None);
             let source_fields = |document: &Document| {
                 let mut fields = Vec::new();
                 crate::document::visit_body_paragraphs(
@@ -56251,6 +56709,7 @@ mod tests {
                             &story_parts_with_options(&reopened, &options).unwrap(),
                             &options,
                             &markers,
+                            None,
                         );
                         policy_diagnostic(
                             "destination_case_resolved",
@@ -56508,7 +56967,7 @@ mod tests {
         let identity = |inner: &str| {
             let document = issue425_guard_fixture(inner, "original");
             let markers = comparison_text_box_markers(&document, &document, &[], &options).unwrap();
-            normalized_package(&document, &[], &options, &markers).unwrap()
+            normalized_package(&document, &[], &options, &markers, None).unwrap()
         };
         let baseline = r#"<w:p xmlns:x="urn:producer"><w:r><w:t x:unknown="same">Repeated.</w:t><w:t x:unknown="same">Repeated.</w:t><w:t x:unknown="empty"/><w:t x:unknown="empty"/><w:t xml:space="preserve" x:unknown="space"> </w:t></w:r></w:p>"#;
         let expected = identity(baseline);
@@ -56544,7 +57003,7 @@ mod tests {
                 let document = issue425_guard_fixture(inner, "original");
                 let markers =
                     comparison_text_box_markers(&document, &document, &[], &options).unwrap();
-                normalized_package(&document, &[], &options, &markers).unwrap()
+                normalized_package(&document, &[], &options, &markers, None).unwrap()
             };
             let baseline = r#"<w:p xmlns:x="urn:producer"><w:r><w:t x:unknown="same">A much.</w:t><w:t x:unknown="A"/><w:t x:unknown="B"/></w:r></w:p>"#;
             let expected = identity(baseline);
