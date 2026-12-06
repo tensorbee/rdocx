@@ -17351,3 +17351,11 @@ All 27 exact canonical comparison and duplicate record tests passed. Strict Clip
 ## Q-S961-INT-3367, Assert the completed range after selected border copying consumes its staging slot
 
 The successful copied border control checks for a pending copied range after the existing completion method moves that range into the physical source and emitted coordinates. Check the actual completed source and emitted range, the same live parent and the consumed staging slot. Keep the separate finite write failure and its no-root assertion.
+
+## Q-S961-INT-3368, Include the existing isolated drawing edit observer operand
+
+The isolated drawing candidate uses an old single-argument call shape at one production and four test sites. The active observation version also takes a private optional output. Supply absence at the five ordinary calls, preserve the actual validation scan and discarded tentative edits, and rerun the complete drawing case set.
+
+## Q-S961-INT-3369, Remove the unused parent import in the new drawing control
+
+The isolated drawing build reports an unused wildcard import in the direct generic drawing guard control. Remove that unused import and preserve the fully qualified calls and exact successful and failing inputs.
