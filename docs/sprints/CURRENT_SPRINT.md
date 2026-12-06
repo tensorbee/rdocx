@@ -18730,3 +18730,21 @@ The independent startup pilot review found that a caller flag can accept unverif
 The independent related diagnostic controller review found that a timeout or interruption can end Cargo while leaving a compiler using the diagnostic source. Own the full child process group and verify its exit before reversing. Retain the diagnostic source and record the exact unresolved group when cleanup cannot verify exit.
 
 The original aggregate completed all 126 cases on the exact core binary after lifting the controller timeout. All ten shorter selectors and strict Clippy also passed the exact core. The independent eager map and actual callback identity controls still require execution through the repaired diagnostic controller.
+
+## Q-S961-INT-3483, Rebuild the ordinary Native pilot comparator from its frozen source
+
+The exact ordinary Native executable recorded by the original catalogue was overwritten at its reusable Cargo artifact path by a later build. Create and authenticate a new ordinary libtest from the unchanged committed source and verify its complete registered and ignored rosters. Preserve the original evidence and use distinct physical source and target trees for the ordinary and private pilot subjects.
+
+## Q-S961-INT-3484, Own and freeze every source tree used by the Native pilot producer
+
+The independent producer review found that two equal snapshots of an externally supplied writable directory do not prove what the compiler read between them. Stage the source from the authenticated Git tree and approved overlay inside the producer, retain stable physical ownership through the compiler run, and refuse a source mutation or replacement. Preserve exact source membership, mode and artifact validation.
+
+## Q-S961-INT-3485, Drain the Native pilot compiler group on every exit path
+
+The independent startup producer review found that cancelling a compile can release the repository lane while compiler descendants are active. Reuse the reviewed child-group ownership and exit checks for each actual build. Retain the source lease and record any unresolved group before considering another build.
+
+## Q-S961-INT-3486, Select the intended original Header item for first-copy evidence
+
+The compiled related diagnostic observes two items in the original public Header where its trial assumes one. Identify the intended original item independently of the callback correspondence and account for the other reached item. Verify the existing callback binding, exact first reservation, funded copy and unfunded refusal against that real item.
+
+The actual eager and deferred reader observations match package bytes, range geometry, both namespace maps and Word events. The ordinary stale reader matches semantically. Each funded repeat or finish charges 98 bytes with zero new source credit and one physical copy. Each exhausted arm reaches the 98-byte request with zero charge and no materialization.
