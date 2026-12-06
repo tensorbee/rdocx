@@ -18724,3 +18724,9 @@ The second independent related publication review confirms the first reservation
 ## Q-S961-INT-3481, Authenticate the full source and producer of the Native startup pilot
 
 The independent startup pilot review found that a caller flag can accept unverified shipping files outside the known private owners. Check the complete frozen source, the verified overlay and the actual compiler start and exit receipts before accepting the named executable. Reject a changed shipping file or substituted build even when the input receipt claims it is authenticated.
+
+## Q-S961-INT-3482, Require diagnostic tool descendants to exit before reversal
+
+The independent related diagnostic controller review found that a timeout or interruption can end Cargo while leaving a compiler using the diagnostic source. Own the full child process group and verify its exit before reversing. Retain the diagnostic source and record the exact unresolved group when cleanup cannot verify exit.
+
+The original aggregate completed all 126 cases on the exact core binary after lifting the controller timeout. All ten shorter selectors and strict Clippy also passed the exact core. The independent eager map and actual callback identity controls still require execution through the repaired diagnostic controller.
