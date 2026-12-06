@@ -18314,3 +18314,7 @@ The revised lower corpus control does not compile because its private XML write 
 ## Q-S961-INT-3380, Bound the stalled LibreOffice conversion and retain the exact successful retry
 
 The pinned conditional table case found the expected executables, then the owned headless process stalled after macOS service connection errors. The integrator stopped only that authenticated process and kept the resulting failed receipt. The exact current integration executable then passed the complete case in a bounded retry with the same authenticated oracle tools and input.
+
+## Q-S961-INT-3381, End the source borrow before applying the damaged drawing part
+
+The drawing inverse control fails to compile with E0502 because the transplant branch mutates the package while the source story borrow is used by a later assertion. Select the changed part and bytes within the borrowing scope, then apply that single mutation. Keep the actual package reopen, metadata and atomic refusal assertions for all cases.
