@@ -17359,3 +17359,15 @@ The isolated drawing candidate uses an old single-argument call shape at one pro
 ## Q-S961-INT-3369, Remove the unused parent import in the new drawing control
 
 The isolated drawing build reports an unused wildcard import in the direct generic drawing guard control. Remove that unused import and preserve the fully qualified calls and exact successful and failing inputs.
+
+## Q-S961-INT-3370, Keep the plain story resolution wrapper in its actual test scope
+
+The drawing candidate routes production callers through the checked drawing receiver. The isolated build now reports the original plain private wrapper unused outside tests. Retain the existing test callers and exact wrapper behavior under their applicable build. Confirm the real ordinary caller census and warning-free build.
+
+## Q-S961-INT-3371, Use an actual earlier writer error in the drawing resolution controls
+
+Two drawing controls stop because their injected paragraph root-attribute records serialize successfully. The unmatched partial control and the original complete drawing comparison pass. Replace the two assumed writer errors with an original checked writer failure taken from a real producing path. Compare exact old error and unchanged inputs, and retain all preceding drawing and scope assertions.
+
+## Q-S961-INT-3372, Trace the lost drawing locator through the actual saved candidate
+
+The single-channel loss control reaches its marker variant and accepts the locally changed package. Determine whether the exact changed physical marker reaches the existing staged writer and tree observer. If the stage restores it, construct the actual externally saved and reopened loss and retain exact package atomicity. If a surviving record still loses its marker at the receiver, fix that actual unchecked path. Keep every other lost-channel control and the existing joint-erasure boundary.
