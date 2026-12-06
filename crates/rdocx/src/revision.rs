@@ -5793,6 +5793,95 @@ impl<'a> XmlTree<'a> {
         Ok(Some(markers))
     }
 
+    fn prior_represents_current_opaque_children(
+        &self,
+        owner: usize,
+        prior: usize,
+        selected: &HashSet<usize>,
+    ) -> bool {
+        let element = &self.elements[owner];
+        let previous = &self.elements[prior];
+        if !element.word
+            || element.local != "pPr"
+            || !previous.word
+            || previous.local != "pPr"
+            || selected.len() != 1
+        {
+            return false;
+        }
+        let Some(&change) = selected.iter().next() else {
+            return false;
+        };
+        let Some(change_element) = self.elements.get(change) else {
+            return false;
+        };
+        if !change_element.word
+            || change_element.local != "pPrChange"
+            || change_element.parent != Some(owner)
+            || change_element.children.as_slice() != [prior]
+            || previous.parent != Some(change)
+            || !change_element
+                .revision
+                .as_ref()
+                .is_some_and(|metadata| metadata.kind == RevisionKind::ParagraphPropertyChange)
+        {
+            return false;
+        }
+        let plain_gaps = |index: usize| {
+            let element = &self.elements[index];
+            let mut cursor = element.open_end;
+            for child in &element.children {
+                let child = &self.elements[*child];
+                if !self
+                    .source
+                    .get(cursor..child.start)
+                    .is_some_and(|gap| gap.iter().all(u8::is_ascii_whitespace))
+                {
+                    return false;
+                }
+                cursor = child.end;
+            }
+            self.source
+                .get(cursor..element.close_start)
+                .is_some_and(|gap| gap.iter().all(u8::is_ascii_whitespace))
+        };
+        if !plain_gaps(owner) || !plain_gaps(prior) {
+            return false;
+        }
+        let mut current = element
+            .children
+            .iter()
+            .copied()
+            .filter(|index| !self.elements[*index].word);
+        let mut old = previous
+            .children
+            .iter()
+            .copied()
+            .filter(|index| !self.elements[*index].word);
+        let mut nonempty = false;
+        loop {
+            match (current.next(), old.next()) {
+                (Some(current), Some(old)) => {
+                    let current_element = &self.elements[current];
+                    let old_element = &self.elements[old];
+                    if current_element.revision.is_some()
+                        || old_element.revision.is_some()
+                        || self.subtree_contains_revision(current)
+                        || self.subtree_contains_revision(old)
+                        || self.source[current_element.start..current_element.end]
+                            != self.source[old_element.start..old_element.end]
+                        || self.source_scope(current) != self.source_scope(old)
+                    {
+                        return false;
+                    }
+                    nonempty = true;
+                }
+                (None, None) => return nonempty,
+                _ => return false,
+            }
+        }
+    }
+
     /// Render the children of a property owner that its rejected prior value
     /// does not replace.
     ///
@@ -5814,6 +5903,9 @@ impl<'a> XmlTree<'a> {
         // including opaque children. Independently scoped revision markers
         // remain current children and resolve through the normal selection.
         let replaces_run_properties = prior.is_some() && element.word && element.local == "rPr";
+        let prior_represents_opaque = prior.is_some_and(|prior| {
+            self.prior_represents_current_opaque_children(owner, prior, selected)
+        });
         let mut output = Vec::new();
         for child in &element.children {
             let child_element = &self.elements[*child];
@@ -5850,12 +5942,12 @@ impl<'a> XmlTree<'a> {
                     || retained_revision_local(&element.local, &child_element.local)
                     || self.subtree_contains_revision(*child))
             {
-                output.extend_from_slice(&self.render_with_namespaces(
-                    *child,
-                    state,
-                    false,
-                    destination,
-                )?);
+                // Keep the exact old fallible render and its state effects.
+                // Only its successful copy can be redundant with the prior.
+                let rendered = self.render_with_namespaces(*child, state, false, destination)?;
+                if !prior_represents_opaque || child_element.word {
+                    output.extend_from_slice(&rendered);
+                }
             }
         }
         Ok(output)
@@ -12216,4 +12308,374 @@ fn word_paragraph_move_whole_donor_reject_frontier() {
     println!(
         "F404 A8 reject PASS actual Ok8 literal whole endpoint, physical definitions/reference36, save/reopen/repeat0"
     );
+}
+
+#[cfg(test)]
+#[test]
+fn q3353_public_prior_opaque_order_and_cardinality_survive_reject() {
+    const OPAQUE: &str = r#"<x:opaque x:token="literal"/>"#;
+    fn document(properties: &str, count: usize, story: &str) -> (Document, String) {
+        let mut seed = Document::new();
+        let mut package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                .unwrap();
+        let attributes = if count > 0 {
+            r#" xmlns:x="urn:q3336:opaque" x:keep="A&amp;B""#
+        } else {
+            ""
+        };
+        let paragraph = format!(
+            r#"<w:p w:rsidR="00112233"><w:pPr{attributes}>{}{properties}</w:pPr><w:r><w:t>same</w:t></w:r></w:p>"#,
+            OPAQUE.repeat(count)
+        );
+        let (body, owner) = if story == "main" {
+            (paragraph, seed.doc_part_name.clone())
+        } else {
+            let root = if story == "header" { "hdr" } else { "ftr" };
+            let owner = format!("/word/{story}1.xml");
+            package.set_part(
+                &owner,
+                format!(r#"<w:{root} xmlns:w="{WORD_NS}">{paragraph}</w:{root}>"#).into_bytes(),
+            );
+            package.content_types.add_override(
+                &owner,
+                &format!(
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.{story}+xml"
+                ),
+            );
+            package.get_or_create_part_rels(&seed.doc_part_name).items.push(oxml_opc::relationship::Relationship {
+                id: "selectedStory".into(),
+                rel_type: format!("http://schemas.openxmlformats.org/officeDocument/2006/relationships/{story}"),
+                target: format!("{story}1.xml"), target_mode: None,
+            });
+            (
+                format!(
+                    r#"<w:p><w:r><w:t>main</w:t></w:r></w:p><w:sectPr><w:{story}Reference w:type="default" r:id="selectedStory"/></w:sectPr>"#
+                ),
+                owner,
+            )
+        };
+        let xml = format!(
+            r#"<w:document xmlns:w="{WORD_NS}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{body}</w:body></w:document>"#
+        );
+        package.set_part(&seed.doc_part_name, xml.into_bytes());
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        (Document::from_bytes(output.get_ref()).unwrap(), owner)
+    }
+    for story in ["main", "header", "footer"] {
+        for count in [1usize, 2] {
+            let (mut original, owner) = document("<w:keepNext/>", count, story);
+            if story == "main" && count == 1 {
+                let part = original.package.get_part(&owner).unwrap();
+                assert_eq!(part.len(), 348);
+                assert_eq!(
+                    Sha256::digest(part)
+                        .iter()
+                        .map(|byte| format!("{byte:02x}"))
+                        .collect::<String>(),
+                    "0f2116195a2b561f204a0dd26b8d46c96381c894ef7498cb7c9439eb85e934e7",
+                    "exact original Run15 input"
+                );
+            }
+            let original_bytes = original.to_bytes().unwrap();
+            let (mut edited, _) = document(r#"<w:jc w:val="center"/>"#, 0, story);
+            let edited_bytes = edited.to_bytes().unwrap();
+            let diagnostics = original
+                .compare(&edited, "Ada", "2026-09-25T09:00:00Z")
+                .unwrap();
+            assert_eq!(
+                diagnostics.len(),
+                1,
+                "source-only opaque difference remains a warning"
+            );
+            let first = std::str::from_utf8(original.package.get_part(&owner).unwrap()).unwrap();
+            assert_eq!(
+                first.matches(OPAQUE).count(),
+                count * 2,
+                "current plus genuine complete prior"
+            );
+            assert!(first.contains(r#"<w:jc w:val="center"/>"#), "{first}");
+            let tracked = original.to_bytes().unwrap();
+            for reject in [false, true] {
+                let mut resolved = Document::from_bytes(&tracked).unwrap();
+                if reject {
+                    assert_eq!(resolved.reject_all().unwrap(), 1);
+                } else {
+                    assert_eq!(resolved.accept_all().unwrap(), 1);
+                }
+                let saved = resolved.to_bytes().unwrap();
+                let mut reopened = Document::from_bytes(&saved).unwrap();
+                let xml = reopened.package.get_part(&owner).unwrap();
+                let text = std::str::from_utf8(xml).unwrap();
+                assert!(
+                    text.contains(r#"x:keep="A&amp;B""#),
+                    "{story}/{count}/{reject}: {text}"
+                );
+                let tree = XmlTree::parse(xml).unwrap();
+                let paragraph = tree
+                    .elements
+                    .iter()
+                    .position(|element| element.word && element.local == "p")
+                    .unwrap();
+                let properties = tree.direct_word_child(paragraph, "pPr").unwrap();
+                let children = tree.elements[properties]
+                    .children
+                    .iter()
+                    .map(|index| {
+                        let child = &tree.elements[*index];
+                        std::str::from_utf8(&tree.source[child.start..child.end])
+                            .unwrap()
+                            .to_owned()
+                    })
+                    .collect::<Vec<_>>();
+                let mut expected_children = vec![OPAQUE.to_owned(); count];
+                expected_children.push(if reject {
+                    "<w:keepNext/>".to_owned()
+                } else {
+                    r#"<w:jc w:val="center"/>"#.to_owned()
+                });
+                assert_eq!(children, expected_children, "{story}/{count}/{reject}");
+                assert!(reopened.story_revisions().unwrap().is_empty());
+                let expected = if reject {
+                    Document::from_bytes(&original_bytes).unwrap()
+                } else {
+                    document(r#"<w:jc w:val="center"/>"#, count, story).0
+                };
+                assert!(
+                    reopened
+                        .compare(&expected, "check", "2026-09-25T09:01:00Z")
+                        .unwrap()
+                        .is_empty(),
+                    "{story}/{count}/{reject}"
+                );
+            }
+            assert_eq!(edited.to_bytes().unwrap(), edited_bytes);
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn q3353_complete_opaque_overlay_refuses_partial_scope_gap_and_revision_proofs() {
+    const A: &str = r#"<x:opaque x:token="literal"/>"#;
+    const B: &str = r#"<x:second x:token="other"/>"#;
+    let fixture = |current: &str, prior: &str, prior_scope: &str, extra: &str| {
+        format!(
+            r#"<w:document xmlns:w="{WORD_NS}" xmlns:x="urn:opaque" xmlns:q="urn:opaque"><w:body><w:p><w:pPr>{current}<w:jc w:val="center"/>{extra}<w:pPrChange w:id="17" w:author="Ada"><w:pPr{prior_scope}>{prior}<w:keepNext/></w:pPr></w:pPrChange></w:pPr><w:r><w:t>same</w:t></w:r></w:p></w:body></w:document>"#
+        )
+    };
+    for (name, current, prior, scope, expected_proof, expected_count) in [
+        ("one", A.to_owned(), A.to_owned(), "", true, 1usize),
+        ("duplicates", A.repeat(2), A.repeat(2), "", true, 2),
+        ("current-only", A.to_owned(), String::new(), "", false, 1),
+        ("prior-only", String::new(), A.to_owned(), "", false, 1),
+        ("different-count", A.repeat(2), A.to_owned(), "", false, 3),
+        (
+            "different-order",
+            format!("{A}{B}"),
+            format!("{B}{A}"),
+            "",
+            false,
+            4,
+        ),
+        (
+            "different-quotes",
+            A.replace('"', "'"),
+            A.to_owned(),
+            "",
+            false,
+            2,
+        ),
+        (
+            "different-meaning",
+            A.to_owned(),
+            A.to_owned(),
+            r#" xmlns:x="urn:other""#,
+            false,
+            2,
+        ),
+        ("alias", A.replace("x:", "q:"), A.to_owned(), "", false, 2),
+        (
+            "material-gap",
+            format!("<!--material-->{A}"),
+            format!("<!--material-->{A}"),
+            "",
+            false,
+            2,
+        ),
+    ] {
+        let source = fixture(&current, &prior, scope, "");
+        let before = source.clone();
+        let tree = XmlTree::parse(source.as_bytes()).unwrap();
+        let owner = tree
+            .elements
+            .iter()
+            .position(|element| element.word && element.local == "pPr")
+            .unwrap();
+        let change = tree.direct_word_child(owner, "pPrChange").unwrap();
+        let prior = tree
+            .prior_property(change, RevisionKind::ParagraphPropertyChange)
+            .unwrap();
+        let selected = HashSet::from([change]);
+        assert_eq!(
+            tree.prior_represents_current_opaque_children(owner, prior, &selected),
+            expected_proof,
+            "{name}"
+        );
+        assert!(
+            !tree.prior_represents_current_opaque_children(owner, prior, &HashSet::new()),
+            "{name}: no selected identity"
+        );
+        let (output, count) =
+            resolve_story_xml(source.as_bytes(), Resolution::Reject, RevisionScope::Id(17))
+                .unwrap();
+        assert_eq!(count, 1, "{name}");
+        let output = XmlTree::parse(&output).unwrap();
+        let paragraph = output
+            .elements
+            .iter()
+            .position(|element| element.word && element.local == "p")
+            .unwrap();
+        let properties = output.direct_word_child(paragraph, "pPr").unwrap();
+        assert_eq!(
+            output.elements[properties]
+                .children
+                .iter()
+                .filter(|child| !output.elements[**child].word)
+                .count(),
+            expected_count,
+            "{name}"
+        );
+        assert_eq!(source, before);
+    }
+    let mark =
+        r#"<w:rPr><w:b/><w:rPrChange w:id="18" w:author="Other"><w:rPr/></w:rPrChange></w:rPr>"#;
+    let source = fixture(A, A, "", mark);
+    let tree = XmlTree::parse(source.as_bytes()).unwrap();
+    let owner = tree
+        .elements
+        .iter()
+        .position(|element| element.word && element.local == "pPr")
+        .unwrap();
+    let change = tree.direct_word_child(owner, "pPrChange").unwrap();
+    let prior = tree
+        .prior_property(change, RevisionKind::ParagraphPropertyChange)
+        .unwrap();
+    assert!(tree.prior_represents_current_opaque_children(owner, prior, &HashSet::from([change])));
+    let (output, count) =
+        resolve_story_xml(source.as_bytes(), Resolution::Reject, RevisionScope::Id(17)).unwrap();
+    assert_eq!(count, 1);
+    let output = std::str::from_utf8(&output).unwrap();
+    assert_eq!(output.matches(A).count(), 1);
+    assert!(
+        output.contains(r#"w:id="18""#),
+        "independent mark revision must remain: {output}"
+    );
+
+    // Adverse metadata only: a real source tree supplies the revision
+    // metadata. No altered tree is used as a positive or sent to a resolver.
+    for descendant in [false, true] {
+        let nested = "<x:opaque><x:child/></x:opaque>";
+        let source = fixture(nested, nested, "", mark);
+        let mut altered = XmlTree::parse(source.as_bytes()).unwrap();
+        let owner = altered
+            .elements
+            .iter()
+            .position(|element| element.word && element.local == "pPr")
+            .unwrap();
+        let change = altered.direct_word_child(owner, "pPrChange").unwrap();
+        let prior = altered
+            .prior_property(change, RevisionKind::ParagraphPropertyChange)
+            .unwrap();
+        let selected = HashSet::from([change]);
+        assert!(altered.prior_represents_current_opaque_children(owner, prior, &selected));
+        let metadata = altered
+            .elements
+            .iter()
+            .find_map(|element| {
+                element
+                    .revision
+                    .as_ref()
+                    .filter(|metadata| metadata.id == 18)
+            })
+            .unwrap()
+            .clone();
+        let opaque = *altered.elements[owner]
+            .children
+            .iter()
+            .find(|child| !altered.elements[**child].word)
+            .unwrap();
+        let target = if descendant {
+            altered.elements[opaque].children[0]
+        } else {
+            opaque
+        };
+        altered.elements[target].revision = Some(metadata);
+        assert!(!altered.prior_represents_current_opaque_children(owner, prior, &selected));
+    }
+
+    let extra_change = format!(
+        r#"<w:pPrChange w:id="19" w:author="Other"><w:pPr>{A}<w:keepLines/></w:pPr></w:pPrChange>"#
+    );
+    let source = fixture(A, A, "", &extra_change);
+    let tree = XmlTree::parse(source.as_bytes()).unwrap();
+    let owner = tree
+        .elements
+        .iter()
+        .position(|element| element.word && element.local == "pPr")
+        .unwrap();
+    let changes = tree.elements[owner]
+        .children
+        .iter()
+        .copied()
+        .filter(|child| {
+            tree.elements[*child]
+                .revision
+                .as_ref()
+                .is_some_and(|metadata| metadata.kind == RevisionKind::ParagraphPropertyChange)
+        })
+        .collect::<HashSet<_>>();
+    assert_eq!(changes.len(), 2);
+    let first = tree.direct_word_child(owner, "pPrChange").unwrap();
+    let prior = tree
+        .prior_property(first, RevisionKind::ParagraphPropertyChange)
+        .unwrap();
+    assert!(!tree.prior_represents_current_opaque_children(owner, prior, &changes));
+}
+
+#[cfg(test)]
+#[test]
+fn q3353_real_later_property_state_error_remains_atomic() {
+    let source = format!(
+        r#"<w:document xmlns:w="{WORD_NS}" xmlns:x="urn:opaque" xmlns:rp="urn:rdocx:comparison:run-property-provenance:1"><w:body><w:p><w:pPr><x:opaque/><w:jc w:val="center"/><w:pPrChange rp:state="prior-absent" w:id="17" w:author="Ada"><w:pPr><x:opaque/><w:keepNext/></w:pPr></w:pPrChange></w:pPr><w:r><w:t>same</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let tree = XmlTree::parse(source.as_bytes()).unwrap();
+    let owner = tree
+        .elements
+        .iter()
+        .position(|element| element.word && element.local == "pPr")
+        .unwrap();
+    let change = tree.direct_word_child(owner, "pPrChange").unwrap();
+    let prior = tree
+        .prior_property(change, RevisionKind::ParagraphPropertyChange)
+        .unwrap();
+    assert!(tree.prior_represents_current_opaque_children(owner, prior, &HashSet::from([change])));
+    let old_error = "selected run-property state has an invalid physical envelope";
+    assert_eq!(
+        resolve_story_xml(source.as_bytes(), Resolution::Reject, RevisionScope::All)
+            .unwrap_err()
+            .to_string(),
+        old_error
+    );
+    let mut seed = Document::new();
+    let mut package =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    package.set_part(&seed.doc_part_name, source.into_bytes());
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+    let before = document.to_bytes().unwrap();
+    assert_eq!(document.reject_all().unwrap_err().to_string(), old_error);
+    assert_eq!(document.to_bytes().unwrap(), before);
 }

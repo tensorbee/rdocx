@@ -2556,6 +2556,15 @@ attributes survive. A changed unmodelled paragraph or table property reports
 a formatting diagnostic and retains the original bytes. Ignored main stories
 are excluded from acceptance and rejection postconditions after each staged
 revision resolution.
+A new tracked paragraph justification can reuse its generated XML when the
+actual physical paragraph properties bind its Word prefix. Existing opaque
+attributes and children retain their source bytes. On rejection, one selected
+prior paragraph-property record represents the whole current opaque child
+sequence when the exact ordered children and effective bindings agree and the
+opaque subtrees carry no revisions. Material content between children keeps
+the existing retention path. The resulting prior keeps the represented
+sequence once in its original order.
+
 Run-property comparison keeps physical absence, an imported self-closing
 `w:rPr` with no modeled properties, and a paired empty `w:rPr` with explicit
 empty modeled properties distinct. The selected retained shell supplies
