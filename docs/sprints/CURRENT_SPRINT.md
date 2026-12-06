@@ -18034,3 +18034,11 @@ The staged F126 ID-only pair passes zero diagnostics and zero revisions and reta
 ## Q-S961-INT-3312, Design a bounded template admission proof for a retained comment reference
 
 The nonzero F382 companion selects a real paired range with 110 events and retains its sole original point in an actual outside item. The current fragment importer requires 111 for each selected root, before callback replay. Prove complete original ownership, exact selected range and exact retained point in the same actual template operation. Keep ordinary and general fragment admission, final F407 checks, real distinct copied IDs and resource limits. Obtain independent contract review before any wider template-only admission is implemented.
+
+## Q-S961-INT-3313, Preserve comparison formatting under the default Word namespace
+
+The issue425 whole-case retry progresses beyond the earlier alias-row failure and first stops at the default namespace, paragraph owner, unconverted, formatting enabled row. The acceptance check still differs at body story item zero. Capture the actual two properties and owner positions at this exact newly reached row. Preserve all canonical, aliased, default and locally rebound namespace rows and the existing acceptance checks while resolving the responsible carrier.
+
+## Q-S961-INT-3314, Explain the marked Styles writer byte-accounting difference
+
+The marked fixture now reaches the intended append, exact source publication, cache equality and work-count checks. The byte observation reports 521 at two generated-length seats where the separately serialized reference predicts 450. Retain the reached checks and trace the actual writer and observation operands before deciding whether the 71-byte difference belongs in the reference fixture or needs a product fix. Keep the parser and work limits strict.
