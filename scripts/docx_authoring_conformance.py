@@ -469,6 +469,7 @@ def public_consumer_manifest() -> str:
         'version = "0.0.0"\n'
         'edition = "2024"\n'
         "publish = false\n\n"
+        "[workspace]\n\n"
         "[dependencies]\n"
         f'rdocx = {{ path = "{crate}" }}\n'
     )
@@ -672,10 +673,9 @@ def run_public() -> None:
         (root / "Cargo.toml").write_text(manifest, encoding="utf-8")
         (source_root / "main.rs").write_text(PUBLIC_CONSUMER_SOURCE, encoding="utf-8")
         environment = os.environ.copy()
-        environment.setdefault(
-            "CARGO_TARGET_DIR",
-            str(REPO_ROOT / "target" / "docx-authoring-conformance"),
-        )
+        target = str(root / "target")
+        environment["CARGO_TARGET_DIR"] = target
+        environment["CARGO_BUILD_BUILD_DIR"] = target
         build_arguments = ("cargo", "build", "--quiet", "--offline")
         built = subprocess.run(
             build_arguments,
@@ -1197,7 +1197,11 @@ class HarnessSelfTests(unittest.TestCase):
                 self.assertEqual(options["timeout"], 300)
                 self.assertIs(options["capture_output"], True)
                 self.assertIs(options["text"], True)
-                self.assertEqual(options["env"], inherited)
+                target = str(options["cwd"] / "target")
+                self.assertEqual(
+                    options["env"],
+                    {**inherited, "CARGO_TARGET_DIR": target, "CARGO_BUILD_BUILD_DIR": target},
+                )
                 self.assertFalse(options["cwd"].exists())
                 for fragment in (
                     "phase='public consumer cargo run'",
@@ -1207,7 +1211,8 @@ class HarnessSelfTests(unittest.TestCase):
                     f"stdout({type(stdout).__name__})={stdout!r}",
                     f"stderr({type(stderr).__name__})={stderr!r}",
                     f"cwd={str(options['cwd'])!r}",
-                    "'CARGO_TARGET_DIR': 'relative-target'",
+                    f"'CARGO_TARGET_DIR': {target!r}",
+                    f"'CARGO_BUILD_BUILD_DIR': {target!r}",
                     "'RUSTUP_TOOLCHAIN': '1.93-test-fixture'",
                     "'CARGO_BUILD_TARGET': 'fixture-target'",
                     "'CARGO_PROFILE_DEV_OPT_LEVEL': '1'",
@@ -1247,9 +1252,10 @@ class HarnessSelfTests(unittest.TestCase):
         diagnostic = str(caught.exception)
         self.assertEqual(child.call_count, 2)
         self.assertEqual(options["timeout"], 300)
+        target = str(options["cwd"] / "target")
         self.assertEqual(
             options["env"],
-            {"CARGO_TARGET_DIR": str(REPO_ROOT / "target" / "docx-authoring-conformance")},
+            {"CARGO_TARGET_DIR": target, "CARGO_BUILD_BUILD_DIR": target},
         )
         for fragment in (
             "phase='public consumer cargo run'", "returncode(int)=17",
@@ -1312,6 +1318,7 @@ class HarnessSelfTests(unittest.TestCase):
         observed = []
         inherited = {
             "CARGO_TARGET_DIR": "relative-target",
+            "CARGO_BUILD_BUILD_DIR": "parent-build-output",
             "CARGO_PROFILE_DEV_OPT_LEVEL": "1",
             "CARGO_PROFILE_DEV_DEBUG_ASSERTIONS": "true",
         }
@@ -1322,6 +1329,7 @@ class HarnessSelfTests(unittest.TestCase):
             source = (root / "src" / "main.rs").read_text(encoding="utf-8")
             validate_public_boundary(manifest, source)
             self.assertEqual(manifest, public_consumer_manifest())
+            self.assertEqual(tomllib.loads(manifest)["workspace"], {})
             self.assertEqual(source, PUBLIC_CONSUMER_SOURCE)
             observed.append((arguments, options, manifest, source))
             return subprocess.CompletedProcess(arguments, 0, "", "")
@@ -1337,7 +1345,11 @@ class HarnessSelfTests(unittest.TestCase):
         self.assertEqual(run[0], ("cargo", "run", "--quiet", "--offline", "--", str(run[1]["cwd"] / "output")))
         self.assertEqual(build[1]["cwd"], run[1]["cwd"])
         self.assertIs(build[1]["env"], run[1]["env"])
-        self.assertEqual(build[1]["env"], inherited)
+        target = str(build[1]["cwd"] / "target")
+        self.assertEqual(
+            build[1]["env"],
+            {**inherited, "CARGO_TARGET_DIR": target, "CARGO_BUILD_BUILD_DIR": target},
+        )
         self.assertEqual(build[2:], run[2:])
         self.assertNotIn("timeout", build[1])
         self.assertEqual(run[1]["timeout"], 300)
