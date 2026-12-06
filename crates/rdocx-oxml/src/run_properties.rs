@@ -4519,6 +4519,7 @@ mod tests {
         assert_eq!(rpr.kern, Some(HalfPoint(20)));
         assert_eq!(rpr.effect, Some(ST_TextEffect::Lights));
         assert_eq!(rpr.fit_text.as_ref().map(|fit| fit.val), Some(Twips(960)));
+        assert_eq!(rpr.fit_text.as_ref().and_then(|fit| fit.id), Some(4));
         assert_eq!(rpr.emphasis_mark, Some(ST_Em::Comma));
         assert_eq!(
             rpr.east_asian_layout
@@ -4530,9 +4531,45 @@ mod tests {
         let mut output = Vec::new();
         rpr.to_xml(&mut Writer::new(&mut output)).unwrap();
         let output = String::from_utf8(output).unwrap();
-        assert!(output.contains("<w:outline/>"), "{output}");
+        let expected_outline = format!(r#"<w:outline xmlns:q="{W_NS}"/>"#);
+        assert_eq!(output.matches(&expected_outline).count(), 1, "{output}");
+        let mut reader = Reader::from_str(&output);
+        let mut outlines = 0;
+        loop {
+            match reader.read_event().unwrap() {
+                Event::Start(ref element) | Event::Empty(ref element)
+                    if element.local_name().as_ref() == b"outline" =>
+                {
+                    outlines += 1;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(outlines, 1, "{output}");
         assert!(output.contains(r#"<w:kern w:val="20"/>"#), "{output}");
         assert!(output.contains(r#"<w:effect w:val="lights"/>"#), "{output}");
+
+        let reparsed = parse_rpr(
+            output
+                .strip_prefix("<w:rPr>")
+                .unwrap()
+                .strip_suffix("</w:rPr>")
+                .unwrap(),
+        );
+        assert_eq!(reparsed.outline, Some(true));
+        assert_eq!(reparsed.kern, Some(HalfPoint(20)));
+        assert_eq!(reparsed.effect, Some(ST_TextEffect::Lights));
+        assert_eq!(reparsed.fit_text.as_ref().map(|fit| fit.val), Some(Twips(960)));
+        assert_eq!(reparsed.fit_text.as_ref().and_then(|fit| fit.id), Some(4));
+        assert_eq!(reparsed.emphasis_mark, Some(ST_Em::Comma));
+        assert_eq!(
+            reparsed
+                .east_asian_layout
+                .as_ref()
+                .and_then(|layout| layout.vert),
+            Some(false)
+        );
     }
 
     #[test]
