@@ -18238,3 +18238,15 @@ The strict canonical Clippy gate identifies a terminal let binding in the new lo
 ## Q-S961-INT-3361, Keep the qualified page-size reader in the duplicate record decoder census
 
 The combined isolated build finds one earlier qualified page-size decoder call missing the new private position argument. Its current operand is restricted to the original page-size family. Pass the old-family absence value at that exact site and retain its complete decoder result and tests. Repeat the lower, layout and public builds with the complete caller set.
+
+## Q-S961-INT-3362, Compare the exact opaque revision fixture using supported digest bytes
+
+The new public opaque revision control fails to compile because its SHA-256 result does not implement LowerHex. Use the repository's byte-wise digest formatting and keep the exact original input pin. Rebuild all affected public comparison and resolution controls.
+
+## Q-S961-INT-3363, Locate the actual alias or default duplicate page record publication conflict
+
+The new Alias and default namespace control decodes the actual duplicate record, then fails at ordinary document publication with incompatible retained section leaf namespace requirements. Label the precise input and first conflicting required binding using the actual planner operands. Keep exact capture, ordering, typed owner and reopen assertions.
+
+## Q-S961-INT-3364, Exercise an actual old section parse error in the duplicate record control
+
+The old section reader accepts the new control's malformed start value. Preserve that actual result and use an existing error from a truly invalid modeled section attribute for the old error priority comparison. Retain both active and inactive duplicate carrier conditions and the exact old error.
