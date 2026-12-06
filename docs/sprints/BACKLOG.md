@@ -17227,3 +17227,15 @@ All six exact restart formatter refusals identify the same captured w:pgNumType 
 ## Q-S961-INT-3336, Preserve the first producer boundary for self-generated justification
 
 The 583-byte initial comparison output already contains the locally declared centered w:jc. The actual accept input is identical, and the 332-byte resolved output carries the same child. Resolve did not introduce it. Trace the comparison-side injection or lower writer that first emits the declaration. Treat only demonstrably generated, model-equivalent carrier bytes as redundant. Preserve authored namespace, source payload, real formatting changes and package/revision behavior.
+
+## Q-S961-INT-3337, Keep temporary page-orientation tracing out of the repair
+
+Independent source review found three exact-thread debug prints copied from the Q3318 diagnostic source into the Q3326 prerequisite. Rebase the bounded section function on its normal equivalent and retain the existing warning scope, writer results, revision creation and patch review. The isolated observations remain in their original evidence packet.
+
+## Q-S961-INT-3338, Remove unused namespace input from the orientation control
+
+The added lower orientation control passes an empty string to every call of the new fixture closure's extra prefix parameter. Remove that unused input and retain the real canonical and aliased Word cases plus the complete negative matrix.
+
+## Q-S961-INT-3339, Compare the requested report path separately from CLI resolution
+
+The F287 repeat ran all 26 public commands successfully and produced twelve byte-identical prior-qualified packages. The applicability helper compared JSON responses from two deliberately distinct output roots literally and reported twelve false mismatches on the output field. Verify each reported path against its actual requested destination before comparing every remaining result field. Preserve the original raw receipt and qualify the two Word input families only after the twelve package hashes and all 26 client results agree.
