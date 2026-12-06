@@ -18058,3 +18058,15 @@ The selected Native lib test build reports six unresolved names in the new plain
 ## Q-S961-INT-3318, Settle default portrait after resolving tracked comparison output
 
 The narrow page-record fix passes the original comparison and the original exact packed-field case. The full default-orientation test now reaches the accepted or rejected output recompare, which still reports a retained formatting difference at the section. Capture both actual resolved page records and their used namespace bindings at this later guard. Preserve the exact parsed page shape and explicit source spellings while resolving any proved default-equivalence difference.
+
+## Q-S961-INT-3319, Exercise generated-field exclusion in joined navigation
+
+Independent review found that the joined navigation test supplies exact TOC run exclusions before the new generated-field filter can see those runs. Keep the distinct-ordinal control. Add a joined source with a genuine empty explicit exclusion list so the generated-field filter must omit TOC output while retaining ordinary CITATION display and the same source and recipient facts.
+
+## Q-S961-INT-3320, Install the actual Word placement scope for generated hyperlinks
+
+Independent review found that the Publication writer does not seed its emitted bindings from `source_context`. Passing source context alone would leave the confirmed redundant generated declaration in place. Use a narrowly proved canonical Word placement in the existing emitted-scope guard, restore the caller frame on every exit and preserve the Publication role and other namespace decisions.
+
+## Q-S961-INT-3321, Detect missing drawing identity handback before resolving revisions
+
+Independent review found that removing the private drawing handback part could leave Native acceptance unable to distinguish a temporary generated identifier from an ordinary drawing identifier. Design an independently detectable producer marker with refusal-only authority and exact lifecycle. Preserve strict physical drawing uniqueness, ordinary metadata absence, authored drawing XML, and existing revision and Word acceptance behavior.
