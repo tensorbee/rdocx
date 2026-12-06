@@ -1774,6 +1774,35 @@ impl TemplateReplay {
     }
 }
 
+#[allow(
+    clippy::large_enum_variant,
+    reason = "The related owner holds checked operation maps and the original emitted carrier inline"
+)]
+enum TemplateProgramReplay {
+    Complete(TemplateReplay),
+    PendingRelated(rdocx_oxml::document::PendingRelatedTemplateOwner),
+}
+
+fn replay_item_gap<'source>(
+    current: &'source TemplateProgram,
+    item: &TemplateProgramItem,
+    local: usize,
+) -> Result<(std::ops::Range<usize>, &'source [u8])> {
+    let gap_start = if local == 0 {
+        item.range.start
+    } else {
+        current.items[local - 1].range.end
+    };
+    let owner_start = current.ranges[0].start;
+    let range = gap_start - owner_start..item.range.start - owner_start;
+    let gap = current
+        .bytes()
+        .get(range.clone())
+        .ok_or_else(|| template_error("template source gap is stale"))?;
+    Ok((range, gap))
+}
+
+#[allow(clippy::too_many_arguments)]
 fn replay_program_blocks<'data>(
     program: &ParsedProgram<'_>,
     blocks: &[ExecutedBlock<'data>],
@@ -1783,10 +1812,29 @@ fn replay_program_blocks<'data>(
     mut note_copies: Option<&mut Vec<NoteCopy>>,
     pending_drawings: &mut HashSet<u32>,
     evaluation: &mut TemplateEvaluation<'data, '_>,
-) -> Result<TemplateReplay> {
+    related_scalar: bool,
+) -> Result<TemplateProgramReplay> {
     let mut output = Vec::new();
     let mut output_sources = Vec::<TemplateReplay>::new();
     let structural = note_copies.is_some();
+    let related_scalar = related_scalar
+        && !structural
+        && matches!(
+            current.story.kind(),
+            crate::StoryKind::Header | crate::StoryKind::Footer
+        )
+        && current.story.owner_index() == 0
+        && !current.required_paragraph
+        && !current.table_rows
+        && current.ranges.len() == 1
+        && current.scoped_source().is_some()
+        && matches!(program.blocks.as_slice(), [Block::Item { value: 0 }])
+        && matches!(blocks, [ExecutedBlock::Item { index: 0, scalars, children }]
+            if !scalars.is_empty() && children.is_empty())
+        && matches!(current.items.as_slice(), [item]
+            if item.kind == TemplateItemKind::Source(crate::StoryItemKind::Paragraph)
+                && item.children.is_empty()
+                && item.location.story() == &current.story);
     let mut position = 0;
     let blocks = if structural {
         blocks.iter().collect::<Vec<_>>()
@@ -1975,12 +2023,50 @@ fn replay_program_blocks<'data>(
                                     },
                                 )
                                 .collect::<Vec<_>>();
-                            let formatted = evaluation.operation.format_paragraph(
-                                selected,
-                                Vec::new(),
-                                &operands,
-                            )?;
-                            TemplateReplay::Scoped(formatted)
+                            if related_scalar {
+                                match evaluation
+                                    .operation
+                                    .format_related_template_paragraph(selected, &operands)?
+                                {
+                                    rdocx_oxml::document::RelatedTemplateParagraph::Eager(
+                                        source,
+                                    ) => TemplateReplay::Scoped(source),
+                                    rdocx_oxml::document::RelatedTemplateParagraph::Pending(
+                                        paragraph,
+                                    ) => {
+                                        // This is the same checked gap as the ordinary replay
+                                        // below. The sole direct Item is at local position zero.
+                                        let (gap, _) = replay_item_gap(current, item, local)?;
+                                        let owner = current
+                                            .scoped_source()
+                                            .expect("checked scoped related owner");
+                                        let gap = evaluation.operation.compose_sources(&[(
+                                            Some(owner.as_ref()),
+                                            gap,
+                                            &[],
+                                        )])?;
+                                        let owner_start = current.ranges[0].start;
+                                        let replaced = item.range.start - owner_start
+                                            ..item.range.end - owner_start;
+                                        let owner = evaluation
+                                            .operation
+                                            .compose_pending_related_template_owner(
+                                                &gap,
+                                                paragraph,
+                                                Arc::clone(owner),
+                                                replaced,
+                                            )?;
+                                        return Ok(TemplateProgramReplay::PendingRelated(owner));
+                                    }
+                                }
+                            } else {
+                                let formatted = evaluation.operation.format_paragraph(
+                                    selected,
+                                    Vec::new(),
+                                    &operands,
+                                )?;
+                                TemplateReplay::Scoped(formatted)
+                            }
                         }
                         TemplateReplay::Unscoped(bytes) => {
                             let closed = crate::document::close_content_fragment_namespaces(
@@ -2011,20 +2097,11 @@ fn replay_program_blocks<'data>(
                         }
                     };
                 }
-                let gap_start = if local == 0 {
-                    item.range.start
-                } else {
-                    current.items[local - 1].range.end
-                };
-                let owner_start = current.ranges[0].start;
-                let gap = current
-                    .bytes()
-                    .get(gap_start - owner_start..item.range.start - owner_start)
-                    .ok_or_else(|| template_error("template source gap is stale"))?;
+                let (range, gap) = replay_item_gap(current, item, local)?;
                 if let Some(parent) = current.scoped_source() {
                     let gap_source = evaluation.operation.compose_sources(&[(
                         Some(parent.as_ref()),
-                        gap_start - owner_start..item.range.start - owner_start,
+                        range,
                         &[],
                     )])?;
                     output_sources.push(TemplateReplay::Scoped(gap_source));
@@ -2274,9 +2351,13 @@ fn replay_program_blocks<'data>(
             })
             .collect::<Vec<_>>();
         let source = evaluation.operation.compose_sources(&pieces)?;
-        Ok(TemplateReplay::Scoped(source))
+        Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped(
+            source,
+        )))
     } else {
-        Ok(TemplateReplay::Unscoped(output))
+        Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped(
+            output,
+        )))
     }
 }
 
@@ -2350,6 +2431,36 @@ fn replay_program<'data>(
     refresh_root: bool,
     evaluation: &mut TemplateEvaluation<'data, '_>,
 ) -> Result<TemplateReplay> {
+    match replay_program_in(
+        program,
+        blocks,
+        current,
+        offset,
+        candidate,
+        note_copies,
+        pending_drawings,
+        refresh_root,
+        evaluation,
+        false,
+    )? {
+        TemplateProgramReplay::Complete(source) => Ok(source),
+        TemplateProgramReplay::PendingRelated(_) => unreachable!("ordinary replay cannot defer"),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn replay_program_in<'data>(
+    program: &ParsedProgram<'_>,
+    blocks: &[ExecutedBlock<'data>],
+    current: &TemplateProgram,
+    offset: usize,
+    candidate: &mut Document,
+    note_copies: Option<&mut Vec<NoteCopy>>,
+    pending_drawings: &mut HashSet<u32>,
+    refresh_root: bool,
+    evaluation: &mut TemplateEvaluation<'data, '_>,
+    related_scalar: bool,
+) -> Result<TemplateProgramReplay> {
     if current.items.is_empty()
         || (note_copies.is_none()
             && current.required_paragraph
@@ -2364,12 +2475,16 @@ fn replay_program<'data>(
             let produced = produced?;
             #[cfg(test)]
             f393_replay_carrier_finish_result(5, source, Ok(produced.as_bytes()));
-            Ok(TemplateReplay::Scoped(produced))
+            Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped(
+                produced,
+            )))
         } else {
-            Ok(TemplateReplay::Unscoped(current.bytes().to_vec()))
+            Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped(
+                current.bytes().to_vec(),
+            )))
         };
     }
-    let output = replay_program_blocks(
+    let output = match replay_program_blocks(
         program,
         blocks,
         current,
@@ -2378,7 +2493,11 @@ fn replay_program<'data>(
         note_copies,
         pending_drawings,
         evaluation,
-    )?;
+        related_scalar && !refresh_root,
+    )? {
+        TemplateProgramReplay::Complete(output) => output,
+        pending @ TemplateProgramReplay::PendingRelated(_) => return Ok(pending),
+    };
     // Allocation canonicalizes bookmarks and relationships before publication.
     // Splice the prepared expansion into that fresh owner, preserving the
     // original callback locations already paired onto the root program.
@@ -2413,14 +2532,18 @@ fn replay_program<'data>(
         } else {
             source
         };
-        Ok(TemplateReplay::Scoped(source))
+        Ok(TemplateProgramReplay::Complete(TemplateReplay::Scoped(
+            source,
+        )))
     } else {
         let mut raw = base.bytes().to_vec();
         raw.splice(start..end, output.into_bytes(&mut evaluation.operation)?);
         if current.required_paragraph {
             candidate.template_require_cell_paragraph(&mut raw, &current.scope)?;
         }
-        Ok(TemplateReplay::Unscoped(raw))
+        Ok(TemplateProgramReplay::Complete(TemplateReplay::Unscoped(
+            raw,
+        )))
     }
 }
 
@@ -3352,7 +3475,7 @@ pub(crate) fn render_grammar(
         if position != current.items.len() && !(position == 0 && current.required_paragraph) {
             return Err(template_error("expanded owner has unbound source items"));
         }
-        let rendered = replay_program(
+        match replay_program_in(
             program,
             &execution.blocks,
             &current,
@@ -3362,22 +3485,33 @@ pub(crate) fn render_grammar(
             &mut pending_drawings,
             false,
             &mut evaluation,
-        )?;
-        changed |= rendered.bytes() != current.bytes();
-        if let TemplateReplay::Scoped(produced) = rendered {
-            candidate.template_publish_program_source(
-                &current,
-                produced,
-                &mut evaluation.operation,
-                &evaluation.lineage,
-                &mut evaluation.sources,
-            )?;
-        } else {
-            evaluation.sources.invalidate_model();
-            candidate.template_publish_program(
-                &current,
-                rendered.into_bytes(&mut evaluation.operation)?,
-            )?;
+            true,
+        )? {
+            TemplateProgramReplay::PendingRelated(produced) => {
+                changed |= !produced.matches_original(current.bytes());
+                candidate.template_publish_program_source(
+                    &current,
+                    produced,
+                    &mut evaluation.operation,
+                    &evaluation.lineage,
+                    &mut evaluation.sources,
+                )?;
+            }
+            TemplateProgramReplay::Complete(TemplateReplay::Scoped(produced)) => {
+                changed |= produced.as_bytes() != current.bytes();
+                candidate.template_publish_program_source(
+                    &current,
+                    produced,
+                    &mut evaluation.operation,
+                    &evaluation.lineage,
+                    &mut evaluation.sources,
+                )?;
+            }
+            TemplateProgramReplay::Complete(TemplateReplay::Unscoped(produced)) => {
+                changed |= produced != current.bytes();
+                evaluation.sources.invalidate_model();
+                candidate.template_publish_program(&current, produced)?;
+            }
         }
     }
     if !bindings.is_empty() || !copy_bindings.is_empty() {
@@ -9544,6 +9678,300 @@ fn f380_factory_errors_keep_actual_ingress_and_old_p_priority() {
         println!(
             "F380 E-OLD-FIRST SOURCE_PHASE fault={fault} actual_first_error_verified=true atomic_receiver=true"
         );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn related_template_next_reader_retains_only_the_actual_installed_source() {
+    use crate::document::{TemplateMainSources, TemplateMainWriter};
+    use rdocx_oxml::document::ScopedWordOperation;
+
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum LaterRead {
+        Baseline,
+        Stale,
+        Repeat,
+        Finish,
+        UnfundedRepeat,
+        UnfundedFinish,
+    }
+
+    let mut seed = Document::new();
+    seed.add_paragraph("body");
+    seed.set_header("HEADER-SEED");
+    let mut seeded = Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+    let part = seeded
+        .package
+        .parts
+        .keys()
+        .find(|name| name.starts_with("/word/header"))
+        .expect("actual authored Header part")
+        .to_owned();
+    let xml = std::str::from_utf8(seeded.package.get_part(&part).unwrap()).unwrap();
+    let start = xml.find("<w:p>").or_else(|| xml.find("<w:p ")).unwrap();
+    let end = xml.rfind("</w:hdr>").unwrap();
+    let shell = xml[..start].to_owned();
+    assert!(shell.starts_with("<?xml "));
+    let authored = format!(
+        r#"{}<w:p><w:r><w:t>{{{{ title }}}}</w:t></w:r><w:fldSimple w:instr="CUSTOM"><w:r><w:t>{{{{ cache }}}}</w:t></w:r></w:fldSimple></w:p>{}"#,
+        shell,
+        &xml[end..]
+    );
+    seeded.package.set_part(&part, authored.into_bytes());
+    let mut encoded = std::io::Cursor::new(Vec::new());
+    seeded.package.write_to(&mut encoded).unwrap();
+    let original = Document::from_bytes(encoded.get_ref()).unwrap();
+    let frozen = Arc::clone(original.package.get_part_shared(&part).unwrap());
+    let records = original.template_word_record_inputs();
+    let cache = "B".repeat(32);
+    let data = serde_json::json!({"title": "published title", "cache": cache});
+    let header = |programs: Vec<TemplateProgram>| {
+        programs
+            .into_iter()
+            .find(|program| {
+                program.story.kind() == crate::StoryKind::Header && program.part == part
+            })
+            .expect("actual related program")
+    };
+    let run = |mode: LaterRead, remaining: usize| {
+        let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(&original);
+        lineage.records = Some(&records);
+        let mut operation = ScopedWordOperation::with_template_word_inputs(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                .collect(),
+            original.document.body.paragraphs().collect(),
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            records.records(),
+            &data,
+        )
+        .unwrap();
+        let mut sources = TemplateMainSources::default();
+        let current = header(
+            candidate
+                .template_programs_scoped(&mut operation, &lineage, &mut sources)
+                .unwrap(),
+        );
+        let actual_input = candidate.package.get_part_shared(&part).unwrap();
+        let full = sources
+            .related_source(&part, actual_input)
+            .cloned()
+            .expect("actual frozen related source");
+        let program =
+            parse_program(&current, true, false, &mut Some((&mut operation, &full))).unwrap();
+        drop(full);
+        let mut evaluation = TemplateEvaluation {
+            data: &data,
+            operation,
+            lineage,
+            sources,
+            versioned: true,
+            occurrence: 0,
+            callback_locations: None,
+            identity_state: None,
+            formatter: None,
+        };
+        let mut blocks = evaluate_program_blocks(
+            &program,
+            &program.blocks,
+            &mut Vec::new(),
+            &mut evaluation,
+            true,
+        )
+        .unwrap();
+        let mut position = 0;
+        format_program_execution(
+            &program,
+            &mut blocks,
+            &current,
+            &mut position,
+            &mut evaluation,
+        )
+        .unwrap();
+        assert_eq!(position, 1);
+        assert!(
+            matches!(&blocks[..], [ExecutedBlock::Item { scalars, children, .. }]
+            if scalars.len() == 2 && children.is_empty())
+        );
+        let output = replay_program_in(
+            &program,
+            &blocks,
+            &current,
+            0,
+            &mut candidate,
+            None,
+            &mut HashSet::new(),
+            false,
+            &mut evaluation,
+            true,
+        )
+        .unwrap();
+        let TemplateProgramReplay::PendingRelated(output) = output else {
+            panic!("the actual related scalar did not retain its formatted owner");
+        };
+        candidate
+            .template_publish_program_source(
+                &current,
+                output,
+                &mut evaluation.operation,
+                &evaluation.lineage,
+                &mut evaluation.sources,
+            )
+            .unwrap();
+        let published = Arc::clone(candidate.package.get_part_shared(&part).unwrap());
+        assert!(!Arc::ptr_eq(&frozen, &published));
+        let cached = evaluation
+            .sources
+            .related_source(&part, &published)
+            .expect("installed related Source");
+        assert_eq!(cached.as_bytes().as_ptr(), published.as_ptr());
+        let record = Arc::downgrade(cached);
+        let xml = std::str::from_utf8(&published).unwrap();
+        assert!(xml.starts_with(shell.as_str()));
+        assert!(xml.contains("published title"));
+        assert!(xml.contains(cache.as_str()));
+        let field_start = xml.find("<w:fldSimple ").unwrap();
+        let field_end = field_start
+            + xml[field_start..].find("</w:fldSimple>").unwrap()
+            + "</w:fldSimple>".len();
+        let width = field_end - field_start;
+        let probe_at = field_start + xml[field_start..field_end].find(cache.as_str()).unwrap();
+
+        let installed = if mode == LaterRead::Stale {
+            let equal = Arc::new(published.as_ref().clone());
+            assert!(!Arc::ptr_eq(&equal, &published));
+            assert!(!Arc::ptr_eq(&equal, &frozen));
+            candidate.package.set_part(&part, Arc::clone(&equal));
+            equal
+        } else {
+            Arc::clone(&published)
+        };
+        let actual = header(
+            candidate
+                .template_programs_scoped(
+                    &mut evaluation.operation,
+                    &evaluation.lineage,
+                    &mut evaluation.sources,
+                )
+                .unwrap(),
+        );
+        assert!(Arc::ptr_eq(
+            candidate.package.get_part_shared(&part).unwrap(),
+            &installed
+        ));
+        assert_eq!(
+            actual.bytes(),
+            candidate
+                .package
+                .get_part(&part)
+                .unwrap()
+                .get(actual.ranges[0].clone())
+                .unwrap()
+        );
+        if mode == LaterRead::Stale {
+            assert!(actual.scoped_source().is_none());
+            assert!(
+                evaluation
+                    .sources
+                    .related_source(&part, &installed)
+                    .is_none()
+            );
+            assert!(record.upgrade().is_none());
+            return (0, 0);
+        }
+        assert!(actual.scoped_source().is_some());
+        drop(actual);
+        let restored = evaluation
+            .sources
+            .related_source(&part, &installed)
+            .expect("restored actual related Source");
+        assert!(std::sync::Weak::ptr_eq(&record, &Arc::downgrade(restored)));
+        assert_eq!(restored.as_bytes().as_ptr(), installed.as_ptr());
+
+        // Select one actual cached Field byte which the related publication
+        // already copied. Repeating that admitted byte spends exactly one.
+        let probe = evaluation
+            .operation
+            .compose_sources(&[(Some(restored.as_ref()), probe_at..probe_at + 1, &[])])
+            .unwrap();
+        assert_eq!(probe.as_bytes(), b"B");
+        if matches!(mode, LaterRead::UnfundedRepeat | LaterRead::UnfundedFinish) {
+            for _ in 0..remaining.checked_sub(width).unwrap() + 1 {
+                evaluation.operation.repeat_source(&probe).unwrap();
+            }
+        }
+        let result = match mode {
+            LaterRead::Repeat | LaterRead::UnfundedRepeat => evaluation
+                .operation
+                .repeat_source(restored)
+                .and_then(|source| evaluation.operation.finish_source(source)),
+            LaterRead::Finish | LaterRead::UnfundedFinish => {
+                let mut writer = TemplateMainWriter {
+                    operation: &mut evaluation.operation,
+                    lineage: &evaluation.lineage,
+                    sources: &mut evaluation.sources,
+                };
+                let retained = writer
+                    .take_related_source(&part, &installed)
+                    .unwrap()
+                    .unwrap();
+                assert!(std::sync::Weak::ptr_eq(&record, &Arc::downgrade(&retained)));
+                let retained = Arc::try_unwrap(retained)
+                    .ok()
+                    .expect("only the restored Source handle");
+                assert_eq!(retained.as_bytes().as_ptr(), installed.as_ptr());
+                writer.operation.finish_source(retained)
+            }
+            _ => Ok(Vec::new()),
+        };
+        assert!(Arc::ptr_eq(
+            candidate.package.get_part_shared(&part).unwrap(),
+            &published
+        ));
+        if matches!(mode, LaterRead::UnfundedRepeat | LaterRead::UnfundedFinish) {
+            assert!(
+                result
+                    .unwrap_err()
+                    .to_string()
+                    .contains("normalized result exceeds its preflight source work")
+            );
+            assert!(evaluation.operation.repeat_source(&probe).is_err());
+            return (0, width);
+        }
+        if matches!(mode, LaterRead::Repeat | LaterRead::Finish) {
+            let bytes = result.unwrap();
+            assert_eq!(bytes, published.as_slice());
+            assert_ne!(bytes.as_ptr(), published.as_ptr());
+        } else {
+            let reopened = Document::from_bytes(&candidate.to_bytes().unwrap()).unwrap();
+            assert_eq!(
+                reopened.package.get_part(&part).unwrap(),
+                published.as_slice()
+            );
+        }
+        let residual = (0..10_000)
+            .take_while(|_| evaluation.operation.repeat_source(&probe).is_ok())
+            .count();
+        assert!(
+            residual < 10_000,
+            "the positively classified byte must spend actual Field budget"
+        );
+        (residual, width)
+    };
+    let (room, width) = run(LaterRead::Baseline, 0);
+    assert!(room >= width && width > 0);
+    assert_eq!(run(LaterRead::Stale, 0), (0, 0));
+    for mode in [LaterRead::Repeat, LaterRead::Finish] {
+        assert_eq!(run(mode, 0), (room - width, width));
+    }
+    for mode in [LaterRead::UnfundedRepeat, LaterRead::UnfundedFinish] {
+        assert_eq!(run(mode, room), (0, width));
     }
 }
 

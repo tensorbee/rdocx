@@ -5980,6 +5980,78 @@ impl ScopedWordSource {
     }
 }
 
+/// The formatter closes the emitted Word paragraph eagerly unless the related
+/// scalar path can carry its admitted declaration insertion to publication.
+#[doc(hidden)]
+pub enum RelatedTemplateParagraph {
+    Eager(ScopedWordSource),
+    Pending(PendingRelatedTemplateParagraph),
+}
+
+/// One closed logical paragraph with its pre-insertion storage still intact.
+#[doc(hidden)]
+pub struct PendingRelatedTemplateParagraph {
+    bytes: ScopedWordBytes,
+    declarations: Vec<u8>,
+    insertion: usize,
+    length: usize,
+    coverage: WordPublicationCoverage,
+    source_map: WordSourceMap,
+    word_source_map: WordSourceMap,
+    word_events: Vec<crate::text::TemplateWordEvent>,
+    constructors: std::sync::Arc<ConstructorFailures>,
+    operation: std::sync::Arc<()>,
+}
+
+impl PendingRelatedTemplateParagraph {
+    fn chunks(&self) -> [&[u8]; 3] {
+        [
+            &self.bytes[..self.insertion],
+            &self.declarations,
+            &self.bytes[self.insertion..],
+        ]
+    }
+}
+
+/// A checked related owner whose paragraph bytes remain unflattened.
+#[doc(hidden)]
+pub struct PendingRelatedTemplateOwner {
+    paragraph: PendingRelatedTemplateParagraph,
+    owner: std::sync::Arc<ScopedWordSource>,
+    replaced: std::ops::Range<usize>,
+    length: usize,
+    coverage: WordPublicationCoverage,
+    source_map: WordSourceMap,
+    word_source_map: WordSourceMap,
+    word_events: Vec<crate::text::TemplateWordEvent>,
+}
+
+impl PendingRelatedTemplateOwner {
+    fn chunks(&self) -> [&[u8]; 5] {
+        let [before, declarations, after] = self.paragraph.chunks();
+        [
+            &self.owner.bytes[..self.replaced.start],
+            before,
+            declarations,
+            after,
+            &self.owner.bytes[self.replaced.end..],
+        ]
+    }
+
+    /// Compare the complete qualified owner without flattening its bytes.
+    pub fn matches_original(&self, original: &[u8]) -> bool {
+        self.length == original.len() && self.chunks().into_iter().flatten().eq(original)
+    }
+}
+
+struct NamespaceClosePlan {
+    paragraph: PendingRelatedTemplateParagraph,
+    original_map: WordSourceMap,
+    original_fields: Vec<std::ops::Range<usize>>,
+    copied: usize,
+    crosses: bool,
+}
+
 // This binding is inseparable from the produced owned buffer. Only the moved
 // rewrite path can consume it. A Weak parent retains no source/model bytes.
 struct ImportedPayload {
@@ -5998,6 +6070,119 @@ struct SourceAssembly<'s> {
     word_source_map: WordSourceMap,
     word_events: Vec<crate::text::TemplateWordEvent>,
     length: usize,
+}
+
+impl<'s> SourceAssembly<'s> {
+    fn new(capacity: usize) -> Self {
+        Self {
+            chunks: Vec::with_capacity(capacity),
+            coverage: WordPublicationCoverage::default(),
+            source_map: WordSourceMap::generated(0),
+            word_source_map: WordSourceMap::generated(0),
+            word_events: Vec::new(),
+            length: 0,
+        }
+    }
+
+    fn append_selected_coverage(
+        &mut self,
+        captured: &WordPublicationCoverage,
+        range: &std::ops::Range<usize>,
+    ) -> Result<()> {
+        for (output, ranges) in [
+            (&mut self.coverage.fields, &captured.fields),
+            (&mut self.coverage.ordinary, &captured.ordinary),
+        ] {
+            let first = ranges.partition_point(|field| field.end <= range.start);
+            for field in ranges[first..]
+                .iter()
+                .take_while(|field| field.start < range.end)
+            {
+                let start = field.start.max(range.start);
+                let end = field.end.min(range.end);
+                if start < end {
+                    let overflow =
+                        || OxmlError::InvalidValue("publication position overflow".into());
+                    output.push(
+                        self.length
+                            .checked_add(start - range.start)
+                            .ok_or_else(overflow)?
+                            ..self
+                                .length
+                                .checked_add(end - range.start)
+                                .ok_or_else(overflow)?,
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn append_selected_maps(
+        &mut self,
+        source_map: &WordSourceMap,
+        word_source_map: &WordSourceMap,
+        word_events: &[crate::text::TemplateWordEvent],
+        range: std::ops::Range<usize>,
+    ) -> Result<()> {
+        self.source_map.extend(&source_map.slice(range.clone())?)?;
+        self.word_source_map
+            .extend(&word_source_map.slice(range.clone())?)?;
+        let first = word_events.partition_point(|event| event.encoded.end <= range.start);
+        for event in word_events[first..]
+            .iter()
+            .take_while(|event| event.encoded.start < range.end)
+        {
+            if range.start <= event.encoded.start && event.encoded.end <= range.end {
+                let mut carried = event.clone();
+                let overflow = || OxmlError::InvalidValue("Word event position overflow".into());
+                carried.encoded = self
+                    .length
+                    .checked_add(event.encoded.start - range.start)
+                    .ok_or_else(overflow)?
+                    ..self
+                        .length
+                        .checked_add(event.encoded.end - range.start)
+                        .ok_or_else(overflow)?;
+                self.word_events.push(carried);
+            }
+        }
+        Ok(())
+    }
+
+    fn append_chunks(&mut self, chunks: &[&'s [u8]]) -> Result<()> {
+        for &chunk in chunks {
+            self.length = self.length.checked_add(chunk.len()).ok_or_else(|| {
+                OxmlError::InvalidValue("composed Word source byte overflow".into())
+            })?;
+            self.chunks.push(chunk);
+        }
+        Ok(())
+    }
+
+    // The exact whole logical selection has the same map rules as a
+    // contiguous selected Source. Its chunks contain physical bytes only.
+    fn append_logical_source(
+        &mut self,
+        chunks: &[&'s [u8]],
+        coverage: &WordPublicationCoverage,
+        source_map: &WordSourceMap,
+        word_source_map: &WordSourceMap,
+        word_events: &[crate::text::TemplateWordEvent],
+    ) -> Result<()> {
+        let start = self.length;
+        let length = source_map.len();
+        let range = 0..length;
+        self.append_selected_coverage(coverage, &range)?;
+        self.append_selected_maps(source_map, word_source_map, word_events, range)?;
+        self.append_chunks(chunks)?;
+        if self.length - start != length || word_source_map.len() != length {
+            return Err(OxmlError::InvalidValue(
+                "logical Word source extent changed".into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// Template copies have their own input and demand accounting. Field work
@@ -7605,102 +7790,174 @@ impl<'a> ScopedWordOperation<'a> {
             &'s [u8],
         )],
     ) -> Result<SourceAssembly<'s>> {
-        let mut chunks = Vec::with_capacity(pieces.len());
-        let mut coverage = WordPublicationCoverage::default();
-        let mut source_map = WordSourceMap::generated(0);
-        let mut word_source_map = WordSourceMap::generated(0);
-        let mut word_events = Vec::new();
-        let mut length = 0usize;
+        let mut assembly = SourceAssembly::new(pieces.len());
         for (source, range, generated) in pieces {
-            let chunk = if let Some(source) = source {
-                self.check_source(source)?;
+            self.append_source_piece(&mut assembly, *source, range.clone(), generated)?;
+        }
+        assembly.coverage.add_ordinary_ranges(Vec::new());
+        Ok(assembly)
+    }
+
+    fn append_source_piece<'s>(
+        &self,
+        assembly: &mut SourceAssembly<'s>,
+        source: Option<&'s ScopedWordSource>,
+        range: std::ops::Range<usize>,
+        generated: &'s [u8],
+    ) -> Result<()> {
+        let chunk = if let Some(source) = source {
+            self.check_source(source)?;
+            {
                 let captured = source
                     .publication
                     .lock()
                     .expect("publication coverage poisoned");
-                for (output, ranges) in [
-                    (&mut coverage.fields, &captured.fields),
-                    (&mut coverage.ordinary, &captured.ordinary),
-                ] {
-                    let first = ranges.partition_point(|field| field.end <= range.start);
-                    for field in ranges[first..]
-                        .iter()
-                        .take_while(|field| field.start < range.end)
-                    {
-                        let start = field.start.max(range.start);
-                        let end = field.end.min(range.end);
-                        if start < end {
-                            output.push(
-                                length.checked_add(start - range.start).ok_or_else(|| {
-                                    OxmlError::InvalidValue("publication position overflow".into())
-                                })?
-                                    ..length.checked_add(end - range.start).ok_or_else(|| {
-                                        OxmlError::InvalidValue(
-                                            "publication position overflow".into(),
-                                        )
-                                    })?,
-                            );
-                        }
-                    }
-                }
-                drop(captured);
-                if !generated.is_empty() {
-                    return Err(OxmlError::InvalidValue(
-                        "selected source piece also supplies generated bytes".into(),
-                    ));
-                }
-                let chunk = source.bytes.get(range.clone()).ok_or_else(|| {
-                    OxmlError::InvalidValue("selected source piece range is invalid".into())
-                })?;
-                source_map.extend(&source.source_map.slice(range.clone())?)?;
-                word_source_map.extend(&source.word_source_map.slice(range.clone())?)?;
-                let first = source
-                    .word_events
-                    .partition_point(|event| event.encoded.end <= range.start);
-                for event in source.word_events[first..]
-                    .iter()
-                    .take_while(|event| event.encoded.start < range.end)
-                {
-                    if range.start <= event.encoded.start && event.encoded.end <= range.end {
-                        let mut carried = event.clone();
-                        carried.encoded = length
-                            .checked_add(event.encoded.start - range.start)
-                            .ok_or_else(|| {
-                                OxmlError::InvalidValue("Word event position overflow".into())
-                            })?
-                            ..length
-                                .checked_add(event.encoded.end - range.start)
-                                .ok_or_else(|| {
-                                    OxmlError::InvalidValue("Word event position overflow".into())
-                                })?;
-                        word_events.push(carried);
-                    }
-                }
-                chunk
-            } else {
-                if *range != (0..0) {
-                    return Err(OxmlError::InvalidValue(
-                        "generated source piece has a selected range".into(),
-                    ));
-                }
-                source_map.extend(&WordSourceMap::generated(generated.len()))?;
-                word_source_map.extend(&WordSourceMap::generated(generated.len()))?;
-                *generated
-            };
-            length = length.checked_add(chunk.len()).ok_or_else(|| {
-                OxmlError::InvalidValue("composed Word source byte overflow".into())
+                assembly.append_selected_coverage(&captured, &range)?;
+            }
+            if !generated.is_empty() {
+                return Err(OxmlError::InvalidValue(
+                    "selected source piece also supplies generated bytes".into(),
+                ));
+            }
+            let chunk = source.bytes.get(range.clone()).ok_or_else(|| {
+                OxmlError::InvalidValue("selected source piece range is invalid".into())
             })?;
-            chunks.push(chunk);
+            assembly.append_selected_maps(
+                &source.source_map,
+                &source.word_source_map,
+                &source.word_events,
+                range,
+            )?;
+            chunk
+        } else {
+            if range != (0..0) {
+                return Err(OxmlError::InvalidValue(
+                    "generated source piece has a selected range".into(),
+                ));
+            }
+            assembly
+                .source_map
+                .extend(&WordSourceMap::generated(generated.len()))?;
+            assembly
+                .word_source_map
+                .extend(&WordSourceMap::generated(generated.len()))?;
+            generated
+        };
+        assembly.append_chunks(&[chunk])
+    }
+
+    /// Admit the real empty gap and closed paragraph, then the complete related owner.
+    #[doc(hidden)]
+    pub fn compose_pending_related_template_owner(
+        &self,
+        gap: &ScopedWordSource,
+        paragraph: PendingRelatedTemplateParagraph,
+        owner: std::sync::Arc<ScopedWordSource>,
+        replaced: std::ops::Range<usize>,
+    ) -> Result<PendingRelatedTemplateOwner> {
+        let mut inner = SourceAssembly::new(4);
+        self.append_source_piece(&mut inner, Some(gap), 0..gap.bytes.len(), &[])?;
+        self.check_source_identity(&paragraph.operation)?;
+        if !gap.bytes.is_empty() {
+            return Err(OxmlError::InvalidValue(
+                "related template gap is not empty".into(),
+            ));
         }
-        coverage.add_ordinary_ranges(Vec::new());
-        Ok(SourceAssembly {
+        inner.append_logical_source(
+            &paragraph.chunks(),
+            &paragraph.coverage,
+            &paragraph.source_map,
+            &paragraph.word_source_map,
+            &paragraph.word_events,
+        )?;
+        inner.coverage.add_ordinary_ranges(Vec::new());
+        self.source_composition_admission(&inner)?;
+        let root = self.assemble_related_template_part(
+            &owner,
+            &replaced,
+            &inner.chunks,
+            &inner.coverage,
+            &inner.source_map,
+            &inner.word_source_map,
+            &inner.word_events,
+        )?;
+        self.source_composition_admission(&root)?;
+        let SourceAssembly {
             chunks,
+            length,
             coverage,
             source_map,
             word_source_map,
             word_events,
+        } = root;
+        drop(chunks);
+        drop(inner);
+        Ok(PendingRelatedTemplateOwner {
+            paragraph,
+            owner,
+            replaced,
             length,
+            coverage,
+            source_map,
+            word_source_map,
+            word_events,
         })
+    }
+
+    #[allow(clippy::too_many_arguments)] // The same checked logical operand contains these maps.
+    fn assemble_related_template_part<'s>(
+        &self,
+        parent: &'s ScopedWordSource,
+        replaced: &std::ops::Range<usize>,
+        chunks: &[&'s [u8]],
+        coverage: &WordPublicationCoverage,
+        source_map: &WordSourceMap,
+        word_source_map: &WordSourceMap,
+        word_events: &[crate::text::TemplateWordEvent],
+    ) -> Result<SourceAssembly<'s>> {
+        if replaced.start > replaced.end {
+            return Err(OxmlError::InvalidValue(
+                "selected source piece range is invalid".into(),
+            ));
+        }
+        let mut result = SourceAssembly::new(chunks.len() + 2);
+        self.append_source_piece(&mut result, Some(parent), 0..replaced.start, &[])?;
+        result.append_logical_source(chunks, coverage, source_map, word_source_map, word_events)?;
+        self.append_source_piece(
+            &mut result,
+            Some(parent),
+            replaced.end..parent.bytes.len(),
+            &[],
+        )?;
+        result.coverage.add_ordinary_ranges(Vec::new());
+        Ok(result)
+    }
+
+    /// Materialize the one checked copy using the actual qualified part shell.
+    #[doc(hidden)]
+    pub fn compose_pending_related_template_part(
+        &mut self,
+        parent: &ScopedWordSource,
+        replaced: std::ops::Range<usize>,
+        output: PendingRelatedTemplateOwner,
+    ) -> Result<ScopedWordSource> {
+        self.check_source_identity(&output.paragraph.operation)?;
+        let assembly = self.assemble_related_template_part(
+            parent,
+            &replaced,
+            &output.chunks(),
+            &output.coverage,
+            &output.source_map,
+            &output.word_source_map,
+            &output.word_events,
+        )?;
+        let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
+        self.field_work.reserve_source_publication_copy(
+            &assembly.source_map,
+            &coverage.fields,
+            copied,
+        )?;
+        Ok(self.materialize_source(assembly, Some(constructors)))
     }
 
     fn materialize_source(
@@ -7732,6 +7989,31 @@ impl<'a> ScopedWordOperation<'a> {
         source: ScopedWordSource,
         scope: &std::collections::BTreeMap<String, String>,
     ) -> Result<ScopedWordSource> {
+        let plan = self.plan_namespace_close(source, scope, false)?;
+        self.finish_namespace_close(plan)
+    }
+
+    fn close_related_template_paragraph(
+        &mut self,
+        source: ScopedWordSource,
+        scope: &std::collections::BTreeMap<String, String>,
+    ) -> Result<RelatedTemplateParagraph> {
+        let plan = self.plan_namespace_close(source, scope, true)?;
+        if plan.paragraph.declarations.is_empty() || plan.crosses {
+            Ok(RelatedTemplateParagraph::Eager(
+                self.finish_namespace_close(plan)?,
+            ))
+        } else {
+            Ok(RelatedTemplateParagraph::Pending(plan.paragraph))
+        }
+    }
+
+    fn plan_namespace_close(
+        &self,
+        source: ScopedWordSource,
+        scope: &std::collections::BTreeMap<String, String>,
+        defer: bool,
+    ) -> Result<NamespaceClosePlan> {
         self.check_source(&source)?;
         if self.field_work.resource_refused() {
             return Err(self.field_work.writer_error(OxmlError::InvalidValue(
@@ -7771,6 +8053,11 @@ impl<'a> ScopedWordOperation<'a> {
             }
         }
         coverage.add_ordinary_ranges(Vec::new());
+        let crosses = defer
+            && closure.bytes != 0
+            && source.word_events.iter().any(|event| {
+                event.encoded.start < closure.insertion && closure.insertion < event.encoded.end
+            });
         let mut word_events = source.word_events;
         for event in &mut word_events {
             if event.encoded.start >= closure.insertion {
@@ -7792,47 +8079,75 @@ impl<'a> ScopedWordOperation<'a> {
                         })?;
             }
         }
-        let (bytes, constructors) = if closure.bytes == 0 {
-            // This is a genuine move, preserving the existing admission and
-            // generated-delivery policy without manufacturing a byte copy.
-            let admitted = admit_word_source(&source.bytes, &[], None, None)?;
-            (source.bytes, admitted.constructors)
+        let mut declarations = Vec::new();
+        let constructors = if closure.bytes == 0 {
+            admit_word_source(&source.bytes, &[], None, None)?.constructors
         } else {
-            let mut declarations = Vec::with_capacity(closure.bytes);
+            declarations = Vec::with_capacity(closure.bytes);
             closure.write_declarations(&mut declarations, &pool);
             let chunks = [
                 &source.bytes[..closure.insertion],
                 declarations.as_slice(),
                 &source.bytes[closure.insertion..],
             ];
-            let admitted = admit_word_input(WordXmlInput::pieces(&chunks), &[], None, None)?;
+            admit_word_input(WordXmlInput::pieces(&chunks), &[], None, None)?.constructors
+        };
+        Ok(NamespaceClosePlan {
+            paragraph: PendingRelatedTemplateParagraph {
+                bytes: source.bytes,
+                declarations,
+                insertion: closure.insertion,
+                length,
+                coverage,
+                source_map,
+                word_source_map,
+                word_events,
+                constructors,
+                operation: source.operation,
+            },
+            original_map: source.source_map,
+            original_fields: previous.fields,
+            copied,
+            crosses,
+        })
+    }
+
+    fn finish_namespace_close(&mut self, plan: NamespaceClosePlan) -> Result<ScopedWordSource> {
+        let paragraph = plan.paragraph;
+        let bytes = if paragraph.declarations.is_empty() {
+            paragraph.bytes
+        } else {
             self.field_work.reserve_source_publication_copy(
-                &source.source_map,
-                &previous.fields,
-                copied,
+                &plan.original_map,
+                &plan.original_fields,
+                plan.copied,
             )?;
-            let mut bytes = Vec::with_capacity(length);
-            for chunk in chunks {
+            let mut bytes = Vec::with_capacity(paragraph.length);
+            for chunk in paragraph.chunks() {
                 bytes.extend_from_slice(chunk);
             }
-            (ScopedWordBytes::Owned(bytes), admitted.constructors)
+            ScopedWordBytes::Owned(bytes)
         };
         Ok(ScopedWordSource {
-            publication: std::sync::Arc::new(std::sync::Mutex::new(coverage)),
+            publication: std::sync::Arc::new(std::sync::Mutex::new(paragraph.coverage)),
             initial_delivery: false,
-            source_map,
-            word_source_map,
+            source_map: paragraph.source_map,
+            word_source_map: paragraph.word_source_map,
             bytes,
-            word_events,
-            constructors: Some(constructors),
+            word_events: paragraph.word_events,
+            constructors: Some(paragraph.constructors),
             payload: None,
             read_facts: Default::default(),
-            operation: std::sync::Arc::clone(&self.identity),
+            operation: paragraph.operation,
         })
     }
 
     fn check_source(&self, source: &ScopedWordSource) -> Result<()> {
-        if !std::sync::Arc::ptr_eq(&self.identity, &source.operation) {
+        self.check_source_identity(&source.operation)
+    }
+
+    fn check_source_identity(&self, operation: &std::sync::Arc<()>) -> Result<()> {
+        if !std::sync::Arc::ptr_eq(&self.identity, operation) {
             return Err(OxmlError::InvalidValue(
                 "source belongs to another scoped operation".into(),
             ));
@@ -8293,7 +8608,7 @@ impl<'a> ScopedWordOperation<'a> {
     pub fn format_paragraph(
         &mut self,
         source: ScopedWordSource,
-        mut children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
         occurrences: &[(
             usize,
             std::ops::Range<usize>,
@@ -8303,6 +8618,43 @@ impl<'a> ScopedWordOperation<'a> {
             &[&'a serde_json::Value],
         )],
     ) -> Result<ScopedWordSource> {
+        let (source, scope) = self.emit_template_paragraph(source, children, occurrences)?;
+        self.close_source_namespaces(source, &scope)
+    }
+
+    /// Emit the same scoped Word paragraph for one childless related scalar.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)] // Exact approved native operand tuple.
+    pub fn format_related_template_paragraph(
+        &mut self,
+        source: ScopedWordSource,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<RelatedTemplateParagraph> {
+        let (source, scope) = self.emit_template_paragraph(source, Vec::new(), occurrences)?;
+        self.close_related_template_paragraph(source, &scope)
+    }
+
+    #[allow(clippy::type_complexity)] // Exact approved native operand tuple.
+    fn emit_template_paragraph(
+        &mut self,
+        source: ScopedWordSource,
+        mut children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<(ScopedWordSource, std::collections::BTreeMap<String, String>)> {
         self.check_source(&source)?;
         children.sort_by_key(|(range, _)| range.start);
         let mut previous = 0;
@@ -8397,7 +8749,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        self.close_source_namespaces(source, &scope)
+        Ok((source, scope))
     }
 
     fn parse_source_paragraph(
@@ -8660,10 +9012,10 @@ impl<'a> ScopedWordOperation<'a> {
         Ok((coverage, copied))
     }
 
-    /// Hand the actual main template publication to OPC and retain its exact
+    /// Hand the actual template publication to OPC and retain its exact
     /// same-operation Source. Sharing the backing never copies its Field bytes.
     #[doc(hidden)]
-    pub fn share_template_main_publication(
+    pub fn share_template_publication(
         &self,
         mut source: ScopedWordSource,
     ) -> Result<(std::sync::Arc<Vec<u8>>, ScopedWordSource)> {
@@ -34922,6 +35274,320 @@ mod tests {
     }
 
     #[test]
+    fn related_formatter_defers_the_real_closed_field_bytes_without_spending_the_eager_copy() {
+        let xml = format!(
+            r#"<w:p xmlns:w="{}"><w:fldSimple w:instr="CUSTOM"><w:r><w:t>TOKEN</w:t></w:r></w:fldSimple></w:p>"#,
+            crate::namespace::W_NS
+        );
+        let replacement = "&".repeat(32);
+        let data = serde_json::Value::String(replacement.clone());
+        let emitted = || {
+            let mut operation = super::ScopedWordOperation::with_template_inputs(
+                vec![("main", xml.as_bytes())],
+                Vec::new(),
+                &data,
+            )
+            .unwrap();
+            let source = operation.source(0..xml.len(), &Default::default()).unwrap();
+            let (source, mut scope) = operation
+                .emit_template_paragraph(
+                    source,
+                    Vec::new(),
+                    &[(0, 0..5, &replacement, None, None, &[&data])],
+                )
+                .unwrap();
+            // The shared close consumes the actual emission and its emitted
+            // scope. Add one missing binding to make the test's copy deciding.
+            scope.insert("extra".into(), "urn:related-test".into());
+            let lexical_plan = super::FragmentNamespaceClosure::read(
+                source.as_bytes(),
+                &scope,
+                &mut super::CaptureDeclarations::default(),
+            )
+            .unwrap();
+            assert!(lexical_plan.bytes > 0);
+            // The genuine formatter uses final_word_source's model sink
+            // without a Word text capture. This emitted paragraph carries
+            // no Word event to straddle its actual declaration insertion.
+            assert!(source.word_events.is_empty());
+            (operation, source, scope, lexical_plan)
+        };
+        let remaining = |work: &crate::text::WordOperationWork| {
+            let bytes = (0..10_000)
+                .take_while(|_| work.reserve_publication_copy(1).is_ok())
+                .count();
+            assert!(bytes < 10_000);
+            bytes
+        };
+        let (baseline, _, _, _) = emitted();
+        let baseline = remaining(&baseline.field_work);
+        let (mut eager, emitted_source, scope, _) = emitted();
+        let before = eager.field_work.original_input_state_for_test();
+        let copied = emitted_source
+            .current_publication()
+            .copied_field_bytes(emitted_source.as_bytes().len())
+            .unwrap();
+        assert!(copied > 0 && copied < baseline);
+        let reference = eager
+            .close_source_namespaces(emitted_source, &scope)
+            .unwrap();
+        assert_eq!(eager.field_work.original_input_state_for_test(), before);
+        assert_eq!(remaining(&eager.field_work), baseline - copied);
+
+        let (mut deferred, emitted_source, scope, lexical_plan) = emitted();
+        let ptr = emitted_source.as_bytes().as_ptr();
+        let expected_field = emitted_source
+            .source_map
+            .after_insertion(lexical_plan.insertion, lexical_plan.bytes)
+            .unwrap();
+        let expected_word = emitted_source
+            .word_source_map
+            .after_insertion(lexical_plan.insertion, lexical_plan.bytes)
+            .unwrap();
+        let output = deferred
+            .close_related_template_paragraph(emitted_source, &scope)
+            .unwrap();
+        let super::RelatedTemplateParagraph::Pending(pending) = output else {
+            panic!("the complete related paragraph should retain the declaration plan");
+        };
+        let chunks = pending.chunks();
+        assert_eq!(chunks[0].as_ptr(), ptr);
+        assert_eq!(pending.bytes.as_ptr(), ptr);
+        assert_eq!(chunks.concat(), reference.as_bytes());
+        assert_eq!(pending.length, reference.as_bytes().len());
+        assert_eq!(pending.source_map, expected_field);
+        assert_eq!(pending.word_source_map, expected_word);
+        // Distinct operations own distinct collector pointers. Compare the
+        // exact original piece geometry across operations.
+        assert_eq!(pending.source_map.pieces, reference.source_map.pieces);
+        assert_eq!(
+            pending.word_source_map.pieces,
+            reference.word_source_map.pieces
+        );
+        assert_eq!(pending.word_events, reference.word_events);
+        assert_eq!(
+            pending.coverage.fields,
+            reference.current_publication().fields
+        );
+        assert_eq!(
+            pending.coverage.ordinary,
+            reference.current_publication().ordinary
+        );
+        assert!(std::sync::Arc::ptr_eq(
+            &pending.operation,
+            &deferred.identity
+        ));
+        assert_eq!(deferred.field_work.original_input_state_for_test(), before);
+        assert_eq!(remaining(&deferred.field_work), baseline);
+
+        let (mut operation, emitted_source, scope, _) = emitted();
+        let super::RelatedTemplateParagraph::Pending(paragraph) = operation
+            .close_related_template_paragraph(emitted_source, &scope)
+            .unwrap()
+        else {
+            panic!("the actual emitted paragraph should retain its insertion");
+        };
+        let prefix = format!(r#"<w:hdr xmlns:w="{}">"#, crate::namespace::W_NS);
+        let old_item = "<w:p/>";
+        let suffix = "</w:hdr>";
+        let original_shell = format!("{prefix}{old_item}{suffix}");
+        let owner = std::sync::Arc::new(
+            operation
+                .compose_sources(&[(None, 0..0, original_shell.as_bytes())])
+                .unwrap(),
+        );
+        let selection = prefix.len()..prefix.len() + old_item.len();
+        let gap = operation
+            .compose_sources(&[(Some(owner.as_ref()), selection.start..selection.start, &[])])
+            .unwrap();
+        let logical = operation
+            .compose_pending_related_template_owner(&gap, paragraph, owner, selection)
+            .unwrap();
+        assert!(!logical.matches_original(original_shell.as_bytes()));
+        let expected_root = [prefix.as_bytes(), reference.as_bytes(), suffix.as_bytes()].concat();
+        assert!(logical.matches_original(&expected_root));
+        let declaration = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+        let leaf = b"<!--retained package suffix-->";
+        let original_part = [declaration.as_slice(), original_shell.as_bytes(), leaf].concat();
+        let part = operation
+            .compose_sources(&[(None, 0..0, &original_part)])
+            .unwrap();
+        let final_source = operation
+            .compose_pending_related_template_part(
+                &part,
+                declaration.len()..declaration.len() + original_shell.len(),
+                logical,
+            )
+            .unwrap();
+        let pointer = final_source.as_bytes().as_ptr();
+        let (opc, stored) = operation.share_template_publication(final_source).unwrap();
+        let expected_part = [declaration.as_slice(), expected_root.as_slice(), leaf].concat();
+        assert_eq!(opc.as_slice(), expected_part);
+        assert_eq!(opc.as_ptr(), pointer);
+        assert_eq!(stored.as_bytes().as_ptr(), pointer);
+        assert_eq!(operation.field_work.original_input_state_for_test(), before);
+        assert_eq!(remaining(&operation.field_work), baseline - copied);
+    }
+
+    #[test]
+    fn related_template_crossing_falls_back_and_preserves_the_actual_emitted_event() {
+        use crate::text::{CT_P, CT_R, RunContent};
+        let mut frozen = CT_P::new();
+        frozen.runs.extend([CT_R::new("left&"), CT_R::new("right")]);
+        let item = super::BodyContent::Paragraph(Box::new(frozen.clone()));
+        let super::BodyContent::Paragraph(current) = &item else {
+            unreachable!();
+        };
+        let [RunContent::Text(left), RunContent::Text(right)] =
+            [&frozen.runs[0].content[0], &frozen.runs[1].content[0]]
+        else {
+            unreachable!();
+        };
+        let [
+            RunContent::Text(current_left),
+            RunContent::Text(current_right),
+        ] = [&current.runs[0].content[0], &current.runs[1].content[0]]
+        else {
+            unreachable!();
+        };
+        let data = serde_json::Value::Null;
+        let scope = std::collections::BTreeMap::from([
+            ("w".to_owned(), crate::namespace::W_NS.to_owned()),
+            ("extra".to_owned(), "urn:related-test".to_owned()),
+        ]);
+        #[derive(Clone, Copy)]
+        enum Boundary {
+            Ends,
+            Starts,
+            Crosses,
+        }
+        let authored = |boundary| {
+            let mut operation = super::ScopedWordOperation::with_template_word_inputs(
+                Vec::new(),
+                vec![&frozen],
+                Vec::new(),
+                vec![left, right],
+                Vec::new(),
+                Vec::new(),
+                &data,
+            )
+            .unwrap();
+            let mut source = operation
+                .source_model_body_item(
+                    &super::CT_Document::new(),
+                    &item,
+                    &[],
+                    &[(current_left, left), (current_right, right)],
+                    &[],
+                    &[],
+                )
+                .unwrap();
+            assert_eq!(source.word_events.len(), 2);
+            for (event, payload) in source
+                .word_events
+                .iter()
+                .zip([b"left&amp;".as_slice(), b"right"])
+            {
+                assert_eq!(&source.as_bytes()[event.encoded.clone()], payload);
+            }
+            let mut pool = super::CaptureDeclarations::default();
+            let plan = super::FragmentNamespaceClosure::read(source.as_bytes(), &scope, &mut pool)
+                .unwrap();
+            assert!(plan.bytes > 0 && plan.insertion > 0);
+            assert!(
+                source
+                    .word_events
+                    .iter()
+                    .all(|event| event.encoded.start > plan.insertion)
+            );
+            // Direct only the first real emitted event's endpoints. The
+            // separate typed writer supplies both events and their origins.
+            source.word_events[0].encoded = match boundary {
+                Boundary::Ends => plan.insertion - 1..plan.insertion,
+                Boundary::Starts => plan.insertion..plan.insertion + 1,
+                Boundary::Crosses => plan.insertion - 1..plan.insertion + 1,
+            };
+            (operation, source, plan.bytes)
+        };
+        for boundary in [Boundary::Ends, Boundary::Starts] {
+            let (mut direct, source, _) = authored(boundary);
+            let reference = direct.close_source_namespaces(source, &scope).unwrap();
+            let (mut related, source, added) = authored(boundary);
+            let mut event = source.word_events[0].clone();
+            if matches!(boundary, Boundary::Starts) {
+                event.encoded.start += added;
+                event.encoded.end += added;
+            }
+            let super::RelatedTemplateParagraph::Pending(pending) = related
+                .close_related_template_paragraph(source, &scope)
+                .unwrap()
+            else {
+                panic!("an equal endpoint is not a crossing");
+            };
+            assert_eq!(pending.chunks().concat(), reference.as_bytes());
+            assert_eq!(pending.word_events[0], event);
+            assert_eq!(pending.word_events, reference.word_events);
+        }
+
+        let (mut old, directed, _) = authored(Boundary::Crosses);
+        let ordinary = old.close_source_namespaces(directed, &scope).unwrap();
+        let (mut operation, directed, offset) = authored(Boundary::Crosses);
+        let first = directed.word_events[0].clone();
+        let mut later = directed.word_events[1].clone();
+        later.encoded.start += offset;
+        later.encoded.end += offset;
+        let result = operation
+            .close_related_template_paragraph(directed, &scope)
+            .unwrap();
+        let super::RelatedTemplateParagraph::Eager(eager) = result else {
+            panic!("a crossing cannot enter the deferred variant");
+        };
+        assert_eq!(eager.as_bytes(), ordinary.as_bytes());
+        assert_eq!(eager.word_events, [first.clone(), later.clone()]);
+        assert_eq!(eager.word_events, ordinary.word_events);
+        let prefix = b"<!--original owner prefix-->";
+        let reference = old
+            .compose_sources(&[
+                (None, 0..0, prefix),
+                (Some(&ordinary), 0..ordinary.as_bytes().len(), &[]),
+            ])
+            .unwrap();
+        let composed = operation
+            .compose_sources(&[
+                (None, 0..0, prefix),
+                (Some(&eager), 0..eager.as_bytes().len(), &[]),
+            ])
+            .unwrap();
+        assert_eq!(composed.as_bytes(), reference.as_bytes());
+        assert_eq!(composed.word_events, reference.word_events);
+        let mut first = first;
+        for event in [&mut first, &mut later] {
+            event.encoded.start += prefix.len();
+            event.encoded.end += prefix.len();
+        }
+        assert_eq!(composed.word_events, [first, later.clone()]);
+        assert_eq!(
+            old.template_replaceable_texts(&reference).unwrap(),
+            ["left&right"]
+        );
+        assert_eq!(
+            operation.template_replaceable_texts(&composed).unwrap(),
+            ["left&right"]
+        );
+        assert!(
+            old.template_copy_work
+                .word_inputs
+                .contains_key(&later.origin)
+        );
+        assert!(
+            operation
+                .template_copy_work
+                .word_inputs
+                .contains_key(&later.origin)
+        );
+    }
+
+    #[test]
     fn scoped_format_paragraph_keeps_operand_association_after_sorting() {
         let word = crate::namespace::W_NS;
         let xml = format!(
@@ -37758,7 +38424,7 @@ mod tests {
             let pointer = source.as_bytes().as_ptr();
             let input_state = operation.field_work.original_input_state_for_test();
             assert_eq!(input_state, (0, 0, 0));
-            let (package, source) = operation.share_template_main_publication(source).unwrap();
+            let (package, source) = operation.share_template_publication(source).unwrap();
             assert_eq!(package.as_slice(), xml);
             assert_eq!(source.as_bytes().as_ptr(), pointer);
             assert_eq!(package.as_ptr(), pointer);
@@ -37772,7 +38438,7 @@ mod tests {
                 operation.finish_source(source).unwrap_err()
             } else {
                 let error = operation.repeat_source(&source).err().unwrap();
-                assert!(operation.share_template_main_publication(source).is_err());
+                assert!(operation.share_template_publication(source).is_err());
                 error
             };
             assert!(matches!(error, crate::OxmlError::InvalidValue(ref message)
@@ -37784,7 +38450,7 @@ mod tests {
         let mut operation = super::ScopedWordOperation::new(xml);
         let source = operation.compose_sources(&[(None, 0..0, xml)]).unwrap();
         operation.source_document(&source).unwrap();
-        let (package, source) = operation.share_template_main_publication(source).unwrap();
+        let (package, source) = operation.share_template_publication(source).unwrap();
         let pointer = package.as_ptr();
         drop(package);
         let bytes = operation.finish_source(source).unwrap();
@@ -37827,7 +38493,7 @@ mod tests {
         let share = |operation: &super::ScopedWordOperation<'_>,
                      source: super::ScopedWordSource| {
             let allocation = source.as_bytes().as_ptr();
-            let (package, source) = operation.share_template_main_publication(source).unwrap();
+            let (package, source) = operation.share_template_publication(source).unwrap();
             assert_eq!(package.as_slice(), XML);
             assert_eq!(package.as_ptr(), allocation);
             assert_eq!(source.as_bytes().as_ptr(), allocation);

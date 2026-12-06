@@ -19644,6 +19644,28 @@ pub(crate) fn set_story_source_xml(
 enum ScopedStoryPublication {
     Copy,
     ShareMain,
+    ShareRelated(Arc<Vec<u8>>),
+}
+
+#[allow(
+    clippy::large_enum_variant,
+    reason = "Both operation-produced variants keep their checked Source metadata inline"
+)]
+pub(crate) enum TemplateProgramPublication {
+    Source(rdocx_oxml::document::ScopedWordSource),
+    PendingRelated(rdocx_oxml::document::PendingRelatedTemplateOwner),
+}
+
+impl From<rdocx_oxml::document::ScopedWordSource> for TemplateProgramPublication {
+    fn from(source: rdocx_oxml::document::ScopedWordSource) -> Self {
+        Self::Source(source)
+    }
+}
+
+impl From<rdocx_oxml::document::PendingRelatedTemplateOwner> for TemplateProgramPublication {
+    fn from(owner: rdocx_oxml::document::PendingRelatedTemplateOwner) -> Self {
+        Self::PendingRelated(owner)
+    }
 }
 
 fn set_story_source_xml_in(
@@ -19692,7 +19714,12 @@ fn set_story_source_xml_in(
                     )
                 }
                 ScopedStoryPublication::ShareMain => {
-                    template.operation.share_template_main_publication(source)?
+                    template.operation.share_template_publication(source)?
+                }
+                ScopedStoryPublication::ShareRelated(_) => {
+                    return Err(Error::Other(
+                        "related template source selected the main part".into(),
+                    ));
                 }
             };
             (xml, Some((template, source)))
@@ -19838,7 +19865,11 @@ fn set_story_source_xml_in(
         document.package.set_part(part_name, xml);
         document.glossary_dirty = false;
     } else {
-        document.package.set_part(part_name, xml);
+        if let Some((_, _, ScopedStoryPublication::ShareRelated(bytes))) = &scoped {
+            document.package.set_part(part_name, Arc::clone(bytes));
+        } else {
+            document.package.set_part(part_name, xml);
+        }
     }
     if let Some((template, source, _)) = scoped {
         let bytes = document
@@ -57516,12 +57547,19 @@ impl Document {
     pub(crate) fn template_publish_program_source<'frozen>(
         &mut self,
         program: &crate::template::TemplateProgram,
-        replacement: rdocx_oxml::document::ScopedWordSource,
+        replacement: impl Into<TemplateProgramPublication>,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
         lineage: &crate::template::TemplateWordLineage<'frozen>,
         sources: &mut TemplateMainSources,
     ) -> Result<()> {
-        if program.bytes() == replacement.as_bytes() {
+        let replacement = replacement.into();
+        let unchanged = match &replacement {
+            TemplateProgramPublication::Source(source) => program.bytes() == source.as_bytes(),
+            TemplateProgramPublication::PendingRelated(owner) => {
+                owner.matches_original(program.bytes())
+            }
+        };
+        if unchanged {
             return Ok(());
         }
         let mut context = TemplateMainWriter {
@@ -57573,21 +57611,49 @@ impl Document {
                 "root paired template owner requires its qualified containing item".into(),
             ));
         }
-        let updated = context.operation.compose_sources(&[
-            (Some(&source), 0..owner.full.start, &[]),
-            (Some(&replacement), 0..replacement.as_bytes().len(), &[]),
-            (Some(&source), owner.full.end..source.as_bytes().len(), &[]),
-        ])?;
-        let (bytes, publication) =
-            if part == &self.doc_part_name && program.story.kind() == StoryKind::Body {
-                (Vec::new(), ScopedStoryPublication::ShareMain)
-            } else {
-                let retained = context.operation.repeat_source(&updated)?;
+        let (updated, bytes, publication) = match replacement {
+            TemplateProgramPublication::Source(replacement) => {
+                let updated = context.operation.compose_sources(&[
+                    (Some(&source), 0..owner.full.start, &[]),
+                    (Some(&replacement), 0..replacement.as_bytes().len(), &[]),
+                    (Some(&source), owner.full.end..source.as_bytes().len(), &[]),
+                ])?;
+                if part == &self.doc_part_name && program.story.kind() == StoryKind::Body {
+                    (updated, Vec::new(), ScopedStoryPublication::ShareMain)
+                } else {
+                    let retained = context.operation.repeat_source(&updated)?;
+                    (
+                        updated,
+                        context.operation.finish_source(retained)?,
+                        ScopedStoryPublication::Copy,
+                    )
+                }
+            }
+            TemplateProgramPublication::PendingRelated(replacement) => {
+                if !matches!(root_kind, StoryKind::Header | StoryKind::Footer)
+                    || owner.kind != root_kind
+                    || owner.owner_index != 0
+                    || self.comments_part_name.as_ref() == Some(part)
+                    || self.footnotes_part_name.as_ref() == Some(part)
+                    || self.glossary_part_name.as_ref() == Some(part)
+                {
+                    return Err(Error::Other(
+                        "deferred template owner is not a related root".into(),
+                    ));
+                }
+                let updated = context.operation.compose_pending_related_template_part(
+                    &source,
+                    owner.full,
+                    replacement,
+                )?;
+                let (bytes, updated) = context.operation.share_template_publication(updated)?;
                 (
-                    context.operation.finish_source(retained)?,
-                    ScopedStoryPublication::Copy,
+                    updated,
+                    Vec::new(),
+                    ScopedStoryPublication::ShareRelated(bytes),
                 )
-            };
+            }
+        };
         set_story_source_xml_in(
             self,
             part,
