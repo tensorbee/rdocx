@@ -18470,3 +18470,15 @@ The private F286 Native libtest build reports two exhaustive NestedNamespaceOwne
 ## Q-S961-INT-3419, Check the borrowed private namespace proof identity
 
 The private F286 Native libtest build reports that the pointer identity control receives Cow namespace proofs. Qualify and compare the actual borrowed Normal entries. Preserve the original positive cache requirement and keep All observations separate.
+
+## Q-S961-INT-3420, Exclude nested owners from partial template comment admission
+
+The second independent review found that containment in a direct Body paragraph can also include a qualified nested owner. Require the actual original and incoming marker families to belong to the selected Body paragraph outside every nested owner. Keep the old local refusal and exercise both real factories.
+
+## Q-S961-INT-3421, Observe cross-owner and marker parsing work at its actual seats
+
+The second independent review found missing work in shared-target lookup, per-edge scans, marker buffer materialization and decoded declaration storage. Observe each reached operation and its early failure prefix, using actual retained buffers and the existing ledger.
+
+## Q-S961-INT-3422, Add the remaining bound template factory refusal cases
+
+The second independent review found that the live factory tests still omit duplicate families, foreign same-name markers and a wrong physical context. Exercise the actual Source and Bytes imports and preserve the earlier errors, final F407 check and public atomicity.
