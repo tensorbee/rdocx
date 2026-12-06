@@ -47099,7 +47099,7 @@ LEG FW2-foreign-w-mailmerge-residual | ok () | reopens
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/recipientData.xml 207 20842e0b redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /word/settings.xml 2558 ddc13ddf redundant=0 [] unresolved=[] keep=[] foreign=4
+  PART /word/settings.xml 2700 479dafe8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
 LEG FW3-foreign-w-r-odso | ok () | reopens
@@ -47125,7 +47125,7 @@ LEG FV2-foreign-w-mailmerge-full-residual | ok () | reopens
   PART /word/document.xml 564 aa2cc3b6 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/recipientData.xml 207 20842e0b redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /word/settings.xml 3146 143a3cb5 redundant=0 [] unresolved=[] keep=[] foreign=12
+  PART /word/settings.xml 3136 f0837617 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
 LEG BM1-bom-settings-w | ok () | reopens
