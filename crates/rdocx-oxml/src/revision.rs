@@ -4051,10 +4051,30 @@ mod tests {
             3,
             "one physical run fact plus the inner revision and its legacy run cache"
         );
+        // The legacy copy holds the original wrapper and a namespace-closed
+        // typed property revision in separate buffers.
+        let closed_prior = prior.replacen("><w:rPr>", &format!(" xmlns:w=\"{W_NS}\"><w:rPr>"), 1);
+        let revisions = model.revisions();
+        let copied = revisions
+            .iter()
+            .find(|revision| revision.id() == 81)
+            .unwrap();
+        assert_eq!(copied.raw_xml, inner.as_bytes());
+        let RevisionContent::Runs(runs) = copied.content() else {
+            panic!("the legacy copy retains the actual run");
+        };
+        let [run] = runs.as_slice() else {
+            panic!("the legacy copy retains exactly one direct run");
+        };
+        let properties = run.properties.as_ref().unwrap();
+        let change = properties.change.as_ref().unwrap();
+        assert_eq!(change.id(), 82);
+        assert_eq!(change.raw_xml, closed_prior.as_bytes());
+        assert!(properties.revision_xml.is_empty());
         assert_eq!(
             ORDERED_DIAGNOSTIC_SECONDARY_VISIBLE_RAW_BYTES.get() - visible_before,
-            inner.len() + prior.len(),
-            "visible copied buffers include run-property revision raw, beyond the wrapper raw"
+            inner.len() + closed_prior.len(),
+            "count the copied wrapper and the separately closed property revision buffer"
         );
         assert!(
             ORDERED_DIAGNOSTIC_SECONDARY_CHARGED_SOURCE_BYTES.get() - charged_before
