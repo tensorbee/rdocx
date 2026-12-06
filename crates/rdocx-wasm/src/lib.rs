@@ -332,7 +332,7 @@ mod tests {
                 .contains("oxml-layout = { workspace = true, default-features = false }")
         );
         assert!(facade_manifest.contains(
-            "[features]\ndefault = [\"system-fonts\"]\nsystem-fonts = [\"oxml-layout/system-fonts\", \"rdocx-layout/system-fonts\"]"
+            "[features]\ndefault = [\"system-fonts\", \"render\", \"html-import\"]\nsystem-fonts = [\"oxml-layout/system-fonts\", \"rdocx-layout/system-fonts\"]"
         ));
         assert!(
             facade_manifest

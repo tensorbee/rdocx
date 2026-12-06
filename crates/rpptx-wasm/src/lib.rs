@@ -528,10 +528,9 @@ mod tests {
         assert!(workspace_manifest.contains(
             "rpptx = { path = \"crates/rpptx\", version = \"0.15.0\", default-features = false }"
         ));
-        assert!(
-            facade_manifest
-                .contains("default = [\"default-template\", \"render\", \"system-fonts\"]")
-        );
+        assert!(facade_manifest.contains(
+            "default = [\"default-template\", \"html-import\", \"render\", \"system-fonts\"]"
+        ));
         for dependency in [
             "dep:jpeg-encoder",
             "dep:lopdf",
