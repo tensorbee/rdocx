@@ -3765,6 +3765,8 @@ also retain Unicode-scalar subranges for proved pure-text fragments. The actual
 immediate output parent, including a planned revision wrapper, controls namespace
 relocation in ordinary, granular, nested and controlled run publication. Fresh
 wrapper scope comes from the same allocator policy as generated Word markup.
+If the selected placement binds `w` to a foreign namespace and has a proved
+named Word prefix, fresh bold and italic leaves use that Word prefix.
 Paired text-box preflight refuses significant metadata edits without a tracking
 publisher, while the independent guard keeps actual root, content and field facts
 at option-normalized coverage. Empty and whitespace-only facts remain boundaries. Positive run-root facts retain

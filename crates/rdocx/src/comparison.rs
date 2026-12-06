@@ -16360,6 +16360,135 @@ fn source_text_fragment(
     ))
 }
 
+/// Place only a fresh generated bold/italic leaf whose standalone closure is
+/// the exact current child, after the real retained property root is restored.
+/// Authored source children and all unproved contexts retain their old bytes.
+fn place_fresh_generated_toggle_children(
+    current: &str,
+    original: Option<&str>,
+    generated: Option<&str>,
+    parent: &NamespaceBindings,
+) -> Result<Option<String>> {
+    let (Some(original), Some(generated)) = (original, generated) else {
+        return Ok(None);
+    };
+    if current.is_empty() {
+        return Ok(None);
+    }
+    let scope = root_namespace_bindings(current, "rPr", parent)?;
+    let root_name = element_opening(current)?.2;
+    let root_prefix = root_name.split_once(':').map_or("", |(prefix, _)| prefix);
+    let root_binding = if root_prefix.is_empty() {
+        "xmlns".to_owned()
+    } else {
+        format!("xmlns:{root_prefix}")
+    };
+    let bound = |name: &str| {
+        scope
+            .iter()
+            .rev()
+            .find(|(key, _)| key == name)
+            .map(|(_, uri)| uri.as_str())
+    };
+    if bound(&root_binding) != Some(W_NS) {
+        return Ok(None);
+    }
+    let placement_prefix = if bound("xmlns:w") == Some(W_NS) {
+        "w"
+    } else if bound("xmlns:w").is_some() && !root_prefix.is_empty() {
+        // The actual restored property root already emits this Word alias.
+        // Never rebind a foreign w used by retained source attributes.
+        root_prefix
+    } else if bound("xmlns:w").is_some() {
+        // A default Word root cannot supply a prefix for a generated val.
+        // Reuse only an effective named Word binding in this actual scope.
+        let Some(prefix) = scope.iter().rev().find_map(|(name, uri)| {
+            name.strip_prefix("xmlns:").filter(|prefix| {
+                !prefix.is_empty() && uri.as_str() == W_NS && bound(name) == Some(W_NS)
+            })
+        }) else {
+            return Ok(None);
+        };
+        prefix
+    } else {
+        return Ok(None);
+    };
+    let original_children = property_children(original, &[])?;
+    let generated_children = property_children(generated, &[])?;
+    let current_children = property_children(current, &[])?;
+    let mut replacements = Vec::new();
+    for (key, span) in &generated_children {
+        if !matches!(key.0.as_str(), "b" | "i")
+            || original_children.iter().any(|(old, _)| old.0 == key.0)
+            || generated_children
+                .iter()
+                .filter(|(other, _)| other.0 == key.0)
+                .count()
+                != 1
+            || current_children
+                .iter()
+                .filter(|(other, _)| other.0 == key.0)
+                .count()
+                != 1
+        {
+            continue;
+        }
+        let bare = &generated[span.clone()];
+        let mut reader = Reader::from_str(bare);
+        let Event::Empty(start) = reader
+            .read_event()
+            .map_err(|error| Error::Other(error.to_string()))?
+        else {
+            continue;
+        };
+        if !matches!(start.name().as_ref(), b"w:b" | b"w:i") {
+            continue;
+        }
+        let mut owned_only = true;
+        for attribute in start.attributes() {
+            let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+            owned_only &= attribute.key.as_ref() == b"w:val";
+        }
+        if !owned_only || !matches!(reader.read_event(), Ok(Event::Eof)) {
+            continue;
+        }
+        let Some((_, actual)) = current_children.iter().find(|(other, _)| other == key) else {
+            continue;
+        };
+        // The old insertion producer closes this generated child in isolation.
+        // Only that exact result is eligible, never an arbitrary raw carrier.
+        let closed = source_child(generated, span.clone())?;
+        if &current[actual.clone()] != closed.as_str() || closed == bare {
+            continue;
+        }
+        let placed = if placement_prefix == "w" {
+            std::borrow::Cow::Borrowed(bare)
+        } else {
+            // Only this proven fresh generated leaf changes QName. Its exact
+            // standalone closure was checked above, including every attribute.
+            let mut placed = BytesStart::new(format!("{placement_prefix}:{}", key.0));
+            for attribute in start.attributes() {
+                let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                let name = format!("{placement_prefix}:val");
+                placed.push_attribute((name.as_bytes(), attribute.value.as_ref()));
+            }
+            let mut writer = Writer::new(Vec::new());
+            writer.write_event(Event::Empty(placed))?;
+            std::borrow::Cow::Owned(String::from_utf8(writer.into_inner()).map_err(utf8_error)?)
+        };
+        replacements.push((actual.clone(), placed));
+    }
+    if replacements.is_empty() {
+        return Ok(None);
+    }
+    replacements.sort_by_key(|(span, _)| span.start);
+    let mut placed = current.to_owned();
+    for (span, bare) in replacements.into_iter().rev() {
+        placed.replace_range(span, &bare);
+    }
+    Ok(Some(placed))
+}
+
 fn preserve_run_source(
     generated: &str,
     original_properties: &str,
@@ -16463,6 +16592,17 @@ fn preserve_run_source(
         } else {
             current
         };
+    // All original property composition/root-restoration Results above remain
+    // first. An unavailable placement proof retains the exact old bytes.
+    let current = match place_fresh_generated_toggle_children(
+        &current,
+        raw_properties.as_deref(),
+        generated_properties.as_deref(),
+        &destination,
+    ) {
+        Ok(Some(placed)) => placed,
+        Ok(None) | Err(_) => current,
+    };
     let roles = run_publication_roles(
         generated,
         content_run,
@@ -51461,6 +51601,241 @@ mod tests {
             )
             .is_err()
         );
+    }
+
+    #[test]
+    fn issue425_fresh_generated_toggle_placement_keeps_retained_and_shadowed_source() {
+        use super::*;
+        let parent = vec![("xmlns:w".to_owned(), W_NS.to_owned())];
+        let foreign = vec![("xmlns:w".to_owned(), "urn:foreign".to_owned())];
+        let unavailable = Vec::new();
+        for (old, new) in [("b", "i"), ("i", "b")] {
+            let original = format!("<w:rPr><w:{old}/></w:rPr>");
+            let generated = format!("<w:rPr><w:{new}/></w:rPr>");
+            let closed = format!("<w:{new} xmlns:w=\"{W_NS}\"/>");
+            let current = format!("<w:rPr>{closed}</w:rPr>");
+            assert_eq!(
+                place_fresh_generated_toggle_children(
+                    &current,
+                    Some(&original),
+                    Some(&generated),
+                    &parent
+                )
+                .unwrap(),
+                Some(generated.clone())
+            );
+            for context in [&foreign, &unavailable] {
+                assert!(
+                    place_fresh_generated_toggle_children(
+                        &current,
+                        Some(&original),
+                        Some(&generated),
+                        context
+                    )
+                    .unwrap()
+                    .is_none()
+                );
+            }
+            // An authored root can genuinely restore Word under a foreign parent.
+            let local_word = format!("<w:rPr xmlns:w=\"{W_NS}\">{closed}</w:rPr>");
+            let expected = format!("<w:rPr xmlns:w=\"{W_NS}\"><w:{new}/></w:rPr>");
+            assert_eq!(
+                place_fresh_generated_toggle_children(
+                    &local_word,
+                    Some(&original),
+                    Some(&generated),
+                    &foreign
+                )
+                .unwrap(),
+                Some(expected)
+            );
+            let local_foreign = format!("<w:rPr xmlns:w=\"urn:foreign\">{closed}</w:rPr>");
+            assert!(
+                place_fresh_generated_toggle_children(
+                    &local_foreign,
+                    Some(&original),
+                    Some(&generated),
+                    &parent
+                )
+                .unwrap()
+                .is_none()
+            );
+            let alias_parent = vec![
+                ("xmlns:q".to_owned(), W_NS.to_owned()),
+                ("xmlns:w".to_owned(), "urn:producer".to_owned()),
+            ];
+            let alias_original = format!("<q:rPr xmlns:q=\"{W_NS}\"><q:{old}/></q:rPr>");
+            for value in ["", " w:val=\"false\""] {
+                let generated = format!("<w:rPr><w:{new}{value}/></w:rPr>");
+                let span = property_children(&generated, &[]).unwrap()[0].1.clone();
+                let closed = source_child(&generated, span).unwrap();
+                let alias_current = format!("<q:rPr w:kept=\"foreign\">{closed}</q:rPr>");
+                let value = value.replace("w:val", "q:val");
+                let expected = format!("<q:rPr w:kept=\"foreign\"><q:{new}{value}/></q:rPr>");
+                assert_eq!(
+                    place_fresh_generated_toggle_children(
+                        &alias_current,
+                        Some(&alias_original),
+                        Some(&generated),
+                        &alias_parent
+                    )
+                    .unwrap(),
+                    Some(expected)
+                );
+                // The same child in the original source is still retained DATA.
+                assert!(
+                    place_fresh_generated_toggle_children(
+                        &alias_current,
+                        Some(&alias_current),
+                        Some(&generated),
+                        &alias_parent
+                    )
+                    .unwrap()
+                    .is_none()
+                );
+                let shadowed = format!("<q:rPr xmlns:q=\"urn:shadow\">{closed}</q:rPr>");
+                assert!(
+                    place_fresh_generated_toggle_children(
+                        &shadowed,
+                        Some(&alias_original),
+                        Some(&generated),
+                        &alias_parent
+                    )
+                    .unwrap()
+                    .is_none()
+                );
+                let no_w_binding = vec![("xmlns:q".to_owned(), W_NS.to_owned())];
+                assert!(
+                    place_fresh_generated_toggle_children(
+                        &alias_current,
+                        Some(&alias_original),
+                        Some(&generated),
+                        &no_w_binding
+                    )
+                    .unwrap()
+                    .is_none()
+                );
+            }
+            // A default Word property root still has a genuine named alias.
+            // Its foreign w attributes must not be rebound by generated DATA.
+            let default_parent = vec![
+                ("xmlns".to_owned(), W_NS.to_owned()),
+                ("xmlns:q".to_owned(), W_NS.to_owned()),
+                ("xmlns:w".to_owned(), "urn:producer".to_owned()),
+            ];
+            let default_original = format!("<rPr><{old}/></rPr>");
+            for value in ["", " w:val=\"false\""] {
+                let generated = format!("<w:rPr><w:{new}{value}/></w:rPr>");
+                let span = property_children(&generated, &[]).unwrap()[0].1.clone();
+                let closed = source_child(&generated, span).unwrap();
+                let current = format!("<rPr w:kept=\"foreign\">{closed}</rPr>");
+                let alias_value = value.replace("w:val", "q:val");
+                let expected = format!("<rPr w:kept=\"foreign\"><q:{new}{alias_value}/></rPr>");
+                assert_eq!(
+                    place_fresh_generated_toggle_children(
+                        &current,
+                        Some(&default_original),
+                        Some(&generated),
+                        &default_parent
+                    )
+                    .unwrap(),
+                    Some(expected)
+                );
+                assert!(
+                    place_fresh_generated_toggle_children(
+                        &current,
+                        Some(&current),
+                        Some(&generated),
+                        &default_parent
+                    )
+                    .unwrap()
+                    .is_none()
+                );
+                let shadowed =
+                    format!("<rPr xmlns:q=\"urn:shadow\" w:kept=\"foreign\">{closed}</rPr>");
+                assert!(
+                    place_fresh_generated_toggle_children(
+                        &shadowed,
+                        Some(&default_original),
+                        Some(&generated),
+                        &default_parent
+                    )
+                    .unwrap()
+                    .is_none()
+                );
+                let no_alias = vec![
+                    ("xmlns".to_owned(), W_NS.to_owned()),
+                    ("xmlns:w".to_owned(), "urn:producer".to_owned()),
+                ];
+                assert!(
+                    place_fresh_generated_toggle_children(
+                        &current,
+                        Some(&default_original),
+                        Some(&generated),
+                        &no_alias
+                    )
+                    .unwrap()
+                    .is_none()
+                );
+            }
+            // The identical raw child already in source is never generated debt.
+            assert!(
+                place_fresh_generated_toggle_children(
+                    &current,
+                    Some(&current),
+                    Some(&generated),
+                    &parent
+                )
+                .unwrap()
+                .is_none()
+            );
+            // Nor may a fresh child lose one actual unowned attribute.
+            let unknown = format!(
+                "<w:rPr><w:{new} xmlns:w=\"{W_NS}\" xmlns:x=\"urn:opaque\" x:keep=\"yes\"/></w:rPr>"
+            );
+            assert!(
+                place_fresh_generated_toggle_children(
+                    &unknown,
+                    Some(&original),
+                    Some(&generated),
+                    &parent
+                )
+                .unwrap()
+                .is_none()
+            );
+            let authored_generated = format!("<w:rPr>{closed}</w:rPr>");
+            assert!(
+                place_fresh_generated_toggle_children(
+                    &current,
+                    Some(&original),
+                    Some(&authored_generated),
+                    &parent
+                )
+                .unwrap()
+                .is_none()
+            );
+            let duplicate = format!("<w:rPr>{closed}{closed}</w:rPr>");
+            assert!(
+                place_fresh_generated_toggle_children(
+                    &duplicate,
+                    Some(&original),
+                    Some(&generated),
+                    &parent
+                )
+                .unwrap()
+                .is_none()
+            );
+            assert!(
+                place_fresh_generated_toggle_children(&current, None, Some(&generated), &parent)
+                    .unwrap()
+                    .is_none()
+            );
+            assert!(
+                place_fresh_generated_toggle_children(&current, Some(&original), None, &parent)
+                    .unwrap()
+                    .is_none()
+            );
+        }
     }
 
     #[test]
