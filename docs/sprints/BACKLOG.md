@@ -17251,3 +17251,15 @@ Independent contract review found an unnecessary retained-record clone in the pr
 ## Q-S961-INT-3342, Reach the duplicate-numbering layout control after ordinary package save
 
 The restart field-cache regression now passes its full pinned Word parity after the isolated layout writer receives its actual wrapper bindings. The extended duplicate-numbering layout control stopped earlier, at its ordinary package save before invoking the layout reader. The refusal reports unavailable original output bindings on a retained raw section sibling. The exact test also fails with the same earlier refusal on canonical source before Q3335. Locate the first affected sibling binding frame. Preserve configured duplicate order, original modeled state, save and reopen assertions, and the old refusal for genuinely unsupported input.
+
+## Q-S961-INT-3343, Keep unselected partial drawing resolution as a no-op
+
+Independent source inspection of the pending drawing handback candidate found that the current top-level zero-resolved path can consume a latched drawing metadata error even when the requested partial scope selects no revisions. Preserve the original unselected outcome and immediate input, while retaining the exact strict failure for selected invalid drawing debt and all deciding full-resolution validation. Establish real scope evidence before choosing the repair. The candidate remains under independent review.
+
+## Q-S961-INT-3344, Preserve actual unrelated property XML in the new justification control
+
+Independent review found that the new ordinary public comparison control proves the paragraph revision identifier and the new leaf, but supplies neither the independently authored opaque property sibling nor the authored property-root attribute required by its approved control. Add both to an actual source case. Verify their exact survival through insertion and the applicable resolution paths.
+
+## Q-S961-INT-3345, Reach an original extraction or writer error in the justification control
+
+The new malformed justification control currently stops while enumerating the after property children. It does not exercise the later original source-child extraction Result that the new placement path must preserve. Retain the existing error parity test and add a structurally readable case that reaches the actual extraction, or a real public prior writer failure. Assert its exact old error and unchanged inputs or receiver.
