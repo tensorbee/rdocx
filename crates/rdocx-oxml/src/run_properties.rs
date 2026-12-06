@@ -4560,7 +4560,10 @@ mod tests {
         assert_eq!(reparsed.outline, Some(true));
         assert_eq!(reparsed.kern, Some(HalfPoint(20)));
         assert_eq!(reparsed.effect, Some(ST_TextEffect::Lights));
-        assert_eq!(reparsed.fit_text.as_ref().map(|fit| fit.val), Some(Twips(960)));
+        assert_eq!(
+            reparsed.fit_text.as_ref().map(|fit| fit.val),
+            Some(Twips(960))
+        );
         assert_eq!(reparsed.fit_text.as_ref().and_then(|fit| fit.id), Some(4));
         assert_eq!(reparsed.emphasis_mark, Some(ST_Em::Comma));
         assert_eq!(

@@ -2066,11 +2066,23 @@ mod tests {
                         .flat_map(|run| &run.content)
                         .collect::<Vec<_>>();
                     assert_eq!(content.len(), 5);
-                    assert!(matches!(content[0], rdocx_oxml::text::RunContent::Text(text) if text.text == "before"));
-                    assert!(matches!(content[1], rdocx_oxml::text::RunContent::Break(rdocx_oxml::text::BreakType::Line)));
-                    assert!(matches!(content[2], rdocx_oxml::text::RunContent::Text(text) if text.text == "after"));
-                    assert!(matches!(content[3], rdocx_oxml::text::RunContent::Break(rdocx_oxml::text::BreakType::Column)));
-                    assert!(matches!(content[4], rdocx_oxml::text::RunContent::Text(text) if text.text == "end"));
+                    assert!(
+                        matches!(content[0], rdocx_oxml::text::RunContent::Text(text) if text.text == "before")
+                    );
+                    assert!(matches!(
+                        content[1],
+                        rdocx_oxml::text::RunContent::Break(rdocx_oxml::text::BreakType::Line)
+                    ));
+                    assert!(
+                        matches!(content[2], rdocx_oxml::text::RunContent::Text(text) if text.text == "after")
+                    );
+                    assert!(matches!(
+                        content[3],
+                        rdocx_oxml::text::RunContent::Break(rdocx_oxml::text::BreakType::Column)
+                    ));
+                    assert!(
+                        matches!(content[4], rdocx_oxml::text::RunContent::Text(text) if text.text == "end")
+                    );
                 } else {
                     assert_eq!(accepted.accepted_text(), paragraph.accepted_text());
                 }
