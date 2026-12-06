@@ -59706,7 +59706,7 @@ LEG B1-citation-w | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59720,7 +59720,7 @@ LEG B1-citation-ns0 | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59734,7 +59734,7 @@ LEG B2-citation-mergeformat-w | ok (1, 0, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2321 e386b63c redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59748,7 +59748,7 @@ LEG B2-citation-mergeformat-ns0 | ok (1, 0, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2321 e386b63c redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 781 e49ad382 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59762,7 +59762,7 @@ LEG B3-bibliography-one-paragraph-w | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59776,7 +59776,7 @@ LEG B3-bibliography-one-paragraph-ns0 | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59790,7 +59790,7 @@ LEG B4-bibliography-two-paragraphs-w | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59804,7 +59804,7 @@ LEG B4-bibliography-two-paragraphs-ns0 | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59818,7 +59818,7 @@ LEG B5-bibliography-paragraph-own-binding | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59832,7 +59832,7 @@ LEG B6-bibliography-simple-w | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59846,7 +59846,7 @@ LEG B6-bibliography-simple-ns0 | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59860,7 +59860,7 @@ LEG B7-bibliography-repeat-same=true | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59874,7 +59874,7 @@ LEG H1-header-citation-w | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59889,7 +59889,7 @@ LEG H1-header-citation-ns0 | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59904,7 +59904,7 @@ LEG X1-bibliography-two-paragraphs-ns0-lead | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59918,7 +59918,7 @@ LEG X2-bibliography-one-paragraph-own-properties-ns0-lead | ok (0, 1, []) | reop
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59932,7 +59932,7 @@ LEG X3-header-bibliography-ns0-lead | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59980,7 +59980,7 @@ LEG B8-bibliography-styles-ns0 | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -59994,7 +59994,7 @@ LEG B9-bibliography-styles-ns0-empty | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60008,7 +60008,7 @@ LEG BOM-B1-w | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60022,7 +60022,7 @@ LEG BOM-B4-w | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60036,7 +60036,7 @@ LEG BOMH-H1-w | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60051,7 +60051,7 @@ LEG BOM-B1-ns0 | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60065,7 +60065,7 @@ LEG BOM-B4-ns0 | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60079,7 +60079,7 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1544 f0b079bf redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60090,22 +60090,22 @@ LEG BOMH-H1-ns0 | ok (2, 0, []) | reopens
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
-LEG BOM-T4-toc-generic-w | err table of contents instruction XML has no start tag | reopens
+LEG BOM-T4-toc-generic-w | ok 3 | reopens
   PART /[Content_Types].xml 1202 5c7ad9d2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/_rels/document.xml.rels 717 90a5dcf8 redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /word/document.xml 689 94796a27 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/document.xml 1758 52240343 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] keep=[] foreign=0
+  PART /word/styles.xml 6544 caf7dce3 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] keep=[] foreign=0
 LEG FW-B1-citation | ok (2, 0, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -60119,7 +60119,7 @@ LEG FW-B4-bibliography | ok (0, 1, []) | reopens
   PART /[Content_Types].xml 1413 7382cb51 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /_rels/.rels 599 43bdd04f redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/_rels/item1.xml.rels 299 03a0169e redundant=0 [] unresolved=[] keep=[] foreign=0
-  PART /customXml/item1.xml 2327 09ba4310 redundant=20 ["b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b", "b:Source xmlns:b", "b:Tag xmlns:b", "b:SourceType xmlns:b", "b:Guid xmlns:b", "b:Author xmlns:b", "b:NameList xmlns:b", "b:Last xmlns:b", "b:First xmlns:b", "b:Title xmlns:b", "b:Year xmlns:b"] unresolved=[] keep=[] foreign=0
+  PART /customXml/item1.xml 787 71ae828a redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /customXml/itemProps1.xml 179 d2721027 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] keep=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] keep=[] foreign=0
@@ -423726,17 +423726,7 @@ LEG FW-G2-tof-simple | err cannot serialize a modified document with a shadowed 
         }
         println!("F343 REUPDATE {mode} parts={checked} deltas={repeat_deltas:?}");
         assert_eq!(checked, 586);
-        let known = BTreeMap::from([
-            (
-                "T5-toc-end-heading-ns0|/word/document.xml".to_owned(),
-                67isize,
-            ),
-            (
-                "T5-toc-end-heading-w|/word/document.xml".to_owned(),
-                67isize,
-            ),
-        ]);
-        if repeat_deltas != known {
+        if !repeat_deltas.is_empty() {
             mismatches.push(format!("re-update {mode}: {repeat_deltas:?}"));
         }
     }

@@ -22961,6 +22961,20 @@ impl CT_P {
         self.to_xml_with_para_id(writer, None)
     }
 
+    /// Publish generated paragraph bytes for a placement that actually binds
+    /// canonical `w`. The caller must prove that destination before calling.
+    /// This supplies no Source context or unrelated namespace guarantees.
+    #[doc(hidden)]
+    pub fn to_xml_with_canonical_word_placement(&self, writer: &mut Writer<Vec<u8>>) -> Result<()> {
+        let _placement = install_emitted_scope(
+            vec![("w".to_owned(), crate::namespace::W_NS.to_owned())],
+            true,
+            false,
+            0,
+        )?;
+        self.to_xml(writer)
+    }
+
     pub(crate) fn to_xml_with_para_id<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
@@ -32884,6 +32898,105 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn q3320_generated_word_placement_isolates_scope_and_restores_after_error() {
+        use super::*;
+        let _reset = root_binding_scope(0);
+        let _outer = install_emitted_scope(
+            vec![
+                ("w".into(), "urn:outer".into()),
+                ("q".into(), crate::namespace::W_NS.into()),
+                ("r".into(), R_NS.into()),
+            ],
+            true,
+            false,
+            ROOT_R_BINDING,
+        )
+        .unwrap();
+        let snapshot = emitted_bindings();
+        let bindings = snapshot
+            .bindings()
+            .iter()
+            .map(|(p, u)| ((*p).to_owned(), (*u).to_owned()))
+            .collect::<Vec<_>>();
+        let bits = ROOT_BINDINGS.with(Cell::get);
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("link");
+        paragraph.hyperlinks.push(HyperlinkSpan {
+            rel_id: Some("rId1".into()),
+            anchor: None,
+            tooltip: None,
+            doc_location: None,
+            run_start: 0,
+            run_end: 1,
+            extra_attributes: Vec::new(),
+            extra_xml: Vec::new(),
+            preserved_raw_before: None,
+        });
+        let mut writer = Writer::new(Vec::new());
+        paragraph
+            .to_xml_with_canonical_word_placement(&mut writer)
+            .unwrap();
+        let output = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(output.contains("<w:hyperlink"), "{output}");
+        assert!(!output.contains("xmlns:w="), "{output}");
+        assert!(output.contains(&format!("xmlns:r=\"{R_NS}\"")), "{output}");
+        let current = emitted_bindings();
+        assert_eq!(
+            current.bindings(),
+            bindings
+                .iter()
+                .map(|(p, u)| (p.as_str(), u.as_str()))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(ROOT_BINDINGS.with(Cell::get), bits);
+
+        // An authored local shadow wins over the advertised ancestor.
+        paragraph.hyperlinks[0]
+            .extra_attributes
+            .push(("xmlns:w".into(), "urn:authored".into()));
+        paragraph.hyperlinks[0].extra_xml.push((
+            0,
+            0,
+            b"<x:keep xmlns:x=\"urn:keep\"/><!--owned-->".to_vec(),
+        ));
+        let mut writer = Writer::new(Vec::new());
+        paragraph
+            .to_xml_with_canonical_word_placement(&mut writer)
+            .unwrap();
+        let output = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(output.contains("xmlns:w=\"urn:authored\""), "{output}");
+        assert!(output.contains("rdocxW:hyperlink"), "{output}");
+        assert!(
+            output.contains("<x:keep xmlns:x=\"urn:keep\"/><!--owned-->"),
+            "{output}"
+        );
+
+        // Unknown raw root attributes gain no binding from the bridge.
+        let mut invalid = CT_P::new();
+        invalid.add_run("unchanged");
+        invalid.extra_xml.push((ROOT_ATTRIBUTES_POSITION,
+            br#"<rdocxRootAttributes i:type="missing:Type" xmlns:i="http://www.w3.org/2001/XMLSchema-instance"/>"#.to_vec()));
+        let mut ordinary = Writer::new(Vec::new());
+        let old = invalid.to_xml(&mut ordinary).unwrap_err().to_string();
+        let mut scoped = Writer::new(Vec::new());
+        let new = invalid
+            .to_xml_with_canonical_word_placement(&mut scoped)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(new, old);
+        assert!(new.contains("unbound"), "{new}");
+        let current = emitted_bindings();
+        assert_eq!(
+            current.bindings(),
+            bindings
+                .iter()
+                .map(|(p, u)| (p.as_str(), u.as_str()))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(ROOT_BINDINGS.with(Cell::get), bits);
+    }
 
     #[test]
     fn cnf_style_validation_reads_use_actual_shared_ledger_and_none_partner() {

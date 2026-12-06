@@ -31783,6 +31783,58 @@ fn decode_merge_table(xml: &[u8]) -> Result<MailMergePackageSource> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn q3320_generated_paragraph_binding_requires_actual_canonical_placement() {
+        use super::*;
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("generated");
+        paragraph.hyperlinks.push(rdocx_oxml::text::HyperlinkSpan {
+            rel_id: None,
+            anchor: Some("target".into()),
+            tooltip: None,
+            doc_location: None,
+            run_start: 0,
+            run_end: 1,
+            extra_attributes: Vec::new(),
+            extra_xml: Vec::new(),
+            preserved_raw_before: None,
+        });
+        for (scope, held) in [
+            (BTreeMap::from([("w".to_owned(), W_NS.to_owned())]), true),
+            (BTreeMap::new(), false),
+            (
+                BTreeMap::from([
+                    ("w".to_owned(), "urn:foreign".to_owned()),
+                    ("q".to_owned(), W_NS.to_owned()),
+                ]),
+                false,
+            ),
+        ] {
+            let selected = scope.get("w").is_some_and(|uri| uri == W_NS);
+            assert_eq!(selected, held);
+            let mut generated = Vec::new();
+            generated_write_paragraph(&paragraph, &mut generated, selected).unwrap();
+            let xml = String::from_utf8(generated.clone()).unwrap();
+            assert_eq!(xml.contains("xmlns:w="), !held, "{xml}");
+            if !held {
+                let mut ordinary = quick_xml::Writer::new(Vec::new());
+                paragraph.to_xml(&mut ordinary).unwrap();
+                assert_eq!(generated, ordinary.into_inner());
+            }
+            let closed =
+                close_field_result_namespaces(&generated, &word_binding(), &scope).unwrap();
+            let declarations = scope
+                .iter()
+                .map(|(prefix, uri)| format!(" xmlns:{prefix}=\"{uri}\""))
+                .collect::<String>();
+            let mut wrapped = format!("<root{declarations}>").into_bytes();
+            wrapped.extend_from_slice(&closed);
+            wrapped.extend_from_slice(b"</root>");
+            validate_strict_xml_1_0(&wrapped).unwrap();
+        }
+    }
+
     #[test]
     fn f378_active_opaque_instructions_preserve_bytes_and_check_correspondence() {
         const PREFIX: &str = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>"#;
@@ -43848,7 +43900,15 @@ fn generated_publish_caches(
             generated_story_scopes(document, story, [span.instruction_paragraph_start])?
                 .remove(&span.instruction_paragraph_start)
                 .unwrap_or_default();
-        let generated = generated_render_table(document, owner, sources, snapshot, report)?;
+        let canonical_word_placement = parent_scope.get("w").is_some_and(|uri| uri == W_NS);
+        let generated = generated_render_table(
+            document,
+            owner,
+            sources,
+            snapshot,
+            report,
+            canonical_word_placement,
+        )?;
         let replacement = if span.begin_paragraph == span.end_paragraph {
             let mut replacement = Vec::new();
             append_toc_wrapper_closures(&mut replacement, &span.separator_wrapper_names);
@@ -44380,6 +44440,7 @@ fn generated_render_table(
     sources: &[GeneratedTableSource],
     snapshot: Option<&rdocx_layout::WordLayoutResult>,
     report: &mut GeneratedTablesReport,
+    canonical_word_placement: bool,
 ) -> Result<Vec<u8>> {
     let section_formats = section_page_formats(&document.document);
     let selected = sources
@@ -44400,6 +44461,7 @@ fn generated_render_table(
             cross_reference_separator,
             snapshot,
             report,
+            canonical_word_placement,
         ),
         GeneratedTableDefinition::Authorities(options) => generated_render_authorities(
             &section_formats,
@@ -44408,6 +44470,7 @@ fn generated_render_table(
             options,
             snapshot,
             report,
+            canonical_word_placement,
         ),
         GeneratedTableDefinition::Figures {
             options,
@@ -44452,12 +44515,12 @@ fn generated_render_table(
                         preserved_raw_before: None,
                     });
                 }
-                generated_write_paragraph(&paragraph, &mut output)?;
+                generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
             }
             if selected.is_empty() {
                 let mut paragraph = generated_entry_paragraph(owner, "TableofFigures", 1);
                 paragraph.add_run("No table of figures entries found.");
-                generated_write_paragraph(&paragraph, &mut output)?;
+                generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
             }
             if snapshot.is_some() {
                 report.figure_entries += selected.len();
@@ -44504,9 +44567,17 @@ fn generated_append_separator(paragraph: &mut CT_P, separator: &str) {
 
 /// Write a generated entry paragraph without declarations. The publisher
 /// declares `w` where the entries are placed, if that scope lacks it.
-fn generated_write_paragraph(paragraph: &CT_P, output: &mut Vec<u8>) -> Result<()> {
+fn generated_write_paragraph(
+    paragraph: &CT_P,
+    output: &mut Vec<u8>,
+    canonical_word_placement: bool,
+) -> Result<()> {
     let mut writer = quick_xml::Writer::new(Vec::new());
-    paragraph.to_xml(&mut writer)?;
+    if canonical_word_placement {
+        paragraph.to_xml_with_canonical_word_placement(&mut writer)?;
+    } else {
+        paragraph.to_xml(&mut writer)?;
+    }
     output.extend_from_slice(&writer.into_inner());
     Ok(())
 }
@@ -44705,6 +44776,7 @@ fn generated_render_index(
     cross_reference_separator: &str,
     snapshot: Option<&rdocx_layout::WordLayoutResult>,
     report: &mut GeneratedTablesReport,
+    canonical_word_placement: bool,
 ) -> Result<Vec<u8>> {
     let mut groups = BTreeMap::<Vec<String>, Vec<&GeneratedTableSource>>::new();
     for source in selected {
@@ -44730,11 +44802,11 @@ fn generated_render_index(
             .map(|letter| letter.to_ascii_uppercase());
         if options.heading_separator.is_some() && previous_heading != heading {
             if let Some(paragraph) = run_in.take() {
-                generated_write_paragraph(&paragraph, &mut output)?;
+                generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
             }
             let mut paragraph = generated_entry_paragraph(owner, "IndexHeading", 1);
             paragraph.add_run(&heading.map(|letter| letter.to_string()).unwrap_or_default());
-            generated_write_paragraph(&paragraph, &mut output)?;
+            generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
             previous_heading = heading;
         }
         let same_root = root.as_deref() == levels.first().map(String::as_str);
@@ -44753,7 +44825,7 @@ fn generated_render_index(
             paragraph
         } else {
             if let Some(paragraph) = run_in.take() {
-                generated_write_paragraph(&paragraph, &mut output)?;
+                generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
             }
             generated_entry_paragraph(
                 owner,
@@ -44826,11 +44898,11 @@ fn generated_render_index(
         if options.run_in {
             run_in = Some(paragraph);
         } else {
-            generated_write_paragraph(&paragraph, &mut output)?;
+            generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
         }
     }
     if let Some(paragraph) = run_in {
-        generated_write_paragraph(&paragraph, &mut output)?;
+        generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
     }
     if snapshot.is_some() {
         report.index_entries += groups
@@ -44848,6 +44920,7 @@ fn generated_render_authorities(
     options: &TableOfAuthoritiesOptions,
     snapshot: Option<&rdocx_layout::WordLayoutResult>,
     report: &mut GeneratedTablesReport,
+    canonical_word_placement: bool,
 ) -> Result<Vec<u8>> {
     let mut groups = BTreeMap::<String, Vec<&GeneratedTableSource>>::new();
     for source in selected {
@@ -44895,7 +44968,7 @@ fn generated_render_authorities(
                 ));
             }
         });
-        generated_write_paragraph(&paragraph, &mut output)?;
+        generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
     }
     for occurrences in &groups {
         let mut paragraph = generated_entry_paragraph(owner, "TableofAuthorities", 1);
@@ -44918,7 +44991,7 @@ fn generated_render_authorities(
             options.use_passim,
             snapshot,
         )?;
-        generated_write_paragraph(&paragraph, &mut output)?;
+        generated_write_paragraph(&paragraph, &mut output, canonical_word_placement)?;
     }
     if snapshot.is_some() {
         report.authority_entries += groups.len();
