@@ -19416,3 +19416,11 @@ The independent review of the focused revision checks found three near-identical
 ## Q-S961-INT-3650, Share the exact opaque section child witness
 
 The independent review found duplicated XML traversals in the two focused opaque section checks. Share the paired fragment witness and retain both actual Word owner paths, producer namespace bindings, exact original bytes and the original refusal and reopen controls.
+
+## Q-S961-INT-3651, Bind the comparison diagnostics to the checked checkout
+
+Independent review found that the diagnostic runner observed the checkout without validating its identity. Require the exact committed branch, head, tree and original test source before applying a tap. Check that identity again before restoring the source.
+
+## Q-S961-INT-3652, Seal the exact comparison diagnostic runner
+
+Independent review found that the diagnostic packet excluded the executable runner. Seal the runner alongside its exact checkout and tap inputs, and execute the verified runner bytes.
