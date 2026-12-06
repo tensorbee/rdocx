@@ -22122,7 +22122,20 @@ fn compare_complex_paragraph(
         && !SourceMetadata::paragraph_contains_fields(original, metadata.options)?
     {
         if !metadata.options.ignore_formatting
-            && paragraph_formatting(original) != paragraph_formatting(edited)
+            && paragraph_properties_differ(
+                paragraph_formatting(original),
+                paragraph_formatting(edited),
+                [
+                    original
+                        .properties
+                        .as_ref()
+                        .and_then(|properties| properties.sect_pr.as_ref()),
+                    edited
+                        .properties
+                        .as_ref()
+                        .and_then(|properties| properties.sect_pr.as_ref()),
+                ],
+            )
         {
             formatting_diagnostic(diagnostics, location.to_owned());
         }
@@ -22152,8 +22165,24 @@ fn compare_complex_paragraph(
     if paragraph_boundaries_differ(original, edited, metadata.options)
         || (!metadata.options.ignore_formatting
             && paragraph_properties_differ(
-                original.properties.as_ref(),
-                edited.properties.as_ref(),
+                original
+                    .properties
+                    .clone()
+                    .and_then(normalized_paragraph_comparison_properties),
+                edited
+                    .properties
+                    .clone()
+                    .and_then(normalized_paragraph_comparison_properties),
+                [
+                    original
+                        .properties
+                        .as_ref()
+                        .and_then(|properties| properties.sect_pr.as_ref()),
+                    edited
+                        .properties
+                        .as_ref()
+                        .and_then(|properties| properties.sect_pr.as_ref()),
+                ],
             ))
     {
         return Err(Error::Other(format!(
@@ -22695,16 +22724,36 @@ fn nonempty_paragraph_properties(mut properties: CT_PPr) -> Option<CT_PPr> {
     (properties != CT_PPr::default()).then_some(properties)
 }
 
-fn paragraph_properties_differ(original: Option<&CT_PPr>, edited: Option<&CT_PPr>) -> bool {
-    let modeled = |properties: Option<&CT_PPr>| {
-        properties.cloned().and_then(|mut properties| {
-            if let Some(section) = properties.sect_pr.as_mut() {
-                clear_default_orientation(section);
-            }
-            nonempty_paragraph_properties(properties)
-        })
+fn paragraph_properties_differ(
+    original: Option<CT_PPr>,
+    edited: Option<CT_PPr>,
+    actual_sections: [Option<&rdocx_oxml::document::CT_SectPr>; 2],
+) -> bool {
+    let mut original = original;
+    let mut edited = edited;
+    if original == edited {
+        return false;
+    }
+    let (Some(left), Some(right)) = (original.as_mut(), edited.as_mut()) else {
+        return true;
     };
-    modeled(original) != modeled(edited)
+    let (Some(left_section), Some(right_section)) = (left.sect_pr.as_mut(), right.sect_pr.as_mut())
+    else {
+        return true;
+    };
+    let [Some(actual_left), Some(actual_right)] = actual_sections else {
+        return true;
+    };
+    // Qualify against the actual unnormalized source models. Only the owned
+    // comparison projections lose these proven equivalent plain records.
+    if !actual_left.has_same_plain_page_size_record(actual_right) {
+        return true;
+    }
+    left_section.extra_xml.clear();
+    left_section.extra_xml_positions.clear();
+    right_section.extra_xml.clear();
+    right_section.extra_xml_positions.clear();
+    original != edited
 }
 
 /// Portrait is the schema default, which the section writer omits.
@@ -22746,12 +22795,28 @@ fn section_properties_xml(
     if original_modeled == edited_modeled {
         return section_property_xml(original);
     }
-    if original.extra_xml != edited.extra_xml {
+    let retained_diagnostic = if original.extra_xml != edited.extra_xml
+        || original.extra_xml_positions != edited.extra_xml_positions
+    {
+        let index = diagnostics.len();
         formatting_diagnostic(diagnostics, location.to_owned());
         edited_modeled.extra_xml = original.extra_xml.clone();
         edited_modeled.extra_xml_positions = original.extra_xml_positions.clone();
-    }
+        Some(index)
+    } else {
+        None
+    };
     let previous = section_property_xml(&original_modeled)?;
+    // Retained source differences stay on the original side. If projecting
+    // them away leaves the same section, there is no change to track.
+    if original_modeled == edited_modeled {
+        if let Some(index) = retained_diagnostic
+            && original.has_same_plain_page_size_record(edited)
+        {
+            diagnostics.remove(index);
+        }
+        return Ok(previous);
+    }
     let change = metadata.ids.revision(
         "sectPrChange",
         metadata.author,
@@ -22759,9 +22824,17 @@ fn section_properties_xml(
         &previous,
     )?;
     let current = section_property_xml(&edited_modeled)?;
-    metadata
+    let output = metadata
         .ids
-        .generated(inject_before_close(&current, "</w:sectPr>", &change)?)
+        .generated(inject_before_close(&current, "</w:sectPr>", &change)?)?;
+    // Keep every mandatory writer/revision/closure Result first. This proof
+    // removes only this invocation's warning, never the actual typed change.
+    if let Some(index) = retained_diagnostic
+        && original.has_tracked_plain_page_orientation_pair(edited)
+    {
+        diagnostics.remove(index);
+    }
+    Ok(output)
 }
 
 fn deleted_paragraph(
@@ -30815,11 +30888,15 @@ fn paragraph_formatting(paragraph: &CT_P) -> Option<CT_PPr> {
         properties.numbering_revision_position = None;
         properties.change = None;
         properties.revision_xml.clear();
-        if let Some(section) = properties.sect_pr.as_mut() {
-            clear_default_orientation(section);
-        }
-        nonempty_paragraph_properties(properties)
+        normalized_paragraph_comparison_properties(properties)
     })
+}
+
+fn normalized_paragraph_comparison_properties(mut properties: CT_PPr) -> Option<CT_PPr> {
+    if let Some(section) = properties.sect_pr.as_mut() {
+        clear_default_orientation(section);
+    }
+    nonempty_paragraph_properties(properties)
 }
 
 fn row_formatting(row: &CT_Row) -> Option<CT_TrPr> {
@@ -32723,6 +32800,333 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn q3340_complex_plain_section_pair_keeps_the_complete_other_properties() {
+        use super::*;
+        let paragraph = |payload: &str, extra: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr>{extra}<w:sectPr>{payload}</w:sectPr></w:pPr><w:bookmarkStart w:id="0" w:name="heading"/><w:r><w:t>Heading</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p></w:body></w:document>"#
+            );
+            let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            document.body.paragraphs().next().unwrap().clone()
+        };
+        let absent = r#"<w:pgSz w:w="12240" w:h="15840"/>"#;
+        let portrait = r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"/>"#;
+        let left = paragraph(absent, "");
+        let right = paragraph(portrait, "");
+        fn actual(paragraph: &CT_P) -> &rdocx_oxml::document::CT_SectPr {
+            paragraph
+                .properties
+                .as_ref()
+                .unwrap()
+                .sect_pr
+                .as_ref()
+                .unwrap()
+        }
+        let before = (left.clone(), right.clone());
+        for (left, right) in [(&left, &right), (&right, &left)] {
+            assert!(actual(left).has_same_plain_page_size_record(actual(right)));
+            assert!(!paragraph_properties_differ(
+                paragraph_formatting(left),
+                paragraph_formatting(right),
+                [Some(actual(left)), Some(actual(right))],
+            ));
+            assert!(!paragraph_properties_differ(
+                left.properties
+                    .clone()
+                    .and_then(normalized_paragraph_comparison_properties),
+                right
+                    .properties
+                    .clone()
+                    .and_then(normalized_paragraph_comparison_properties),
+                [Some(actual(left)), Some(actual(right))],
+            ));
+            assert!(paragraph_properties_differ(
+                left.properties
+                    .clone()
+                    .and_then(normalized_paragraph_comparison_properties),
+                right
+                    .properties
+                    .clone()
+                    .and_then(normalized_paragraph_comparison_properties),
+                [None, Some(actual(right))],
+            ));
+            assert!(paragraph_properties_differ(
+                None,
+                right
+                    .properties
+                    .clone()
+                    .and_then(normalized_paragraph_comparison_properties),
+                [Some(actual(left)), Some(actual(right))],
+            ));
+        }
+        assert_eq!((left.clone(), right.clone()), before);
+        let different_property = paragraph(portrait, "<w:keepNext/>");
+        assert!(actual(&left).has_same_plain_page_size_record(actual(&different_property)));
+        assert!(paragraph_properties_differ(
+            paragraph_formatting(&left),
+            paragraph_formatting(&different_property),
+            [Some(actual(&left)), Some(actual(&different_property))],
+        ));
+        for payload in [
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape"/>"#,
+            r#"<w:pgSz w:w="13000" w:h="15840" w:orient="portrait"/>"#,
+            r#"<w:pgSz w:h="15840" w:w="12240" w:orient="portrait"/>"#,
+            r#"<w:pgSz w:w='12240' w:h='15840' w:orient='portrait'/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait" xmlns:x="urn:authored"/>"#,
+        ] {
+            let right = paragraph(payload, "");
+            assert!(
+                !actual(&left).has_same_plain_page_size_record(actual(&right)),
+                "{payload}"
+            );
+            assert!(
+                paragraph_properties_differ(
+                    left.properties
+                        .clone()
+                        .and_then(normalized_paragraph_comparison_properties),
+                    right
+                        .properties
+                        .clone()
+                        .and_then(normalized_paragraph_comparison_properties),
+                    [Some(actual(&left)), Some(actual(&right))],
+                ),
+                "{payload}"
+            );
+        }
+    }
+
+    #[test]
+    fn q3340_complex_plain_section_callers_keep_real_property_and_boundary_refusals() {
+        use super::*;
+        fn document(text: &str, orientation: &str, extra: &str, bookmark: &str) -> Document {
+            let mut seed = Document::new();
+            let mut package =
+                oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                    .unwrap();
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr>{extra}<w:sectPr><w:pgSz w:w="12240" w:h="15840"{orientation}/></w:sectPr></w:pPr><w:bookmarkStart w:id="0" w:name="{bookmark}"/><w:r><w:t>{text}</w:t></w:r><w:bookmarkEnd w:id="0"/></w:p><w:p><w:r><w:t>Second section.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr></w:body></w:document>"#
+            );
+            package.set_part(&seed.doc_part_name, xml.into_bytes());
+            let mut output = std::io::Cursor::new(Vec::new());
+            package.write_to(&mut output).unwrap();
+            Document::from_bytes(output.get_ref()).unwrap()
+        }
+        let portrait = r#" w:orient="portrait""#;
+        for (left, right) in [(portrait, ""), ("", portrait)] {
+            let mut original = document("Heading", left, "", "heading");
+            let expected_original = document("Heading", left, "", "heading");
+            let edited = document("Title", right, "", "heading");
+            assert!(
+                original
+                    .compare(&edited, "Ada", "2026-09-25T09:00:00Z")
+                    .unwrap()
+                    .is_empty()
+            );
+            let tracked = original.to_bytes().unwrap();
+            let mut accepted = Document::from_bytes(&tracked).unwrap();
+            accepted.accept_all().unwrap();
+            assert!(
+                accepted
+                    .compare(&edited, "check", "2026-09-25T09:01:00Z")
+                    .unwrap()
+                    .is_empty()
+            );
+            let mut rejected = Document::from_bytes(&tracked).unwrap();
+            rejected.reject_all().unwrap();
+            assert!(
+                rejected
+                    .compare(&expected_original, "check", "2026-09-25T09:01:00Z")
+                    .unwrap()
+                    .is_empty()
+            );
+
+            // The old complex writer reports a formatting warning and keeps
+            // original bytes. The public acceptance guard therefore refuses
+            // this unsupported actual property edit, even with identical pgSz.
+            for edited_orientation in [left, right] {
+                let mut same_text = document("Heading", left, "", "heading");
+                let before = same_text.to_bytes().unwrap();
+                let edited = document("Heading", edited_orientation, "<w:keepNext/>", "heading");
+                let error = same_text
+                    .compare(&edited, "Ada", "2026-09-25T09:00:00Z")
+                    .unwrap_err()
+                    .to_string();
+                assert_eq!(error, Error::Other("comparison acceptance does not reproduce the edited stories at body story item[0]".into()).to_string());
+                assert_eq!(same_text.to_bytes().unwrap(), before);
+
+                let original_xml = same_text
+                    .package
+                    .get_part(&same_text.doc_part_name)
+                    .unwrap();
+                let edited_xml = edited.package.get_part(&edited.doc_part_name).unwrap();
+                let original_model = CT_Document::from_xml(original_xml).unwrap();
+                let edited_model = CT_Document::from_xml(edited_xml).unwrap();
+                let original_p = original_model.body.paragraphs().next().unwrap();
+                let edited_p = edited_model.body.paragraphs().next().unwrap();
+                let (range, bindings) = main_body_source(original_xml).unwrap();
+                let body = std::str::from_utf8(&original_xml[range]).unwrap();
+                let spans = story_content_spans(body, &bindings).unwrap();
+                let source = &body[spans[0].clone()];
+                let options = ComparisonOptions::default();
+                let mut metadata = Metadata {
+                    author: "Ada",
+                    timestamp: "2026-09-25T09:00:00Z",
+                    options: &options,
+                    ids: IdAllocator::new(HashSet::new()),
+                    existing_revisions: false,
+                    source_frames: Vec::new(),
+                    projected_textbox_noop: false,
+                    leaf_capture: false,
+                    paired_field_story: None,
+                    leaf_publications: Vec::new(),
+                    field_conversions: Vec::new(),
+                };
+                let mut diagnostics = Vec::new();
+                let unchanged = compare_complex_paragraph(
+                    original_p,
+                    edited_p,
+                    Some(source),
+                    "body/paragraph[0]",
+                    &mut metadata,
+                    &mut diagnostics,
+                )
+                .unwrap();
+                assert_eq!(unchanged, source);
+                assert_eq!(diagnostics.len(), 1, "{diagnostics:?}");
+            }
+            let mut changed_text = document("Heading", left, "", "heading");
+            let before = changed_text.to_bytes().unwrap();
+            let edited = document("Title", right, "<w:keepNext/>", "heading");
+            let error = changed_text
+                .compare(&edited, "Ada", "2026-09-25T09:00:00Z")
+                .unwrap_err()
+                .to_string();
+            assert_eq!(
+                error,
+                Error::Other(
+                    "comparison cannot revise paragraph boundary structures at body/paragraph[0]"
+                        .into()
+                )
+                .to_string()
+            );
+            assert_eq!(changed_text.to_bytes().unwrap(), before);
+
+            let mut boundary = document("Heading", left, "", "heading");
+            let before = boundary.to_bytes().unwrap();
+            let edited = document("Title", right, "", "different");
+            let error = boundary
+                .compare(&edited, "Ada", "2026-09-25T09:00:00Z")
+                .unwrap_err()
+                .to_string();
+            assert_eq!(
+                error,
+                Error::Other(
+                    "comparison cannot revise paragraph boundary structures at body/paragraph[0]"
+                        .into()
+                )
+                .to_string()
+            );
+            assert_eq!(boundary.to_bytes().unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn q3326_plain_orientation_revision_keeps_output_and_only_its_own_warning() {
+        use super::*;
+        let section = |orientation: &str, quote: char| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w="12240" w:h="15840" w:orient={quote}{orientation}{quote}/></w:sectPr></w:body></w:document>"#
+            );
+            rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        let options = ComparisonOptions::default();
+        let metadata = || Metadata {
+            author: "Orientation-rider",
+            timestamp: "2026-12-06T00:00:00Z",
+            options: &options,
+            ids: IdAllocator::new(HashSet::new()),
+            existing_revisions: false,
+            source_frames: Vec::new(),
+            projected_textbox_noop: false,
+            leaf_capture: false,
+            paired_field_story: None,
+            leaf_publications: Vec::new(),
+            field_conversions: Vec::new(),
+        };
+        let earlier = ComparisonDiagnostic {
+            location: "earlier".into(),
+            message: "must stay".into(),
+        };
+        for (left, right) in [("portrait", "landscape"), ("landscape", "portrait")] {
+            let original = section(left, '"');
+            let edited = section(right, '"');
+            let before = (original.clone(), edited.clone());
+            let mut meta = metadata();
+            let mut diagnostics = vec![earlier.clone()];
+            let output = section_properties_xml(
+                Some(&original),
+                Some(&edited),
+                "section-rider",
+                &mut meta,
+                &mut diagnostics,
+            )
+            .unwrap();
+            assert!(output.contains("sectPrChange"), "{output}");
+            assert_eq!(diagnostics, vec![earlier.clone()]);
+            assert_eq!(meta.ids.used.len(), 1);
+            assert_eq!((original.clone(), edited.clone()), before);
+        }
+        let original = section("portrait", '"');
+        let lexical = section("landscape", '\'');
+        let mut meta = metadata();
+        let mut diagnostics = vec![earlier.clone()];
+        let output = section_properties_xml(
+            Some(&original),
+            Some(&lexical),
+            "section-rider",
+            &mut meta,
+            &mut diagnostics,
+        )
+        .unwrap();
+        assert!(output.contains("sectPrChange"));
+        assert_eq!(
+            diagnostics.len(),
+            2,
+            "authored quote difference was suppressed"
+        );
+        assert_eq!(diagnostics[0], earlier);
+
+        let mut invalid = original.clone();
+        assert_eq!(invalid.extra_xml[0].pop(), Some(b'>'));
+        let mut projected = invalid.clone();
+        clear_default_orientation(&mut projected);
+        let old = section_property_xml(&projected).unwrap_err().to_string();
+        let edited = section("landscape", '"');
+        let before = invalid.clone();
+        let mut meta = metadata();
+        let mut diagnostics = vec![earlier.clone()];
+        let error = section_properties_xml(
+            Some(&invalid),
+            Some(&edited),
+            "section-rider",
+            &mut meta,
+            &mut diagnostics,
+        )
+        .unwrap_err();
+        assert_eq!(error.to_string(), old);
+        assert!(
+            meta.ids.used.is_empty(),
+            "late proof bypassed the first writer error"
+        );
+        assert_eq!(diagnostics.len(), 2);
+        assert_eq!(diagnostics[0], earlier);
+        assert_eq!(invalid, before);
+    }
 
     #[test]
     fn ordinary_note_selectors_preserve_immediate_input_and_partial_order() {

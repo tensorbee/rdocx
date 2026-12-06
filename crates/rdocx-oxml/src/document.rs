@@ -11152,6 +11152,199 @@ impl CT_SectPr {
             .as_bytes()
     }
 
+    /// Compare only qualified plain page-size DATA, ignoring unused capture bindings.
+    #[doc(hidden)]
+    pub fn has_same_plain_page_size_record(&self, other: &Self) -> bool {
+        let ([left], [right]) = (self.extra_xml.as_slice(), other.extra_xml.as_slice()) else {
+            return false;
+        };
+        if !matches!(
+            self.extra_xml_positions.as_slice(),
+            [CT_SectPrRawPosition::Schema {
+                slot: 4,
+                occurrence: usize::MAX
+            }]
+        ) || self.extra_xml_positions != other.extra_xml_positions
+        {
+            return false;
+        }
+        let mut work = SectionLeafWork::default();
+        let result = (|| -> Result<bool> {
+            let Some(left) = self.qualified_plain_page_size_record(left, &mut work)? else {
+                return Ok(false);
+            };
+            let Some(right) = other.qualified_plain_page_size_record(right, &mut work)? else {
+                return Ok(false);
+            };
+            if left.7.as_ref() == right.7.as_ref() {
+                return Ok(left.9 == right.9);
+            }
+            if left.9 != right.9 {
+                return Ok(false);
+            }
+            let (absent, portrait) = match (self.orientation, other.orientation) {
+                (None, Some(ST_PageOrientation::Portrait)) => (left.7.as_ref(), right.7.as_ref()),
+                (Some(ST_PageOrientation::Portrait), None) => (right.7.as_ref(), left.7.as_ref()),
+                _ => return Ok(false),
+            };
+            // Two actual borrowed slice headers, with no XML read or buffer copy.
+            Self::section_leaf_capacity_work(&mut work, std::mem::size_of::<(&[u8], &[u8])>(), 0)?;
+            let Some(absent) = absent.strip_suffix(b"/>") else {
+                return Ok(false);
+            };
+            let Some(portrait) = portrait.strip_suffix(b" w:orient=\"portrait\"/>") else {
+                return Ok(false);
+            };
+            Ok(absent == portrait)
+        })();
+        result.unwrap_or(false) && !work.3
+    }
+
+    /// Qualify a tracked explicit orientation delta carried only by plain
+    /// retained page-size DATA. This is not Source permission or value equality.
+    #[doc(hidden)]
+    pub fn has_tracked_plain_page_orientation_pair(&self, other: &Self) -> bool {
+        if self.page_width != other.page_width
+            || self.page_height != other.page_height
+            || !matches!(
+                (self.orientation, other.orientation),
+                (
+                    Some(ST_PageOrientation::Portrait),
+                    Some(ST_PageOrientation::Landscape)
+                ) | (
+                    Some(ST_PageOrientation::Landscape),
+                    Some(ST_PageOrientation::Portrait)
+                )
+            )
+        {
+            return false;
+        }
+        let ([left], [right]) = (self.extra_xml.as_slice(), other.extra_xml.as_slice()) else {
+            return false;
+        };
+        if !matches!(
+            self.extra_xml_positions.as_slice(),
+            [CT_SectPrRawPosition::Schema {
+                slot: 4,
+                occurrence: usize::MAX
+            }]
+        ) || self.extra_xml_positions != other.extra_xml_positions
+        {
+            return false;
+        }
+        let mut work = SectionLeafWork::default();
+        let result = (|| -> Result<bool> {
+            let Some(left) = self.qualified_plain_page_size_record(left, &mut work)? else {
+                return Ok(false);
+            };
+            let Some(right) = other.qualified_plain_page_size_record(right, &mut work)? else {
+                return Ok(false);
+            };
+            if left.9 != right.9 {
+                return Ok(false);
+            }
+            let borrowed = Self::section_leaf_borrowed_bindings(&right.6, &mut work)?;
+            let element = &right.8[0].1; // The unchanged qualifier proved one complete Empty token.
+            let prefixes =
+                crate::numbering::property_scalar_prefixes(element, &borrowed, Some(&mut work))?;
+            let literal = match self.orientation {
+                Some(ST_PageOrientation::Portrait) => "portrait",
+                Some(ST_PageOrientation::Landscape) => "landscape",
+                None => return Ok(false),
+            };
+            let mut value = String::new();
+            value.try_reserve_exact(literal.len()).map_err(|_| {
+                work.3 = true;
+                Self::section_leaf_overflow()
+            })?;
+            Self::section_leaf_capacity_work(&mut work, 0, value.capacity())?;
+            value.push_str(literal);
+            Self::section_leaf_capacity_work(&mut work, value.len(), 0)?;
+            let edits = [("orient", Some(value))];
+            Self::section_leaf_capacity_work(&mut work, std::mem::size_of_val(&edits), 0)?;
+            let mut inserted = Vec::new();
+            let projected = Self::patch_section_leaf_attributes(
+                right.7.as_ref(),
+                &edits,
+                &prefixes,
+                "pgSz",
+                "w",
+                &mut inserted,
+                &mut work,
+            )?;
+            // Qualified explicit orient must be patched at its actual value
+            // cut. A fallback insertion cannot qualify this contribution.
+            Ok(inserted.is_empty() && projected.as_slice() == left.7.as_ref())
+        })();
+        result.unwrap_or(false) && !work.3
+    }
+
+    fn qualified_plain_page_size_record<'a>(
+        &self,
+        raw: &'a [u8],
+        work: &mut SectionLeafWork,
+    ) -> Result<Option<DecodedSectionLeaf<'a>>> {
+        let (Some(width), Some(height)) = (self.page_width, self.page_height) else {
+            return Ok(None);
+        };
+        let decoded = Self::decode_section_leaf(raw, work, &mut None, &mut None)?;
+        let (1, true, true, 4, 0, 0, bindings, payload, tokens, _) = &decoded else {
+            return Ok(None);
+        };
+        if !matches!(payload, std::borrow::Cow::Borrowed(_)) {
+            return Ok(None);
+        }
+        let [(range, element, depth, empty)] = tokens.as_slice() else {
+            return Ok(None);
+        };
+        if *depth != 0 || !*empty || range.start != 0 || range.end != payload.len() {
+            return Ok(None);
+        }
+        let external = Self::section_leaf_borrowed_bindings(bindings, work)?;
+        let prefixes =
+            crate::numbering::property_scalar_prefixes(element, &external, Some(&mut *work))?;
+        let mut width_buffer = itoa::Buffer::new();
+        let mut height_buffer = itoa::Buffer::new();
+        let mut seen = [false; 3];
+        for attribute in element.attributes() {
+            let attribute = attribute?;
+            let key = attribute.key.as_ref();
+            let expected = if is_word_attribute(key, b"w", &prefixes) {
+                if seen[0] {
+                    return Ok(None);
+                }
+                seen[0] = true;
+                width_buffer.format(width.0)
+            } else if is_word_attribute(key, b"h", &prefixes) {
+                if seen[1] {
+                    return Ok(None);
+                }
+                seen[1] = true;
+                height_buffer.format(height.0)
+            } else if is_word_attribute(key, b"orient", &prefixes) {
+                if seen[2] {
+                    return Ok(None);
+                }
+                seen[2] = true;
+                match self.orientation {
+                    Some(ST_PageOrientation::Portrait) => "portrait",
+                    Some(ST_PageOrientation::Landscape) => "landscape",
+                    None => return Ok(None),
+                }
+            } else {
+                return Ok(None);
+            };
+            if attribute.value.as_ref() != expected.as_bytes() {
+                return Ok(None);
+            }
+        }
+        if seen != [true, true, self.orientation.is_some()] || work.3 {
+            return Ok(None);
+        }
+        drop(external);
+        Ok(Some(decoded))
+    }
+
     fn empty() -> Self {
         Self {
             page_width: None,
@@ -19250,6 +19443,95 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn q3326_plain_orientation_contribution_tracks_only_its_actual_value_cut() {
+        let section = |payload: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:x="urn:opaque"><w:body><w:sectPr>{payload}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        for prefix in ["w", "q"] {
+            let portrait = section(&format!(
+                r#"<{prefix}:pgSz {prefix}:w="12240" {prefix}:h="15840" {prefix}:orient="portrait"/>"#
+            ));
+            let landscape = section(&format!(
+                r#"<{prefix}:pgSz {prefix}:w="12240" {prefix}:h="15840" {prefix}:orient="landscape"/>"#
+            ));
+            let before = (portrait.clone(), landscape.clone());
+            assert!(!portrait.has_same_plain_page_size_record(&landscape));
+            assert!(portrait.has_tracked_plain_page_orientation_pair(&landscape));
+            assert!(landscape.has_tracked_plain_page_orientation_pair(&portrait));
+            assert!(!portrait.has_tracked_plain_page_orientation_pair(&portrait));
+            assert_eq!((portrait, landscape), before);
+        }
+        let portrait = section(r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"/>"#);
+        for payload in [
+            r#"<w:pgSz w:w="12241" w:h="15840" w:orient="landscape"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient='landscape'/>"#,
+            r#"<w:pgSz w:orient="landscape" w:w="12240" w:h="15840"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape" />"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape" x:keep="literal"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape" q:orient="landscape"/>"#,
+        ] {
+            let other = section(payload);
+            assert!(
+                !portrait.has_tracked_plain_page_orientation_pair(&other),
+                "{payload}"
+            );
+            assert!(
+                !other.has_tracked_plain_page_orientation_pair(&portrait),
+                "{payload}"
+            );
+        }
+        let mut mismatched = portrait.clone();
+        mismatched.orientation = Some(ST_PageOrientation::Landscape);
+        assert!(!portrait.has_tracked_plain_page_orientation_pair(&mismatched));
+        let mut duplicate = section(r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape"/>"#);
+        duplicate.extra_xml.push(duplicate.extra_xml[0].clone());
+        duplicate
+            .extra_xml_positions
+            .push(duplicate.extra_xml_positions[0].clone());
+        assert!(!portrait.has_tracked_plain_page_orientation_pair(&duplicate));
+        let constructed = CT_SectPr::default_letter();
+        assert!(!portrait.has_tracked_plain_page_orientation_pair(&constructed));
+    }
+
+    #[test]
+    fn q3318_qualified_plain_portrait_default_pair_is_symmetric_and_lexically_bounded() {
+        let section = |payload: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{payload}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        let absent = section(r#"<w:pgSz w:w="12240" w:h="15840"/>"#);
+        let portrait = section(r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"/>"#);
+        let before = (absent.clone(), portrait.clone());
+        assert!(absent.has_same_plain_page_size_record(&portrait));
+        assert!(portrait.has_same_plain_page_size_record(&absent));
+        assert!(portrait.has_same_plain_page_size_record(&portrait));
+        assert_eq!((absent.clone(), portrait.clone()), before);
+        for payload in [
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape"/>"#,
+            r#"<w:pgSz w:w="12241" w:h="15840" w:orient="portrait"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient='portrait'/>"#,
+            r#"<w:pgSz w:orient="portrait" w:w="12240" w:h="15840"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait" />"#,
+        ] {
+            let other = section(payload);
+            assert!(!absent.has_same_plain_page_size_record(&other), "{payload}");
+            assert!(!other.has_same_plain_page_size_record(&absent), "{payload}");
+        }
+    }
 
     #[test]
     fn admission_context_weights_follow_actual_namespace_writes_and_restores() {
@@ -40502,6 +40784,130 @@ mod tests {
             )
             .unwrap();
         assert_eq!(none.into_inner(), some.into_inner());
+    }
+
+    #[test]
+    fn q3308_plain_page_records_ignore_only_unused_capture_bindings() {
+        let section = |extra: &str, payload: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" {extra}><w:body><w:sectPr>{payload}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        let payload = r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"/>"#;
+        let original = section("", payload);
+        let edited = section(
+            r#"xmlns:r="urn:unused-r" xmlns:mc="urn:unused-mc" xmlns:wp="urn:unused-wp""#,
+            payload,
+        );
+        assert_eq!(original.extra_xml.len(), 1);
+        assert_eq!(edited.extra_xml.len(), 1);
+        assert_ne!(original.extra_xml, edited.extra_xml);
+        let before = (original.clone(), edited.clone());
+        assert!(original.has_same_plain_page_size_record(&edited));
+        assert!(!original.retains_only_canonical_page_size());
+        assert!(!edited.retains_only_canonical_page_size());
+        let mut work = SectionLeafWork::default();
+        let left = original
+            .qualified_plain_page_size_record(&original.extra_xml[0], &mut work)
+            .unwrap()
+            .unwrap();
+        let right = edited
+            .qualified_plain_page_size_record(&edited.extra_xml[0], &mut work)
+            .unwrap()
+            .unwrap();
+        assert!(matches!(left.7, std::borrow::Cow::Borrowed(_)));
+        assert!(matches!(right.7, std::borrow::Cow::Borrowed(_)));
+        assert_eq!(left.7, right.7);
+        assert_eq!(left.9, vec![("w".to_owned(), Some(W_NS.to_owned()))]);
+        assert_eq!(left.9, right.9);
+        assert!(!work.0.is_empty());
+        assert_eq!(
+            work.0.iter().map(|(start, end)| end - start).sum::<usize>(),
+            original.extra_xml[0].len() + edited.extra_xml[0].len()
+        );
+        assert!(work.1 > 0 && work.2 > 0);
+        assert!(!work.3);
+        assert_eq!((original.clone(), edited.clone()), before);
+        for payload in [
+            r#"<w:pgSz w:w="13000" w:h="15840" w:orient="portrait"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait" w:code="1"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait" xmlns:q="urn:authored"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"></w:pgSz>"#,
+        ] {
+            let changed = section("", payload);
+            assert!(!original.has_same_plain_page_size_record(&changed));
+        }
+        let mut changed = edited.clone();
+        changed.page_width = Some(Twips(13000));
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed.extra_xml_positions[0] = CT_SectPrRawPosition::Schema {
+            slot: 4,
+            occurrence: 0,
+        };
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed.extra_xml[0] = String::from_utf8(changed.extra_xml[0].clone())
+            .unwrap()
+            .replace("ordinal=\"0\"", "ordinal=\"1\"")
+            .into_bytes();
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed.extra_xml[0].pop();
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed.extra_xml[0] = String::from_utf8(changed.extra_xml[0].clone())
+            .unwrap()
+            .replace(W_NS, "urn:foreign")
+            .into_bytes();
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed
+            .extra_xml
+            .push(b"<x:keep xmlns:x='urn:opaque'/>".to_vec());
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        assert!(!CT_SectPr::default_letter().has_same_plain_page_size_record(&edited));
+        let named = format!(r#"xmlns:q="{W_NS}""#);
+        let named_unused = format!(r#"xmlns:q="{W_NS}" xmlns:r="urn:unused""#);
+        let alias_payload = r#"<q:pgSz q:w="12240" q:h="15840" q:orient="portrait"/>"#;
+        let alias_original = section(&named, alias_payload);
+        let alias_edited = section(&named_unused, alias_payload);
+        assert_ne!(alias_original.extra_xml, alias_edited.extra_xml);
+        assert!(alias_original.has_same_plain_page_size_record(&alias_edited));
+        for (attribute, duplicate) in [
+            (r#"w:w="12240""#, r#"w:w="12240" q:w="12240""#),
+            (r#"w:h="15840""#, r#"w:h="15840" q:h="15840""#),
+            (
+                r#"w:orient="portrait""#,
+                r#"w:orient="portrait" q:orient="portrait""#,
+            ),
+        ] {
+            let mut left = section(&named, payload);
+            let mut right = section(&named_unused, payload);
+            for section in [&mut left, &mut right] {
+                let raw = String::from_utf8(section.extra_xml[0].clone()).unwrap();
+                assert_eq!(raw.matches(attribute).count(), 1);
+                section.extra_xml[0] = raw.replace(attribute, duplicate).into_bytes();
+            }
+            assert_eq!(left.extra_xml.len(), 1);
+            assert_eq!(left.extra_xml_positions, right.extra_xml_positions);
+            let before = (left.clone(), right.clone());
+            assert!(!left.has_same_plain_page_size_record(&right));
+            let mut work = SectionLeafWork::default();
+            let qualified = left
+                .qualified_plain_page_size_record(&left.extra_xml[0], &mut work)
+                .unwrap();
+            assert!(qualified.is_none());
+            assert!(!work.0.is_empty());
+            assert!(!work.3);
+            assert_eq!((left, right), before);
+        }
     }
 
     #[test]

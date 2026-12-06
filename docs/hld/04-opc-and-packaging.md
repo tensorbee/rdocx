@@ -2056,6 +2056,14 @@ intervals follow actual token splices, and nested assignments retain their
 existing Unproved selection. Comparison restores raw bytes and their position
 vector together before serializing a section change.
 
+Comparison treats one complete qualified page-size record with omitted
+orientation as equivalent to the corresponding record with the schema default
+portrait value. Both records must match their own model, use equivalent
+bindings and preserve every other source byte in the supported form. Paragraph
+comparison keeps the remaining modeled properties and boundary checks.
+A supported explicit portrait or landscape change tracks the actual orientation
+contribution while preserving the original and current section records.
+
 The section's existing operation-work loan records completed application-owned
 namespace strings, descriptors and actual capacity growth at their producers.
 Ordinary namespace and prefix consumers pass no loan and retain their old

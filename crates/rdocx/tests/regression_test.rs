@@ -41876,9 +41876,16 @@ mod compare_producer_noise {
     fn the_default_page_orientation_is_not_a_section_change() {
         let portrait = page_body(r#" w:orient="portrait""#);
         let edited = replaced_copy(&portrait, "3, lorem", "3, LOREM");
-        assert!(!edited.contains("w:orient"), "{edited}");
-        let (kinds, _) = compared_kinds(&portrait, &edited);
-        assert_eq!(kinds, [RevisionKind::Deletion, RevisionKind::Insertion]);
+        assert!(edited.contains(r#"w:orient="portrait""#), "{edited}");
+        let edited_without_orientation = replaced_copy(&page_body(""), "3, lorem", "3, LOREM");
+        assert!(
+            !edited_without_orientation.contains("w:orient"),
+            "{edited_without_orientation}"
+        );
+        for edited in [&edited, &edited_without_orientation] {
+            let (kinds, _) = compared_kinds(&portrait, edited);
+            assert_eq!(kinds, [RevisionKind::Deletion, RevisionKind::Insertion]);
+        }
 
         let (kinds, _) = compared_kinds(&portrait, &page_body(""));
         assert_eq!(kinds, []);
