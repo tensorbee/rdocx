@@ -18593,3 +18593,7 @@ The protected paragraph now passes the held-source comparison and reaches the ac
 ## Q-S961-INT-3672, Resolve the cached hyperlink Clippy finding
 
 The actual scoped Clippy run flagged two nested conditions in cached Field hyperlink classification. Use a single ordered let-chain and keep the same ownership and namespace tests. Run the scoped lint and affected original regression on the resulting source.
+
+## Q-S961-INT-3673, Keep one normalized comparison package function
+
+Independent review found that the protected bold guard introduced a forwarding-only default wrapper around the package normalizer. Keep one normalizer and pass the optional witness directly at every existing call. Preserve the exact edited, accepted and rejected roles and the normal input path.
