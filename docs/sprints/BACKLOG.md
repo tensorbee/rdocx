@@ -17747,3 +17747,15 @@ The independent Q3458 review found that the alternate modeled opener comparison 
 The related replay contract review found that actual inventory, initial flush and the public formatter callback already complete before the selected copy can refuse. Preserve those earlier operations in both matched cases. Require only the later assembly, callback registration, namespace closure and publication stages to remain unvisited.
 
 The exact F-X360 forty-case integration selector and twelve selected controls pass with the same-operation main publication handback. The unchanged 126-case template aggregate has only the same two linked related publisher failures, K1 and X8. Their scoped replay requirements remain open.
+
+## Q-S961-INT-3466, Validate the complete actual A286-11 baseline evidence
+
+The independent All comparator review found that partial baseline checks accept altered compared and callback values or an absent raw result digest. Authenticate and validate the complete genuine A286-11 result of both original Normal controls. Preserve the companion RED and the original role-specific output and raw witness.
+
+## Q-S961-INT-3467, Validate each reached binding RED by its exact identity
+
+The independent All comparator review found that a repeated RED entry can replace another required result with the same disposition. Require the distinct named original cases and their actual setup and callback observations. Validate each reached callback outcome with its existing role and preserve every unchanged prior negative control.
+
+## Q-S961-INT-3468, Bind paired comparison inputs to their producing child receipts
+
+The independent All comparator review found that the runner first pins a result when the comparator loads it. Record each actual result hash during the producing child run and bind it to that child, binary, request and full applied verification stream. Verify the recorded hash before comparison and exercise the explicit replaced-output refusal.
