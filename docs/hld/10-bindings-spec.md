@@ -2380,8 +2380,11 @@ returns an `RtfWriteResult` with the serialized bytes and every stable
 diagnostic for content that could not be represented. The path API serializes
 before file I/O, publishes through the shared atomic replacement path, and
 returns the same diagnostics after a successful save. The reader and writer
-cover text, formatting, tables, lists, and PNG or JPEG images. The optional
-hyphen control `\-` imports as normal text U+00AD through the shared Unicode
+cover text, formatting, tables, lists, and PNG or JPEG images. RTF export
+reports a dropped row or cell conditional style once when its assigning XML
+contains only the same qualified value. Additional retained property content
+has its own loss diagnostic. The optional hyphen control `\-` imports as
+normal text U+00AD through the shared Unicode
 append policy, retaining formatting, destination handling and Unicode fallback
 consumption. Unsupported
 destinations, visible formatting drops, and lossy writer inputs are reported

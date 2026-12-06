@@ -431,17 +431,26 @@ impl<'a> RtfWriter<'a> {
         let mut occurrences = BTreeMap::<usize, usize>::new();
         for (index, raw) in &properties.extra_xml {
             let occurrence = occurrences.entry(*index).or_insert(0);
-            let suffix = if *occurrence == 0 {
+            let raw_ordinal = *occurrence;
+            *occurrence += 1;
+            if *index == usize::MAX
+                && properties
+                    .cnf_style
+                    .as_deref()
+                    .is_some_and(|value| raw_matches_conditional_style(raw, value))
+            {
+                continue;
+            }
+            let suffix = if raw_ordinal == 0 {
                 String::new()
             } else {
-                format!("#{occurrence}")
+                format!("#{raw_ordinal}")
             };
             let item_name = raw_xml_item_name(raw).unwrap_or("unknown");
             self.diagnose(
                 &format!("{location}/trPr/raw[{index}]{suffix}"),
                 &format!("unmodelled table-row property {item_name} was dropped during RTF export"),
             );
-            *occurrence += 1;
         }
     }
 
@@ -504,10 +513,20 @@ impl<'a> RtfWriter<'a> {
         let mut occurrences = BTreeMap::<usize, usize>::new();
         for (index, raw) in &properties.extra_xml {
             let occurrence = occurrences.entry(*index).or_insert(0);
-            let suffix = if *occurrence == 0 {
+            let raw_ordinal = *occurrence;
+            *occurrence += 1;
+            if *index == usize::MAX
+                && properties
+                    .cnf_style
+                    .as_deref()
+                    .is_some_and(|value| raw_matches_conditional_style(raw, value))
+            {
+                continue;
+            }
+            let suffix = if raw_ordinal == 0 {
                 String::new()
             } else {
-                format!("#{occurrence}")
+                format!("#{raw_ordinal}")
             };
             let item_name = raw_xml_item_name(raw).unwrap_or("unknown");
             self.diagnose(
@@ -516,7 +535,6 @@ impl<'a> RtfWriter<'a> {
                     "unmodelled table-cell property {item_name} was dropped during RTF export"
                 ),
             );
-            *occurrence += 1;
         }
     }
 
@@ -1499,6 +1517,54 @@ fn row_grid_span_end(row: &CT_Row, cell_index: usize) -> Option<usize> {
         grid_index = grid_index.checked_add(span)?;
     }
     Some(grid_index)
+}
+
+fn raw_matches_conditional_style(raw: &[u8], value: &str) -> bool {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    use quick_xml::{NsReader, XmlVersion};
+    const WORD: Namespace<'static> =
+        Namespace(b"http://schemas.openxmlformats.org/wordprocessingml/2006/main");
+
+    let mut reader = NsReader::from_reader(raw);
+    let Ok(Event::Empty(element)) = reader.read_event() else {
+        return false;
+    };
+    let (namespace, name) = reader.resolver().resolve_element(element.name());
+    // Only a caller-checked assigning carrier can reach this check. Canonical
+    // inherited Word bindings can be omitted from its retained XML.
+    let inherited_word = matches!(&namespace, ResolveResult::Unknown(prefix) if *prefix == b"w");
+    if name.as_ref() != b"cnfStyle" || (namespace != ResolveResult::Bound(WORD) && !inherited_word)
+    {
+        return false;
+    }
+    let mut matched = false;
+    for attribute in element.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let key = attribute.key.as_ref();
+        if key == b"xmlns:w" && inherited_word {
+            return false;
+        }
+        if key == b"xmlns" || key.starts_with(b"xmlns:") {
+            continue;
+        }
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        let inherited_value = inherited_word
+            && matches!(&namespace, ResolveResult::Unknown(prefix) if *prefix == b"w");
+        if matched
+            || (namespace != ResolveResult::Bound(WORD) && !inherited_value)
+            || local.as_ref() != b"val"
+            || !attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .is_ok_and(|actual| actual == value)
+        {
+            return false;
+        }
+        matched = true;
+    }
+    matched && matches!(reader.read_event(), Ok(Event::Eof))
 }
 
 fn raw_xml_item_name(raw: &[u8]) -> Option<&str> {
@@ -4338,6 +4404,66 @@ fn rtf_error(offset: usize, message: impl Into<String>) -> Error {
 mod tests {
     use super::{Destination, State};
     use crate::Document;
+
+    #[test]
+    fn redundant_conditional_style_carrier_requires_only_its_qualified_value() {
+        use super::raw_matches_conditional_style;
+        let canonical = br#"<q:cnfStyle xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:val="100000000000"/>"#;
+        assert!(raw_matches_conditional_style(canonical, "100000000000"));
+        assert!(!raw_matches_conditional_style(canonical, "010000000000"));
+        let inherited = br#"<w:cnfStyle w:val="100000000000"/>"#;
+        assert!(raw_matches_conditional_style(inherited, "100000000000"));
+        for unproved in [
+            br#"<q:cnfStyle q:val="100000000000"/>"#.as_slice(),
+            br#"<w:cnfStyle xmlns:w="urn:producer" w:val="100000000000"/>"#,
+            br#"<w:cnfStyle xmlns:w="" w:val="100000000000"/>"#,
+            br#"<w:cnfStyle w:val="100000000000" x:keep="true"/>"#,
+        ] {
+            assert!(!raw_matches_conditional_style(unproved, "100000000000"));
+        }
+        let opaque = br#"<q:cnfStyle xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:val="100000000000" xmlns:x="urn:producer" x:keep="true"/>"#;
+        assert!(!raw_matches_conditional_style(opaque, "100000000000"));
+        let document = Document::new();
+        let mut writer = super::RtfWriter::new(&document);
+        let raw = vec![
+            (usize::MAX, canonical.to_vec()),
+            (usize::MAX, opaque.to_vec()),
+            (usize::MAX, inherited.to_vec()),
+            (3, inherited.to_vec()),
+        ];
+        let row = super::CT_TrPr {
+            cnf_style: Some("100000000000".into()),
+            extra_xml: raw.clone(),
+            ..Default::default()
+        };
+        let cell = super::CT_TcPr {
+            cnf_style: Some("100000000000".into()),
+            extra_xml: raw,
+            ..Default::default()
+        };
+        writer.scan_row_properties(&row, "row");
+        writer.scan_cell_properties(&cell, "cell");
+        let locations = writer
+            .diagnostics
+            .iter()
+            .map(|row| row.destination.clone().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            locations,
+            [
+                "row/trPr/cnfStyle".to_owned(),
+                format!("row/trPr/raw[{}]#1", usize::MAX),
+                "row/trPr/raw[3]".to_owned(),
+                "cell/tcPr/cnfStyle".to_owned(),
+                format!("cell/tcPr/raw[{}]#1", usize::MAX),
+                "cell/tcPr/raw[3]".to_owned(),
+            ]
+        );
+        assert!(!raw_matches_conditional_style(
+            br#"<q:cnfStyle xmlns:q="urn:producer" q:val="100000000000"/>"#,
+            "100000000000",
+        ));
+    }
 
     #[test]
     fn nested_groups_do_not_clone_accumulated_rtf_buffers() {
