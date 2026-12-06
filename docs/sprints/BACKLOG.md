@@ -18661,3 +18661,11 @@ Independent review found that a successful direct child could leave descendants 
 ## Q-S961-INT-3689, Make focused source placement and restoration atomic
 
 Independent review found that a partial in-place owner write could fall outside the restoration inventory. Admit only exact clean owners, use same-directory atomic replacements and restore each owned changed file under the same compiler lease. Record any restoration fault and withhold qualification.
+
+## Q-S961-INT-3690, Require an unambiguous clean source review verdict
+
+Independent review found that matching digests could appear in a nonzero verdict. Loose JSON comparison could also admit duplicate fields or noninteger counts. Require one canonical machine-readable assessment that binds the exact author manifest and every source afterimage to three actual integer zero counts at binding and admission.
+
+## Q-S961-INT-3691, Capture cancellation at the focused gate decision
+
+Independent review found that a cancellation could arrive during the terminal success decision. Mask the owned signals during restoration and capture handled and kernel-pending signals at the final cutoff. Withhold focused qualification if either set contains a cancellation.
