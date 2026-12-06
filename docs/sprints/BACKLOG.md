@@ -17147,3 +17147,11 @@ The corrected F126 exact ID-only route reaches and passes archive byte equality.
 ## Q-S961-INT-3316, Refuse duplicate expanded page-size attributes in the retained proof
 
 Independent review found that the proposed page-size proof can accept two aliases of the same Word width, height or orientation attribute. Reject repeated expanded keys in the checked proof. Keep valid single-alias records, the original writer error order, and the existing fallback for unproved retained records. Exercise each duplicate with distinct lexical prefixes that resolve to the same Word name.
+
+## Q-S961-INT-3317, Qualify the new plain-page comparison test names
+
+The selected Native lib test build reports six unresolved names in the new plain-page control. Import the existing comparison diagnostic and private helpers from their parent module within that test. Preserve all production code, assertions and controls, then rerun the actual Native build and exact bodies.
+
+## Q-S961-INT-3318, Settle default portrait after resolving tracked comparison output
+
+The narrow page-record fix passes the original comparison and the original exact packed-field case. The full default-orientation test now reaches the accepted or rejected output recompare, which still reports a retained formatting difference at the section. Capture both actual resolved page records and their used namespace bindings at this later guard. Preserve the exact parsed page shape and explicit source spellings while resolving any proved default-equivalence difference.
