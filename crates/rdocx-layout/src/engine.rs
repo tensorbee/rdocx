@@ -701,6 +701,7 @@ impl SourceRegistry {
                 suppressed_numbering: false,
                 accepted_runs: project_paragraph_runs(paragraph, RevisionView::Accepted).len(),
                 text,
+                joined_text: None,
                 style: paragraph
                     .properties
                     .as_ref()
@@ -2891,21 +2892,39 @@ fn push_equations_before_order(
 fn projected_paragraph_text(para: &CT_P, view: RevisionView) -> Result<String> {
     let mut text = String::new();
     for projected in project_paragraph_runs(para, view) {
-        for content in &projected.run.content {
-            if let RunContent::Field(field) = content {
-                for stored in stored_note_cache_runs(field, None, view, None, false, None, false)? {
-                    text.push_str(&stored.run.text());
-                }
-            } else {
-                let run = CT_R {
-                    content: vec![content.clone()],
-                    ..CT_R::new("")
-                };
-                text.push_str(&run.text());
-            }
-        }
+        append_projected_navigation_run_text(&mut text, projected.run, view, false)?;
     }
     Ok(text)
+}
+
+fn append_projected_navigation_run_text(
+    text: &mut String,
+    run: &CT_R,
+    view: RevisionView,
+    exclude_generated: bool,
+) -> Result<()> {
+    for content in &run.content {
+        if let RunContent::Field(field) = content {
+            if exclude_generated
+                && matches!(
+                    field.effective_instruction().name.as_str(),
+                    "TOC" | "INDEX" | "TOA" | "BIBLIOGRAPHY"
+                )
+            {
+                continue;
+            }
+            for stored in stored_note_cache_runs(field, None, view, None, false, None, false)? {
+                text.push_str(&stored.run.text());
+            }
+        } else {
+            let run = CT_R {
+                content: vec![content.clone()],
+                ..CT_R::new("")
+            };
+            text.push_str(&run.text());
+        }
+    }
+    Ok(())
 }
 
 fn projected_content_char_starts(run: &CT_R) -> Vec<usize> {
@@ -5482,6 +5501,7 @@ impl Engine {
                                 suppressed_numbering: false,
                                 accepted_runs: 0,
                                 text: String::new(),
+                                joined_text: None,
                                 style: None,
                             }
                         });
@@ -5493,6 +5513,43 @@ impl Engine {
                             facts.text = projected_paragraph_text(para, input.revision_view)?;
                             facts.style = para.properties.as_ref().and_then(|p| p.style_id.clone());
                         }
+                        facts.joined_text = if let Some(joined) = &joined {
+                            let mut display = String::new();
+                            // The producer appends the real recipient last exactly once.
+                            for part in joined.parts.iter().take(joined.parts.len() - 1) {
+                                let exclusions = part.source_node.and_then(|node| {
+                                    let snapshot = input.sequence_snapshot.as_ref()?;
+                                    snapshot
+                                        .navigation_exclusions
+                                        .get(snapshot.source_node(node)?)
+                                });
+                                if let Some(exclusions) = exclusions {
+                                    for (index, projected) in
+                                        project_paragraph_runs(part.paragraph, input.revision_view)
+                                            .into_iter()
+                                            .enumerate()
+                                    {
+                                        if exclusions.binary_search(&index).is_err() {
+                                            append_projected_navigation_run_text(
+                                                &mut display,
+                                                projected.run,
+                                                input.revision_view,
+                                                true,
+                                            )?;
+                                        }
+                                    }
+                                } else {
+                                    display.push_str(&projected_paragraph_text(
+                                        part.paragraph,
+                                        input.revision_view,
+                                    )?);
+                                }
+                            }
+                            display.push_str(&facts.text);
+                            Some(display)
+                        } else {
+                            None
+                        };
                         if facts.level.is_some() {
                             body_heading_sources.push(source);
                         }
@@ -12665,6 +12722,7 @@ fn layout_paragraph_with_source_and_table(
                 omitted_by_table: false,
                 level: heading_level,
                 text: heading_text.clone(),
+                joined_text: None,
                 style: (!cache_only)
                     .then(|| para_style_id.map(str::to_owned))
                     .flatten(),
@@ -41274,6 +41332,213 @@ mod tests {
     }
 
     #[test]
+    fn q3263_joined_navigation_keeps_physical_recipient_and_logical_display() {
+        for marker in ["del", "moveFrom"] {
+            for prefix in [vec!["JOINED "], vec!["ONE ", "TWO "], vec![""]] {
+                let mut body = String::new();
+                for (index, text) in prefix.iter().enumerate() {
+                    body.push_str(&format!(r#"<w:p><w:pPr><w:rPr><w:{marker} w:id="{}" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#, index + 1));
+                }
+                body.push_str(r#"<w:p><w:pPr><w:pStyle w:val="CustomHeading"/><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>OMEGA</w:t></w:r></w:p><w:p><w:r><w:t>AFTER</w:t></w:r></w:p>"#);
+                let xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#
+                );
+                let mut input = make_input_with_text("");
+                input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let before = input.document.to_xml().unwrap();
+                let mut engine = Engine::new_deterministic().unwrap();
+                let cold =
+                    crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+                let warm =
+                    crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+                let expected = format!("{}OMEGA", prefix.concat());
+                for output in [&cold, &warm] {
+                    let (node, path, level, text, style, ..) = output
+                        .paragraph_navigation()
+                        .find(|(_, path, ..)| {
+                            path.story == WordStory::Document && path.children == [prefix.len()]
+                        })
+                        .unwrap();
+                    assert_eq!(path.children, [prefix.len()]);
+                    assert_eq!(level, Some(1));
+                    assert_eq!(text, expected);
+                    assert_eq!(style, Some("CustomHeading"));
+                    let by_source = output.paragraph_navigation_source(node).unwrap();
+                    assert_eq!(by_source.0, path);
+                    assert_eq!(by_source.1, level);
+                    assert_eq!(by_source.2, text);
+                    assert_eq!(by_source.3, style);
+                }
+                assert_eq!(input.document.to_xml().unwrap(), before);
+                input.revision_view = RevisionView::Tracked;
+                let tracked = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                let (_, _, _, text, ..) = tracked
+                    .paragraph_navigation()
+                    .find(|(_, path, ..)| {
+                        path.story == WordStory::Document && path.children == [prefix.len()]
+                    })
+                    .unwrap();
+                assert_eq!(text, "OMEGA");
+            }
+        }
+    }
+
+    #[test]
+    fn q3263_joined_navigation_exclusions_follow_each_actual_part() {
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t>LEFT</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON1</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION First"><w:r><w:t>KEEP1</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>R1</w:t></w:r><w:r><w:t>R2</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON2</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION Second"><w:r><w:t>KEEP2</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        input
+            .story_part_names
+            .insert(WordStory::Document, "/word/document.xml".into());
+        let mut snapshot = evaluate_sequence_fields(&input).unwrap();
+        snapshot
+            .set_navigation_exclusions(
+                &input,
+                vec![
+                    (
+                        WordSourcePath {
+                            story: WordStory::Document,
+                            children: vec![0],
+                        },
+                        vec![1],
+                    ),
+                    (
+                        WordSourcePath {
+                            story: WordStory::Document,
+                            children: vec![1],
+                        },
+                        vec![2],
+                    ),
+                ],
+            )
+            .unwrap();
+        input.sequence_snapshot = Some(Arc::new(snapshot));
+        let before = input.document.to_xml().unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let (node, path, _, text, ..) = result
+            .paragraph_navigation()
+            .find(|(_, path, ..)| path.children == [1])
+            .unwrap();
+        assert_eq!(path.story, WordStory::Document);
+        assert_eq!(text, "LEFTKEEP1R1R2");
+        assert_eq!(result.paragraph_navigation_source(node).unwrap().2, text);
+        assert_eq!(input.document.to_xml().unwrap(), before);
+    }
+
+    #[test]
+    fn q3319_joined_navigation_empty_exclusions_filter_only_carried_generated_results() {
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t>LEFT</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON1</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION First"><w:r><w:t>KEEP1</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>R1</w:t></w:r><w:r><w:t>R2</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON2</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION Second"><w:r><w:t>KEEP2</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        input
+            .story_part_names
+            .insert(WordStory::Document, "/word/document.xml".into());
+        let mut snapshot = evaluate_sequence_fields(&input).unwrap();
+        snapshot
+            .set_navigation_exclusions(
+                &input,
+                vec![
+                    (
+                        WordSourcePath {
+                            story: WordStory::Document,
+                            children: vec![0],
+                        },
+                        vec![],
+                    ),
+                    (
+                        WordSourcePath {
+                            story: WordStory::Document,
+                            children: vec![1],
+                        },
+                        vec![],
+                    ),
+                ],
+            )
+            .unwrap();
+        input.sequence_snapshot = Some(Arc::new(snapshot));
+        let before = input.document.to_xml().unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let (node, path, _, text, ..) = result
+            .paragraph_navigation()
+            .find(|(_, path, ..)| path.children == [1])
+            .unwrap();
+        assert_eq!(path.story, WordStory::Document);
+        // Empty source exclusions exercise the carried generated-kind filter.
+        // The recipient uses its existing projection for explicit exclusions.
+        assert_eq!(text, "LEFTKEEP1R1R2");
+        assert_eq!(result.paragraph_navigation_source(node).unwrap().2, text);
+        assert_eq!(input.document.to_xml().unwrap(), before);
+    }
+
+    #[test]
+    fn q3322_ordinary_unjoined_recipient_has_its_own_exclusion_projection() {
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t>LEFT</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON1</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION First"><w:r><w:t>KEEP1</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>R1</w:t></w:r><w:r><w:t>R2</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON2</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION Second"><w:r><w:t>KEEP2</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mark = r#"<w:del w:id="1" w:author="Ada"/>"#;
+        assert_eq!(xml.matches(mark).count(), 1);
+        let ordinary_xml = xml.replacen(mark, "", 1);
+        let receiver_begin = xml.find("</w:p>").unwrap() + "</w:p>".len();
+        let receiver_end = xml.rfind("</w:body>").unwrap();
+        let receiver_xml = &xml[receiver_begin..receiver_end];
+        assert_eq!(ordinary_xml.matches(receiver_xml).count(), 1);
+        for (excluded, expected) in [
+            (Some(vec![2]), "R1R2"),
+            (Some(Vec::new()), "R1R2"),
+            (None, "R1R2POISON2KEEP2"),
+        ] {
+            let mut input = make_input_with_text("");
+            input.document = CT_Document::from_xml(ordinary_xml.as_bytes()).unwrap();
+            input
+                .story_part_names
+                .insert(WordStory::Document, "/word/document.xml".into());
+            assert!(!input.document.body.accepted_paragraph_joins_next(0));
+            assert!(!input.document.body.accepted_paragraph_joins_next(1));
+            let mut snapshot = evaluate_sequence_fields(&input).unwrap();
+            if let Some(excluded) = excluded {
+                snapshot
+                    .set_navigation_exclusions(
+                        &input,
+                        vec![
+                            (
+                                WordSourcePath {
+                                    story: WordStory::Document,
+                                    children: vec![0],
+                                },
+                                vec![],
+                            ),
+                            (
+                                WordSourcePath {
+                                    story: WordStory::Document,
+                                    children: vec![1],
+                                },
+                                excluded,
+                            ),
+                        ],
+                    )
+                    .unwrap();
+            }
+            input.sequence_snapshot = Some(Arc::new(snapshot));
+            let before = input.document.to_xml().unwrap();
+            let mut engine = Engine::new_deterministic().unwrap();
+            let result = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+            let (node, path, _, text, ..) = result
+                .paragraph_navigation()
+                .find(|(_, path, ..)| path.children == [1])
+                .unwrap();
+            assert_eq!(path.story, WordStory::Document);
+            assert_eq!(text, expected);
+            assert_eq!(
+                result.paragraph_navigation_source(node).unwrap().2,
+                expected
+            );
+            let physical = result.navigation_by_source.get(&node).unwrap();
+            assert_eq!(physical.text, expected);
+            assert!(physical.joined_text.is_none());
+            assert_eq!(input.document.to_xml().unwrap(), before);
+        }
+    }
+
+    #[test]
     fn fx395_joined_drawing_textbox_origins_keep_receiver_navigation_and_fragments() {
         let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:p><w:p><w:pPr><w:rPr><w:del w:id="2" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:i/></w:rPr><w:t>B</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="7" w:name="here"/><w:r><w:rPr><w:strike/></w:rPr><w:t>C</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p><w:p><w:fldSimple w:instr="PAGEREF here"><w:r><w:t>9</w:t></w:r></w:fldSimple><w:r><w:t>N</w:t></w:r></w:p></w:body></w:document>"#.to_owned();
         // Same normally parsed WPS shape route as issue424_drawing_furniture_input.
@@ -41346,6 +41611,23 @@ mod tests {
         assert_eq!(
             engine.navigation_by_source.get(&following).unwrap().text,
             "9N"
+        );
+        assert_eq!(
+            engine
+                .navigation_by_source
+                .get(&receiver)
+                .unwrap()
+                .joined_text
+                .as_deref(),
+            Some("ABC")
+        );
+        assert!(
+            engine
+                .navigation_by_source
+                .get(&following)
+                .unwrap()
+                .joined_text
+                .is_none()
         );
         let mut observations = Vec::new();
         for page in &cold.pages {

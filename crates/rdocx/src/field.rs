@@ -42281,6 +42281,50 @@ mod tests {
     }
 
     #[test]
+    fn q3263_styleref_joined_display_preserves_number_mode_and_resolution() {
+        let mut seed = Document::new();
+        seed.set_style(style::StyleBuilder::paragraph("Heading1", "Heading 1"))
+            .unwrap();
+        let definition = seed
+            .add_numbering_definition(&[crate::ListLevel::decimal()])
+            .unwrap();
+        let instance = seed.add_numbering_instance(definition, &[]).unwrap();
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t xml:space="preserve">JOINED </w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Heading1"/><w:numPr><w:ilvl w:val="0"/><w:numId w:val="{instance}"/></w:numPr></w:pPr><w:r><w:t>OMEGA</w:t></w:r></w:p><w:p><w:fldSimple w:instr='STYLEREF "Heading 1"'><w:r><w:t>OLD TEXT</w:t></w:r></w:fldSimple><w:fldSimple w:instr='STYLEREF "Heading 1" \n'><w:r><w:t>OLD NUMBER</w:t></w:r></w:fldSimple></w:p><w:sectPr/></w:body></w:document>"#
+        );
+        let mut package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap()))
+                .unwrap();
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+        let before = document.to_bytes().unwrap();
+        for resolve in [false, true] {
+            let mut current = Document::from_bytes(&before).unwrap();
+            if resolve {
+                assert_eq!(current.accept_all().unwrap(), 1);
+            }
+            let stable = current.to_bytes().unwrap();
+            let results = current
+                .evaluate_fields(&FieldEvaluationContext::default())
+                .unwrap();
+            assert_eq!(results.len(), 2);
+            assert_eq!(
+                results[0].outcome,
+                FieldOutcome::Resolved("JOINED OMEGA".to_owned())
+            );
+            assert_eq!(results[1].outcome, FieldOutcome::Resolved("1".to_owned()));
+            let outline = current.numbered_document_outline().unwrap();
+            assert_eq!(outline.len(), 1);
+            assert_eq!(outline[0].text, "JOINED OMEGA");
+            assert_eq!(outline[0].number.as_deref(), Some("1."));
+            assert_eq!(current.to_bytes().unwrap(), stable);
+        }
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+
+    #[test]
     fn styleref_searches_the_approved_direction_and_scope() {
         let mut document = Document::new();
         document

@@ -56,6 +56,10 @@ latter returns `Option<(&WordSourcePath, Option<u32>, &str, Option<&str>,
 Option<&ResolvedNumbering>, Option<usize>)>`. Neither creates a second heading
 tree or counter. The source stamp binds exclusions to the current parsed main
 input and physical part, while every sequence counter is regenerated.
+An accepted paragraph-mark join exposes display text in accepted source order.
+Its carried parts use their own generated-result exclusions, and the recipient
+retains its physical source, heading metadata and numbering. Text STYLEREF reads
+the joined display and its numbering modes keep the recipient's list facts.
 
 Ambiguous generated-owner discovery travels as a private source-stamped failure,
 not an empty successful navigation inventory. The narrow doc-hidden

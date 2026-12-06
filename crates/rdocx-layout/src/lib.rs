@@ -331,6 +331,8 @@ pub(crate) struct ParagraphNavigation {
     pub omitted_by_table: bool,
     pub level: Option<u32>,
     pub text: String,
+    /// Logical accepted display for actual joined parts, without changing physical facts.
+    pub joined_text: Option<String>,
     pub style: Option<String>,
     pub suppressed_numbering: bool,
     pub accepted_runs: usize,
@@ -464,7 +466,7 @@ impl WordLayoutResult {
                     node,
                     path,
                     facts.level,
-                    facts.text.as_str(),
+                    facts.joined_text.as_deref().unwrap_or(facts.text.as_str()),
                     facts.style.as_deref(),
                     self.paragraph_numbering(node),
                     self.paragraph_pages.get(&node).copied(),
@@ -490,7 +492,7 @@ impl WordLayoutResult {
         Some((
             self.source_node(node)?,
             facts.level,
-            facts.text.as_str(),
+            facts.joined_text.as_deref().unwrap_or(facts.text.as_str()),
             facts.style.as_deref(),
             self.paragraph_numbering(node),
             self.paragraph_pages.get(&node).copied(),
