@@ -18513,3 +18513,23 @@ Independent review found that the diagnostic runner observed the checkout withou
 ## Q-S961-INT-3652, Seal the exact comparison diagnostic runner
 
 Independent review found that the diagnostic packet excluded the executable runner. Seal the runner alongside its exact checkout and tap inputs, and execute the verified runner bytes.
+
+## Q-S961-INT-3653, Keep the comparison diagnostic lease through child exit
+
+Independent review verified the checkout guard and runner seal, then found that the temporary tap could be restored without proof that the compiler child group had exited. Use the existing owned process helper and keep the compiler and source leases until the group drains. Record the separate diagnostic outcome without acceptance credit.
+
+## Q-S961-INT-3654, Preserve the original hyperlink shell after rejecting a whole deletion
+
+The focused whole-paragraph comparison now reaches its rejection check. The original hyperlink that survives rejection gains local Word and relationships declarations. Restore its authored shell under the actual destination bindings using the tracked deletion receipt. Keep the original acceptance and rejection postconditions.
+
+## Q-S961-INT-3655, Exercise a missing or shadowed effective hyperlink binding
+
+The new focused hyperlink test changed the outer relationships binding while its actual emitted paragraph retained a local correct binding. Cover that valid case, then exercise fallback with the actual tracked receipt and an emitted paragraph that lacks or shadows the effective binding.
+
+## Q-S961-INT-3656, Trace the duplicate drawing identity during the first reorder comparison
+
+Both the equipped full workspace run and the newest exact focused test fail during initial comparison because the candidate main part introduces a second drawing ID 1. Capture both actual drawing occurrences and their relationship and comparison ownership before addressing the later section diagnostic. Keep genuine authored duplicate and ambiguous ownership refusals.
+
+## Q-S961-INT-3657, Convert the cached Field marker interval at the XML string boundary
+
+The actual cached Field candidate failed to compile because the namespace closure helper requires a string while the marker range selects bytes. Convert that exact range with the existing UTF-8 error mapping before using the same scope and namespace checks.
