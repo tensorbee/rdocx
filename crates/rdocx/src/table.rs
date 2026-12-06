@@ -6318,9 +6318,37 @@ mod tests {
                     );
                 }
                 if same_projection {
+                    let mut expected = clean_projection.clone();
+                    if name == "opaque-child" {
+                        let expected = expected.as_mut().unwrap();
+                        assert!(expected.revision_xml.is_empty());
+                        assert!(expected.revision_xml_positions.is_empty());
+                        expected.revision_xml.push(
+                            br#"<q:jc q:val="right" x:producer="kept" xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:f376-producer"/>"#
+                                .to_vec(),
+                        );
+                        // The first modeled justification child retains its opaque attribute.
+                        expected
+                            .revision_xml_positions
+                            .push((26, 1 << (usize::BITS - 1)));
+                    } else if matches!(name, "duplicate-children" | "alias-duplicate-children") {
+                        let expected = expected.as_mut().unwrap();
+                        assert_eq!(expected.jc, Some(ST_Jc::Right));
+                        assert!(expected.revision_xml.is_empty());
+                        assert!(expected.revision_xml_positions.is_empty());
+                        // Both fixtures retain their first physical q:jc as duplicate 0.
+                        // The last clean carrier is omitted, while typed Right remains.
+                        expected.revision_xml.push(
+                            br#"<q:jc q:val="right" xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#
+                                .to_vec(),
+                        );
+                        expected
+                            .revision_xml_positions
+                            .push((26, 1 << (usize::BITS - 2)));
+                    }
                     assert_eq!(
-                        projected, clean_projection,
-                        "{label} actual equal typed projections"
+                        projected, expected,
+                        "{label} actual typed projection and retained carrier"
                     );
                 }
                 f376_assert_context_merge(&mut document, &label, retain);
