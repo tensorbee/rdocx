@@ -18438,3 +18438,7 @@ The focused build rejects a second Arc mutation on the facade DocumentModel. Mut
 ## Q-S961-INT-3411, Keep XML namespace binding validation for the relocated record
 
 Independent source review found that a plain XML reader can accept an otherwise recognized root after it rebinds a reserved namespace prefix. Use the namespace-aware event reader before reading the checked decoded root declaration. Keep both invalid reserved-prefix controls distinct from the valid escaped URI.
+
+## Q-S961-INT-3412, Observe actual source-map transport on typed revision closure
+
+Independent review confirms that the new typed revision control exercises the qualified write and byte accounting, but installs no source map. Run the actual closure with a genuine captured revision source map. Assert the retained positions, absent map credit on generated declarations and the original source-budget outcomes.
