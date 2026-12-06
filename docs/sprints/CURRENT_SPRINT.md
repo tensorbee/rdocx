@@ -18250,3 +18250,11 @@ The new Alias and default namespace control decodes the actual duplicate record,
 ## Q-S961-INT-3364, Exercise an actual old section parse error in the duplicate record control
 
 The old section reader accepts the new control's malformed start value. Preserve that actual result and use an existing error from a truly invalid modeled section attribute for the old error priority comparison. Retain both active and inactive duplicate carrier conditions and the exact old error.
+
+## Q-S961-INT-3365, Hand back the selected clear when the generated border keeps opaque XML
+
+Independent inspection of the clear candidate found that a positioned paragraph writer can retain and supply the last border's opaque enclosure even after all modeled edges clear. That takes the existing supplied default-border branch, while the candidate observes only an absent supplier. Apply the same completed selected clear observation to the actual supplied path and preserve its existing generated copy staging, earlier errors and exact opaque output.
+
+## Q-S961-INT-3366, Use the first position accessor in the duplicate record controls
+
+All 27 exact canonical comparison and duplicate record tests passed. Strict Clippy reports three identical first-element access patterns in the new decoder controls. Use the first-position accessor at those three sites with the same optional operand and retain every test assertion. Repeat the affected tests and strict lint checks.
