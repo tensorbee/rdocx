@@ -17475,3 +17475,7 @@ The new adverse corpus control writes through the ordinary route that Q3224 now 
 ## Q-S961-INT-3398, Name the two borrowed columns namespace frames
 
 Strict Clippy reports the repeated borrowed slice tuple in the columns closure helper. Give the existing pair a private type name. Preserve its borrow lifetime, measured read work and atomic commit.
+
+## Q-S961-INT-3399, Refuse drawing settlement when Word keeps the relocated record and removes the markers
+
+Installed Word 16.115.3 opens original pending, accepted and rejected drawing copies without a repair prompt. Saving the pending copy keeps the six revisions and distinct drawing IDs, removes all three private drawing markers and relocates the related custom XML record. Native Accept and Reject then return success even though the record remains. Accept leaves temporary IDs 52, 53 and 54. Recognize the actual relocated owned record through the package relationship and apply the existing missing-marker refusal atomically. Keep the exact Word output and the ordinary paired settlement controls. The adopted proof still requires both channels for inverse publication.
