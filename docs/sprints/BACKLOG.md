@@ -17685,3 +17685,11 @@ The actual second Source factory copy reaches the original storage, marker ances
 ## Q-S961-INT-3450, Encode the private persisted comparison receipt explicitly
 
 The private Run 5 binding compilation rejects the new optional Result in three receipt fields. Encode the reached mismatch list, comparison error and absent observation explicitly in JSON with the existing receipt conventions. Preserve the exact observed phase, real comparator and earlier errors without changing dependency features or shipping source.
+
+## Q-S961-INT-3451, Exercise the real funded aliased publication copy
+
+The Q3446 microscope found that the live shared allocation controls cover an unfunded copy and a unique move. Add a funded Field source with a retained package alias. Require equal returned bytes, a distinct allocation and exactly one actual Field copy debit, with no extra input credit from sharing.
+
+## Q-S961-INT-3452, Trace the exact retained comment row after an earlier copy
+
+The second actual factory copy now reaches the same populated selected part, one selected row and the same selected identity. Exact row comparison then fails on two 101-byte rows. Locate the real row transformation and its existing writer without recording document text or weakening the exact scope and relationship proof.
