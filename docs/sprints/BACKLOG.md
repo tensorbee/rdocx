@@ -17987,3 +17987,31 @@ Run the bounded Word comparison matrix for pending, resolved, mixed and exact le
 ## Q-S961-INT-3521, Give the F195 Rust preparations distinct compiler locks
 
 The independent review found that the per-family font preparation wrapper holds the same Cargo lock required by its child builds. Use the existing separate target for the same canonical physical tree. Verify the orchestration and Cargo locks are distinct and retain the actual compiler, fixture and renderer qualification for each family.
+
+## Q-S961-INT-3522, Bind installed Python to fresh repaired-source producers
+
+The installed runner still names the first ordinary release producers, whose receipts refer to the earlier failed workspace source. Preserve those exact receipts and use fresh wheel, CLI and F407 input producer paths. Bind the F407 inputs to the actual repaired Native artifact and the installed cohorts to the matching repaired release artifacts.
+
+## Q-S961-INT-3523, Exercise the actual selected compatibility drawing refusals
+
+The first product microscope found that the compatibility route lacked real crossed Choice and foreign or inactive drawing ownership controls. Drive those cases through public comparison and preserve the scoped refusal and unchanged input bytes.
+
+## Q-S961-INT-3524, Exercise the extended drawing receipt reader with malformed and crossed records
+
+The first product microscope found that the new format lacked public receive controls for unknown fields and roles, wrong versions and crossed mixed records. Test actual pending inputs with each independent mutation and retain the valid inverse and atomic failure witnesses.
+
+## Q-S961-INT-3525, Use the existing JSON dependency for drawing receipt encoding
+
+The first detached Native build failed because the rdocx crate has no direct serde derive dependency. Use the existing JSON value representation with explicit finite role names, exact keys, checked values and bounded entries. Keep Cargo manifests and the lockfile unchanged and repeat the actual scoped build.
+
+## Q-S961-INT-3526, Exercise wrong-frame and missing drawing continuations
+
+The second product microscope found that the approved actual wrong-frame and crossed or absent continuation checks remained uncovered. Use real physical frames and continuations from the qualifying comparison path. Require the original strict two-input result and unchanged allocator, receipt and document bytes for each refusal.
+
+## Q-S961-INT-3527, Reconcile the original rooted drawing projection proof after public accept
+
+The repaired Native path passes the original comparison and public accept, then reaches a later rooted granular source assertion that fails. Locate the first differing actual owner, selection or emitted value. Preserve the original distinct-graph, rooted ownership and public round-trip controls.
+
+## Q-S961-INT-3528, Bind typed drawing pictures to their actual copied destination graph
+
+The repaired Native binary builds but three real typed and mixed comparison bodies fail the pending picture graph check. Trace the admitted source and actual remapped package destinations, retain independent picture targets, and require both physical roles to stay bound before the inverse record is published. Repeat the original and new public operations and verify the Word inputs.
