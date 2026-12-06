@@ -17247,3 +17247,7 @@ Run9 passes the lower and Native explicit orientation controls. The original who
 ## Q-S961-INT-3341, Compare owned section projections without copying retained XML
 
 Independent contract review found an unnecessary retained-record clone in the proposed complex paragraph equality repair. Both paragraph projections are already independent owned values. After the existing proof qualifies only their matching plain page-size contribution, clear that record and its positions from both transient projections and compare every remaining field. Keep both actual section inputs and the original emitted source unchanged.
+
+## Q-S961-INT-3342, Reach the duplicate-numbering layout control after ordinary package save
+
+The restart field-cache regression now passes its full pinned Word parity after the isolated layout writer receives its actual wrapper bindings. The extended duplicate-numbering layout control stopped earlier, at its ordinary package save before invoking the layout reader. The refusal reports unavailable original output bindings on a retained raw section sibling. The exact test also fails with the same earlier refusal on canonical source before Q3335. Locate the first affected sibling binding frame. Preserve configured duplicate order, original modeled state, save and reopen assertions, and the old refusal for genuinely unsupported input.
