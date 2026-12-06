@@ -17311,3 +17311,15 @@ The current isolated mixed geometry control has no source-only counterpart at it
 ## Q-S961-INT-3357, Verify the physical parent of the retained paragraph border owner
 
 The current isolated alias control stops at its parent assertion after successful publication. The previous isolated binary passes. Determine whether it selects the new real paragraph slot 8 frame or an incorrectly published child. Verify the exact emitted border root, actual child parent and selected alias without loosening the alternate-owner and unpublished controls.
+
+## Q-S961-INT-3358, Prove the page-number record at its actual current vector seat
+
+The candidate checks the encoded slot and occurrence before mapping the new family to ordinary raw dispatch. It does not check the current public position vector at that boundary. A retained duplicate record moved to another reachable position can follow that position. Require the exact aligned slot 6 occurrence 1 at the same index before allowing the new success or error handback. Preserve the old literal family, ordinary raw behavior and earlier writer errors.
+
+## Q-S961-INT-3359, Include the reviewed explicit portrait fixture in canonical comparison qualification
+
+The first canonical comparison candidate omitted the previously reviewed Q3243 regression fixture correction. The exact original body therefore stopped at the stale lexical expectation before any comparison. Apply the already reviewed fixture correction and rerun the full text, default orientation, landscape and bookmark case against the sprint source.
+
+## Q-S961-INT-3360, Return the actual paragraph directly in the new comparison control
+
+The strict canonical Clippy gate identifies a terminal let binding in the new lower comparison control. Return the same cloned paragraph directly and preserve the actual parsed source, comparisons and assertions. Rerun the exact control and strict lint gate.
