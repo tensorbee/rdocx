@@ -18693,3 +18693,23 @@ The actual libtest compile found that the proposed receiver request used derives
 ## Q-S961-INT-3697, Compare Word receiver SHA-256 bytes using the existing digest type
 
 The actual libtest compile found that the current SHA-256 output does not implement the formatting trait used in the new fixture check. Verify the lowercase wire digest from its actual bytes with the existing dependency.
+
+## Q-S961-INT-3698, Tie focused selector evidence to the exact captured output
+
+Independent review found that catalogue decisions reopened stdout after its digest was recorded. Take one byte snapshot for each completed child and use it for the recorded digest, compiler events, catalogues and case marker. Independently reauthenticate all focused observations already captured.
+
+## Q-S961-INT-3699, Use the existing empty-span predicate for moved drawing markup
+
+The actual combined Clippy run found that the moved-drawing parser compares the exact child span to an empty string. Use the direct empty-span predicate and preserve the same optional XML span and refusal behavior.
+
+## Q-S961-INT-3700, Express the admitted drawing debt versions as an inclusive range
+
+The actual combined Clippy run found three consecutive version literals written as alternatives. Express the same admitted versions with an inclusive range. Keep the exact legacy and version 3 decoding rules.
+
+## Q-S961-INT-3701, Find the last actual drawing directly in the mixed fixture
+
+The actual combined Clippy run found that the mixed Native fixture scans all candidate drawing nodes to retain the last. Select that same last qualified node through reverse search and keep all source, graph and row checks.
+
+## Q-S961-INT-3702, Pass a single exact receiver range by reference
+
+The actual combined Clippy run found that a moved-drawing negative control builds a single-element range array. Pass the same exact named range by reference to the existing receiver check. Keep the same deliberately stale span and refusal assertion.
