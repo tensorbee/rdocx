@@ -17371,3 +17371,27 @@ Two drawing controls stop because their injected paragraph root-attribute record
 ## Q-S961-INT-3372, Trace the lost drawing locator through the actual saved candidate
 
 The single-channel loss control reaches its marker variant and accepts the locally changed package. Determine whether the exact changed physical marker reaches the existing staged writer and tree observer. If the stage restores it, construct the actual externally saved and reopened loss and retain exact package atomicity. If a surviving record still loses its marker at the receiver, fix that actual unchecked path. Keep every other lost-channel control and the existing joint-erasure boundary.
+
+## Q-S961-INT-3373, Use the reviewed same-frame Styles section reference
+
+The canonical generated section test still uses its old detached reference. The actual scoped unit is 610 bytes and the detached result is 837 bytes with three additional namespace declarations. Apply the independently reviewed Q3218 same-frame reference and keep the detached distinction and all physical geometry assertions.
+
+## Q-S961-INT-3374, Bind the pinned LibreOffice tools for the conditional table case
+
+The canonical conditional table case reaches the existing raster oracle invocation, then cannot find soffice on PATH. Use the existing pinned LibreOffice and Poppler executables, authenticate their exact identities, and rerun the complete original case and comparison without changing its inputs.
+
+## Q-S961-INT-3375, Match the actual Source and Publication frames in the root-only corpus control
+
+The complete public corpus replacement passes. The added lower test also preserves both contiguous corpus children through ordinary writes and reopen, then refuses in the supplied-context partner. Identify the reached role and actual original and destination frames. Exercise a genuinely equivalent physical context and keep the independent unproved and conflicting frame refusals.
+
+## Q-S961-INT-3376, Simplify the Styles observation guard chains
+
+Strict Clippy reports four nested guard chains in the new Styles transport code and its tests. Combine the guards while maintaining their order, exact parent or emitted operand, and unchanged successful and failed paths.
+
+## Q-S961-INT-3377, Consume the existing observer reference in the cleared border receipt
+
+Strict Clippy reports an unnecessary Option dereference in the new cleared border receipt. Pass the existing reference directly at its last use. Preserve its optional state, successful copy guard and exact physical writer result.
+
+## Q-S961-INT-3378, Select the last border supplier directly in both controls
+
+Strict Clippy reports two complete forward scans when the new controls select the last known border supplier. Use the direct reverse selection in both fixtures. Keep the same real parsed supplier and all scope and physical error assertions.
