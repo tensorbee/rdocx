@@ -5661,6 +5661,105 @@ fn invalid_or_stale_content_operations_are_atomic() {
     assert_eq!(stale_source.to_bytes().unwrap(), before);
 }
 
+fn assert_section_opaque_fragment_witness(
+    xml: &str,
+    opaque: &str,
+    declaration: &str,
+    parent: &[&[u8]],
+    uri: &[u8],
+    qname: &[u8],
+    token: Option<(&[u8], &[u8])>,
+) {
+    let mut expected = opaque.to_owned();
+    expected.insert_str(opaque.find('>').unwrap(), declaration);
+    assert_eq!(expected.matches(declaration).count(), 1);
+    assert_eq!(expected.replacen(declaration, "", 1), opaque);
+    assert_eq!(xml.matches(&expected).count(), 1);
+    let colon = qname.iter().position(|byte| *byte == b':').unwrap();
+    let prefix = &qname[..colon];
+    let local = &qname[colon + 1..];
+    let declaration_name = [b"xmlns:".as_slice(), prefix].concat();
+    let expected_parent = parent
+        .iter()
+        .map(|local| (true, local.to_vec()))
+        .collect::<Vec<_>>();
+    let mut path: Vec<(bool, Vec<u8>)> = Vec::new();
+    let mut selected = None;
+    let mut witnesses = 0;
+    let mut reader = quick_xml::NsReader::from_str(xml);
+    loop {
+        let before = reader.buffer_position() as usize;
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        let namespace = match namespace {
+            quick_xml::name::ResolveResult::Bound(namespace) => Some(namespace.as_ref().to_vec()),
+            _ => None,
+        };
+        let word = namespace.as_deref() == Some(W_NS.as_bytes());
+        let start = matches!(&event, XmlEvent::Start(_));
+        match event {
+            XmlEvent::Start(element) | XmlEvent::Empty(element) => {
+                let element_local = element.local_name().as_ref().to_vec();
+                if path == expected_parent && element_local.as_slice() == local {
+                    assert!(start);
+                    assert_eq!(namespace.as_deref(), Some(uri));
+                    assert_eq!(element.name().as_ref(), qname);
+                    let attributes = element
+                        .attributes()
+                        .map(|attribute| attribute.unwrap())
+                        .collect::<Vec<_>>();
+                    assert_eq!(attributes.len(), 1 + usize::from(token.is_some()));
+                    assert_eq!(
+                        attributes
+                            .iter()
+                            .filter(|attribute| {
+                                attribute.key.as_ref() == declaration_name.as_slice()
+                                    && attribute.value.as_ref() == uri
+                            })
+                            .count(),
+                        1,
+                    );
+                    if let Some((name, value)) = token {
+                        let attribute = attributes
+                            .iter()
+                            .find(|attribute| attribute.key.as_ref() == name)
+                            .unwrap();
+                        let (namespace, token_local) =
+                            reader.resolver().resolve_attribute(attribute.key);
+                        assert!(matches!(namespace,
+                            quick_xml::name::ResolveResult::Bound(namespace)
+                                if namespace.as_ref() == uri));
+                        assert_eq!(
+                            token_local.as_ref(),
+                            name.rsplit(|byte| *byte == b':').next().unwrap()
+                        );
+                        assert_eq!(attribute.value.as_ref(), value);
+                    }
+                    selected = Some((path.len(), before));
+                    witnesses += 1;
+                }
+                if start {
+                    path.push((word, element_local));
+                }
+            }
+            XmlEvent::End(element) => {
+                if let Some((depth, begin)) = selected
+                    && path.len() == depth + 1
+                {
+                    assert_eq!(namespace.as_deref(), Some(uri));
+                    assert_eq!(element.name().as_ref(), qname);
+                    assert_eq!(&xml[begin..reader.buffer_position() as usize], expected);
+                    selected = None;
+                }
+                path.pop().unwrap();
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    assert_eq!(witnesses, 1);
+    assert!(selected.is_none());
+}
+
 #[test]
 fn generic_content_operations_reject_section_owning_paragraphs_atomically() {
     let source = format!(
@@ -5708,9 +5807,14 @@ fn generic_content_operations_reject_section_owning_paragraphs_atomically() {
         .move_content(&ordinary_paragraph, &f254_item(&ordinary, &body, 0))
         .unwrap();
     let xml = document_xml(&mut ordinary);
-    assert!(
-        xml.contains(r#"<x:keep x:token="exact"> retained </x:keep>"#),
-        "{xml}"
+    assert_section_opaque_fragment_witness(
+        &xml,
+        r#"<x:keep x:token="exact"> retained </x:keep>"#,
+        r#" xmlns:x="urn:producer""#,
+        &[b"document", b"body", b"p", b"pPr", b"sectPr"],
+        b"urn:producer",
+        b"x:keep",
+        Some((b"x:token", b"exact")),
     );
     assert_eq!(ordinary.section_count(), 2);
 }
@@ -405193,7 +405297,15 @@ fn fx201_page_border_edges_keep_opaque_owners_and_refuse_before_mutation() {
     assert!(xml.contains("f:root=\"keep\""));
     assert!(xml.contains("f:edge='keep'"));
     assert!(xml.contains("<f:payload><![CDATA[opaque <edge>]]></f:payload>"));
-    assert!(xml.contains("<f:other>  exact  </f:other>"), "{xml}");
+    assert_section_opaque_fragment_witness(
+        &xml,
+        r#"<f:other>  exact  </f:other>"#,
+        r#" xmlns:f="urn:page-border""#,
+        &[b"document", b"body", b"sectPr", b"pgBorders"],
+        b"urn:page-border",
+        b"f:other",
+        None,
+    );
     assert!(xml.contains("w:display=\"firstPage\""));
     assert!(xml.contains("w:offsetFrom=\"page\""));
     for edge in ["top", "left", "bottom", "right"] {
