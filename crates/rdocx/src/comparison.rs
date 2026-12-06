@@ -13650,6 +13650,9 @@ struct SourceSnapshots {
     ambiguous_paragraphs: HashSet<usize>,
     /// Actual destination of direct main-body insertions in this frame.
     main_link_destination: Option<NamespaceBindings>,
+    /// Negative facts for the exact final input owners only. This never grants
+    /// Source permission and does not affect mandatory Whole publication.
+    declined_terminal_link_owners: HashSet<usize>,
     /// Main-call, operation-local positive graph facts. Never inherited by a nested frame.
     textbox_identity: Option<MainTextboxIdentityContext>,
     drawing_picture_graphs: HashMap<usize, DrawingPictureGraph>,
@@ -15604,6 +15607,45 @@ fn compare_body_impl(
         metadata.options,
         Some(metadata),
     )?;
+    if location == "body"
+        && terminal_pair.is_none()
+        && let Some((old_index, new_index)) = original_paragraphs
+            .len()
+            .checked_sub(1)
+            .zip(edited_paragraphs.len().checked_sub(1))
+        && let (Some(old), Some(new)) =
+            (original_paragraphs[old_index], edited_paragraphs[new_index])
+        && aligned.last() == Some(&(Some(old_index), Some(new_index)))
+        && original_signatures[old_index] != edited_signatures[new_index]
+        && paragraph_boundaries_differ(old, new, metadata.options)
+        && old.hyperlinks.is_empty() != new.hyperlinks.is_empty()
+        && old.bookmark_markers == new.bookmark_markers
+        && old.comment_ranges == new.comment_ranges
+        && (terminal_hyperlink_has_nonroot_raw(old)
+            || terminal_hyperlink_has_nonroot_raw(new)
+            || !paragraph_marker_identities(original_paragraphs.iter().flatten().copied())
+                .is_disjoint(&paragraph_marker_identities(
+                    edited_paragraphs.iter().flatten().copied(),
+                )))
+    {
+        let keys = [
+            std::ptr::from_ref(old) as usize,
+            std::ptr::from_ref(new) as usize,
+        ];
+        if let Some(frame) = metadata.source_frames.last_mut()
+            && frame.story == "body"
+            && keys.iter().zip([old_index, new_index]).all(|(key, index)| {
+                frame.roots.contains_key(key)
+                    && !frame.ambiguous_paragraphs.contains(key)
+                    && frame
+                        .owner_paths
+                        .get(key)
+                        .is_some_and(|path| path.as_slice() == [(0, index)])
+            })
+        {
+            frame.declined_terminal_link_owners.extend(keys);
+        }
+    }
     refuse_uncarried_field_owners(
         &aligned,
         &original_paragraphs,
@@ -25022,13 +25064,20 @@ fn track_paragraph_children_in_shell(
     } else {
         children
     };
+    // Only this optional fallback consumes the terminal refusal witness.
+    // The shared frame proof and mandatory Whole/move callers stay unchanged.
+    let optional_direct = whole_stage.is_none()
+        && terminal_context.is_none()
+        && direct_main_hyperlink_frame(paragraph, metadata).is_some_and(|frame| {
+            !frame
+                .declined_terminal_link_owners
+                .contains(&(std::ptr::from_ref(paragraph) as usize))
+        });
     let mut stage = if whole_stage.is_some() {
         Some(capture_whole_envelope_stage(
             paragraph, &children, deleted, metadata,
         )?)
-    } else if terminal_context.is_none()
-        && direct_main_hyperlink_frame(paragraph, metadata).is_some()
-    {
+    } else if optional_direct {
         capture_whole_envelope_stage(paragraph, &children, deleted, metadata).ok()
     } else {
         None
@@ -25059,7 +25108,8 @@ fn track_paragraph_children_in_shell(
     let output = metadata.ids.generated(output)?;
     if let Some(destination) = whole_stage {
         *destination = stage;
-    } else if let Some(stage) = stage
+    } else if optional_direct
+        && let Some(stage) = stage
         && let Some(restored) = place_direct_hyperlink_shell(&output, paragraph, &stage, metadata)
     {
         return Ok(restored);
@@ -31953,6 +32003,13 @@ fn finalize_heading_paragraph_root(
     Ok(())
 }
 
+fn terminal_hyperlink_has_nonroot_raw(paragraph: &CT_P) -> bool {
+    paragraph
+        .extra_xml
+        .iter()
+        .any(|(position, raw)| !CT_P::raw_is_root_attributes(*position, raw))
+}
+
 fn terminal_hyperlink_pair(
     position: usize,
     aligned: &Alignment,
@@ -31987,10 +32044,7 @@ fn terminal_hyperlink_pair(
     let mut bindings = Vec::new();
     for paragraph in [*old, *new] {
         if !paragraph.content_controls.is_empty()
-            || paragraph
-                .extra_xml
-                .iter()
-                .any(|(at, raw)| !CT_P::raw_is_root_attributes(*at, raw))
+            || terminal_hyperlink_has_nonroot_raw(paragraph)
             || paragraph.runs.iter().any(run_is_field)
             || paragraph_field_events(paragraph)?
                 .iter()

@@ -14698,7 +14698,8 @@ fn q3692_word_saved_move_receiver() {
     use serde_json::{Map, Value};
 
     use crate::comparison::{
-        DRAWING_DEBT_CLOSE, DRAWING_DEBT_OPEN, DRAWING_DEBT_PART, move_picture_publication,
+        DRAWING_DEBT_CLOSE, DRAWING_DEBT_OPEN, DRAWING_DEBT_PART, drawing_picture_graph,
+        move_picture_publication, qualified_drawing_id_counts,
     };
 
     fn read_canonical_json(bytes: &[u8]) -> Value {
@@ -14755,6 +14756,21 @@ fn q3692_word_saved_move_receiver() {
         }
     }
 
+    struct SavedOwner {
+        id: i32,
+        docpr_literal: String,
+    }
+
+    impl SavedOwner {
+        fn parse(value: &Value) -> Self {
+            let owner = fields(value, &["id", "docpr_literal"]);
+            Self {
+                id: i32::try_from(owner["id"].as_u64().unwrap()).unwrap(),
+                docpr_literal: text(&owner["docpr_literal"]),
+            }
+        }
+    }
+
     enum Custody {
         Preserved {
             accepted_paragraph: usize,
@@ -14764,6 +14780,8 @@ fn q3692_word_saved_move_receiver() {
         },
         DetectablyStale {
             error: String,
+            deletion: SavedOwner,
+            insertion: SavedOwner,
         },
         Lost,
     }
@@ -14824,9 +14842,11 @@ fn q3692_word_saved_move_receiver() {
                     }
                 }
                 "detectably-stale" => {
-                    let fields = fields(custody, &["status", "error"]);
+                    let fields = fields(custody, &["status", "error", "deletion", "insertion"]);
                     Custody::DetectablyStale {
                         error: text(&fields["error"]),
+                        deletion: SavedOwner::parse(&fields["deletion"]),
+                        insertion: SavedOwner::parse(&fields["insertion"]),
                     }
                 }
                 "lost" => {
@@ -14966,13 +14986,15 @@ fn q3692_word_saved_move_receiver() {
                     1
                 );
             }
-            Custody::DetectablyStale { error } => {
-                assert!(error.starts_with("drawing inverse "));
-                assert!(
-                    has_located_record
-                        || has_relocated_record
-                        || !saved_tree.drawing_debt.is_empty()
+            Custody::DetectablyStale { error, .. } => {
+                assert_eq!(
+                    error,
+                    "drawing inverse record moved from its owned package part"
                 );
+                assert!(!has_located_record && has_relocated_record);
+                assert!(saved_tree.drawing_debt.is_empty());
+                assert!(!move_pair_remains(saved_source, row.id).unwrap());
+                assert_eq!(saved_debt.pending.as_ref().unwrap().to_string(), *error);
             }
             Custody::Lost => {
                 assert!(
@@ -15050,6 +15072,109 @@ fn q3692_word_saved_move_receiver() {
             continue;
         }
 
+        if let Custody::DetectablyStale {
+            error,
+            deletion,
+            insertion,
+        } = &audit.custody
+        {
+            assert_ne!(deletion.id, insertion.id);
+            assert_ne!(deletion.id, row.id);
+            assert_ne!(insertion.id, row.id);
+            assert_ne!(deletion.docpr_literal, insertion.docpr_literal);
+            let counts = qualified_drawing_id_counts(saved_source).unwrap();
+            let body = saved_tree
+                .direct_word_child(saved_tree.root, "body")
+                .unwrap();
+            for (owner, kind, local) in [
+                (deletion, RevisionKind::Deletion, "del"),
+                (insertion, RevisionKind::Insertion, "ins"),
+            ] {
+                assert_eq!(
+                    inventory
+                        .iter()
+                        .filter(|item| item.id() == owner.id
+                            && item.author() == row.author
+                            && item.kind() == kind)
+                        .count(),
+                    1
+                );
+                let owners: Vec<_> = saved_tree
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, element)| {
+                        element.word
+                            && element.local == local
+                            && saved_tree.semantic_element(*index)
+                            && element.revision.as_ref().is_some_and(|metadata| {
+                                metadata.id == owner.id
+                                    && metadata.author == row.author
+                                    && metadata.kind == kind
+                            })
+                            && element.parent.is_some_and(|parent| {
+                                let paragraph = &saved_tree.elements[parent];
+                                paragraph.word
+                                    && paragraph.local == "p"
+                                    && paragraph.parent == Some(body)
+                            })
+                    })
+                    .collect();
+                let [(_, wrapper)] = owners.as_slice() else {
+                    panic!("{role} lacks a unique normalized {local} content owner");
+                };
+                let pictures: Vec<_> = wrapper
+                    .children
+                    .iter()
+                    .filter_map(|&index| {
+                        let run = &saved_tree.elements[index];
+                        if !run.word || run.local != "r" || !saved_tree.semantic_element(index) {
+                            return None;
+                        }
+                        let context = saved_tree
+                            .source_scope(index)
+                            .into_iter()
+                            .map(|(prefix, uri)| {
+                                (
+                                    if prefix.is_empty() {
+                                        "xmlns".into()
+                                    } else {
+                                        format!("xmlns:{prefix}")
+                                    },
+                                    uri,
+                                )
+                            })
+                            .collect();
+                        let raw = std::str::from_utf8(&saved_source[run.start..run.end]).unwrap();
+                        let (span, embed) = move_picture_publication(raw, &context)?;
+                        Some((raw.get(span).unwrap(), embed))
+                    })
+                    .collect();
+                let [(literal, embed)] = pictures.as_slice() else {
+                    panic!("{role} normalized {local} owner lacks one direct inline picture");
+                };
+                assert_eq!(*literal, owner.docpr_literal);
+                assert_eq!(counts.get(&literal.parse::<u32>().unwrap()), Some(&1));
+                assert!(
+                    drawing_picture_graph(&inspected.package, &inspected.doc_part_name, embed)
+                        .is_some()
+                );
+            }
+            for (name, _, by_id, operation) in operations {
+                if by_id {
+                    for id in [deletion.id, insertion.id] {
+                        unchanged(name, operation, id, &row.author, Some(error));
+                        println!("q3692 {role} {name} {id} atomic refusal passed");
+                    }
+                } else if legacy_count == 0 {
+                    unchanged(name, operation, row.id, &row.author, Some(error));
+                    println!("q3692 {role} {name} atomic refusal passed");
+                }
+            }
+            println!("q3692 {role} unmatched controls passed");
+            continue;
+        }
+
         for (kind, local) in [
             (RevisionKind::MoveFrom, "moveFrom"),
             (RevisionKind::MoveTo, "moveTo"),
@@ -15096,11 +15221,6 @@ fn q3692_word_saved_move_receiver() {
                 continue;
             }
             let (paragraph, expected_text) = match &audit.custody {
-                Custody::DetectablyStale { error } => {
-                    unchanged(name, operation, row.id, &row.author, Some(error));
-                    println!("q3692 {role} {name} atomic refusal passed");
-                    continue;
-                }
                 Custody::Preserved {
                     accepted_paragraph,
                     rejected_paragraph,
@@ -15113,7 +15233,7 @@ fn q3692_word_saved_move_receiver() {
                         (*rejected_paragraph, rejected_owner_text)
                     }
                 }
-                Custody::Lost => unreachable!(),
+                Custody::DetectablyStale { .. } | Custody::Lost => unreachable!(),
             };
             let mut doc = Document::from_bytes(&saved).unwrap();
             assert!(
