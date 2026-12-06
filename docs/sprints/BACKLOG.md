@@ -18023,3 +18023,11 @@ The exact chart and frame test build failed because the chart test could not see
 ## Q-S961-INT-3530, Use a valid anchored drawing wrap choice in the Word fixtures
 
 Installed Word refused both the raw and projected typed pending documents at open. The exact SDK and XML checks found that the shared fixture omitted the mandatory wrap choice before its drawing properties. Author the legal wrap choice in that fixture, regenerate the eleven packages and rerun SDK and installed Word validation on the new bytes.
+
+## Q-S961-INT-3531, Name the test drawing decision observation type
+
+The actual strict Clippy run rejected the nested type of the new test capture. Name the existing observation tuple under the test configuration without changing fields or behavior. The subsequent Native, CLI and Clippy runs passed, and all eleven Word input documents stayed byte-identical.
+
+## Q-S961-INT-3532, Diagnose the Word save refusal after the drawing fixtures open
+
+Installed Word opens the corrected pending and accepted drawing documents and displays their expected text and drawing content. The first raw pending Save As produced a zero-byte file, and the typed pending and accepted raw attempts did not materialize a usable file. A known valid fixture saved to the same local directory. Isolate source location, receipt state and fixture structure with exact controls before changing the repair. Preserve the original opens, failed saves and actual application outcomes.
