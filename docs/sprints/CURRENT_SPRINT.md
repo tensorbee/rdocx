@@ -19500,3 +19500,7 @@ Independent affected review found that the ordinary release environment and conf
 ## Q-S961-INT-3671, Check the proved held bold carrier at the acceptance boundary
 
 The protected paragraph now passes the held-source comparison and reaches the actual accepted-story guard. The resolved paragraph preserves the original explicit true carrier while the edited source supplies implicit true for the same modeled bold value. Bind only the previously proved physical retained owner to that acceptance proof. Keep exact unrelated typed, raw, identity and refusal checks.
+
+## Q-S961-INT-3672, Resolve the cached hyperlink Clippy finding
+
+The actual scoped Clippy run flagged two nested conditions in cached Field hyperlink classification. Use a single ordered let-chain and keep the same ownership and namespace tests. Run the scoped lint and affected original regression on the resulting source.
