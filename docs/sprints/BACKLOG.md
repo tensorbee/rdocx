@@ -17531,3 +17531,23 @@ Independent source review found that a plain XML reader can accept an otherwise 
 ## Q-S961-INT-3412, Observe actual source-map transport on typed revision closure
 
 Independent review confirms that the new typed revision control exercises the qualified write and byte accounting, but installs no source map. Run the actual closure with a genuine captured revision source map. Assert the retained positions, absent map credit on generated declarations and the original source-budget outcomes.
+
+## Q-S961-INT-3413, Accept the actual retained reference on either side of the template range
+
+Independent review found that late admission assumes Start, End and Reference occur in that physical order. Identify the three unique qualified families separately. Require Start before End and the retained Reference wholly outside the actual replacement. Exercise both positions through real template factories.
+
+## Q-S961-INT-3414, Refuse shared comment graph ownership before template import
+
+Independent review found that the late proof compares the selected main graph before checking shared glossary definition and companion targets. Use the actual cross-owner ownership check at the existing local admission boundary, preserve the old error and keep the independent final F407 check.
+
+## Q-S961-INT-3415, Record reached template ownership proof work
+
+Independent review found new work missing from the affected ledger, including namespace reads, partially failed relationship parsing, definition and target comparisons, and early native item scanning. Observe those operations at their actual owners. Exercise a genuine nonzero prefix that later refuses without changing the resource limit.
+
+## Q-S961-INT-3416, Prove live template ownership refusal paths
+
+Independent review found the new factory cases omit actual decode identity loss, crossed or inside-shell markers, wrong definitions and wrong dependency owners. Exercise those reached cases through the real bound Source and Bytes paths. Preserve the original General and F407 controls and prove atomic refusal.
+
+## Q-S961-INT-3417, Preserve the original template lint boundary
+
+Independent review found an existing type-complexity allowance moved to a different helper and an additional private positional argument. Restore the existing annotation to its owner and give the actual private caller operands a readable shape before strict Clippy.
