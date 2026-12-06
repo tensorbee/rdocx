@@ -17167,3 +17167,15 @@ Independent review found that the Publication writer does not seed its emitted b
 ## Q-S961-INT-3321, Detect missing drawing identity handback before resolving revisions
 
 Independent review found that removing the private drawing handback part could leave Native acceptance unable to distinguish a temporary generated identifier from an ordinary drawing identifier. Design an independently detectable producer marker with refusal-only authority and exact lifecycle. Preserve strict physical drawing uniqueness, ordinary metadata absence, authored drawing XML, and existing revision and Word acceptance behavior.
+
+## Q-S961-INT-3322, Separate physical recipient projection from joined exclusions
+
+The original joined-navigation test, new Native STYLEREF control and prior physical F395 controls pass. Both new joined exclusions controls produce LEFTKEEP1R1R2 and fail where the expected recipient suffix differs. Compare the actual recipient projection without a paragraph join before changing either assertion. Keep the distinct ordinal and empty-exclusion controls and require the carried generated-result filter to omit TOC while retaining ordinary CITATION display.
+
+## Q-S961-INT-3323, Exercise a real publication error in the generated Word scope control
+
+The new scope-restoration test stops because the ordinary writer accepts its opaque attribute fixture. The test has not reached its post-error restoration checks. Use an existing publication refusal fixture with an unbound prefix in a qualified namespace-valued attribute. Keep the generated namespace code and every error parity and restoration assertion.
+
+## Q-S961-INT-3324, Reach the observed physical style-property write failure
+
+Independent review found that the proposed physical-error control fails at the style opening with its empty writer and has no active property observer. Add a finite-capacity and observed control that reaches the actual property copy failure. Keep the old I/O result, work-prefix and no-import assertions, and preserve the strict separate case010 parent-boundary check.
