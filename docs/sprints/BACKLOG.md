@@ -17139,3 +17139,7 @@ The issue425 whole-case retry progresses beyond the earlier alias-row failure an
 ## Q-S961-INT-3314, Explain the marked Styles writer byte-accounting difference
 
 The marked fixture now reaches the intended append, exact source publication, cache equality and work-count checks. The byte observation reports 521 at two generated-length seats where the separately serialized reference predicts 450. Retain the reached checks and trace the actual writer and observation operands before deciding whether the 71-byte difference belongs in the reference fixture or needs a product fix. Keep the parser and work limits strict.
+
+## Q-S961-INT-3315, Keep drawing identifiers unique in changed comparison stories
+
+The corrected F126 exact ID-only route reaches and passes archive byte equality. The original whole case now reaches its genuine drawing extent change and fails when the tracked footer has two drawing identifiers of 31. Determine which generated owner introduces the second identifier. Use the existing checked allocation path for actual changed comparison output with preserved source custody, distinct authored-duplicate refusal and exact accept and reject checks in body, header and footer.
