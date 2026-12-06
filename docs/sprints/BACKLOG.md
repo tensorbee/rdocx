@@ -18157,3 +18157,11 @@ Independent review found that optimized Python would skip the activation asserti
 ## Q-S961-INT-3563, Join actual conformance and Word inputs to verification activation
 
 Independent review found that the activation relied on terminal flags without rechecking the retained public phase and Word input receipts. Check the real child outcomes and Git receipt, both original Cargo phase requests and every regenerated Word input. Pin the actual joined evidence before launching full verification.
+
+## Q-S961-INT-3564, Clear strict lint in copied drawing receipt processing
+
+Strict workspace Clippy found two nested conditionals and one complex tuple in the copied drawing receipt path. Collapse the conditions in their original order so the cache updates and first error stay exact. Name the existing private tuple and keep the same storage, source and fixture assertions. Re-run strict Clippy and the affected drawing and Word input checks.
+
+## Q-S961-INT-3565, Bind affected drawing tests to their actual compiled targets
+
+Independent review found that the lint successor could accept a replaced test target record or unrelated artifact report. Require the exact five original target and selector pairs, each actual Cargo artifact record and executable digest, and the directly waited process and output receipts before using the lint successor in full verification.
