@@ -17243,3 +17243,7 @@ The F287 repeat ran all 26 public commands successfully and produced twelve byte
 ## Q-S961-INT-3340, Apply default-orientation equality to bookmarked section paragraphs
 
 Run9 passes the lower and Native explicit orientation controls. The original whole case now passes the genuine landscape revision and reaches the later bookmarked section paragraph. Its warning is located at body/paragraph[0], distinct from the previous body section warning. Trace the retained section contribution in the complex paragraph formatting comparison. Preserve bookmark source and run geometry, both canonical default orientations, true landscape revisions, and unrelated authored formatting diagnostics.
+
+## Q-S961-INT-3341, Compare owned section projections without copying retained XML
+
+Independent contract review found an unnecessary retained-record clone in the proposed complex paragraph equality repair. Both paragraph projections are already independent owned values. After the existing proof qualifies only their matching plain page-size contribution, clear that record and its positions from both transient projections and compare every remaining field. Keep both actual section inputs and the original emitted source unchanged.

@@ -18146,3 +18146,15 @@ The F287 repeat ran all 26 public commands successfully and produced twelve byte
 ## Q-S961-INT-3340, Apply default-orientation equality to bookmarked section paragraphs
 
 Run9 passes the lower and Native explicit orientation controls. The original whole case now passes the genuine landscape revision and reaches the later bookmarked section paragraph. Its warning is located at body/paragraph[0], distinct from the previous body section warning. Trace the retained section contribution in the complex paragraph formatting comparison. Preserve bookmark source and run geometry, both canonical default orientations, true landscape revisions, and unrelated authored formatting diagnostics.
+
+## Q-S961-INT-3341, Compare owned section projections without copying retained XML
+
+Independent contract review found an unnecessary retained-record clone in the proposed complex paragraph equality repair. Both paragraph projections are already independent owned values. After the existing proof qualifies only their matching plain page-size contribution, clear that record and its positions from both transient projections and compare every remaining field. Keep both actual section inputs and the original emitted source unchanged.
+
+### Installed Word verification checkpoint, December 6
+
+F-X392 reproduced the two supported pending packages from the original inputs through the current ordinary CLI, with the exact prior package digests. Word 16.115.3 build 26112915 opened, saved, reopened and closed all six independent pending, Accept All and Reject All branches without repair. The saved XML retained the expected paragraph order, note text, marker destinations and revision ancestry. Both pending files remained openable by the CLI with four tracked insertions each. The four resolved files reported zero remaining revisions. SDK 3.0.1 reported zero errors on all six files for both Office2019 and Office2021. Receipt digests begin b72d136d, 2c5a173c and 070cb470.
+
+F-X292 reproduced the selected root and reply move on the exact reporter input through the current ordinary Rust API. Deleting the previous source retained both anchors at the selected destination and the original reply parent. Word opened, saved, reopened and closed the independently produced document. The saved package retained both anchor marker sets and the same parent relationship. SDK 3.0.1 reported zero errors on the current and Word-saved packages for both Office2019 and Office2021. Receipt digest begins 7f6682c1.
+
+F-X287 reran all 26 public list, resolution and reopen commands on the two previously Word-saved input families. Each reported destination matched its requested path, the rest of each public result agreed, and all twelve output packages matched the earlier Word and SDK qualification bytes. The final evidence join remains due at the final integrated source.
