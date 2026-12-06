@@ -8563,7 +8563,7 @@ fn import_fragment_content_with_state(
         if desired == *current_a {
             continue;
         }
-        let mut fresh_drawing_receipt = (None, None);
+        let mut fresh_drawing_receipt: CopiedDrawingReceiptState = (None, None);
         let destination = if had_completed {
             old_destination.clone()
         } else {
@@ -10497,12 +10497,13 @@ fn copied_drawing_receipt(
         for edit in identity {
             #[cfg(test)]
             note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
-            if edit.start == slot.original.start && edit.end == slot.original.end {
-                if found.replace(edit).is_some() {
-                    return Err(Error::Other(
-                        "drawing receipt has duplicate actual edit ranges".into(),
-                    ));
-                }
+            if edit.start == slot.original.start
+                && edit.end == slot.original.end
+                && found.replace(edit).is_some()
+            {
+                return Err(Error::Other(
+                    "drawing receipt has duplicate actual edit ranges".into(),
+                ));
             }
         }
         let edit = found
@@ -10657,15 +10658,17 @@ fn translate_copied_identity_edits(
     Ok(identity)
 }
 
+type CopiedDrawingReceiptState = (
+    Option<(Vec<u8>, Result<Vec<FieldSourceEdit>>)>,
+    Option<(usize, Vec<FieldSourceEdit>)>,
+);
+
 fn merge_copied_drawing_receipt(
     owner_index: usize,
     original: &FragmentOriginalInputs,
     selected: &[FragmentSelectedOwner],
     producer: Option<&str>,
-    receipt_state: &mut (
-        Option<(Vec<u8>, Result<Vec<FieldSourceEdit>>)>,
-        Option<(usize, Vec<FieldSourceEdit>)>,
-    ),
+    receipt_state: &mut CopiedDrawingReceiptState,
     edits: &mut Vec<FieldSourceEdit>,
 ) -> Result<()> {
     if receipt_state.0.is_none() && receipt_state.1.is_none() {
@@ -10673,10 +10676,10 @@ fn merge_copied_drawing_receipt(
     }
     #[cfg(test)]
     let _guard = FragmentSuffixWorkGuard::begin("drawing-receipt-consumer");
-    if matches!(receipt_state.0.as_ref(), Some((_, Err(_)))) {
-        if let Some((_, Err(error))) = receipt_state.0.take() {
-            return Err(error);
-        }
+    if matches!(receipt_state.0.as_ref(), Some((_, Err(_))))
+        && let Some((_, Err(error))) = receipt_state.0.take()
+    {
+        return Err(error);
     }
     #[cfg(test)]
     note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
