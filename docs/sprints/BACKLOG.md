@@ -17487,3 +17487,11 @@ The new consumed wrapper control observes ordinary paragraph text "legacy". Its 
 ## Q-S961-INT-3401, Distinguish retained scoped wrapper text from ordinary paragraph runs
 
 The new actual-root alias control observes empty ordinary paragraph text because its sole content is retained wrapper XML. Keep the intended qualified replacement values, foreign-owner refusal and namespace checks in the replacement projection, and assert ordinary text independently.
+
+## Q-S961-INT-3402, Assert the actual nested drawing exhaustion location
+
+The speculative drawing control reaches genuine revision ID exhaustion and checks restored allocator scope. The existing comparison also attaches the actual textbox location to that error. Assert the complete original error including its location and preserve the rest of the projection and atomicity controls.
+
+## Q-S961-INT-3403, Remove redundant drawing fixture formatting borrows
+
+Strict Clippy flags six redundant borrows in the nested and outer drawing fixture model snapshots. Format the same typed values and preserve every original success, no-op and failure assertion.
