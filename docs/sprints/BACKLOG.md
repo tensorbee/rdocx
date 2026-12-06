@@ -18165,3 +18165,271 @@ Strict workspace Clippy found two nested conditionals and one complex tuple in t
 ## Q-S961-INT-3565, Bind affected drawing tests to their actual compiled targets
 
 Independent review found that the lint successor could accept a replaced test target record or unrelated artifact report. Require the exact five original target and selector pairs, each actual Cargo artifact record and executable digest, and the directly waited process and output receipts before using the lint successor in full verification.
+
+## Q-S961-INT-3566, Wait for a complete Native workspace terminal
+
+Independent startup review found that file creation precedes the final JSON write. Wait for a complete parsed terminal with its final newline, and hash the same captured bytes before submitting the exact source-qualified workspace result to the startup launcher.
+
+## Q-S961-INT-3567, Bind Native startup to the exact equipped workspace request
+
+Independent startup review found that the controller recorded the expected workspace request digest without enforcing it. Require the actual ordinary successful run to carry that exact request. Keep all existing compiler-event, source, activation and endpoint checks.
+
+## Q-S961-INT-3568, Read complete terminals before starting installed verification
+
+The fixture and installed-suite watchers could observe a terminal file while its JSON was still being written. Require a complete parse and the final newline before accepting a terminal. Use the same captured workspace bytes for its request digest. Preserve the original source, fixture and exit conditions.
+
+## Q-S961-INT-3569, Wait for the complete ordinary release wheel receipt
+
+The F285 Mac admission watcher could observe a wheel receipt while its JSON was still being written. Wait for a fully parsed terminal and hash the same captured bytes. Preserve the installed wheel audit and quiet timing admission.
+
+## Q-S961-INT-3570, Require successful F285 wheel admission before recording readiness
+
+Independent review found that an invalid completed receipt could raise before the failure field was set and still write a positive readiness flag. Record readiness only after the real wheel installation, import audit, source checks and draft receipts succeed. Keep details of failed receipts separate from measurements.
+
+## Q-S961-INT-3571, Use the actual Native startup signature for the K1 reader
+
+Independent review found that the two proposed K1 wrappers omit the mandatory startup scope from the selected source. Use the correct literal startup path while preserving the full K1 body and its three public reads. Keep the Related Source and OpeningRecord evidence separate and both original observer scopes specific to their existing tests.
+
+## Q-S961-INT-3572, Distinguish the identifier inventory from emitted values
+
+Independent review found that the installed receipt emits thirty mandatory identifier values per side. The inventory names thirty-one fields and identifies scanned_parts as optional. Record the distinction and keep any separately required observation of the optional field pending.
+
+## Q-S961-INT-3573, Define a reviewed replacement for the F276 Markdown measurement
+
+The original fixture bytes, configuration roster and timing program could not be recovered from the surviving specifications or admitted archives. The user approved a separately versioned seven-route replacement with fresh results. Preserve the documented fixture families, public routes, cold and subsequent call boundaries, real release build receipts, quiet measurements and independent CommonMark checks. Freeze the replacement roster before execution and keep the historical evidence attributed to its actual attempts.
+
+## Q-S961-INT-3574, Exercise actual headings in the Markdown hidden-title control
+
+Independent contract review found that the proposed ordinary textboxes would reach the fallback heading path. Use actual title placeholders, hide only W2-TITLE-1, and verify full independent parsed heading identities and the route-specific visible results.
+
+## Q-S961-INT-3575, Author an explicit chart title with the required rich text shape
+
+Independent contract review found that the cited projection fixture omitted the required rich body properties and did not address the generated automatic title deletion flag. Pin both the complete rich title and the exact flag edit. Verify the unrelated chart and workbook bytes independently.
+
+## Q-S961-INT-3576, Classify known Markdown escaping changes by fixture family
+
+Independent contract review found that plain and mixed text have known escaping differences alongside the declared digit cases. Require complete parsed content and structure plus raw output receipts. Keep byte-inequivalent comparisons separate and stop on unclassified differences.
+
+## Q-S961-INT-3577, Specify the intentional sparse chart cache omission
+
+Independent contract review found that the fixture checker would require both cache and workbook agreement and a cache-only omission. Require agreement for the dense cases. The sparse auxiliary case preserves the workbook value, removes only cache index zero and verifies the remaining cache point, relationships, current empty cell and diagnostics, and baseline chart omission.
+
+## Q-S961-INT-3578, Bind the Markdown control corpus and results to timing admission
+
+Independent contract review found that the admission template omitted the auxiliary fixture identities, control roster and per-subject control results. Pin the timed and auxiliary partitions separately, the exact route policies, and the complete independently checked actual result census for both subjects before permitting timing.
+
+## Q-S961-INT-3579, Require the guarded baseline producer interpreter
+
+Independent review found that an optimized Python invocation could remove the checks and an ordinary import could write helper bytecode. Require an isolated, unoptimized invocation with bytecode disabled before loading the owned process helper.
+
+## Q-S961-INT-3580, Bind the registered detached baseline and its fresh target
+
+Independent review found that the baseline producer checked a source commit but did not authenticate the registered detached checkout and could inherit Git routing overrides. Require the canonical common Git directory and exact detached registration under a restricted environment. Recheck target and output freshness within the compiler lane.
+
+## Q-S961-INT-3581, Record baseline setup and between-child failures
+
+Independent review found that preparation failures outside the build scope could end without a durable terminal. Record the first setup or interruption outcome in the owned attempt and preserve the existing process group draining before releasing the compiler lane.
+
+## Q-S961-INT-3582, Verify the baseline wheel and its actual package entries
+
+Independent review found that the baseline build could accept an incomplete or mislabeled wheel. Verify the sole actual arm64 abi3 archive, exact tag and wrapper and native member digests against its RECORD. The later installed import keeps its own qualification.
+
+## Q-S961-INT-3583, Bind the baseline CLI artifact to its source and release profile
+
+Independent review found that the selector could accept an artifact event without proving the CLI source or optimized profile. Require the exact target source and release profile, and hash the actual regular executable at its owned release path.
+
+## Q-S961-INT-3584, Keep timing worker preparation and checks inside the quiet lease
+
+Independent review found a conflict between the quiet admission wording and the actual fresh SDK startup and required per-sample oracle work. Complete build and untimed qualification before admission. Keep the continuous quiet monitor active through the admitted serial worker setup, actual measured calls, off-clock checks and owned shutdown. Preserve the exact timed call boundaries.
+
+## Q-S961-INT-3585, Preserve the baseline producer terminal decision on cancellation
+
+Independent review found that a signal could interrupt the owned attempt before terminal handling or arrive while publishing a successful terminal. Capture cancellation before claiming the attempt. Keep the existing child group ownership path and check cancellation while queued and at each stage. Write the complete terminal atomically and keep managed signals blocked through the producer exit.
+
+## Q-S961-INT-3586, Retain actual SDK returns through the paired checks
+
+Independent review found that both proposed Markdown workers dropped their actual results before the outside oracle could check them. Keep the same result through the recorded sample acknowledgement and exact controller disposition. Release it before any subsequent call on the preserved model.
+
+## Q-S961-INT-3587, Preserve both actual Markdown clock readings
+
+Independent review found that the SDK receipt stored the difference without preserving both observed clock readings. Record the actual start and stop along with the interval. Keep all three fields empty on untimed preflights.
+
+## Q-S961-INT-3588, Use one finite Markdown worker framing and collision contract
+
+Independent review found that the two SDK workers accepted different row and line endings and different preflight directory contents. Require the exact compact row and complete command framing, a fresh canonical path, and only the selected genuine save collision exception.
+
+## Q-S961-INT-3589, Bind the actual installed Markdown worker modules
+
+Independent review found that Python readiness omitted the loaded package wrapper and native extension identity. Capture their genuine matching paths and hashes in that same child before readiness and again before its owned closure.
+
+## Q-S961-INT-3590, Publish complete Python Markdown receipts without replacement
+
+Independent review found that separate existence and rename operations could replace a previously created receipt. Stage and flush each complete receipt, then publish it with an exclusive atomic link in the owned directory.
+
+## Q-S961-INT-3591, Preserve shared cancellation through Markdown child waits and drain
+
+Independent review found that a deferred stop could wait for the entire timeout or be lost while a group drained and another SDK worker was still owned. Use bounded child waits and retain shared cancellation capture throughout the actual group drain.
+
+## Q-S961-INT-3592, Validate actual Markdown SDK operation receipt shapes
+
+Independent review found that incomplete records could appear to agree using the index alone. Require the exact raw and final shapes, true clock values or untimed nulls, route outcome, ordered evidence counts, and the actual output or refusal evidence before accepting a sample.
+
+## Q-S961-INT-3593, Scope Markdown CLI preflight directories to their actual collision controls
+
+Independent review found that arbitrary preexisting files could enter CLI preflight directories. Use an empty directory for ordinary operations. For a collision control require precisely the expected existing regular publication or image file.
+
+## Q-S961-INT-3594, Preserve complete F294 historical factory handback across restart
+
+Independent review found that the original F294 factory and setup records would exist only under a temporary path. Retain the actual contexts, independent factory receipts, packages and terminal durably, with the exact runtime locators and a verified restoration path.
+
+## Q-S961-INT-3595, Enroll actual F294 factory evidence in subsequent guards
+
+Independent review found that the produced factory JSON and original and edited documents were validated once. Pin all three actual files into the running evidence inventory and recheck them before later operations and completion.
+
+## Q-S961-INT-3596, Publish the actual F294 setup terminal atomically on completion or cancellation
+
+Independent review found that interruption could leave an incomplete or misleading setup terminal. Capture managed signals before claiming the owned session, preserve actual child draining, and publish one complete flushed terminal with the genuine outcome.
+
+## Q-S961-INT-3597, Require literal Markdown seats to preserve their authored formatting
+
+Independent review found that the checker could discard unexpected balanced emphasis and accept identical malformed content across both subjects. Require unmarked literal text at the specified seats and validate only genuinely inherited formatting where the source establishes it. Add a marked-literal negative control.
+
+## Q-S961-INT-3598, Admit the exact pinned unexecuted Markdown control roster
+
+Independent review found a mismatch between the roster's null result field and the scheduler check. Read the exact pinned unexecuted roster and bind actual runtime control receipts separately.
+
+## Q-S961-INT-3599, Report fresh CLI process observations separately from retained SDK calls
+
+Independent review found that later CLI positions were described as retained exports. Keep all five actual process creation, open, export and publication observations under their fresh-process scope. Report retained SDK observations only for reused SDK models.
+
+## Q-S961-INT-3600, Stop acknowledged Markdown samples with their real outcomes preserved
+
+Independent review found that a failed operation or oracle could bypass the protocol disposition while actual returns were still retained. Send an exact negative disposition to the affected owned workers and preserve the original result and first failure. Keep actual child draining and refuse later samples in the failed attempt.
+
+## Q-S961-INT-3601, Bind direct CLI evidence to its actual process and a separate SDK model check
+
+Independent review found that the ordinary CLI could be marked qualified without an explicit live-model evidence boundary. Bind its actual exit, invariant input package and publication separately. Join the matching actual same-release SDK model observation with exact source, fixture and option identity.
+
+## Q-S961-INT-3602, Keep both actual Markdown control results through the equivalence check
+
+Independent review found that default and explicit SDK results were released before their joint check. Retain both original values through the complete independent comparison and publish the actual disposition before either session closes.
+
+## Q-S961-INT-3603, Classify all actual paired Markdown preflights before timing admission
+
+Independent review found that the first paired raw output comparison would occur during timing. Require the corresponding actual untimed outputs on both subjects and an accepted output classification for every exact roster row. Preserve unknown-difference refusal and all original results.
+
+## Q-S961-INT-3604, Bind shared lower archive reads in the F286 NativeAll roster
+
+Source review found six provisionally shaped comparison tests reaching the same two unbound lower readers as the held drawing cases. Classify each shared caller and preserve the same actual archive reads and errors. Bind successful returns to their installed Normal or NativeAll phase and verify the real retention observations before qualifying those rows.
+
+## Q-S961-INT-3605, Verify all actual F294 child evidence before durable handback
+
+Independent review found that durable inventory and completion could omit a missing or changed earlier child stream. Bind each of the actual 19 setup and factory children to its exact request, result, postguard and both whole streams. Require exact recorded membership and verify those actual bytes again before a qualified terminal.
+
+## Q-S961-INT-3606, Remove the elided run property slot from raw child positions
+
+Independent review found that the optional run property can become empty after retaining the original authoritative fields. Its writer then omits it while encoded raw-child positions still count it. Remove the elided slot, preserve root attribute records and encoded flags, and verify the actual selected typed and opaque children in their original order.
+
+## Q-S961-INT-3607, Require the exact paired Markdown preflight classification manifest
+
+Independent review found that the contract required paired classification while its admission template bound only the two separate reports. Pin all 195 exact paired classification receipts and their actual baseline and current preflight receipt joins before the first timed child.
+
+## Q-S961-INT-3608, Identify the existing SDK counterparts for CLI Markdown control evidence
+
+Independent review found that the CLI model evidence rule omitted the auxiliary controls. Bind the named actual sparse, title and notes controls to their matching Rust options controls, the collision controls to Rust save and default equivalence to the actual matching ordinary Rust options preflight.
+
+## Q-S961-INT-3609, Label each actual Markdown raw receipt with its operation phase
+
+Independent review found a generic retained-phase label still applied to CLI receipts. Record the exact fresh-process position for CLI and the first or retained export phase for SDK.
+
+## Q-S961-INT-3610, Keep F294 offline install caches inside the owned run
+
+The first actual historical setup stopped before installing because uv tried to write to a shared cache outside the workspace. Use a new owned workspace cache and a fresh setup attempt. Preserve the failed attempt and the exact offline local wheel install arguments.
+
+## Q-S961-INT-3611, Bind CLI default-equivalence control to its actual roster preflight
+
+Independent review found that the scheduler selected an earlier separate SDK control instead of the corresponding Rust options roster preflight. Join the actual exact ordinary preflight receipt for both CLI default and explicit control arms.
+
+## Q-S961-INT-3612, Revalidate both actual raw Markdown preflight receipts at timing admission
+
+Independent review found that matching wrapper summaries could conceal missing or changed raw operation evidence. Require the actual raw operation and final receipt at their exact paths and hashes for both subjects in every paired classification.
+
+## Q-S961-INT-3613, Restore the observed canonical patch state after an interrupted apply
+
+Independent review found that a child could apply the exact patch before returning an interruption and bypass restoration. Identify the actual exact preimage or postimage under the controlled terminal boundary. Restore only the verified postimage and preserve any differing source for investigation.
+
+## Q-S961-INT-3614, Bind the prior workspace failure to its actual child and stream bytes
+
+Independent review found that the focused qualification could hash the prior workspace stream and inspect a separately opened stream. Enforce the exact prior request, actual start, drained child and held stream identity. Read both required failed selectors from the same authenticated bytes.
+
+## Q-S961-INT-3615, Capture focused comparison test evidence from its held streams
+
+Independent review found that focused compilation and test outcomes were parsed separately from their owned process streams. Tie the actual Cargo events and test summaries to the same verified held descriptor bytes and exclude ownership holds from successful qualification.
+
+## Q-S961-INT-3616, Recover the completed F294 factory handback without rerunning its children
+
+The actual retry finished all 19 setup and factory children and verified 24 fixture documents. Its final inventory stopped on a tool-only cache link. Verify the actual completed evidence again and restrict durable custody to its genuine consumed paths. Preserve the failed terminal and exclude only the disposable cache from the new data handback.
+
+## Q-S961-INT-3617, Run the unexpected Markdown marker negative on a genuine preflight
+
+Independent review found that the observer omitted the reviewed literal markup negative. Use the independently checked plain Rust default preflight from each actual subject. Record the checker refusal separately using its existing XML, without an additional public operation or oracle call.
+
+## Q-S961-INT-3618, Recheck the actual Markdown and parser outputs before timing
+
+Independent review found that the scheduler authenticated the actual operation and process receipts while accepting copied semantic evidence after removal or alteration of the material it classified. Require the actual Markdown and independent parser artifacts to match the sealed observations for every retained preflight, using the correct SDK or CLI output paths.
+
+## Q-S961-INT-3619, Confirm source identity before restoring a focused qualification patch
+
+Independent review found that the focused two-owner controller checked the branch, commit and tree after restoring bytes. Check those identities before the first write during restoration. Preserve a changed checkout for investigation, even when its source bytes match the staged patch.
+
+## Q-S961-INT-3620, Execute the exact verified F294 validator bytes
+
+Independent review found that the recovery audit checked the validator source and then let Python select what to import. Read and hash the actual source once and execute those same bytes in the private validator module. Preserve the original failed terminal and every existing retained data check.
+
+## Q-S961-INT-3621, Bind F276 installation evidence to its owned setup children
+
+Independent review found that the installer hashed output paths only after closing the actual child streams. Pin the request before launch and bind the observed child PID, drain and output receipts to the same held streams.
+
+## Q-S961-INT-3622, Verify both loaded F276 Python modules against the admitted wheel
+
+Independent review found that the installer recorded a wrapper digest without comparing it to its actual admitted archive member. Compare both the wrapper and native extension at the imported paths to their corresponding members of the exact admitted wheel.
+
+## Q-S961-INT-3623, Seal the same F276 setup records that were checked
+
+Independent review found that setup receipt content and digests could come from separate reads. Read the saved start, child and installed audit receipts once each and hash the exact bytes interpreted. Require the saved child result to equal the observed owned executor result.
+
+## Q-S961-INT-3624, Require exactly serialized F276 child results
+
+Independent review found that general Python value equality can treat a numeric flag as its boolean counterpart. Match actual saved start and child bytes to the precise deterministic serialization of the observed records, preserving type and rejecting ambiguous representations.
+
+## Q-S961-INT-3625, Authenticate the exact staged bytes before restoring focused source
+
+Independent reviews found that two focused controllers could reread a changed custody preimage after their builds and check it only after replacing the tracked owner. Hash the same preimage bytes before staging, then verify the owned staging file and its content before the canonical replacement.
+
+## Q-S961-INT-3626, Use the exact admitted uv digest for the F276 installer
+
+The actual current-wheel attempt stopped before starting a child because the uv tool digest was transcribed incompletely. Use the exact already admitted executable digest and rerun the same installation and isolated import checks.
+
+## Q-S961-INT-3627, Reject intervals without a timely F276 compiler observation
+
+Independent review found that the original process observation could stall while the active timing guard continued to accept samples. Bound the same observation command, retain observation deadlines, and cancel the owned campaign when its required observation cadence fails.
+
+## Q-S961-INT-3628, Record rejected F276 quiet admission and drain any started watcher
+
+Independent review found that an admission refusal or watcher startup failure could leave no failed terminal. Record the refusal and preserve the primary error. Stop and join any started watcher while the owned compiler lease is held.
+
+## Q-S961-INT-3629, Retain every completed F276 observation and enforce scheduled starts
+
+Independent review found that the watch could accept a nearly one-second scheduling delay and discard completed late observations. Record the scheduled start, actual timestamps and any invalid reason before refusing. Enforce the one-second cadence with an explicit small scheduling tolerance.
+
+## Q-S961-INT-3630, Preserve the original F276 watcher startup failure
+
+Independent review found that the terminal recorded the exception class while losing the startup phase and original message. Keep both with the exception type in the owned failure receipt.
+
+## Q-S961-INT-3631, Keep the scheduled compiler observation deadline through final drain
+
+Independent review found that the final probe could reset the next deadline from the previous actual start. Use the exact scheduled next tick for both the active watcher and the final observation. Retain the existing late-observation evidence and refusal criteria.
+
+## Q-S961-INT-3632, Resolve the offline workspace publication dry run
+
+The actual locked offline dry run exited 101 when Cargo tried to make an HTTP request. Identify the exact registry prerequisite and whether the authentic local registry data can satisfy it. Preserve the reviewed local crate graph and dry-run semantics, with no publication, bypass or expansion of network authority.
