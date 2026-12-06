@@ -17287,3 +17287,7 @@ The added qualified-value fixture is structurally readable, but the old source-c
 ## Q-S961-INT-3351, Exercise the real public refusal for different bookmarked paragraph properties
 
 The original full bookmarked orientation regression now passes. The added changed-property comparison for equal text returns an acceptance refusal before the caller can receive its internal formatting warning. Verify the exact old public refusal and atomic source on the same authored property difference. Preserve the internal diagnostic witness and the later changed-text and boundary controls without treating public failure as success.
+
+## Q-S961-INT-3352, Preserve the distinct wrapper grammar for a captured duplicate page number
+
+The existing opaque section envelope accepts only its private literal root. The conditionally captured duplicate page number has an actual Word page-number root and cannot use that grammar unchanged. Retain the existing literal envelope and review a distinct private carrier for the actual duplicate. Verify its expanded name, event, prefix bindings and raw slot 6 occurrence 1. Preserve the ordinary representation when no page size or column route needs the capture.
