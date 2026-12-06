@@ -18946,3 +18946,125 @@ Installed Word opens the corrected pending and accepted drawing documents and di
 ## Q-S961-INT-3533, Run the pinned LibreOffice chart oracle in its qualified host context
 
 The integrated workspace stopped advancing in two chart conversions while both LibreOffice children waited. A direct conversion of the same chart input failed in the workspace context. The pinned host executable converted it on both short and long temporary paths. Preserve the drained, incomplete workspace attempt and rerun the ordinary workspace gate with the qualified local oracle context and without new skips.
+
+## Q-S961-INT-3534, Record Word normalization of inactive drawing fallbacks
+
+Word saved and reopened all eleven regenerated comparisons. It preserved the selected drawings, picture bytes and tracked owners, while replacing the authored inactive raw fallback text and adding inactive typed picture copies with their own links. Record that observed normalization separately from native preservation. Pending receipts retained their bytes at a relocated part and lost their markers. Current matched requests refused without output, and unmatched requests preserved the audited state.
+
+## Q-S961-INT-3535, Keep private Native qualification assertions active in the child interpreter
+
+The first independent launcher review found that an inherited Python optimizer setting could disable checks in the child even though the outer controller was isolated. Start the child with the intended interpreter flags and verify the realized settings before loading its helpers. The independent second review confirmed the scoped correction. Actual final-source execution remains due.
+
+## Q-S961-INT-3536, Use the qualified offline cache for the F285 recorder environment
+
+The first F285 environment setup exited before dependencies could install because the local uv cache was unavailable in that execution context. Repeat the exact pinned offline preparation in a fresh temporary environment on the host. The dependency install and interpreter check passed, with the final release wheel and timing runs still due.
+
+## Q-S961-INT-3537, Keep the positive standalone memo controls out of generic NativeAll startup wrapping
+
+Independent draft review found an existing test that indexes a positive standalone memo candidate and starts scoped threads. NativeAll deliberately omits that candidate. Preserve the original test and classify the reached omission and scoped thread path explicitly before running the combined suite.
+
+## Q-S961-INT-3538, Preserve counted source locations through NativeAll startup preparation
+
+Independent draft review found that a wrapper moved an original call whose position is part of the work counter. Keep the affected owner unchanged in the generic draft. Establish a caller-location-preserving startup route or exercise those controls separately with the original line evidence.
+
+## Q-S961-INT-3539, Keep F285 timing ownership through observer errors
+
+Independent controller review found that a process sampling failure could leave a timing child active beyond the receipt or restore its inputs early. Keep the existing owned process group through drain, join its sampling worker, and preserve the actual exit and observation error before releasing the timing environment.
+
+## Q-S961-INT-3540, Attest quiet conditions from actual timing processes
+
+The first timing draft relied on a requested quiet flag without enough observed process evidence. Qualify the actual interpreter, host, benchmark roles and competing work at the original observation points. Preserve conflicting samples with their exact reason and qualify only runs that meet the original condition.
+
+## Q-S961-INT-3541, Require complete original reports before numeric disposition
+
+Independent controller review found that a drained timed-out child could still supply a final sample receipt. Reject owned timeouts and require all five original completed reports before calculating the matched threshold disposition. Preserve a genuine numeric threshold failure separately from setup and recording failures.
+
+
+## Q-S961-INT-3542, Isolate the transient public authoring workspace
+
+The actual b410 ordinary integration test failed in the public consumer's offline Cargo build with exit 101 before its main entry checkpoint. The equipped temp directory placed the generated standalone manifest under the repo workspace, which did not own the package. Give the existing path-dependent public consumer its own explicit workspace and owned build paths. Preserve its sole public dependency and original compile, authoring, package and render checks. Re-run the exact Rust selector under a repository-nested temp directory.
+
+
+## Q-S961-INT-3543, Authenticate warm qualification file modes
+
+Independent review found that the four-case replay checked regular file contents against Git while omitting executable classification. Verify the actual regular-file and symlink modes and the complete distinct 8,507-entry roster before activation and after restoration. Continue to require an owned, drained child group and retain an actual nonqualifying result when process ownership needed a hold.
+
+## Q-S961-INT-3544, Restore the warm source before acting on a deferred interrupt
+
+Review found that a termination signal between managed child processes could stop the qualification controller before it restored the warm checkout. Defer these signals outside a managed child, leave child ownership and drain to the established helper, and restore and verify the original files while holding the compiler lock.
+
+## Q-S961-INT-3545, Reject late cancellation at the qualification receipt cutoff
+
+The first deferred-signal correction still had a window after its last interruption check and before writing a passing result. Establish a masked terminal cutoff and disqualify the run if either an observed or pending signal is present at that cutoff. Keep the durable restoration evidence and any earlier fault.
+
+## Q-S961-INT-3546, Capture installed state at the original single-document boundary
+
+Independent F286 contract review found that the planned single-document observation invoked a two-document receipt that also stages both packages. Keep the existing live binding state and the existing paired receipt as separate private observations. Preserve the eleven actual pre-reader and staged reference scopes. The three Native-only operations and the unresolved package and model operands remain separate required evidence.
+
+## Q-S961-INT-3547, Require the real public conformance selector in the repair gate
+
+Independent review found that the composite controller could accept a request that omitted the sole public Cargo conformance test. Require the exact selector once in the correct integration target and the exact reviewed per-target counts. The terminal pass must depend on the original Rust wrapper completing and both Cargo phase receipts agreeing on the actual consumer, build location and inputs.
+
+## Q-S961-INT-3548, Preserve the Cargo process identity observed by conformance
+
+Independent controller review found that the phase recorder launched Cargo as a separate grandchild. The original timeout would then terminate the recorder first and could unwind the temporary consumer while Cargo was active. Record phase admission and replace the recorder with the pinned Cargo binary under the same process identity. Require the original conformance test to provide the successful final disposition.
+
+## Q-S961-INT-3549, Preserve the original first import in Issue437 timing
+
+Independent review found that admission loaded rdocx before the first line of each original timing fence that imports it. Authenticate the reviewed host and artifact inputs before running the fence without loading the package. Verify the package and extension from the module the original source actually loads. Keep the original clocks, samples, operation order and verdicts. Native Linux execution remains pending.
+
+## Q-S961-INT-3550, Verify the NativeAll replay helper before loading it
+
+Independent review found that the eight Result-case preparation verified the parent manifest before loading its helper without comparing that member against the manifest first. Verify the helper's actual length and SHA-256 at first use. The exact eight original test bodies and their normal return values remain unchanged.
+
+## Q-S961-INT-3551, Bind the standalone fallback to its selected physical paragraph
+
+Independent NativeAll review found that the new fallback companion located the intended paragraph in the package and separately parsed the operand returned by the fixture, without proving they were the same paragraph. Derive the exact selected physical location and qualified bytes independently before calling the existing reader. Keep the original test's first omission failure and the still-unreached worker and poison checks separate.
+
+## Q-S961-INT-3552, Bind F382 direct package reads to their actual private policy
+
+The exact F382 test contains twenty-two direct lower package-reader locations in addition to fourteen public document entrances. The private package reader requires an explicit policy after the existing read succeeds. Preserve the ordinary body and its evidence, and adapt the same lower constructor locations for private Normal and NativeAll. Keep the original limits, saved bytes, errors and optional fixture conditions, with the Q3312 proof separate.
+
+## Q-S961-INT-3553, Preserve the original attached save after the installed reader
+
+Independent driver review found that the proposed post-reader save dispatched through the public Python method instead of the original attached Native call. Retain the public method as the selected reader when it is the original operation. For the following save, preserve the attached call to the original Native writer and its actual bytes or exact Native error at that phase.
+
+## Q-S961-INT-3554, Keep evidence failures distinct from reader outcomes
+
+Independent driver review found that hashing and encoding errors could be recorded as results of the original reader or save. Compute evidence only after observing the original outcome. If evidence capture or encoding fails, mark that row unqualified and stop its later phases without altering the recorded product result.
+
+## Q-S961-INT-3555, Count the actual public entrances in the F382 reader plan
+
+Independent review found thirteen exact public Document::from_bytes expressions where the plan claimed fourteen. Keep those separate from the twenty-two lower package-reader seats, five fresh construction seeds and one typed XML parse. Preserve the planned 131 lower calls and the four optional visits from the genuine fixture bank.
+
+## Q-S961-INT-3556, Pass the current optional operands to the drawing observer fixture
+
+The first composite repair build failed with two E0061 diagnostics in the new drawing observer test. This fixture installs an authored header and main part directly and selects only that header relationship. Pass the existing absent decoded-main and absent paired-comment values at the two helpers. Keep the original fixture, allocation and observer assertions and qualify the real build and exact test.
+
+## Q-S961-INT-3557, Preserve actual result-reduction errors in the installed reader
+
+Independent successor review found that the first evidence fix also stopped on result retrieval, Python byte extraction and repr errors. The original operation included those errors in its returned outcome and continued with live state and the following save. Preserve that outcome phase while keeping separate evidence hash or encoding failures unqualified.
+
+## Q-S961-INT-3558, Keep the installed root admission attached at its original operation
+
+Independent setup review found that the public constructor detaches and maps the Native error, while the original benchmark constructs the Native document attached before creating the Python binding wrapper. Match the exact start operation in the private setup evidence or keep that root scope unqualified. Preserve the original wrapper, handle and reference lifetimes.
+
+## Q-S961-INT-3559, Preserve the original Git checks in isolated conformance
+
+The repaired public conformance test stopped before Cargo because its physical replay had no local Git metadata and the original git ls-files command exited 128. Bind the clean canonical index to the verified physical replay for this one check. Confirm the exact same tracked paths and empty staged changes, then let the unchanged harness execute its original Git and Cargo checks.
+
+## Q-S961-INT-3560, Bind the final Native startup source to the actual sprint branch
+
+Independent review found that a clean checkout with matching repaired bytes could satisfy the startup binding without being the canonical sprint branch, and that product ancestry was not checked. Require the checked out sprint/s96.1 at the supplied exact commit and the actual b410 ancestor. Preserve the permitted adjacent ledger commit and the complete private stage source evidence.
+
+## Q-S961-INT-3561, Bind the exact ledger paths in final verification
+
+Independent review found that the activation admitted any changes under sprint and review directories. Require the seven reviewed implementation paths and precisely the two ledger paths with their approved bytes and modes. Preserve the exact product file modes.
+
+## Q-S961-INT-3562, Require an interpreter that runs activation assertions
+
+Independent review found that optimized Python would skip the activation assertions. Require isolated Python with optimization and bytecode writes disabled before interpreting the verification request.
+
+## Q-S961-INT-3563, Join actual conformance and Word inputs to verification activation
+
+Independent review found that the activation relied on terminal flags without rechecking the retained public phase and Word input receipts. Check the real child outcomes and Git receipt, both original Cargo phase requests and every regenerated Word input. Pin the actual joined evidence before launching full verification.
