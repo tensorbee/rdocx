@@ -17759,3 +17759,7 @@ The independent All comparator review found that a repeated RED entry can replac
 ## Q-S961-INT-3468, Bind paired comparison inputs to their producing child receipts
 
 The independent All comparator review found that the runner first pins a result when the comparator loads it. Record each actual result hash during the producing child run and bind it to that child, binary, request and full applied verification stream. Verify the recorded hash before comparison and exercise the explicit replaced-output refusal.
+
+## Q-S961-INT-3469, Specify the borrowed tag byte view in the opener proof
+
+The actual combined Native build rejects the ambiguous borrowed start-tag type in the new comment opener work counter. Specify its existing byte slice type and preserve the bound raw buffer, visited attributes, exact old validations and accounting.
