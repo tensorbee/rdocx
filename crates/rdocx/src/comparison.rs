@@ -12848,6 +12848,8 @@ struct SourceSnapshots {
     field_occurrences: HashMap<usize, FieldSourceOccurrence>,
     paragraphs: HashMap<usize, String>,
     ambiguous_paragraphs: HashSet<usize>,
+    /// Actual destination of direct main-body insertions in this frame.
+    main_link_destination: Option<NamespaceBindings>,
     /// Main-call, operation-local positive graph facts. Never inherited by a nested frame.
     textbox_identity: Option<MainTextboxIdentityContext>,
     drawing_picture_graphs: HashMap<usize, DrawingPictureGraph>,
@@ -14687,7 +14689,11 @@ fn compare_body(
                     .and_then(|span| part.get(span))
                     == Some(stored)
             }) {
+                frame.main_link_destination = None;
                 continue;
+            }
+            if side == 0 {
+                frame.main_link_destination = Some(source.2.to_vec());
             }
             for content in &document.body.content {
                 let BodyContent::Paragraph(paragraph) = content.as_ref() else {
@@ -14864,6 +14870,20 @@ fn compare_body_impl(
             {
                 edited_paragraphs[right].map(|paragraph| (paragraph, false))
             }
+            (Some(left), None) if moves.original[left].is_some() => original_paragraphs[left]
+                .filter(|paragraph| {
+                    location == "body"
+                        && direct_main_hyperlink_frame(paragraph, metadata)
+                            .is_some_and(|frame| frame.story == "body")
+                })
+                .map(|paragraph| (paragraph, false)),
+            (None, Some(right)) if moves.edited[right].is_some() => edited_paragraphs[right]
+                .filter(|paragraph| {
+                    location == "body"
+                        && direct_main_hyperlink_frame(paragraph, metadata)
+                            .is_some_and(|frame| frame.story == "body")
+                })
+                .map(|paragraph| (paragraph, false)),
             _ => None,
         }
         .filter(|(paragraph, _)| ordinary_whole_owner(paragraph, metadata));
@@ -15049,7 +15069,13 @@ fn compare_body_impl(
                     } else {
                         output.push((
                             EmittedOwner::of(content, content, None, metadata)?,
-                            moved_body_content(content, "moveFrom", id, metadata)?,
+                            moved_body_content(
+                                content,
+                                "moveFrom",
+                                id,
+                                metadata,
+                                whole_paragraph.map(|_| &mut entry_stage),
+                            )?,
                         ));
                     }
                 } else if let BodyContent::Paragraph(paragraph) = content.as_ref()
@@ -15165,7 +15191,13 @@ fn compare_body_impl(
                     } else {
                         let moved = (
                             EmittedOwner::of(content, content, None, metadata)?,
-                            moved_body_content(content, "moveTo", id, metadata)?,
+                            moved_body_content(
+                                content,
+                                "moveTo",
+                                id,
+                                metadata,
+                                whole_paragraph.map(|_| &mut entry_stage),
+                            )?,
                         );
                         // A moved prefix must not bypass the boundary of a
                         // trailing Whole range with an ordinary final owner.
@@ -15777,9 +15809,12 @@ fn moved_body_content(
     kind: &str,
     id: i32,
     metadata: &Metadata<'_>,
+    whole_stage: Option<&mut Option<WholeEnvelopeStage>>,
 ) -> Result<String> {
     match content {
-        BodyContent::Paragraph(paragraph) => moved_paragraph(paragraph, kind, id, metadata),
+        BodyContent::Paragraph(paragraph) => {
+            moved_paragraph(paragraph, kind, id, metadata, whole_stage)
+        }
         BodyContent::Table(table) => moved_table(table, kind, id, metadata),
         BodyContent::ContentControl(_) | BodyContent::RawXml(_) => Err(Error::Other(
             "comparison cannot move a content-control or opaque body node".to_owned(),
@@ -15792,6 +15827,7 @@ fn moved_paragraph(
     kind: &str,
     id: i32,
     metadata: &Metadata<'_>,
+    whole_stage: Option<&mut Option<WholeEnvelopeStage>>,
 ) -> Result<String> {
     refuse_moved_markers(paragraph)?;
     let marker = metadata.ids.generated(IdAllocator::marker_with_id(
@@ -15811,6 +15847,17 @@ fn moved_paragraph(
     let (mut output, closing) = paragraph_shell(metadata.paragraph_source(paragraph))?;
     output.push_str(&properties);
     let children = paragraph_children_xml(paragraph, false, metadata, None)?;
+    let children = if whole_stage.is_some() {
+        prepare_whole_envelope_children(paragraph, children, metadata)?
+    } else {
+        children
+    };
+    let mut stage = whole_stage
+        .as_ref()
+        .map(|_| capture_whole_envelope_stage(paragraph, &children, false, metadata))
+        .transpose()?;
+    let mut receipts = Vec::new();
+    let child_start = output.len();
     output.push_str(&crate::revision::tracked_paragraph_children(
         &children,
         false,
@@ -15824,10 +15871,17 @@ fn moved_paragraph(
                 id,
             ))
         },
-        None,
+        stage.as_ref().map(|_| &mut receipts),
     )?);
+    if let Some(stage) = stage.as_mut() {
+        finish_whole_envelope_stage(stage, &output[child_start..], &receipts)?;
+    }
     output.push_str(&closing);
-    metadata.ids.generated(output)
+    let output = metadata.ids.generated(output)?;
+    if let Some(destination) = whole_stage {
+        *destination = stage;
+    }
+    Ok(output)
 }
 
 /// Both ends of a move would hold the paragraph's bookmarks and comment
@@ -17886,6 +17940,18 @@ fn final_paragraph<'a>(
     output.push_str(&final_paragraph_properties_xml(
         &own, &accepted, &rejected, metadata,
     )?);
+    if move_id.is_none() && matches!(kind, "ins" | "del") {
+        let output = track_paragraph_children_in_shell(
+            paragraph,
+            output,
+            &closing,
+            kind == "del",
+            terminal_context.as_ref(),
+            metadata,
+            whole_stage,
+        )?;
+        return Ok((EmittedOwner::Paragraph { accepted, rejected }, output));
+    }
     // Only the selected ordinary Whole stage defers conversion to tracking.
     let early_deleted = kind == "del" && (whole_stage.is_none() || move_id.is_some());
     let children = paragraph_children_xml(
@@ -17894,7 +17960,7 @@ fn final_paragraph<'a>(
         metadata,
         terminal_context.as_ref(),
     )?;
-    let children = if whole_stage.is_some() && move_id.is_none() {
+    let children = if whole_stage.is_some() {
         prepare_whole_envelope_children(paragraph, children, metadata)?
     } else {
         children
@@ -23816,44 +23882,15 @@ fn deleted_paragraph(
         .map(|parent| actual_root_bindings(&output, parent))
         .transpose()?;
     output.push_str(&paragraph_mark_properties(paragraph, "del", metadata)?);
-    // The selected Whole publisher performs deletion in its tracked pass.
-    let children = paragraph_children_xml(
+    track_paragraph_children_in_shell(
         paragraph,
-        whole_stage.is_none(),
-        metadata,
-        terminal_context.as_ref(),
-    )?;
-    let children = if whole_stage.is_some() {
-        prepare_whole_envelope_children(paragraph, children, metadata)?
-    } else {
-        children
-    };
-    let mut stage = whole_stage
-        .as_ref()
-        .map(|_| capture_whole_envelope_stage(paragraph, &children, true, metadata))
-        .transpose()?;
-    let mut receipts = Vec::new();
-    let child_start = output.len();
-    output.push_str(&crate::revision::tracked_paragraph_children(
-        &children,
+        output,
+        &closing,
         true,
-        false,
-        &mut |content| {
-            metadata
-                .ids
-                .revision("del", metadata.author, metadata.timestamp, content)
-        },
-        stage.as_ref().map(|_| &mut receipts),
-    )?);
-    if let Some(stage) = stage.as_mut() {
-        finish_whole_envelope_stage(stage, &output[child_start..], &receipts)?;
-    }
-    output.push_str(&closing);
-    let output = metadata.ids.generated(output)?;
-    if let Some(destination) = whole_stage {
-        *destination = stage;
-    }
-    Ok(output)
+        terminal_context.as_ref(),
+        metadata,
+        whole_stage,
+    )
 }
 
 fn inserted_paragraph(
@@ -23863,36 +23900,79 @@ fn inserted_paragraph(
 ) -> Result<String> {
     let (mut output, closing) = paragraph_shell(metadata.paragraph_source(paragraph))?;
     output.push_str(&paragraph_mark_properties(paragraph, "ins", metadata)?);
-    let children = paragraph_children_xml(paragraph, false, metadata, None)?;
+    track_paragraph_children_in_shell(
+        paragraph,
+        output,
+        &closing,
+        false,
+        None,
+        metadata,
+        whole_stage,
+    )
+}
+
+fn track_paragraph_children_in_shell(
+    paragraph: &CT_P,
+    mut output: String,
+    closing: &str,
+    deleted: bool,
+    terminal_context: Option<&NamespaceBindings>,
+    metadata: &mut Metadata<'_>,
+    whole_stage: Option<&mut Option<WholeEnvelopeStage>>,
+) -> Result<String> {
+    // The selected Whole publisher performs deletion in its tracked pass.
+    let children = paragraph_children_xml(
+        paragraph,
+        deleted && whole_stage.is_none(),
+        metadata,
+        terminal_context,
+    )?;
     let children = if whole_stage.is_some() {
         prepare_whole_envelope_children(paragraph, children, metadata)?
     } else {
         children
     };
-    let mut stage = whole_stage
-        .as_ref()
-        .map(|_| capture_whole_envelope_stage(paragraph, &children, false, metadata))
-        .transpose()?;
+    let mut stage = if whole_stage.is_some() {
+        Some(capture_whole_envelope_stage(
+            paragraph, &children, deleted, metadata,
+        )?)
+    } else if terminal_context.is_none()
+        && direct_main_hyperlink_frame(paragraph, metadata).is_some()
+    {
+        capture_whole_envelope_stage(paragraph, &children, deleted, metadata).ok()
+    } else {
+        None
+    };
+    let kind = if deleted { "del" } else { "ins" };
     let mut receipts = Vec::new();
     let child_start = output.len();
     output.push_str(&crate::revision::tracked_paragraph_children(
         &children,
-        false,
+        deleted,
         false,
         &mut |content| {
             metadata
                 .ids
-                .revision("ins", metadata.author, metadata.timestamp, content)
+                .revision(kind, metadata.author, metadata.timestamp, content)
         },
         stage.as_ref().map(|_| &mut receipts),
     )?);
-    if let Some(stage) = stage.as_mut() {
-        finish_whole_envelope_stage(stage, &output[child_start..], &receipts)?;
+    let finished = stage.as_mut().map_or(Ok(()), |observed| {
+        finish_whole_envelope_stage(observed, &output[child_start..], &receipts)
+    });
+    if whole_stage.is_some() {
+        finished?;
+    } else if finished.is_err() {
+        stage = None;
     }
-    output.push_str(&closing);
+    output.push_str(closing);
     let output = metadata.ids.generated(output)?;
     if let Some(destination) = whole_stage {
         *destination = stage;
+    } else if let Some(stage) = stage
+        && let Some(restored) = place_direct_hyperlink_shell(&output, paragraph, &stage, metadata)
+    {
+        return Ok(restored);
     }
     Ok(output)
 }
@@ -23904,9 +23984,284 @@ struct WholeRunGroup {
     staged: Vec<Range<usize>>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WholeHyperlinkOwner {
+    Typed(usize),
+    CachedField(usize),
+}
+
+struct WholeLinkSelection {
+    owner: WholeHyperlinkOwner,
+    source: Range<usize>,
+    staged: Range<usize>,
+}
+
+/// Prove the real cached interval, including a shared begin/instruction/separate
+/// run. This does not split runs or recognize markers by lexical substrings.
+fn whole_cached_field_contains_link(
+    source: &str,
+    parent: &NamespaceBindings,
+    field: &Range<usize>,
+    link: &Range<usize>,
+) -> Result<bool> {
+    let (wrapped, offset) = story_wrapper(source, parent)?;
+    let tree = crate::revision::XmlTree::parse(&wrapped)?;
+    let mut markers = Vec::new();
+    for (index, element) in tree.elements.iter().enumerate() {
+        if !element.word
+            || element.local != "fldChar"
+            || element.start < offset + field.start
+            || element.end > offset + field.end
+        {
+            continue;
+        }
+        if !element.empty {
+            return Ok(false);
+        }
+        let Some(run_index) = element.parent else {
+            return Ok(false);
+        };
+        let run = &tree.elements[run_index];
+        if !run.word
+            || run.local != "r"
+            || !run.parent.is_some_and(|index| {
+                let paragraph = &tree.elements[index];
+                paragraph.word && paragraph.local == "p" && paragraph.start == offset
+            })
+        {
+            return Ok(false);
+        }
+        let scope = tree
+            .source_scope(index)
+            .into_iter()
+            .map(|(prefix, uri)| {
+                (
+                    if prefix.is_empty() {
+                        "xmlns".to_owned()
+                    } else {
+                        format!("xmlns:{prefix}")
+                    },
+                    uri,
+                )
+            })
+            .collect::<NamespaceBindings>();
+        let marker =
+            std::str::from_utf8(&wrapped[element.start..element.end]).map_err(utf8_error)?;
+        let closed = actual_field_source_fragment(marker, &scope)?;
+        let mut reader = NsReader::from_str(&closed);
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let (Event::Start(root) | Event::Empty(root)) = event else {
+            return Ok(false);
+        };
+        if !matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes()) {
+            return Ok(false);
+        }
+        let mut kind = None;
+        for attribute in root.attributes() {
+            let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+            let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+            if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes())
+                && local.as_ref() == b"fldCharType"
+            {
+                if kind.is_some() {
+                    return Ok(false);
+                }
+                kind = Some(
+                    attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                        .map_err(|error| Error::Other(error.to_string()))?
+                        .into_owned(),
+                );
+            }
+        }
+        markers.push((
+            kind,
+            element.start - offset,
+            element.end - offset,
+            run.start - offset,
+            run.end - offset,
+        ));
+    }
+    Ok(markers.len() == 3
+        && markers[0].0.as_deref() == Some("begin")
+        && markers[1].0.as_deref() == Some("separate")
+        && markers[2].0.as_deref() == Some("end")
+        && markers[0].3 == field.start
+        && markers[2].4 == field.end
+        && markers[0].2 <= markers[1].1
+        && markers[1].2 <= link.start
+        && link.end <= markers[2].1)
+}
+
+/// Preparation and capture share the same positive physical classification.
+/// Only one unchanged opaque link in one unique parsed complex Field can leave
+/// the typed schedule. All physical links still need producer receipts.
+fn whole_hyperlink_sources(
+    paragraph: &CT_P,
+    staged: &str,
+    frame: &SourceSnapshots,
+    staged_parent: &NamespaceBindings,
+) -> Result<Option<Vec<WholeLinkSelection>>> {
+    let key = std::ptr::from_ref(paragraph) as usize;
+    let Some((raw, parent)) = frame.roots.get(&key) else {
+        return Ok(None);
+    };
+    let Some(source) = frame.paragraphs.get(&key) else {
+        return Ok(None);
+    };
+    let source_open = element_opening(source)?.0;
+    let raw_open = element_opening(raw)?.0;
+    let Some(growth) = source_open
+        .checked_sub(raw_open)
+        .filter(|_| source[source_open..] == raw[raw_open..])
+    else {
+        return Ok(None);
+    };
+    let source_scope = actual_root_bindings(source, parent)?;
+    let staged_scope = actual_root_bindings(staged, staged_parent)?;
+    let source_links = direct_word_element_spans_in_scope(source, "hyperlink", parent)?;
+    let staged_links = direct_word_element_spans_in_scope(staged, "hyperlink", staged_parent)?;
+    if source_links.len() != staged_links.len() {
+        return Ok(None);
+    }
+    let mut selected = Vec::new();
+    let mut descriptor = 0;
+    let mut opaque = 0;
+    for (source_span, staged_span) in source_links.into_iter().zip(staged_links) {
+        let physical = source_span
+            .start
+            .checked_sub(growth)
+            .zip(source_span.end.checked_sub(growth))
+            .map(|(start, end)| start..end);
+        let mut candidates = Vec::new();
+        let source_link = &source[source_span.clone()];
+        let staged_link = &staged[staged_span.clone()];
+        let same_link = source_link == staged_link
+            && whole_namespace_meanings(&whole_namespace_uses(source_link, &source_scope)?)
+                == whole_namespace_meanings(&whole_namespace_uses(staged_link, &staged_scope)?);
+        let link_scope = actual_root_bindings(source_link, &source_scope)?;
+        let simple_only = direct_element_spans(source_link)?.len() == 1
+            && direct_word_element_spans_in_scope(source_link, "fldSimple", &link_scope)?.len()
+                == 1;
+        if same_link && simple_only && !frame.ambiguous_paragraphs.contains(&key) {
+            if let Some(physical) = physical {
+                let mut slot = 0;
+                for (run_index, run) in paragraph.runs.iter().enumerate() {
+                    for content in &run.content {
+                        let RunContent::Field(field) = content else {
+                            continue;
+                        };
+                        let field_slot = slot;
+                        slot += 1;
+                        if run.content.len() != 1
+                            || !field.is_complex()
+                            || field.source_owner_id().is_none()
+                            || !field.all_nested_fields_in_source_order().is_empty()
+                            || paragraph
+                                .hyperlinks
+                                .iter()
+                                .any(|link| link.run_start <= run_index && run_index < link.run_end)
+                        {
+                            continue;
+                        }
+                        let unique_owner = paragraph.runs.iter().flat_map(|run| &run.content).filter(|content| {
+                            matches!(content, RunContent::Field(other) if other.source_owner_id() == field.source_owner_id())
+                        }).count() == 1;
+                        let Some(owner) = frame
+                            .field_occurrences
+                            .get(&(std::ptr::from_ref(field) as usize))
+                        else {
+                            continue;
+                        };
+                        if !unique_owner
+                            || owner.input_role != frame.input_role
+                            || owner.story != frame.story
+                            || owner.field_slot != field_slot
+                            || !owner.result_ancestors.is_empty()
+                            || frame
+                                .owner_paths
+                                .get(&key)
+                                .map(Vec::as_slice)
+                                .unwrap_or_default()
+                                != owner.owner_path.as_slice()
+                            || raw.get(owner.bounds.clone()) != Some(owner.source.as_str())
+                            || !(owner.bounds.start < physical.start
+                                && physical.end < owner.bounds.end)
+                        {
+                            continue;
+                        }
+                        let staged_field = physical
+                            .start
+                            .checked_sub(owner.bounds.start)
+                            .and_then(|relative| staged_span.start.checked_sub(relative))
+                            .and_then(|start| {
+                                start.checked_add(owner.source.len()).map(|end| start..end)
+                            });
+                        let Some(staged_field) = staged_field else {
+                            continue;
+                        };
+                        if staged.get(staged_field.clone()) != Some(owner.source.as_str()) {
+                            continue;
+                        }
+                        let closed_field = owner
+                            .bounds
+                            .start
+                            .checked_add(growth)
+                            .zip(owner.bounds.end.checked_add(growth))
+                            .map(|(start, end)| start..end);
+                        let Some(closed_field) = closed_field else {
+                            continue;
+                        };
+                        if whole_namespace_meanings(&whole_namespace_uses(
+                            &owner.source,
+                            &owner.scope,
+                        )?) != whole_namespace_meanings(&whole_namespace_uses(
+                            &owner.source,
+                            &staged_scope,
+                        )?) || !whole_cached_field_contains_link(
+                            source,
+                            parent,
+                            &closed_field,
+                            &source_span,
+                        )? || !whole_cached_field_contains_link(
+                            staged,
+                            staged_parent,
+                            &staged_field,
+                            &staged_span,
+                        )? {
+                            continue;
+                        }
+                        candidates.push(run_index);
+                    }
+                }
+            }
+        }
+        let owner = match candidates.as_slice() {
+            [] => {
+                let value = WholeHyperlinkOwner::Typed(descriptor);
+                descriptor += 1;
+                value
+            }
+            [run] if opaque == 0 => {
+                opaque += 1;
+                WholeHyperlinkOwner::CachedField(*run)
+            }
+            _ => return Ok(None),
+        };
+        selected.push(WholeLinkSelection {
+            owner,
+            source: source_span,
+            staged: staged_span,
+        });
+    }
+    Ok((descriptor == paragraph.hyperlinks.len()).then_some(selected))
+}
+
 #[derive(Debug)]
 struct WholeEnvelopeEntry {
-    descriptor: usize,
+    owner: WholeHyperlinkOwner,
     source: Range<usize>,
     staged: Range<usize>,
     physical_members: Vec<(usize, usize)>,
@@ -24103,31 +24458,61 @@ fn capture_whole_envelope_stage(
         .checked_sub(raw_opening)
         .filter(|_| source[source_opening..] == raw[raw_opening..])
         .ok_or_else(|| Error::Other("whole source closure changed descendants".into()))?;
-    let source_links = direct_word_element_spans_in_scope(source, "hyperlink", parent)?;
     // This is the actual explicit parent constructed by the tracked publisher,
     // not a conventional binding attributed to the input owner.
     let staged_parent = vec![("xmlns:w".into(), W_NS.into())];
     whole_namespace_uses(source, parent)?;
     whole_namespace_uses(staged, &staged_parent)?;
-    let staged_links = direct_word_element_spans_in_scope(staged, "hyperlink", &staged_parent)?;
-    if source_links.len() != paragraph.hyperlinks.len()
-        || staged_links.len() != paragraph.hyperlinks.len()
-    {
-        return Err(Error::Other(
-            "whole direct hyperlink descriptor cardinality changed".into(),
-        ));
-    }
+    let selections = whole_hyperlink_sources(paragraph, staged, frame, &staged_parent)?
+        .ok_or_else(|| {
+            Error::Other("whole direct hyperlink descriptor cardinality changed".into())
+        })?;
     let groups = whole_run_groups(paragraph, source, staged, parent, &staged_parent)?;
     let mut envelopes = Vec::new();
-    for (descriptor, (source_span, staged_span)) in
-        source_links.into_iter().zip(staged_links).enumerate()
+    for WholeLinkSelection {
+        owner,
+        source: source_span,
+        staged: staged_span,
+    } in selections
     {
-        let link = &paragraph.hyperlinks[descriptor];
-        if link.run_start > link.run_end || link.run_end > paragraph.runs.len() {
-            return Err(Error::Other(
-                "whole hyperlink logical extent is invalid".into(),
-            ));
-        }
+        let logical = match owner {
+            WholeHyperlinkOwner::Typed(descriptor) => {
+                let link = &paragraph.hyperlinks[descriptor];
+                if link.run_start > link.run_end || link.run_end > paragraph.runs.len() {
+                    return Err(Error::Other(
+                        "whole hyperlink logical extent is invalid".into(),
+                    ));
+                }
+                link.run_start..link.run_end
+            }
+            WholeHyperlinkOwner::CachedField(run) => {
+                let covered = groups.iter().any(|group| {
+                    group.logical.contains(&run)
+                        && group
+                            .source
+                            .first()
+                            .is_some_and(|first| first.start <= source_span.start)
+                        && group
+                            .source
+                            .last()
+                            .is_some_and(|last| source_span.end <= last.end)
+                        && group
+                            .staged
+                            .first()
+                            .is_some_and(|first| first.start <= staged_span.start)
+                        && group
+                            .staged
+                            .last()
+                            .is_some_and(|last| staged_span.end <= last.end)
+                });
+                if !covered {
+                    return Err(Error::Other(
+                        "whole cached hyperlink lost its actual Field group".into(),
+                    ));
+                }
+                run..run + 1
+            }
+        };
         let mut physical_members = Vec::new();
         for (group_index, group) in groups.iter().enumerate() {
             for (member, (source_run, staged_run)) in
@@ -24139,8 +24524,7 @@ fn capture_whole_envelope_stage(
                     staged_span.start <= staged_run.start && staged_run.end <= staged_span.end;
                 if source_inside != staged_inside
                     || source_inside
-                        && !(link.run_start < group.logical.end
-                            && group.logical.start < link.run_end)
+                        && !(logical.start < group.logical.end && group.logical.start < logical.end)
                 {
                     return Err(Error::Other(
                         "whole hyperlink physical group partition changed".into(),
@@ -24151,7 +24535,10 @@ fn capture_whole_envelope_stage(
                 }
             }
         }
-        if link.run_start != link.run_end && physical_members.is_empty() {
+        if matches!(owner, WholeHyperlinkOwner::Typed(_))
+            && logical.start != logical.end
+            && physical_members.is_empty()
+        {
             return Err(Error::Other(
                 "whole hyperlink has no actual physical members".into(),
             ));
@@ -24163,7 +24550,7 @@ fn capture_whole_envelope_stage(
             .map(|(start, end)| start..end)
             .ok_or_else(|| Error::Other("whole hyperlink precedes physical source".into()))?;
         envelopes.push(WholeEnvelopeEntry {
-            descriptor,
+            owner,
             source,
             staged: staged_span,
             physical_members,
@@ -24515,22 +24902,18 @@ fn prepare_whole_envelope_children(
     let source_scope = actual_root_bindings(source, parent)?;
     let destination = vec![("xmlns:w".to_owned(), W_NS.to_owned())];
     let current_scope = actual_root_bindings(&children, &destination)?;
-    let source_links = direct_word_element_spans_in_scope(source, "hyperlink", parent)?;
-    let current_links = direct_word_element_spans_in_scope(&children, "hyperlink", &destination)?;
-    if source_links.len() != paragraph.hyperlinks.len()
-        || current_links.len() != paragraph.hyperlinks.len()
-    {
-        return Err(Error::Other(
-            "whole preparation descriptor/root schedule changed".into(),
-        ));
-    }
-    for index in (0..source_links.len()).rev() {
-        let current = current_links[index].clone();
+    let selections = whole_hyperlink_sources(paragraph, &children, frame, &destination)?
+        .ok_or_else(|| Error::Other("whole preparation descriptor/root schedule changed".into()))?;
+    for selection in selections.into_iter().rev() {
+        let WholeHyperlinkOwner::Typed(descriptor) = selection.owner else {
+            continue;
+        };
+        let current = selection.staged;
         let closed = close_whole_copied_link_shell(
-            &source[source_links[index].clone()],
+            &source[selection.source],
             &children[current.clone()],
             [&source_scope, &current_scope],
-            &paragraph.hyperlinks[index],
+            &paragraph.hyperlinks[descriptor],
         )?;
         children.replace_range(current, &closed);
     }
@@ -24607,8 +24990,16 @@ fn restore_whole_hyperlink_envelopes(
     destination_parent: &NamespaceBindings,
     stage: &WholeEnvelopeStage,
 ) -> Result<String> {
+    let descriptors = stage
+        .envelopes
+        .iter()
+        .filter_map(|entry| match entry.owner {
+            WholeHyperlinkOwner::Typed(descriptor) => Some(descriptor),
+            WholeHyperlinkOwner::CachedField(_) => None,
+        })
+        .collect::<Vec<_>>();
     if stage.owner != std::ptr::from_ref(paragraph) as usize
-        || stage.envelopes.len() != paragraph.hyperlinks.len()
+        || descriptors != (0..paragraph.hyperlinks.len()).collect::<Vec<_>>()
     {
         return Err(Error::Other(
             "whole envelope stage belongs to another actual owner".into(),
@@ -24699,16 +25090,33 @@ fn restore_whole_hyperlink_envelopes(
         let current = published
             .get(start..end)
             .ok_or_else(|| Error::Other("whole output receipt exceeds final paragraph".into()))?;
-        let descriptor = paragraph
-            .hyperlinks
-            .get(entry.descriptor)
-            .ok_or_else(|| Error::Other("whole descriptor disappeared".into()))?;
-        validate_whole_root_attributes(
-            source,
-            current,
-            [&source_scope, &paragraph_parent],
-            descriptor,
-        )?;
+        match entry.owner {
+            WholeHyperlinkOwner::Typed(descriptor) => {
+                let descriptor = paragraph
+                    .hyperlinks
+                    .get(descriptor)
+                    .ok_or_else(|| Error::Other("whole descriptor disappeared".into()))?;
+                validate_whole_root_attributes(
+                    source,
+                    current,
+                    [&source_scope, &paragraph_parent],
+                    descriptor,
+                )?;
+            }
+            WholeHyperlinkOwner::CachedField(run) => {
+                let actual_field = paragraph.runs.get(run).is_some_and(|run| {
+                    matches!(run.content.as_slice(), [RunContent::Field(field)] if field.is_complex() && field.source_owner_id().is_some())
+                });
+                if !actual_field
+                    || whole_root_attributes(source, &source_scope)?
+                        != whole_root_attributes(current, &paragraph_parent)?
+                {
+                    return Err(Error::Other(
+                        "whole opaque Field hyperlink root changed".into(),
+                    ));
+                }
+            }
+        }
         let source_open = element_opening(source)?.0;
         let source_close = paragraph_close_start(source)?;
         let current_open = element_opening(current)?.0;
@@ -24763,6 +25171,101 @@ fn restore_whole_hyperlink_envelopes(
         output.replace_range(start..end, &restored);
     }
     close_whole_namespace_fragment(&output, destination_parent, destination_parent)
+}
+
+/// The ordinary direct main-body lane supplies an actual receiving parent.
+fn direct_main_hyperlink_frame<'a>(
+    paragraph: &CT_P,
+    metadata: &'a Metadata<'_>,
+) -> Option<&'a SourceSnapshots> {
+    let frame = metadata.source_frames.last()?;
+    let key = std::ptr::from_ref(paragraph) as usize;
+    let [descriptor] = paragraph.hyperlinks.as_slice() else {
+        return None;
+    };
+    if descriptor.run_start >= descriptor.run_end
+        || descriptor.preserved_raw_before.is_some()
+        || !descriptor.extra_xml.is_empty()
+        || !matches!(frame.owner_paths.get(&key)?.as_slice(), [(0, _)])
+        || frame.ambiguous_paragraphs.contains(&key)
+        || !ordinary_whole_owner(paragraph, metadata)
+        || paragraph
+            .runs
+            .iter()
+            .flat_map(|run| &run.content)
+            .any(|content| !matches!(content, RunContent::Text(_)))
+    {
+        return None;
+    }
+    frame.main_link_destination.as_ref()?;
+    Some(frame)
+}
+
+/// Keep the actual tracked bytes under the original shell only when the
+/// receiving scope preserves their qualified names and QName-valued tokens.
+fn place_direct_hyperlink_shell(
+    published: &str,
+    paragraph: &CT_P,
+    stage: &WholeEnvelopeStage,
+    metadata: &Metadata<'_>,
+) -> Option<String> {
+    let frame = direct_main_hyperlink_frame(paragraph, metadata)?;
+    let key = std::ptr::from_ref(paragraph) as usize;
+    if stage.owner != key {
+        return None;
+    }
+    let (physical, source_parent) = frame.roots.get(&key)?;
+    let parent = actual_root_bindings(published, frame.main_link_destination.as_ref()?).ok()?;
+    let (_, empty, name) = element_opening(published).ok()?;
+    let prefix = qualified_prefix(name.as_bytes())
+        .map_or_else(|| "xmlns".to_owned(), |prefix| format!("xmlns:{prefix}"));
+    if empty
+        || name.rsplit(':').next() != Some("p")
+        || !parent
+            .iter()
+            .any(|(key, uri)| key == &prefix && uri == W_NS)
+    {
+        return None;
+    }
+    let source_parent = actual_root_bindings(physical, source_parent).ok()?;
+    let [entry] = stage.envelopes.as_slice() else {
+        return None;
+    };
+    let WholeHyperlinkOwner::Typed(descriptor_index) = entry.owner else {
+        return None;
+    };
+    let source = physical.get(entry.source.clone())?;
+    let descriptor = paragraph.hyperlinks.get(descriptor_index)?;
+    let children = stage.children.as_deref()?;
+    let close = paragraph_close_start(published).ok()?;
+    let start = close.checked_sub(children.len())?;
+    if published.get(start..close)? != children {
+        return None;
+    }
+    let span = entry.output.as_ref()?;
+    let current = children.get(span.clone())?;
+    validate_whole_root_attributes(source, current, [&source_parent, &parent], descriptor).ok()?;
+    let source_inner = element_inner_range_any_prefix(source, "hyperlink").ok()?;
+    let current_inner = element_inner_range_any_prefix(current, "hyperlink").ok()?;
+    let restored = format!(
+        "{}{}{}",
+        source.get(..source_inner.start)?,
+        current.get(current_inner)?,
+        source.get(source_inner.end..)?,
+    );
+    validate_whole_root_attributes(source, &restored, [&source_parent, &parent], descriptor)
+        .ok()?;
+    let before = whole_namespace_uses(current, &parent).ok()?;
+    let after = whole_namespace_uses(&restored, &parent).ok()?;
+    if whole_namespace_meanings(&before) != whole_namespace_meanings(&after) {
+        return None;
+    }
+    let mut output = published.to_owned();
+    output.replace_range(
+        start.checked_add(span.start)?..start.checked_add(span.end)?,
+        &restored,
+    );
+    Some(output)
 }
 
 fn finalize_whole_entries(
@@ -37241,6 +37744,222 @@ mod tests {
     }
 
     #[test]
+    fn whole_cached_field_hyperlink_keeps_a_receipt_without_a_typed_descriptor() {
+        use super::*;
+        let xml = format!(
+            r#"<w:p xmlns:w="{W_NS}"><w:r><w:fldChar w:fldCharType="begin"/><w:instrText>TOC</w:instrText><w:fldChar w:fldCharType="separate"/></w:r><w:hyperlink w:anchor="target"><w:fldSimple w:instr="PAGEREF target"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:hyperlink><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        );
+        let document = rdocx_oxml::document::CT_Document::from_xml(
+            format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{xml}</w:body></w:document>"#)
+                .as_bytes(),
+        )
+        .unwrap();
+        let paragraph = document.body.paragraphs().next().unwrap();
+        assert!(paragraph.hyperlinks.is_empty());
+        let [RunContent::Field(field)] = paragraph.runs[0].content.as_slice() else {
+            panic!("one actual complex Field required")
+        };
+        assert!(field.is_complex());
+        let field_key = std::ptr::from_ref(field) as usize;
+        let key = std::ptr::from_ref(paragraph) as usize;
+        let mut frame = SourceSnapshots::default();
+        frame.roots.insert(key, (xml.clone(), Vec::new()));
+        frame.paragraph(paragraph, &xml).unwrap();
+        let options = ComparisonOptions::default();
+        let mut metadata = Metadata {
+            author: "F398",
+            timestamp: "2026-11-25T00:00:00Z",
+            options: &options,
+            ids: IdAllocator::new(HashSet::new()),
+            existing_revisions: false,
+            source_frames: vec![frame],
+            projected_textbox_noop: false,
+            leaf_capture: false,
+            paired_field_story: None,
+            leaf_publications: Vec::new(),
+            field_conversions: Vec::new(),
+        };
+        let staged = paragraph_children_xml(paragraph, false, &metadata, None).unwrap();
+        let destination = vec![("xmlns:w".into(), W_NS.into())];
+        let selected =
+            whole_hyperlink_sources(paragraph, &staged, &metadata.source_frames[0], &destination)
+                .unwrap()
+                .unwrap();
+        assert_eq!(selected.len(), 1);
+        assert_eq!(selected[0].owner, WholeHyperlinkOwner::CachedField(0));
+        assert_eq!(
+            prepare_whole_envelope_children(paragraph, staged.clone(), &metadata).unwrap(),
+            staged
+        );
+        let changed = staged.replacen("w:anchor=\"target\"", "w:anchor=\"changed\"", 1);
+        assert!(prepare_whole_envelope_children(paragraph, changed, &metadata).is_err());
+        let original = metadata.source_frames[0].field_occurrences[&field_key].clone();
+        for mode in 0..4 {
+            let occurrences = &mut metadata.source_frames[0].field_occurrences;
+            match mode {
+                0 => {
+                    occurrences.remove(&field_key);
+                }
+                1 => {
+                    occurrences.get_mut(&field_key).unwrap().field_slot += 1;
+                }
+                2 => {
+                    occurrences.get_mut(&field_key).unwrap().bounds.end -= 1;
+                }
+                3 => {
+                    occurrences.get_mut(&field_key).unwrap().input_role += 1;
+                }
+                _ => unreachable!(),
+            }
+            assert!(
+                prepare_whole_envelope_children(paragraph, staged.clone(), &metadata).is_err(),
+                "unproved owner mode{mode}"
+            );
+            metadata.source_frames[0]
+                .field_occurrences
+                .insert(field_key, original.clone());
+        }
+        let mut stage = capture_whole_envelope_stage(paragraph, &staged, false, &metadata).unwrap();
+        assert_eq!(stage.envelopes.len(), 1);
+        assert_eq!(
+            stage.envelopes[0].owner,
+            WholeHyperlinkOwner::CachedField(0)
+        );
+        let mut emitted = Vec::new();
+        let children = crate::revision::tracked_paragraph_children(
+            &staged,
+            false,
+            false,
+            &mut |content| {
+                metadata
+                    .ids
+                    .revision("ins", metadata.author, metadata.timestamp, content)
+            },
+            Some(&mut emitted),
+        )
+        .unwrap();
+        assert_eq!(emitted.len(), 1);
+        assert!(finish_whole_envelope_stage(&mut stage, &children, &[]).is_err());
+        assert!(stage.children.is_none());
+        finish_whole_envelope_stage(&mut stage, &children, &emitted).unwrap();
+        let published = format!(r#"<w:p xmlns:w="{W_NS}"><w:pPr/>{children}</w:p>"#);
+        let restored = restore_whole_hyperlink_envelopes(
+            &published,
+            paragraph,
+            &xml,
+            &Vec::new(),
+            &destination,
+            &stage,
+        )
+        .unwrap();
+        assert_eq!(restored.matches("w:anchor=\"target\"").count(), 1);
+        assert!(whole_namespace_uses(&restored, &destination).is_ok());
+    }
+
+    #[test]
+    fn ordinary_inserted_link_places_only_the_source_shell_under_the_real_receiver() {
+        use super::*;
+        const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+        let source_scope = vec![
+            ("xmlns:w".into(), W_NS.into()),
+            ("xmlns:r".into(), R.into()),
+        ];
+        let source_open = format!(r#"<a:hyperlink xmlns:a="{W_NS}" xmlns:w="{W_NS}" r:id="rId7">"#);
+        let raw = format!("<w:p>{source_open}<a:r><a:t>retained</a:t></a:r></a:hyperlink></w:p>");
+        let parsed = story_document(&raw, &source_scope).unwrap();
+        let [content] = parsed.body.content.as_slice() else {
+            panic!("one direct body paragraph required");
+        };
+        let BodyContent::Paragraph(paragraph) = content.as_ref() else {
+            panic!("one actual edited paragraph required");
+        };
+        assert_eq!(paragraph.hyperlinks.len(), 1);
+        let options = ComparisonOptions::default();
+        let metadata_for = |destination| {
+            let spans = story_content_spans(&raw, &source_scope).unwrap();
+            let held = HeldRevisions::of(&raw, &spans, &source_scope, false).unwrap();
+            let mut frame = SourceSnapshots {
+                main_link_destination: destination,
+                ..SourceSnapshots::default()
+            };
+            frame
+                .body(&parsed, (&raw, &spans, &source_scope), &held)
+                .unwrap();
+            Metadata {
+                author: "Ada",
+                timestamp: "2026-09-30T09:30:00Z",
+                options: &options,
+                ids: IdAllocator::new(HashSet::new()),
+                existing_revisions: false,
+                source_frames: vec![frame],
+                projected_textbox_noop: false,
+                leaf_capture: false,
+                paired_field_story: None,
+                leaf_publications: Vec::new(),
+                field_conversions: Vec::new(),
+            }
+        };
+        let publish = |destination| {
+            inserted_paragraph(paragraph, &mut metadata_for(destination), None).unwrap()
+        };
+        let detached = publish(None);
+        let placed = publish(Some(source_scope.clone()));
+        let link = |xml: &str| {
+            let spans =
+                direct_word_element_spans_in_scope(xml, "hyperlink", &source_scope).unwrap();
+            let [span] = spans.as_slice() else {
+                panic!("one physical produced hyperlink required");
+            };
+            span.clone()
+        };
+        let retained = &placed[link(&placed)];
+        let generated = &detached[link(&detached)];
+        let inner = element_inner_range_any_prefix(retained, "hyperlink").unwrap();
+        assert_eq!(&retained[..inner.start], source_open);
+        assert_eq!(&retained[inner.end..], "</a:hyperlink>");
+        assert_eq!(
+            &retained[inner],
+            &generated[element_inner_range_any_prefix(generated, "hyperlink").unwrap()]
+        );
+        assert!(generated.starts_with("<w:hyperlink "));
+        let missing = vec![("xmlns:w".into(), W_NS.into())];
+        let shadowed = vec![
+            ("xmlns:w".into(), W_NS.into()),
+            ("xmlns:r".into(), "urn:shadow".into()),
+        ];
+        // The actual paragraph shadows either outer frame with its own R.
+        let actual_scope = actual_root_bindings(&placed, &Vec::new()).unwrap();
+        assert!(
+            actual_scope
+                .iter()
+                .any(|(name, uri)| name == "xmlns:r" && uri == R)
+        );
+        for receiver in [&missing, &shadowed] {
+            assert_eq!(publish(Some((*receiver).clone())), placed);
+        }
+
+        // Exercise the same physical tracked receipt when the real interleaver
+        // omits the receiving paragraph's redundant local R declaration.
+        let mut metadata = metadata_for(Some(source_scope.clone()));
+        let mut receipt = None;
+        let produced = inserted_paragraph(paragraph, &mut metadata, Some(&mut receipt)).unwrap();
+        assert_eq!(produced, detached);
+        let receipt = receipt.unwrap();
+        let inherited = retain_source_root_namespaces(&produced, &raw, &source_scope).unwrap();
+        let actual_scope = actual_root_bindings(&inherited, &Vec::new()).unwrap();
+        assert!(!actual_scope.iter().any(|(name, _)| name == "xmlns:r"));
+        let restored = place_direct_hyperlink_shell(&inherited, paragraph, &receipt, &metadata)
+            .expect("the actual receiver supplies relationships");
+        assert_eq!(&restored[link(&restored)], retained);
+        for receiver in [missing, shadowed] {
+            metadata.source_frames[0].main_link_destination = Some(receiver);
+            assert!(
+                place_direct_hyperlink_shell(&inherited, paragraph, &receipt, &metadata).is_none()
+            );
+        }
+    }
+
+    #[test]
     fn whole_envelope_stage_consumes_actual_receipts_for_equal_direct_roots() {
         use super::*;
         let xml = format!(
@@ -37272,7 +37991,7 @@ mod tests {
         assert_eq!(stage.groups.len(), 3);
         assert_eq!(stage.envelopes[0].physical_members, vec![(1, 0)]);
         assert_eq!(stage.envelopes[1].physical_members, vec![(2, 0)]);
-        assert_eq!(stage.envelopes[0].descriptor, 0);
+        assert_eq!(stage.envelopes[0].owner, WholeHyperlinkOwner::Typed(0));
         assert!(xml[stage.envelopes[0].source.clone()].contains("first"));
         assert!(xml[stage.envelopes[1].source.clone()].contains("second"));
         let mut emitted = Vec::new();
@@ -37518,8 +38237,8 @@ mod tests {
                 assert_eq!(stage.groups[0].staged.len(), physical_count);
                 assert_eq!(stage.groups[1].logical, logical_count..logical_count + 1);
                 assert_eq!(stage.groups[1].source, physical[physical_count..]);
-                assert_eq!(stage.envelopes[0].descriptor, 0);
-                assert_eq!(stage.envelopes[1].descriptor, 1);
+                assert_eq!(stage.envelopes[0].owner, WholeHyperlinkOwner::Typed(0));
+                assert_eq!(stage.envelopes[1].owner, WholeHyperlinkOwner::Typed(1));
                 assert_eq!(
                     stage.envelopes[0].physical_members,
                     (0..physical_count)
