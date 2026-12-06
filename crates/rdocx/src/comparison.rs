@@ -29431,9 +29431,16 @@ fn unmodeled_run_properties_differ(original: &CT_R, edited: &CT_R) -> bool {
 }
 
 fn preserve_unmodeled_run_properties(current: &mut CT_R, original: &CT_R) {
-    let current_properties = current
-        .properties
-        .get_or_insert_with(rdocx_oxml::properties::CT_RPr::default);
+    if current.properties.is_none()
+        && original.properties.as_ref().is_none_or(|properties| {
+            properties.language_extra_attributes.is_empty()
+                && properties.revision_xml.is_empty()
+                && properties.revision_xml_positions.is_empty()
+        })
+    {
+        return;
+    }
+    let current_properties = current.ensure_properties();
     if let Some(original_properties) = original.properties.as_ref() {
         current_properties.language_extra_attributes =
             original_properties.language_extra_attributes.clone();
@@ -29444,6 +29451,17 @@ fn preserve_unmodeled_run_properties(current: &mut CT_R, original: &CT_R) {
         current_properties.language_extra_attributes.clear();
         current_properties.revision_xml.clear();
         current_properties.revision_xml_positions.clear();
+    }
+    if *current_properties == rdocx_oxml::properties::CT_RPr::default() {
+        // The writer omits empty properties. Keep the selected child
+        // boundaries in step with the actual emitted property slot.
+        current.properties = None;
+        for encoded in &mut current.extra_xml_positions {
+            if !CT_R::raw_child_is_root_attributes(*encoded) {
+                let position = CT_R::raw_child_position(*encoded).saturating_sub(1);
+                CT_R::set_raw_child_position(encoded, position);
+            }
+        }
     }
 }
 
@@ -41800,6 +41818,34 @@ mod tests {
             right = matched_right.saturating_add(1);
         }
         result
+    }
+
+    #[test]
+    fn elided_edited_run_properties_keep_the_selected_raw_child_after_text() {
+        use super::*;
+        let retained = r#"<x:keep xmlns:x="urn:run-raw">retained</x:keep>"#;
+        let xml = format!(
+            r#"<w:r xmlns:w="{W_NS}"><w:rPr><x:discard xmlns:x="urn:run-raw"/></w:rPr><w:t>new</w:t>{retained}</w:r>"#,
+        );
+        let mut edited = CT_R::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let original = CT_R::new("old");
+        let before = RunSource::capture(Some(&edited), &xml, 0..xml.len()).unwrap();
+        let (raw, typed) = complete_run_selection(&edited);
+        let [(_, ordinal, boundary)] = raw.as_slice() else {
+            panic!("expected one actual selected raw run child");
+        };
+        assert_eq!(*boundary, 2);
+        assert_eq!(edited.properties.as_ref().unwrap().revision_xml.len(), 1);
+        preserve_unmodeled_run_properties(&mut edited, &original);
+        assert!(edited.properties.is_none());
+        let emitted = run_xml(&edited).unwrap();
+        let roles = run_publication_roles(&emitted, &edited, &before, &raw, &typed).unwrap();
+        let [(text, None, Some(_)), (opaque, Some(actual), None)] = roles.as_slice() else {
+            panic!("expected the actual typed and opaque output roles");
+        };
+        assert_eq!(actual, ordinal);
+        assert_eq!(&emitted[text.clone()], "<w:t>new</w:t>");
+        assert_eq!(&emitted[opaque.clone()], retained);
     }
 
     #[test]
