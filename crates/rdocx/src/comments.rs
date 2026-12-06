@@ -8624,8 +8624,8 @@ mod tests {
         }
     }
 
-    const WORD_VERSION: &str = "16.114.4";
-    const WORD_BUILD: &str = "16.114.26110224";
+    const WORD_VERSION: &str = "16.115.3";
+    const WORD_BUILD: &str = "16.115.26112915";
     const WORD_COMMENT_CANDIDATE_SHA256: &str =
         "1189834a3dad8fbaef2867d590e01adfcd3d520aa1181c7a6871bab26f61543b";
 
