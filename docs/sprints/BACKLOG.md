@@ -17267,3 +17267,11 @@ The new malformed justification control currently stops while enumerating the af
 ## Q-S961-INT-3346, Normalize each complex paragraph comparison projection once
 
 Independent source review found that the equal-signature gate supplied already projected paragraph properties, then repeated default-orientation and nonempty checks in the new equality helper. Make equality consume ready projections. Share the existing normalization sequence while preserving each original gate's filters and the changed-text boundary short circuit.
+
+## Q-S961-INT-3347, Close the two raw string assertions in the justification controls
+
+Actual rustfmt rejected two complete-element assertions in the new justification test controls. Both raw string literals are missing their closing hash delimiter. Correct the literal spelling, keep the exact XML expectations, and verify the complete scratch source parses before applying the candidate again.
+
+## Q-S961-INT-3348, Insert composed controls into the actual isolated test module
+
+The isolated composition appended added controls at the final closing brace of an already instrumented comparison file. That brace belonged to a later standalone diagnostic test. Restore the exact previous isolated source, then insert the added controls at the existing test module opening. Retain the unrelated standalone diagnostic and every original source byte.
