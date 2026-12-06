@@ -18540,3 +18540,11 @@ The revised private F286 Native cases all pass. Both binding All cases pass the 
 ## Q-S961-INT-3436, Preserve binding mutant discrimination on reached direct routes
 
 Both revised private binding All cases reach direct-only G2, in-place and two-run RED assertions after the checks that originally stopped the run. For each original mutant keep the actual divergent RED where the direct site is reached. Under the two All modes require genuine absence of that site and the expected unchanged checked fallback behavior. Keep the original operations and explicit per-row outcomes.
+
+## Q-S961-INT-3437, Continue past ordinary attributes in template namespace admission
+
+The fifth independent Q3312 review found that the measured namespace loop stops at a valid ordinary attribute and uses its position for the declaration limit. Match the pinned resolver by continuing after ordinary attributes, counting only namespace declarations and preserving the first real attribute or binding failure. Exercise interleaved attributes on actual success, reached binding failure and a low declaration limit.
+
+## Q-S961-INT-3438, Exercise the actual Field copy charge on the replay handback
+
+The independent Q3434 microscope found that the proposed test reads input credit and leaves actual output spending unchecked. Use separate real operations to show the old copy and the new move, prove the original initial physical copy is still charged and preserve sticky refusal when that initial copy cannot be admitted.
