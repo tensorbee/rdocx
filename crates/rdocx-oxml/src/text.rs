@@ -40626,7 +40626,61 @@ mod tests {
         let run = CT_R::from_xml_fragment_checked(xml.as_bytes()).unwrap();
         let mut saved = Vec::new();
         run.to_xml(&mut Writer::new(&mut saved)).unwrap();
-        assert!(String::from_utf8(saved).unwrap().contains(opaque));
+        let serialized = String::from_utf8(saved).unwrap();
+        let declaration = format!(r#" xmlns:w="{uri}""#);
+        let mut expected = opaque.to_owned();
+        expected.insert_str(opaque.find('>').unwrap(), &declaration);
+        assert_eq!(expected.matches(&declaration).count(), 1);
+        assert_eq!(expected.replacen(&declaration, "", 1), opaque);
+        assert_eq!(serialized.matches(&expected).count(), 1);
+        // This exact isolated writer puts the retained payload in its direct rPr.
+        let tail = serialized.strip_prefix("<w:r><w:rPr>").unwrap();
+        let (actual_payload, _) = tail.split_once("</w:rPr>").unwrap();
+        assert_eq!(actual_payload, expected);
+        assert_eq!(serialized.matches("<w:rPr>").count(), 1);
+        assert!(run.properties.as_ref().unwrap().bold.is_none());
+        // Read the actual namespace-complete raw fragment, not the bare outer run.
+        let mut reader = quick_xml::NsReader::from_str(actual_payload);
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == b"urn:producer")
+        );
+        let quick_xml::events::Event::Start(payload) = event else {
+            panic!("paired opaque payload required")
+        };
+        assert_eq!(payload.name().as_ref(), b"x:payload");
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == uri.as_bytes())
+        );
+        let quick_xml::events::Event::Empty(bold) = event else {
+            panic!("original opaque Word bold required")
+        };
+        assert_eq!(bold.name().as_ref(), b"w:b");
+        let attributes = bold
+            .attributes()
+            .map(|attribute| attribute.unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(attributes.len(), 1);
+        let (namespace, name) = reader.resolver().resolve_attribute(attributes[0].key);
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == uri.as_bytes())
+        );
+        assert_eq!(name.as_ref(), b"val");
+        assert_eq!(attributes[0].key.as_ref(), b"w:val");
+        assert_eq!(attributes[0].value.as_ref(), b"sometimes");
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == b"urn:producer")
+        );
+        let quick_xml::events::Event::End(payload) = event else {
+            panic!("original opaque close required")
+        };
+        assert_eq!(payload.name().as_ref(), b"x:payload");
+        assert!(matches!(
+            reader.read_resolved_event().unwrap().1,
+            quick_xml::events::Event::Eof
+        ));
     }
 
     #[test]
