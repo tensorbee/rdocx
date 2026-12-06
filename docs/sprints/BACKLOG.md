@@ -17765,3 +17765,7 @@ The independent All comparator review found that the runner first pins a result 
 The actual combined Native build rejects the ambiguous borrowed start-tag type in the new comment opener work counter. Specify its existing byte slice type and preserve the bound raw buffer, visited attributes, exact old validations and accounting.
 
 The combined F-X360 and F-X382 source passes all twenty-one scoped selectors and strict Clippy. The actual Source and Bytes factories, the four original destructive F382 inputs, all four retained-reference companions, and the original F407 controls reached their required results.
+
+## Q-S961-INT-3470, Keep the private verification lock distinct from Cargo
+
+The Run 7 controller holds the private target Cargo build lock when it launches Cargo. Use distinct scheduler and private verification locks in a fixed order so Cargo can acquire its own build lock. Bind the same exact applied patch, owners, binary, actual child results and pair evidence throughout the four stages.
