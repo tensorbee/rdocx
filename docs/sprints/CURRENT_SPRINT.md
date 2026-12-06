@@ -17596,3 +17596,441 @@ The first strict scoped lint build rejected one unused glob import in the new sh
 ## Q-S961-INT-3204, Distinguish Word resave package normalization from the CLI destination
 
 The initial exact Word output graph comparison observed that Word recreates an empty footnotes part containing only separator and continuation owners when saving the create-reject result. The CLI output before Word correctly omits the part. Require zero normal owners and references, unchanged unrelated text, no revisions or custody markers, and both SDK passes on the actual Word save. The other three Word outputs retained their original settled note graph.
+
+## Q-S961-INT-3205, Record the actual platform for new archive measurements
+
+The archive recorder inherits a historical platform shared by the older speed results. The current archive measurements ran on macOS 27.2.1 arm64. Record that platform for the affected new archive rows while retaining each older archive and speed row platform and date. Revalidate the actual printed rows and archive sizes after applying the inventory update.
+
+## Q-S961-INT-3206, Keep equivalent drawing-field destinations revision free when compared again
+
+The integrated workspace run and two exact selected Native tests fail in F385 after the resolved output has reopened with zero revisions and passed its first destination checks. Comparing the reopened result against its equivalent original creates revisions. The first failing paths are the rejected Run-granularity drawing-field document and the rejected image graph. Both failures also reproduce on the authentic preserved c62139277 workspace binary, before the F408, F301 and F287 repairs. Preserve both failure epochs and identify the first non-idempotent source or projection before selecting a bounded repair.
+
+The related-story drawing-field graph also fails its repeat revision assertion in an exact run on the integrated binary with the prescribed test stack. Include the related-story case in the repair qualification.
+
+## Q-S961-INT-3207, Preserve imported run property models and prior source shapes
+
+Three exact F386 cases reproduce the literal supported property model failure after compare and flush at comparison.rs:38600. The actual compiled qualification run2 executed all three unchanged whole bodies as cases13 through15 and each passed. Keep the original oracles and do not adopt Q3207 oracle normalization. Keep the opaque source shell and the distinction between self-closing and paired prior property shapes. Trace the first differing property data and restore it at the appropriate parse, comparison or resolution boundary.
+
+## Q-S961-INT-3208, Keep settled terminal hyperlinks revision free on repeat comparison
+
+The exact F389 terminal-link case resolves five revisions and reopens with no remaining revisions in both destinations for each of the four typed-cell and nested cases. Each second comparison introduces revisions at comparison.rs:56812. Locate the difference introduced by the repeat comparison, preserve the actual terminal hyperlink and neighboring structures, and qualify all eight destination phases independently.
+
+## Q-S961-INT-3209, Preserve ordinary and whole-field comparison acceptance destinations
+
+Both issue 425 cases reproduce on the existing integrated Native executable. The ordinary case reaches the acceptance postcondition with a canonical paragraph Simple Field and formatting enabled. The whole-field case reaches the acceptance postcondition with formatting ignored. Identify each differing guard component and preserve the existing conversion and source-policy assertions.
+
+## Q-S961-INT-3210, Reconcile retained comment-root admission with older template cases
+
+The exact F378, F380 and F382 cases hit the F407 orphaned-root refusal in scoped template publication. F378 first reaches changed-comments-some for root 0, F380 reaches S-SOME and S-NONE for root 0, and F382 reaches four template rows for root 1. Compare each fixture's actual retained graph and marker delta to the F407 contract. Preserve the atomic refusal where the contract requires it and keep existing valid comment and numbering coverage.
+
+## Q-S961-INT-3211, Preserve singleton script layout through save and reopen
+
+Both exact issue 290 tests reach the shared save and reopen equality failure at document.rs:78668. The first visible glyph run is rendered at size 6.38 after reopen and 7.0 before save, with different baseline positions. Find the first persisted formatting or layout-state difference before changing the sizing path.
+
+## Q-S961-INT-3212, Reconcile changed-style publication with the actual work counts
+
+The exact issue 437 case reaches document.rs:80452 with write and parse observations [2, 3] against [1, 2]. Locate the additional work and verify the required saved style and root attributes independently of the counter change.
+
+## Q-S961-INT-3213, Account for namespace frame evidence on block main-part writes
+
+The exact main-part namespace shell probe reaches document.rs:81785 with no frame bytes reported, after the old-writer equality and no whole-part scan assertions pass. Trace the actual publication and counter paths and preserve the evidence that distinguishes frame work from whole-part scanning.
+
+## Q-S961-INT-3214, Compare styles append refusals with the finalized full writer
+
+Two exact style append fallback controls fail their expected package byte equations after the current source-backed full writer omits redundant namespace declarations. The first failing fallback cases are changed defaults and a direct style alias. Match the full writer's final admitted output while preserving independent proof of append refusal, unchanged child payload and valid namespace frames.
+
+## Q-S961-INT-3215, Keep ODT loss diagnostics stable for supported default page geometry
+
+Two exact ODT tests fail after reopen. One adds a single final section properties diagnostic to its otherwise identical list. The other shows the retained page-size record position in the parsed default section where the authored model has none. Prove whether the retained record is entirely modeled before projecting the existing default page geometry. Keep diagnostics for unsupported section payload, landscape, changed margins and unrelated numbering losses.
+
+## Q-S961-INT-3216, Distinguish supported alignment from opaque style metadata in checked merge
+
+The exact checked merge control fails at table.rs:6321 in defaults/opaque-child before merging. Both projections retain the same right alignment. The opaque projection also retains the actual qualified alignment element with its producer attribute in a modeled raw slot. Update the oracle to prove both facts independently and keep paragraph retention or erasure checks for every numbered, revision and unknown-source case.
+
+## Q-S961-INT-3217, Verify note section payload with its retained local namespace
+
+The exact lower note-policy test at settings.rs:4670 sees the retained opaque element with its qualified flag and a redundant local producer binding. The changed footnote start 5 is present. Compare the actual structured owner, expanded names and exact payload when recognizing the retained binding. Keep the existing position and note-only modification guarantees.
+
+## Q-S961-INT-3218, Verify the generated styles section unit under its actual publication frame
+
+The exact lower styles test at styles.rs:11077 compares a generated section unit inside the styles publication frame with a detached defaults writer. The first byte differences are generated Word and relationship namespace declarations on the detached section and references. Compare in the equivalent publication frame, prove the case's intended scope difference explicitly, and retain all existing geometry observations.
+
+## Q-S961-INT-3219, Preserve section child writer fidelity in the parent Field test
+
+The exact lower parent Field section matrix reaches a namespace requirements error at text.rs:37594 in the ordinary writer before comparing guarded output. Identify the first actual route and accepted namespace owners, then preserve the original Source and Publication parity, complete payload and large-event work assertions.
+
+## Q-S961-INT-3220, Admit valid authored and conditional styles publication coordinates
+
+Four exact integration tests fail with `invalid styles publication coordinates`. They cover an ordinary authored style graph, conditional run and row layers, Word-region matching and paragraph conditional selection. Trace the actual writer or readback coordinate proof and fix the common failing stage without weakening the exact source, layout or owner assertions.
+
+The exact source-built Word style graph also fails with the same coordinate error. Include its original effective-formatting assertions in qualification.
+
+## Q-S961-INT-3221, Keep retained row and cell properties writable through checked mutation
+
+The exact checked row and cell mutation test fails while saving with `cnfStyle scalar source bounds missing` at integration_test.rs:8250. The exact backtrace identifies the first save at integration_test.rs:9506, before any row or cell mutation. Find the retained conditional scalar and actual writer operand during this original save, then qualify the later mutation and readback. Preserve qualified aliases, neighboring raw fields and source-slot ordering.
+
+## Q-S961-INT-3222, Prove rounded section values while retaining imported measurement spelling
+
+The exact decimal measurement integration test fails on its generated-integer page-size byte expectation. Trace which modeled measurements still round as specified and which original section leaf spellings the writer now retains. Keep every existing non-section rounding check and real readback.
+
+## Q-S961-INT-3223, Verify retained variable columns under their actual Word alias
+
+The exact F269 variable-column test sees an aliased imported section retain `x:pgSz`, `x:cols` and their original children within a valid local Word binding. It compares that output byte-for-byte to a generated `w` section. Preserve both original input spellings, exact qualified geometry and schema sequence rather than requiring the imported alias to be republished with `w`.
+
+## Q-S961-INT-3224, Preserve opaque section siblings during public XML replacement
+
+The exact opaque Word owner corpus test reaches the section XML replacement path and fails with `ordinary raw section sibling has unavailable original output bindings`. Keep the actual section, aliased page geometry and retained opaque qualified payload when proving the publication frame. Leave table and cell owner paths and existing source-context refusal controls intact.
+
+## Q-S961-INT-3225, Account for the actual ordinary field result during template preflight
+
+The exact F360 40-row public Field route case reports one failure at legacy-optional/entity/body/3/v1. The normal template expansion refuses because its emitted normalized result exceeds the recorded preflight source work. Trace the actual generated bytes and their existing accounting owner. Keep the other route outcomes, exact output and existing workload limits.
+
+The completed 126-row template integration vector adds two exact failing rows with the same work refusal, K1-shared-header-scalar-beside-page v1 and X8-items-1 v1. The other rows match the existing vector. Keep the original K1 and X8 successful result, ownership and bookmark assertions in qualification.
+
+## Q-S961-INT-3226, Account for settings payload in the namespace publication oracle
+
+The exact mail-merge and source-part namespace matrix differs in two settings rows. Each row has changed package bytes and an observed foreign-marker count that falls from 4 or 12 to zero. Trace the real settings source and publication before adopting any expected-byte changes. Preserve the original intended unknown-token ownership and expand the source graph proof if necessary.
+
+## Q-S961-INT-3227, Render the correct logical PAGE value across mixed section orientations
+
+The exact mixed-orientation integration case still reopens with the correct section starts, page dimensions and physical page indices. The displayed PAGE fields instead read 0, 0 and 0 at integration_test.rs:1037, where the pinned expected values are 1, 12 and 27. Trace the field's admitted owner and page result selection while preserving the existing geometry and display oracle.
+
+## Q-S961-INT-3228, Verify opaque siblings alongside retained page-size records after section edits
+
+The exact ordered-section mutation saves and reopens before comparing the opaque sibling vector at integration_test.rs:1478. Its parsed owner also has the new page-size source record. Preserve exact opaque sibling bytes and placement, and account for the observed retained page-size record without changing the header and footer graph assertions.
+
+## Q-S961-INT-3229, Reconcile header and footer reuse with the actual bookmark destination
+
+The exact rich-merge graph matrix changes A7 from reuse of the original stories targeting `Target` to separate owned header and footer copies targeting `MailMerge1`. Original parts are still byte-identical. Establish the required binding and reuse contract for that case before changing any expected graph.
+
+## Q-S961-INT-3230, Preserve distinct drawing identities in rich and section template copies
+
+The exact rich-merge graph matrix reaches duplicate authored drawing-ID refusals in both A12 rich and sections. The old expectations qualify distinct document properties, content controls and revision identifiers on the original and copied owners. Trace which physical identifiers the current writer or validation conflates and preserve those distinct identities.
+
+## Q-S961-INT-3231, Report an imported conditional row property loss once in RTF
+
+The exact RTF diagnostic matrix adds only the raw row loss path with `usize::MAX` for the retained `cnfStyle` carrier. The existing modeled conditional row loss is already present. Distinguish represented carrier metadata from independently unsupported content, preserve qualified opaque row diagnostics and keep stable logical paths.
+
+## Q-S961-INT-3232, Anchor bookmark and comment ranges in their accepted paragraph namespaces
+
+Two exact regression cases reach public marker insertion refusal. One adds bookmarks inside and around a content control. The other prepares a comment in a document with an alternate Word prefix before checking removal. Locate the first failure in the physical marker writer or its paragraph proof and preserve the accepted run-index ownership and distinct identifiers.
+
+## Q-S961-INT-3233, Prepare the resumed review prose for tracking
+
+The explicit prose gate found three semicolons in the independent section comparison contract review and three across the retained-comment, settings matrix and drawing-identity reviews. The prepared tracking copies correct those sentences while preserving the decisions and cited evidence. The original reviewed bytes and hashes remain in scratch custody.
+
+## Q-S961-INT-3234, Bind the preflight diagnosis to immutable completed test evidence
+
+The independent evidence review found a whole-file pin on workspace stdout while later suites were still appending. The exact reviewed prefix contains both completed 126-row vectors and matches the original declared hash. Preserve that prefix separately and bind the completed F360 attempt's exact stdout, stderr and terminal receipt before using either record in the diagnosis.
+
+## Q-S961-INT-3235, Preserve a real pending drawing occurrence failure through import reconciliation
+
+The Q3230 source examination found that the existing occurrence transport and its carried edit recipe provide only `Option` seats. One later consumer can be bypassed by a source reuse hit, and another continues on absence. Define a concrete operation-local pending Result at the actual ordinary and fresh consumption boundary. Preserve earlier genuine parser, resource and ownership Results, and keep every unaffected import route unchanged.
+
+## Q-S961-INT-3236, Exclude build locks explicitly from completed target cleanup
+
+The cleanup scope review found that the frozen inventory contains no executable or Cargo and rustc lock files, but the incremental walker relied on the observed filenames for lock safety. Apply the same explicit lock-name and suffix exclusion during discovery and before unlinking even when future target layouts differ.
+
+## Q-S961-INT-3237, Preserve missing original Source disposition before drawing receipt consumption
+
+The independent drawing receipt amendment review found that its proposed final helper error would precede the actual missing original Source branch. Retain the existing builders, current-part lookup, desired comparison and missing-Source disposition for that unselected route. Qualify receipt consumption only on the eligible publication path after its earlier mandatory Results, and keep the ordinary A7 mapping policy independent.
+
+## Q-S961-INT-3238, Authenticate each held cleanup lock against its exact target directory
+
+The cleanup runner review found that the initial absolute lock open checked only the final name. Open every lock relative to the inventory-authenticated parent, validate its regular-file identity and owner, and verify the same live directory entry after acquiring the lock. Keep all three acquired locks through the scoped file operation.
+
+## Q-S961-INT-3239, Record the real drawing receipt work at its reached producer and consumer
+
+The drawing receipt implementation check found that the existing suffix observer starts after both newly proposed work sites can fail. Extend the same observer to capture the actual reached receipt allocation, comparisons and failed prefixes. Keep the existing factory, producer and suffix observations and their classification intact, and qualify the new observations separately.
+
+## Q-S961-INT-3240, Use the allocator's actual drawing frame in the forced-fresh import path
+
+The forced-fresh path discards the wrapped frame returned by its allocator, then computes identity edits against the original owner bytes. Use the real allocated frame for the identity-builder operand and translate its actual edit ranges back to the original frame. Keep other builders on the original data, preserve earlier Results and record any necessary additional work.
+
+## Q-S961-INT-3241, Retain exact test artifacts before selected verification can fail
+
+The selected qualification controller discards emitted Cargo JSON artifacts when a later target in the build fails, and catalogues a discovered executable before binding it to durable custody. Preserve every uniquely authenticated requested artifact before catalogue startup, keep actual compile and catalogue dispositions separate, and execute only the uniquely catalogued exact selectors on those bound bytes. Keep errors visible without treating a zero-test libtest exit as a pass.
+
+## Q-S961-INT-3242, Refresh placed continuous-section furniture field caches
+
+The exact F279 continuous furniture and restart cache regression reaches the existing updated field count assertion with 18 against 27 after page count, section ownership and displayed page number checks pass. The adjacent continuous note-cache case passes the workspace suite. Capture the actual per-kind report and existing diagnostics on the original fixture before changing cache selection or the Word oracle. Preserve the original count and both case vectors.
+
+## Q-S961-INT-3243, Keep the explicit portrait fixture meaningful after source retention
+
+The original producer-noise orientation regression stops before comparison because replaced_copy now retains the explicit imported portrait token. Compare the saved explicit source with a separately constructed absent-orientation counterpart and retain the text-only, absent/default portrait, bookmarked sections and real landscape expectations. Confirm the actual comparison before changing any product orientation rule.
+
+## Q-S961-INT-3244, Diagnose the reached body acceptance projection mismatches
+
+Four exact regression bodies refuse at the existing acceptance projection after paragraph-mark section formatting, hyperlink gain, and whole paragraph hyperlink insertion in canonical and aliased input. Authenticate each actual first differing body item with the existing comparison guard and retain all original formatting and relationship assertions. Group the inspection while keeping causes and qualifications separately evidenced.
+
+## Q-S961-INT-3245, Preserve empty accepted recompare results across the original body cases
+
+Four exact regressions successfully compare, save and accept, then report nonempty accepted recompare diagnostics for the terminal insertion case, imported hyperlink relationship, empty paragraph formatting and revision identity properties. Record the existing diagnostic vectors and the actual remaining revisions independently. Keep all original emptiness and reconstruction assertions.
+
+## Q-S961-INT-3246, Keep packed-field resolution independent of section noise
+
+The exact packed-field case reaches a section formatting-retained diagnostic during the first resolution helper acceptance pass. Identify the actual original and emitted section descriptors. Keep the footer, accepted, rejected and packed variants and original expected diagnostics intact.
+
+## Q-S961-INT-3247, Preserve the real opaque hyperlink descriptor schedule in carried fields
+
+The original carried-fields matrix reaches its opaque hyperlink arm and refuses on the direct source/current hyperlink descriptor count. Record actual source, current and typed counts at the existing guard without weakening it. Keep the preceding five completed arms and the unvisited opaque marker arm.
+
+## Q-S961-INT-3248, Keep the original generated raw payload in XML comparison
+
+The exact unmodelled XML comparison rejects generated raw occurrence Some(0) after lexical, modeled and derived correspondence all fail. Observe the actual finite source/current operands before changing any correspondence rule. Retain the exact unknown bytes, counts and save/reopen assertions. The existing ignored-text raw-child regression independently reaches the same raw occurrence Some(0) refusal. Preserve and rerun that separate original whole case.
+
+## Q-S961-INT-3249, Release the staged drawing frame at the checked owner join
+
+The independent Q3230 source review found that the validated owner index is discarded and each completed drawing receipt still carries the full staged frame into the suffix transport. Adopt a real transition to the checked owner index and exact occurrence rows. Preserve the selected owner and pending error semantics, and release the staged backing at the established join so later consumers do not repeat the owner search.
+
+## Q-S961-INT-3250, Count every reached drawing receipt translation and validation visit
+
+The independent Q3230 source review found incomplete accounting for new inverse-batch and identity visits, consumer sort and final verification work. Use the same reached observer for the exact visits and failure prefixes, qualify its actual producer and consumer with the current test observer enabled, and preserve the original operation results and work limits.
+
+## Q-S961-INT-3251, Emit generated table hyperlinks in their actual Word namespace frame
+
+Seven exact generated Table of Figures document rows in the F334 and F343 matrices add two redundant Word declarations each, with 142 emitted bytes per affected part. F343 sees the same rows in both its plain and marked package vectors. The separate generated table test also stops at the original qualified hyperlink opening check. Trace the actual generated link publication and preserve necessary bindings, aliases, target anchors and unaffected namespace rows. The Q3244 comparison hyperlink projections share a similar observation, but a shared producer remains to be proved.
+
+## Q-S961-INT-3252, Reconcile bibliography row bytes with the actual namespace writer
+
+Twenty-seven rows of the exact 636-line F334 namespace matrix change only the bibliography Custom XML part output. They now show zero redundant local bibliography declarations instead of twenty per changed row, with no observed unresolved or foreign names. Identify the source-approved publication behavior and preserve the exact typed values, relationship parts and original unaffected matrix rows before any oracle correction.
+
+## Q-S961-INT-3253, Verify opaque page-border children under their retained namespace
+
+The exact F201 package publishes the original qualified page-border payload and its spaces. Its separate opaque child now has a closed local producer declaration and fails the literal complete element substring. Verify qualified owner, exact content and allowed closure while retaining foreign attributes, sibling order, border mutation and original refusal assertions.
+
+## Q-S961-INT-3254, Preserve the moved section's opaque qualified child and content
+
+The exact generic move case reaches save after its atomic section-owner refusal controls. Its retained x:keep element preserves the token and text and gains a local producer namespace declaration. Require the exact qualified child, values and preserved operational guard, and decide the appropriate lexical authority from the source contract.
+
+## Q-S961-INT-3255, Keep full-story comparison accepted property results settled
+
+The exact Word full-story matrix reaches nonempty diagnostics when comparing the accepted property result with its intended destination at regression_test.rs:30089. The original test prints no vector. Capture the actual returned diagnostics and preserve the separate Word records, tracked XML, acceptance and rejection checks.
+
+## Q-S961-INT-3256, Reconcile the BOM-prefixed generic TOC operation with its current writer
+
+The exact F334 case BOM-T4-toc-generic-w now succeeds with three results where the matrix expects the former missing start tag error. Only its status, main part and styles part rows differ. Establish the relevant adopted input and writer behavior, then preserve its original source, directive and complete resulting package evidence.
+
+## Q-S961-INT-3257, Verify repeated generated TOC updates with no actual retained-part delta
+
+Both F343 complete public vectors report an empty repeat-updates map where the older matrix expects two specific 67-byte deltas. Confirm the actual repeat entry points, first and second saved bytes, caller scope and marked offsets. Treat this independently of the generated hyperlink redundancy.
+
+## Q-S961-INT-3258, Validate inherited GitHub GET flag order before dispatch
+
+The GH364 first controller run stopped locally before starting any GitHub request. The authenticated prior command places the pagination flags before the repository endpoint. Check that exact inherited ordering, retain the stopped attempt, and run the same eleven read-only request arguments.
+
+## Q-S961-INT-3259, Preserve the original opaque property hierarchy through issue 425 acceptance
+
+Three named issue 425 variants reach the guard at body item 1. Their actual differing operands contain an extra generated italic closure record and indexed placement. The original authored opaque property and its lawful placement are present. Check the exact variants on the reviewed Q3209 candidate before selecting any further producer correction. Keep every original operation, opaque owner and precedence assertion.
+
+## Q-S961-INT-3260, Keep a protected source owner unchanged when the edited input preserves its identity
+
+The exact issue 425 protected-source positive case refuses changes to a paragraph holding a tracked revision at regression_test.rs:415547. Establish the actual protected owner and compared source operands that triggered this decision. Keep the original positive identity proof and every prior-revision negative and atomicity assertion.
+
+## Q-S961-INT-3261, Keep the comment owner and its tracked neighbors settled on a second comparison
+
+The exact issue 425 adjacent comment graph case completes its earlier assertions, then returns nonempty diagnostics at the existing second compare. Record the actual returned diagnostics and resulting modeled revision inventory. Retain the comment marker, definition, note and held-source assertions in the full original cases.
+
+## Q-S961-INT-3262, Retain settled modeled formatting on the accepted recompare
+
+The exact modeled-formatting regression accepts the first tracked output and then reports nonempty diagnostics on its accepted recompare. Inspect the real diagnostic categories and revisions before assigning a shared cause with Q3245. Preserve modeled formatting geometry, both resolution destinations and original equality conditions.
+
+## Q-S961-INT-3263, Preserve the joined paragraph text in accepted navigation
+
+The exact navigation parity check preserves all three numbering labels but reports OMEGA where the resolved source contains JOINED OMEGA. Identify the actual accepted paragraph-mark join and navigation projection before changing ownership logic. Keep source, accepted and rejected paths, list numbering and full text checks.
+
+## Q-S961-INT-3264, Refresh actual Word PAGE and PAGEREF caches across a section restart
+
+The exact F279 restart case retains five old cache strings. Body B2 PAGE and body B1/B2 plus footer and header PAGEREF should be 7. The other observed cached values retain their prior expectations. Capture actual update-report and layout-placement evidence against the pinned Word case before touching selection or the oracle. Keep this distinct from Q3242 until the first failure is traced.
+
+## Q-S961-INT-3265, Preserve bounded stable ordering of drawing receipt edits
+
+The Q3249/Q3250 source successor replaces the stable library sort with explicit insertion sorting, adding a quadratic worst case on the full combined list. Retain the existing stable library ordering and error sequence. Observe actual comparator visits and the actual sort input length using the existing work observer. Report standard-library scratch and moves as unmeasured in source counters, qualify actual resource limits separately, and keep the recovered owner-index and frame release changes.
+
+## Q-S961-INT-3266, Prove held model and package allocation identity on refusal
+
+The independent compound comparison review found that model and package value comparisons do not detect a replacement by equal-valued allocations. Keep the existing value and exact refusal checks. Add pointer identity checks using the existing model dereference and shared part handles for the receiver, held receiver and edited input, with the held identifier allocation checked as well.
+
+## Q-S961-INT-3267, Correct line citations after adding held allocation assertions
+
+The affected review closed the held-identity source defect and found two stale candidate line numbers in the selector manifest. Bind the two exact function names to their actual candidate lines 68315 and 68350, preserve the previously reviewed manifest, and keep source and selector names exact.
+
+## Q-S961-INT-3268, Preserve settled reordered drawing paragraphs
+
+The exact reordered-drawing case accepts the tracked output, then returns nonempty diagnostics on the existing recompare at regression_test.rs:42305. Record its actual diagnostic result before assigning a cause. Keep the expected drawing identities, final order, empty diagnostic and no-model-dump requirements.
+
+## Q-S961-INT-3269, Reconcile the F342 imported footnote picture namespace vector
+
+One exact F342 every-part corpus row differs. The actual imported footnote picture part is 1067 bytes with hash prefix 902f53d2 and no redundant declarations, while the earlier assertion expects 1214 bytes and both redundant Word and relationships declarations on the footnote. Bind the actual typed picture, old and emitted scope, and approved intent before any oracle change. Preserve the complete corpus and immutable hash harness baseline.
+
+## Q-S961-INT-3270, Keep bold run mutation publication and opaque raw boundary order
+
+The exact run-mutation regression cannot find the old literal bold opening after applying set_bold to the run that carries an opaque rStyle child. Inspect the actual emitted property and parsing scope before changing the ordering assertion or writer. Keep raw child bytes, style order, the modeled bold value and remaining real mutations.
+
+## Q-S961-INT-3271, Make story item and paragraph text agree on physical breaks
+
+The exact text parity regression first fails at the Paragraph read on case four, before that case reaches the StoryItem assertion. Its selected Simple result contains the Field form-feed and vertical-tab characters. Source inspection identified the distinct StoryItem ordinary-break route. Follow the approved F349 Simple result display contract and preserve the ordinary and complex field, tab and break controls through their normal public entries.
+
+## Q-S961-INT-3272, Resolve the expected body and related drawing identities in text-only comparison
+
+The exact text-only drawing case reaches the resolved main part and sees original drawing 31 where the acceptance checks require drawing 32. Preserve the canonical body, header and footer fixtures and both resolution vectors. Prove the actual retained drawing selection and distinguish this from the separate settled-recompare diagnostics.
+
+## Q-S961-INT-3273, Keep settled reference leaves revision free through the CLI
+
+The original CLI reference-leaf case reaches one remaining revision where its repeat saved destination requires zero. Preserve both actual CLI destinations and exact selected variant coverage. Relate the actual CLI repeat metadata to the reviewed Native section comparison repair before assigning its producer.
+
+## Q-S961-INT-3274, Preserve CLI run-property presence after resolution
+
+The exact original CLI run-property presence case returns nonempty diagnostics on a repeated selected comparison. Keep the original public subcommands, property presence and emitted prior-shell checks. Capture the actual returned vector and verify the relevant Native repair with the same source.
+
+## Q-S961-INT-3275, Keep mixed CLI property-source projections usable
+
+The exact mixed CLI property-source case returns nonempty diagnostics at its original projected-destination check. Observe the original JSON diagnostics for the exact operation and retain all original supported/opaque controls and both selected destinations.
+
+## Q-S961-INT-3276, Preserve literal Markdown field breaks at the real source boundary
+
+The exact F203 Markdown lower package test produces before, after and end separated by single line feeds and fails its original expected text. Trace the actual Field and Markdown newline authority before deciding a repair. Retain the original literal whitespace and source boundaries.
+
+## Q-S961-INT-3277, Admit the original raw section bindings in duplicate numbering layout
+
+The exact issue 423 layout control refuses during its ordinary section publication with unavailable original raw sibling bindings. Preserve its duplicate-numbering overlay, Native control outputs and genuine namespace context. Determine applicability of the existing Q3224 binding investigation at this separate call site.
+
+## Q-S961-INT-3278, Preserve the legacy detached literal selector boundary
+
+The exact scoped literal carrier case sees one inherited-only qualified q item where the original detached wrapper selector expects zero. Identify the actual owning frame and selected producer, preserving the legacy fallback and selected table cell and opaque companion evidence.
+
+## Q-S961-INT-3279, Keep scoped template text in nested textbox controls and revisions
+
+The exact lower nested textbox control and revision test reads an empty string at its original selected text assertion. Inspect the actual authoritative Source selection and retained accepted text. Keep the same controls, revisions and original lexical source bytes.
+
+## Q-S961-INT-3280, Preserve atomic nested textbox publication refusal
+
+The exact checked placeholder mutator test now gets a successful textbox Result where its original nested-publication refusal is required. Locate the actual writer branch and validation context, keeping all original raw owners and atomicity predicates until the valid intended outcome is established.
+
+## Q-S961-INT-3281, Keep aliased hyperlink runs across local Word prefix shadows
+
+The exact lower revision hyperlink test reaches a missing old literal wx:rStyle position after successful accepted text, revision IDs, ten foreign occurrences and existing raw/run boundary checks. Inspect the actual qualified opening and scope. Keep shadowed names, typed properties and all original package fragment assertions.
+
+## Q-S961-INT-3282, Preserve qualified paragraph revision attributes under an alias
+
+The exact lower revision attribute case fails its expected qualified aliased paragraph-change opening. Read the actual emitted namespace and modeled attributes before changing either projection. Keep the foreign lookalikes and original namespace checks.
+
+## Q-S961-INT-3283, Preserve the exact prior italic revision subtree where required
+
+The exact lower revision roundtrip output preserves prior italic, ID 6 and author Fox. Its rPrChange opening adds a local Word declaration, so the old literal substring fails. Identify the actual source versus emitted scope and keep every original metadata and roundtrip predicate.
+
+## Q-S961-INT-3284, Preserve qualified aliased outline properties on run mutation
+
+The exact lower run property case parses six locally qualified q children and writes without a property edit. It emits a local q namespace declaration beside a generated Word outline. Establish its actual input and output scope before changing the asserted opening. Keep all modeled properties and qualified aliases.
+
+## Q-S961-INT-3285, Account for actual retained run-property revision bytes in the ordered field wrapper
+
+The exact lower issue 425 ordered-result case reaches a copied-buffer count of 304 at the run-property revision raw assertion. Trace actual copied allocations and retained wrapper positions. Keep the original nested construction, prefix and resource controls.
+
+## Q-S961-INT-3286, Qualify the section property roster under the actual styles output frame
+
+The exact complete lower Field paragraph-property roster first differs at canonical sect_pr ordinary output. Reuse the actual styles frame when scope is required and preserve exact ordinary versus Field semantics, old first errors, and every other typed owner result.
+
+## Q-S961-INT-3287, Verify the additional lower styles coordinate refusal routes
+
+Three exact lower styles cases refuse with invalid styles publication coordinates, covering typed nested owners, a started scalar and started border edges. Exercise their unchanged original assertions alongside the Q3220 selected fix. Record whether each reaches the same empty-raw copied frame before assigning credit.
+
+## Q-S961-INT-3288, Preserve duplicate style border payload when clearing modeled edges
+
+The exact duplicate-style border clear saves 740 bytes, then reopens and saves 647. The second output drops local q and f declarations only on the final retained border. The first writer uses a changed merge and the second writer uses its unchanged copy path. Identify the actual conservative and compaction operands while retaining byte equality, original opaque interior and duplicate suppression.
+
+## Q-S961-INT-3289, Verify the aliased style paragraph properties in the actual output scope
+
+The exact linked-style roundtrip cannot find its aliased paragraph property with the expected local declaration. Prove effective ownership of the emitted spacing and actual surrounding frame before deciding the literal assertion. Preserve the original aliases, UI flags and schema order.
+
+## Q-S961-INT-3290, Preserve actual raw namespace meaning in field publication
+
+Six exact lower Field cases refuse with retained raw XML namespace meaning would change. The cases cover destination scopes and ordinary named and unnamed legacy result and instruction owners. Authenticate first refusal branches, original declared scope, physical retained raw tokens, and old Field budgets independently. Do not suppress the scope guard or infer a shared cause from the message alone.
+
+## Q-S961-INT-3291, Preserve the exact opaque checked-property payload
+
+The exact lower F211 checked invariant case stops at its missing opaque saved bytes assertion. Identify the original admitted property and actual emitted raw fragment without changing allowed/refused input branches. Keep original lexical authority and all error and rollback cases.
+
+## Q-S961-INT-3292, Check the current Native renderer defaults alongside WASM isolation
+
+The exact native-default and WASM manifest test expects the former one-feature Native default list. The approved current list also includes render and html-import, while system-fonts still routes through both original native providers and WASM inherits defaults off. Keep the original workspace dependency and WASM isolation assertions while checking the actual adopted Native defaults.
+
+## Q-S961-INT-3293, Restore isolated source before reporting a staging interruption
+
+The independent controller review found the failure handler could lose both the restored files and their backup if a diagnostic write failed or a formatting child was interrupted. Stop and reap the owned formatting child before restoring. Retain an authenticated backup until every original file and mode is restored, then record the failure and remove that verified temporary backup. Keep the original reviewed controller evidence.
+
+## Q-S961-INT-3294, Authenticate the current minimal SmartArt source before fallback checks
+
+The exact presentation integration test preserves both handwritten note parts, then reaches a generated source archive SHA mismatch before the existing fallback-render assertions. Retain the actual automatically saved attribution deck and authenticate the original and current package contents. Preserve the full expected fallback markers and ink bounds and determine an intentional difference before changing any fixture oracle.
+
+## Q-S961-INT-3295, Check current presentation renderer dependency defaults
+
+The presentation renderer manifest test expects the former default list without html-import. Verify the adopted F308 facade and binding feature lists against their actual manifests while preserving all existing dependency direction, optionality and font assertions.
+
+## Q-S961-INT-3296, Check current presentation Native defaults in the WASM profile contract
+
+The presentation WASM manifest test stops at the former facade default list without html-import. Check the approved current defaults and retain all explicit reduced/full profile, Native dependency and WASM isolation requirements.
+
+## Q-S961-INT-3297, Qualify the package reader in the F342 byte-custody test
+
+The staged Native build rejected the new F342 test at regression_test.rs:419536 because OpcPackage is not imported into that outer test scope. Use the existing fully qualified package reader. Keep the original input, physical note byte assertion, corpus and all other staged source unchanged. The compiler failure ran no Native bodies.
+
+## Q-S961-INT-3298, Trace the three remaining lower styles coordinate refusals after the scoped fix
+
+The actual staged lower run passes 25 selected tests, including the re-scoped full Styles rosters. All three original Q3287 cases still refuse with invalid styles publication coordinates. Preserve their exact assertions and identify their distinct reached coordinate operands on this candidate before changing its additional styles writer path.
+
+## Q-S961-INT-3299, Carry the issue 425 toggle proof through the aliased ordinary result
+
+The actual staged run passes the former canonical issue 425 whole-field failure and its fresh toggle, shadow and raw controls. The exact ordinary matrix advances to alias/paragraph/converted=false/ignore_formatting=false, then refuses acceptance at body item 0. Preserve the now reached canonical and existing strict controls. Capture actual alias acceptance operands using the staged executable before changing the bounded toggle producer.
+
+## Q-S961-INT-3300, Correct the first failure seat of the reopened Styles scalar case
+
+The independent Q3298 review found the case120 handover misclassifies the actual refusal. Its initial underline Double save, foreign content checks and reopened typed value pass. The final reopened save at styles.rs:10008 returns the coordinate error before byte equality. Preserve the original handover and diagnostic patch, and use the corrected evidence classification.
+
+## Q-S961-INT-3301, Keep the marked styles fallback fixture inside its intended admission domain
+
+The staged unproved modes fallback control reaches its explicit marked-fixture length premise at document.rs:81358. The finalized namespace compaction changes the generated-length comparison. Keep original root, scope, order, encoded fixture and old first-error requirements. Adjust only the actual fixture premise after proving the intended refusal branch is reached.
+
+## Q-S961-INT-3302, Check duplicate aliased paragraph properties in the retained merge context
+
+The staged checked merge now reaches defaults/duplicate-children. Both observed models resolve right alignment. The actual model also retains the exact aliased q:jc raw element and ordered slot, where the older expected model has no raw entries. Qualify its actual retained meaning and preserve all subsequent mutation and context assertions.
+
+## Q-S961-INT-3303, Bind the pinned LibreOffice tools for the selected Word-region retry
+
+The selected conditional region test advances past the previous publication error and stops at the missing LibreOffice executable. The selected runner did not inherit the proven oracle prefix from the workspace run. Verify the same version and binary hashes, then run the exact actual integration body with the required macOS application services and preserve the Word and rendering assertions.
+
+## Q-S961-INT-3304, Trace the remaining duplicate raw RTF row conditional diagnostic
+
+The staged bounded predicates and both scanner controls pass. The original complete RTF case still reports one extra raw row cnfStyle diagnostic at the actual sentinel slot. Determine the actual retained raw carrier and live typed conditional value before changing the selection predicate. Preserve all other row and cell loss entries and original DOCX content.
+
+## Q-S961-INT-3305, Preserve both controlled physical run property sources after reopen
+
+The staged lifecycle passes the three original F386 cases, then the separate controlled-run provenance case returns nonempty diagnostics on its original reopened repeat. Retain the existing control-specific property, source and revision inventory assertions. Capture its actual returned diagnostics before assigning a shared toggle or section cause.
+
+## Q-S961-INT-3306, Use a genuinely failing old writer input in the section error precedence rider
+
+The new compound control supplies an incomplete raw tag that the old writer passes through as bytes. Its expected error premise therefore fails before the comparison. Use a source-proven existing raw output refusal and keep the old/new error equality, unchanged original and edited values, and zero allocated revision checks.
+
+## Q-S961-INT-3307, Establish genuine copied comment admission for the F382 companion
+
+All four original inputs pass their exact atomic orphan refusal assertions and the zero-iteration retained-reference companion passes. The two nonzero ordinary companions refuse at real fragment ownership admission, and the formatter companion observes no callbacks before its refusal. Trace the actual fragment completeness requirement. Preserve the original inputs, zero companion and all genuine existing comment copy cases, and require an admitted nonzero public topology with complete ownership before claiming those results.
+
+## Q-S961-INT-3308, Keep explicit and absent portrait comparisons settled after the fixture reaches them
+
+The revised exact orientation fixture preserves explicit portrait and exercises the intended comparison. It now reaches the existing section formatting-retained diagnostic during its resolution helper. Preserve both original orientations and real landscape control. Inspect actual section records, default equivalence and reached writer operands before extending the comparison projection.
+
+## Q-S961-INT-3309, Bind the F378 old-owner helper to its real executable parent
+
+The selected roster incorrectly names a non-test helper. The actual compiled case056 calls it through the N-F-END row, which passes. Preserve the originally reported catalogue mismatch and bind the requirement to its genuine whole-case runner and reached row. Do not count a separate helper test execution.
+
+## Q-S961-INT-3310, Allocate fresh numbering evidence directories for the exact F380 retry
+
+The F380 selected aggregate reaches its numbering tails after the early comment work but fails the mandatory oldP evidence-directory setup. Allocate distinct owned oldP and pair directories and rerun the actual whole compiled case. Retain the original observed refusal/setup results and generated packages for the exact successful tails.
+
+## Q-S961-INT-3311, Preserve the physical body drawing source in the ID-only comparison control
+
+The staged F126 ID-only pair passes zero diagnostics and zero revisions and retains drawing ID 31 and name in all three stories. The strengthened exact archive check finds an otherwise identical package with one changed main part. It adds 231 declaration bytes at one owner. Determine the actual frame insertion and preserve the intended no-op source custody. The separate genuine non-ID extent control remains unvisited.
+
+## Q-S961-INT-3312, Design a bounded template admission proof for a retained comment reference
+
+The nonzero F382 companion selects a real paired range with 110 events and retains its sole original point in an actual outside item. The current fragment importer requires 111 for each selected root, before callback replay. Prove complete original ownership, exact selected range and exact retained point in the same actual template operation. Keep ordinary and general fragment admission, final F407 checks, real distinct copied IDs and resource limits. Obtain independent contract review before any wider template-only admission is implemented.
