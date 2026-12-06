@@ -18374,3 +18374,15 @@ Strict Clippy reports four redundant borrows in the drawing model snapshots. For
 ## Q-S961-INT-3395, Use literal bytes for the repeated drawing fixture
 
 Strict Clippy identifies a format call with no substitutions. Build the same owned bytes from the literal and preserve the ordinary planner and retained-source assertions.
+
+## Q-S961-INT-3396, Verify the foreign section stamp in the actual output frame
+
+The new section columns control reaches the locally closed partner but fails its single-quoted foreign stamp substring. Inspect the emitted root attribute value and actual binding, then preserve the positive leaf and the prohibition against rebinding the section.
+
+## Q-S961-INT-3397, Exercise the actual detached section refusal
+
+The new adverse corpus control writes through the ordinary route that Q3224 now admits. Keep the same opaque payload and use the existing detached Publication route with its actual context to retain the accepted foreign-binding refusal. Keep every other adverse branch and the finite writer control.
+
+## Q-S961-INT-3398, Name the two borrowed columns namespace frames
+
+Strict Clippy reports the repeated borrowed slice tuple in the columns closure helper. Give the existing pair a private type name. Preserve its borrow lifetime, measured read work and atomic commit.
