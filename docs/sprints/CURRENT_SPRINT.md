@@ -19560,3 +19560,15 @@ The expanded mixed native case failed on authored drawing ID 51 before producing
 ## Q-S961-INT-3686, Exercise opaque and shadowed drawing claims through a loadable fixture
 
 The expanded native opaque and shadowed source case stopped because a required drawing ID was missing at load. Keep the intended namespace, raw attribute and shadowed-name distinctions with valid typed ownership, then exercise the real public comparison and custody assertions.
+
+## Q-S961-INT-3687, Authenticate focused gate inputs and final qualification
+
+Independent review found that the successor controller accepted source afterimages and a report independently and exposed only a native success field. Bind every changed source afterimage to the exact author manifest and independent report. Require the complete exact Word artifact inventory, checks, lint, formatting and prose results before emitting combined focused qualification.
+
+## Q-S961-INT-3688, Refuse lingering descendants in focused verification
+
+Independent review found that a successful direct child could leave descendants that required draining and still qualify the focused suite. Record the complete ownership facts and refuse a row if descendants lingered, extra custody was required or the process group was unproved.
+
+## Q-S961-INT-3689, Make focused source placement and restoration atomic
+
+Independent review found that a partial in-place owner write could fall outside the restoration inventory. Admit only exact clean owners, use same-directory atomic replacements and restore each owned changed file under the same compiler lease. Record any restoration fault and withhold qualification.
