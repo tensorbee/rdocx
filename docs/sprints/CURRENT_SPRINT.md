@@ -18926,3 +18926,11 @@ The repaired Native path passes the original comparison and public accept, then 
 ## Q-S961-INT-3528, Bind typed drawing pictures to their actual copied destination graph
 
 The repaired Native binary builds but three real typed and mixed comparison bodies fail the pending picture graph check. Trace the admitted source and actual remapped package destinations, retain independent picture targets, and require both physical roles to stay bound before the inverse record is published. Repeat the original and new public operations and verify the Word inputs.
+
+## Q-S961-INT-3529, Import the receipt symbols used by the chart fixture
+
+The exact chart and frame test build failed because the chart test could not see four private receipt constants. Import those existing symbols in the chart test and retain the existing graph and fallback assertions. The corrected build and four scoped chart and frame cases passed.
+
+## Q-S961-INT-3530, Use a valid anchored drawing wrap choice in the Word fixtures
+
+Installed Word refused both the raw and projected typed pending documents at open. The exact SDK and XML checks found that the shared fixture omitted the mandatory wrap choice before its drawing properties. Author the legal wrap choice in that fixture, regenerate the eleven packages and rerun SDK and installed Word validation on the new bytes.
