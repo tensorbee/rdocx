@@ -2643,8 +2643,29 @@ physical identities to agree before allocation. Each paired run owns one
 receipt with ordered, disjoint drawing entries. Reopened resolution binds the
 actual part, graph, run, revision, marker and each qualified drawing position
 before editing. Pending receipts follow the actual range and hash changes.
-The extended envelope remains while any extended receipt survives. When only
-v1 receipts remain, the package uses the original v1 envelope. Completed
+The extended envelope remains while any extended receipt survives. A separate
+version 3 move receipt admits only a uniquely source-bound direct main-body
+inline picture pair, with at most one empty direct text sibling. Its two real
+input graphs, canonical positive ID spellings and unchanged run meanings must
+agree before a fresh physical ID is assigned to the generated move-to copy.
+The actual move-from copy remains unchanged. Semantic content move owners,
+never paragraph property move markers, establish the two emitted slots after
+all paragraph mark mutations and before source interleaving. The ordinary
+physical duplicate guard remains unchanged.
+
+The move receipt binds its shared move revision, both exact whole-run ranges,
+namespace scopes, graphs and side-specific literal IDs. Version 3 remains only
+while a move receipt survives. Removing its last row downgrades to the original
+version 2 or version 1 envelope according to the remaining receipt kinds.
+Version 1 and version 2 records keep their existing admission and byte format.
+A move selection must resolve both halves, with one actual renderer range
+surviving and the counterpart absent. Settlement removes only its owned marker
+and restores the selected side's exact admitted ID spelling. A separate
+operation-local witness retains the final part hash, survivor range and hash,
+real namespace scope, unique qualified identity and intended image graph
+through staged reopen, including when no receipt row or sidecar remains.
+A missing, relocated or substituted survivor refuses before publication.
+When only v1 receipts remain, the package uses the original v1 envelope. Completed
 resolution restores the authored insertion identities when the old run is
 gone and keeps the temporary identities when both runs survive. The existing
 authored duplicate rules and physical relationship ownership remain in

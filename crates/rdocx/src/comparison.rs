@@ -751,6 +751,613 @@ struct Metadata<'a> {
 }
 
 // Operation-owned plain receipts. These are never reconstructed from model equality.
+#[derive(Clone, Debug)]
+pub(crate) struct MoveDrawingDebt {
+    pub(crate) original_id: u32,
+    pub(crate) temporary_id: u32,
+    pub(crate) from_literal: String,
+    pub(crate) to_literal: String,
+    pub(crate) graphs: [DrawingPictureGraph; 2],
+}
+
+impl MoveDrawingDebt {
+    fn record(&self) -> serde_json::Value {
+        serde_json::json!({
+            "kind": "direct-inline-picture", "original_id": self.original_id,
+            "temporary_id": self.temporary_id, "from_literal": self.from_literal,
+            "to_literal": self.to_literal,
+            "graphs": self.graphs.each_ref().map(DrawingPictureGraph::record),
+        })
+    }
+
+    pub(crate) fn from_record(value: &serde_json::Value) -> Option<Self> {
+        let row = exact_drawing_fields(
+            value,
+            &[
+                "kind",
+                "original_id",
+                "temporary_id",
+                "from_literal",
+                "to_literal",
+                "graphs",
+            ],
+        )?;
+        if row.get("kind")?.as_str()? != "direct-inline-picture" {
+            return None;
+        }
+        let original_id = u32::try_from(row.get("original_id")?.as_u64()?).ok()?;
+        let temporary_id = u32::try_from(row.get("temporary_id")?.as_u64()?).ok()?;
+        let from_literal = row.get("from_literal")?.as_str()?.to_owned();
+        let to_literal = row.get("to_literal")?.as_str()?.to_owned();
+        if original_id == 0
+            || temporary_id == 0
+            || original_id == temporary_id
+            || canonical_move_drawing_id(&from_literal) != Some(original_id)
+            || canonical_move_drawing_id(&to_literal) != Some(original_id)
+        {
+            return None;
+        }
+        let [old, new] = row.get("graphs")?.as_array()?.as_slice() else {
+            return None;
+        };
+        Some(Self {
+            original_id,
+            temporary_id,
+            from_literal,
+            to_literal,
+            graphs: [
+                DrawingPictureGraph::from_record(old)?,
+                DrawingPictureGraph::from_record(new)?,
+            ],
+        })
+    }
+
+    pub(crate) fn checked_run(
+        &self,
+        run: &str,
+        scope: &NamespaceBindings,
+        side: usize,
+    ) -> Option<Range<usize>> {
+        let (span, embed) = move_picture_publication(run, scope)?;
+        let expected = if side == 0 {
+            self.from_literal.as_str()
+        } else {
+            return (side == 1
+                && run.get(span.clone())? == self.temporary_id.to_string()
+                && embed == self.graphs[1].embed)
+                .then_some(span);
+        };
+        (run.get(span.clone())? == expected && embed == self.graphs[0].embed).then_some(span)
+    }
+}
+
+// A reserved field alone cannot reclassify an old row. Legacy v1 accepted
+// ignored extra fields, so only the jointly exact new wire identity is v3.
+pub(crate) fn drawing_row_is_move(row: &serde_json::Value) -> bool {
+    let fields = [
+        "part",
+        "role",
+        "source_hash",
+        "locator",
+        "old",
+        "new",
+        "marker_prefix",
+        "mc_prefix",
+        "ignorable_key",
+        "preserve_key",
+        "prior_ignorable",
+        "prior_preserve",
+        "move",
+    ];
+    if exact_drawing_fields(row, &fields).is_none() || row["role"].as_str() != Some("document") {
+        return false;
+    }
+    let Some(moved) = MoveDrawingDebt::from_record(&row["move"]) else {
+        return false;
+    };
+    let Some(id) = row["old"]["revision"]
+        .as_u64()
+        .and_then(|id| i32::try_from(id).ok())
+    else {
+        return false;
+    };
+    row["locator"].as_str() == Some(move_drawing_debt_locator(id, moved.temporary_id).as_str())
+}
+
+fn canonical_move_drawing_id(value: &str) -> Option<u32> {
+    if value.is_empty() || value.len() > 10 || !value.bytes().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    let id = value.parse::<u32>().ok()?;
+    (id != 0 && id.to_string() == value).then_some(id)
+}
+
+pub(crate) fn move_drawing_debt_locator(id: i32, temporary: u32) -> String {
+    format!("v3:move:{id}:{temporary}")
+}
+
+pub(crate) fn qualified_drawing_id_counts(xml: &[u8]) -> Result<HashMap<u32, usize>> {
+    const WP: &[u8] = b"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+    let mut reader = NsReader::from_reader(xml);
+    let mut counts = HashMap::new();
+    loop {
+        let (namespace, event) = reader
+            .read_resolved_event()
+            .map_err(|error| Error::Other(error.to_string()))?;
+        match event {
+            Event::Start(element) | Event::Empty(element)
+                if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == WP)
+                    && element.local_name().as_ref() == b"docPr" =>
+            {
+                for attribute in element.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    if attribute.key.as_ref() != b"id" {
+                        continue;
+                    }
+                    let value = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                        .map_err(|error| Error::Other(error.to_string()))?;
+                    if let Ok(id) = value.trim().parse::<u32>() {
+                        *counts.entry(id).or_insert(0usize) += 1;
+                    }
+                }
+            }
+            Event::Eof => return Ok(counts),
+            _ => {}
+        }
+    }
+}
+
+/// The new finite move role permits only a direct inline picture and zero text.
+/// All namespace and raw-byte meaning checks still use the actual input scope.
+pub(crate) fn move_picture_publication(
+    xml: &str,
+    parent: &NamespaceBindings,
+) -> Option<(Range<usize>, String)> {
+    const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+    const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+    const R: &[u8] = b"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    let id = drawing_publication_id_span(xml, parent)?;
+    let closed = source_fragment(xml, parent).ok()?;
+    let tree = crate::revision::XmlTree::parse(closed.as_bytes()).ok()?;
+    let root = &tree.elements[tree.root];
+    if !root.word || root.local != "r" {
+        return None;
+    }
+    let mut drawings = 0;
+    let mut texts = 0;
+    for index in &root.children {
+        let child = &tree.elements[*index];
+        if !child.word {
+            return None;
+        }
+        match child.local.as_str() {
+            "rPr" if *index == *root.children.first()? => {}
+            "t" if texts == 0
+                && drawings == 0
+                && child.children.is_empty()
+                && closed.get(child.open_end..child.close_start)?.is_empty() =>
+            {
+                texts += 1;
+            }
+            "drawing" if drawings == 0 => {
+                drawings += 1;
+            }
+            _ => return None,
+        }
+    }
+    if drawings != 1 {
+        return None;
+    }
+    let facts = whole_namespace_uses(&closed, &Vec::new()).ok()?;
+    if facts.iter().any(|fact| {
+        matches!(fact, WholeNamespaceUse::Element { local, namespace, .. }
+        if namespace.as_deref() == Some(WP) && local == "anchor")
+    }) {
+        return None;
+    }
+    let mut reader = NsReader::from_str(&closed);
+    let mut embed = None;
+    loop {
+        let (namespace, event) = reader.read_resolved_event().ok()?;
+        match event {
+            Event::Start(element) | Event::Empty(element)
+                if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == A.as_bytes())
+                    && element.local_name().as_ref() == b"blip" =>
+            {
+                if embed.is_some() {
+                    return None;
+                }
+                for attribute in element.attributes() {
+                    let attribute = attribute.ok()?;
+                    let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                    if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == R)
+                        && local.as_ref() == b"embed"
+                    {
+                        if embed.is_some() {
+                            return None;
+                        }
+                        embed = Some(
+                            attribute
+                                .decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    reader.decoder(),
+                                )
+                                .ok()?
+                                .into_owned(),
+                        );
+                    }
+                }
+            }
+            Event::Eof => return Some((id, embed?)),
+            _ => {}
+        }
+    }
+}
+
+#[derive(Clone)]
+struct MoveDrawingSource {
+    paragraph: usize,
+    role: usize,
+    source: RunSource,
+    literal: String,
+    graph: DrawingPictureGraph,
+}
+
+fn direct_move_picture(run: &CT_R) -> Option<&str> {
+    let drawing = match run.content.as_slice() {
+        [RunContent::Drawing(drawing)] => drawing,
+        [RunContent::Text(text), RunContent::Drawing(drawing)] if text.text.is_empty() => drawing,
+        _ => return None,
+    };
+    if drawing.anchor.is_some() {
+        return None;
+    }
+    let inline = drawing.inline.as_ref()?;
+    (!inline.embed_id.is_empty() && inline.link_id.is_none() && inline.chart_rel_id.is_none())
+        .then_some(inline.embed_id.as_str())
+}
+
+fn move_publication_run(
+    xml: &str,
+    parent: &NamespaceBindings,
+    kind: rdocx_oxml::RevisionKind,
+    id: i32,
+    metadata: &Metadata<'_>,
+) -> Option<(Range<usize>, NamespaceBindings)> {
+    let (wrapped, offset) = story_wrapper(xml, parent).ok()?;
+    let tree = crate::revision::XmlTree::parse(&wrapped).ok()?;
+    let mut matching = tree.elements.iter().enumerate().filter(|(index, node)| {
+        tree.semantic_element(*index)
+            && node
+                .revision
+                .as_ref()
+                .is_some_and(|metadata| metadata.kind == kind && metadata.id == id)
+            && !node.parent.is_some_and(|parent| {
+                tree.elements[parent].word && tree.elements[parent].local == "rPr"
+            })
+    });
+    let (_, revision) = matching.next()?;
+    if matching.next().is_some()
+        || revision.children.len() != 1
+        || !revision.revision.as_ref().is_some_and(|actual| {
+            actual.author == metadata.author
+                && actual.timestamp.as_deref() == Some(metadata.timestamp)
+        })
+    {
+        return None;
+    }
+    let run = &tree.elements[revision.children[0]];
+    if !run.word || run.local != "r" {
+        return None;
+    }
+    let range = run.start.checked_sub(offset)?..run.end.checked_sub(offset)?;
+    let context = tree
+        .source_scope(revision.children[0])
+        .into_iter()
+        .map(|(prefix, uri)| {
+            (
+                if prefix.is_empty() {
+                    "xmlns".into()
+                } else {
+                    format!("xmlns:{prefix}")
+                },
+                uri,
+            )
+        })
+        .collect();
+    Some((range, context))
+}
+
+fn moved_picture_run_matches(
+    source: &RunSource,
+    current: &str,
+    parent: &NamespaceBindings,
+) -> bool {
+    let proof = (|| -> Result<bool> {
+        let declarations = |xml: &str| -> Result<Vec<(String, String)>> {
+            let mut reader = Reader::from_str(xml);
+            let (Event::Start(root) | Event::Empty(root)) = reader
+                .read_event()
+                .map_err(|error| Error::Other(error.to_string()))?
+            else {
+                return Ok(Vec::new());
+            };
+            let mut result = Vec::new();
+            for attribute in root.attributes() {
+                let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                if attribute.key.as_ref() == b"xmlns"
+                    || attribute.key.as_ref().starts_with(b"xmlns:")
+                {
+                    result.push((
+                        std::str::from_utf8(attribute.key.as_ref())
+                            .map_err(utf8_error)?
+                            .to_owned(),
+                        std::str::from_utf8(attribute.value.as_ref())
+                            .map_err(utf8_error)?
+                            .to_owned(),
+                    ));
+                }
+            }
+            Ok(result)
+        };
+        let source_declarations = declarations(&source.raw)?;
+        let current_declarations = declarations(current)?;
+        if source_declarations
+            .iter()
+            .any(|entry| !current_declarations.contains(entry))
+        {
+            return Ok(false);
+        }
+        Ok(
+            raw_occurrence_representation(&source.raw, &source.parent)?.0
+                == raw_occurrence_representation(current, parent)?.0
+                && whole_namespace_meanings(&whole_namespace_uses(&source.raw, &source.parent)?)
+                    == whole_namespace_meanings(&whole_namespace_uses(current, parent)?),
+        )
+    })();
+    proof.unwrap_or(false)
+}
+
+fn capture_move_drawing_sources(
+    frame: &mut SourceSnapshots,
+    document: &CT_Document,
+    graph_document: &Document,
+    side: usize,
+    original: &Document,
+    carried: &[CarriedRelationship],
+) {
+    let Some(main) = graph_document
+        .package
+        .get_part(&graph_document.doc_part_name)
+    else {
+        return;
+    };
+    let mut counts = None;
+    for content in &document.body.content {
+        let BodyContent::Paragraph(paragraph) = content.as_ref() else {
+            continue;
+        };
+        let key = std::ptr::from_ref(paragraph.as_ref()) as usize;
+        if paragraph.runs.len() != 1
+            || !paragraph.hyperlinks.is_empty()
+            || !paragraph.revisions.is_empty()
+            || !paragraph.content_controls.is_empty()
+            || !paragraph.bookmark_markers.is_empty()
+            || !paragraph.comment_ranges.is_empty()
+            || !paragraph.equations.is_empty()
+            || !paragraph.rubies.is_empty()
+            || paragraph
+                .extra_xml
+                .iter()
+                .any(|(position, raw)| !CT_P::raw_is_root_attributes(*position, raw))
+            || frame.ambiguous_paragraphs.contains(&key)
+            || !matches!(
+                frame.owner_paths.get(&key).map(Vec::as_slice),
+                Some([(0, _)])
+            )
+        {
+            continue;
+        }
+        let run = &paragraph.runs[0];
+        if run
+            .extra_xml_positions
+            .iter()
+            .any(|position| !CT_R::raw_child_is_root_attributes(*position))
+        {
+            continue;
+        }
+        let Some(embed) = direct_move_picture(run) else {
+            continue;
+        };
+        let Some(source) = frame.runs.get(&(std::ptr::from_ref(run) as usize)) else {
+            continue;
+        };
+        if source.owner != std::ptr::from_ref(run) as usize
+            || !source.projected_raw_slots.is_empty()
+            || !source.projected_typed_slots.is_empty()
+        {
+            continue;
+        }
+        let Some((span, source_embed)) = move_picture_publication(&source.raw, &source.parent)
+        else {
+            continue;
+        };
+        if source_embed != embed {
+            continue;
+        }
+        let literal = &source.raw[span];
+        let Some(id) = canonical_move_drawing_id(literal) else {
+            continue;
+        };
+        let actual_counts = counts.get_or_insert_with(|| qualified_drawing_id_counts(main).ok());
+        if actual_counts.as_ref().and_then(|counts| counts.get(&id)) != Some(&1) {
+            continue;
+        }
+        let Some(graph) = drawing_picture_graph(
+            &graph_document.package,
+            &graph_document.doc_part_name,
+            embed,
+        ) else {
+            continue;
+        };
+        let graph = if side == 0 {
+            Some(graph)
+        } else {
+            planned_drawing_picture_graph(&graph, original, carried)
+        };
+        let Some(graph) = graph else {
+            continue;
+        };
+        frame.move_drawing_sources.insert(
+            key,
+            MoveDrawingSource {
+                paragraph: key,
+                role: side,
+                source: source.clone(),
+                literal: literal.to_owned(),
+                graph,
+            },
+        );
+    }
+}
+
+fn finalize_move_drawing_entries(
+    output: &mut [(EmittedOwner<'_>, String)],
+    slots: &BTreeMap<i32, [Option<(usize, usize)>; 2]>,
+    leaves: &[Vec<LeafPublication>],
+    bindings: &NamespaceBindings,
+    unique: &HashSet<i32>,
+    metadata: &mut Metadata<'_>,
+) -> Result<()> {
+    for (id, pair) in slots {
+        if !unique.contains(id) {
+            continue;
+        }
+        let [Some((old_slot, old_owner)), Some((new_slot, new_owner))] = *pair else {
+            continue;
+        };
+        if old_slot == new_slot || !leaves[old_slot].is_empty() || !leaves[new_slot].is_empty() {
+            continue;
+        }
+        let Some(frame) = metadata.source_frames.last() else {
+            continue;
+        };
+        let (Some(old), Some(new)) = (
+            frame.move_drawing_sources.get(&old_owner),
+            frame.move_drawing_sources.get(&new_owner),
+        ) else {
+            continue;
+        };
+        if [old.role, new.role] != [0, 1]
+            || old.paragraph == new.paragraph
+            || old.literal != new.literal
+            || old.graph.payload_hash != new.graph.payload_hash
+            || old.graph.content_type != new.graph.content_type
+        {
+            continue;
+        }
+        let a = output
+            .get(old_slot)
+            .ok_or_else(|| Error::Other("move drawing old output slot disappeared".into()))?;
+        let b = output
+            .get(new_slot)
+            .ok_or_else(|| Error::Other("move drawing new output slot disappeared".into()))?;
+        let Some((old_span, old_scope)) = move_publication_run(
+            &a.1,
+            bindings,
+            rdocx_oxml::RevisionKind::MoveFrom,
+            *id,
+            metadata,
+        ) else {
+            continue;
+        };
+        let Some((new_span, new_scope)) = move_publication_run(
+            &b.1,
+            bindings,
+            rdocx_oxml::RevisionKind::MoveTo,
+            *id,
+            metadata,
+        ) else {
+            continue;
+        };
+        let old_run = &a.1[old_span];
+        let new_run = &b.1[new_span.clone()];
+        let (Some((old_value, old_embed)), Some((new_value, new_embed))) = (
+            move_picture_publication(old_run, &old_scope),
+            move_picture_publication(new_run, &new_scope),
+        ) else {
+            continue;
+        };
+        if old_run[old_value] != old.literal
+            || new_run[new_value.clone()] != new.literal
+            || old_embed != old.graph.embed
+            || new_embed != new.graph.embed
+            || !moved_picture_run_matches(&old.source, old_run, &old_scope)
+            || !moved_picture_run_matches(&new.source, new_run, &new_scope)
+        {
+            continue;
+        }
+        let mut allocator = metadata
+            .ids
+            .drawing_allocator
+            .clone()
+            .ok_or_else(|| Error::Other("move drawing allocator is absent".into()))?;
+        let temporary = crate::document::reserve_u32(&mut allocator, 1, "drawing")?;
+        let original_id = canonical_move_drawing_id(&new.literal)
+            .ok_or_else(|| Error::Other("move drawing literal is not canonical".into()))?;
+        let move_record = MoveDrawingDebt {
+            original_id,
+            temporary_id: temporary,
+            from_literal: old.literal.clone(),
+            to_literal: new.literal.clone(),
+            graphs: [old.graph.clone(), new.graph.clone()],
+        };
+        let mut renumbered = new_run.to_owned();
+        renumbered.replace_range(new_value, &temporary.to_string());
+        let mut seed = mark_generated_drawing_debt_run(
+            &renumbered,
+            &new_scope,
+            *id,
+            *id,
+            original_id,
+            temporary,
+            None,
+        )?;
+        let old_locator = seed.locator();
+        seed.move_picture = Some(move_record);
+        let name = format!("{}:pending", seed.marker_prefix);
+        let opening = element_opening(&seed.inserted_run)?.0;
+        let (_, start, end) = crate::field::attribute_source_span(
+            &seed.inserted_run.as_bytes()[..opening],
+            name.as_bytes(),
+        )
+        .ok_or_else(|| Error::Other("move drawing generated marker slot is absent".into()))?;
+        if seed.inserted_run.get(start..end) != Some(old_locator.as_str()) {
+            return Err(Error::Other("move drawing generated marker changed".into()));
+        }
+        let locator = seed.locator();
+        seed.inserted_run.replace_range(start..end, &locator);
+        seed.original_run = old_run.to_owned();
+        seed.part = metadata
+            .ids
+            .drawing_part
+            .clone()
+            .ok_or_else(|| Error::Other("move drawing main part is absent".into()))?;
+        metadata
+            .ids
+            .drawing_debts
+            .try_reserve(1)
+            .map_err(|_| Error::Other("move drawing receipt allocation failed".into()))?;
+        output[new_slot]
+            .1
+            .replace_range(new_span, &seed.inserted_run);
+        metadata.ids.drawing_allocator = Some(allocator);
+        metadata.ids.drawing_debts.push(seed);
+    }
+    Ok(())
+}
+
 #[derive(Clone)]
 struct DrawingDebtSeed {
     part: String,
@@ -759,6 +1366,7 @@ struct DrawingDebtSeed {
     original_id: u32,
     temporary_id: u32,
     extended: Option<ExtendedDrawingDebt>,
+    move_picture: Option<MoveDrawingDebt>,
     original_run: String,
     inserted_run: String,
     marker_prefix: String,
@@ -771,6 +1379,9 @@ struct DrawingDebtSeed {
 
 impl DrawingDebtSeed {
     fn locator(&self) -> String {
+        if self.move_picture.is_some() {
+            return move_drawing_debt_locator(self.deletion, self.temporary_id);
+        }
         drawing_debt_locator(
             self.extended.is_some(),
             self.deletion,
@@ -991,7 +1602,9 @@ pub(crate) fn drawing_debt_locator(
 }
 
 pub(crate) fn drawing_debt_record(rows: &[serde_json::Value]) -> Result<Vec<u8>> {
-    let version = if rows.iter().any(|row| row.get("extended").is_some()) {
+    let version = if rows.iter().any(drawing_row_is_move) {
+        3
+    } else if rows.iter().any(|row| row.get("extended").is_some()) {
         2
     } else {
         1
@@ -1078,27 +1691,47 @@ fn persist_generated_drawing_debts(
             for (side, (id, kind, expected)) in [
                 (
                     seed.deletion,
-                    rdocx_oxml::RevisionKind::Deletion,
+                    if seed.move_picture.is_some() {
+                        rdocx_oxml::RevisionKind::MoveFrom
+                    } else {
+                        rdocx_oxml::RevisionKind::Deletion
+                    },
                     seed.original_run.as_str(),
                 ),
                 (
                     seed.insertion,
-                    rdocx_oxml::RevisionKind::Insertion,
+                    if seed.move_picture.is_some() {
+                        rdocx_oxml::RevisionKind::MoveTo
+                    } else {
+                        rdocx_oxml::RevisionKind::Insertion
+                    },
                     seed.inserted_run.as_str(),
                 ),
             ]
             .into_iter()
             .enumerate()
             {
-                let index = revision_indices
-                    .get(&id)
-                    .copied()
-                    .flatten()
-                    .ok_or_else(|| {
-                        Error::Other(
-                            "comparison drawing debt revision is absent or ambiguous".into(),
-                        )
-                    })?;
+                let move_index = if seed.move_picture.is_some() {
+                    let mut actual = tree.elements.iter().enumerate().filter(|(index, node)| {
+                        tree.semantic_element(*index)
+                            && node
+                                .revision
+                                .as_ref()
+                                .is_some_and(|metadata| metadata.id == id && metadata.kind == kind)
+                            && !node.parent.is_some_and(|parent| {
+                                tree.elements[parent].word && tree.elements[parent].local == "rPr"
+                            })
+                    });
+                    actual
+                        .next()
+                        .map(|(index, _)| index)
+                        .filter(|_| actual.next().is_none())
+                } else {
+                    revision_indices.get(&id).copied().flatten()
+                };
+                let index = move_index.ok_or_else(|| {
+                    Error::Other("comparison drawing debt revision is absent or ambiguous".into())
+                })?;
                 let revision = &tree.elements[index];
                 if !tree.semantic_element(index)
                     || revision
@@ -1128,7 +1761,43 @@ fn persist_generated_drawing_debts(
                         "comparison drawing debt generated run publication changed".into(),
                     ));
                 }
-                if let Some(extended) = &seed.extended {
+                if let Some(moved) = &seed.move_picture {
+                    if part != candidate.doc_part_name
+                        || root.local != "document"
+                        || seed.deletion != seed.insertion
+                    {
+                        return Err(Error::Other(
+                            "move drawing debt has no main-part paired owner".into(),
+                        ));
+                    }
+                    let context = tree
+                        .source_scope(index)
+                        .into_iter()
+                        .map(|(prefix, uri)| {
+                            (
+                                if prefix.is_empty() {
+                                    "xmlns".into()
+                                } else {
+                                    format!("xmlns:{prefix}")
+                                },
+                                uri,
+                            )
+                        })
+                        .collect();
+                    if moved.checked_run(expected, &context, side).is_none()
+                        || drawing_picture_graph(
+                            &candidate.package,
+                            part,
+                            &moved.graphs[side].embed,
+                        )
+                        .as_ref()
+                            != Some(&moved.graphs[side])
+                    {
+                        return Err(Error::Other(
+                            "move drawing debt physical owner or graph changed".into(),
+                        ));
+                    }
+                } else if let Some(extended) = &seed.extended {
                     if part != candidate.doc_part_name || root.local != "document" {
                         return Err(Error::Other(
                             "comparison extended drawing debt is outside the main part".into(),
@@ -1222,7 +1891,9 @@ fn persist_generated_drawing_debts(
                 "prior_ignorable": seed.prior_ignorable,
                 "prior_preserve": seed.prior_preserve,
             });
-            if let Some(extended) = &seed.extended {
+            if let Some(moved) = &seed.move_picture {
+                row["move"] = moved.record();
+            } else if let Some(extended) = &seed.extended {
                 row["extended"] = extended.record();
             } else {
                 row["original_id"] = serde_json::json!(seed.original_id);
@@ -1363,6 +2034,7 @@ fn mark_generated_drawing_debt_run(
         original_id,
         temporary_id,
         extended,
+        move_picture: None,
         original_run: String::new(),
         inserted_run: marked,
         marker_prefix,
@@ -2476,28 +3148,43 @@ impl Document {
 
         if metadata.projected_textbox_noop
             && new_ids.is_empty()
-            && candidate.package.parts == original.package.parts
-            && candidate.package.content_types == original.package.content_types
-            && candidate.package.package_rels.to_xml()? == original.package.package_rels.to_xml()?
-            && candidate
-                .package
-                .part_rels
-                .iter()
-                .map(|(name, rels)| Ok((name, rels.to_xml()?)))
-                .collect::<Result<BTreeMap<_, _>>>()?
-                == original
-                    .package
-                    .part_rels
-                    .iter()
-                    .map(|(name, rels)| Ok((name, rels.to_xml()?)))
-                    .collect::<Result<BTreeMap<_, _>>>()?
+            && comparison_package_values_equal(&candidate.package, &original.package)?
         {
             return Ok(diagnostics);
         }
         refuse_new_moves_of_common_footnote_references(&candidate, &original, &edited, &new_ids)?;
+        // A late successful comparison must not replace live owners when no
+        // operation or publication changed. New observation errors only decline
+        // this extra no-commit path and keep the ordinary commit behavior.
+        if diagnostics.is_empty()
+            && new_ids.is_empty()
+            && comparison_package_values_equal(&candidate.package, &original.package)
+                .unwrap_or(false)
+            && comparison_package_values_equal(&candidate.package, &self.package).unwrap_or(false)
+        {
+            return Ok(diagnostics);
+        }
         self.commit_staged_mutation(candidate);
         Ok(diagnostics)
     }
+}
+
+// The old projected no-op and late ordinary no-op use the same concrete
+// publication-value equation. The live package's private provenance stays live.
+fn comparison_package_values_equal(left: &OpcPackage, right: &OpcPackage) -> Result<bool> {
+    Ok(left.parts == right.parts
+        && left.content_types == right.content_types
+        && left.package_rels.to_xml()? == right.package_rels.to_xml()?
+        && left
+            .part_rels
+            .iter()
+            .map(|(name, rels)| Ok((name, rels.to_xml()?)))
+            .collect::<Result<BTreeMap<_, _>>>()?
+            == right
+                .part_rels
+                .iter()
+                .map(|(name, rels)| Ok((name, rels.to_xml()?)))
+                .collect::<Result<BTreeMap<_, _>>>()?)
 }
 
 fn story_ignored(options: &ComparisonOptions, kind: ComparisonStoryKind) -> bool {
@@ -12966,6 +13653,7 @@ struct SourceSnapshots {
     /// Main-call, operation-local positive graph facts. Never inherited by a nested frame.
     textbox_identity: Option<MainTextboxIdentityContext>,
     drawing_picture_graphs: HashMap<usize, DrawingPictureGraph>,
+    move_drawing_sources: HashMap<usize, MoveDrawingSource>,
     runs: HashMap<usize, RunSource>,
     tables: HashMap<usize, String>,
     rows: HashMap<usize, String>,
@@ -14806,6 +15494,14 @@ fn compare_body(
                 frame.main_link_destination = None;
                 continue;
             }
+            capture_move_drawing_sources(
+                &mut frame,
+                document,
+                graph,
+                side,
+                graph_documents[0],
+                carried,
+            );
             if side == 0 {
                 frame.main_link_destination = Some(source.2.to_vec());
             }
@@ -14973,6 +15669,31 @@ fn compare_body_impl(
     let mut trailing_merged = PropertySide::default();
     let mut owner_leaves: Vec<Vec<LeafPublication>> = Vec::new();
     let mut whole_entries = Vec::new();
+    let mut move_drawing_slots: BTreeMap<i32, [Option<(usize, usize)>; 2]> = BTreeMap::new();
+    let unique_move_ids = moves
+        .original
+        .iter()
+        .enumerate()
+        .filter_map(|(left, id)| {
+            let id = (*id)?;
+            let signature = &original_signatures[left];
+            let old = aligned
+                .iter()
+                .filter(|(left, right)| {
+                    right.is_none()
+                        && left.is_some_and(|index| &original_signatures[index] == signature)
+                })
+                .count();
+            let new = aligned
+                .iter()
+                .filter(|(left, right)| {
+                    left.is_none()
+                        && right.is_some_and(|index| &edited_signatures[index] == signature)
+                })
+                .count();
+            (old == 1 && new == 1).then_some(id)
+        })
+        .collect::<HashSet<_>>();
     for (position, (original_index, edited_index)) in aligned.iter().copied().enumerate() {
         let item_leaf_mark = metadata.leaf_publications.len();
         let whole_paragraph = match (original_index, edited_index) {
@@ -15515,6 +16236,34 @@ fn compare_body_impl(
                 }
             }
         }
+        if output.len() == whole_slot + 1 {
+            let selected = match (original_index, edited_index) {
+                (Some(index), None) => {
+                    moves.original[index].map(|id| (0, id, &original.body.content[index]))
+                }
+                (None, Some(index)) => {
+                    moves.edited[index].map(|id| (1, id, &edited.body.content[index]))
+                }
+                _ => None,
+            };
+            if let Some((side, id, content)) = selected
+                && let BodyContent::Paragraph(paragraph) = content.as_ref()
+            {
+                let owner = std::ptr::from_ref(paragraph.as_ref()) as usize;
+                if metadata
+                    .source_frames
+                    .last()
+                    .is_some_and(|frame| frame.move_drawing_sources.contains_key(&owner))
+                {
+                    let slots = move_drawing_slots.entry(id).or_insert([None, None]);
+                    if slots[side].replace((whole_slot, owner)).is_some() {
+                        return Err(Error::Other(
+                            "move drawing owner was published more than once".into(),
+                        ));
+                    }
+                }
+            }
+        }
         if let Some((paragraph, deleted)) = whole_paragraph {
             let stage = entry_stage.ok_or_else(|| {
                 Error::Other("whole body publisher omitted its selected stage".into())
@@ -15565,6 +16314,14 @@ fn compare_body_impl(
         whole_entries,
         &owner_leaves.iter().map(Vec::len).collect::<Vec<_>>(),
         source_bindings,
+        metadata,
+    )?;
+    finalize_move_drawing_entries(
+        &mut output,
+        &move_drawing_slots,
+        &owner_leaves,
+        &source_bindings.to_vec(),
+        &unique_move_ids,
         metadata,
     )?;
     let mut output = if let Some((source, spans, bindings)) = original_source {
@@ -35586,6 +36343,1017 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn q3683_exact_noop_does_not_skip_unsaved_current_or_real_revision_publication() {
+        use super::*;
+        // The existing raw-equal early return keeps genuinely unpublished
+        // current models live. It is not a late-path publication promise.
+        let mut dirty = Document::new();
+        dirty.add_paragraph("actual unsaved current paragraph");
+        let mut same_current = Document::new();
+        same_current.add_paragraph("actual unsaved current paragraph");
+        let live_parts = dirty.package.parts.clone();
+        assert!(
+            !std::str::from_utf8(dirty.package.get_part(&dirty.doc_part_name).unwrap())
+                .unwrap()
+                .contains("actual unsaved current paragraph")
+        );
+        let prepared_original = comparison_input(&dirty).unwrap();
+        let prepared_edited = comparison_input(&same_current).unwrap();
+        assert_eq!(
+            prepared_original
+                .package
+                .get_part(&prepared_original.doc_part_name),
+            prepared_edited
+                .package
+                .get_part(&prepared_edited.doc_part_name),
+            "the unchanged raw-equal early gate is genuinely selected"
+        );
+        assert!(
+            !comparison_package_values_equal(&prepared_original.package, &dirty.package).unwrap()
+        );
+        let held_unsaved = Arc::clone(&dirty.document.body.content[0]);
+        let unsaved_model = std::ptr::from_ref(&*dirty.document) as usize;
+        assert!(
+            dirty
+                .compare(&same_current, "Q3683", "2026-12-06T00:00:00Z")
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(std::ptr::from_ref(&*dirty.document) as usize, unsaved_model);
+        assert!(Arc::ptr_eq(&held_unsaved, &dirty.document.body.content[0]));
+        assert_eq!(dirty.package.parts, live_parts);
+        assert_eq!(
+            dirty.paragraph(0).unwrap().text(),
+            "actual unsaved current paragraph"
+        );
+        assert!(dirty.story_revisions().unwrap().is_empty());
+        // Saving is a separate normal public operation. Its actual returned
+        // bytes provide the published ordinary early-no-op control below.
+        let bytes = dirty.to_bytes().unwrap();
+        let mut current = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(
+            current.paragraph(0).unwrap().text(),
+            "actual unsaved current paragraph"
+        );
+        let before = current.to_bytes().unwrap();
+        let held = Arc::clone(&current.document.body.content[0]);
+        let owner = std::ptr::from_ref(&*current.document) as usize;
+        assert!(
+            current
+                .compare(&same_current, "Q3683", "2026-12-06T00:01:00Z")
+                .unwrap()
+                .is_empty()
+        );
+        assert_eq!(std::ptr::from_ref(&*current.document) as usize, owner);
+        assert!(Arc::ptr_eq(&held, &current.document.body.content[0]));
+        assert_eq!(current.to_bytes().unwrap(), before);
+
+        // Real tracked output must still commit even if a diagnostic vector
+        // happens to be empty. Actual revision IDs are a separate condition.
+        let mut old = Document::new();
+        old.add_paragraph("old actual text");
+        let mut edited = Document::new();
+        edited.add_paragraph("new actual text");
+        let before = old.package.parts.clone();
+        old.compare(&edited, "Q3683", "2026-12-06T00:00:00Z")
+            .unwrap();
+        assert!(!old.story_revisions().unwrap().is_empty());
+        assert_ne!(old.package.parts, before);
+        let pending = old.to_bytes().unwrap();
+        for accept in [false, true] {
+            let mut resolved = Document::from_bytes(&pending).unwrap();
+            if accept {
+                resolved.accept_all().unwrap();
+            } else {
+                resolved.reject_all().unwrap();
+            }
+            assert!(resolved.story_revisions().unwrap().is_empty());
+            assert_eq!(
+                resolved.paragraph(0).unwrap().text(),
+                if accept {
+                    "new actual text"
+                } else {
+                    "old actual text"
+                }
+            );
+        }
+    }
+
+    fn q3656_move_input(text_first: bool, decoy: bool) -> Document {
+        let mut document = Document::new();
+        if decoy {
+            document.embed_image(b"actual distinct decoy", "decoy.png");
+        }
+        let picture = document.embed_image(F385_OTHER_PNG, "q3656.png");
+        if text_first {
+            document.add_paragraph("q3656 stable text");
+        }
+        document.add_paragraph("").add_run("").add_picture(
+            &picture,
+            Length::pt(12.0),
+            Length::pt(12.0),
+        );
+        if !text_first {
+            document.add_paragraph("q3656 stable text");
+        }
+        let bytes = document.to_bytes().unwrap();
+        Document::from_bytes(&bytes).unwrap()
+    }
+
+    fn q3656_move_pending() -> (Document, Document, Document) {
+        let mut original = q3656_move_input(false, false);
+        let edited = q3656_move_input(true, true);
+        let bytes = original
+            .package
+            .get_part(&original.doc_part_name)
+            .unwrap()
+            .to_vec();
+        let mut pending = Document::from_bytes(&original.to_bytes().unwrap()).unwrap();
+        pending
+            .compare(&edited, "Q3656", "2026-12-06T00:00:00Z")
+            .unwrap();
+        assert_eq!(
+            original.package.get_part(&original.doc_part_name),
+            Some(bytes.as_slice())
+        );
+        (pending, original, edited)
+    }
+
+    #[test]
+    fn q3656_moved_picture_keeps_exact_graph_literal_and_public_selection_after_reopen() {
+        use super::*;
+        let (mut pending, original, edited) = q3656_move_pending();
+        let (_, record) = q3508_pending_record(&pending);
+        assert_eq!(record["version"], 3);
+        let [row] = record["rows"].as_array().unwrap().as_slice() else {
+            panic!("one actual move debt");
+        };
+        let moved = MoveDrawingDebt::from_record(&row["move"]).unwrap();
+        assert_ne!(moved.original_id, moved.temporary_id);
+        assert_eq!(moved.from_literal, moved.to_literal);
+        let counts =
+            qualified_drawing_id_counts(pending.package.get_part(&pending.doc_part_name).unwrap())
+                .unwrap();
+        assert_eq!(counts.get(&moved.original_id), Some(&1));
+        assert_eq!(counts.get(&moved.temporary_id), Some(&1));
+        assert_eq!(moved.graphs[0].payload_hash, moved.graphs[1].payload_hash);
+        assert_eq!(
+            pending.package.get_part(&moved.graphs[0].target),
+            Some(F385_OTHER_PNG)
+        );
+        let id = row["old"]["revision"].as_i64().unwrap() as i32;
+        assert_eq!(row["new"]["revision"], id);
+        let bytes = pending.to_bytes().unwrap();
+        q3508_word_artifact("q3656-move-pending", &bytes);
+        for accept in [false, true] {
+            for by_id in [false, true] {
+                let mut document = Document::from_bytes(&bytes).unwrap();
+                let before = document.to_bytes().unwrap();
+                let owner = std::ptr::from_ref(&*document.document) as usize;
+                let held_unmatched = Arc::clone(&document.document.body.content[0]);
+                assert_eq!(document.accept_revision_id(i32::MAX).unwrap(), 0);
+                assert_eq!(
+                    document
+                        .reject_revisions_by_author("unmatched-q3656")
+                        .unwrap(),
+                    0
+                );
+                assert_eq!(std::ptr::from_ref(&*document.document) as usize, owner);
+                assert!(Arc::ptr_eq(
+                    &held_unmatched,
+                    &document.document.body.content[0]
+                ));
+                assert_eq!(document.to_bytes().unwrap(), before);
+                let count = match (accept, by_id) {
+                    (true, true) => document.accept_revision_id(id).unwrap(),
+                    (false, true) => document.reject_revision_id(id).unwrap(),
+                    (true, false) => document.accept_revisions_by_author("Q3656").unwrap(),
+                    (false, false) => document.reject_revisions_by_author("Q3656").unwrap(),
+                };
+                assert!(count >= 2);
+                q3508_assert_consumed(&document);
+                let output = document.to_bytes().unwrap();
+                let mut reopened = Document::from_bytes(&output).unwrap();
+                assert_eq!(
+                    qualified_drawing_id_counts(
+                        reopened.package.get_part(&reopened.doc_part_name).unwrap()
+                    )
+                    .unwrap()
+                    .get(&moved.original_id),
+                    Some(&1)
+                );
+                let destination = if accept { &edited } else { &original };
+                let before = reopened.to_bytes().unwrap();
+                let held = Arc::clone(&reopened.document.body.content[0]);
+                let held_model = std::ptr::from_ref(&*reopened.document) as usize;
+                assert!(
+                    reopened
+                        .compare(destination, "q3656-repeat", "2026-12-06T00:01:00Z")
+                        .unwrap()
+                        .is_empty()
+                );
+                assert_eq!(std::ptr::from_ref(&*reopened.document) as usize, held_model);
+                assert!(Arc::ptr_eq(&held, &reopened.document.body.content[0]));
+                assert_eq!(reopened.to_bytes().unwrap(), before);
+                q3508_word_artifact(
+                    &format!(
+                        "q3656-{}-{}",
+                        if accept { "accepted" } else { "rejected" },
+                        if by_id { "id" } else { "author" }
+                    ),
+                    &output,
+                );
+            }
+        }
+        crate::revision::q3656_real_survivor_fault_controls(&Document::from_bytes(&bytes).unwrap());
+    }
+
+    // Parser-tolerated negative fixture only, not a schema-valid Word claim.
+    // Keep the one real required WP record but place it below a foreign
+    // lookalike so neither the local name nor numeric ID proves direct custody.
+    fn q3684_foreign_doc_pr_parent(paragraph: &str, prefix: &str, uri: &str) -> String {
+        use super::*;
+        const WP: &[u8] = b"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+        let mut reader = NsReader::from_str(paragraph);
+        let mut selected = None;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            match event {
+                Event::Empty(root)
+                    if matches!(namespace, ResolveResult::Bound(value) if value.as_ref() == WP)
+                        && root.local_name().as_ref() == b"docPr" =>
+                {
+                    assert!(selected.is_none());
+                    selected = Some((
+                        before..reader.buffer_position() as usize,
+                        std::str::from_utf8(root.name().as_ref())
+                            .unwrap()
+                            .to_owned(),
+                    ));
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        let (span, name) = selected.unwrap();
+        let original = &paragraph[span.clone()];
+        assert!(original.ends_with("/>"));
+        let opening = format!(
+            "<{prefix}:docPr xmlns:{prefix}=\"{uri}\"{}>",
+            &original[name.len() + 1..original.len() - 2]
+        );
+        let replacement = format!("{opening}{original}</{prefix}:docPr>");
+        let mut output = paragraph.to_owned();
+        output.replace_range(span, &replacement);
+        let mut reader = NsReader::from_str(&output);
+        let mut path = Vec::<(Vec<u8>, Vec<u8>)>::new();
+        let mut records = Vec::new();
+        loop {
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            match event {
+                event @ (Event::Start(_) | Event::Empty(_)) => {
+                    let (root, empty) = match event {
+                        Event::Start(root) => (root, false),
+                        Event::Empty(root) => (root, true),
+                        _ => unreachable!(),
+                    };
+                    let namespace = match namespace {
+                        ResolveResult::Bound(value) => value.as_ref().to_vec(),
+                        ResolveResult::Unbound => Vec::new(),
+                        ResolveResult::Unknown(_) => panic!("unearned fixture prefix"),
+                    };
+                    let local = root.local_name().as_ref().to_vec();
+                    if local == b"docPr" {
+                        let id = root
+                            .attributes()
+                            .map(|attribute| attribute.unwrap())
+                            .find(|attribute| attribute.key.as_ref() == b"id")
+                            .unwrap()
+                            .value
+                            .as_ref()
+                            .to_vec();
+                        records.push((namespace.clone(), path.last().cloned(), id));
+                    }
+                    if !empty {
+                        path.push((namespace, local));
+                    }
+                }
+                Event::End(_) => {
+                    path.pop().unwrap();
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(records.len(), 2);
+        assert_eq!(records[0].0, uri.as_bytes());
+        assert_eq!(records[0].1, Some((WP.to_vec(), b"inline".to_vec())));
+        assert_eq!(records[1].0, WP);
+        assert_eq!(
+            records[1].1,
+            Some((uri.as_bytes().to_vec(), b"docPr".to_vec()))
+        );
+        assert_eq!(records[0].2, records[1].2);
+        assert_eq!(
+            records
+                .iter()
+                .filter(|record| record.0 == WP
+                    && record
+                        .1
+                        .as_ref()
+                        .is_some_and(|(namespace, _)| namespace == WP))
+                .count(),
+            0
+        );
+        output
+    }
+
+    #[test]
+    fn q3656_move_literal_source_and_ambiguous_owners_never_gain_generic_duplicate_privilege() {
+        use super::*;
+        let rewrite = |document: Document, duplicate: bool, foreign: bool, literal: &str| {
+            let source =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let (inner, bindings) = main_body_source(source.as_bytes()).unwrap();
+            let body = &source[inner];
+            let spans = story_content_spans(body, &bindings).unwrap();
+            let mut pieces = Vec::new();
+            for span in spans {
+                let mut paragraph = source_fragment(&body[span], &bindings).unwrap();
+                if paragraph.contains("<wp:docPr") {
+                    let tree = crate::revision::XmlTree::parse(paragraph.as_bytes()).unwrap();
+                    let node = tree
+                        .elements
+                        .iter()
+                        .find(|node| node.word && node.local == "r")
+                        .unwrap();
+                    let parent = publication_parent_at(&paragraph, node.start).unwrap();
+                    let value =
+                        drawing_publication_id_span(&paragraph[node.start..node.end], &parent)
+                            .unwrap();
+                    paragraph
+                        .replace_range(node.start + value.start..node.start + value.end, literal);
+                    if foreign {
+                        paragraph = q3684_foreign_doc_pr_parent(&paragraph, "f", "urn:foreign");
+                    }
+                    pieces.push(paragraph.clone());
+                    if duplicate {
+                        pieces.push(paragraph);
+                    }
+                } else {
+                    pieces.push(paragraph);
+                }
+            }
+            f385_replace_body(document, &pieces.concat()).unwrap()
+        };
+        for (left, right, duplicate, foreign) in [
+            ("01", "01", false, false),
+            ("01", "01", true, false),
+            ("01", "01", false, true),
+            ("&#49;", "&#49;", false, false),
+            ("&#49;", "&#49;", true, false),
+            ("&#49;", "&#49;", false, true),
+            ("1", "1", true, false),
+            ("1", "1", false, true),
+            ("01", "1", false, false),
+            ("1", "01", false, false),
+            ("&#49;", "1", false, false),
+            ("1", "&#49;", false, false),
+            ("01", "&#49;", false, false),
+            ("&#49;", "01", false, false),
+        ] {
+            let mut original = rewrite(q3656_move_input(false, false), duplicate, foreign, left);
+            let edited = rewrite(q3656_move_input(true, true), duplicate, foreign, right);
+            let before = original.to_bytes().unwrap();
+            let result = original.compare(&edited, "Q3656", "2026-12-06T00:00:00Z");
+            if result.is_err() {
+                assert_eq!(original.to_bytes().unwrap(), before, "{left}/{right}");
+            } else {
+                let rows = original
+                    .package
+                    .get_part(DRAWING_DEBT_PART)
+                    .map(|_| q3508_pending_record(&original).1);
+                assert!(
+                    rows.as_ref().is_none_or(|record| record["rows"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|row| row.get("move").is_none())),
+                    "{left}/{right}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn q3656_real_mixed_move_and_existing_receipts_keep_versioned_downgrade() {
+        use super::*;
+        // A real 1x1 RGB green PNG, distinct from both typed picture assets.
+        const MOVED_PNG: &[u8] = &[
+            0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+            0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
+            0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78,
+            0x9c, 0x63, 0x60, 0xf8, 0xcf, 0x00, 0x00, 0x02, 0x02, 0x01, 0x00, 0x7b, 0x09, 0x81,
+            0x78, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        ];
+        let info = oxml_media::probe(MOVED_PNG).unwrap();
+        assert_eq!(
+            (info.width_px, info.height_px, info.bit_depth, info.channels),
+            (1, 1, 8, 3)
+        );
+        assert_eq!(
+            miniz_oxide::inflate::decompress_to_vec_zlib(&MOVED_PNG[41..53]).unwrap(),
+            [0, 0, 255, 0]
+        );
+        assert_ne!(MOVED_PNG, F385_OTHER_PNG);
+        let first = |doc: &Document| {
+            let xml =
+                std::str::from_utf8(doc.package.get_part(&doc.doc_part_name).unwrap()).unwrap();
+            let (range, bindings) = main_body_source(xml.as_bytes()).unwrap();
+            let body = &xml[range];
+            let spans = story_content_spans(body, &bindings).unwrap();
+            source_fragment(&body[spans[0].clone()], &bindings).unwrap()
+        };
+        let make = |label: &str, other: bool, move_png: &[u8]| {
+            let mut seed = q3508_typed_input(label, other);
+            let typed_pictures =
+                q3508_physical_drawings(&seed, ExtendedDrawingRole::TextboxPicture);
+            let [typed_picture] = typed_pictures.as_slice() else {
+                panic!("one real typed picture");
+            };
+            let typed_payload = typed_picture.1.as_deref().unwrap();
+            if move_png == MOVED_PNG {
+                assert_ne!(typed_payload, move_png);
+            } else if other {
+                assert_eq!(
+                    typed_payload, move_png,
+                    "the retained refusal really competes for the same asset"
+                );
+            }
+            let typed = first(&seed);
+            let ordinary = issue425_anchored_policy_fixture(
+                &format!("<w:p><w:r><w:t>Direct {label}</w:t></w:r></w:p>"),
+                false,
+            );
+            let direct = first(&ordinary).replacen(r#"wp:docPr id="9""#, r#"wp:docPr id="31""#, 1);
+            seed.add_picture(
+                move_png,
+                "q3656-move.png",
+                Length::pt(12.0),
+                Length::pt(12.0),
+            );
+            let bytes = seed.to_bytes().unwrap();
+            let seed = Document::from_bytes(&bytes).unwrap();
+            let xml =
+                std::str::from_utf8(seed.package.get_part(&seed.doc_part_name).unwrap()).unwrap();
+            let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+            let drawing = tree
+                .elements
+                .iter()
+                .rfind(|node| node.word && node.local == "drawing")
+                .unwrap();
+            let run = &tree.elements[drawing.parent.unwrap()];
+            let paragraph = &tree.elements[run.parent.unwrap()];
+            assert!(paragraph.word && paragraph.local == "p");
+            let parent = publication_parent_at(xml, paragraph.start).unwrap();
+            let mut moved = source_fragment(&xml[paragraph.start..paragraph.end], &parent).unwrap();
+            let tree = crate::revision::XmlTree::parse(moved.as_bytes()).unwrap();
+            let run = tree
+                .elements
+                .iter()
+                .find(|node| node.word && node.local == "r")
+                .unwrap();
+            let context = publication_parent_at(&moved, run.start).unwrap();
+            let span = drawing_publication_id_span(&moved[run.start..run.end], &context).unwrap();
+            moved.replace_range(run.start + span.start..run.start + span.end, "51");
+            let stable = "<w:p><w:r><w:t>q3656 final stable text</w:t></w:r></w:p>";
+            let tail = if other {
+                format!("{stable}{moved}")
+            } else {
+                format!("{moved}{stable}")
+            };
+            let content =
+                format!("{typed}<w:p><w:r><w:t>Stable boundary.</w:t></w:r></w:p>{direct}{tail}");
+            // The source package retains all actual seed relationships and assets.
+            f385_replace_body(seed, &content).unwrap()
+        };
+        // Preserve the exact former failed inputs and operation as a separate
+        // bounded refusal. Do not save, reopen or otherwise prepare them first.
+        let mut aliased_old = make("Old", false, F385_OTHER_PNG);
+        let aliased_new = make("New", true, F385_OTHER_PNG);
+        let before = aliased_old.package.clone();
+        let edited_before = aliased_new.package.clone();
+        let held = Arc::clone(&aliased_old.document.body.content[0]);
+        let error = aliased_old
+            .compare_with_options(
+                &aliased_new,
+                "Q3656",
+                "2026-12-06T00:00:00Z",
+                &ComparisonOptions {
+                    ignore_formatting: true,
+                    ..Default::default()
+                },
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            format!(
+                "duplicate drawing id 51 in authored XML of part {}",
+                aliased_old.doc_part_name
+            )
+        );
+        assert!(Arc::ptr_eq(&held, &aliased_old.document.body.content[0]));
+        for (actual, expected) in [
+            (&aliased_old.package, &before),
+            (&aliased_new.package, &edited_before),
+        ] {
+            assert_eq!(actual.parts, expected.parts);
+            assert_eq!(actual.content_types, expected.content_types);
+            assert_eq!(
+                actual.package_rels.to_xml().unwrap(),
+                expected.package_rels.to_xml().unwrap()
+            );
+            let rels = |package: &OpcPackage| {
+                package
+                    .part_rels
+                    .iter()
+                    .map(|(owner, rels)| (owner.clone(), rels.to_xml().unwrap()))
+                    .collect::<BTreeMap<_, _>>()
+            };
+            assert_eq!(rels(actual), rels(expected));
+        }
+        let mut old = make("Old", false, MOVED_PNG);
+        let new = make("New", true, MOVED_PNG);
+        for document in [&old, &new] {
+            assert_eq!(
+                qualified_drawing_id_counts(
+                    document.package.get_part(&document.doc_part_name).unwrap()
+                )
+                .unwrap()
+                .get(&51),
+                Some(&1)
+            );
+        }
+        old.compare_with_options(
+            &new,
+            "Q3656",
+            "2026-12-06T00:00:00Z",
+            &ComparisonOptions {
+                ignore_formatting: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let (_, record) = q3508_pending_record(&old);
+        assert_eq!(record["version"], 3);
+        let rows = record["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        let move_row = rows.iter().find(|row| drawing_row_is_move(row)).unwrap();
+        let moved = MoveDrawingDebt::from_record(&move_row["move"]).unwrap();
+        for graph in &moved.graphs {
+            assert_eq!(
+                graph.payload_hash.as_slice(),
+                &Sha256::digest(MOVED_PNG)[..]
+            );
+            assert_eq!(graph.content_type, "image/png");
+            assert_eq!(old.package.get_part(&graph.target), Some(MOVED_PNG));
+        }
+        assert_eq!(
+            rows.iter().filter(|row| row.get("move").is_some()).count(),
+            1
+        );
+        assert_eq!(
+            rows.iter()
+                .filter(|row| row.get("extended").is_some())
+                .count(),
+            1
+        );
+        assert_eq!(
+            rows.iter()
+                .filter(|row| row.get("original_id").is_some())
+                .count(),
+            1
+        );
+        let move_id = rows.iter().find(|row| row.get("move").is_some()).unwrap()["old"]["revision"]
+            .as_i64()
+            .unwrap() as i32;
+        let ids_for = |extended: bool| {
+            let row = rows
+                .iter()
+                .find(|row| row.get("move").is_none() && row.get("extended").is_some() == extended)
+                .unwrap();
+            ["old", "new"].map(|side| row[side]["revision"].as_i64().unwrap() as i32)
+        };
+        let [extended_ids, legacy_ids] = [ids_for(true), ids_for(false)];
+        let bytes = old.to_bytes().unwrap();
+        q3508_word_artifact("q3656-mixed-v3", &bytes);
+        let reopen =
+            |mut document: Document| Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let resolve_pair = |mut document: Document, pair: [i32; 2]| {
+            for id in pair {
+                assert_eq!(document.accept_revision_id(id).unwrap(), 1);
+                document = reopen(document);
+            }
+            document
+        };
+        for move_first in [false, true] {
+            let mut current = Document::from_bytes(&bytes).unwrap();
+            if move_first {
+                assert!(current.accept_revision_id(move_id).unwrap() >= 2);
+                let (immediate_wire, immediate_record) = q3508_pending_record(&current);
+                let expected_legacy_v2 = serde_json::to_vec(&serde_json::json!({
+                    "version": 2, "rows": immediate_record["rows"],
+                }))
+                .unwrap();
+                assert_eq!(immediate_wire, expected_legacy_v2);
+                current = reopen(current);
+                let (reopened_wire, downgraded) = q3508_pending_record(&current);
+                assert_eq!(reopened_wire, expected_legacy_v2);
+                assert_eq!(downgraded["version"], 2);
+                assert_eq!(downgraded["rows"].as_array().unwrap().len(), 2);
+                assert!(
+                    downgraded["rows"]
+                        .as_array()
+                        .unwrap()
+                        .iter()
+                        .all(|row| row.get("move").is_none())
+                );
+                q3508_word_artifact("q3656-mixed-downgraded", &current.to_bytes().unwrap());
+            }
+            current = resolve_pair(current, extended_ids);
+            let (wire, intermediate) = q3508_pending_record(&current);
+            if move_first {
+                assert_eq!(intermediate["version"], 1);
+                let [row] = intermediate["rows"].as_array().unwrap().as_slice() else {
+                    panic!("exact actual legacy survivor");
+                };
+                assert!(row.get("extended").is_none() && row.get("move").is_none());
+                assert_eq!(
+                    wire,
+                    serde_json::to_vec(&serde_json::json!({"version":1,"rows":[row]})).unwrap()
+                );
+                q3508_word_artifact("q3656-mixed-v1-reopened", &current.to_bytes().unwrap());
+            } else {
+                assert_eq!(intermediate["version"], 3);
+                assert_eq!(intermediate["rows"].as_array().unwrap().len(), 2);
+            }
+            current = resolve_pair(current, legacy_ids);
+            if !move_first {
+                let (_, retained) = q3508_pending_record(&current);
+                assert_eq!(retained["version"], 3);
+                let [row] = retained["rows"].as_array().unwrap().as_slice() else {
+                    panic!("one actual move survivor");
+                };
+                assert!(row.get("move").is_some());
+                assert!(current.accept_revision_id(move_id).unwrap() >= 2);
+                current = reopen(current);
+            }
+            q3508_assert_consumed(&current);
+            q3508_assert_consumed(&reopen(current));
+        }
+    }
+
+    #[test]
+    fn q3656_move_nonempty_opaque_graph_and_exhausted_cases_have_no_new_allowance() {
+        use super::*;
+        let rewrite = |document: Document, kind: &str| {
+            let xml =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let (range, bindings) = main_body_source(xml.as_bytes()).unwrap();
+            let body = &xml[range];
+            let spans = story_content_spans(body, &bindings).unwrap();
+            let mut output = String::new();
+            for span in spans {
+                let mut paragraph = source_fragment(&body[span], &bindings).unwrap();
+                if paragraph.contains("<wp:docPr") {
+                    let tree = crate::revision::XmlTree::parse(paragraph.as_bytes()).unwrap();
+                    let run = tree
+                        .elements
+                        .iter()
+                        .find(|node| node.word && node.local == "r")
+                        .unwrap();
+                    let (start, end) = (run.open_end, run.close_start);
+                    match kind {
+                        "nonempty" => {
+                            paragraph.insert_str(start, "<w:t>actual nonempty scalar</w:t>")
+                        }
+                        "opaque" => paragraph.insert_str(
+                            end,
+                            "<x:opaque xmlns:x=\"urn:q3656:opaque\" x:value=\"literal\"/>",
+                        ),
+                        "exhausted" => {
+                            let context = publication_parent_at(&paragraph, run.start).unwrap();
+                            let value = drawing_publication_id_span(
+                                &paragraph[run.start..run.end],
+                                &context,
+                            )
+                            .unwrap();
+                            paragraph.replace_range(
+                                run.start + value.start..run.start + value.end,
+                                "4294967295",
+                            );
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+                output.push_str(&paragraph);
+            }
+            f385_replace_body(document, &output).unwrap()
+        };
+        for kind in ["nonempty", "opaque", "exhausted"] {
+            let mut original = rewrite(q3656_move_input(false, false), kind);
+            let edited = rewrite(q3656_move_input(true, true), kind);
+            let before = original.to_bytes().unwrap();
+            assert!(
+                original
+                    .compare(&edited, "Q3656", "2026-12-06T00:00:00Z")
+                    .is_err(),
+                "{kind}"
+            );
+            assert_eq!(original.to_bytes().unwrap(), before, "{kind}");
+        }
+        // Alter the actual image bytes without changing the MIME or relationship
+        // spelling. Equal embed strings cannot confer the move receipt.
+        let mut original = q3656_move_input(false, false);
+        let mut edited = q3656_move_input(true, true);
+        let edge = edited
+            .package
+            .get_part_rels(&edited.doc_part_name)
+            .unwrap()
+            .items
+            .iter()
+            .find(|edge| {
+                edge.rel_type == oxml_opc::relationship::rel_types::IMAGE
+                    && edited.package.get_part(&OpcPackage::resolve_rel_target(
+                        &edited.doc_part_name,
+                        &edge.target,
+                    )) == Some(F385_OTHER_PNG)
+            })
+            .unwrap();
+        let target = OpcPackage::resolve_rel_target(&edited.doc_part_name, &edge.target);
+        edited
+            .package
+            .set_part(&target, b"real differing picture payload".to_vec());
+        let _ = original.compare(&edited, "Q3656", "2026-12-06T00:00:00Z");
+        if original.package.get_part(DRAWING_DEBT_PART).is_some() {
+            assert!(
+                q3508_pending_record(&original).1["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|row| row.get("move").is_none())
+            );
+        }
+    }
+
+    #[test]
+    fn q3656_actual_move_receipt_stale_schema_and_graph_fail_atomically() {
+        use super::*;
+        let (mut pending, _, _) = q3656_move_pending();
+        let bytes = pending.to_bytes().unwrap();
+        let (_, record) = q3508_pending_record(&pending);
+        let id = record["rows"][0]["old"]["revision"].as_i64().unwrap() as i32;
+        for fault in [
+            "version",
+            "kind",
+            "from-literal",
+            "to-literal",
+            "crossed-author",
+            "crossed-id",
+            "extra-field",
+            "source-hash",
+            "range",
+        ] {
+            let mut value = record.clone();
+            match fault {
+                "version" => value["version"] = serde_json::json!(2),
+                "kind" => value["rows"][0]["move"]["kind"] = serde_json::json!("ordinary-drawing"),
+                "from-literal" => {
+                    value["rows"][0]["move"]["from_literal"] = serde_json::json!("01")
+                }
+                "to-literal" => value["rows"][0]["move"]["to_literal"] = serde_json::json!("&#49;"),
+                "crossed-author" => {
+                    value["rows"][0]["new"]["author"] = serde_json::json!("Different")
+                }
+                "crossed-id" => value["rows"][0]["new"]["revision"] = serde_json::json!(id + 1),
+                "extra-field" => value["rows"][0]["original_id"] = serde_json::json!(1),
+                "source-hash" => value["rows"][0]["source_hash"] = serde_json::json!(vec![0u8; 32]),
+                "range" => {
+                    value["rows"][0]["new"]["range"] = value["rows"][0]["old"]["range"].clone()
+                }
+                _ => unreachable!(),
+            }
+            let mut document = Document::from_bytes(&bytes).unwrap();
+            let encoded = base64::engine::general_purpose::STANDARD
+                .encode(serde_json::to_vec(&value).unwrap());
+            document.package.set_part(
+                DRAWING_DEBT_PART,
+                format!("{DRAWING_DEBT_OPEN}{encoded}{DRAWING_DEBT_CLOSE}").into_bytes(),
+            );
+            let before = document.to_bytes().unwrap();
+            let owner = std::ptr::from_ref(&*document.document) as usize;
+            assert_eq!(
+                document
+                    .reject_revisions_by_author("unmatched-q3656")
+                    .unwrap(),
+                0,
+                "{fault}"
+            );
+            assert!(document.accept_revision_id(id).is_err(), "{fault}");
+            assert_eq!(
+                std::ptr::from_ref(&*document.document) as usize,
+                owner,
+                "{fault}"
+            );
+            assert_eq!(document.to_bytes().unwrap(), before, "{fault}");
+        }
+        let moved = MoveDrawingDebt::from_record(&record["rows"][0]["move"]).unwrap();
+        let mut document = Document::from_bytes(&bytes).unwrap();
+        document.package.set_part(
+            &moved.graphs[1].target,
+            b"actual changed graph bytes".to_vec(),
+        );
+        let before = document.to_bytes().unwrap();
+        assert!(document.reject_all().is_err());
+        assert_eq!(document.to_bytes().unwrap(), before);
+    }
+
+    #[test]
+    fn q3656_move_source_root_aliases_opaque_attributes_and_shadowed_lookalikes_keep_custody() {
+        use super::*;
+        let rooted = |document: Document, shadow: bool| {
+            let xml =
+                std::str::from_utf8(document.package.get_part(&document.doc_part_name).unwrap())
+                    .unwrap();
+            let (inner, bindings) = main_body_source(xml.as_bytes()).unwrap();
+            let body = &xml[inner];
+            let spans = story_content_spans(body, &bindings).unwrap();
+            let mut output = String::new();
+            for span in spans {
+                let mut paragraph = source_fragment(&body[span], &bindings).unwrap();
+                if paragraph.contains("<wp:docPr") {
+                    let tree = crate::revision::XmlTree::parse(paragraph.as_bytes()).unwrap();
+                    let run = tree
+                        .elements
+                        .iter()
+                        .find(|node| node.word && node.local == "r")
+                        .unwrap();
+                    let opening = run.open_end;
+                    paragraph.insert_str(
+                        opening - 1,
+                        " xmlns:q=\"urn:q3656:opaque\" q:keep=\"A&amp;B\"",
+                    );
+                    if shadow {
+                        // This genuine qualified foreign docPr has equal local name
+                        // and value. It is not a typed Word drawing occurrence.
+                        paragraph =
+                            q3684_foreign_doc_pr_parent(&paragraph, "q", "urn:q3656:opaque");
+                    }
+                }
+                output.push_str(&paragraph);
+            }
+            f385_replace_body(document, &output).unwrap()
+        };
+        let mut old = rooted(q3656_move_input(false, false), false);
+        let new = rooted(q3656_move_input(true, true), false);
+        old.compare(&new, "Q3656", "2026-12-06T00:00:00Z").unwrap();
+        assert_eq!(q3508_pending_record(&old).1["version"], 3);
+        let bytes = old.to_bytes().unwrap();
+        for accept in [false, true] {
+            let mut output = Document::from_bytes(&bytes).unwrap();
+            if accept {
+                output.accept_all().unwrap();
+            } else {
+                output.reject_all().unwrap();
+            }
+            let xml = std::str::from_utf8(output.package.get_part(&output.doc_part_name).unwrap())
+                .unwrap();
+            let tree = crate::revision::XmlTree::parse(xml.as_bytes()).unwrap();
+            let run = tree
+                .elements
+                .iter()
+                .enumerate()
+                .find(|(_, node)| {
+                    node.word
+                        && node.local == "r"
+                        && xml[node.start..node.end].contains("<wp:docPr")
+                })
+                .unwrap();
+            assert!(xml[run.1.start..run.1.end].contains("q:keep=\"A&amp;B\""));
+            assert_eq!(
+                tree.source_scope(run.0)
+                    .iter()
+                    .find(|(prefix, _)| prefix == "q")
+                    .map(|(_, uri)| uri.as_str()),
+                Some("urn:q3656:opaque")
+            );
+            q3508_assert_consumed(&output);
+        }
+        let mut old = rooted(q3656_move_input(false, false), true);
+        let new = rooted(q3656_move_input(true, true), true);
+        let before = old.to_bytes().unwrap();
+        if old.compare(&new, "Q3656", "2026-12-06T00:00:00Z").is_err() {
+            assert_eq!(old.to_bytes().unwrap(), before);
+        } else if old.package.get_part(DRAWING_DEBT_PART).is_some() {
+            assert!(
+                q3508_pending_record(&old).1["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|row| row.get("move").is_none())
+            );
+        }
+        // Real changed geometry is not an equal semantic move, even when both
+        // pictures use the same exact asset and authored drawing ID.
+        let mut old = q3656_move_input(false, false);
+        let mut new = Document::new();
+        let picture = new.embed_image(F385_OTHER_PNG, "q3656.png");
+        new.add_paragraph("q3656 stable text");
+        new.add_paragraph("")
+            .add_run("")
+            .add_picture(&picture, Length::pt(18.0), Length::pt(12.0));
+        let new = Document::from_bytes(&new.to_bytes().unwrap()).unwrap();
+        let _ = old.compare(&new, "Q3656", "2026-12-06T00:00:00Z");
+        if old.package.get_part(DRAWING_DEBT_PART).is_some() {
+            assert!(
+                q3508_pending_record(&old).1["rows"]
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .all(|row| row.get("move").is_none())
+            );
+        }
+    }
+
+    #[test]
+    fn q3677_legacy_extra_move_field_is_not_reinterpreted_as_version_three() {
+        use super::*;
+        let mut old = q3321_drawing_document(914400, 31);
+        let edited = q3321_drawing_document(924400, 31);
+        old.compare(&edited, "Legacy", "2026-12-06T00:00:00Z")
+            .unwrap();
+        let (_, record) = q3508_pending_record(&old);
+        assert_eq!(record["version"], 1);
+        assert!(
+            record["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .all(|row| row.get("original_id").is_some())
+        );
+        let bytes = old.to_bytes().unwrap();
+        for ignored in [
+            serde_json::Value::Null,
+            serde_json::json!({"kind":"direct-inline-picture","ignored":true}),
+        ] {
+            let mut legacy = record.clone();
+            for row in legacy["rows"].as_array_mut().unwrap() {
+                row["move"] = ignored.clone();
+                assert!(!drawing_row_is_move(row));
+            }
+            let wire = drawing_debt_record(legacy["rows"].as_array().unwrap()).unwrap();
+            assert_eq!(wire, serde_json::to_vec(&legacy).unwrap());
+            let encoded = base64::engine::general_purpose::STANDARD.encode(wire);
+            let mut pending = Document::from_bytes(&bytes).unwrap();
+            pending.package.set_part(
+                DRAWING_DEBT_PART,
+                format!("{DRAWING_DEBT_OPEN}{encoded}{DRAWING_DEBT_CLOSE}").into_bytes(),
+            );
+            let pending = pending.to_bytes().unwrap();
+            for accept in [false, true] {
+                let mut current = Document::from_bytes(&pending).unwrap();
+                let count = if accept {
+                    current.accept_all().unwrap()
+                } else {
+                    current.reject_all().unwrap()
+                };
+                assert!(count >= 2);
+                q3508_assert_consumed(&current);
+            }
+        }
+        // Legacy serializers must retain ignored fields even when another
+        // independently produced v3 row is present and subsequently removed.
+        let (pending, _, _) = q3656_move_pending();
+        let (_, moved) = q3508_pending_record(&pending);
+        let mut rows = record["rows"].as_array().unwrap().clone();
+        rows[0]["move"] = serde_json::Value::Null;
+        rows.push(moved["rows"][0].clone());
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&drawing_debt_record(&rows).unwrap())
+                .unwrap()["version"],
+            3
+        );
+        rows.pop();
+        assert_eq!(
+            serde_json::from_slice::<serde_json::Value>(&drawing_debt_record(&rows).unwrap())
+                .unwrap(),
+            serde_json::json!({"version":1,"rows":rows})
+        );
+    }
 
     #[test]
     fn protected_bold_guard_requires_the_actual_source_slot_and_lexical_owner() {

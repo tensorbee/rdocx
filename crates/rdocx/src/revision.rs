@@ -117,6 +117,7 @@ pub(crate) struct DrawingDebtReceiver {
     pending: Option<Error>,
     selected_locator: bool,
     prepared: Vec<DrawingDebtPart>,
+    settled_moves: Vec<SettledMoveDrawing>,
 }
 
 struct DrawingDebtPart {
@@ -124,6 +125,263 @@ struct DrawingDebtPart {
     // One slot per actually selected whole source run, ordered in source.
     slots: DrawingDebtSlots,
     rendered: Option<(DrawingDebtRanges, Vec<u8>)>,
+}
+
+fn drawing_move_record(
+    row: &serde_json::Value,
+) -> Result<Option<crate::comparison::MoveDrawingDebt>> {
+    if !crate::comparison::drawing_row_is_move(row) {
+        return Ok(None);
+    }
+    let value = &row["move"];
+    let fields = [
+        "part",
+        "role",
+        "source_hash",
+        "locator",
+        "old",
+        "new",
+        "marker_prefix",
+        "mc_prefix",
+        "ignorable_key",
+        "preserve_key",
+        "prior_ignorable",
+        "prior_preserve",
+        "move",
+    ];
+    if row.as_object().is_none_or(|object| {
+        object.len() != fields.len() || fields.iter().any(|key| !object.contains_key(*key))
+    }) {
+        return Err(Error::Other(
+            "drawing inverse move row schema is invalid".into(),
+        ));
+    }
+    for side in ["old", "new"] {
+        let fields = [
+            "range",
+            "hash",
+            "revision",
+            "author",
+            "timestamp",
+            "pending",
+        ];
+        if row[side].as_object().is_none_or(|object| {
+            object.len() != fields.len() || fields.iter().any(|key| !object.contains_key(*key))
+        }) {
+            return Err(Error::Other(
+                "drawing inverse move side schema is invalid".into(),
+            ));
+        }
+    }
+    let old = drawing_record_metadata(&row["old"], RevisionKind::MoveFrom)?;
+    let new = drawing_record_metadata(&row["new"], RevisionKind::MoveTo)?;
+    if old.id != new.id
+        || old.author != new.author
+        || old.timestamp != new.timestamp
+        || old.timestamp.is_none()
+    {
+        return Err(Error::Other(
+            "drawing inverse move metadata is not paired".into(),
+        ));
+    }
+    crate::comparison::MoveDrawingDebt::from_record(value)
+        .map(Some)
+        .ok_or_else(|| Error::Other("drawing inverse move record is invalid".into()))
+}
+
+struct SettledMoveDrawing {
+    part: String,
+    part_hash: Vec<u8>,
+    range: Range<usize>,
+    run_hash: Vec<u8>,
+    context: NamespaceDeclarations,
+    literal: String,
+    graph: crate::comparison::DrawingPictureGraph,
+    move_id: i32,
+    locator: String,
+}
+
+fn move_pair_remains(xml: &[u8], id: i32) -> Result<bool> {
+    let mut reader = quick_xml::NsReader::from_reader(xml);
+    loop {
+        let (namespace, event) = reader.read_resolved_event().map_err(xml_error)?;
+        match event {
+            Event::Start(root) | Event::Empty(root)
+                if matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD_NS.as_bytes())
+                    && matches!(root.local_name().as_ref(), b"moveFrom" | b"moveTo") =>
+            {
+                for attribute in root.attributes() {
+                    let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+                    let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                    if matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD_NS.as_bytes())
+                        && local.as_ref() == b"id"
+                    {
+                        let value = attribute
+                            .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                            .map_err(|error| Error::Other(error.to_string()))?;
+                        if value.parse::<i32>().ok() == Some(id) {
+                            return Ok(true);
+                        }
+                    }
+                }
+            }
+            Event::Eof => return Ok(false),
+            _ => {}
+        }
+    }
+}
+
+fn settled_move_run<'a>(
+    source: &'a [u8],
+    range: &Range<usize>,
+) -> Result<(NamespaceDeclarations, &'a str)> {
+    let tree = XmlTree::parse(source)?;
+    let (index, run) = tree
+        .elements
+        .iter()
+        .enumerate()
+        .find(|(_, element)| element.start == range.start && element.end == range.end)
+        .ok_or_else(|| {
+            Error::Other("settled move range is not its actual complete owner".into())
+        })?;
+    if !run.word
+        || run.local != "r"
+        || !tree.semantic_element(index)
+        || !run.parent.is_some_and(|parent| {
+            tree.elements[parent].word
+                && tree.elements[parent].local == "p"
+                && tree.elements[parent].parent.is_some_and(|body| {
+                    tree.elements[body].word && tree.elements[body].local == "body"
+                })
+        })
+    {
+        return Err(Error::Other(
+            "settled move has no actual main-body run".into(),
+        ));
+    }
+    let context = tree
+        .source_scope(index)
+        .into_iter()
+        .map(|(prefix, uri)| {
+            (
+                if prefix.is_empty() {
+                    "xmlns".into()
+                } else {
+                    format!("xmlns:{prefix}")
+                },
+                uri,
+            )
+        })
+        .collect();
+    let raw = source
+        .get(range.clone())
+        .ok_or_else(|| Error::Other("settled move exceeds its actual part".into()))?;
+    Ok((
+        context,
+        std::str::from_utf8(raw).map_err(|error| Error::Other(error.to_string()))?,
+    ))
+}
+
+fn prepare_settled_move(
+    document: &Document,
+    part: &str,
+    output: &[u8],
+    range: Range<usize>,
+    row: &serde_json::Value,
+    side: &str,
+) -> Result<SettledMoveDrawing> {
+    let moved = drawing_move_record(row)?
+        .ok_or_else(|| Error::Other("settled move record disappeared".into()))?;
+    let which = usize::from(side == "new");
+    let literal = if which == 0 {
+        moved.from_literal.clone()
+    } else {
+        moved.to_literal.clone()
+    };
+    let (context, raw) = settled_move_run(output, &range)?;
+    let (span, embed) = crate::comparison::move_picture_publication(raw, &context)
+        .ok_or_else(|| Error::Other("settled move lost its actual inline picture".into()))?;
+    let metadata = drawing_record_metadata(&row["old"], RevisionKind::MoveFrom)?;
+    if raw.get(span) != Some(literal.as_str())
+        || embed != moved.graphs[which].embed
+        || crate::comparison::qualified_drawing_id_counts(output)?.get(&moved.original_id)
+            != Some(&1)
+        || move_pair_remains(output, metadata.id)?
+        || crate::comparison::drawing_picture_graph(&document.package, part, &embed).as_ref()
+            != Some(&moved.graphs[which])
+    {
+        return Err(Error::Other(
+            "settled move ID, graph or removed-half proof changed".into(),
+        ));
+    }
+    let tree = XmlTree::parse(output)?;
+    let locator = drawing_record_string(row, "locator")?.to_owned();
+    if tree
+        .drawing_debt
+        .iter()
+        .any(|(_, value)| value.as_ref().is_ok_and(|value| value == &locator))
+    {
+        return Err(Error::Other(
+            "settled move still has its pending marker".into(),
+        ));
+    }
+    Ok(SettledMoveDrawing {
+        part: part.to_owned(),
+        part_hash: Sha256::digest(output).to_vec(),
+        range,
+        run_hash: Sha256::digest(raw.as_bytes()).to_vec(),
+        context,
+        literal,
+        graph: moved.graphs[which].clone(),
+        move_id: metadata.id,
+        locator,
+    })
+}
+
+impl SettledMoveDrawing {
+    fn validate(&self, document: &Document) -> Result<()> {
+        let source = document
+            .package
+            .get_part(&self.part)
+            .ok_or_else(|| Error::Other("settled move final part disappeared".into()))?;
+        if &Sha256::digest(source)[..] != self.part_hash.as_slice() {
+            return Err(Error::Other(
+                "settled move final part changed during reopen".into(),
+            ));
+        }
+        let (context, raw) = settled_move_run(source, &self.range)?;
+        let (span, embed) = crate::comparison::move_picture_publication(raw, &context)
+            .ok_or_else(|| Error::Other("settled move reopened picture is unproved".into()))?;
+        let id = self
+            .literal
+            .parse::<u32>()
+            .map_err(|_| Error::Other("settled move literal changed".into()))?;
+        if context != self.context
+            || &Sha256::digest(raw.as_bytes())[..] != self.run_hash.as_slice()
+            || raw.get(span) != Some(self.literal.as_str())
+            || embed != self.graph.embed
+            || crate::comparison::qualified_drawing_id_counts(source)?.get(&id) != Some(&1)
+            || move_pair_remains(source, self.move_id)?
+            || crate::comparison::drawing_picture_graph(&document.package, &self.part, &embed)
+                .as_ref()
+                != Some(&self.graph)
+        {
+            return Err(Error::Other(
+                "settled move reopened owner or graph changed".into(),
+            ));
+        }
+        let tree = XmlTree::parse(source)?;
+        if tree
+            .drawing_debt
+            .iter()
+            .any(|(_, value)| value.as_ref().is_ok_and(|value| value == &self.locator))
+        {
+            return Err(Error::Other(
+                "settled move reopened pending marker survived".into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 fn drawing_extended_record(
@@ -497,7 +755,7 @@ impl DrawingDebtReceiver {
             let record: serde_json::Value = serde_json::from_slice(&decoded)
                 .map_err(|error| Error::Other(error.to_string()))?;
             let version = record.get("version").and_then(serde_json::Value::as_u64);
-            if !matches!(version, Some(1 | 2)) {
+            if !matches!(version, Some(1..=3)) {
                 return Err(Error::Other(
                     "drawing inverse version is unsupported".into(),
                 ));
@@ -508,17 +766,53 @@ impl DrawingDebtReceiver {
                 .filter(|rows| !rows.is_empty())
                 .ok_or_else(|| Error::Other("drawing inverse rows are missing".into()))?;
             let extended_rows = rows.iter().any(|row| row.get("extended").is_some());
-            if version != Some(if extended_rows { 2 } else { 1 }) {
+            let move_rows = rows.iter().any(crate::comparison::drawing_row_is_move);
+            if version
+                != Some(if move_rows {
+                    3
+                } else if extended_rows {
+                    2
+                } else {
+                    1
+                })
+            {
                 return Err(Error::Other(
                     "drawing inverse version is unsupported".into(),
                 ));
             }
-            if extended_rows && record.as_object().is_none_or(|object| object.len() != 2) {
+            if (extended_rows || move_rows)
+                && record.as_object().is_none_or(|object| object.len() != 2)
+            {
                 return Err(Error::Other(
                     "drawing inverse extended envelope is invalid".into(),
                 ));
             }
             for row in rows {
+                if let Some(moved) = drawing_move_record(row)? {
+                    if drawing_record_string(row, "part")? != document.doc_part_name
+                        || drawing_record_string(row, "role")? != "document"
+                        || ["old", "new"]
+                            .iter()
+                            .any(|side| row[*side]["pending"].as_bool() != Some(true))
+                    {
+                        return Err(Error::Other(
+                            "drawing inverse move role or pending pair is invalid".into(),
+                        ));
+                    }
+                    for picture in &moved.graphs {
+                        if crate::comparison::drawing_picture_graph(
+                            &document.package,
+                            &document.doc_part_name,
+                            &picture.embed,
+                        )
+                        .as_ref()
+                            != Some(picture)
+                        {
+                            return Err(Error::Other("drawing inverse move graph is stale".into()));
+                        }
+                    }
+                    continue;
+                }
                 let Some(extended) = drawing_extended_record(row)? else {
                     continue;
                 };
@@ -564,12 +858,14 @@ impl DrawingDebtReceiver {
                 pending: None,
                 selected_locator: false,
                 prepared: Vec::new(),
+                settled_moves: Vec::new(),
             },
             Err(error) => Self {
                 rows: Vec::new(),
                 pending: Some(error),
                 selected_locator: false,
                 prepared: Vec::new(),
+                settled_moves: Vec::new(),
             },
         }
     }
@@ -617,6 +913,25 @@ impl DrawingDebtReceiver {
                 Vec::new()
             }
         }
+    }
+
+    fn prepared_move_elements(&self, part: &str, selected: &[usize]) -> HashSet<usize> {
+        let Some(trace) = self.prepared.iter().find(|trace| trace.part == part) else {
+            return HashSet::new();
+        };
+        if trace.slots.len() != selected.len() {
+            return HashSet::new();
+        }
+        selected
+            .iter()
+            .zip(&trace.slots)
+            .filter_map(|(element, (row, _, _))| {
+                self.rows
+                    .get(*row)
+                    .filter(|row| crate::comparison::drawing_row_is_move(row))
+                    .map(|_| *element)
+            })
+            .collect()
     }
 
     fn observe_render(&mut self, part: &str, output: &[u8], mapped: DrawingDebtRanges) {
@@ -689,8 +1004,11 @@ impl DrawingDebtReceiver {
                     "drawing inverse story or input binding is stale".into(),
                 ));
             }
+            let moved = drawing_move_record(row)?;
             let extended = drawing_extended_record(row)?;
-            let (original, temporary) = if let Some(extended) = &extended {
+            let (original, temporary) = if let Some(moved) = &moved {
+                (moved.original_id, moved.temporary_id)
+            } else if let Some(extended) = &extended {
                 let first = &extended.ids[0];
                 (first.original, first.temporary)
             } else {
@@ -704,18 +1022,34 @@ impl DrawingDebtReceiver {
                     "drawing inverse temporary id is invalid".into(),
                 ));
             }
-            let old_meta = drawing_record_metadata(&row["old"], RevisionKind::Deletion)?;
-            let new_meta = drawing_record_metadata(&row["new"], RevisionKind::Insertion)?;
-            let locator = drawing_record_string(row, "locator")?;
-            if locator
-                != crate::comparison::drawing_debt_locator(
+            let old_meta = drawing_record_metadata(
+                &row["old"],
+                if moved.is_some() {
+                    RevisionKind::MoveFrom
+                } else {
+                    RevisionKind::Deletion
+                },
+            )?;
+            let new_meta = drawing_record_metadata(
+                &row["new"],
+                if moved.is_some() {
+                    RevisionKind::MoveTo
+                } else {
+                    RevisionKind::Insertion
+                },
+            )?;
+            let expected_locator = if moved.is_some() {
+                crate::comparison::move_drawing_debt_locator(old_meta.id, temporary)
+            } else {
+                crate::comparison::drawing_debt_locator(
                     extended.is_some(),
                     old_meta.id,
                     new_meta.id,
                     temporary,
                 )
-                || !expected_markers.insert(locator)
-            {
+            };
+            let locator = drawing_record_string(row, "locator")?;
+            if locator != expected_locator || !expected_markers.insert(locator) {
                 return Err(Error::Other(
                     "drawing inverse locator does not match its exact row".into(),
                 ));
@@ -766,6 +1100,23 @@ impl DrawingDebtReceiver {
                         "drawing inverse pending revision owner changed".into(),
                     ));
                 }
+                if moved.is_some()
+                    && !run.parent.is_some_and(|owner| {
+                        tree.elements[owner].parent.is_some_and(|paragraph| {
+                            tree.elements[paragraph].word
+                                && tree.elements[paragraph].local == "p"
+                                && tree.elements[paragraph].parent.is_some_and(|body| {
+                                    tree.elements[body].word
+                                        && tree.elements[body].local == "body"
+                                        && tree.elements[body].parent == Some(tree.root)
+                                })
+                        })
+                    })
+                {
+                    return Err(Error::Other(
+                        "drawing inverse move has no direct main-body owner".into(),
+                    ));
+                }
                 let context = run
                     .parent
                     .map(|parent| tree.source_scope(parent))
@@ -785,7 +1136,16 @@ impl DrawingDebtReceiver {
                     .collect::<Vec<_>>();
                 let raw_str =
                     std::str::from_utf8(raw).map_err(|error| Error::Other(error.to_string()))?;
-                if let Some(extended) = &extended {
+                if let Some(moved) = &moved {
+                    if moved
+                        .checked_run(raw_str, &context, usize::from(side_name == "new"))
+                        .is_none()
+                    {
+                        return Err(Error::Other(
+                            "drawing inverse move physical owner changed".into(),
+                        ));
+                    }
+                } else if let Some(extended) = &extended {
                     extended.checked_run(raw_str, &context, usize::from(side_name == "new"))?;
                 } else {
                     let id = crate::comparison::drawing_publication_id_span(raw_str, &context)
@@ -904,8 +1264,16 @@ fn drawing_remove_marker(
             edits.push((name - 1..end + 1, Vec::new()));
         }
     }
+    let moved = drawing_move_record(row)?;
     let extended = drawing_extended_record(row)?;
-    if let Some(extended) = &extended {
+    if let Some(moved) = &moved {
+        let span = moved
+            .checked_run(text, context, 1)
+            .ok_or_else(|| Error::Other("drawing inverse move output changed".into()))?;
+        if restore {
+            edits.push((span, moved.to_literal.as_bytes().to_vec()));
+        }
+    } else if let Some(extended) = &extended {
         let physical = extended.checked_run(text, context, 1)?;
         if restore {
             for ((span, _), entry) in physical.ids.into_iter().zip(&extended.ids) {
@@ -1002,6 +1370,7 @@ impl DrawingDebtReceiver {
         let mut rows = self.rows.clone();
         let mut consumed = HashSet::new();
         let mut updates = Vec::new();
+        let mut settled = Vec::new();
         for trace in &self.prepared {
             let Some((mapped, observed_hash)) = &trace.rendered else {
                 continue;
@@ -1017,8 +1386,15 @@ impl DrawingDebtReceiver {
             }
             let mut edits = Vec::new();
             for (slot, (row_index, side_name, _)) in trace.slots.iter().enumerate() {
+                let moved = crate::comparison::drawing_row_is_move(&rows[*row_index]);
                 let side = &mut rows[*row_index][*side_name];
-                let kind = if *side_name == "old" {
+                let kind = if moved {
+                    if *side_name == "old" {
+                        RevisionKind::MoveFrom
+                    } else {
+                        RevisionKind::MoveTo
+                    }
+                } else if *side_name == "old" {
                     RevisionKind::Deletion
                 } else {
                     RevisionKind::Insertion
@@ -1059,6 +1435,25 @@ impl DrawingDebtReceiver {
                 let new = drawing_record_range(&row["new"])?;
                 let complete = row["old"]["pending"].as_bool() == Some(false)
                     && row["new"]["pending"].as_bool() == Some(false);
+                if let Some(_moved) = drawing_move_record(row)? {
+                    if !complete {
+                        if row["old"]["pending"] != row["new"]["pending"]
+                            || old.is_none()
+                            || new.is_none()
+                        {
+                            return Err(Error::Other(
+                                "drawing inverse move selection was not a paired operation".into(),
+                            ));
+                        }
+                        continue;
+                    }
+                    if old.is_some() == new.is_some() {
+                        return Err(Error::Other(
+                            "drawing inverse move lacks one actual survivor and one removed half"
+                                .into(),
+                        ));
+                    }
+                }
                 if new.is_none() || complete {
                     if let Some(new) = new {
                         let context = trace.slots.iter().find(|(index, side, _)| *index == row_index && *side == "new")
@@ -1086,6 +1481,57 @@ impl DrawingDebtReceiver {
                 output.splice(range.clone(), bytes.iter().copied());
             }
             let hash = serde_json::json!(Sha256::digest(&output).to_vec());
+            for (index, row) in rows.iter().enumerate().filter(|(index, row)| {
+                consumed.contains(index)
+                    && row["part"].as_str() == Some(trace.part.as_str())
+                    && crate::comparison::drawing_row_is_move(row)
+            }) {
+                let (side, range) = if let Some(range) = drawing_record_range(&row["new"])? {
+                    ("new", range)
+                } else {
+                    (
+                        "old",
+                        drawing_record_range(&row["old"])?.ok_or_else(|| {
+                            Error::Other("drawing inverse move lost both renderer slots".into())
+                        })?,
+                    )
+                };
+                let range = if side == "new" {
+                    let replacement =
+                        edits
+                            .iter()
+                            .find(|(edit, _)| edit == &range)
+                            .ok_or_else(|| {
+                                Error::Other(
+                                    "drawing inverse move cleanup has no own replacement".into(),
+                                )
+                            })?;
+                    let preceding = edits
+                        .iter()
+                        .filter(|(edit, _)| edit.end <= range.start)
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    let shifted = drawing_range_after_edits(range, &preceding)?;
+                    shifted.start
+                        ..shifted
+                            .start
+                            .checked_add(replacement.1.len())
+                            .ok_or_else(|| {
+                                Error::Other("drawing inverse move survivor overflows".into())
+                            })?
+                } else {
+                    drawing_range_after_edits(range, &edits)?
+                };
+                let _ = index;
+                settled.push(prepare_settled_move(
+                    candidate,
+                    &trace.part,
+                    &output,
+                    range,
+                    row,
+                    side,
+                )?);
+            }
             for (index, row) in rows
                 .iter_mut()
                 .enumerate()
@@ -1171,6 +1617,7 @@ impl DrawingDebtReceiver {
             }
         }
         self.rows = retained;
+        self.settled_moves = settled;
         Ok(())
     }
 
@@ -1189,6 +1636,9 @@ impl DrawingDebtReceiver {
                     "drawing inverse final writer changed pending custody".into(),
                 ));
             }
+        }
+        for settled in &self.settled_moves {
+            settled.validate(candidate)?;
         }
         Ok(())
     }
@@ -1416,6 +1866,35 @@ fn drawing_pending_locator(
                 .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
                 .map_err(|error| error.to_string())
                 .and_then(|value| {
+                    if value.starts_with("v3:") {
+                        let mut fields = value.split(':');
+                        let version = fields.next();
+                        let role = fields.next();
+                        let revision = fields.next();
+                        let temporary = fields.next();
+                        let canonical = |value: Option<&str>, maximum: u32, positive: bool| {
+                            value.is_some_and(|value| {
+                                !value.is_empty()
+                                    && value.len() <= 10
+                                    && value.bytes().all(|byte| byte.is_ascii_digit())
+                                    && value.parse::<u32>().ok().is_some_and(|id| {
+                                        id <= maximum
+                                            && (!positive || id != 0)
+                                            && id.to_string() == value
+                                    })
+                            })
+                        };
+                        if version != Some("v3")
+                            || role != Some("move")
+                            || value.len() > 29
+                            || fields.next().is_some()
+                            || !canonical(revision, i32::MAX as u32, false)
+                            || !canonical(temporary, u32::MAX, true)
+                        {
+                            return Err("drawing inverse locator is invalid".into());
+                        }
+                        return Ok(value.into_owned());
+                    }
                     let mut fields = value.split(':');
                     let version = fields.next();
                     let deletion = fields.next();
@@ -1778,6 +2257,9 @@ struct RenderState<'a> {
     /// removed row. Its paragraph marks need no merge partner.
     discarded: bool,
     leaf_elements: Vec<usize>,
+    // Only exact indices returned by successful v3 receiver preparation.
+    // Ordinary comparison observations and legacy debts never populate this.
+    move_drawing_elements: HashSet<usize>,
     leaf_ranges: Vec<Option<Range<usize>>>,
     leaf_updates: Vec<usize>,
     retiring_simple_fields: HashSet<usize>,
@@ -2132,12 +2614,15 @@ impl Document {
         let tree = XmlTree::parse(&source)?;
         let drawing_runs = drawing_debt.prepare_tree(&tree, &candidate.doc_part_name, &scope);
         let drawing_run_count = drawing_runs.len();
+        let move_drawing_elements =
+            drawing_debt.prepared_move_elements(&candidate.doc_part_name, &drawing_runs);
         let mut state = RenderState {
             resolution,
             scope: scope.clone(),
             resolved: HashSet::new(),
             discarded: false,
             leaf_elements: drawing_runs,
+            move_drawing_elements,
             leaf_ranges: vec![None; drawing_run_count],
             leaf_updates: Vec::new(),
             retiring_simple_fields: HashSet::new(),
@@ -2358,7 +2843,9 @@ fn resolve_story_xml_with_drawing_debt(
     let mut tree = XmlTree::parse(source)?;
     tree.qualify_note_revisions()?;
     let selected = drawing.prepare_tree(&tree, part, &scope);
-    let (output, count, mapped) = render_with_source_ranges(&tree, resolution, scope, selected)?;
+    let move_elements = drawing.prepared_move_elements(part, &selected);
+    let (output, count, mapped) =
+        render_with_source_ranges(&tree, resolution, scope, selected, move_elements)?;
     if count > 0 {
         drawing.observe_render(part, &output, mapped);
     }
@@ -2405,7 +2892,7 @@ pub(crate) fn resolve_story_xml_with_leaf_ranges(
         selected.push(index);
         previous_end = range.end;
     }
-    render_with_source_ranges(&tree, resolution, scope, selected)
+    render_with_source_ranges(&tree, resolution, scope, selected, HashSet::new())
 }
 
 /// Transport a positively proved complete field publication, using the actual
@@ -2432,7 +2919,7 @@ pub(crate) fn resolve_story_xml_with_publication_roots(
             ));
         }
     }
-    render_with_source_ranges(&tree, resolution, scope, selected)
+    render_with_source_ranges(&tree, resolution, scope, selected, HashSet::new())
 }
 
 fn publication_root_indices(
@@ -2674,6 +3161,7 @@ fn render_with_source_ranges(
     resolution: Resolution,
     scope: RevisionScope<'_>,
     selected: Vec<usize>,
+    move_drawing_elements: HashSet<usize>,
 ) -> Result<ResolvedStoryLeaves> {
     let mut state = RenderState {
         resolution,
@@ -2682,6 +3170,7 @@ fn render_with_source_ranges(
         discarded: false,
         leaf_ranges: vec![None; selected.len()],
         leaf_elements: selected,
+        move_drawing_elements,
         leaf_updates: Vec::new(),
         retiring_simple_fields: HashSet::new(),
         accepted_run_property_states: HashMap::new(),
@@ -6646,6 +7135,94 @@ impl<'a> XmlTree<'a> {
         Some([first, second])
     }
 
+    /// The existing merge renderer owns the map. Only a real, prepared v3
+    /// removed move run can earn this extra admission seat, never a leaf alone.
+    fn observed_move_drawing_merge(
+        &self,
+        parent: usize,
+        slot: usize,
+        state: &RenderState<'_>,
+    ) -> Option<[usize; 2]> {
+        if state.discarded || state.move_drawing_elements.is_empty() {
+            return None;
+        }
+        let body = self.elements.get(parent)?;
+        if !body.word
+            || body.local != "body"
+            || body.parent != Some(self.root)
+            || !self.elements[self.root].word
+            || self.elements[self.root].local != "document"
+            || !self.semantic_element(parent)
+        {
+            return None;
+        }
+        let pair = [
+            *body.children.get(slot)?,
+            *body.children.get(slot.checked_add(1)?)?,
+        ];
+        for &index in &pair {
+            let paragraph = self.elements.get(index)?;
+            if !paragraph.word
+                || paragraph.local != "p"
+                || paragraph.parent != Some(parent)
+                || !self.semantic_element(index)
+            {
+                return None;
+            }
+        }
+        let first = &self.elements[pair[0]];
+        let second = &self.elements[pair[1]];
+        if !self.paragraph_mark_removes(pair[0], state)
+            || self.paragraph_mark_removes(pair[1], state)
+            || !self
+                .source
+                .get(first.end..second.start)?
+                .iter()
+                .all(u8::is_ascii_whitespace)
+        {
+            return None;
+        }
+        let markers = self.paragraph_markers(pair[0], state);
+        let [mark] = markers.as_slice() else {
+            return None;
+        };
+        let metadata = self.elements[*mark].revision.as_ref()?;
+        if !matches!(metadata.kind, RevisionKind::MoveFrom | RevisionKind::MoveTo)
+            || !removes_content(state.resolution, metadata.kind)
+        {
+            return None;
+        }
+        let mut actual_removed_owner = false;
+        for &index in &state.leaf_elements {
+            let run = self.elements.get(index)?;
+            if run.end <= first.start || run.start >= second.end {
+                continue;
+            }
+            // An ordinary scalar or a v1/v2 run anywhere in the merged pair
+            // cannot borrow the move's authority. Outside owners stay outside.
+            if !state.move_drawing_elements.contains(&index)
+                || !run.word
+                || run.local != "r"
+                || !self.semantic_element(index)
+                || run.start < first.start
+                || run.end > second.end
+            {
+                return None;
+            }
+            let owner = self.elements.get(run.parent?)?;
+            if owner.revision.as_ref() != Some(metadata)
+                || !self.semantic_element(run.parent?)
+                || !owner
+                    .parent
+                    .is_some_and(|paragraph| pair.contains(&paragraph))
+            {
+                return None;
+            }
+            actual_removed_owner = true;
+        }
+        actual_removed_owner.then_some(pair)
+    }
+
     fn render_inner_with_namespaces(
         &self,
         index: usize,
@@ -6682,6 +7259,10 @@ impl<'a> XmlTree<'a> {
                         })
                         .or_else(|| {
                             self.observed_replacement_pair_without_leaves(index, child_index, state)
+                                .map(Vec::from)
+                        })
+                        .or_else(|| {
+                            self.observed_move_drawing_merge(index, child_index, state)
                                 .map(Vec::from)
                         })
                         .ok_or_else(|| {
@@ -13960,4 +14541,737 @@ fn q3321_real_edit_recipe_rejects_crossed_and_overflowed_pending_ranges() {
     );
     assert!(drawing_range_after_edits(20..30, &[(25..26, vec![0; 3])]).is_err());
     assert!(drawing_range_after_edits(usize::MAX - 1..usize::MAX, &[(0..1, vec![0; 2])]).is_err());
+}
+
+#[cfg(test)]
+pub(crate) fn q3656_real_survivor_fault_controls(pending: &Document) {
+    // The positive fixture is produced by the real public comparison. These
+    // negatives use the actual renderer maps, never synthetic Source receipts.
+    for resolution in [Resolution::Accept, Resolution::Reject] {
+        let mut candidate = Document::from_package(pending.package.clone()).unwrap();
+        let mut receiver = DrawingDebtReceiver::read(&candidate);
+        assert!(receiver.pending.is_none());
+        let part = candidate.doc_part_name.clone();
+        let source = candidate.package.get_part(&part).unwrap();
+        let actual = XmlTree::parse(source).unwrap();
+        let leaf = actual
+            .elements
+            .iter()
+            .find(|node| {
+                node.word
+                    && node.local == "t"
+                    && node.parent.is_some_and(|run| {
+                        actual.elements[run].parent.is_some_and(|owner| {
+                            actual.elements[owner]
+                                .revision
+                                .as_ref()
+                                .is_some_and(|metadata| {
+                                    matches!(
+                                        metadata.kind,
+                                        RevisionKind::MoveFrom | RevisionKind::MoveTo
+                                    )
+                                })
+                        })
+                    })
+            })
+            .unwrap();
+        let leaf_range = leaf.start..leaf.end;
+        let ordinary = resolve_story_xml_with_leaf_ranges(
+            source,
+            resolution,
+            RevisionScope::All,
+            std::slice::from_ref(&leaf_range),
+        );
+        assert_eq!(
+            ordinary.unwrap_err().to_string(),
+            "comparison leaf transport does not admit paragraph merging"
+        );
+        let (output, count) = resolve_story_xml_with_drawing_debt(
+            source,
+            resolution,
+            RevisionScope::All,
+            &mut receiver,
+            &part,
+        )
+        .unwrap();
+        assert!(count >= 2);
+        let actual_map = &receiver
+            .prepared
+            .iter()
+            .find(|trace| trace.part == part)
+            .unwrap()
+            .rendered
+            .as_ref()
+            .unwrap()
+            .0;
+        assert_eq!(actual_map.iter().filter(|range| range.is_some()).count(), 1);
+        assert_eq!(actual_map.iter().filter(|range| range.is_none()).count(), 1);
+        candidate.package.set_part(&part, output.clone());
+        candidate.document =
+            crate::document::DocumentModel::unproved(CT_Document::from_xml(&output).unwrap());
+        receiver
+            .finish(&mut candidate, resolution, &RevisionScope::All)
+            .unwrap();
+        assert!(receiver.rows.is_empty());
+        assert_eq!(receiver.settled_moves.len(), 1);
+        let mut reopened = crate::comparison::reopen_staged(candidate).unwrap();
+        receiver.validate_final_binding(&reopened).unwrap();
+        assert!(
+            reopened
+                .package
+                .get_part(crate::comparison::DRAWING_DEBT_PART)
+                .is_none()
+        );
+        let witness = &receiver.settled_moves[0];
+        let settled = reopened.package.get_part(&part).unwrap().to_vec();
+        for fault in ["removed", "unused-id", "relocated", "picture-graph"] {
+            let mut damaged = Document::from_package(reopened.package.clone()).unwrap();
+            if fault == "picture-graph" {
+                let edge = damaged
+                    .package
+                    .get_part_rels(&part)
+                    .unwrap()
+                    .items
+                    .iter()
+                    .find(|edge| edge.id == witness.graph.embed)
+                    .unwrap();
+                let target = oxml_opc::OpcPackage::resolve_rel_target(&part, &edge.target);
+                damaged
+                    .package
+                    .set_part(&target, b"same MIME but wrong actual image".to_vec());
+            } else {
+                let mut xml = settled.clone();
+                let run = std::str::from_utf8(&settled[witness.range.clone()]).unwrap();
+                let (value, _) =
+                    crate::comparison::move_picture_publication(run, &witness.context).unwrap();
+                match fault {
+                    "removed" => {
+                        xml.drain(witness.range.clone());
+                    }
+                    "unused-id" => {
+                        let ids = crate::comparison::qualified_drawing_id_counts(&settled).unwrap();
+                        let unused = (1..=u32::MAX).find(|id| !ids.contains_key(id)).unwrap();
+                        xml.splice(
+                            witness.range.start + value.start..witness.range.start + value.end,
+                            unused.to_string().bytes(),
+                        );
+                    }
+                    "relocated" => {
+                        // A physical byte relocation keeps the ID unique and graph
+                        // unchanged. The exact owned range/part witness must fail.
+                        xml.splice(
+                            witness.range.start..witness.range.start,
+                            b"<!--relocated-->".iter().copied(),
+                        );
+                    }
+                    _ => unreachable!(),
+                }
+                assert!(
+                    crate::comparison::qualified_drawing_id_counts(&xml)
+                        .unwrap()
+                        .values()
+                        .all(|count| *count <= 1)
+                );
+                damaged.package.set_part(&part, xml);
+            }
+            assert!(
+                receiver.validate_final_binding(&damaged).is_err(),
+                "accept={} {fault}",
+                matches!(resolution, Resolution::Accept)
+            );
+        }
+        let before = reopened.to_bytes().unwrap();
+        assert_eq!(reopened.accept_revision_id(i32::MAX).unwrap(), 0);
+        assert_eq!(reopened.to_bytes().unwrap(), before);
+    }
+}
+
+#[cfg(test)]
+#[test]
+#[ignore = "requires the independently audited Word-saved Q3656 packages"]
+fn q3692_word_saved_move_receiver() {
+    use std::fmt::Write as _;
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use base64::Engine;
+    use serde_json::{Map, Value};
+
+    use crate::comparison::{
+        DRAWING_DEBT_CLOSE, DRAWING_DEBT_OPEN, DRAWING_DEBT_PART, move_picture_publication,
+    };
+
+    fn read_canonical_json(bytes: &[u8]) -> Value {
+        let mut value: Value = serde_json::from_slice(bytes).unwrap();
+        value.sort_all_objects();
+        let mut canonical = serde_json::to_vec(&value).unwrap();
+        canonical.push(b'\n');
+        assert_eq!(bytes, canonical, "request or audit JSON is not canonical");
+        value
+    }
+
+    fn fields<'a>(value: &'a Value, keys: &[&str]) -> &'a Map<String, Value> {
+        let fields = value.as_object().unwrap();
+        assert_eq!(fields.len(), keys.len());
+        assert!(keys.iter().all(|&key| fields.contains_key(key)));
+        fields
+    }
+
+    fn text(value: &Value) -> String {
+        value.as_str().unwrap().to_owned()
+    }
+
+    fn ordinal(value: &Value) -> usize {
+        usize::try_from(value.as_u64().unwrap()).unwrap()
+    }
+
+    struct Asset {
+        path: PathBuf,
+        bytes: usize,
+        sha256: String,
+    }
+
+    impl Asset {
+        fn parse(value: &Value) -> Self {
+            let asset = fields(value, &["path", "bytes", "sha256"]);
+            Self {
+                path: PathBuf::from(asset["path"].as_str().unwrap()),
+                bytes: ordinal(&asset["bytes"]),
+                sha256: text(&asset["sha256"]),
+            }
+        }
+
+        fn read(&self) -> Vec<u8> {
+            assert!(self.path.is_absolute());
+            let bytes = std::fs::read(&self.path).unwrap();
+            assert_eq!(bytes.len(), self.bytes, "{}", self.path.display());
+            assert_ne!(self.bytes, 0);
+            let mut digest = String::with_capacity(64);
+            for byte in Sha256::digest(&bytes).iter() {
+                write!(&mut digest, "{byte:02x}").unwrap();
+            }
+            assert_eq!(digest, self.sha256);
+            bytes
+        }
+    }
+
+    enum Custody {
+        Preserved {
+            accepted_paragraph: usize,
+            rejected_paragraph: usize,
+            accepted_owner_text: String,
+            rejected_owner_text: String,
+        },
+        DetectablyStale {
+            error: String,
+        },
+        Lost,
+    }
+
+    struct Row {
+        native: Asset,
+        saved: Asset,
+        audit: Asset,
+        id: i32,
+        author: String,
+    }
+
+    struct Audit {
+        native_sha256: String,
+        saved_sha256: String,
+        id: i32,
+        author: String,
+        custody: Custody,
+    }
+
+    impl Row {
+        fn parse(value: &Value) -> Self {
+            let row = fields(value, &["native", "saved", "audit", "id", "author"]);
+            Self {
+                native: Asset::parse(&row["native"]),
+                saved: Asset::parse(&row["saved"]),
+                audit: Asset::parse(&row["audit"]),
+                id: i32::try_from(row["id"].as_i64().unwrap()).unwrap(),
+                author: text(&row["author"]),
+            }
+        }
+    }
+
+    impl Audit {
+        fn parse(value: &Value) -> Self {
+            let audit = fields(
+                value,
+                &["native_sha256", "saved_sha256", "id", "author", "custody"],
+            );
+            let custody = &audit["custody"];
+            let custody = match custody["status"].as_str().unwrap() {
+                "preserved" => {
+                    let fields = fields(
+                        custody,
+                        &[
+                            "status",
+                            "accepted_paragraph",
+                            "rejected_paragraph",
+                            "accepted_owner_text",
+                            "rejected_owner_text",
+                        ],
+                    );
+                    Custody::Preserved {
+                        accepted_paragraph: ordinal(&fields["accepted_paragraph"]),
+                        rejected_paragraph: ordinal(&fields["rejected_paragraph"]),
+                        accepted_owner_text: text(&fields["accepted_owner_text"]),
+                        rejected_owner_text: text(&fields["rejected_owner_text"]),
+                    }
+                }
+                "detectably-stale" => {
+                    let fields = fields(custody, &["status", "error"]);
+                    Custody::DetectablyStale {
+                        error: text(&fields["error"]),
+                    }
+                }
+                "lost" => {
+                    fields(custody, &["status"]);
+                    Custody::Lost
+                }
+                other => panic!("unknown custody class {other}"),
+            };
+            Self {
+                native_sha256: text(&audit["native_sha256"]),
+                saved_sha256: text(&audit["saved_sha256"]),
+                id: i32::try_from(audit["id"].as_i64().unwrap()).unwrap(),
+                author: text(&audit["author"]),
+                custody,
+            }
+        }
+    }
+
+    fn check_legacy_wire(doc: &Document, version: u8, rows: &[Value]) {
+        let payload =
+            serde_json::to_vec(&serde_json::json!({"version": version, "rows": rows})).unwrap();
+        let base64 = base64::engine::general_purpose::STANDARD.encode(payload);
+        let wire = format!("{DRAWING_DEBT_OPEN}{base64}{DRAWING_DEBT_CLOSE}");
+        assert_eq!(
+            doc.package.get_part(DRAWING_DEBT_PART).unwrap(),
+            wire.as_bytes()
+        );
+    }
+
+    fn stable_legacy_row(value: &Value) -> Value {
+        let mut value = value.clone();
+        value.as_object_mut().unwrap().remove("source_hash");
+        for side in ["old", "new"] {
+            value[side].as_object_mut().unwrap().remove("range");
+        }
+        value
+    }
+
+    fn accept_legacy_pair(mut doc: Document, row: &Value, move_id: i32) -> Document {
+        let [old, new] = ["old", "new"].map(|side| {
+            i32::try_from(drawing_record_u32(&row[side], "revision").unwrap()).unwrap()
+        });
+        assert_ne!(old, new);
+        assert_ne!(old, move_id);
+        assert_ne!(new, move_id);
+        for id in [old, new] {
+            assert_eq!(doc.accept_revision_id(id).unwrap(), 1);
+            doc = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+        }
+        doc
+    }
+
+    let request_path = std::env::var_os("RDOCX_Q3692_WORD_RECEIVER_REQUEST").unwrap();
+    let request = read_canonical_json(&std::fs::read(request_path).unwrap());
+    let fields = fields(&request, &["simple", "mixed"]);
+    let simple = Row::parse(&fields["simple"]);
+    let mixed = Row::parse(&fields["mixed"]);
+    assert_ne!(simple.saved.sha256, mixed.saved.sha256);
+    let mut lost = Vec::new();
+    for (role, row, legacy_count) in [("simple", simple, 0), ("mixed", mixed, 2)] {
+        let audit = Audit::parse(&read_canonical_json(&row.audit.read()));
+        assert_eq!(audit.native_sha256, row.native.sha256);
+        assert_eq!(audit.saved_sha256, row.saved.sha256);
+        assert_eq!(audit.id, row.id);
+        assert_eq!(audit.author, row.author);
+        assert_ne!(row.native.path, row.saved.path);
+        assert_eq!(
+            row.native.path.file_name().unwrap(),
+            if legacy_count == 0 {
+                "q3656-move-pending.docx"
+            } else {
+                "q3656-mixed-v3.docx"
+            }
+        );
+        let native = Document::from_bytes(&row.native.read()).unwrap();
+        let native_debt = DrawingDebtReceiver::read(&native);
+        assert!(native_debt.pending.is_none());
+        let native_moves = native_debt
+            .rows
+            .iter()
+            .filter(|debt| crate::comparison::drawing_row_is_move(debt))
+            .collect::<Vec<_>>();
+        let [native_move] = native_moves.as_slice() else {
+            panic!("{role} Native input lacks exactly one original moved row");
+        };
+        assert_eq!(native_debt.rows.len(), legacy_count + 1);
+        let moved = drawing_move_record(native_move).unwrap().unwrap();
+        for (side, kind) in [
+            ("old", RevisionKind::MoveFrom),
+            ("new", RevisionKind::MoveTo),
+        ] {
+            let metadata = drawing_record_metadata(&native_move[side], kind).unwrap();
+            assert_eq!(metadata.id, row.id);
+            assert_eq!(metadata.author, row.author);
+        }
+
+        let saved = row.saved.read();
+        let inspected = Document::from_bytes(&saved).unwrap();
+        let inventory = inspected.story_revisions().unwrap();
+        let absent_id = i32::MAX;
+        let absent_author = "q3692-absent-author";
+        assert!(
+            inventory
+                .iter()
+                .all(|item| item.id() != absent_id && item.author() != absent_author)
+        );
+        let saved_source = inspected
+            .package
+            .get_part(&inspected.doc_part_name)
+            .unwrap();
+        let saved_tree = XmlTree::parse(saved_source).unwrap();
+        let saved_debt = DrawingDebtReceiver::read(&inspected);
+        let has_located_record = inspected.package.get_part(DRAWING_DEBT_PART).is_some();
+        let has_relocated_record = has_relocated_drawing_debt(&inspected);
+        match &audit.custody {
+            Custody::Preserved { .. } => {
+                assert!(
+                    has_located_record && !has_relocated_record && saved_debt.pending.is_none()
+                );
+                assert_eq!(saved_debt.rows.len(), legacy_count + 1);
+                let actual_moves = saved_debt
+                    .rows
+                    .iter()
+                    .filter(|debt| crate::comparison::drawing_row_is_move(debt))
+                    .collect::<Vec<_>>();
+                let [actual] = actual_moves.as_slice() else {
+                    panic!("{role} preserved saved input lacks exactly one moved row");
+                };
+                assert_eq!(actual["move"], native_move["move"]);
+                let locator = drawing_record_string(actual, "locator").unwrap();
+                assert_eq!(
+                    saved_tree
+                        .drawing_debt
+                        .iter()
+                        .filter(|(_, value)| value.as_deref() == Ok(locator))
+                        .count(),
+                    1
+                );
+            }
+            Custody::DetectablyStale { error } => {
+                assert!(error.starts_with("drawing inverse "));
+                assert!(
+                    has_located_record
+                        || has_relocated_record
+                        || !saved_tree.drawing_debt.is_empty()
+                );
+            }
+            Custody::Lost => {
+                assert!(
+                    !has_located_record
+                        && !has_relocated_record
+                        && saved_tree.drawing_debt.is_empty()
+                );
+                lost.push(role);
+            }
+        }
+
+        type Operation = fn(&mut Document, i32, &str) -> Result<usize>;
+        let unchanged = |name: &str, operation: Operation, id, author, error: Option<&str>| {
+            let mut doc = Document::from_bytes(&saved).unwrap();
+            let model = doc.document.clone();
+            let slots = doc.document.body.content.clone();
+            let identifiers = Arc::clone(&doc.identifiers);
+            let parts = doc.package.parts.clone();
+            let content_types = doc.package.content_types.clone();
+            let package_rels = doc.package.package_rels.to_xml().unwrap();
+            let part_rels: HashMap<_, _> = doc
+                .package
+                .part_rels
+                .iter()
+                .map(|(part, rels)| (part.clone(), rels.to_xml().unwrap()))
+                .collect();
+            let observed = operation(&mut doc, id, author);
+            match error {
+                Some(expected) => {
+                    assert_eq!(observed.unwrap_err().to_string(), expected, "{role} {name}")
+                }
+                None => assert_eq!(observed.unwrap(), 0, "{role} {name}"),
+            }
+            assert!(std::ptr::eq(&*model, &*doc.document));
+            assert!(Arc::ptr_eq(&identifiers, &doc.identifiers));
+            assert_eq!(slots.len(), doc.document.body.content.len());
+            assert!(
+                slots
+                    .iter()
+                    .zip(&doc.document.body.content)
+                    .all(|(before, after)| Arc::ptr_eq(before, after))
+            );
+            assert_eq!(parts.len(), doc.package.parts.len());
+            for (part, before) in &parts {
+                let after = &doc.package.parts[part];
+                assert!(Arc::ptr_eq(before, after), "{role} {name} {part}");
+                assert_eq!(before.as_slice(), after.as_slice());
+            }
+            assert_eq!(content_types, doc.package.content_types);
+            assert_eq!(package_rels, doc.package.package_rels.to_xml().unwrap());
+            assert_eq!(part_rels.len(), doc.package.part_rels.len());
+            for (part, before) in part_rels {
+                assert_eq!(before, doc.package.part_rels[&part].to_xml().unwrap());
+            }
+        };
+        let operations: [(&str, bool, bool, Operation); 4] = [
+            ("accept-id", true, true, |doc, id, _| {
+                doc.accept_revision_id(id)
+            }),
+            ("reject-id", false, true, |doc, id, _| {
+                doc.reject_revision_id(id)
+            }),
+            ("accept-author", true, false, |doc, _, author| {
+                doc.accept_revisions_by_author(author)
+            }),
+            ("reject-author", false, false, |doc, _, author| {
+                doc.reject_revisions_by_author(author)
+            }),
+        ];
+        for (name, _, _, operation) in operations {
+            unchanged(name, operation, absent_id, absent_author, None);
+        }
+        if matches!(&audit.custody, Custody::Lost) {
+            println!("q3692 {role} lost custody, unmatched controls passed");
+            continue;
+        }
+
+        for (kind, local) in [
+            (RevisionKind::MoveFrom, "moveFrom"),
+            (RevisionKind::MoveTo, "moveTo"),
+        ] {
+            assert!(inventory.iter().any(|item| item.id() == row.id
+                && item.author() == row.author
+                && item.kind() == kind));
+            assert_eq!(
+                saved_tree
+                    .elements
+                    .iter()
+                    .enumerate()
+                    .filter(|(index, element)| {
+                        element.word
+                            && element.local == local
+                            && saved_tree.semantic_element(*index)
+                            && element.revision.as_ref().is_some_and(|metadata| {
+                                metadata.id == row.id && metadata.author == row.author
+                            })
+                            && element.parent.is_some_and(|parent| {
+                                let paragraph = &saved_tree.elements[parent];
+                                paragraph.word
+                                    && paragraph.local == "p"
+                                    && paragraph.parent.is_some_and(|body| {
+                                        let body = &saved_tree.elements[body];
+                                        body.word && body.local == "body"
+                                    })
+                            })
+                    })
+                    .count(),
+                1,
+                "{role} lacks one direct content {local}"
+            );
+        }
+        if legacy_count == 0 {
+            assert!(
+                inventory
+                    .iter()
+                    .all(|item| (item.author() == row.author) == (item.id() == row.id))
+            );
+        }
+        for (name, accept, by_id, operation) in operations {
+            if legacy_count != 0 && !by_id {
+                continue;
+            }
+            let (paragraph, expected_text) = match &audit.custody {
+                Custody::DetectablyStale { error } => {
+                    unchanged(name, operation, row.id, &row.author, Some(error));
+                    println!("q3692 {role} {name} atomic refusal passed");
+                    continue;
+                }
+                Custody::Preserved {
+                    accepted_paragraph,
+                    rejected_paragraph,
+                    accepted_owner_text,
+                    rejected_owner_text,
+                } => {
+                    if accept {
+                        (*accepted_paragraph, accepted_owner_text)
+                    } else {
+                        (*rejected_paragraph, rejected_owner_text)
+                    }
+                }
+                Custody::Lost => unreachable!(),
+            };
+            let mut doc = Document::from_bytes(&saved).unwrap();
+            assert!(
+                operation(&mut doc, row.id, &row.author).unwrap() >= 2,
+                "{role} {name}"
+            );
+            let reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+            let part = &reopened.doc_part_name;
+            let source = reopened.package.get_part(part).unwrap();
+            let tree = XmlTree::parse(source).unwrap();
+            let body = tree.direct_word_child(tree.root, "body").unwrap();
+            let paragraph = tree.elements[body]
+                .children
+                .iter()
+                .copied()
+                .filter(|&index| {
+                    let element = &tree.elements[index];
+                    element.word && element.local == "p" && tree.semantic_element(index)
+                })
+                .nth(paragraph)
+                .unwrap();
+            let owner = &tree.elements[paragraph];
+            let owner_text: String = tree
+                .elements
+                .iter()
+                .enumerate()
+                .filter(|(index, element)| {
+                    owner.start < element.start
+                        && element.end <= owner.end
+                        && element.word
+                        && element.local == "t"
+                        && tree.semantic_element(*index)
+                })
+                .map(|(_, element)| element.snapshot_scalar.as_str())
+                .collect();
+            assert_eq!(
+                &owner_text, expected_text,
+                "{role} {name} selected owner text"
+            );
+            let side = usize::from(accept);
+            let literal = if accept {
+                &moved.to_literal
+            } else {
+                &moved.from_literal
+            };
+            let owned: Vec<_> = tree.elements[paragraph]
+                .children
+                .iter()
+                .filter_map(|&index| {
+                    let run = &tree.elements[index];
+                    if !run.word || run.local != "r" || !tree.semantic_element(index) {
+                        return None;
+                    }
+                    let range = run.start..run.end;
+                    let (context, raw) = settled_move_run(source, &range).unwrap();
+                    let (span, embed) = move_picture_publication(raw, &context)?;
+                    (raw.get(span) == Some(literal.as_str()) && embed == moved.graphs[side].embed)
+                        .then_some(range)
+                })
+                .collect();
+            let [range] = owned.as_slice() else {
+                panic!("{role} {name} lacks exactly one surviving owner")
+            };
+            let witnessed = prepare_settled_move(
+                &reopened,
+                part,
+                source,
+                range.clone(),
+                native_move,
+                if accept { "new" } else { "old" },
+            )
+            .unwrap();
+            witnessed.validate(&reopened).unwrap();
+            let debt = DrawingDebtReceiver::read(&reopened);
+            assert!(debt.pending.is_none());
+            assert_eq!(debt.rows.len(), legacy_count);
+            assert!(
+                debt.rows
+                    .iter()
+                    .all(|record| !crate::comparison::drawing_row_is_move(record))
+            );
+            let settled = if legacy_count == 0 {
+                reopened
+            } else {
+                check_legacy_wire(&reopened, 2, &debt.rows);
+                for (current, prior) in debt.rows.iter().zip(
+                    saved_debt
+                        .rows
+                        .iter()
+                        .filter(|record| !crate::comparison::drawing_row_is_move(record)),
+                ) {
+                    assert_eq!(stable_legacy_row(current), stable_legacy_row(prior));
+                }
+                let extended = debt
+                    .rows
+                    .iter()
+                    .filter(|record| record.get("extended").is_some())
+                    .collect::<Vec<_>>();
+                let [extended] = extended.as_slice() else {
+                    panic!("{role} lacks one independently retained extended row");
+                };
+                let ordinary = debt
+                    .rows
+                    .iter()
+                    .filter(|record| record.get("extended").is_none())
+                    .collect::<Vec<_>>();
+                let [ordinary] = ordinary.as_slice() else {
+                    panic!("{role} lacks one independently retained ordinary row");
+                };
+                let current = accept_legacy_pair(reopened, extended, row.id);
+                let v1 = DrawingDebtReceiver::read(&current);
+                assert!(v1.pending.is_none());
+                let [last] = v1.rows.as_slice() else {
+                    panic!("{role} lacks one reopened v1 row");
+                };
+                assert_eq!(stable_legacy_row(last), stable_legacy_row(ordinary));
+                check_legacy_wire(&current, 1, &v1.rows);
+                let final_document = accept_legacy_pair(current, last, row.id);
+                println!("q3692 {role} {name} continued through actual v2 and v1 resolution");
+                final_document
+            };
+            assert!(settled.package.get_part(DRAWING_DEBT_PART).is_none());
+            assert!(
+                !settled
+                    .package
+                    .content_types
+                    .overrides
+                    .contains_key(DRAWING_DEBT_PART)
+            );
+            assert!(!has_relocated_drawing_debt(&settled));
+            let main = settled.package.get_part(&settled.doc_part_name).unwrap();
+            assert!(XmlTree::parse(main).unwrap().drawing_debt.is_empty());
+            let unrelated = |owner: &str, rel: &oxml_opc::Relationship| {
+                !crate::document::relationship_is_internal(rel)
+                    || oxml_opc::OpcPackage::resolve_rel_target(owner, &rel.target)
+                        != DRAWING_DEBT_PART
+            };
+            assert!(
+                settled
+                    .package
+                    .package_rels
+                    .items
+                    .iter()
+                    .all(|rel| unrelated("/", rel))
+            );
+            assert!(
+                settled
+                    .package
+                    .part_rels
+                    .iter()
+                    .all(|(owner, rels)| rels.items.iter().all(|rel| unrelated(owner, rel)))
+            );
+            println!("q3692 {role} {name} selected inverse passed");
+        }
+        println!("q3692 {role} unmatched controls passed");
+    }
+    assert!(
+        lost.is_empty(),
+        "complete Word custody loss is unqualified: {lost:?}"
+    );
 }
