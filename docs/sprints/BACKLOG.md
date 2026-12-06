@@ -17717,3 +17717,23 @@ The row-shape diagnostic originally attached to a combined identity or byte mism
 ## Q-S961-INT-3458, Recognize the actual typed comment opening order
 
 The exact second Source copy shows equal root name, identical remaining bytes and identical raw qualified attributes. The existing writer moves the modeled author attribute before the identifier. Admit that proven ordering change only for the selected actual comment definition. Preserve unknown attributes, raw body, selected values, physical scope, companion rows and all original graph and relationship checks.
+
+## Q-S961-INT-3459, Preserve the full Normal binding receipt before projection
+
+The All pairing contract review found that the genuine Normal child records fifty-four rows while each All child records fifty-three. Keep the original mandatory standalone A286-11 checks in the complete authenticated Normal result. Compare exactly the fifty-three common rows after projecting out only the named Normal-only entry.
+
+## Q-S961-INT-3460, Run the original malformed row control on its owned source bytes
+
+The lower F360 test build rejects mutation through the new read-only byte carrier. The original malformed-row control creates a fresh owned source. Select that real owned variant and perform the same two-byte corruption at the original offset. Preserve its actual early refusal and unchanged work assertion.
+
+## Q-S961-INT-3461, Retain both earlier scalar source admissions before deferred closure
+
+The independent related replay design review found that the real selected item and initial childless source each complete an admission before the formatter closes namespaces. Keep both at their original seats and verify their successful and rejected inputs before the new later deferral is eligible.
+
+## Q-S961-INT-3462, Prove the installed related source in the next actual reader
+
+The independent related replay design review found that isolated funded controls do not show the next real related reader receives the installed package allocation. Exercise the actual refresh and exact Arc guard, equal-byte stale storage, and real funded and exhausted later output copies without renewing input credit.
+
+## Q-S961-INT-3463, Preserve a Word event that crosses the namespace insertion boundary
+
+The independent related replay design review found that whole logical maps are described without a direct crossing-event or excluded-scope discriminator. Preserve the existing logical insertion map and event treatment. Exercise a reached crossing case or prove and exercise the actual fallback before using deferred assembly.
