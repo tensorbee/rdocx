@@ -2455,6 +2455,10 @@ impl CT_Sdt {
         &self.word_prefixes
     }
 
+    pub(crate) fn content_word_prefixes(&self) -> &[String] {
+        &self.content_word_prefixes
+    }
+
     /// Parse a content control at the reader's current `w:sdt` start.
     pub fn from_xml(reader: &mut Reader<&[u8]>, start: &BytesStart<'_>) -> Result<Self> {
         let prefixes = word_prefixes_at(start, &["w".to_owned()], None)?.into_owned();
@@ -4181,6 +4185,78 @@ pub(crate) fn source_modeled_attributes(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn q3232_fresh_control_content_markers_have_real_local_word_scope() {
+        let control = CT_Sdt {
+            properties: None,
+            content: ["A", "B", "C"]
+                .into_iter()
+                .map(|text| SdtContent::Run(CT_R::new(text)))
+                .collect(),
+            revisions: Vec::new(),
+            extra_attributes: Vec::new(),
+            content_attributes: Vec::new(),
+            slots: Vec::new(),
+            word_prefixes: Vec::new(),
+            content_word_prefixes: Vec::new(),
+            inline_run_sources: Vec::new(),
+            pending_inline_field_edits: Vec::new(),
+        };
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("before");
+        paragraph.add_run("after");
+        paragraph.content_controls.push((1, 0, 0, control));
+        assert_eq!(paragraph.accepted_run_paths().len(), 5);
+        paragraph
+            .anchor_accepted_range(
+                Some(2),
+                Some(3),
+                crate::text::RangeAnchor::Bookmark {
+                    id: 81,
+                    name: "fresh",
+                },
+            )
+            .unwrap();
+        let control = &paragraph.content_controls[0].3;
+        assert!(control.content_word_prefixes().is_empty());
+        let markers = control
+            .content
+            .iter()
+            .filter_map(|child| match child {
+                SdtContent::RawXml(raw) if raw.starts_with(b"<w:bookmark") => Some(raw),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(markers.len(), 2);
+        for raw in markers {
+            assert!(
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains(&format!("xmlns:w=\"{W_NS}\""))
+            );
+        }
+        let mut output = Writer::new(Vec::new());
+        paragraph.to_xml(&mut output).unwrap();
+        let paragraph_xml = String::from_utf8(output.into_inner()).unwrap();
+        let document = parse_document(&paragraph_xml);
+        let reopened = document
+            .body
+            .paragraphs()
+            .next()
+            .expect("reopened paragraph");
+        let [start, end] = reopened.bookmark_markers.as_slice() else {
+            panic!("expected the two reopened bookmark endpoints");
+        };
+        assert!(start.is_start() && !end.is_start());
+        assert_eq!((start.id(), end.id()), (Some(81), Some(81)));
+        assert_eq!(start.name(), Some("fresh"));
+        assert_eq!(
+            (start.projected_run_index(), end.projected_run_index()),
+            (2, 3)
+        );
+        assert_eq!(reopened.accepted_bookmark_runs()[2].text(), "B");
+    }
+
     #[test]
     fn negative_certificate_does_not_promote_a_binding_marker_without_word_alias() {
         let source = b"<q:sdt><q:sdtContent><q:p><q:r><q:rPr><q:sz q:val=\"bad\"/></q:rPr></q:r></q:p></q:sdtContent></q:sdt>";

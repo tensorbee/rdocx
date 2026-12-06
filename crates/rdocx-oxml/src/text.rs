@@ -21474,7 +21474,19 @@ impl CT_P {
         anchor: RangeAnchor<'_>,
         start: bool,
     ) -> std::result::Result<(), RangeAnchorError> {
-        let marker_xml = range_marker_xml(anchor, start).ok_or(RangeAnchorError::Write)?;
+        // Only newly generated control markers may close their fixed Word
+        // prefix. The actual sdtContent scope can differ from the sdt root.
+        let content_scope = match &site {
+            MarkerSite::Control { controls, .. } => self
+                .control_at(controls)
+                .map(|control| field_scope_bindings(control.content_word_prefixes())),
+            MarkerSite::Paragraph { .. } => None,
+        };
+        let close_word = content_scope
+            .as_ref()
+            .is_some_and(|scope| !scope.contains(&("w", crate::namespace::W_NS)));
+        let marker_xml =
+            range_marker_xml(anchor, start, close_word).ok_or(RangeAnchorError::Write)?;
         let reference = match anchor {
             RangeAnchor::Comment(id) if !start => Some(CT_R {
                 properties: None,
@@ -29471,7 +29483,7 @@ fn common_prefix_len(left: &[AcceptedRunPathSegment], right: &[AcceptedRunPathSe
 }
 
 /// Serialize one canonical comment or bookmark range marker.
-fn range_marker_xml(anchor: RangeAnchor<'_>, start: bool) -> Option<Vec<u8>> {
+fn range_marker_xml(anchor: RangeAnchor<'_>, start: bool, close_word: bool) -> Option<Vec<u8>> {
     let tag = match anchor {
         RangeAnchor::Comment(_) if start => "w:commentRangeStart",
         RangeAnchor::Comment(_) => "w:commentRangeEnd",
@@ -29483,6 +29495,9 @@ fn range_marker_xml(anchor: RangeAnchor<'_>, start: bool) -> Option<Vec<u8>> {
     };
     let mut value = itoa::Buffer::new();
     let mut element = BytesStart::new(tag);
+    if close_word {
+        element.push_attribute(("xmlns:w", crate::namespace::W_NS));
+    }
     match anchor {
         RangeAnchor::Comment(id)
         | RangeAnchor::Bookmark { id, .. }
@@ -44632,6 +44647,170 @@ mod tests {
         assert!(output.contains("<x:fldSimple"), "{output}");
         assert!(output.contains("x:instr=\"REF foreign\""), "{output}");
         assert!(output.contains("<q:fldSimple"), "{output}");
+    }
+
+    #[test]
+    fn q3232_generated_control_markers_close_only_the_actual_content_scope() {
+        fn parsed(xml: &str) -> CT_P {
+            let mut reader = Reader::from_str(xml);
+            let Event::Start(start) = reader.read_event().unwrap() else {
+                panic!("actual paragraph opening");
+            };
+            let prefixes = word_prefixes_at(&start, &[], None).unwrap().into_owned();
+            CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap()
+        }
+        let word = crate::namespace::W_NS;
+        for (root, content, declaration) in [
+            (
+                format!("xmlns:q=\"{word}\" xmlns:w=\"{word}\""),
+                "".to_owned(),
+                false,
+            ),
+            (format!("xmlns:q=\"{word}\""), "".to_owned(), true),
+            (
+                format!("xmlns:q=\"{word}\" xmlns:w=\"{word}\""),
+                "xmlns:w=\"urn:foreign\"".to_owned(),
+                true,
+            ),
+            (
+                format!("xmlns:q=\"{word}\" xmlns:w=\"urn:foreign\""),
+                format!("xmlns:w=\"{word}\""),
+                false,
+            ),
+        ] {
+            let xml = format!(
+                "<q:p {root}><q:r><q:t>before</q:t></q:r><q:sdt><q:sdtPr/><q:sdtContent {content}><q:r><q:t>A</q:t></q:r><q:r><q:t>B</q:t></q:r><q:r><q:t>C</q:t></q:r><x:keep xmlns:x=\"urn:keep\" x:value=\"literal\"/></q:sdtContent></q:sdt><q:r><q:t>after</q:t></q:r></q:p>"
+            );
+            for anchor in [
+                RangeAnchor::Bookmark {
+                    id: 71,
+                    name: "inside",
+                },
+                RangeAnchor::Comment(72),
+            ] {
+                let mut paragraph = parsed(&xml);
+                assert_eq!(paragraph.accepted_run_paths().len(), 5);
+                paragraph
+                    .anchor_accepted_range(Some(2), Some(3), anchor)
+                    .unwrap();
+                let control = &paragraph.content_controls[0].3;
+                let generated = control
+                    .content
+                    .iter()
+                    .filter_map(|child| match child {
+                        SdtContent::RawXml(raw)
+                            if raw.starts_with(b"<w:bookmark")
+                                || raw.starts_with(b"<w:commentRange") =>
+                        {
+                            Some(raw)
+                        }
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(generated.len(), 2);
+                if !declaration {
+                    let expected = match anchor {
+                        RangeAnchor::Bookmark { .. } => vec![
+                            br#"<w:bookmarkStart w:id="71" w:name="inside"/>"#.as_slice(),
+                            br#"<w:bookmarkEnd w:id="71"/>"#.as_slice(),
+                        ],
+                        RangeAnchor::Comment(_) => vec![
+                            br#"<w:commentRangeStart w:id="72"/>"#.as_slice(),
+                            br#"<w:commentRangeEnd w:id="72"/>"#.as_slice(),
+                        ],
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        generated
+                            .iter()
+                            .map(|raw| raw.as_slice())
+                            .collect::<Vec<_>>(),
+                        expected
+                    );
+                }
+                for raw in generated {
+                    let raw = std::str::from_utf8(raw).unwrap();
+                    assert_eq!(
+                        raw.contains(&format!("xmlns:w=\"{word}\"")),
+                        declaration,
+                        "{raw}"
+                    );
+                    if !declaration {
+                        assert!(
+                            !raw.contains("xmlns:"),
+                            "canonical source bytes changed: {raw}"
+                        );
+                    }
+                }
+                let output = serialized_paragraph(&paragraph);
+                assert!(
+                    output.contains("<x:keep xmlns:x=\"urn:keep\" x:value=\"literal\"/>"),
+                    "{output}"
+                );
+                if content == "xmlns:w=\"urn:foreign\"" {
+                    assert!(output.contains(&content), "{output}");
+                }
+                let package_xml = format!(
+                    r#"<w:document xmlns:w="{word}"><w:body>{output}</w:body></w:document>"#
+                );
+                let document = crate::document::CT_Document::from_xml(package_xml.as_bytes())
+                    .expect("reopen the contextual paragraph output");
+                let reopened = document
+                    .body
+                    .paragraphs()
+                    .next()
+                    .expect("reopened paragraph");
+                match anchor {
+                    RangeAnchor::Bookmark { .. } => {
+                        let [start, end] = reopened.bookmark_markers.as_slice() else {
+                            panic!("expected the two reopened bookmark endpoints");
+                        };
+                        assert!(start.is_start() && !end.is_start());
+                        assert_eq!((start.id(), end.id()), (Some(71), Some(71)));
+                        assert_eq!(start.name(), Some("inside"));
+                        assert_eq!(
+                            (start.projected_run_index(), end.projected_run_index()),
+                            (2, 3)
+                        );
+                        assert_eq!(reopened.accepted_bookmark_runs()[2].text(), "B");
+                    }
+                    RangeAnchor::Comment(_) => {
+                        assert_eq!(reopened.comment_range_text(72).as_deref(), Some("B"));
+                        assert!(output.contains("commentReference"), "{output}");
+                    }
+                    _ => unreachable!(),
+                }
+                let before = paragraph.clone();
+                assert!(
+                    paragraph
+                        .anchor_accepted_range(Some(4), Some(1), anchor)
+                        .is_err()
+                );
+                assert_eq!(paragraph, before);
+                assert!(
+                    paragraph
+                        .anchor_accepted_range(
+                            Some(2),
+                            Some(3),
+                            RangeAnchor::Proofing { kind: "unknown" }
+                        )
+                        .is_err()
+                );
+                assert_eq!(paragraph, before);
+            }
+            // This is authored raw input, not a newly generated marker. It
+            // does not gain the generated marker's local namespace closure.
+            if declaration && content.is_empty() {
+                let mut paragraph = parsed(&xml);
+                assert!(paragraph.content_controls[0].3.insert_content(
+                    1,
+                    vec![SdtContent::RawXml(
+                        br#"<w:bookmarkStart w:id="99" w:name="unowned"/>"#.to_vec()
+                    )]
+                ));
+                assert!(!paragraph.refresh_bookmark_projection());
+            }
+        }
     }
 
     #[test]
