@@ -24145,96 +24145,98 @@ fn whole_hyperlink_sources(
         let simple_only = direct_element_spans(source_link)?.len() == 1
             && direct_word_element_spans_in_scope(source_link, "fldSimple", &link_scope)?.len()
                 == 1;
-        if same_link && simple_only && !frame.ambiguous_paragraphs.contains(&key) {
-            if let Some(physical) = physical {
-                let mut slot = 0;
-                for (run_index, run) in paragraph.runs.iter().enumerate() {
-                    for content in &run.content {
-                        let RunContent::Field(field) = content else {
-                            continue;
-                        };
-                        let field_slot = slot;
-                        slot += 1;
-                        if run.content.len() != 1
-                            || !field.is_complex()
-                            || field.source_owner_id().is_none()
-                            || !field.all_nested_fields_in_source_order().is_empty()
-                            || paragraph
-                                .hyperlinks
-                                .iter()
-                                .any(|link| link.run_start <= run_index && run_index < link.run_end)
-                        {
-                            continue;
-                        }
-                        let unique_owner = paragraph.runs.iter().flat_map(|run| &run.content).filter(|content| {
-                            matches!(content, RunContent::Field(other) if other.source_owner_id() == field.source_owner_id())
-                        }).count() == 1;
-                        let Some(owner) = frame
-                            .field_occurrences
-                            .get(&(std::ptr::from_ref(field) as usize))
-                        else {
-                            continue;
-                        };
-                        if !unique_owner
-                            || owner.input_role != frame.input_role
-                            || owner.story != frame.story
-                            || owner.field_slot != field_slot
-                            || !owner.result_ancestors.is_empty()
-                            || frame
-                                .owner_paths
-                                .get(&key)
-                                .map(Vec::as_slice)
-                                .unwrap_or_default()
-                                != owner.owner_path.as_slice()
-                            || raw.get(owner.bounds.clone()) != Some(owner.source.as_str())
-                            || !(owner.bounds.start < physical.start
-                                && physical.end < owner.bounds.end)
-                        {
-                            continue;
-                        }
-                        let staged_field = physical
-                            .start
-                            .checked_sub(owner.bounds.start)
-                            .and_then(|relative| staged_span.start.checked_sub(relative))
-                            .and_then(|start| {
-                                start.checked_add(owner.source.len()).map(|end| start..end)
-                            });
-                        let Some(staged_field) = staged_field else {
-                            continue;
-                        };
-                        if staged.get(staged_field.clone()) != Some(owner.source.as_str()) {
-                            continue;
-                        }
-                        let closed_field = owner
-                            .bounds
-                            .start
-                            .checked_add(growth)
-                            .zip(owner.bounds.end.checked_add(growth))
-                            .map(|(start, end)| start..end);
-                        let Some(closed_field) = closed_field else {
-                            continue;
-                        };
-                        if whole_namespace_meanings(&whole_namespace_uses(
-                            &owner.source,
-                            &owner.scope,
-                        )?) != whole_namespace_meanings(&whole_namespace_uses(
+        if same_link
+            && simple_only
+            && !frame.ambiguous_paragraphs.contains(&key)
+            && let Some(physical) = physical
+        {
+            let mut slot = 0;
+            for (run_index, run) in paragraph.runs.iter().enumerate() {
+                for content in &run.content {
+                    let RunContent::Field(field) = content else {
+                        continue;
+                    };
+                    let field_slot = slot;
+                    slot += 1;
+                    if run.content.len() != 1
+                        || !field.is_complex()
+                        || field.source_owner_id().is_none()
+                        || !field.all_nested_fields_in_source_order().is_empty()
+                        || paragraph
+                            .hyperlinks
+                            .iter()
+                            .any(|link| link.run_start <= run_index && run_index < link.run_end)
+                    {
+                        continue;
+                    }
+                    let unique_owner = paragraph.runs.iter().flat_map(|run| &run.content).filter(|content| {
+                        matches!(content, RunContent::Field(other) if other.source_owner_id() == field.source_owner_id())
+                    }).count() == 1;
+                    let Some(owner) = frame
+                        .field_occurrences
+                        .get(&(std::ptr::from_ref(field) as usize))
+                    else {
+                        continue;
+                    };
+                    if !unique_owner
+                        || owner.input_role != frame.input_role
+                        || owner.story != frame.story
+                        || owner.field_slot != field_slot
+                        || !owner.result_ancestors.is_empty()
+                        || frame
+                            .owner_paths
+                            .get(&key)
+                            .map(Vec::as_slice)
+                            .unwrap_or_default()
+                            != owner.owner_path.as_slice()
+                        || raw.get(owner.bounds.clone()) != Some(owner.source.as_str())
+                        || !(owner.bounds.start < physical.start && physical.end < owner.bounds.end)
+                    {
+                        continue;
+                    }
+                    let staged_field = physical
+                        .start
+                        .checked_sub(owner.bounds.start)
+                        .and_then(|relative| staged_span.start.checked_sub(relative))
+                        .and_then(|start| {
+                            start.checked_add(owner.source.len()).map(|end| start..end)
+                        });
+                    let Some(staged_field) = staged_field else {
+                        continue;
+                    };
+                    if staged.get(staged_field.clone()) != Some(owner.source.as_str()) {
+                        continue;
+                    }
+                    let closed_field = owner
+                        .bounds
+                        .start
+                        .checked_add(growth)
+                        .zip(owner.bounds.end.checked_add(growth))
+                        .map(|(start, end)| start..end);
+                    let Some(closed_field) = closed_field else {
+                        continue;
+                    };
+                    if whole_namespace_meanings(&whole_namespace_uses(&owner.source, &owner.scope)?)
+                        != whole_namespace_meanings(&whole_namespace_uses(
                             &owner.source,
                             &staged_scope,
-                        )?) || !whole_cached_field_contains_link(
+                        )?)
+                        || !whole_cached_field_contains_link(
                             source,
                             parent,
                             &closed_field,
                             &source_span,
-                        )? || !whole_cached_field_contains_link(
+                        )?
+                        || !whole_cached_field_contains_link(
                             staged,
                             staged_parent,
                             &staged_field,
                             &staged_span,
-                        )? {
-                            continue;
-                        }
-                        candidates.push(run_index);
+                        )?
+                    {
+                        continue;
                     }
+                    candidates.push(run_index);
                 }
             }
         }
