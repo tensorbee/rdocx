@@ -17323,3 +17323,7 @@ The first canonical comparison candidate omitted the previously reviewed Q3243 r
 ## Q-S961-INT-3360, Return the actual paragraph directly in the new comparison control
 
 The strict canonical Clippy gate identifies a terminal let binding in the new lower comparison control. Return the same cloned paragraph directly and preserve the actual parsed source, comparisons and assertions. Rerun the exact control and strict lint gate.
+
+## Q-S961-INT-3361, Keep the qualified page-size reader in the duplicate record decoder census
+
+The combined isolated build finds one earlier qualified page-size decoder call missing the new private position argument. Its current operand is restricted to the original page-size family. Pass the old-family absence value at that exact site and retain its complete decoder result and tests. Repeat the lower, layout and public builds with the complete caller set.
