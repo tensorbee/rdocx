@@ -1647,6 +1647,147 @@ impl StylesLayerObservation {
         self.displacement = frame.previous_displacement;
     }
 
+    // A local generated/read/merge operation owns these zero-based rows.
+    // Only its successful physical outer copy may install final coordinates.
+    fn finish_local_style_property(
+        &mut self,
+        mut local: StylesLayerObservation,
+        output: Option<(usize, usize, usize)>,
+    ) {
+        #[cfg(test)]
+        {
+            let counts = self
+                .cached_table_reads
+                .checked_add(local.cached_table_reads)
+                .zip(
+                    self.cached_table_live_models
+                        .checked_add(local.cached_table_peak_models),
+                );
+            if let Some((reads, peak)) = counts {
+                self.cached_table_reads = reads;
+                self.cached_table_peak_models = self.cached_table_peak_models.max(peak);
+            } else {
+                self.invalid_coordinates();
+            }
+        }
+        if self.pending.is_none() {
+            self.pending = local.pending;
+        }
+        self.vetoed |= local.vetoed;
+        let Some((start, length, end)) = output else {
+            // The original writer error wins. Reached observation failure/work
+            // remains recorded, but no incomplete rows become publications.
+            return;
+        };
+        if self.pending.is_some() || self.vetoed {
+            return;
+        }
+        if start.checked_add(length) != Some(end) {
+            self.invalid_coordinates();
+            return;
+        }
+        if local.parent.is_some() || local.reader_geometry.is_some() || local.displacement != 0 {
+            self.pending = Some(StylesPlanFailure::Phase);
+            return;
+        }
+        let base = self.rows.len();
+        if base
+            .checked_add(local.rows.len())
+            .and_then(|count| count.checked_mul(std::mem::size_of::<StylesObservationRow>()))
+            .is_none()
+        {
+            self.invalid_coordinates();
+            return;
+        }
+        if let Some((parent, generation)) = self.parent
+            && self
+                .rows
+                .get(parent)
+                .is_none_or(|row| row.generation != generation)
+        {
+            self.pending = Some(StylesPlanFailure::Phase);
+            return;
+        }
+        // Keep the later publication enclosure proof strict. This does not
+        // widen case010's parent or reconstruct a different source owner.
+        for (index, row) in local.rows.iter().enumerate() {
+            if row.copied.is_some() || row.published.is_some() {
+                self.pending = Some(StylesPlanFailure::Phase);
+                return;
+            }
+            // Retired generations stay inert. They need an in-bounds index
+            // for relocation, not a renewed active-owner proof.
+            if row
+                .parent
+                .is_some_and(|(parent, _)| parent >= local.rows.len())
+            {
+                self.pending = Some(StylesPlanFailure::Phase);
+                return;
+            }
+            if row.selection != StylesSelection::Selected {
+                continue;
+            }
+            let Some(span) = &row.emitted else {
+                continue;
+            };
+            if let Some((parent, generation)) = row.parent {
+                if parent >= index
+                    || local.rows.get(parent).is_none_or(|owner| {
+                        owner.generation != generation
+                            || owner.selection != StylesSelection::Selected
+                    })
+                {
+                    self.pending = Some(StylesPlanFailure::Phase);
+                    return;
+                }
+            } else if row.family != StylesLayerFamily::StyleProperty || !matches!(row.slot, 20 | 21)
+            {
+                self.pending = Some(StylesPlanFailure::Phase);
+                return;
+            }
+            if span.start >= span.end || span.end > length {
+                self.invalid_coordinates();
+                return;
+            }
+            if let Some((parent, _)) = row.parent {
+                let Some(owner) = &local.rows[parent].emitted else {
+                    self.pending = Some(StylesPlanFailure::Phase);
+                    return;
+                };
+                if span.start < owner.start || span.end > owner.end {
+                    self.invalid_coordinates();
+                    return;
+                }
+            }
+            if start
+                .checked_add(span.start)
+                .zip(start.checked_add(span.end))
+                .is_none()
+            {
+                self.invalid_coordinates();
+                return;
+            }
+        }
+        if self.rows.try_reserve(local.rows.len()).is_err() {
+            self.pending = Some(StylesPlanFailure::Allocation);
+            return;
+        }
+        for row in &mut local.rows {
+            if row.selection == StylesSelection::Selected
+                && let Some(span) = row.emitted.as_ref()
+            {
+                let translated = start + span.start..start + span.end;
+                row.source = translated.clone();
+                row.emitted = Some(translated);
+            }
+            row.parent = match row.parent {
+                Some((parent, generation)) => Some((base + parent, generation)),
+                None => self.parent,
+            };
+        }
+        self.rows.append(&mut local.rows);
+    }
+
     fn source_reader_owner(&mut self, family: StylesLayerFamily) -> Option<(usize, usize)> {
         if self.pending.is_some() || self.vetoed {
             return None;
@@ -2139,7 +2280,12 @@ impl StylesLayerObservation {
                 parent = row.parent;
                 remaining -= 1;
             }
-            if !belongs {
+            if !belongs
+                && !(self.reader_geometry == Some(owner)
+                    && index == owner.0
+                    && self.rows[index].generation == owner.1
+                    && self.rows[index].source == (0..projected_len))
+            {
                 continue;
             }
             let span = self.rows[index].source.clone();
@@ -2266,6 +2412,7 @@ impl StylesLayerObservation {
     pub(crate) fn stage_emitted_opening_copy(
         &mut self,
         family: StylesLayerFamily,
+        field: Option<&StylesLayerFrame>,
         input: &[u8],
         copied: &[u8],
         output: std::ops::Range<usize>,
@@ -2291,6 +2438,24 @@ impl StylesLayerObservation {
         };
         if before < input.len() {
             self.stage_emitted_piece(owner, before..input.len(), start..output.end, true);
+        }
+        // The enclosing field and the selected child root cover the same
+        // physical write. Only the child's completed copy can cover the field.
+        if self.pending.is_none()
+            && !self.vetoed
+            && let (Some(field), Some((root, generation))) = (field, owner)
+            && let Some(index) = field.index
+            && let Some(row) = self.rows.get(index)
+            && self.parent == Some((index, row.generation))
+            && row.parent == field.previous_parent
+            && row.source.start == output.start
+            && field.previous_displacement == self.displacement
+            && let Some(child) = self.rows.get(root)
+            && child.parent == self.parent
+            && child.generation == generation
+            && child.copied.as_ref() == Some(&output)
+        {
+            self.rows[index].copied = Some(output);
         }
     }
 
@@ -2571,6 +2736,9 @@ impl StylesLayerObservation {
     }
 
     fn complete_copied_bytes(&mut self, start: usize, length: usize, end: usize) {
+        if self.pending.is_some() || self.vetoed {
+            return;
+        }
         if start.checked_add(length) != Some(end) {
             self.invalid_coordinates();
             return;
@@ -4777,60 +4945,95 @@ impl CT_Style {
             styles.as_deref_mut(),
         )?;
         write_style_extras(writer, &extras, &mut extra_index, 20)?;
+        let mut ppr_layer = styles.as_ref().map(|observer| {
+            let mut local = StylesLayerObservation::new();
+            local.pending = observer.layer.pending;
+            local.vetoed = observer.layer.vetoed;
+            local
+        });
         let ppr_frame = if self.ppr.is_some() {
-            styles.as_deref_mut().map(|observer| {
-                observer
-                    .layer
-                    .begin_property(StylesLayerFamily::StyleProperty, 20, 0, 0..1, true)
+            ppr_layer.as_mut().map(|layer| {
+                layer.begin_property(StylesLayerFamily::StyleProperty, 20, 0, 0..1, true)
             })
         } else {
             None
         };
-        let generated_ppr = if let Some(observer) = styles.as_deref_mut() {
-            let position = std::cell::Cell::new(0);
-            let mut generated = Writer::new(StylesWriteOutput {
-                bytes: Vec::new(),
-                position: &position,
-            });
-            let mut local = StylesWriterObservation {
-                position: &position,
-                layer: &mut *observer.layer,
-            };
-            if let Some(properties) = &self.ppr {
-                properties.write_xml_role_core(
-                    &mut generated,
-                    crate::text::XmlWriteRole::Publication,
-                    None,
-                    None,
-                    true,
-                    Some(&mut local),
-                )?;
-            }
-            generated.into_inner().bytes
-        } else {
-            let mut generated = Writer::new(Vec::new());
-            if let Some(properties) = &self.ppr {
-                properties.to_xml(&mut generated)?;
-            }
-            generated.into_inner()
-        };
-        let ppr = self.ppr.as_ref().map(|_| {
-            if generated_ppr.is_empty() {
-                b"<w:pPr/>".as_slice()
+        let property_result = (|| -> Result<(Vec<u8>, Option<usize>)> {
+            let generated_ppr = if let Some(layer) = ppr_layer.as_mut() {
+                let position = std::cell::Cell::new(0);
+                let mut generated = Writer::new(StylesWriteOutput {
+                    bytes: Vec::new(),
+                    position: &position,
+                });
+                let mut local = StylesWriterObservation {
+                    position: &position,
+                    layer,
+                };
+                if let Some(properties) = &self.ppr {
+                    properties.write_xml_role_core(
+                        &mut generated,
+                        crate::text::XmlWriteRole::Publication,
+                        None,
+                        None,
+                        true,
+                        Some(&mut local),
+                    )?;
+                }
+                generated.into_inner().bytes
             } else {
-                generated_ppr.as_slice()
+                let mut generated = Writer::new(Vec::new());
+                if let Some(properties) = &self.ppr {
+                    properties.to_xml(&mut generated)?;
+                }
+                generated.into_inner()
+            };
+            let ppr = self.ppr.as_ref().map(|_| {
+                if generated_ppr.is_empty() {
+                    b"<w:pPr/>".as_slice()
+                } else {
+                    generated_ppr.as_slice()
+                }
+            });
+
+            let start = styles.as_ref().map(|observer| observer.position.get());
+            let property = if let Some(layer) = ppr_layer.as_mut() {
+                let position = std::cell::Cell::new(0);
+                let mut local = StylesWriterObservation {
+                    position: &position,
+                    layer,
+                };
+                self.style_property_bytes(20, b"pPr", ppr, Some(&mut local))
+            } else {
+                self.style_property_bytes(20, b"pPr", ppr, None)
+            }?;
+            Ok((property, start))
+        })();
+        let (property, start) = match property_result {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), ppr_layer.take()) {
+                    observer.layer.finish_local_style_property(layer, None);
+                }
+                return Err(error);
             }
-        });
-        let start = styles.as_ref().map(|observer| observer.position.get());
-        let property = self.style_property_bytes(20, b"pPr", ppr, styles.as_deref_mut())?;
-        writer.get_mut().write_all(&property)?;
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), start) {
-            observer
-                .layer
-                .complete_copied_bytes(start, property.len(), observer.position.get());
+        };
+        if let Err(error) = writer.get_mut().write_all(&property) {
+            if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), ppr_layer.take()) {
+                observer.layer.finish_local_style_property(layer, None);
+            }
+            return Err(error.into());
         }
-        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), ppr_frame) {
-            observer.layer.finish_style_property_copy(frame);
+        if let (Some(observer), Some(mut layer), Some(start)) =
+            (styles.as_deref_mut(), ppr_layer.take(), start)
+        {
+            layer.complete_copied_bytes(0, property.len(), property.len());
+            if let Some(frame) = ppr_frame {
+                layer.finish_style_property_copy(frame);
+            }
+            observer.layer.finish_local_style_property(
+                layer,
+                Some((start, property.len(), observer.position.get())),
+            );
         }
         #[cfg(test)]
         if let Some(observer) = styles.as_ref() {
@@ -4860,63 +5063,98 @@ impl CT_Style {
             );
         }
         write_style_extras(writer, &extras, &mut extra_index, 21)?;
+        let mut rpr_layer = styles.as_ref().map(|observer| {
+            let mut local = StylesLayerObservation::new();
+            local.pending = observer.layer.pending;
+            local.vetoed = observer.layer.vetoed;
+            local
+        });
         let rpr_frame = if self.rpr.is_some() {
-            styles.as_deref_mut().map(|observer| {
-                observer
-                    .layer
-                    .begin_property(StylesLayerFamily::StyleProperty, 21, 0, 0..1, true)
+            rpr_layer.as_mut().map(|layer| {
+                layer.begin_property(StylesLayerFamily::StyleProperty, 21, 0, 0..1, true)
             })
         } else {
             None
         };
-        let generated_rpr = if let Some(observer) = styles.as_deref_mut() {
-            let position = std::cell::Cell::new(0);
-            let mut generated = Writer::new(StylesWriteOutput {
-                bytes: Vec::new(),
-                position: &position,
-            });
-            let mut local = StylesWriterObservation {
-                position: &position,
-                layer: &mut *observer.layer,
-            };
-            if let Some(properties) = &self.rpr {
-                properties.write_xml_role_core(
-                    &mut generated,
-                    &crate::text::PropertyReplayContext {
-                        role: crate::text::XmlWriteRole::Publication,
-                        original: None,
-                        foreign_word_namespace: None,
-                        emission: None,
-                    },
-                    crate::run_properties::RPrWriteMode::Run,
-                    Some(&mut local),
-                )?;
-            }
-            generated.into_inner().bytes
-        } else {
-            let mut generated = Writer::new(Vec::new());
-            if let Some(properties) = &self.rpr {
-                properties.to_xml(&mut generated)?;
-            }
-            generated.into_inner()
-        };
-        let rpr = self.rpr.as_ref().map(|_| {
-            if generated_rpr.is_empty() {
-                b"<w:rPr/>".as_slice()
+        let property_result = (|| -> Result<(Vec<u8>, Option<usize>)> {
+            let generated_rpr = if let Some(layer) = rpr_layer.as_mut() {
+                let position = std::cell::Cell::new(0);
+                let mut generated = Writer::new(StylesWriteOutput {
+                    bytes: Vec::new(),
+                    position: &position,
+                });
+                let mut local = StylesWriterObservation {
+                    position: &position,
+                    layer,
+                };
+                if let Some(properties) = &self.rpr {
+                    properties.write_xml_role_core(
+                        &mut generated,
+                        &crate::text::PropertyReplayContext {
+                            role: crate::text::XmlWriteRole::Publication,
+                            original: None,
+                            foreign_word_namespace: None,
+                            emission: None,
+                        },
+                        crate::run_properties::RPrWriteMode::Run,
+                        Some(&mut local),
+                    )?;
+                }
+                generated.into_inner().bytes
             } else {
-                generated_rpr.as_slice()
+                let mut generated = Writer::new(Vec::new());
+                if let Some(properties) = &self.rpr {
+                    properties.to_xml(&mut generated)?;
+                }
+                generated.into_inner()
+            };
+            let rpr = self.rpr.as_ref().map(|_| {
+                if generated_rpr.is_empty() {
+                    b"<w:rPr/>".as_slice()
+                } else {
+                    generated_rpr.as_slice()
+                }
+            });
+
+            let start = styles.as_ref().map(|observer| observer.position.get());
+            let property = if let Some(layer) = rpr_layer.as_mut() {
+                let position = std::cell::Cell::new(0);
+                let mut local = StylesWriterObservation {
+                    position: &position,
+                    layer,
+                };
+                self.style_property_bytes(21, b"rPr", rpr, Some(&mut local))
+            } else {
+                self.style_property_bytes(21, b"rPr", rpr, None)
+            }?;
+            Ok((property, start))
+        })();
+        let (property, start) = match property_result {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), rpr_layer.take()) {
+                    observer.layer.finish_local_style_property(layer, None);
+                }
+                return Err(error);
             }
-        });
-        let start = styles.as_ref().map(|observer| observer.position.get());
-        let property = self.style_property_bytes(21, b"rPr", rpr, styles.as_deref_mut())?;
-        writer.get_mut().write_all(&property)?;
-        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), start) {
-            observer
-                .layer
-                .complete_copied_bytes(start, property.len(), observer.position.get());
+        };
+        if let Err(error) = writer.get_mut().write_all(&property) {
+            if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), rpr_layer.take()) {
+                observer.layer.finish_local_style_property(layer, None);
+            }
+            return Err(error.into());
         }
-        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), rpr_frame) {
-            observer.layer.finish_style_property_copy(frame);
+        if let (Some(observer), Some(mut layer), Some(start)) =
+            (styles.as_deref_mut(), rpr_layer.take(), start)
+        {
+            layer.complete_copied_bytes(0, property.len(), property.len());
+            if let Some(frame) = rpr_frame {
+                layer.finish_style_property_copy(frame);
+            }
+            observer.layer.finish_local_style_property(
+                layer,
+                Some((start, property.len(), observer.position.get())),
+            );
         }
         #[cfg(test)]
         if let Some(observer) = styles.as_ref() {
@@ -6290,6 +6528,62 @@ fn styles_merge_generated_range(
         .map(|piece| piece.original.clone())
 }
 
+// A completed clear is a real publisher even when the positioned generator
+// retained an opaque empty border carrier. Both old clear branches share this
+// actual output/parent proof after their original writes and staging.
+fn styles_stage_selected_border_clear(
+    styles: Option<&mut StylesWriterObservation<'_>>,
+    owner: Option<(usize, usize)>,
+    selected: bool,
+    produced: &[u8],
+    start: Option<usize>,
+) {
+    // Only the actual last selected clear publisher owns this
+    // surviving enclosure. Earlier peers and opaque children
+    // cannot borrow its completed root observation.
+    if selected
+        && !produced.is_empty()
+        && let (Some(observer), Some(parent), Some(start)) = (styles, owner, start)
+        && observer.layer.pending.is_none()
+        && !observer.layer.vetoed
+        && observer.layer.rows.get(parent.0).is_some_and(|row| {
+            row.generation == parent.1 && row.selection == StylesSelection::Selected
+        })
+    {
+        let end = observer.position.get();
+        if start.checked_add(produced.len()) != Some(end) {
+            observer.layer.invalid_coordinates();
+        } else {
+            let frame = observer.layer.resume_emission_parent(Some(parent));
+            observer.layer.emitted(
+                StylesLayerFamily::ParagraphBorders,
+                u8::MAX,
+                None,
+                start,
+                end,
+            );
+            let completed = observer
+                .layer
+                .rows
+                .iter()
+                .enumerate()
+                .find_map(|(index, row)| {
+                    (row.family == StylesLayerFamily::ParagraphBorders
+                        && row.slot == u8::MAX
+                        && row.parent == Some(parent)
+                        && row.selection == StylesSelection::Selected
+                        && row.emitted.as_ref() == Some(&(start..end)))
+                    .then_some((index, row.generation))
+                });
+            observer
+                .layer
+                .stage_emitted_piece(completed, start..end, start..end, true);
+            observer.layer.parent = frame.previous_parent;
+            observer.layer.displacement = frame.previous_displacement;
+        }
+    }
+}
+
 fn styles_stage_generated_merge_piece(
     styles: Option<&mut StylesWriterObservation<'_>>,
     owner: Option<(usize, usize)>,
@@ -6595,6 +6889,15 @@ fn write_merged_defaults_property<W: std::io::Write>(
                                 start,
                             );
                         }
+                        // Preserve the existing generated-coordinate staging
+                        // before adding this completed merged-coordinate root.
+                        styles_stage_selected_border_clear(
+                            styles.as_deref_mut(),
+                            owner,
+                            selected_current,
+                            &produced,
+                            start,
+                        );
                     } else {
                         let group =
                             if selected_current {
@@ -6669,11 +6972,17 @@ fn write_merged_defaults_property<W: std::io::Write>(
                 } else {
                     // The real clear keeps only the old opaque source envelope.
                     let child = crate::text::raw_with_external_bindings(child, &source_bindings)?;
-                    writer
-                        .get_mut()
-                        .write_all(&crate::borders::CT_PBdr::merge_source(
-                            &child, &child, None, false,
-                        )?)?;
+                    let produced =
+                        crate::borders::CT_PBdr::merge_source(&child, &child, None, false)?;
+                    let start = styles.as_ref().map(|observer| observer.position.get());
+                    writer.get_mut().write_all(&produced)?;
+                    styles_stage_selected_border_clear(
+                        styles.as_deref_mut(),
+                        owner,
+                        selected.get(name) == Some(&index),
+                        &produced,
+                        start,
+                    );
                 }
                 inserted.insert(name.clone());
                 continue;
@@ -8165,15 +8474,18 @@ fn serialize_conditional_table_style_observed(
         // are the only faithful serialisation of it.
         return Ok((conditional.raw_xml.clone(), None));
     };
-    let copied_frame = styles.as_deref_mut().map(|observer| {
-        observer.layer.begin_property_item(
-            StylesLayerFamily::StyleProperty,
-            25,
-            (item, Some(item)),
-            0..conditional.raw_xml.len(),
-            true,
-        )
-    });
+    let copied_frame = styles
+        .as_deref_mut()
+        .filter(|_| !conditional.raw_xml.is_empty())
+        .map(|observer| {
+            observer.layer.begin_property_item(
+                StylesLayerFamily::StyleProperty,
+                25,
+                (item, Some(item)),
+                0..conditional.raw_xml.len(),
+                true,
+            )
+        });
     let parsed = parse_conditional_style_properties_observed(
         &conditional.raw_xml,
         &prefixes,
@@ -8653,6 +8965,856 @@ fn write_style_priority<W: std::io::Write>(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn q3355_selected_border_clear_is_full_publication_fixed_point_only() {
+        for shadow in [false, true] {
+            let parent = if shadow { "urn:parent" } else { "urn:foreign" };
+            let child = if shadow { " xmlns:f='urn:foreign'" } else { "" };
+            let source = format!(
+                r#"<w:styles xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:f="{parent}"><w:style w:type="paragraph" w:styleId="Clear"><w:pPr><q:pBdr f:first='&#65;'><q:top q:val='single'/><f:opaque first='same'/></q:pBdr><f:pBdr f:keep='foreign'/><q:pBdr f:last='&#66;'{child}><q:bottom q:val='double'/><!--last--><f:opaque last='same'/></q:pBdr><w:keepNext/></w:pPr></w:style></w:styles>"#
+            );
+            let mut styles = CT_Styles::from_xml(source.as_bytes()).unwrap();
+            styles.styles[0].ppr.as_mut().unwrap().borders = None;
+            let model_before = styles.styles[0].ppr.clone();
+            let mut ordinary = Writer::new(Vec::new());
+            styles.styles[0].to_xml(&mut ordinary).unwrap();
+            let ordinary = ordinary.into_inner();
+            let ordinary_text = std::str::from_utf8(&ordinary).unwrap();
+            let last_at = ordinary_text.find("<q:pBdr f:last=").unwrap();
+            let last_end = last_at + styles_captured_opening_end(&ordinary[last_at..]).unwrap();
+            let ordinary_last = &ordinary_text[last_at..last_end];
+            assert!(ordinary_last.contains(&format!(r#"xmlns:q="{W_NS}""#)));
+            assert!(ordinary_last.contains("xmlns:f="));
+
+            let plan = styles.full_publication_plan().unwrap();
+            assert!(plan.pending.is_none());
+            let selected = plan
+                .roots
+                .iter()
+                .filter(|root| {
+                    root.unit == 0
+                        && styles_root_role(root.family, root.slot)
+                            == (StylesLayerFamily::ParagraphBorders, u8::MAX)
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(selected.len(), 1, "earlier duplicate acquired a clear root");
+            let selected_bytes = &plan.xml[selected[0].span.clone()];
+            let selected_text = std::str::from_utf8(selected_bytes).unwrap();
+            assert!(selected_text.starts_with("<q:pBdr f:last="));
+            assert!(selected_text.contains("<!--last--><f:opaque last='same'/>"));
+            assert!(!selected_text.contains("bottom"));
+            assert!(
+                !plan.roots.iter().any(|root| {
+                    root.family == StylesLayerFamily::ParagraphBorders && root.slot != u8::MAX
+                }),
+                "cleared typed edges acquired publication rows"
+            );
+
+            let saved = styles.to_xml().unwrap();
+            let text = std::str::from_utf8(&saved).unwrap();
+            let first_at = text.find("<q:pBdr f:first=").unwrap();
+            let first_end = first_at + styles_captured_opening_end(&saved[first_at..]).unwrap();
+            let first = &text[first_at..first_end];
+            assert!(first.contains(&format!(r#"xmlns:q="{W_NS}""#)));
+            assert!(first.contains(&format!(r#"xmlns:f="{parent}""#)));
+            let last_at = text.find("<q:pBdr f:last=").unwrap();
+            let last_end = last_at + styles_captured_opening_end(&saved[last_at..]).unwrap();
+            let last = &text[last_at..last_end];
+            assert!(!last.contains("xmlns:q="), "{last}");
+            assert_eq!(last.contains("xmlns:f="), shadow, "{last}");
+            if shadow {
+                assert!(last.contains("xmlns:f='urn:foreign'"), "{last}");
+            }
+            for raw in [
+                "<f:opaque first='same'/>",
+                "<f:pBdr f:keep='foreign'/>",
+                "<!--last--><f:opaque last='same'/>",
+                "<w:keepNext/>",
+            ] {
+                assert!(text.contains(raw), "{text}");
+            }
+            assert!(first_at < text.find("<f:pBdr").unwrap());
+            assert!(text.find("<f:pBdr").unwrap() < last_at);
+            let reopened = CT_Styles::from_xml(&saved).unwrap();
+            assert_eq!(reopened.to_xml().unwrap(), saved);
+            assert_eq!(styles.styles[0].ppr, model_before);
+            let mut ordinary_again = Writer::new(Vec::new());
+            styles.styles[0].to_xml(&mut ordinary_again).unwrap();
+            assert_eq!(
+                ordinary_again.into_inner(),
+                ordinary,
+                "full publication changed the standalone fragment policy"
+            );
+        }
+        let source = format!(
+            r#"<w:styles xmlns:w="{W_NS}"><w:style w:type="paragraph" w:styleId="NoBorder"><w:pPr><w:keepNext/></w:pPr></w:style></w:styles>"#
+        );
+        let styles = CT_Styles::from_xml(source.as_bytes()).unwrap();
+        let plan = styles.full_publication_plan().unwrap();
+        assert!(plan.pending.is_none());
+        assert!(
+            !plan.roots.iter().any(|root| {
+                styles_root_role(root.family, root.slot).0 == StylesLayerFamily::ParagraphBorders
+            }),
+            "absent clear output manufactured a border owner"
+        );
+    }
+
+    #[test]
+    fn q3355_clear_copy_failure_retains_actual_prefix_and_no_completed_root() {
+        use std::io::Write;
+        struct BoundedOutput<'a> {
+            remaining: &'a mut [u8],
+            position: &'a std::cell::Cell<usize>,
+        }
+        impl Write for BoundedOutput<'_> {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                let count = self.remaining.write(bytes)?;
+                self.position.set(
+                    self.position
+                        .get()
+                        .checked_add(count)
+                        .ok_or_else(|| std::io::Error::other("test position overflow"))?,
+                );
+                Ok(count)
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                self.remaining.flush()
+            }
+        }
+        let source = format!(
+            r#"<w:styles xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:f="urn:foreign"><w:style w:type="paragraph" w:styleId="FailedClear"><w:pPr><q:pBdr f:first='same'><q:top q:val='single'/><f:opaque first='same'/></q:pBdr><q:pBdr f:last='same'><q:bottom q:val='double'/><!--last--><f:opaque last='same'/></q:pBdr><w:keepNext/></w:pPr></w:style></w:styles>"#
+        );
+        let mut styles = CT_Styles::from_xml(source.as_bytes()).unwrap();
+        let style = &mut styles.styles[0];
+        style.ppr.as_mut().unwrap().borders = None;
+        let raw = style
+            .modeled_xml
+            .iter()
+            .find(|(rank, _)| *rank == 20)
+            .unwrap()
+            .1
+            .clone();
+        let model = style.ppr.as_ref().unwrap();
+        let mut generated = Writer::new(Vec::new());
+        model.to_xml(&mut generated).unwrap();
+        let generated = generated.into_inner();
+        // The positioned retained carrier is the actual Some(default) route,
+        // despite the typed borders member having been cleared.
+        let closed = crate::text::raw_with_external_bindings(
+            &generated,
+            &[("w".to_owned(), W_NS.to_owned())],
+        )
+        .unwrap();
+        let (root, children) = defaults_source_children(&closed, None, None).unwrap();
+        let prefixes = word_prefixes_at(&root, &[], None).unwrap();
+        let bindings = namespace_bindings_at(&root, &[]).unwrap();
+        let supplier = children
+            .iter()
+            .rfind(|child| {
+                defaults_owned_child_name(child, &prefixes)
+                    .unwrap()
+                    .as_deref()
+                    == Some(b"pBdr")
+            })
+            .expect("actual positioned opaque border supplier");
+        let supplier = crate::text::raw_with_external_bindings(supplier, &bindings).unwrap();
+        assert_eq!(
+            crate::borders::CT_PBdr::from_source_xml(&supplier).unwrap(),
+            crate::borders::CT_PBdr::default()
+        );
+        assert!(std::str::from_utf8(&supplier).unwrap().contains("opaque"));
+        let mut reference = Writer::new(Vec::new());
+        write_merged_defaults_property(&mut reference, &raw, &generated, &[], b"pPr", None)
+            .unwrap();
+        let reference = reference.into_inner();
+        let text = std::str::from_utf8(&reference).unwrap();
+        let start = text.find("<q:pBdr f:last=").unwrap();
+        let end = start + text[start..].find("</q:pBdr>").unwrap() + "</q:pBdr>".len();
+        let capacity = start + (end - start) / 2;
+        assert!(0 < start && start < capacity && capacity < end);
+        let mut old_error = None;
+        for observed in [false, true] {
+            let mut layer = StylesLayerObservation::new();
+            let _property =
+                layer.begin_property(StylesLayerFamily::StyleProperty, 20, 0, 0..1, true);
+            let generated_position = std::cell::Cell::new(0);
+            let mut actual = Writer::new(StylesWriteOutput {
+                bytes: Vec::new(),
+                position: &generated_position,
+            });
+            model
+                .write_xml_role_core(
+                    &mut actual,
+                    crate::text::XmlWriteRole::Publication,
+                    None,
+                    None,
+                    true,
+                    Some(&mut StylesWriterObservation {
+                        position: &generated_position,
+                        layer: &mut layer,
+                    }),
+                )
+                .unwrap();
+            let actual = actual.into_inner().bytes;
+            assert_eq!(actual, generated, "same actual property producer");
+            assert!(
+                layer
+                    .emitted_property_owner(StylesLayerFamily::Paragraph, actual.len())
+                    .is_some()
+            );
+            let mut storage = vec![0; capacity];
+            let position = std::cell::Cell::new(0);
+            let mut output = Writer::new(BoundedOutput {
+                remaining: &mut storage,
+                position: &position,
+            });
+            let result = if observed {
+                write_merged_defaults_property(
+                    &mut output,
+                    &raw,
+                    &actual,
+                    &[],
+                    b"pPr",
+                    Some(&mut StylesWriterObservation {
+                        position: &position,
+                        layer: &mut layer,
+                    }),
+                )
+            } else {
+                write_merged_defaults_property(&mut output, &raw, &actual, &[], b"pPr", None)
+            };
+            let error = result.unwrap_err();
+            assert!(matches!(&error, OxmlError::Io(error)
+                if error.kind() == std::io::ErrorKind::WriteZero));
+            if let Some(expected) = &old_error {
+                assert_eq!(&error.to_string(), expected);
+            } else {
+                old_error = Some(error.to_string());
+            }
+            drop(output);
+            assert_eq!(position.get(), capacity);
+            assert!(
+                position.get() > start,
+                "failed before the selected clear copy"
+            );
+            assert_eq!(storage, reference[..capacity]);
+            assert!(
+                !layer.rows.iter().any(|row| {
+                    row.family == StylesLayerFamily::ParagraphBorders
+                        && row.slot == u8::MAX
+                        && row.selection == StylesSelection::Selected
+                        && row.emitted.is_some()
+                }),
+                "failed selected clear acquired a completed root"
+            );
+        }
+        for live in [true, false] {
+            let mut layer = StylesLayerObservation::new();
+            let _property =
+                layer.begin_property(StylesLayerFamily::StyleProperty, 20, 0, 0..1, true);
+            let generated_position = std::cell::Cell::new(0);
+            let mut actual = Writer::new(StylesWriteOutput {
+                bytes: Vec::new(),
+                position: &generated_position,
+            });
+            model
+                .write_xml_role_core(
+                    &mut actual,
+                    crate::text::XmlWriteRole::Publication,
+                    None,
+                    None,
+                    true,
+                    Some(&mut StylesWriterObservation {
+                        position: &generated_position,
+                        layer: &mut layer,
+                    }),
+                )
+                .unwrap();
+            let actual = actual.into_inner().bytes;
+            let owner = layer
+                .emitted_property_owner(StylesLayerFamily::Paragraph, actual.len())
+                .unwrap();
+            if !live {
+                layer.rows[owner.0].selection = StylesSelection::Unproved;
+            }
+            let position = std::cell::Cell::new(0);
+            let mut output = Writer::new(StylesWriteOutput {
+                bytes: Vec::new(),
+                position: &position,
+            });
+            write_merged_defaults_property(
+                &mut output,
+                &raw,
+                &actual,
+                &[],
+                b"pPr",
+                Some(&mut StylesWriterObservation {
+                    position: &position,
+                    layer: &mut layer,
+                }),
+            )
+            .unwrap();
+            assert_eq!(output.into_inner().bytes, reference);
+            let roots = layer
+                .rows
+                .iter()
+                .filter(|row| {
+                    row.family == StylesLayerFamily::ParagraphBorders
+                        && row.slot == u8::MAX
+                        && row.selection == StylesSelection::Selected
+                        && row.emitted.is_some()
+                        && row.source == *row.emitted.as_ref().unwrap()
+                        && row.copied.is_none()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(roots.len(), usize::from(live));
+            if live {
+                let root = roots[0];
+                assert_eq!(root.parent, Some(owner));
+                assert_eq!(root.emitted.as_ref(), Some(&(start..end)));
+                assert!(!reference[start..end].windows(6).any(|raw| raw == b"bottom"));
+            }
+        }
+    }
+
+    #[test]
+    fn q3365_both_clear_publishers_record_only_the_completed_last_root() {
+        let source = format!(
+            r#"<w:styles xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:f="urn:foreign"><w:style w:type="paragraph" w:styleId="BothClears"><w:pPr><q:pBdr f:first='same'><q:top q:val='single'/><f:opaque first='same'/></q:pBdr><f:pBdr f:keep='foreign'/><q:pBdr f:last='same'><q:bottom q:val='double'/><!--last--><f:opaque last='same'/></q:pBdr><w:keepNext/></w:pPr></w:style></w:styles>"#
+        );
+        let mut styles = CT_Styles::from_xml(source.as_bytes()).unwrap();
+        let style = &mut styles.styles[0];
+        style.ppr.as_mut().unwrap().borders = None;
+        let raw = style
+            .modeled_xml
+            .iter()
+            .find(|(rank, _)| *rank == 20)
+            .unwrap()
+            .1
+            .clone();
+        let mut expected = None;
+        for retained_supplier in [true, false] {
+            let mut model = style.ppr.clone().unwrap();
+            if !retained_supplier {
+                // A distinct, real current model without retained carriers
+                // supplies no pBdr through the same existing property writer.
+                model.revision_xml.clear();
+                model.revision_xml_positions.clear();
+            }
+            let mut layer = StylesLayerObservation::new();
+            let _property =
+                layer.begin_property(StylesLayerFamily::StyleProperty, 20, 0, 0..1, true);
+            let generated_position = std::cell::Cell::new(0);
+            let mut generated = Writer::new(StylesWriteOutput {
+                bytes: Vec::new(),
+                position: &generated_position,
+            });
+            model
+                .write_xml_role_core(
+                    &mut generated,
+                    crate::text::XmlWriteRole::Publication,
+                    None,
+                    None,
+                    true,
+                    Some(&mut StylesWriterObservation {
+                        position: &generated_position,
+                        layer: &mut layer,
+                    }),
+                )
+                .unwrap();
+            let generated = generated.into_inner().bytes;
+            let owner = layer
+                .emitted_property_owner(StylesLayerFamily::Paragraph, generated.len())
+                .expect("actual current property writer root");
+            let closed = crate::text::raw_with_external_bindings(
+                &generated,
+                &[("w".to_owned(), W_NS.to_owned())],
+            )
+            .unwrap();
+            let (root, children) = defaults_source_children(&closed, None, None).unwrap();
+            let prefixes = word_prefixes_at(&root, &[], None).unwrap();
+            let bindings = namespace_bindings_at(&root, &[]).unwrap();
+            let supplier = children.iter().rfind(|child| {
+                defaults_owned_child_name(child, &prefixes)
+                    .unwrap()
+                    .as_deref()
+                    == Some(b"pBdr")
+            });
+            assert_eq!(supplier.is_some(), retained_supplier);
+            if let Some(supplier) = supplier {
+                let supplied =
+                    crate::text::raw_with_external_bindings(supplier, &bindings).unwrap();
+                assert_eq!(
+                    crate::borders::CT_PBdr::from_source_xml(&supplied).unwrap(),
+                    crate::borders::CT_PBdr::default()
+                );
+                assert!(std::str::from_utf8(&supplied).unwrap().contains("opaque"));
+            }
+            let mut ordinary = Writer::new(Vec::new());
+            write_merged_defaults_property(&mut ordinary, &raw, &generated, &[], b"pPr", None)
+                .unwrap();
+            let ordinary = ordinary.into_inner();
+            if let Some(expected) = &expected {
+                assert_eq!(&ordinary, expected);
+            } else {
+                expected = Some(ordinary.clone());
+            }
+            let position = std::cell::Cell::new(0);
+            let mut output = Writer::new(StylesWriteOutput {
+                bytes: Vec::new(),
+                position: &position,
+            });
+            write_merged_defaults_property(
+                &mut output,
+                &raw,
+                &generated,
+                &[],
+                b"pPr",
+                Some(&mut StylesWriterObservation {
+                    position: &position,
+                    layer: &mut layer,
+                }),
+            )
+            .unwrap();
+            assert_eq!(output.into_inner().bytes, ordinary);
+            assert!(layer.pending.is_none() && !layer.vetoed);
+            let roots = layer
+                .rows
+                .iter()
+                .filter(|row| {
+                    row.family == StylesLayerFamily::ParagraphBorders
+                        && row.slot == u8::MAX
+                        && row.selection == StylesSelection::Selected
+                        && row.emitted.is_some()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(roots.len(), 1);
+            let root = roots[0];
+            assert_eq!(root.parent, Some(owner));
+            assert!(
+                root.copied.is_none(),
+                "completed copy ticket was not consumed"
+            );
+            assert_eq!(root.emitted.as_ref(), Some(&root.source));
+            let published = std::str::from_utf8(&ordinary[root.source.clone()]).unwrap();
+            assert!(published.starts_with("<q:pBdr f:last="));
+            assert!(published.contains("<!--last--><f:opaque last='same'/>"));
+            assert!(!published.contains("bottom") && !published.contains("first="));
+            assert!(
+                !layer.rows.iter().any(|row| {
+                    row.family == StylesLayerFamily::ParagraphBorders
+                        && row.slot != u8::MAX
+                        && row.selection == StylesSelection::Selected
+                }),
+                "a cleared edge acquired publication membership"
+            );
+        }
+    }
+
+    #[test]
+    fn q3333_started_rpr_reader_root_rebases_its_actual_complete_extent() {
+        let raw = br#"<q:rPr xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:f="urn:foreign" f:root='&#66;'><q:u q:val='double' f:keep='&#65;'><f:opaque>  keep  </f:opaque><!--inside--></q:u><q:b/></q:rPr>"#;
+        let model = parse_style_rpr_with_styles(raw, &[], None).unwrap();
+        let mut layer = StylesLayerObservation::new();
+        let property = layer.begin_property(StylesLayerFamily::StyleProperty, 21, 0, 0..1, true);
+        let position = std::cell::Cell::new(0);
+        let mut generated = Writer::new(StylesWriteOutput {
+            bytes: Vec::new(),
+            position: &position,
+        });
+        model
+            .write_xml_role_core(
+                &mut generated,
+                &crate::text::PropertyReplayContext {
+                    role: crate::text::XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: None,
+                },
+                crate::run_properties::RPrWriteMode::Run,
+                Some(&mut StylesWriterObservation {
+                    position: &position,
+                    layer: &mut layer,
+                }),
+            )
+            .unwrap();
+        let generated = generated.into_inner().bytes;
+        assert!(
+            !generated.is_empty(),
+            "actual existing Run writer must complete"
+        );
+        let owner = layer
+            .emitted_property_owner(StylesLayerFamily::Run, generated.len())
+            .unwrap();
+        let frame = layer.begin_reader_geometry(owner);
+        let parsed = parse_style_rpr_with_styles(raw, &[], Some(&mut layer)).unwrap();
+        assert_eq!(parsed, model);
+        assert_eq!(layer.rows[owner.0].source, 0..raw.len());
+        assert!(layer.finish_reader_geometry(frame, true));
+        layer.stage_reader_geometry_piece(Some(owner), 0..raw.len(), 0..raw.len());
+        assert!(layer.selected_merge_staged(Some(owner)));
+        layer.stage_style_property_copy(0..raw.len());
+        let mut output = vec![b' '; 100];
+        std::io::Write::write_all(&mut output, raw).unwrap();
+        layer.complete_copied_bytes(0, raw.len(), raw.len());
+        layer.finish_style_property_copy(property);
+        let mut outer = StylesLayerObservation::new();
+        outer.finish_local_style_property(layer, Some((100, raw.len(), output.len())));
+        assert!(outer.pending.is_none());
+        assert!(!outer.vetoed);
+        assert_eq!(outer.rows[owner.0].emitted, Some(100..output.len()));
+        let leaf = b"<q:b/>";
+        let start = raw
+            .windows(leaf.len())
+            .position(|piece| piece == leaf)
+            .unwrap();
+        assert!(
+            outer
+                .rows
+                .iter()
+                .any(|row| row.emitted == Some(100 + start..100 + start + leaf.len()))
+        );
+        for row in &outer.rows {
+            if row.selection == StylesSelection::Selected
+                && let (Some(span), Some((parent, generation))) = (&row.emitted, row.parent)
+            {
+                assert_eq!(outer.rows[parent].generation, generation);
+                let enclosing = outer.rows[parent].emitted.as_ref().unwrap();
+                assert!(enclosing.start <= span.start && span.end <= enclosing.end);
+            }
+        }
+    }
+
+    #[test]
+    fn q3333_root_membership_requires_current_reader_selector_and_whole_projection() {
+        let raw = br#"<w:rPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:u w:val='single'>retained<!--body--></w:u></w:rPr>"#;
+        for label in [
+            "exact",
+            "inactive",
+            "other-index",
+            "stale-generation",
+            "partial-root",
+            "wrong-capture-length",
+        ] {
+            let mut scratch = StylesProjectionScratch::new();
+            let (root, children) = defaults_source_children(raw, None, Some(&mut scratch)).unwrap();
+            assert_eq!(children.len(), 1);
+            let closing = std::str::from_utf8(root.name().as_ref())
+                .unwrap()
+                .to_owned();
+            let mut projection = Writer::new(Vec::new());
+            projection.write_event(Event::Start(root)).unwrap();
+            let begin = projection.get_ref().len();
+            let (leaf, _) = defaults_source_children(&children[0], None, None).unwrap();
+            projection.write_event(Event::Empty(leaf)).unwrap();
+            scratch.projected_piece(0, begin..projection.get_ref().len(), true);
+            projection
+                .write_event(Event::End(BytesEnd::new(closing)))
+                .unwrap();
+            scratch.coalesce();
+            let projected_len = projection.get_ref().len();
+            assert!(projected_len < raw.len());
+            let mut layer = StylesLayerObservation::new();
+            let wrapper = layer.begin_property(StylesLayerFamily::StyleProperty, 21, 0, 0..1, true);
+            let wrapper_index = wrapper.index.unwrap();
+            let root = layer.enter_layer(StylesLayerFamily::Run, 0, Some(0));
+            let index = root.index.unwrap();
+            layer.finish_layer(root, projected_len, true);
+            let actual = (index, layer.rows[index].generation);
+            let _reader = layer.begin_reader_geometry(actual);
+            let root = layer.enter_layer(StylesLayerFamily::Run, 0, Some(0));
+            assert_eq!(root.index, Some(index));
+            layer.finish_layer(root, projected_len, true);
+            let mut selected = actual;
+            let mut original_len = raw.len();
+            match label {
+                "inactive" => layer.reader_geometry = None,
+                "other-index" => layer.reader_geometry = Some((wrapper_index, 0)),
+                "stale-generation" => {
+                    selected.1 += 1;
+                    layer.reader_geometry = Some(selected);
+                }
+                "partial-root" => layer.rows[index].source.end -= 1,
+                "wrong-capture-length" => original_len += 1,
+                _ => {}
+            }
+            let before = layer.rows[index].source.clone();
+            layer.rebase_projection(scratch, selected, original_len, projected_len);
+            if label == "exact" {
+                assert_eq!(layer.rows[index].source, 0..raw.len());
+                assert!(layer.pending.is_none());
+            } else if label == "wrong-capture-length" {
+                assert!(layer.reader_geometry_declined);
+                assert_ne!(layer.rows[index].source, 0..original_len);
+            } else {
+                assert_eq!(layer.rows[index].source, before, "{label}");
+                assert_ne!(layer.rows[index].source, 0..raw.len(), "{label}");
+            }
+        }
+    }
+
+    #[test]
+    fn q3324_observed_property_copy_failure_keeps_real_prefix_and_old_error() {
+        use std::io::Write;
+        struct BoundedOutput<'a> {
+            remaining: &'a mut [u8],
+            position: &'a std::cell::Cell<usize>,
+        }
+        impl Write for BoundedOutput<'_> {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                let actual = self.remaining.write(bytes)?;
+                self.position.set(
+                    self.position
+                        .get()
+                        .checked_add(actual)
+                        .ok_or_else(|| std::io::Error::other("test output position overflow"))?,
+                );
+                Ok(actual)
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                self.remaining.flush()
+            }
+        }
+        let source = br#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="FailedProperty"><w:name w:val="FailedProperty"/><w:pPr><w:spacing w:before="10"/></w:pPr></w:style></w:styles>"#;
+        let mut model = CT_Styles::from_xml(source).unwrap();
+        model.styles[0].ppr.as_mut().unwrap().space_before = Some(crate::units::Twips(20));
+        let style = &model.styles[0];
+        let mut reference = Writer::new(Vec::new());
+        style.to_xml(&mut reference).unwrap();
+        let reference = reference.into_inner();
+        let opening = b"<w:pPr";
+        let property_start = reference
+            .windows(opening.len())
+            .position(|piece| piece == opening)
+            .unwrap();
+        let close = b"</w:pPr>";
+        let property_end = property_start
+            + reference[property_start..]
+                .windows(close.len())
+                .position(|piece| piece == close)
+                .unwrap()
+            + close.len();
+        let capacity = property_start + (property_end - property_start) / 2;
+        assert!(0 < property_start && property_start < capacity && capacity < property_end);
+        let mut original_error = None;
+        for (observed, pending) in [(false, false), (true, false), (true, true)] {
+            let mut storage = vec![0u8; capacity];
+            let position = std::cell::Cell::new(0);
+            let mut layer = StylesLayerObservation::new();
+            if pending {
+                layer.pending = Some(StylesPlanFailure::ReaderIo(
+                    std::io::ErrorKind::PermissionDenied,
+                ));
+            }
+            let mut writer = Writer::new(BoundedOutput {
+                remaining: &mut storage,
+                position: &position,
+            });
+            let result = if observed {
+                style.write_xml_with_styles(
+                    &mut writer,
+                    Some(&mut StylesWriterObservation {
+                        position: &position,
+                        layer: &mut layer,
+                    }),
+                    None,
+                )
+            } else {
+                style.write_xml_with_styles(&mut writer, None, None)
+            };
+            let error = result.unwrap_err();
+            assert!(matches!(&error, OxmlError::Io(error)
+                if error.kind() == std::io::ErrorKind::WriteZero));
+            if let Some(old) = &original_error {
+                assert_eq!(&error.to_string(), old);
+            } else {
+                original_error = Some(error.to_string());
+            }
+            drop(writer);
+            assert_eq!(position.get(), capacity);
+            assert!(
+                position.get() > property_start,
+                "failed before prepared property copy"
+            );
+            assert_eq!(&storage[..position.get()], &reference[..capacity]);
+            assert!(
+                !layer
+                    .rows
+                    .iter()
+                    .any(|row| row.family == StylesLayerFamily::StyleProperty && row.slot == 20),
+                "failed local property acquired outer publication rows"
+            );
+            if pending {
+                assert!(matches!(
+                    layer.pending,
+                    Some(StylesPlanFailure::ReaderIo(
+                        std::io::ErrorKind::PermissionDenied
+                    ))
+                ));
+            } else {
+                assert!(layer.pending.is_none());
+            }
+            println!(
+                "Q3324 observed={observed} pending={pending} physical_prefix={} property_entry={property_start} old_write_zero=true no_import=true",
+                position.get()
+            );
+        }
+    }
+
+    #[test]
+    fn q3298_local_transport_maps_once_and_preserves_future_and_empty_scopes() {
+        fn local() -> StylesLayerObservation {
+            let bytes = b"<w:pPr><w:spacing/></w:pPr>";
+            let child = b"<w:spacing/>";
+            let start = bytes
+                .windows(child.len())
+                .position(|piece| piece == child)
+                .unwrap();
+            let mut layer = StylesLayerObservation::new();
+            let root = layer.begin_property(
+                StylesLayerFamily::StyleProperty,
+                20,
+                0,
+                0..bytes.len(),
+                true,
+            );
+            let leaf = layer.begin_property(
+                StylesLayerFamily::Paragraph,
+                1,
+                0,
+                start..start + child.len(),
+                false,
+            );
+            let mut output = Vec::new();
+            std::io::Write::write_all(&mut output, bytes).unwrap();
+            layer.finish_property(leaf, Some(start + child.len()), true, true);
+            layer.finish_property(root, Some(output.len()), true, true);
+            layer
+        }
+        let mut outer = StylesLayerObservation::new();
+        let future = outer.begin_property(StylesLayerFamily::StyleScalar, 99, 0, 0..6, false);
+        let index = future.index.unwrap();
+        outer.finish_property(future, Some(6), true, true);
+        outer.stage_copied_property(index, 6, 1000);
+        let owned = local();
+        let length = owned.rows[0].emitted.as_ref().unwrap().end;
+        let leaf = owned.rows[1].emitted.clone().unwrap();
+        outer.finish_local_style_property(owned, Some((100, length, 100 + length)));
+        assert!(outer.pending.is_none());
+        assert_eq!(outer.rows[index].source, 0..6);
+        assert_eq!(outer.rows[index].emitted, Some(0..6));
+        assert_eq!(outer.rows[index].copied, Some(1000..1006));
+        assert_eq!(outer.rows[1].emitted, Some(100..100 + length));
+        assert_eq!(
+            outer.rows[2].emitted,
+            Some(100 + leaf.start..100 + leaf.end)
+        );
+        assert_eq!(outer.rows[2].parent, Some((1, outer.rows[1].generation)));
+        let count = outer.rows.len();
+        outer.finish_local_style_property(StylesLayerObservation::new(), Some((200, 0, 200)));
+        assert_eq!(outer.rows.len(), count);
+        assert_eq!(outer.rows[index].copied, Some(1000..1006));
+
+        let mut failed = StylesLayerObservation::new();
+        let mut stale = local();
+        stale.rows[1].parent.as_mut().unwrap().1 += 1;
+        failed.finish_local_style_property(stale, Some((0, length, length)));
+        assert!(matches!(failed.pending, Some(StylesPlanFailure::Phase)));
+        assert!(failed.rows.is_empty());
+        let mut outside = local();
+        outside.rows[1].emitted = Some(length..length + 1);
+        let mut failed = StylesLayerObservation::new();
+        failed.finish_local_style_property(outside, Some((0, length, length)));
+        assert!(matches!(
+            failed.pending,
+            Some(StylesPlanFailure::Coordinates)
+        ));
+        assert!(failed.rows.is_empty());
+        let mut failed = StylesLayerObservation::new();
+        failed.finish_local_style_property(local(), Some((usize::MAX, length, 0)));
+        assert!(matches!(
+            failed.pending,
+            Some(StylesPlanFailure::Coordinates)
+        ));
+        assert!(failed.rows.is_empty());
+        let mut inert = local();
+        inert.rows[1].selection = StylesSelection::Unproved;
+        inert.rows[1].parent.as_mut().unwrap().1 = usize::MAX;
+        let mut recipient = StylesLayerObservation::new();
+        recipient.finish_local_style_property(inert, Some((0, length, length)));
+        assert!(
+            recipient.pending.is_none(),
+            "retired epoch acquired active proof"
+        );
+        assert_eq!(recipient.rows[1].parent.unwrap().1, usize::MAX);
+        let mut reached = StylesLayerObservation::new();
+        reached.cached_table_reads = 2;
+        reached.cached_table_peak_models = 1;
+        reached.pending = Some(StylesPlanFailure::Coordinates);
+        recipient.finish_local_style_property(reached, None);
+        assert_eq!(recipient.cached_table_reads, 2);
+        assert_eq!(recipient.cached_table_peak_models, 1);
+        assert!(matches!(
+            recipient.pending,
+            Some(StylesPlanFailure::Coordinates)
+        ));
+    }
+
+    #[test]
+    fn q3298_actual_style_property_writer_keeps_none_bytes_and_physical_parent_bounds() {
+        let xml = br#"<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:style w:type="paragraph" w:styleId="Local"><w:name w:val="Local"/><w:pPr><w:spacing w:before="10"/></w:pPr></w:style></w:styles>"#;
+        let mut styles = CT_Styles::from_xml(xml).unwrap();
+        styles.styles[0].ppr.as_mut().unwrap().space_before = Some(crate::units::Twips(20));
+        let style = &styles.styles[0];
+        let mut plain = Writer::new(Vec::new());
+        style.to_xml(&mut plain).unwrap();
+        let position = std::cell::Cell::new(0);
+        let mut writer = Writer::new(StylesWriteOutput {
+            bytes: Vec::new(),
+            position: &position,
+        });
+        let mut layer = StylesLayerObservation::new();
+        let mut observation = StylesWriterObservation {
+            position: &position,
+            layer: &mut layer,
+        };
+        style
+            .write_xml_with_styles(&mut writer, Some(&mut observation), None)
+            .unwrap();
+        let bytes = writer.into_inner().bytes;
+        assert_eq!(bytes, plain.into_inner());
+        assert!(layer.pending.is_none());
+        assert!(!layer.vetoed);
+        assert!(
+            layer
+                .rows
+                .iter()
+                .any(|row| row.selection == StylesSelection::Selected && row.emitted.is_some())
+        );
+        for row in &layer.rows {
+            if row.selection == StylesSelection::Selected
+                && let Some(span) = &row.emitted
+            {
+                assert!(span.start < span.end && span.end <= bytes.len());
+                if let Some((parent, generation)) = row.parent {
+                    assert_eq!(layer.rows[parent].generation, generation);
+                    let owner = layer.rows[parent].emitted.as_ref().unwrap();
+                    assert!(owner.start <= span.start && span.end <= owner.end);
+                }
+            }
+        }
+        // Actual old physical writer failure remains an IO error.
+        let mut capacity = [];
+        let mut writer = Writer::new(&mut capacity[..]);
+        let result = style.write_xml_with_styles(&mut writer, None, None);
+        assert!(matches!(
+            result,
+            Err(OxmlError::Io(_)) | Err(OxmlError::Xml(quick_xml::Error::Io(_)))
+        ));
+    }
+
     use super::*;
 
     #[test]
@@ -11010,10 +12172,30 @@ mod tests {
                     assert!(xml.contains("last"), "{label}");
                 }
                 let parent = &plan.roots[leaf.parent.expect("actual selected pBdr")];
+                assert_eq!(parent.unit, leaf.unit, "{label}");
                 assert!(
-                    parent.family == StylesLayerFamily::ParagraphBorders && parent.slot == u8::MAX
+                    styles_root_role(parent.family, parent.slot)
+                        == (StylesLayerFamily::ParagraphBorders, u8::MAX),
+                    "{label}"
                 );
                 assert!(parent.span.start < leaf.span.start && leaf.span.end < parent.span.end);
+                let physical = &plan.xml[parent.span.clone()];
+                let mut completed = 0;
+                let (root, direct) =
+                    defaults_source_children(physical, Some(&mut completed), None).unwrap();
+                assert_eq!(completed, physical.len(), "{label}");
+                assert_eq!(root.name().as_ref(), b"z:pBdr", "{label}");
+                assert!(
+                    namespace_bindings_at(&root, &[])
+                        .unwrap()
+                        .iter()
+                        .any(|(prefix, uri)| prefix == "z" && uri == W_NS),
+                    "{label}: the actual retained border owner must bind its Word alias"
+                );
+                assert!(
+                    direct.iter().any(|raw| raw.as_slice() == xml.as_bytes()),
+                    "{label}: the leaf must be a direct physical child of the chosen border"
+                );
             }
             visited.push(label);
         }
@@ -11070,14 +12252,37 @@ mod tests {
         assert_eq!(section.header_refs.len(), 1);
         assert_eq!(section.footer_refs.len(), 1);
         assert_eq!(section.columns.as_ref().unwrap().columns.len(), 2);
-        let mut ordinary = Writer::new(Vec::new());
-        defaults.to_xml(&mut ordinary).unwrap();
+        let mut detached = Writer::new(Vec::new());
+        defaults.to_xml(&mut detached).unwrap();
+        let detached = String::from_utf8(detached.into_inner()).unwrap();
+        assert!(detached.contains(
+            r#"<w:sectPr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#
+        ));
+        assert_eq!(detached.matches(r#" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships""#).count(), 2);
+
         let plan = styles.full_publication_plan().unwrap();
         assert!(plan.pending.is_none());
-        assert_eq!(
-            &plan.xml[plan.units[0].span.clone()],
-            ordinary.get_ref().as_slice()
-        );
+        let mut reader = Reader::from_reader(plan.xml.as_slice());
+        assert!(matches!(reader.read_event().unwrap(), Event::Decl(_)));
+        let Event::Start(root) = reader.read_event().unwrap() else {
+            panic!("generated styles publication root");
+        };
+        assert_eq!(root.name().as_ref(), b"w:styles");
+        let ordinary = {
+            let _scope = crate::text::emitted_binding_scope(&root, false, false).unwrap();
+            let mut ordinary = Writer::new(Vec::new());
+            styles
+                .doc_defaults
+                .as_ref()
+                .unwrap()
+                .to_xml(&mut ordinary)
+                .unwrap();
+            ordinary.into_inner()
+        };
+        let ordinary_xml = std::str::from_utf8(&ordinary).unwrap();
+        assert!(ordinary_xml.contains("<w:sectPr>"));
+        assert!(!ordinary_xml.contains(" xmlns:r="));
+        assert_eq!(&plan.xml[plan.units[0].span.clone()], ordinary.as_slice());
         for (family, slot, expected) in [
             (StylesLayerFamily::Section, 0, 1),
             (StylesLayerFamily::Section, 1, 1),
@@ -12359,7 +13564,7 @@ mod tests {
     fn mixed_generated_and_source_rows_preserve_only_the_actual_copy_branch() {
         use std::io::Write;
         let input = format!(
-            "<w:styles xmlns:w='{W_NS}'><w:style w:type='paragraph' w:styleId='Mixed'><w:pPr><w:spacing w:before='10'/><w:spacing w:after='20'/><w:pBdr><w:bottom w:val='single'/></w:pBdr><x:opaque xmlns:x='urn:opaque'><w:spacing w:before='777'/></x:opaque></w:pPr></w:style></w:styles>"
+            "<w:styles xmlns:w='{W_NS}'><w:style w:type='paragraph' w:styleId='Mixed'><w:pPr><w:spacing w:before='10'/><w:spacing w:after='20'/><w:pBdr><w:bottom w:val='single'/></w:pBdr><w:tabs><w:tab w:val='left' w:pos='720'/></w:tabs><x:opaque xmlns:x='urn:opaque'><w:spacing w:before='777'/></x:opaque></w:pPr></w:style></w:styles>"
         );
         let model = CT_Styles::from_xml(input.as_bytes()).unwrap();
         let source = &model.styles[0]
@@ -12471,8 +13676,14 @@ mod tests {
             assert_eq!(parsed.space_before, Some(crate::units::Twips(10)));
             assert_eq!(parsed.space_after, Some(crate::units::Twips(20)));
             assert!(
-                layer.rows.len() > generated_rows,
-                "genuine source-only counterpart is required"
+                layer.rows[generated_rows..].iter().any(|row| {
+                    row.family == StylesLayerFamily::Tabs
+                        && row.slot == u8::MAX
+                        && source.get(row.source.clone()).is_some_and(|raw| {
+                            raw.starts_with(b"<w:tabs>") && raw.ends_with(b"</w:tabs>")
+                        })
+                }),
+                "the retained tab group must supply a genuine source-only counterpart"
             );
             let unmatched = (0..generated_rows)
                 .filter(|index| {
@@ -12482,8 +13693,11 @@ mod tests {
                 })
                 .collect::<Vec<_>>();
             assert!(
-                !unmatched.is_empty(),
-                "mixed control must exercise the real former veto"
+                unmatched.iter().any(|index| {
+                    let row = &layer.rows[*index];
+                    row.family == StylesLayerFamily::Tabs && row.slot == u8::MAX
+                }),
+                "the actual generated tabs root must also lack its original parent match"
             );
             let matched = (0..generated_rows)
                 .filter(|index| {
@@ -12556,6 +13770,7 @@ mod tests {
                     for needle in [
                         b"<w:spacing w:after='20'/>".as_slice(),
                         b"<w:bottom w:val='single'/>".as_slice(),
+                        b"<w:tab w:val='left' w:pos='720'/>".as_slice(),
                     ] {
                         let start = source
                             .windows(needle.len())

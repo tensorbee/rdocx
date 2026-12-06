@@ -2966,6 +2966,17 @@ selection. Earlier contributors remain literal. Style scalars retain their
 first matching snapshot, and tabs, columns, references and conditional entries
 retain their distinct emitted occurrences.
 
+Style property preparation keeps local coordinates in the actual producer
+and reader frames. A successful outer write translates those coordinates
+once into the whole part. Nested sections record their own openings and
+completed reads. A positioned paragraph border uses its real paragraph field
+and border root. The field can reuse the same complete subordinate copy after
+the physical write succeeds. The plan resolves equal-span roles to the same
+physical root and checks the actual parent and generation. After a border
+clear, the selected surviving opaque enclosure uses the same completed root
+proof while its modeled edges stay cleared. An authored conditional region
+with empty retained XML uses its generated writer.
+
 A selected qualified root may omit a namespace attribute only when its actual
 emitted parent already binds that exact prefix to the same decoded URI.
 Default namespace is a distinct prefix, and an unprefixed attribute never uses

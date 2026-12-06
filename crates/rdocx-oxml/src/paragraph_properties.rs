@@ -1297,15 +1297,23 @@ impl CT_PPr {
                                 sect_pr_prefixes.push(prefix.clone());
                             }
                         }
-                        let frame = styles.as_deref_mut().map(|observation| {
+                        let frames = styles.as_deref_mut().map(|observation| {
                             let start = event_start.unwrap_or(usize::MAX);
-                            observation.begin_property(
+                            let paragraph_frame = observation.begin_property(
                                 crate::styles::StylesLayerFamily::Paragraph,
                                 PPR_SECTION_SLOT,
                                 occurrences[PPR_SECTION_SLOT as usize] - 1,
                                 start..start.saturating_add(1),
                                 false,
-                            )
+                            );
+                            let section_frame = observation.begin_property(
+                                crate::styles::StylesLayerFamily::Section,
+                                u8::MAX,
+                                0,
+                                start..start.saturating_add(1),
+                                false,
+                            );
+                            (paragraph_frame, section_frame)
                         });
                         let parsed = CT_SectPr::from_xml_with_styles_observation(
                             reader,
@@ -1315,10 +1323,14 @@ impl CT_PPr {
                             consumer_bindings,
                             styles.as_deref_mut(),
                         );
-                        if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame) {
+                        if let (Some(observation), Some((paragraph_frame, section_frame))) =
+                            (styles.as_deref_mut(), frames)
+                        {
+                            let end = usize::try_from(reader.buffer_position()).ok();
+                            observation.finish_property(section_frame, end, parsed.is_ok(), false);
                             observation.finish_property(
-                                frame,
-                                usize::try_from(reader.buffer_position()).ok(),
+                                paragraph_frame,
+                                end,
                                 parsed.is_ok(),
                                 false,
                             );
@@ -3843,44 +3855,64 @@ fn write_ppr_raw_before<W: std::io::Write>(
             && raw_is_modeled_attribute_carrier(ppr.revision_xml_positions[index])
         {
             let selected_index = ppr.modeled_source_index(PPR_BORDER_SLOT).unwrap();
-            let merged = CT_PBdr::merge_source_observed(
-                &ppr.revision_xml[index],
-                &ppr.revision_xml[selected_index],
-                ppr.borders.as_deref(),
-                selected_index == index,
-                emission,
-                if selected_index == index
-                    && ppr
-                        .borders
-                        .as_ref()
-                        .is_some_and(|borders| !borders.is_empty())
-                {
-                    styles.as_deref_mut()
-                } else {
-                    None
-                },
-            )?;
-            let raw = crate::text::without_publication_word_declaration(&merged, role)?;
-            context.check_raw(&raw)?;
-            let _transport = emission
-                .map(|emission| emission.prepaid_xml_transport(&raw))
-                .transpose()?;
-            let styles_start = styles.as_ref().map(|observer| observer.position.get());
-            writer.get_mut().write_all(&raw)?;
-            if selected_index == index
+            let selected_nonempty = selected_index == index
                 && ppr
                     .borders
                     .as_ref()
-                    .is_some_and(|borders| !borders.is_empty())
-                && let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start)
-            {
-                observer.layer.stage_emitted_opening_copy(
-                    crate::styles::StylesLayerFamily::ParagraphBorders,
-                    &merged,
-                    &raw,
-                    start..observer.position.get(),
+                    .is_some_and(|borders| !borders.is_empty());
+            let mut selected_styles = if selected_nonempty {
+                styles.as_deref_mut()
+            } else {
+                None
+            };
+            let frame = selected_styles.as_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Paragraph,
+                    PPR_BORDER_SLOT,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            let result: Result<()> = (|| {
+                let merged = CT_PBdr::merge_source_observed(
+                    &ppr.revision_xml[index],
+                    &ppr.revision_xml[selected_index],
+                    ppr.borders.as_deref(),
+                    selected_index == index,
+                    emission,
+                    selected_styles.as_deref_mut(),
+                )?;
+                let raw = crate::text::without_publication_word_declaration(&merged, role)?;
+                context.check_raw(&raw)?;
+                let _transport = emission
+                    .map(|emission| emission.prepaid_xml_transport(&raw))
+                    .transpose()?;
+                let styles_start = selected_styles
+                    .as_ref()
+                    .map(|observer| observer.position.get());
+                writer.get_mut().write_all(&raw)?;
+                if let (Some(observer), Some(start)) = (selected_styles.as_mut(), styles_start) {
+                    observer.layer.stage_emitted_opening_copy(
+                        crate::styles::StylesLayerFamily::ParagraphBorders,
+                        frame.as_ref(),
+                        &merged,
+                        &raw,
+                        start..observer.position.get(),
+                    );
+                }
+                Ok(())
+            })();
+            if let (Some(observer), Some(frame)) = (selected_styles, frame) {
+                observer.layer.finish_property(
+                    frame,
+                    Some(observer.position.get()),
+                    result.is_ok(),
+                    true,
                 );
             }
+            result?;
         } else if ppr.revision_xml_positions[index].0 == PPR_TABS_SLOT
             && raw_is_modeled_attribute_carrier(ppr.revision_xml_positions[index])
         {
@@ -3908,6 +3940,7 @@ fn write_ppr_raw_before<W: std::io::Write>(
                 {
                     observer.layer.stage_emitted_opening_copy(
                         crate::styles::StylesLayerFamily::Tabs,
+                        None,
                         &merged,
                         &raw,
                         start..observer.position.get(),
