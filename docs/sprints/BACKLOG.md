@@ -17837,3 +17837,17 @@ The independent startup producer review found that cancelling a compile can rele
 The compiled related diagnostic observes two items in the original public Header where its trial assumes one. Identify the intended original item independently of the callback correspondence and account for the other reached item. Verify the existing callback binding, exact first reservation, funded copy and unfunded refusal against that real item.
 
 The actual eager and deferred reader observations match package bytes, range geometry, both namespace maps and Word events. The ordinary stale reader matches semantically. Each funded repeat or finish charges 98 bytes with zero new source credit and one physical copy. Each exhausted arm reaches the 98-byte request with zero charge and no materialization.
+
+## Q-S961-INT-3487, Make the frozen source check available to the startup controller
+
+The detached startup producer review found that its controller invokes the frozen source verifier without importing it. Bind the existing verifier on the actual launch path and verify that the controller reaches the ordinary source check before Cargo.
+
+## Q-S961-INT-3488, Record thaw completion and recoverable startup source ownership
+
+The detached startup producer review found that its success record precedes thaw and leaves no per-source cleanup evidence. Record thaw for each exact producer-owned tree and retain an ownership inventory sufficient to resume thaw after an interrupted campaign without touching any unrelated path.
+
+## Q-S961-INT-3489, Exercise startup cancellation during actual child launch bookkeeping
+
+The detached startup producer review found that its simulated interruption occurs after the child has already been registered. Simulate the managed signal while launch is still in progress, and require the deferred interruption to drain the newly registered group before completion. Keep that synthetic result separate from actual compiler runs.
+
+The related template repair is integrated locally as 22e1607ae. The final diagnostic confirms one actual callback and an 86-byte first attempt. The funded pending route reaches both admissions and one formatter emission. Both short-budget routes refuse at the first selection before registration or emission and preserve the sticky refusal.
