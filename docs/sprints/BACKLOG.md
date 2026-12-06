@@ -17479,3 +17479,11 @@ Strict Clippy reports the repeated borrowed slice tuple in the columns closure h
 ## Q-S961-INT-3399, Refuse drawing settlement when Word keeps the relocated record and removes the markers
 
 Installed Word 16.115.3 opens original pending, accepted and rejected drawing copies without a repair prompt. Saving the pending copy keeps the six revisions and distinct drawing IDs, removes all three private drawing markers and relocates the related custom XML record. Native Accept and Reject then return success even though the record remains. Accept leaves temporary IDs 52, 53 and 54. Recognize the actual relocated owned record through the package relationship and apply the existing missing-marker refusal atomically. Keep the exact Word output and the ordinary paired settlement controls. The adopted proof still requires both channels for inverse publication.
+
+## Q-S961-INT-3400, Separate the legacy paragraph text and replaceable wrapper views
+
+The new consumed wrapper control observes ordinary paragraph text "legacy". Its expected combined value "legacyA&B" belongs to the replacement projection. Check both actual views separately while retaining the literal wrapper bytes, actual recovery and reopen assertions.
+
+## Q-S961-INT-3401, Distinguish retained scoped wrapper text from ordinary paragraph runs
+
+The new actual-root alias control observes empty ordinary paragraph text because its sole content is retained wrapper XML. Keep the intended qualified replacement values, foreign-owner refusal and namespace checks in the replacement projection, and assert ordinary text independently.
