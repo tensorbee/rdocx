@@ -18564,3 +18564,15 @@ Strict Clippy rejects the nested optional tuple storing the scoped template item
 ## Q-S961-INT-3442, Use the existing optional decode guard directly
 
 Strict Clippy identifies the explicit None return for the original decoded main part. Use the optional-reference propagation without changing the guard order, failure outcome or proof observations.
+
+## Q-S961-INT-3443, Measure both actual binding setter invocation routes
+
+The independent F286 review found that the All verification inferred a checked callback from policy and an aggregate property count. Count the direct callback at the real Native invocation before its fallible setter and count the checked callback at the actual non-reused fallback setter. Verify the observed split agrees with the old aggregate and exercise a genuine direct setter refusal before its outer outcome counter.
+
+## Q-S961-INT-3444, Make the scoped factory diagnostic logging best effort
+
+The Q3439 diagnostic review found that its stderr write can panic along the path being measured. Use a best-effort write that cannot alter the reached return value when stderr fails. Keep all original fixture assertions and restrict observation to the exact test.
+
+## Q-S961-INT-3445, Preserve reached condition order in the scoped factory diagnostic
+
+The Q3439 diagnostic review found that early dependency predicates were evaluated eagerly while the real branch short-circuits. Observe each predicate at its original position and preserve the first refusal, original ownership checks and unvisited later work.
