@@ -17851,3 +17851,135 @@ The detached startup producer review found that its success record precedes thaw
 The detached startup producer review found that its simulated interruption occurs after the child has already been registered. Simulate the managed signal while launch is still in progress, and require the deferred interruption to drain the newly registered group before completion. Keep that synthetic result separate from actual compiler runs.
 
 The related template repair is integrated locally as 22e1607ae. The final diagnostic confirms one actual callback and an 86-byte first attempt. The funded pending route reaches both admissions and one formatter emission. Both short-budget routes refuse at the first selection before registration or emission and preserve the sticky refusal.
+
+## Q-S961-INT-3490, Requalify the pinned Poppler source build on the current compiler
+
+The current compiler at the exact F195 receipt path no longer matches the compiler bytes recorded by the prior Poppler source build. Preserve that earlier receipt and tools. Authenticate the retained source archive and use the existing installer build procedure in a fresh prefix, then verify its actual tool and compiler provenance before the ordinary installed Python checks consume it.
+
+## Q-S961-INT-3491, Persist startup source recovery paths before setting immutable flags
+
+The independent detached producer review found that syncing the lease and plan files alone does not persist their new directory entries before the source is frozen. Verify the complete directory durability chain before changing source flags, and make the thaw terminal durable at its own path.
+
+## Q-S961-INT-3492, Authenticate thaw recovery with the lease descriptor it actually holds
+
+The independent detached producer review found that the recovery reader holds one lease but authenticates a later pathname reopen. Read and validate the exact opened lease and its directory link throughout the plan and identity checks. Reject an unexpected lease change without touching frozen source.
+
+## Q-S961-INT-3493, Persist restored source inode metadata before recording thaw
+
+The independent review confirmed that recovery names and held leases are authenticated. It found that thaw currently verifies live modes and flags without syncing the restored source inodes. Persist the restored files and directories before the thaw receipt, and persist the final terminal and its directory before reporting success.
+
+## Q-S961-INT-3494, Check startup recovery record kinds without blocking
+
+The independent review found that opening a nonregular lease or recovery plan can block before validation. Open both records without following links and without blocking, then verify regular file type on the exact descriptors before locking or reading them.
+
+## Q-S961-INT-3495, Retain the Poppler build group and terminal on every outcome
+
+The independent offline Poppler transport review confirmed that it preserves the pinned archive and original installer. It found that failure or interruption can leave a build descendant alive or omit terminal evidence. Use the existing verified process ownership for the actual worker and always record its launch, exit, logs and qualification outcome.
+
+## Q-S961-INT-3496, Give the offline Poppler launcher one cancellation boundary
+
+The independent Poppler launcher review found that an early cancellation can leave its new output root without a terminal, and a late cancellation can race final publication. Handle cancellation before acquiring the root and publish exactly one terminal consistent with the observed process exit.
+
+## Q-S961-INT-3497, Bind the runtime Word comparison CLI to the current ordinary release build
+
+The independent installed Python review found that an existing CLI path is insufficient for the F-X200 current-prefix consumer. Qualify the exact ordinary release artifact from the current source, including actual Cargo output, child exit and executable digest before using it in the installed suite.
+
+## Q-S961-INT-3498, Authenticate the exact shared F407 input bank
+
+The independent installed Python review found that a directory alone does not authenticate the shared F407 document inputs. Pin the eight named pre-call exports, the original native producers and the exact input manifest. Verify every file before and after both installed Python consumers.
+
+Both ordinary Native producers completed on the integrated source and exported eleven originals. The eight declared installed Python inputs and their exact manifest are retained together.
+
+## Q-S961-INT-3499, Preserve the ordinary Word tests' flat helper imports
+
+The independent installed Python review found that importlib-only collection prevents two original Word tests from importing their flat test_core helper. Admit the exact tracked helper through the ordinary pytest import behavior while preserving the isolated wheel audits and outside-repository working directory.
+
+## Q-S961-INT-3500, Resolve the original Poppler installer from the repository root
+
+The actual offline Poppler worker terminated in preflight because its repository path stopped one directory too early. Resolve the existing tracked installer from the actual repository root and rerun within a fresh owned campaign. Retain the original failed worker and exit receipt.
+
+## Q-S961-INT-3501, Bind installed Python to the actual qualified Poppler campaign
+
+Review found that the installed runner still requires the superseded planned Poppler prefix. Use the actual fresh worker prefix and the verified launcher and worker receipts, including the exact compiler and executable provenance, before admitting either installed Python family.
+
+The corrected offline build passed with the original pinned archive and actual current compiler. Its tool, archive, build receipt and process evidence are retained together.
+
+## Q-S961-INT-3502, Run the three exact F380 strict cases with their required Python
+
+Review found three unmarked Word tests that require CPython 3.12.13 and pytest 9.1.1. Run all three original cases under that qualified interpreter. Exclude only those exact incompatible selectors from the 3.9 route, preserve both runtimes for applicable tests, and audit the actual collected and executed membership.
+
+## Q-S961-INT-3503, Supply the authenticated Issue 158 Word report as an input
+
+The independent installed suite review found that the runner substitutes an uncreated temporary output for the Word report read by two ordinary tests. Use the existing hash-verified report as an explicit input from the retained evidence and verify its identity around the actual calls.
+
+## Q-S961-INT-3504, Keep nested presentation Cargo runs off the controller lock
+
+The independent installed suite review found that three ordinary PowerPoint tests invoke Cargo while the controller holds the same default target lock. Give those existing commands the explicit owned target for the same physical source tree, using the approved offline and job settings. Keep the controller and Cargo lock identities distinct.
+
+## Q-S961-INT-3505, Identify every new package member in the shared-chart comparison
+
+The actual final Native test and its isolated exact rerun find four added package members where the prior scope requires one chart, workbook and sidecar. Capture all four actual members and their relationship roles. Keep the exact shared chart graph and confirm any comparison-owned publication and cleanup separately before changing the test contract.
+
+## Q-S961-INT-3506, Equip the final Native workspace with the approved F380 test artifacts
+
+The final Native workspace omitted the existing F380 same-input fixture directory, manifest and pre-call output locations. The previous equipped Native run passed that consumer. Authenticate the exact approved input bank, use fresh owned output directories and retain the actual selector outcome within the qualified workspace run.
+
+## Q-S961-INT-3507, Expect the authored final section at the resolved Word destination
+
+The final F389 test reaches an earlier section encoding assertion than the existing repeat-comparison finding. Source-aware final placement preserves the authored section bytes and obtains the Word binding from the actual parent. Keep the exact source, authored non-Word declarations, children, geometry and surrounding ownership checks. Preserve an extra introduced local Word declaration as an explicit negative.
+
+## Q-S961-INT-3508, Qualify the remaining generated outer drawing pairs
+
+Six original comparison selectors reproduce the authored duplicate drawing ID 9 refusal even though the narrow Q3389 projected drawing control passes on the exact same integrated binary. Separate the selected raw compatibility hosts from the typed outer host with an actual nested drawing. Observe both full inventories and true generated pair authority before extending inverse recovery. Keep unrelated authored duplicates, ambiguous ownership and opaque fallback outside that recovery.
+
+The equipped original F380 Native selector passed on the same final-source executable after it received all 70 authenticated fixture files. It produced all 12 expected output files.
+
+## Q-S961-INT-3509, Observe unexpected repeat-comparison source shapes without replacing the call
+
+The independent F402 diagnostic review found that probing the real destination by direct indexing and unreachable branches can fail before the original comparison. Record missing or unexpected modeled shapes through optional observations and still run the single original comparison with its exact assertions.
+
+## Q-S961-INT-3510, Keep diagnostic output failures outside the deciding comparison result
+
+The independent F402 diagnostic review found that the new stderr prints can panic before original comparison evidence or its assertions. Use best-effort writes at the existing observation sites and preserve the actual result and authored negative control.
+
+The final-source workspace command exited 101. The 1625-case Native group reported 1589 passed, 17 failed and 19 ignored. The original body lookup scaling test passed. Strict workspace Clippy passed on the same clean source.
+
+## Q-S961-INT-3511, Compile the foreign Word root verifier only with its debug caller
+
+The actual ordinary rdocx release wheel reported an unused root_declares_foreign_word helper. Give the helper the same debug-assertion gate as its sole caller and retain the existing debug byte-span verification. Verify both compiled profiles and preserve release behavior.
+
+## Q-S961-INT-3512, Format the chart diagnostic digest with the existing hexadecimal convention
+
+The isolated diagnostic build stopped before the chart and frame tests because the digest byte array does not implement LowerHex. Use the existing per-byte lowercase rendering. Keep the diagnostic temporary and capture actual chart outputs before changing its oracle.
+
+## Q-S961-INT-3513, Bind the equipped workspace results to their actual artifacts
+
+The independent runner review found that final records could omit the exact build artifact and log identities or accept repeated test selectors. Bind actual compiler artifacts, the unique launched selector inventory and deciding log bytes. Preserve the ordinary workspace command and F380 output checks.
+
+## Q-S961-INT-3514, Activate the equipped workspace on reviewed repaired source
+
+Bind the actual repaired source tree and reviewed owner bytes. A metadata-only descendant of the red source does not qualify. Require exact product owner blobs and accepted independent review receipts before launching.
+
+## Q-S961-INT-3515, Count pre-existing private tests in the expanded Native startup pilot
+
+The actual first pilot found 93 additional selectors in the private baseline. Require 1625 ordinary, 1718 private baseline and 1734 expanded pilot selectors, with 19 ignored in each. Audit exact deltas and run all 16 pilot bodies in each profile.
+
+## Q-S961-INT-3516, Measure marked style append against the conservative writer
+
+The marked style fixture compared the retained root and generated suffix to a compact standalone writer. Assert the conservative writer length, keep the outside-fit negative and retain the rollback witnesses.
+
+## Q-S961-INT-3517, Equip installed Python 3.12 with the exact offline dependency wheel
+
+The resolver reported a satisfiable plan but the actual offline install lacked the lxml wheel. Authenticate the exact PyPI wheel from its published metadata and use it in the scoped dependency install. The subsequent F407 run passed all eight cases on each of Python 3.9 and 3.12.
+
+## Q-S961-INT-3518, Require both live typed drawing references before deferring either
+
+Independent contract review found that matching one typed drawing ID could admit a partial pair. Require both matching physical roles, IDs and owners before either is deferred. Exercise both half-match fallback directions.
+
+## Q-S961-INT-3519, Prove mixed drawing receipt continuation and exact legacy downgrade
+
+Exercise both real revision resolution orders and the fully settled public accept-and-reject sequence. Prove exact legacy downgrade, continued reads where applicable and survival of both temporary IDs after final cleanup. Update the active HLD drawing custody representation in place.
+
+## Q-S961-INT-3520, Validate the extended drawing receipt lifecycle in installed Word
+
+Run the bounded Word comparison matrix for pending, resolved, mixed and exact legacy downgrade shapes. Record actual overwrite and reopen results on installed Word and close all test files when done.
