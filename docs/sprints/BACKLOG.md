@@ -18677,3 +18677,19 @@ Independent review found that the existing CLI and package audits cannot inspect
 ## Q-S961-INT-3693, Correct the ordinary comparison no-op control
 
 Independent review found that the new unsaved-equal case expected the public comparison to commit despite its earlier exact-source no-op. The actual run reproduced the failed assertion while the moved-drawing selection and six nearby controls passed. Prove the existing early behavior separately from the new exact late decision. Keep real revision publication and exact retained model checks.
+
+## Q-S961-INT-3694, Compare the exact version 2 sidecar wire after Word resolution
+
+Independent review found that the native Word receiver test compared the reopened XML sidecar directly to raw JSON. Check the actual encoded sidecar at the same wire level against the literal version 2 envelope and independently retained rows.
+
+## Q-S961-INT-3695, Continue the retained legacy receipts after Word move resolution
+
+Independent review found that the new native Word test stopped after the mixed move selection. Continue exact public ID resolution on the retained legacy rows, reopen across the version 2 and version 1 transitions, and require complete final debt and marker removal.
+
+## Q-S961-INT-3696, Parse strict Word receiver requests with the existing JSON dependency
+
+The actual libtest compile found that the proposed receiver request used derives from a crate the rdocx library does not declare. Use the existing JSON dependency to validate the exact canonical request and audit shapes. Keep the test local and avoid adding a dependency.
+
+## Q-S961-INT-3697, Compare Word receiver SHA-256 bytes using the existing digest type
+
+The actual libtest compile found that the current SHA-256 output does not implement the formatting trait used in the new fixture check. Verify the lowercase wire digest from its actual bytes with the existing dependency.
