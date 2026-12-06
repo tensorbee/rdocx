@@ -8459,7 +8459,12 @@ fn import_fragment_content_with_state(
         let had_completed = completed.is_some();
         let (mut remap, mut marker_maps) = completed.unwrap_or_default();
         remap.comment_ids = comment_import.comment_ids.clone();
-        for (old, new) in &identity_remap.bookmark_names {
+        let eligible_bookmark_names = if had_completed || policy.fresh_identity_stories() {
+            &identity_remap.bookmark_names
+        } else {
+            &appended_bookmark_names
+        };
+        for (old, new) in eligible_bookmark_names {
             remap
                 .bookmark_names
                 .entry(old.clone())
