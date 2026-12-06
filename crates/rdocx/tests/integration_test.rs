@@ -1475,12 +1475,18 @@ fn ordered_section_mutations_preserve_independent_story_references() {
     );
     for (index, section) in reopened.sections().enumerate() {
         let source_index = [0, 2, 3][index];
+        let [page_size_source, opaque] = section.properties().extra_xml.as_slice() else {
+            panic!(
+                "section {source_index} must retain exactly its page-size record and opaque sibling"
+            );
+        };
+        assert!(page_size_source.starts_with(
+            br#"<rdocxSectionLeaf family="pgSz" event="empty" projection="projecting""#
+        ));
+        assert_eq!(section.properties().extra_xml_positions.len(), 2);
         assert_eq!(
-            section.properties().extra_xml,
-            [
-                format!(r#"<x:section xmlns:x="urn:producer" x:id="{source_index}"/>"#)
-                    .into_bytes()
-            ]
+            opaque.as_slice(),
+            format!(r#"<x:section xmlns:x="urn:producer" x:id="{source_index}"/>"#).as_bytes()
         );
     }
     let package = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
@@ -19955,7 +19961,7 @@ mod f269_section_page_semantics {
         let mut document = document_from_xml(&document_with_sect_pr(sect_pr));
         assert_eq!(saved_sect_pr(&mut document), sect_pr);
 
-        // Prefix tolerant on read, fixed `w:` on write.
+        // The writer retains the imported page-size and column source leaves.
         let aliased = sect_pr
             .replace("<w:", "<x:")
             .replace("</w:", "</x:")
@@ -19967,7 +19973,29 @@ mod f269_section_page_semantics {
         );
         let mut reparsed = document_from_xml(&document_with_sect_pr(&aliased));
         reparsed.add_paragraph("force a typed main-part rewrite");
-        assert_eq!(saved_sect_pr(&mut reparsed), sect_pr);
+        let retained = concat!(
+            "<w:sectPr xmlns:x=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">",
+            "<x:pgSz x:w=\"12240\" x:h=\"15840\"/>",
+            "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:gutter=\"0\" w:header=\"720\" w:footer=\"720\"/>",
+            "<x:cols x:num=\"3\" x:equalWidth=\"0\" x:sep=\"1\"><x:col x:w=\"2000\" x:space=\"180\"/><x:col x:w=\"3000\" x:space=\"180\"/><x:col x:w=\"4000\"/></x:cols>",
+            "</w:sectPr>",
+        );
+        assert_eq!(saved_sect_pr(&mut reparsed), retained);
+        let reopened = Document::from_bytes(&reparsed.to_bytes().unwrap()).unwrap();
+        let section = reopened.sections().next().unwrap();
+        assert_eq!(
+            section.page_size(),
+            Some((Length::twips(12240), Length::twips(15840)))
+        );
+        assert_eq!(section.column_separator(), Some(true));
+        assert_eq!(
+            section.column_widths(),
+            Some(vec![
+                (Length::twips(2000), Length::twips(180)),
+                (Length::twips(3000), Length::twips(180)),
+                (Length::twips(4000), Length::twips(0)),
+            ])
+        );
     }
 
     #[test]
@@ -24916,10 +24944,15 @@ fn decimal_integer_measurements_round_to_the_nearest_integer() {
         assert_eq!(untouched.get_part(part), original.get_part(part), "{part}");
     }
 
-    // Re-serializing the part preserves unchanged source-owned border and tab leaves.
+    // Re-serializing keeps unchanged source-owned border, tab and page-size leaves.
     document.add_paragraph("Edited");
-    let edited =
-        OpcPackage::from_reader(std::io::Cursor::new(document.to_bytes().unwrap())).unwrap();
+    let edited_bytes = document.to_bytes().unwrap();
+    let edited = OpcPackage::from_reader(std::io::Cursor::new(&edited_bytes)).unwrap();
+    let reopened = Document::from_bytes(&edited_bytes).unwrap();
+    assert_eq!(
+        reopened.sections().last().unwrap().page_size(),
+        Some((Length::twips(12240), Length::twips(15840)))
+    );
     let body = std::str::from_utf8(edited.get_part("/word/document.xml").unwrap()).unwrap();
     for expected in [
         r#"<w:top w:val="single" w:sz="4.0" w:space="1.5"/>"#,
@@ -24930,7 +24963,7 @@ fn decimal_integer_measurements_round_to_the_nearest_integer() {
         r#"w:hanging="227""#,
         r#"<w:tblW w:w="8640" w:type="dxa"/>"#,
         r#"<w:trHeight w:val="535"/>"#,
-        r#"<w:pgSz w:w="12240" w:h="15840"/>"#,
+        r#"<w:pgSz w:w="12240.0" w:h="15840"/>"#,
         r#"w:top="1440""#,
     ] {
         assert!(body.contains(expected), "{expected} in {body}");
