@@ -17263,3 +17263,7 @@ Independent review found that the new ordinary public comparison control proves 
 ## Q-S961-INT-3345, Reach an original extraction or writer error in the justification control
 
 The new malformed justification control currently stops while enumerating the after property children. It does not exercise the later original source-child extraction Result that the new placement path must preserve. Retain the existing error parity test and add a structurally readable case that reaches the actual extraction, or a real public prior writer failure. Assert its exact old error and unchanged inputs or receiver.
+
+## Q-S961-INT-3346, Normalize each complex paragraph comparison projection once
+
+Independent source review found that the equal-signature gate supplied already projected paragraph properties, then repeated default-orientation and nonempty checks in the new equality helper. Make equality consume ready projections. Share the existing normalization sequence while preserving each original gate's filters and the changed-text boundary short circuit.
