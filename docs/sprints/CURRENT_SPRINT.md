@@ -19408,3 +19408,11 @@ The six scoped comparison checks passed. The pinned formatter identified changes
 ## Q-S961-INT-3648, Format the earlier focused Markdown and outline assertions
 
 The actual workspace formatter found style changes confined to two already qualified test assertions. Apply the pinned formatter to those test files and repeat the affected ordinary library cases.
+
+## Q-S961-INT-3649, Share the exact revision owner assertion
+
+The independent review of the focused revision checks found three near-identical traversals of the same qualified XML owner. Share that witness across the three existing tests. Preserve exact raw payload checks, the distinct revision metadata and namespace branches, and the aliased hyperlink descendant evidence.
+
+## Q-S961-INT-3650, Share the exact opaque section child witness
+
+The independent review found duplicated XML traversals in the two focused opaque section checks. Share the paired fragment witness and retain both actual Word owner paths, producer namespace bindings, exact original bytes and the original refusal and reopen controls.
