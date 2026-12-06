@@ -19356,3 +19356,55 @@ Independent review found that the fixture builder required a verdict phrase writ
 ## Q-S961-INT-3635, Validate the reviewed outline patch member map
 
 The first outline qualification command read the top-level manifest fields as file names and stopped before touching source. Read the actual member map and verify every member before compiling. The corrected command passed all 22 run property cases.
+
+## Q-S961-INT-3636, Keep the comparison result when a diagnostic write fails
+
+Independent review found that the three focused comparison diagnostics could panic if stderr failed. Make the writes best-effort and preserve the actual result and all original test assertions.
+
+## Q-S961-INT-3637, Check historical F276 source operands without resetting the sprint checkout
+
+Independent review found that the provisional F276 operand check rejected its actual historical source once the canonical sprint advanced. Verify the exact historical Git objects and real build receipts, and separately require the actual live canonical checkout to remain clean. Preserve provisional-only provenance.
+
+## Q-S961-INT-3638, Execute only the verified F276 source admission validators
+
+Independent review found that validating source separately from module loading could select cached bytecode. Compile and execute the exact verified source snapshot while retaining the historical artifacts and clean canonical guard.
+
+## Q-S961-INT-3639, Pin original historical wheel child and request receipts
+
+Independent review found that the saved wheel result pinned both archives but did not attest each original child and request record. Require the exact preserved wheel child and request roster, use the same verified bytes for checks, and keep the original wheel start join to the CLI.
+
+## Q-S961-INT-3640, Select the exact independently cleared artifact review
+
+Independent review found that the provisional controller hardcoded a report from an earlier failed review. Require the caller to select the exact pinned independent report in the review directory and join it to the selected artifact manifest.
+
+## Q-S961-INT-3641, Require affirmative historical F276 source identity before preflight
+
+Independent review found that absence of final or timing acceptance did not itself prove the selected provisional source. Require actual provisional status and the exact historical commit and tree before running the untimed pair.
+
+## Q-S961-INT-3642, Execute only the verified nested F276 group helper
+
+Independent review found that the owned process helper checked the nested source separately from loading it. Execute the same checked bytes from its existing manifest. Preserve the existing child group and drain behavior.
+
+## Q-S961-INT-3643, Require an unambiguous F276 artifact review verdict
+
+Independent review found that substring matching could treat a count of ten defects as zero. Require one exact standalone verdict and one exact corresponding manifest field in the pinned review.
+
+## Q-S961-INT-3644, Check the actual CLI occupied-output refusal in F276
+
+The first provisional attempt passed all 195 paired preflights and 173 baseline controls. The next genuine CLI control preserved the seed and exited with an error naming the occupied output, but the observer expected SDK wording. Match the exact CLI error and occupied path while preserving the seed and original SDK checks.
+
+## Q-S961-INT-3645, Check the actual comparison output in one qualified XML traversal
+
+Independent review found that the focused comparison assertion reparsed the full document for every selected run. Collect the same qualified scope, physical toggle and exact opaque byte evidence during the original traversal.
+
+## Q-S961-INT-3646, Use the XML attribute iterator's actual result type
+
+Independent review found four assertion steps that used the crate result alias with XML attribute results. Infer each iterator result type at the unwrap so the same assertion compiles without changing its checks.
+
+## Q-S961-INT-3647, Format the comparison repair before integrating it
+
+The six scoped comparison checks passed. The pinned formatter identified changes in the newly edited hunks. Apply those formatting changes and rerun the original focused checks on the exact formatted source.
+
+## Q-S961-INT-3648, Format the earlier focused Markdown and outline assertions
+
+The actual workspace formatter found style changes confined to two already qualified test assertions. Apply the pinned formatter to those test files and repeat the affected ordinary library cases.
