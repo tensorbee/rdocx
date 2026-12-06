@@ -2044,8 +2044,13 @@ nonprojecting children keep their spelling and relative positions.
 The private XML DATA envelope carries original leaf bindings and occurrence
 coordinates without adding public fields or granting Source authority. Original
 unknown input with the reserved lexical envelope name is escaped once as opaque
-DATA and restored without recursive marker interpretation. Valid records work
-with aligned and legacy raw vectors. Malformed records and incompatible actual
+DATA and restored without recursive marker interpretation. The ordinary leaf
+records work with aligned and legacy raw vectors. A section that retains page
+size or columns also records the actual original binding context of a duplicate
+page number. The record keeps the duplicate's exact captured XML at the aligned
+raw slot 6 occurrence 1 and leaves the first modeled page number in place.
+Sections without that retained size or column route keep their ordinary
+duplicate representation. Malformed records and incompatible actual
 namespace requirements refuse publication. The real section root supplies only
 required declarations, while leaf bytes remain unchanged. Raw siblings whose
 meaning cannot be preserved under that root refuse at their reached seats.

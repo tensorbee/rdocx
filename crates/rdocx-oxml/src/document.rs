@@ -11140,7 +11140,7 @@ impl CT_SectPr {
         };
         let mut work = SectionLeafWork::default();
         let Ok((1, true, true, 4, 0, 0, _, payload, _, _)) =
-            Self::decode_section_leaf(raw, &mut work, &mut None, &mut None)
+            Self::decode_section_leaf(raw, None, &mut work, &mut None, &mut None)
         else {
             return false;
         };
@@ -11287,7 +11287,7 @@ impl CT_SectPr {
         let (Some(width), Some(height)) = (self.page_width, self.page_height) else {
             return Ok(None);
         };
-        let decoded = Self::decode_section_leaf(raw, work, &mut None, &mut None)?;
+        let decoded = Self::decode_section_leaf(raw, None, work, &mut None, &mut None)?;
         let (1, true, true, 4, 0, 0, bindings, payload, tokens, _) = &decoded else {
             return Ok(None);
         };
@@ -11582,6 +11582,11 @@ impl CT_SectPr {
                 .unwrap_or_default(),
         );
         let mut leaf_ordinal = 0usize;
+        // Only original parser branches may identify duplicate page-number seats.
+        // Keep failures pending until a real retained page/column route needs them.
+        let mut duplicate_page_numbers = Vec::<(usize, bool)>::new();
+        let mut duplicate_page_number_storage_failed = false;
+        let mut retained_page_or_columns = false;
         let mut sect = Self::empty();
         let mut change_raw_index = 0usize;
         let mut raw_position = (0usize, 0usize);
@@ -11624,6 +11629,7 @@ impl CT_SectPr {
                             &leaf_bindings,
                             ("pgSz", "empty", true, 4, 0, leaf_ordinal),
                         )?;
+                        retained_page_or_columns = true;
                         leaf_ordinal = leaf_ordinal
                             .checked_add(1)
                             .ok_or_else(Self::section_leaf_overflow)?;
@@ -11653,7 +11659,15 @@ impl CT_SectPr {
                             styles_slot = Some(10);
                             styles_assigned = true;
                         } else {
+                            let index = sect.extra_xml.len();
                             sect.push_extra_xml(raw, 6, 1);
+                            if !duplicate_page_number_storage_failed {
+                                if duplicate_page_numbers.try_reserve(1).is_err() {
+                                    duplicate_page_number_storage_failed = true;
+                                } else {
+                                    duplicate_page_numbers.push((index, true));
+                                }
+                            }
                         }
                         raw_position = (6, 1);
                     } else if is_word_element(name.as_ref(), b"cols", &prefixes) {
@@ -11670,6 +11684,7 @@ impl CT_SectPr {
                             &leaf_bindings,
                             ("cols", "empty", true, 7, 0, leaf_ordinal),
                         )?;
+                        retained_page_or_columns = true;
                         leaf_ordinal = leaf_ordinal
                             .checked_add(1)
                             .ok_or_else(Self::section_leaf_overflow)?;
@@ -11925,6 +11940,16 @@ impl CT_SectPr {
                                         occurrence: 0,
                                     },
                                 );
+                                // The old change insertion moves actual earlier raw seats.
+                                for (index, _) in &mut duplicate_page_numbers {
+                                    if *index >= change_raw_index {
+                                        if let Some(next) = index.checked_add(1) {
+                                            *index = next;
+                                        } else {
+                                            duplicate_page_number_storage_failed = true;
+                                        }
+                                    }
+                                }
                             }
                             change_raw_index = sect.extra_xml.len();
                         } else {
@@ -12013,6 +12038,7 @@ impl CT_SectPr {
                                 &leaf_bindings,
                                 ("pgSz", "start", projecting, 4, 0, leaf_ordinal),
                             )?;
+                            retained_page_or_columns = true;
                             leaf_ordinal = leaf_ordinal
                                 .checked_add(1)
                                 .ok_or_else(Self::section_leaf_overflow)?;
@@ -12123,6 +12149,7 @@ impl CT_SectPr {
                                 &leaf_bindings,
                                 ("cols", "start", true, 7, 0, leaf_ordinal),
                             )?;
+                            retained_page_or_columns = true;
                             leaf_ordinal = leaf_ordinal
                                 .checked_add(1)
                                 .ok_or_else(Self::section_leaf_overflow)?;
@@ -12289,7 +12316,15 @@ impl CT_SectPr {
                             styles_slot = Some(10);
                             styles_assigned = true;
                         } else {
+                            let index = sect.extra_xml.len();
                             sect.push_extra_xml(raw, 6, 1);
+                            if !duplicate_page_number_storage_failed {
+                                if duplicate_page_numbers.try_reserve(1).is_err() {
+                                    duplicate_page_number_storage_failed = true;
+                                } else {
+                                    duplicate_page_numbers.push((index, false));
+                                }
+                            }
                         }
                         raw_position = (6, 1);
                     } else if is_word_element(name.as_ref(), b"sectPrChange", &prefixes) {
@@ -12308,6 +12343,16 @@ impl CT_SectPr {
                                         occurrence: 0,
                                     },
                                 );
+                                // The old change insertion moves actual earlier raw seats.
+                                for (index, _) in &mut duplicate_page_numbers {
+                                    if *index >= change_raw_index {
+                                        if let Some(next) = index.checked_add(1) {
+                                            *index = next;
+                                        } else {
+                                            duplicate_page_number_storage_failed = true;
+                                        }
+                                    }
+                                }
                             }
                             change_raw_index = sect.extra_xml.len();
                         } else {
@@ -12395,8 +12440,73 @@ impl CT_SectPr {
                 occurrence: usize::MAX,
             });
         }
+        sect.retain_duplicate_page_number_frames(
+            &duplicate_page_numbers,
+            duplicate_page_number_storage_failed,
+            retained_page_or_columns,
+            &leaf_bindings,
+            leaf_ordinal,
+        )?;
         sect.bind_story_reference_positions();
         Ok(sect)
+    }
+
+    fn retain_duplicate_page_number_frames(
+        &mut self,
+        duplicates: &[(usize, bool)],
+        storage_failed: bool,
+        retained_page_or_columns: bool,
+        bindings: &[(String, String)],
+        mut ordinal: usize,
+    ) -> Result<()> {
+        if !retained_page_or_columns {
+            return Ok(());
+        }
+        if storage_failed {
+            return Err(Self::section_leaf_overflow());
+        }
+        for &(index, empty) in duplicates {
+            let next = ordinal
+                .checked_add(1)
+                .ok_or_else(Self::section_leaf_overflow)?;
+            if !matches!(
+                self.extra_xml_positions.get(index),
+                Some(CT_SectPrRawPosition::Schema {
+                    slot: 6,
+                    occurrence: 1
+                })
+            ) {
+                return Err(Self::section_leaf_overflow());
+            }
+            let raw = std::mem::take(
+                self.extra_xml
+                    .get_mut(index)
+                    .ok_or_else(Self::section_leaf_overflow)?,
+            );
+            if let Err(error) = self.push_section_leaf(
+                &raw,
+                bindings,
+                (
+                    "pgNumTypeRaw",
+                    if empty { "empty" } else { "start" },
+                    false,
+                    6,
+                    1,
+                    ordinal,
+                ),
+            ) {
+                self.extra_xml[index] = raw;
+                return Err(error);
+            }
+            // The encoder appends one pair. Move it into the proven original seat.
+            let last = self.extra_xml.len() - 1;
+            self.extra_xml.swap(index, last);
+            self.extra_xml.pop();
+            self.extra_xml_positions.swap(index, last);
+            self.extra_xml_positions.pop();
+            ordinal = next;
+        }
+        Ok(())
     }
 
     fn section_leaf_overflow() -> OxmlError {
@@ -12508,7 +12618,7 @@ impl CT_SectPr {
         self.extra_xml.push(writer.into_inner());
         self.extra_xml_positions.push(CT_SectPrRawPosition::Schema {
             slot,
-            occurrence: if family == "raw" {
+            occurrence: if matches!(family, "raw" | "pgNumTypeRaw") {
                 occurrence
             } else {
                 usize::MAX
@@ -12521,6 +12631,7 @@ impl CT_SectPr {
     // actual lexical token cuts, not a second model or an original Source right.
     fn decode_section_leaf<'a>(
         raw: &'a [u8],
+        actual_position: Option<&CT_SectPrRawPosition>,
         work: &mut SectionLeafWork,
         header: &mut Option<(u8, usize, usize, usize)>,
         lost_read: &mut Option<(usize, usize)>,
@@ -12593,6 +12704,7 @@ impl CT_SectPr {
                             "raw" => 0,
                             "pgSz" => 1,
                             "cols" => 2,
+                            "pgNumTypeRaw" => 3,
                             _ => return Err(invalid()),
                         })
                     }
@@ -12639,6 +12751,17 @@ impl CT_SectPr {
                 || family == 2 && (slot != 7 || occurrence != 0)
                 || family == 0 && projecting
                 || family == 2 && !projecting
+                || family == 3
+                    && (slot != 6
+                        || occurrence != 1
+                        || projecting
+                        || !matches!(
+                            actual_position,
+                            Some(CT_SectPrRawPosition::Schema {
+                                slot: 6,
+                                occurrence: 1
+                            })
+                        ))
             {
                 return Err(invalid());
             }
@@ -12647,7 +12770,13 @@ impl CT_SectPr {
             ))
         })();
         if let Ok((_, family, _, _, slot, occurrence, ordinal, _)) = &decoded_header {
-            *header = Some((*family, *slot, *occurrence, *ordinal));
+            // The new tag proves an opaque raw seat, never a typed writer family.
+            *header = Some((
+                if *family == 3 { 0 } else { *family },
+                *slot,
+                *occurrence,
+                *ordinal,
+            ));
         }
         let read_result = Self::section_leaf_read_work(work, before, after, lost_read);
         let (envelope, family, empty, projecting, slot, occurrence, ordinal, default) =
@@ -12721,9 +12850,17 @@ impl CT_SectPr {
             let result = reader.read_event();
             let end = reader.buffer_position() as usize;
             Self::section_leaf_read_work(work, start, end, lost_read)?;
-            match result? {
+            let event = result?;
+            let actual_empty = matches!(&event, Event::Empty(_));
+            match event {
                 Event::Start(element) | Event::Empty(element) => {
-                    let is_empty = raw.get(end.saturating_sub(2)..end) == Some(b"/>");
+                    // New duplicate records use the real decoded event, not a byte suffix.
+                    // Keep the established families' event/output behavior unchanged.
+                    let is_empty = if family == 3 {
+                        actual_empty
+                    } else {
+                        raw.get(end.saturating_sub(2)..end) == Some(b"/>")
+                    };
                     if root_closed {
                         return Err(invalid());
                     }
@@ -12747,7 +12884,12 @@ impl CT_SectPr {
                         if is_empty != empty
                             || !is_word_element(
                                 element.name().as_ref(),
-                                if family == 1 { b"pgSz" } else { b"cols" },
+                                match family {
+                                    1 => b"pgSz".as_slice(),
+                                    2 => b"cols".as_slice(),
+                                    3 => b"pgNumType".as_slice(),
+                                    _ => return Err(invalid()),
+                                },
                                 &prefixes,
                             )
                         {
@@ -12850,15 +12992,24 @@ impl CT_SectPr {
         if family == 1 && projecting != (empty || page_attributes_modeled && !page_child_content) {
             return Err(invalid());
         }
+        // Raw output moves its owned payload. Meter the new family's actual copy
+        // here rather than hiding a borrowed-to-owned allocation after dispatch.
+        let payload = if family == 3 {
+            let mut owned = Vec::new();
+            Self::copy_section_leaf_bytes(&mut owned, payload, work)?;
+            std::borrow::Cow::Owned(owned)
+        } else {
+            std::borrow::Cow::Borrowed(payload)
+        };
         Ok((
-            family,
+            if family == 3 { 0 } else { family },
             empty,
             projecting,
             slot,
             occurrence,
             ordinal,
             bindings,
-            std::borrow::Cow::Borrowed(payload),
+            payload,
             tokens,
             required,
         ))
@@ -13373,7 +13524,13 @@ impl CT_SectPr {
             }
             let mut header = None;
             let mut lost_read = None;
-            let entry = Self::decode_section_leaf(raw, work, &mut header, &mut lost_read);
+            // New duplicate records need the actual current aligned public seat,
+            // not just the slot asserted by their private encoded header.
+            let actual_position = (self.extra_xml_positions.len() == self.extra_xml.len())
+                .then(|| self.extra_xml_positions.get(index))
+                .flatten();
+            let entry =
+                Self::decode_section_leaf(raw, actual_position, work, &mut header, &mut lost_read);
             if work.3 {
                 let error = entry.err().unwrap_or_else(Self::section_leaf_overflow);
                 Self::section_leaf_failure(failure, index, header, error, lost_read, work);
@@ -29391,6 +29548,742 @@ mod tests {
     }
 
     #[test]
+    fn q3358_duplicate_family_requires_actual_aligned_current_raw_seat() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w='12240'/><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original = document.body.sect_pr.as_ref().unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains("family=\"pgNumTypeRaw\"")
+            })
+            .unwrap();
+        let page = original
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains("family=\"pgSz\"")
+            })
+            .unwrap();
+        assert_ne!(index, page);
+        let expected = document.to_xml().unwrap();
+        for mode in 0..6 {
+            let mut current = document.clone();
+            let section = current.body.sect_pr.as_mut().unwrap();
+            match mode {
+                0 => {
+                    section.extra_xml_positions[index] = CT_SectPrRawPosition::Schema {
+                        slot: 5,
+                        occurrence: 0,
+                    }
+                }
+                1 => section.extra_xml_positions.clear(),
+                2 => {
+                    section.extra_xml_positions.pop();
+                }
+                3 => section
+                    .extra_xml_positions
+                    .push(CT_SectPrRawPosition::Schema {
+                        slot: 9,
+                        occurrence: 0,
+                    }),
+                4 => section.extra_xml_positions.swap(index, page),
+                5 => section.extra_xml.swap(index, page),
+                _ => unreachable!(),
+            }
+            let before = current.clone();
+            assert!(
+                current.to_xml().is_err(),
+                "mode={mode}: encoded6/1 cannot authorize a different/legacy current seat"
+            );
+            assert_eq!(current, before, "the refusal cannot alter the input");
+            let section = current.body.sect_pr.as_ref().unwrap();
+            let current_index = if mode == 5 { page } else { index };
+            let actual = (section.extra_xml_positions.len() == section.extra_xml.len())
+                .then(|| section.extra_xml_positions.get(current_index))
+                .flatten();
+            let mut header = None;
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            assert!(
+                CT_SectPr::decode_section_leaf(
+                    &section.extra_xml[current_index],
+                    actual,
+                    &mut work,
+                    &mut header,
+                    &mut None
+                )
+                .is_err()
+            );
+            assert!(
+                header.is_none(),
+                "unproved actual placement must not normalize a validated raw error header"
+            );
+        }
+        // Moving an intact payload/position pair keeps its real schema seat.
+        let mut moved = document.clone();
+        let section = moved.body.sect_pr.as_mut().unwrap();
+        section.extra_xml.swap(index, page);
+        section.extra_xml_positions.swap(index, page);
+        assert_eq!(moved.to_xml().unwrap(), expected);
+    }
+
+    #[test]
+    fn q3358_old_literal_raw_legacy_and_earlier_writer_error_keep_old_behavior() {
+        let literal = "<rdocxSectionLeaf family='pgNumTypeRaw' event='empty' projection='opaque' default='absent' slot='6' occurrence='1' ordinal='0'><w:pgNumType w:start='27'/></rdocxSectionLeaf>";
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w='12240'/>{literal}</w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original = document.body.sect_pr.as_ref().unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| raw.starts_with(b"<rdocxSectionLeaf family=\"raw\""))
+            .unwrap();
+        for legacy in [false, true] {
+            let mut current = document.clone();
+            let section = current.body.sect_pr.as_mut().unwrap();
+            if legacy {
+                section.extra_xml_positions.clear();
+            } else {
+                section.extra_xml_positions[index] = CT_SectPrRawPosition::Schema {
+                    slot: 5,
+                    occurrence: 0,
+                };
+            }
+            let output = current.to_xml().unwrap();
+            assert_eq!(
+                output
+                    .windows(literal.len())
+                    .filter(|raw| *raw == literal.as_bytes())
+                    .count(),
+                1
+            );
+        }
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w='12240'/><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/></w:sectPr></w:body></w:document>"#
+        );
+        let original = CT_Document::from_xml(xml.as_bytes())
+            .unwrap()
+            .body
+            .sect_pr
+            .unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains("family=\"pgNumTypeRaw\"")
+            })
+            .unwrap();
+        let mut drifted = original.clone();
+        drifted.extra_xml_positions[index] = CT_SectPrRawPosition::Schema {
+            slot: 5,
+            occurrence: 0,
+        };
+        let mut old_storage = [0u8; 0];
+        let mut old = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old_error = original.to_xml(&mut old).unwrap_err();
+        let mut new_storage = [0u8; 0];
+        let mut new = Writer::new(std::io::Cursor::new(new_storage.as_mut_slice()));
+        let current_error = drifted.to_xml(&mut new).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(current_error.to_string(), old_error.to_string());
+        assert_eq!(old.get_ref().position(), 0);
+        assert_eq!(new.get_ref().position(), 0);
+    }
+
+    #[test]
+    fn q3352_duplicate_family_proves_expanded_root_and_normalizes_raw_dispatch() {
+        for (payload, bindings, empty) in [
+            (
+                "<w:pgNumType w:start='27'/>",
+                vec![("w".to_owned(), W_NS.to_owned())],
+                true,
+            ),
+            (
+                "<q:pgNumType q:start='27'></q:pgNumType>",
+                vec![("q".to_owned(), W_NS.to_owned())],
+                false,
+            ),
+            (
+                "<pgNumType w:start='27'/>",
+                vec![
+                    (String::new(), W_NS.to_owned()),
+                    ("w".to_owned(), W_NS.to_owned()),
+                ],
+                true,
+            ),
+        ] {
+            let mut section = CT_SectPr::empty();
+            section
+                .push_section_leaf(
+                    payload.as_bytes(),
+                    &bindings,
+                    (
+                        "pgNumTypeRaw",
+                        if empty { "empty" } else { "start" },
+                        false,
+                        6,
+                        1,
+                        4,
+                    ),
+                )
+                .unwrap();
+            assert_eq!(
+                section.extra_xml_positions[0],
+                CT_SectPrRawPosition::Schema {
+                    slot: 6,
+                    occurrence: 1
+                }
+            );
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            let mut header = None;
+            let row = CT_SectPr::decode_section_leaf(
+                &section.extra_xml[0],
+                section.extra_xml_positions.first(),
+                &mut work,
+                &mut header,
+                &mut None,
+            )
+            .unwrap();
+            assert_eq!(header, Some((0, 6, 1, 4)));
+            assert_eq!(
+                (row.0, row.1, row.2, row.3, row.4, row.5),
+                (0, empty, false, 6, 1, 4)
+            );
+            assert_eq!(row.7.as_ref(), payload.as_bytes());
+            assert!(!work.3);
+            assert!(!work.0.is_empty(), "actual token reads were retained");
+            assert!(
+                work.1 > 0 && work.2 > 0,
+                "the real token/binding allocations are accounted"
+            );
+        }
+        for (payload, empty) in [
+            ("<w:pgNumType xmlns:w='urn:foreign' w:start='27'/>", true),
+            ("<q:pgNumType q:start='27'/>", true),
+            ("<w:cols/>", true),
+            ("<w:wrapper><w:pgNumType/></w:wrapper>", false),
+            ("<w:pgNumType/><w:pgNumType/>", true),
+            ("<w:pgNumType></w:wrong>", false),
+        ] {
+            let mut section = CT_SectPr::empty();
+            section
+                .push_section_leaf(
+                    payload.as_bytes(),
+                    &[("w".to_owned(), W_NS.to_owned())],
+                    (
+                        "pgNumTypeRaw",
+                        if empty { "empty" } else { "start" },
+                        false,
+                        6,
+                        1,
+                        0,
+                    ),
+                )
+                .unwrap();
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            let mut header = None;
+            assert!(
+                CT_SectPr::decode_section_leaf(
+                    &section.extra_xml[0],
+                    section.extra_xml_positions.first(),
+                    &mut work,
+                    &mut header,
+                    &mut None
+                )
+                .is_err(),
+                "{payload}"
+            );
+            assert_eq!(
+                header,
+                Some((0, 6, 1, 0)),
+                "validated placement remains the existing raw error seat"
+            );
+        }
+    }
+
+    #[test]
+    fn q3352_header_event_ordinal_and_literal_escape_boundaries_remain_strict() {
+        let mut section = CT_SectPr::empty();
+        section
+            .push_section_leaf(
+                b"<w:pgNumType w:start='27'/>",
+                &[("w".to_owned(), W_NS.to_owned())],
+                ("pgNumTypeRaw", "empty", false, 6, 1, 0),
+            )
+            .unwrap();
+        let valid = std::str::from_utf8(&section.extra_xml[0]).unwrap();
+        for (before, after, placed) in [
+            ("slot=\"6\"", "slot=\"4\"", false),
+            ("occurrence=\"1\"", "occurrence=\"0\"", false),
+            ("projection=\"opaque\"", "projection=\"projecting\"", false),
+            ("event=\"empty\"", "event=\"start\"", true),
+        ] {
+            assert!(valid.contains(before));
+            let changed = valid.replacen(before, after, 1);
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            let mut header = None;
+            assert!(
+                CT_SectPr::decode_section_leaf(
+                    changed.as_bytes(),
+                    section.extra_xml_positions.first(),
+                    &mut work,
+                    &mut header,
+                    &mut None
+                )
+                .is_err()
+            );
+            assert_eq!(header, placed.then_some((0, 6, 1, 0)));
+        }
+        let duplicate = section.extra_xml[0].clone();
+        section.extra_xml.push(duplicate);
+        section
+            .extra_xml_positions
+            .push(CT_SectPrRawPosition::Schema {
+                slot: 6,
+                occurrence: 1,
+            });
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let rows =
+            section.section_leaf_outputs(&mut work, &mut Vec::new(), &mut Vec::new(), &mut None);
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].5.is_ok());
+        assert_eq!(
+            rows[1].5.as_ref().unwrap_err().to_string(),
+            "invalid value: duplicate section leaf DATA ordinal"
+        );
+
+        // Authored near-twin markup stays a literal, never the private new grammar.
+        let literal = "<rdocxSectionLeaf family='pgNumTypeRaw' event='empty' projection='opaque' default='absent' slot='6' occurrence='1' ordinal='0'><w:pgNumType w:start='27'/></rdocxSectionLeaf>";
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgNumType w:start='12'/>{literal}<w:cols/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let section = document.body.sect_pr.as_ref().unwrap();
+        let escaped = section
+            .extra_xml
+            .iter()
+            .find(|raw| raw.starts_with(b"<rdocxSectionLeaf family=\"raw\""))
+            .unwrap();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut header = None;
+        let decoded =
+            CT_SectPr::decode_section_leaf(escaped, None, &mut work, &mut header, &mut None)
+                .unwrap();
+        assert_eq!(decoded.0, 0);
+        assert_eq!(decoded.7.as_ref(), literal.as_bytes());
+        let output = document.to_xml().unwrap();
+        assert!(
+            output
+                .windows(literal.len())
+                .any(|bytes| bytes == literal.as_bytes())
+        );
+        assert_eq!(section.page_number.as_ref().unwrap().start, Some(12));
+    }
+
+    #[test]
+    fn q3352_actual_alias_and_default_duplicate_captures_preserve_payload() {
+        for (open, close, first, duplicate, retained) in [
+            (
+                format!(r#"<q:document xmlns:q="{W_NS}" xmlns:w="{W_NS}"><q:body><q:sectPr>"#),
+                "</q:sectPr></q:body></q:document>",
+                "<q:pgNumType q:start='12'/>",
+                "<q:pgNumType q:start = '27' q:fmt='decimal'/>",
+                "<q:pgSz q:w='12240'/><q:cols/>",
+            ),
+            (
+                format!(r#"<document xmlns="{W_NS}" xmlns:w="{W_NS}"><body><sectPr>"#),
+                "</sectPr></body></document>",
+                "<pgNumType w:start='12'/>",
+                "<pgNumType w:start = '27' w:fmt='decimal'></pgNumType>",
+                "<w:pgSz w:w='12240'/><w:cols/>",
+            ),
+        ] {
+            let xml = format!("{open}{first}{duplicate}{retained}{close}");
+            let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let section = document.body.sect_pr.as_ref().unwrap();
+            assert_eq!(section.page_number.as_ref().unwrap().start, Some(12));
+            let encoded = section
+                .extra_xml
+                .iter()
+                .find(|raw| {
+                    std::str::from_utf8(raw)
+                        .unwrap()
+                        .contains("family=\"pgNumTypeRaw\"")
+                })
+                .unwrap();
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            let mut header = None;
+            let row = CT_SectPr::decode_section_leaf(
+                encoded,
+                section.extra_xml_positions.get(
+                    section
+                        .extra_xml
+                        .iter()
+                        .position(|raw| std::ptr::eq(raw, encoded))
+                        .unwrap(),
+                ),
+                &mut work,
+                &mut header,
+                &mut None,
+            )
+            .unwrap();
+            let expected = row.7.into_owned();
+            let output = document.to_xml().unwrap();
+            assert!(output.windows(expected.len()).any(|raw| raw == expected));
+            let reopened = CT_Document::from_xml(&output).unwrap();
+            assert_eq!(
+                reopened
+                    .body
+                    .sect_pr
+                    .as_ref()
+                    .unwrap()
+                    .page_number
+                    .as_ref()
+                    .unwrap()
+                    .start,
+                Some(12)
+            );
+            assert!(
+                reopened
+                    .to_xml()
+                    .unwrap()
+                    .windows(expected.len())
+                    .any(|raw| raw == expected)
+            );
+        }
+        // An independent unqualified retained geometry leaf still conflicts
+        // with the actual empty default of ordinary document publication.
+        let unqualified_geometry = format!(
+            r#"<document xmlns="{W_NS}" xmlns:w="{W_NS}"><body><sectPr><pgNumType w:start='12'/><pgSz w:w='12240'/><cols/></sectPr></body></document>"#
+        );
+        let original = CT_Document::from_xml(unqualified_geometry.as_bytes()).unwrap();
+        assert_eq!(
+            original.to_xml().unwrap_err().to_string(),
+            "invalid value: incompatible retained section leaf namespace requirements"
+        );
+    }
+
+    #[test]
+    fn q3352_malformed_payload_keeps_raw_failure_seat_and_prior_writer_result() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w='12240'/><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original = document.body.sect_pr.as_ref().unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains("family=\"pgNumTypeRaw\"")
+            })
+            .unwrap();
+        let mut broken = original.clone();
+        broken.extra_xml[index].pop();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut header = None;
+        assert!(
+            CT_SectPr::decode_section_leaf(
+                &broken.extra_xml[index],
+                broken.extra_xml_positions.get(index),
+                &mut work,
+                &mut header,
+                &mut None
+            )
+            .is_err()
+        );
+        assert_eq!(header.unwrap().0, 0);
+        let mut rows = broken.section_leaf_outputs(
+            &mut (Vec::new(), 0, 0, false),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut None,
+        );
+        let error_row = rows.iter_mut().find(|row| row.0 == index).unwrap();
+        assert_eq!(error_row.1, 0);
+        assert!(error_row.5.is_err());
+        assert!(broken.to_xml(&mut Writer::new(Vec::new())).is_err());
+        let mut old_storage = [0u8; 0];
+        let mut old_writer = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old_error = original.to_xml(&mut old_writer).unwrap_err();
+        let mut current_storage = [0u8; 0];
+        let mut current_writer = Writer::new(std::io::Cursor::new(current_storage.as_mut_slice()));
+        let current_error = broken.to_xml(&mut current_writer).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(current_error.to_string(), old_error.to_string());
+        assert_eq!(old_writer.get_ref().position(), 0);
+        assert_eq!(current_writer.get_ref().position(), 0);
+    }
+
+    #[test]
+    fn q3342_duplicate_only_keeps_old_capture_and_no_leaf_representation() {
+        for duplicate in [
+            "<w:pgNumType w:fmt = 'decimal' w:start='27' x:note='one&gt;two'/>",
+            "<w:pgNumType w:fmt = 'decimal' w:start='27' x:note='one&gt;two'><x:payload/></w:pgNumType>",
+        ] {
+            let mut reader = Reader::from_reader(duplicate.as_bytes());
+            let event = reader.read_event().unwrap().into_owned();
+            let captured = match event {
+                Event::Empty(start) => capture_empty_element(&start).unwrap(),
+                Event::Start(start) => capture_element(&mut reader, &start).unwrap(),
+                _ => panic!("actual duplicate root"),
+            };
+            let expected = crate::text::raw_with_external_bindings(
+                &captured,
+                &[("x".to_owned(), "urn:producer".to_owned())],
+            )
+            .unwrap();
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:producer"><w:body><w:sectPr x:flag="kept"><w:pgNumType w:start="12"/>{duplicate}<x:opaque/></w:sectPr></w:body></w:document>"#
+            );
+            let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let section = document.body.sect_pr.as_ref().unwrap();
+            assert_eq!(section.page_number.as_ref().unwrap().start, Some(12));
+            let index = section
+                .extra_xml
+                .iter()
+                .position(|raw| raw == &expected)
+                .unwrap();
+            assert_eq!(
+                section.extra_xml_positions[index],
+                CT_SectPrRawPosition::Schema {
+                    slot: 6,
+                    occurrence: 1
+                }
+            );
+            assert!(
+                !section
+                    .extra_xml
+                    .iter()
+                    .any(|raw| raw.starts_with(b"<rdocxSectionLeaf"))
+            );
+            let before = document.to_xml().unwrap();
+            assert!(before.windows(expected.len()).any(|raw| raw == expected));
+            let mut inactive = section.clone();
+            let mut failed_slots = Vec::<(usize, bool)>::new();
+            let failed = failed_slots.try_reserve(usize::MAX).is_err();
+            assert!(
+                failed,
+                "actual impossible reserve, not a synthetic allocation count"
+            );
+            inactive
+                .retain_duplicate_page_number_frames(&failed_slots, failed, false, &[], usize::MAX)
+                .unwrap();
+            assert_eq!(
+                &inactive, section,
+                "inactive carrier never changes the old model or representation"
+            );
+            let mut unchanged = document.clone();
+            unchanged.body.sect_pr = Some(inactive);
+            assert_eq!(unchanged.to_xml().unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn q3342_active_duplicate_uses_original_frame_without_output_declaration() {
+        for retained in [
+            "<w:pgSz w:w='12240' w:h='15840'/>",
+            "<w:cols w:space='720'/>",
+            "<w:pgSz w:w='12240' w:h='15840'/><w:cols w:space='720'/>",
+        ] {
+            for duplicate in [
+                "<w:pgNumType w:fmt = 'decimal' w:start='27'/>",
+                "<w:pgNumType w:fmt = 'decimal' w:start='27'></w:pgNumType>",
+            ] {
+                let xml = format!(
+                    r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgNumType w:fmt="lowerRoman" w:start="12"/>{duplicate}{retained}</w:sectPr></w:body></w:document>"#
+                );
+                let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let section = document.body.sect_pr.as_ref().unwrap();
+                assert_eq!(section.page_number.as_ref().unwrap().start, Some(12));
+                let mut reader = Reader::from_reader(duplicate.as_bytes());
+                let expected = match reader.read_event().unwrap().into_owned() {
+                    Event::Empty(start) => capture_empty_element(&start).unwrap(),
+                    Event::Start(start) => capture_element(&mut reader, &start).unwrap(),
+                    _ => panic!("actual duplicate root"),
+                };
+                let analysis = section.page_number_analysis_xml().unwrap();
+                assert!(analysis.windows(expected.len()).any(|raw| raw == expected));
+                assert_eq!(
+                    std::str::from_utf8(&analysis)
+                        .unwrap()
+                        .matches("xmlns:w=")
+                        .count(),
+                    1
+                );
+                assert!(
+                    !std::str::from_utf8(&analysis)
+                        .unwrap()
+                        .contains("rdocxSectionLeaf")
+                );
+                let output = document.to_xml().unwrap();
+                assert!(output.windows(expected.len()).any(|raw| raw == expected));
+                assert_eq!(
+                    std::str::from_utf8(&output)
+                        .unwrap()
+                        .matches("xmlns:w=")
+                        .count(),
+                    1
+                );
+                let reopened = CT_Document::from_xml(&output).unwrap();
+                assert_eq!(
+                    reopened
+                        .body
+                        .sect_pr
+                        .as_ref()
+                        .unwrap()
+                        .page_number
+                        .as_ref()
+                        .unwrap()
+                        .start,
+                    Some(12)
+                );
+                assert!(
+                    reopened
+                        .to_xml()
+                        .unwrap()
+                        .windows(expected.len())
+                        .any(|raw| raw == expected)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn q3342_duplicate_seats_follow_actual_change_insertions_and_keep_other_raw_strict() {
+        let first = "<w:pgNumType w:start='12'/>";
+        let duplicate1 = "<w:pgNumType w:start='27'/>";
+        let duplicate2 = "<w:pgNumType w:start='29'/>";
+        let change1 = "<w:sectPrChange w:id='41' w:author='A'><w:sectPr/></w:sectPrChange>";
+        let change2 = "<w:sectPrChange w:id='42' w:author='A'><w:sectPr/></w:sectPrChange>";
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{first}{duplicate1}{change1}{duplicate2}{change2}<w:cols/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let section = document.body.sect_pr.as_ref().unwrap();
+        assert_eq!(section.change.as_ref().unwrap().id(), 42);
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut bindings = Vec::new();
+        let mut columns = Vec::new();
+        let mut failure = None;
+        let rows =
+            section.section_leaf_outputs(&mut work, &mut bindings, &mut columns, &mut failure);
+        assert!(failure.is_none());
+        let raw = rows
+            .iter()
+            .filter(|row| row.1 == 0)
+            .map(|row| {
+                assert_eq!((row.2, row.3), (6, 1));
+                row.5.as_ref().unwrap().as_slice()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(raw, vec![duplicate1.as_bytes(), duplicate2.as_bytes()]);
+        let old_change = section
+            .extra_xml
+            .iter()
+            .position(|raw| std::str::from_utf8(raw).unwrap().contains("w:id='41'"))
+            .unwrap();
+        let first_duplicate = rows.iter().find(|row| row.1 == 0).unwrap().0;
+        let last_duplicate = rows.iter().rfind(|row| row.1 == 0).unwrap().0;
+        assert!(first_duplicate < old_change && old_change < last_duplicate);
+        let output = document.to_xml().unwrap();
+        let output = std::str::from_utf8(&output).unwrap();
+        assert!(output.find(duplicate1).unwrap() < output.find(duplicate2).unwrap());
+        assert!(output.contains("w:id='41'") && output.contains("w:id='42'"));
+
+        // A real unknown raw sibling does not receive the duplicate's source credit.
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{first}{duplicate1}<w:cols/><missing:opaque/></w:sectPr></w:body></w:document>"#
+        );
+        let unsupported = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        assert!(unsupported.to_xml().is_err());
+    }
+
+    #[test]
+    fn q3342_active_carrier_failure_and_old_parse_error_priority_stay_bounded() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original = document.body.sect_pr.as_ref().unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| raw.starts_with(b"<w:pgNumType"))
+            .unwrap();
+        for storage_failed in [false, true] {
+            let mut current = original.clone();
+            assert!(
+                current
+                    .retain_duplicate_page_number_frames(
+                        &[(index, true)],
+                        storage_failed,
+                        true,
+                        &[("w".to_owned(), W_NS.to_owned())],
+                        usize::MAX,
+                    )
+                    .is_err()
+            );
+            assert_eq!(
+                &current, original,
+                "failure before first wrapper leaves its actual input intact"
+            );
+        }
+        let mut exhausted = Vec::<(usize, bool)>::new();
+        let failed = exhausted.try_reserve(usize::MAX).is_err();
+        assert!(failed);
+        let mut active = original.clone();
+        assert!(
+            active
+                .retain_duplicate_page_number_frames(&exhausted, failed, true, &[], 0)
+                .is_err()
+        );
+        assert_eq!(&active, original);
+        let bad = "<w:pgNumType w:start='bad'/>";
+        let permissive = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{bad}</w:sectPr></w:body></w:document>"#
+        );
+        let permissive = CT_Document::from_xml(permissive.as_bytes()).unwrap();
+        assert_eq!(
+            permissive.body.sect_pr.unwrap().page_number.unwrap().start,
+            None
+        );
+        for retained in ["", "<w:cols/>"] {
+            let current = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/>{retained}<w:pgMar w:top='bad'/></w:sectPr></w:body></w:document>"#
+            );
+            let current_error = CT_Document::from_xml(current.as_bytes()).unwrap_err();
+            let direct = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgMar w:top='bad'/></w:sectPr></w:body></w:document>"#
+            );
+            let old_error = CT_Document::from_xml(direct.as_bytes()).unwrap_err();
+            assert_eq!(
+                std::mem::discriminant(&current_error),
+                std::mem::discriminant(&old_error)
+            );
+            assert_eq!(current_error.to_string(), old_error.to_string());
+        }
+    }
+
+    #[test]
     fn duplicate_page_number_elements_preserve_source_order() {
         for (page_numbers, expected_start) in [
             (
@@ -40756,14 +41649,17 @@ mod tests {
             .unwrap();
         let mut observation = (Vec::new(), 0usize, 0usize, false);
         let decoded =
-            CT_SectPr::decode_section_leaf(raw, &mut observation, &mut None, &mut None).unwrap();
+            CT_SectPr::decode_section_leaf(raw, None, &mut observation, &mut None, &mut None)
+                .unwrap();
         assert_eq!(decoded.0, 1);
         assert!(!observation.0.is_empty());
         assert!(observation.0.iter().all(|(before, after)| before <= after));
         assert!(observation.1 > 0);
         assert!(observation.2 >= observation.0.capacity() * std::mem::size_of::<(usize, usize)>());
         let mut overflow = (Vec::new(), 0usize, usize::MAX, false);
-        assert!(CT_SectPr::decode_section_leaf(raw, &mut overflow, &mut None, &mut None).is_err());
+        assert!(
+            CT_SectPr::decode_section_leaf(raw, None, &mut overflow, &mut None, &mut None).is_err()
+        );
         assert!(overflow.3);
         assert_eq!(
             overflow.0.len(),
@@ -41062,6 +41958,7 @@ mod tests {
         let mut lost = None;
         let error = CT_SectPr::decode_section_leaf(
             &selected.extra_xml[index],
+            None,
             &mut work,
             &mut header,
             &mut lost,
@@ -41130,6 +42027,7 @@ mod tests {
         assert!(
             CT_SectPr::decode_section_leaf(
                 &unknown.extra_xml[index],
+                None,
                 &mut work,
                 &mut header,
                 &mut lost
