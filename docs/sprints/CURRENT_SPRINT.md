@@ -18531,7 +18531,7 @@ The fourth independent Q3312 review found that the new ownership reader records 
 
 The Q3225 exact follow-up reproduced the original F360 failure with the scoped single carrier active. The final replay asks for 983 Field bytes after 28419 of 29302 are used. Immediately before this the existing nested splice copies already materialized complete items with no child replacement pieces. Require exact evidence of the owner and earlier admission before removing redundant materialization. Keep the applicable errors, all normal nested routes and the original unchanged deciding tests.
 
-F-X320 A9c has a genuine Word 16.115.3 open and save receipt for the pinned candidate. The ordinary current Native generator independently reproduced the recorded candidate hash. Update the recorded Word version and build in the evidence commit and verify the exact candidate again on the frozen final source. F-X329 W1 and W2 already hold their informative installed Word results on the specified inputs.
+F-X320 A9c has a genuine Word 16.115.3 open and save receipt for the pinned candidate. The ordinary current Native generator independently reproduced the recorded candidate hash. The F-X320 evidence commit records the observed Word version and build. The compiled ignored gate reproduced the exact candidate hash and matched the installed bundle. Verify the exact candidate again on the frozen final source. F-X329 W1 and W2 already hold their informative installed Word results on the specified inputs.
 
 ## Q-S961-INT-3435, Verify the actual binding fallback for the full focused GREEN matrix
 
@@ -18576,3 +18576,19 @@ The Q3439 diagnostic review found that its stderr write can panic along the path
 ## Q-S961-INT-3445, Preserve reached condition order in the scoped factory diagnostic
 
 The Q3439 diagnostic review found that early dependency predicates were evaluated eagerly while the real branch short-circuits. Observe each predicate at its original position and preserve the first refusal, original ownership checks and unvisited later work.
+
+## Q-S961-INT-3446, Share the checked main template publication allocation
+
+The exact F360 copy trace reaches eighteen childless moves and then fails a later 983-byte package splice. An earlier actual main publication copies the complete output once for transport and again before setting the main part. Preserve the namespace guard, required root declarations, reparse and Source identity, and share the actual checked final allocation with the package. Keep the reservation for every genuine copy.
+
+## Q-S961-INT-3447, Compare the same binding persistence phase on both sides
+
+The revised binding runner measures the real fallback route correctly. It then compares a live pre-publication model with its persisted and reopened form. The actual saved bytes match the independent checked result, and the reopened packages agree. Compare reopened and prepared persisted states at the same phase. Preserve live-state and mutant checks separately, and keep both established namespace save refusals with no reopen.
+
+## Q-S961-INT-3448, Install literal Normal for the original private direct-binding canary
+
+The original direct-binding canary panics before construction in the private overlay without an explicit startup policy. Preserve its original exact selector, test attributes, body and all direct setter assertions. In the private verification binary install literal Normal before that same body and require the real failed callback to remain visible.
+
+## Q-S961-INT-3449, Compare populated selected comment companion projections
+
+The actual second Source factory copy reaches the original storage, marker ancestry and decoded range checks, then sees one original graph part versus two after the preceding copy adds an unrelated companion part. Compare populated projections for the selected comment. Preserve checks for missing, extra or changed selected entries and all parser errors, definition ownership, exact rows, scopes and edges.
