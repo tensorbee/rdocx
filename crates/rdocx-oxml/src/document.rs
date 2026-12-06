@@ -23084,6 +23084,78 @@ mod tests {
     }
 
     #[test]
+    fn q3412_mapped_revision_source_keeps_original_payload_after_alias_closure() {
+        use crate::text::{XmlWriteRole, emitted_binding_scope, root_binding_scope};
+        use quick_xml::events::{BytesStart, Event};
+
+        let payload = "A&amp;B";
+        let opening = r#"<q:ins q:id="7" q:author="A""#;
+        let children = format!(
+            r#"><q:r><q:fldChar q:fldCharType="begin"/></q:r><q:r><q:instrText>PAGE</q:instrText></q:r><q:r><q:fldChar q:fldCharType="separate"/></q:r><q:r><q:t>{payload}</q:t></q:r><q:r><q:fldChar q:fldCharType="end"/></q:r></q:ins>"#
+        );
+        let xml = format!(r#"<q:p xmlns:q="{W_NS}">{opening}{children}</q:p>"#);
+        let mut operation = super::ScopedWordOperation::new(xml.as_bytes());
+        let source = operation.source(0..xml.len(), &Default::default()).unwrap();
+        let paragraph = operation.source_paragraph(&source).unwrap();
+        let revision = &paragraph.revisions[0].2;
+        assert_eq!(revision.id(), 7);
+
+        let _root = root_binding_scope(0);
+        let mut parent = BytesStart::new("w:p");
+        parent.push_attribute(("xmlns:w", W_NS));
+        let _parent = emitted_binding_scope(&parent, false, false).unwrap();
+        let destination = [("w", W_NS)];
+        // There are no supplied raw-copy pairs. The matching revision read
+        // context is the sole source of the retained child's coordinates.
+        let (output, lease) = operation
+            .field_work
+            .template_word_source_output(&[], &[], &[])
+            .unwrap();
+        let emission = lease.work.field_xml_emission();
+        let mut writer = quick_xml::Writer::new(output);
+        writer.write_event(Event::Start(parent)).unwrap();
+        revision
+            .write_xml_role_in(
+                &mut writer,
+                XmlWriteRole::Source,
+                Some(&destination),
+                lease.work,
+                Some(&emission),
+            )
+            .unwrap();
+        writer
+            .write_event(Event::End(quick_xml::events::BytesEnd::new("w:p")))
+            .unwrap();
+        let (bytes, map, _) = writer.into_inner().into_word_parts();
+
+        let output = std::str::from_utf8(&bytes).unwrap();
+        let declaration = format!(r#" xmlns:q="{W_NS}""#);
+        assert_eq!(
+            output,
+            format!(r#"<w:p xmlns:w="{W_NS}">{opening}{declaration}{children}</w:p>"#)
+        );
+        let generated_at = output.find(opening).unwrap() + opening.len();
+        let original_at = xml.find(payload).unwrap();
+        let output_at = output.find(payload).unwrap();
+        let original_end = original_at + payload.len();
+        let output_end = output_at + payload.len();
+        let original = map
+            .original_range(output_at..output_end)
+            .expect("the retained payload still maps to its original part");
+        assert_eq!(original.part, 0);
+        assert_eq!(original.range, original_at..original_end);
+        let base = xml.as_ptr() as usize;
+        assert_eq!(
+            map.word_range(output_at..output_end),
+            Some(base + original_at..base + original_end)
+        );
+        for generated in generated_at..generated_at + declaration.len() {
+            assert!(map.original_range(generated..generated + 1).is_none());
+            assert!(map.word_range(generated..generated + 1).is_none());
+        }
+    }
+
+    #[test]
     fn template_selected_empty_operands_fund_join_without_unused_siblings() {
         for scalar in [
             serde_json::Value::Null,

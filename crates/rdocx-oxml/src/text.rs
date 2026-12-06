@@ -31198,6 +31198,52 @@ impl RetainedRootPlan<'_> {
     }
 }
 
+// A typed revision may lose only an encoded Word alias from its actual
+// destination. Both old complete usage reads still precede the optional plan.
+pub(crate) fn plan_retained_revision_source_root<'a>(
+    raw: &[u8],
+    prefixes: &'a [String],
+    destination: &[(&str, &str)],
+    has_source_context: bool,
+) -> Result<Option<RetainedRootPlan<'a>>> {
+    let original = field_scope_bindings(prefixes);
+    let original_uses = external_namespace_uses(raw, &original)?;
+    let destination_uses = external_namespace_uses(raw, destination)?;
+    if original_uses == destination_uses {
+        return Ok(None);
+    }
+    let meaning_change =
+        || OxmlError::InvalidValue("retained raw XML namespace meaning would change".into());
+    if !has_source_context
+        || original_uses.len() != destination_uses.len()
+        || original_uses.iter().zip(&destination_uses).any(
+            |((prefix, original), (current_prefix, current))| {
+                prefix != current_prefix
+                    || (original != current
+                        && (original.as_deref() != Some(crate::namespace::W_NS)
+                            || destination.iter().any(|(key, _)| *key == prefix.as_str())
+                            || !prefixes.iter().any(|entry| {
+                                crate::numbering::split_namespace_binding(entry)
+                                    == Some((prefix.as_str(), crate::namespace::W_NS))
+                            })))
+            },
+        )
+    {
+        return Err(meaning_change());
+    }
+    let budget = retained_owner_work(raw.len(), prefixes, 0)?;
+    let plan = retained_binding_plan(raw, &original, destination, budget)?;
+    if plan.roots.len() != 1
+        || plan.roots[0]
+            .1
+            .iter()
+            .any(|&index| plan.source[index].1 != crate::namespace::W_NS)
+    {
+        return Err(meaning_change());
+    }
+    Ok(Some(plan))
+}
+
 pub(crate) fn retained_root_plan<'a>(
     raw: &[u8],
     prefixes: &'a [String],
@@ -31464,6 +31510,36 @@ fn visit_retained_root_pieces(
         cursor = *at;
     }
     emit(RetainedRootPiece::Transport(&raw[cursor..]))
+}
+
+// Original slices advance the revision's existing raw and mapped transports.
+// Charge the complete generated opening growth before sending any bytes.
+pub(crate) fn write_retained_revision_source_root<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    plan: &RetainedRootPlan<'_>,
+    emission: Option<&FieldXmlEmission>,
+) -> Result<()> {
+    let prepaid = match emission {
+        Some(emission) if emission.reserve_inner_xml(plan.added_bytes(raw))? => Some(emission),
+        _ => None,
+    };
+    visit_retained_root_pieces(raw, plan, |piece| {
+        let bytes = match piece {
+            RetainedRootPiece::Transport(bytes) => {
+                writer.get_mut().write_all(bytes)?;
+                return Ok(());
+            }
+            RetainedRootPiece::Generated(bytes) => bytes,
+            // The Source planner admits only the literal Word namespace URI.
+            RetainedRootPiece::Escaped(namespace) => namespace.as_bytes(),
+        };
+        let _transport = prepaid
+            .map(|emission| emission.prepaid_xml_transport(bytes))
+            .transpose()?;
+        writer.get_mut().write_all(bytes)?;
+        Ok(())
+    })
 }
 
 fn write_retained_roots_final_transport<W: std::io::Write>(
@@ -47000,6 +47076,119 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn q3290_typed_revision_source_closes_only_the_missing_word_binding() {
+        let word = crate::namespace::W_NS;
+        for (prefix, xml_name) in [("q", "q:"), ("", "")] {
+            let declaration = if prefix.is_empty() {
+                "xmlns"
+            } else {
+                "xmlns:q"
+            };
+            let attribute = if prefix.is_empty() { "w:" } else { xml_name };
+            let start = format!("<{xml_name}ins {attribute}id='7' {attribute}author='A'");
+            let children = format!(
+                "<{xml_name}r><{xml_name}t>{}A&amp;B</{xml_name}t></{xml_name}r></{xml_name}ins>",
+                "x".repeat(4096)
+            );
+            let raw = format!("{start}>{children}");
+            let closed = format!("{start} {declaration}=\"{word}\">{children}");
+            let paragraph = CT_P::from_xml_fragment_checked(
+                format!("<{xml_name}p {declaration}='{word}' xmlns:w='{word}'>{raw}</{xml_name}p>")
+                    .as_bytes(),
+            )
+            .unwrap();
+            let revision = &paragraph.revisions[0].2;
+            let growth = closed.len() - raw.len();
+            let _source_frame = root_binding_scope(0);
+            let destination = [("w", word)];
+            let mut work = WordOperationWork::empty();
+            work.field_output_metric = true;
+            work.normalized_output.lock().unwrap().allowance = growth;
+            let emission = work.field_xml_emission();
+            let mut writer = Writer::new(work.normalized_output(Some(closed.len())));
+            revision
+                .write_xml_role_in(
+                    &mut writer,
+                    XmlWriteRole::Source,
+                    Some(&destination),
+                    &mut work,
+                    Some(&emission),
+                )
+                .unwrap();
+            let output = writer.into_inner().bytes;
+            assert_eq!(output, closed.as_bytes());
+            {
+                let ledger = work.normalized_output.lock().unwrap();
+                assert_eq!(ledger.emitted, growth);
+                assert!(ledger.retained_revision.is_none() && ledger.prepaid_xml.is_none());
+            }
+            let reopened = CT_P::from_xml_fragment_checked(
+                format!("<w:p xmlns:w='{word}'>{closed}</w:p>").as_bytes(),
+            )
+            .unwrap();
+            assert_eq!(reopened.revisions.len(), 1);
+            assert_eq!(reopened.revisions[0].2.id(), 7);
+            assert_eq!(reopened.revisions[0].2.author(), "A");
+
+            let matching = [("w", word), (prefix, word)];
+            let mut work = WordOperationWork::empty();
+            let mut writer = Writer::new(work.normalized_output(Some(raw.len())));
+            revision
+                .write_xml_role_in(
+                    &mut writer,
+                    XmlWriteRole::Source,
+                    Some(&matching),
+                    &mut work,
+                    None,
+                )
+                .unwrap();
+            assert_eq!(writer.into_inner().bytes, raw.as_bytes());
+            assert_eq!(work.normalized_output.lock().unwrap().emitted, 0);
+
+            let conflicting = [("w", word), (prefix, "urn:foreign")];
+            let empty_or_foreign = [("w", word), (prefix, "")];
+            for context in [
+                None,
+                Some(conflicting.as_slice()),
+                Some(empty_or_foreign.as_slice()),
+            ] {
+                let mut writer = Writer::new(Vec::new());
+                let error = revision
+                    .write_xml_role_in(&mut writer, XmlWriteRole::Source, context, &mut work, None)
+                    .unwrap_err();
+                assert_eq!(
+                    error.to_string(),
+                    "invalid value: retained raw XML namespace meaning would change"
+                );
+                assert!(writer.into_inner().is_empty());
+            }
+
+            let mut work = WordOperationWork::empty();
+            work.field_output_metric = true;
+            work.normalized_output.lock().unwrap().allowance = growth - 1;
+            let emission = work.field_xml_emission();
+            let mut writer = Writer::new(work.normalized_output(Some(closed.len())));
+            let error = revision
+                .write_xml_role_in(
+                    &mut writer,
+                    XmlWriteRole::Source,
+                    Some(&destination),
+                    &mut work,
+                    Some(&emission),
+                )
+                .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "invalid value: normalized result exceeds its preflight source work"
+            );
+            assert!(writer.into_inner().bytes.is_empty());
+            let ledger = work.normalized_output.lock().unwrap();
+            assert!(ledger.retained_revision.is_none() && ledger.prepaid_xml.is_none());
+            assert!(ledger.refused);
         }
     }
 

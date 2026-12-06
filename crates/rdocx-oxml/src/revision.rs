@@ -1451,10 +1451,11 @@ impl CT_Revision {
             let emitted = crate::text::emitted_bindings();
             let destination =
                 emitted.source_destination_bindings_for(&self.raw_xml, source_context);
-            crate::text::check_raw_namespace_meaning(
+            let closure = crate::text::plan_retained_revision_source_root(
                 &self.raw_xml,
-                &crate::text::field_scope_bindings(&self.parse_word_prefixes),
+                &self.parse_word_prefixes,
                 &destination,
+                source_context.is_some(),
             )?;
             let _transport = work.retained_revision_transport(&self.raw_xml)?;
             let map = if work.template_word_capture().is_some() {
@@ -1466,7 +1467,16 @@ impl CT_Revision {
             let _mapped = map
                 .map(|map| work.mapped_source_record(&self.raw_xml, map))
                 .transpose()?;
-            writer.get_mut().write_all(&self.raw_xml)?;
+            if let Some(closure) = closure {
+                crate::text::write_retained_revision_source_root(
+                    writer,
+                    &self.raw_xml,
+                    &closure,
+                    emission,
+                )?;
+            } else {
+                writer.get_mut().write_all(&self.raw_xml)?;
+            }
             Ok(())
         } else {
             let destination = crate::text::emitted_bindings();

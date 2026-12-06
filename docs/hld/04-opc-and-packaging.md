@@ -2247,6 +2247,12 @@ all package part bytes and live document state unchanged. The ordinary
 deterministic save path writes the validated result later and preserves every
 unrelated part and relationship.
 
+A retained typed revision can close an absent Word binding on its own Source
+opening when the captured declaration and actual destination qualify. The
+writer preserves the original payload and its source coordinates. The added
+declaration counts as generated output and supplies no original source credit.
+A conflicting destination binding keeps the existing refusal.
+
 Whole-paragraph move resolution qualifies both actual current directions as one
 complete selected pair. Each direction/id has one qualified start and end in the actual story, and the
 two starts share one nonempty qualified name unique in each direction. A start is the direct block sibling
