@@ -1203,7 +1203,11 @@ pub(crate) fn write_cnf_style_source<W: std::io::Write>(
         .original
         .map_or_else(|| snapshot.bindings(), |original| original.to_vec());
     let mut prefixes = crate::numbering::property_scalar_prefixes(&start, &bindings, None)?;
-    if context.original.is_none() && !crate::text::scoped_property_names(context.role) {
+    let table_publication = table && context.role == crate::text::XmlWriteRole::Publication;
+    if context.original.is_none()
+        && !crate::text::scoped_property_names(context.role)
+        && !table_publication
+    {
         prefixes = word_prefixes_at(&start, &["w".to_owned()])?.into_owned();
     }
     for attribute in start.attributes() {

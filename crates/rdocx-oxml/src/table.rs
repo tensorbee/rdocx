@@ -5418,6 +5418,86 @@ mod tests {
     }
 
     #[test]
+    fn cnf_style_table_ordinary_publication_uses_the_emitted_word_frame() {
+        use crate::styles::StylesLayerFamily;
+
+        let mut parent = BytesStart::new("q:owner");
+        parent.push_attribute(("xmlns:q", crate::namespace::W_NS));
+        parent.push_attribute(("xmlns:w", "urn:foreign"));
+        parent.push_attribute(("xmlns:ext", "urn:foreign"));
+        let _scope = crate::text::emitted_binding_scope(&parent, false, false).unwrap();
+        let original = [
+            ("q", crate::namespace::W_NS),
+            ("w", "urn:foreign"),
+            ("ext", "urn:foreign"),
+        ];
+        let genuine = br#"<q:cnfStyle q:val='100000000000' w:val='KEEP'/>"#.as_slice();
+        let patched = br#"<q:cnfStyle q:val='010000000000' w:val='KEEP'/>"#.as_slice();
+        for family in [StylesLayerFamily::Row, StylesLayerFamily::Cell] {
+            for (role, original, raw, expected) in [
+                (XmlWriteRole::Publication, None, genuine, Some(patched)),
+                (
+                    XmlWriteRole::Publication,
+                    None,
+                    br#"<ext:cnfStyle ext:val='100000000000'/>"#.as_slice(),
+                    None,
+                ),
+                (
+                    XmlWriteRole::Publication,
+                    None,
+                    br#"<w:cnfStyle w:val='100000000000'/>"#.as_slice(),
+                    None,
+                ),
+                (
+                    XmlWriteRole::Publication,
+                    None,
+                    br#"<q:cnfStyle xmlns:q='urn:shadow' q:val='100000000000'/>"#.as_slice(),
+                    None,
+                ),
+                (XmlWriteRole::Source, None, genuine, None),
+                (
+                    XmlWriteRole::Source,
+                    Some(original.as_slice()),
+                    genuine,
+                    Some(patched),
+                ),
+            ] {
+                let context = crate::text::PropertyReplayContext {
+                    role,
+                    original,
+                    foreign_word_namespace: None,
+                    emission: None,
+                };
+                let mut output = Writer::new(Vec::new());
+                output.write_event(Event::Start(parent.borrow())).unwrap();
+                let boundary = output.get_ref().len();
+                let result = crate::properties::write_cnf_style_source(
+                    &mut output,
+                    raw,
+                    Some("010000000000"),
+                    &context,
+                    family,
+                    false,
+                );
+                match expected {
+                    Some(bytes) => {
+                        result.unwrap();
+                        assert_eq!(&output.get_ref()[boundary..], bytes);
+                    }
+                    None => {
+                        assert!(matches!(
+                            result,
+                            Err(OxmlError::InvalidValue(message))
+                                if message == "cnfStyle scalar source bounds missing"
+                        ));
+                        assert_eq!(output.get_ref().len(), boundary);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn cnf_style_table_source_publication_alias_and_shadow_controls() {
         const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
         let xml = format!(
