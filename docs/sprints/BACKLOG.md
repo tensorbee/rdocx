@@ -17407,3 +17407,27 @@ The pinned conditional table case found the expected executables, then the owned
 ## Q-S961-INT-3381, End the source borrow before applying the damaged drawing part
 
 The drawing inverse control fails to compile with E0502 because the transplant branch mutates the package while the source story borrow is used by a later assertion. Select the changed part and bytes within the borrowing scope, then apply that single mutation. Keep the actual package reopen, metadata and atomic refusal assertions for all cases.
+
+## Q-S961-INT-3382, Use the drawing planner signature on the sprint branch
+
+The canonical drawing composition failed to compile at eight calls. It brought observer operands over from the isolated template copy branch, while the sprint branch keeps the one-argument drawing planner. Remove the extra operands, restore the unchanged field owner and rerun the complete drawing set. The template copy observer remains a separate Q3230 change.
+
+## Q-S961-INT-3383, Preserve the inherited-only literal selector boundary
+
+The canonical lower test selects one detached wrapper whose q binding exists only on an inherited parent. Its original contract expects zero. Trace the actual scope at the literal carrier selector and preserve nested raw companion and selected cell behavior.
+
+## Q-S961-INT-3384, Retain selected text box template content
+
+The canonical lower text box control returns empty text where the original whole test requires A&BC&DE&F. Trace the selected nested controls, active revision direction and actual source range before changing the selector. Keep the original whole expectation.
+
+## Q-S961-INT-3385, Account for copied run property revision buffers
+
+The canonical ordered wrapper control counts 304 visible copied bytes and expects 233. Reconcile the actual copied wrapper and run property allocations with the reviewed counter contract. Keep the original bytes and exercise the same construction bound.
+
+## Q-S961-INT-3386, Preserve the legacy instruction child outer context
+
+The canonical full legacy instruction control fails because retained raw namespace meaning would change. Trace the actual outer and physical source context at the writer. Restore the admitted original route and keep the conflicting namespace controls.
+
+## Q-S961-INT-3387, Qualify retained section leaves in parent field controls
+
+The canonical parent field section test refuses with incompatible retained section leaf namespace requirements. Trace the physical retained leaf and destination scopes in the original whole case before selecting a remedy. Preserve the large event and unsupported namespace guards.
