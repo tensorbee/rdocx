@@ -18597,3 +18597,7 @@ The actual scoped Clippy run flagged two nested conditions in cached Field hyper
 ## Q-S961-INT-3673, Keep one normalized comparison package function
 
 Independent review found that the protected bold guard introduced a forwarding-only default wrapper around the package normalizer. Keep one normalizer and pass the optional witness directly at every existing call. Preserve the exact edited, accepted and rejected roles and the normal input path.
+
+## Q-S961-INT-3674, Use the existing paragraph raw child representation for move eligibility
+
+The scoped moved-drawing core check found that CT_P stores raw child positions together with their bytes. Use the existing position-and-bytes predicate for each actual raw child. Keep the move ownership conditions and original source tests intact.
