@@ -17693,3 +17693,19 @@ The Q3446 microscope found that the live shared allocation controls cover an unf
 ## Q-S961-INT-3452, Trace the exact retained comment row after an earlier copy
 
 The second actual factory copy now reaches the same populated selected part, one selected row and the same selected identity. Exact row comparison then fails on two 101-byte rows. Locate the real row transformation and its existing writer without recording document text or weakening the exact scope and relationship proof.
+
+## Q-S961-INT-3453, Compare user-visible results beside the observed All publisher route
+
+Both actual scoped All binding comparisons match the prior selector outcomes across all common semantic fields. Eighteen compared rows still differ in observed direct publisher counters or the two-run direct decline site. Compare the common semantic fields completely and verify the expected route difference at the exact affected operations. Preserve the original Normal and BindingPieces result and route comparisons.
+
+## Q-S961-INT-3454, Validate checked fallback callbacks at their exact All call sites
+
+Each actual All binding comparison has forty callback classifier failures after the direct publisher is omitted. Route each observed callback through the correct finite checked or direct classification. Require real callback counts and values, retain the original strict reviewed classifier as appropriate and reject unexplained changes rather than accepting arbitrary one-sided events.
+
+## Q-S961-INT-3455, Preserve the distinct raw main part discriminator across binding policies
+
+Both actual All pairs report equal raw main hashes in eleven operations with the preserved C1, C2 and C3 checks true. The original Normal and BindingPieces pair still reaches the required unequal raw main witness. Preserve that witness and prove and report the actual separate All initial state and checked operation semantics.
+
+## Q-S961-INT-3456, Compare binding publication boundaries according to the actual route
+
+Both actual All pairs fail the stored paired boundary comparison while all eighteen individual scoped cases pass. Identify the exact boundary fields tied to the omitted publisher and retain all shared bytes, errors, mandatory state, handles and publication order in the actual comparison. Record each observed route-specific boundary separately.
