@@ -18325,20 +18325,52 @@ The canonical drawing composition failed to compile at eight calls. It brought o
 
 ## Q-S961-INT-3383, Preserve the inherited-only literal selector boundary
 
-The canonical lower test selects one detached wrapper whose q binding exists only on an inherited parent. Its original contract expects zero. Trace the actual scope at the literal carrier selector and preserve nested raw companion and selected cell behavior.
+Canonical reconfirmation of Q-S961-INT-3278. The original finding owns remediation. The canonical lower test selects one detached wrapper whose q binding exists only on an inherited parent. Its original contract expects zero. Trace the actual scope at the literal carrier selector and preserve nested raw companion and selected cell behavior.
 
 ## Q-S961-INT-3384, Retain selected text box template content
 
-The canonical lower text box control returns empty text where the original whole test requires A&BC&DE&F. Trace the selected nested controls, active revision direction and actual source range before changing the selector. Keep the original whole expectation.
+Canonical reconfirmation of Q-S961-INT-3279. The original finding owns remediation. The canonical lower text box control returns empty text where the original whole test requires A&BC&DE&F. Trace the selected nested controls, active revision direction and actual source range before changing the selector. Keep the original whole expectation.
 
 ## Q-S961-INT-3385, Account for copied run property revision buffers
 
-The canonical ordered wrapper control counts 304 visible copied bytes and expects 233. Reconcile the actual copied wrapper and run property allocations with the reviewed counter contract. Keep the original bytes and exercise the same construction bound.
+Canonical reconfirmation of Q-S961-INT-3285. The original finding owns remediation. The canonical ordered wrapper control counts 304 visible copied bytes and expects 233. Reconcile the actual copied wrapper and run property allocations with the reviewed counter contract. Keep the original bytes and exercise the same construction bound.
 
 ## Q-S961-INT-3386, Preserve the legacy instruction child outer context
 
-The canonical full legacy instruction control fails because retained raw namespace meaning would change. Trace the actual outer and physical source context at the writer. Restore the admitted original route and keep the conflicting namespace controls.
+Canonical reconfirmation of Q-S961-INT-3290. The original finding owns remediation. The canonical full legacy instruction control fails because retained raw namespace meaning would change. Trace the actual outer and physical source context at the writer. Restore the admitted original route and keep the conflicting namespace controls.
 
 ## Q-S961-INT-3387, Qualify retained section leaves in parent field controls
 
-The canonical parent field section test refuses with incompatible retained section leaf namespace requirements. Trace the physical retained leaf and destination scopes in the original whole case before selecting a remedy. Preserve the large event and unsupported namespace guards.
+Canonical reconfirmation of Q-S961-INT-3219. The original finding owns remediation. The canonical parent field section test refuses with incompatible retained section leaf namespace requirements. Trace the physical retained leaf and destination scopes in the original whole case before selecting a remedy. Preserve the large event and unsupported namespace guards.
+
+## Q-S961-INT-3388, Prevent speculative text box projection from carrying drawing identity changes
+
+Independent source review found that the speculative inner comparison inherits the physical drawing producer. Its temporary drawing receipt is discarded after ordinary leaf-range resolution, but the projected host can carry the resulting marker and temporary identifier. Disable physical receipt production for that speculative call and restore the live outer scope after its Result. Qualify an actual nested drawing input.
+
+## Q-S961-INT-3389, Pair the actual projected outer drawing identity
+
+The original paired text box formatting case reaches its typed anchor and refuses with duplicate authored drawing ID 9. The actual projected right owner fails the complete unmodified source qualifier. Preserve the prior selected source proof and join it to the completed projected outer drawing at the existing writer seat. Keep the genuine original test and the unrelated authored duplicate refusal.
+
+## Q-S961-INT-3390, Name the inserted run publication result
+
+Strict Clippy identifies the nested tuple that returns the inserted run range and revision ID. Give the existing pair a single type name. Keep its exact data and callers.
+
+## Q-S961-INT-3391, Allocate the deleted revision once
+
+Strict Clippy identifies identical deletion generation branches under leaf capture. Use the common body with the same allocation, write and error order.
+
+## Q-S961-INT-3392, Join the selected pending failure conditions
+
+Strict Clippy flags the nested zero-resolution conditions. Preserve the evaluation order and consume a pending error only for All or an actual selected drawing marker.
+
+## Q-S961-INT-3393, Iterate the drawing refusal fixture with its real rows
+
+Strict Clippy flags row enumeration by indexing. Iterate the same rows in the same order with their ordinals and preserve every selector and failure assertion.
+
+## Q-S961-INT-3394, Remove redundant typed snapshots formatting borrows
+
+Strict Clippy reports four redundant borrows in the drawing model snapshots. Format the same dereferenced typed value and preserve the atomicity comparisons.
+
+## Q-S961-INT-3395, Use literal bytes for the repeated drawing fixture
+
+Strict Clippy identifies a format call with no substitutions. Build the same owned bytes from the literal and preserve the ordinary planner and retained-source assertions.
