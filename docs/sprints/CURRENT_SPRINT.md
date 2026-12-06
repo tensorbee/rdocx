@@ -18082,3 +18082,23 @@ The new scope-restoration test stops because the ordinary writer accepts its opa
 ## Q-S961-INT-3324, Reach the observed physical style-property write failure
 
 Independent review found that the proposed physical-error control fails at the style opening with its empty writer and has no active property observer. Add a finite-capacity and observed control that reaches the actual property copy failure. Keep the old I/O result, work-prefix and no-import assertions, and preserve the strict separate case010 parent-boundary check.
+
+## Q-S961-INT-3325, Isolate the ordinary recipient text control from an absent lookup
+
+The first unjoined recipient projection test passes its iterator text and public source accessor checks. Its next assertion looks for physical facts in the reusable engine after those facts transfer to the layout result. Read the physical facts from the actual result owner. Keep the original three exclusion contexts and the exact separate iterator, source and physical checks.
+
+## Q-S961-INT-3326, Track the genuine landscape change without warning about modeled source
+
+The exact default-orientation test now passes the omitted and explicit portrait comparisons and their resolution repeats. It reaches the genuine Portrait to Landscape control, which still reports retained formatting at the initial comparison. Determine which captured projecting page-size difference belongs to the actual typed orientation change. Keep the visible section revision, original source custody, old writer error priority and all unrelated retained formatting warnings.
+
+## Q-S961-INT-3327, Locate the redundant justification carrier after paragraph comparison
+
+The exact paragraph-identity recompare reaches equal typed Center alignment. The accepted source also retains a qualified `w:jc` child at the modeled raw slot while the edited input holds no raw counterpart. Capture the existing first comparison and resolution output bytes to identify which publisher adds its local Word declaration. Preserve authored raw attributes, source positions and all real formatting warnings.
+
+## Q-S961-INT-3328, Describe the observed empty-exclusion recipient projection accurately
+
+Review confirmed the corrected joined display expectations and their original discriminators. The empty-exclusion test comment still calls the recipient projection unexcluded. Describe it as the existing projection with an explicit empty exclusion list, which retains the ordinary recipient behavior proved by the unjoined control.
+
+## Q-S961-INT-3329, Pass the existing projected run references directly
+
+Strict Clippy reports two needless borrows in the new joined navigation path. Each projected run is already a reference. Pass that existing reference to the helper, preserving ownership, display and exclusion behavior, then rerun the affected checks.
