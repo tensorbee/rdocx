@@ -18210,3 +18210,15 @@ The isolated public comparison reproduces a physical duplicate in the reopened r
 ## Q-S961-INT-3354, Hand back the copied border property at the positioned writer
 
 The focused border replay reaches a selected paragraph border field with physical source and emitted ranges 7 through 137. Its copy is missing when the enclosing paragraph completes. Hand back the actual written field range only when the same current child root proves that copy. Keep the checked writer failure, unrelated fields, parent and generation checks, and raw-only or cleared border behavior.
+
+## Q-S961-INT-3355, Preserve duplicate border clear output across a reopen
+
+The old and current isolated binaries both reproduce the same duplicate border clear idempotence failure. Of the two saves, the longer output adds exactly 93 bytes of Word alias and foreign prefix declarations. Trace the actual selected and cleared carrier that requires those declarations and preserve the exact existing suppression of earlier border values and opaque payload.
+
+## Q-S961-INT-3356, Keep a genuine source-only witness in the mixed Styles geometry control
+
+The current isolated mixed geometry control has no source-only counterpart at its first assertion. The previous isolated binary passes it. Trace which actual generated or reader topology changed and identify the exact formerly unmatched row. Retain a genuine source-only and a genuine matched owner in the same public control, plus the existing failed-copy and unchanged-model guards.
+
+## Q-S961-INT-3357, Verify the physical parent of the retained paragraph border owner
+
+The current isolated alias control stops at its parent assertion after successful publication. The previous isolated binary passes. Determine whether it selects the new real paragraph slot 8 frame or an incorrectly published child. Verify the exact emitted border root, actual child parent and selected alias without loosening the alternate-owner and unpublished controls.
