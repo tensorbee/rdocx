@@ -21397,9 +21397,25 @@ fn run_mutations_keep_raw_children_at_live_boundaries() {
         .unwrap()
         .set_bold(true);
     let formatted_xml = document_xml(&mut formatted);
+    let closed_style = concat!(
+        r#"<w:rStyle xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
+        "<w:opaque/></w:rStyle>",
+    );
+    assert_eq!(
+        formatted_xml.matches(closed_style).count(),
+        1,
+        "{formatted_xml}"
+    );
+    assert_eq!(
+        closed_style.replace(
+            r#" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#,
+            "",
+        ),
+        "<w:rStyle><w:opaque/></w:rStyle>",
+    );
     let formatted_positions = [
         formatted_xml.find("<w:rPr>").unwrap(),
-        formatted_xml.find("<w:rStyle>").unwrap(),
+        formatted_xml.find(closed_style).unwrap(),
         formatted_xml.find("<w:b/>").unwrap(),
         formatted_xml.find("<w:t>A</w:t>").unwrap(),
     ];
