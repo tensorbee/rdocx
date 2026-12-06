@@ -18620,3 +18620,7 @@ Both actual All pairs report equal raw main hashes in eleven operations with the
 ## Q-S961-INT-3456, Compare binding publication boundaries according to the actual route
 
 Both actual All pairs fail the stored paired boundary comparison while all eighteen individual scoped cases pass. Identify the exact boundary fields tied to the omitted publisher and retain all shared bytes, errors, mandatory state, handles and publication order in the actual comparison. Record each observed route-specific boundary separately.
+
+## Q-S961-INT-3457, Observe only a reached selected row byte mismatch
+
+The row-shape diagnostic originally attached to a combined identity or byte mismatch guard. An identity failure leaves the byte comparison unvisited. Preserve the two original checks and their order, then report row shape only after the actual exact byte comparison reaches a mismatch.
