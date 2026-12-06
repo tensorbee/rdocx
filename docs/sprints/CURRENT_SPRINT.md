@@ -19444,3 +19444,31 @@ Both the equipped full workspace run and the newest exact focused test fail duri
 ## Q-S961-INT-3657, Convert the cached Field marker interval at the XML string boundary
 
 The actual cached Field candidate failed to compile because the namespace closure helper requires a string while the marker range selects bytes. Convert that exact range with the existing UTF-8 error mapping before using the same scope and namespace checks.
+
+## Q-S961-INT-3658, Require one exact Final24 verdict and both review bindings
+
+The independent Final24 contract review found that the wrapper could accept an expected line among contradictory repeated Verdict, Binding or Admission lines. Require one exact standalone value per field from the authenticated review bytes. Keep factory and quiet admission separate.
+
+## Q-S961-INT-3659, Use the typed receipt owner when both hyperlink repairs compose
+
+The combined comparison candidate stopped at compilation because its ordinary typed shell code still read the removed descriptor field. Match the typed receipt owner and use its exact descriptor index. Keep the separately proved cached Field owner on its own path.
+
+## Q-S961-INT-3660, Keep the held-owner comparison documentation on its own function
+
+Independent source inspection found that inserting the narrower justification helper displaced the existing comment describing held owner shell and leaf equality. Keep that comment on its original function and document the narrower declaration carrier predicate separately.
+
+## Q-S961-INT-3661, Read staged drawing diagnostics before the existing package move
+
+Rust rejected the passive drawing tap because the diagnostic attempted to borrow the staged package after its existing consuming reopen path. Capture the gated diagnostic data before the move. Preserve the original drawing refusal result and both source files after the scoped run.
+
+## Q-S961-INT-3662, Preserve the authored hyperlink shell on both ordinary move sides
+
+With insertion and deletion qualified, the original whole hyperlink regression reaches acceptance of the moved paragraph. Its surviving hyperlink has local Word and relationships declarations absent from the edited source. Reuse the actual typed hyperlink receipt for the ordinary move and keep existing move markers, physical ownership and the original acceptance and rejection checks.
+
+## Q-S961-INT-3663, Trace unchanged typed spacing and paragraph mark spellings
+
+The original protected-owner regression passed its earlier redundant declaration case and now refuses its later canonical spacing and mark spelling case. Capture the actual retained source and typed facts for the positive case. Preserve the original unsupported attribute changes and atomic refusal controls.
+
+## Q-S961-INT-3664, Limit the new hyperlink move restoration to the authenticated main story
+
+The independent move patch review found that the shared body comparison also runs for related stories. Require the actual main receiver frame for the new ordinary hyperlink move stages and keep existing related-story move dispatch.
