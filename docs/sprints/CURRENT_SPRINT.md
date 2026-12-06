@@ -18680,3 +18680,15 @@ The combined F-X360 and F-X382 source passes all twenty-one scoped selectors and
 ## Q-S961-INT-3470, Keep the private verification lock distinct from Cargo
 
 The Run 7 controller holds the private target Cargo build lock when it launches Cargo. Use distinct scheduler and private verification locks in a fixed order so Cargo can acquire its own build lock. Bind the same exact applied patch, owners, binary, actual child results and pair evidence throughout the four stages.
+
+## Q-S961-INT-3471, Encode the two compared callback dispositions explicitly
+
+The actual private Run 7 binding compile rejects two new receipt fields that contain Rust Results. Use the established explicit outcome encoding on the existing values and errors after the same typed validations. Preserve the complete verified source stream and separate Cargo and harness lock behavior.
+
+## Q-S961-INT-3472, Distinguish actual formatter output from the real crossed event witness
+
+The independent related formatter review found that the real formatter has no Word event capture at this output seat. Verify that observed structural exclusion on the actual formatter. Keep a separate authentic typed writer event for the reached crossing fallback instead of counting it as a formatter event.
+
+## Q-S961-INT-3473, Compare both real eager compositions and the insertion endpoints
+
+The independent related formatter review found one eager comparison arm missing the whole composition and no exact equality at the insertion endpoints. Exercise both real whole composition and reader paths. Require exact observed event maps, allow actual endpoint-equal cases, and retain the crossed eager fallback.
