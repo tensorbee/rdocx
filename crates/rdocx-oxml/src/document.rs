@@ -22181,26 +22181,72 @@ mod tests {
         let inherited = format!(
             "<q:tc xmlns:q='{word}' xmlns:w='urn:foreign'><q:p><q:smartTag><q:fldSimple q:instr='PAGE'><q:r><q:t>TOKEN</q:t></q:r></q:fldSimple></q:smartTag></q:p></q:tc>"
         );
-        let mut negative = super::ScopedWordOperation::new(inherited.as_bytes());
-        let unused = std::cell::Cell::new(false);
-        let before = negative.field_work.original_input_state_for_test();
-        let (unchanged, count) = negative
+        // F395 selects the actual same-parent Word alias. Keep the original
+        // full input as this positive, not as a detached wrapper inference.
+        let mut positive = super::ScopedWordOperation::new(inherited.as_bytes());
+        let delivered = std::cell::Cell::new(false);
+        let (selected, count) = positive
             .replace_block_with_literal_input(
                 0..inherited.len(),
                 &std::collections::BTreeMap::new(),
                 None,
                 "TOKEN",
                 "chosen",
-                &unused,
+                &delivered,
             )
             .unwrap();
+        assert_eq!(count, 1);
+        assert!(delivered.get());
+        assert!(positive.field_work.original_input_state_for_test().2 > 0);
+        assert!(!String::from_utf8_lossy(&selected).contains("TOKEN"));
         assert_eq!(
-            count, 0,
-            "inherited-only q remains outside the legacy detached wrapper selector"
+            String::from_utf8_lossy(&selected).matches("chosen").count(),
+            1
         );
-        assert_eq!(unchanged, inherited.as_bytes());
-        assert!(!unused.get());
-        assert_eq!(negative.field_work.original_input_state_for_test(), before);
+
+        let foreign = format!(
+            "<w:tc xmlns:w='{word}' xmlns:q='urn:foreign'><w:p><q:smartTag><q:fldSimple q:instr='PAGE'><q:r><q:t>TOKEN</q:t></q:r></q:fldSimple></q:smartTag></w:p></w:tc>"
+        );
+        for (input, needle) in [(&inherited, "ABSENT"), (&foreign, "TOKEN")] {
+            let mut negative = super::ScopedWordOperation::new(input.as_bytes());
+            let unused = std::cell::Cell::new(false);
+            let before = negative.field_work.original_input_state_for_test();
+            crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.set(0);
+            let (unchanged, count) = negative
+                .replace_block_with_literal_input(
+                    0..input.len(),
+                    &std::collections::BTreeMap::new(),
+                    None,
+                    needle,
+                    "chosen",
+                    &unused,
+                )
+                .unwrap();
+            assert_eq!(count, 0, "no match or genuinely foreign wrapper");
+            assert_eq!(unchanged, input.as_bytes());
+            assert!(!unused.get());
+            assert_eq!(negative.field_work.original_input_state_for_test(), before);
+            assert_eq!(
+                crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.get(),
+                0,
+                "no selected incoming Text event was materialized"
+            );
+        }
+        // A raw wrapper moved alone has no q binding. The real receiver member
+        // and ordinary text selector cannot borrow its old ancestor's scope.
+        let raw = b"<q:smartTag><q:fldSimple q:instr='PAGE'><q:r><q:t>TOKEN</q:t></q:r></q:fldSimple></q:smartTag>";
+        let mut detached = crate::text::CT_P::new();
+        detached.extra_xml.push((0, raw.to_vec()));
+        let before = detached.clone();
+        crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.set(0);
+        assert!(
+            detached
+                .raw_run_wrapper_content_in(&detached.extra_xml[0].1)
+                .is_none()
+        );
+        assert!(crate::placeholder::replaceable_texts(&detached).is_empty());
+        assert_eq!(detached, before);
+        assert_eq!(crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.get(), 0);
         let p = format!(
             "<q:p><w:smartTag xmlns:w='{word}'><w:customXml><w:fldSimple w:instr='PAGE'><w:r><w:t>TOKEN</w:t></w:r></w:fldSimple></w:customXml></w:smartTag></q:p>"
         );

@@ -206,6 +206,9 @@ or authored frames, the existing conventional Word `w` fallback applies only
 when no explicit `w` binding exists. Explicit foreign or empty `w` bindings are
 not overridden. Local shadows, default namespaces and absence constraints keep
 their actual meaning, and unsupported or unqualified raw wrappers stay opaque.
+A consumed legacy paragraph records the conventional Word binding it actually
+used when it retains a complete wrapper or bookmark frame. Wrapper queries
+and retained bookmark publication use that recorded frame.
 The lower hidden public Rust receiver
 `CT_P::raw_run_wrapper_content_in(&self, raw: &[u8]) -> Option<CT_P>` reads only
 the complete nonempty slice borrowed from a current non-metadata `extra_xml`

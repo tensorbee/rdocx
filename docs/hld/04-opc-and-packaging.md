@@ -3305,7 +3305,10 @@ markers retain their actual producer identity and reject ambiguous
 reinterpretation. Consumed paragraph/run readers preserve the caller cursor
 and physical closing QName. Explicit foreign names remain opaque, and legacy
 assumed-run recognition is confined to consumed roots without a supplied Word
-namespace binding. Admission is linear before recursive construction. Modeled
+namespace binding. A consumed legacy paragraph that already parsed with
+conventional Word binding for w retains that effective binding in its complete
+wrapper or bookmark frame. Explicit bindings and complete physical owner frames
+keep their recorded contents. Admission is linear before recursive construction. Modeled
 control paths use an inclusive budget256 with control cost1 and actual typed
 text-box cost16, resetting between siblings. Recognized tables retain the
 inclusive32 boundary. Iterative borrowed-model admission precedes staging

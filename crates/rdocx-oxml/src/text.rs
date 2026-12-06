@@ -22897,7 +22897,7 @@ impl CT_P {
             // children. Retain the actual paragraph frame, including the
             // external end marker and opaque siblings. Local declarations
             // still shadow it, and no child scope is hoisted here.
-            let bindings = if retain_wrapper_frame {
+            let mut bindings = if retain_wrapper_frame {
                 namespace_bindings(word_prefixes)
             } else {
                 bindings_outside_retained_root(
@@ -22906,6 +22906,16 @@ impl CT_P {
                     word_prefixes,
                 )?
             };
+            // A consumed-opening legacy reader already interprets plain w as
+            // Word. Retain that effective binding before its partial encoded
+            // scope becomes a complete namespace-only record. Actual starts,
+            // explicit foreign bindings and source-backed scopes stay exact.
+            if legacy_consumed_owner
+                && word_prefixes.iter().any(|prefix| prefix == "w")
+                && !bindings.iter().any(|(prefix, _)| prefix == "w")
+            {
+                bindings.push(("w".to_owned(), crate::namespace::W_NS.to_owned()));
+            }
             if !bindings.is_empty() {
                 let mut record = BytesStart::new(std::str::from_utf8(ROOT_ATTRIBUTES_ELEMENT)?);
                 for (prefix, uri) in bindings {
@@ -56131,5 +56141,129 @@ mod tests {
         assert!(overflow.3);
         assert_eq!(overflow.1, usize::MAX);
         assert!(overflow.2 > 0);
+    }
+    #[test]
+    fn q3279_consumed_wrapper_frame_retains_effective_word_without_changing_recovery() {
+        for wrapper in ["smartTag", "customXml"] {
+            let raw =
+                format!("<w:{wrapper}><w:r><w:t>A&amp;B</w:t></w:r><!--keep--></w:{wrapper}>");
+            let paragraph = parse_paragraph(&format!("<q:r><w:t>legacy</w:t></q:r>{raw}"));
+            assert_eq!(
+                paragraph.runs[0].text(),
+                "legacy",
+                "old unbound q run recovery"
+            );
+            let (complete, bindings) = paragraph_namespace_records(&paragraph).unwrap();
+            assert!(complete);
+            assert_eq!(
+                bindings
+                    .iter()
+                    .filter(|(prefix, uri)| prefix == "w" && uri == crate::namespace::W_NS)
+                    .count(),
+                1
+            );
+            let member = &paragraph
+                .extra_xml
+                .iter()
+                .find(|(position, _)| *position != ROOT_ATTRIBUTES_POSITION)
+                .unwrap()
+                .1;
+            assert_eq!(member, raw.as_bytes());
+            let before = paragraph.clone();
+            // Ordinary paragraph text reads direct/control runs, not raw wrappers.
+            assert_eq!(paragraph.text(), "legacy");
+            assert_eq!(
+                crate::placeholder::replaceable_texts(&paragraph).concat(),
+                "legacyA&B"
+            );
+            assert_eq!(
+                paragraph, before,
+                "queries preserve the actual owner and raw payload"
+            );
+            let output = serialized_paragraph(&paragraph);
+            assert!(output.contains(&raw), "{output}");
+            let reopened = CT_P::from_xml_fragment(output.as_bytes()).unwrap();
+            assert_eq!(reopened.text(), "legacy");
+            assert_eq!(
+                crate::placeholder::replaceable_texts(&reopened).concat(),
+                "legacyA&B"
+            );
+            assert!(
+                reopened
+                    .extra_xml
+                    .iter()
+                    .any(|(_, bytes)| bytes == raw.as_bytes())
+            );
+        }
+        // The other real publisher of this namespace frame is the legacy
+        // owned-bookmark projection, with no raw smartTag/customXml supplier.
+        let raw = native_legacy_ordinary_result("DATE", "currentTime", "", "now");
+        let paragraph = parse_paragraph(&raw);
+        let (complete, bindings) = paragraph_namespace_records(&paragraph).unwrap();
+        assert!(
+            complete
+                && bindings
+                    .iter()
+                    .any(|(prefix, uri)| prefix == "w" && uri == crate::namespace::W_NS)
+        );
+        let output = serialized_paragraph(&paragraph);
+        assert!(output.contains(r#"<w:bookmarkEnd w:id="7"/>"#), "{output}");
+        assert_eq!(paragraph.bookmark_markers.len(), 2);
+    }
+
+    #[test]
+    fn q3279_actual_scopes_keep_missing_or_foreign_word_binding_exact() {
+        for (scope, raw, expected) in [
+            (
+                format!("xmlns:q='{}'", crate::namespace::W_NS),
+                "<q:customXml><q:r><q:t>alias</q:t></q:r></q:customXml>".to_owned(),
+                "alias",
+            ),
+            (
+                format!("xmlns:q='{}' xmlns:w='urn:foreign'", crate::namespace::W_NS),
+                "<w:customXml><q:r><q:t>opaque</q:t></q:r></w:customXml>".to_owned(),
+                "",
+            ),
+            (
+                format!("xmlns:q='{}'", crate::namespace::W_NS),
+                format!(
+                    "<w:customXml xmlns:w='{}'><w:r><w:t>local</w:t></w:r></w:customXml>",
+                    crate::namespace::W_NS
+                ),
+                "local",
+            ),
+        ] {
+            let xml = format!("<q:p {scope}>{raw}</q:p>");
+            let paragraph = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+            let before = paragraph.clone();
+            let (complete, bindings) = paragraph_namespace_records(&paragraph).unwrap();
+            assert!(complete);
+            if scope.contains("urn:foreign") {
+                assert_eq!(
+                    bindings.iter().find(|(prefix, _)| prefix == "w").unwrap().1,
+                    "urn:foreign"
+                );
+            } else {
+                assert!(
+                    !bindings.iter().any(|(prefix, _)| prefix == "w"),
+                    "no invented parent w"
+                );
+            }
+            assert!(
+                paragraph.text().is_empty(),
+                "raw wrappers are not ordinary runs"
+            );
+            assert_eq!(
+                crate::placeholder::replaceable_texts(&paragraph).concat(),
+                expected
+            );
+            assert!(
+                paragraph
+                    .extra_xml
+                    .iter()
+                    .any(|(_, bytes)| bytes == raw.as_bytes())
+            );
+            assert_eq!(paragraph, before);
+        }
     }
 }
