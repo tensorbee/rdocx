@@ -17239,3 +17239,7 @@ The added lower orientation control passes an empty string to every call of the 
 ## Q-S961-INT-3339, Compare the requested report path separately from CLI resolution
 
 The F287 repeat ran all 26 public commands successfully and produced twelve byte-identical prior-qualified packages. The applicability helper compared JSON responses from two deliberately distinct output roots literally and reported twelve false mismatches on the output field. Verify each reported path against its actual requested destination before comparing every remaining result field. Preserve the original raw receipt and qualify the two Word input families only after the twelve package hashes and all 26 client results agree.
+
+## Q-S961-INT-3340, Apply default-orientation equality to bookmarked section paragraphs
+
+Run9 passes the lower and Native explicit orientation controls. The original whole case now passes the genuine landscape revision and reaches the later bookmarked section paragraph. Its warning is located at body/paragraph[0], distinct from the previous body section warning. Trace the retained section contribution in the complex paragraph formatting comparison. Preserve bookmark source and run geometry, both canonical default orientations, true landscape revisions, and unrelated authored formatting diagnostics.
