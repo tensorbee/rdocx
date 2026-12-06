@@ -1095,7 +1095,10 @@ The singleton script domain requires the whole main input to contain one
 real direct no-pPr paragraph, one ordinary run and one ASCII-letter/space Text,
 with no other body, raw, control, revision, related-story, note, drawing, grid or
 background source. Geometry-only horizontal final sections and finite resolved
-ordinary spacing are admitted. Exhaustive finite run/mark property prototypes
+ordinary spacing are admitted. The final section may retain the exact canonical
+Word page-size record when its payload matches the live typed geometry. The
+renderer proves that record in place and leaves its source bytes unchanged.
+Exhaustive finite run/mark property prototypes
 allow only font slots/themes, sizes, nominal kern and the script declaration.
 The run has effective superscript and a positive explicit nominal halfpoint
 size. Its independently resolved unscripted mark has the same nominal size.

@@ -78695,6 +78695,39 @@ mod tests {
             (size - expected_size).abs() < 1e-9 && (y - expected_y).abs() < 1e-9,
             "F290_SCRIPT_DISPLAY_SEMANTIC"
         );
+
+        let mut source = issue290_single_body_document(Some(11.5), true, "12");
+        let bytes = source.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        let main = std::str::from_utf8(package.get_part(&source.doc_part_name).unwrap()).unwrap();
+        let canonical = r#"<w:pgSz w:w="12240" w:h="15840"/>"#;
+        let opaque = r#"<w:pgSz w:w="12240" w:h="15840" w:code="keep"/>"#;
+        assert_eq!(main.matches(canonical).count(), 1);
+        let changed = main.replacen(canonical, opaque, 1);
+        package.set_part(&source.doc_part_name, changed.into_bytes());
+        let reopened = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
+        let section = reopened.document.body.sect_pr.as_ref().unwrap();
+        assert_eq!(section.extra_xml.len(), 1);
+        assert_eq!(section.extra_xml_positions.len(), 1);
+        assert!(!section.retains_only_canonical_page_size());
+        let layout = reopened.layout_deterministic().unwrap();
+        let fallback = issue290_positioned_text(&layout);
+        assert!(
+            fallback
+                .iter()
+                .all(|run| (run.font_size - 6.38).abs() < 1e-9)
+        );
+        assert!(
+            reopened
+                .to_odt_bytes()
+                .unwrap()
+                .diagnostics
+                .iter()
+                .any(|row| {
+                    row.path == "document/sectPr"
+                        && row.message == "final section properties were dropped during ODT export"
+                })
+        );
     }
 
     #[test]

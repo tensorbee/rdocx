@@ -12272,8 +12272,8 @@ fn singleton_script_section(section: &CT_SectPr) -> bool {
         title_pg,
         header_refs,
         footer_refs,
-        extra_xml,
-        extra_xml_positions,
+        extra_xml: _,
+        extra_xml_positions: _,
         change,
     } = section;
     if page_width.is_some_and(|value| value.0 <= 0)
@@ -12303,8 +12303,7 @@ fn singleton_script_section(section: &CT_SectPr) -> bool {
         || title_pg.is_some()
         || !header_refs.is_empty()
         || !footer_refs.is_empty()
-        || !extra_xml.is_empty()
-        || !extra_xml_positions.is_empty()
+        || !section.retains_only_canonical_page_size()
         || change.is_some()
     {
         return false;

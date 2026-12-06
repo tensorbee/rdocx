@@ -2459,8 +2459,10 @@ Native Rust callers can export OpenDocument Text through
 `OdtDiagnostic` values with stable document paths. The path method serializes
 completely, stages and syncs a sibling file, then publishes through the shared
 portable replacement primitive. A failure cannot truncate an existing
-destination. Export does not mutate the source document. Python, WASM, and CLI
-surfaces gain no ODT export entry point and retain their existing contracts.
+destination. Export preserves the source document. The section-loss diagnostic
+compares live geometry after proving any retained canonical Word page-size
+record agrees with that geometry. Other unknown section content still produces
+its loss diagnostic. Python, WASM, and CLI keep their existing ODT surfaces.
 
 Native Rust callers can import and export OpenDocument Presentation through
 `Presentation::from_odp_bytes`, `from_odp_bytes_with_limits`, `open_odp`,

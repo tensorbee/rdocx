@@ -2055,6 +2055,10 @@ fn validate_font_family_projection(font: &str, path: &str) -> Result<()> {
 
 fn final_section_has_unsupported_properties(section: &rdocx_oxml::document::CT_SectPr) -> bool {
     let mut projected = section.clone();
+    if projected.retains_only_canonical_page_size() {
+        projected.extra_xml.clear();
+        projected.extra_xml_positions.clear();
+    }
     projected.header_refs.clear();
     projected.footer_refs.clear();
     // The section writer omits explicit portrait. Reopening that same source
@@ -7639,7 +7643,11 @@ mod tests {
         let reopened = Document::from_bytes(&source).unwrap();
         let parsed = reopened.document.body.sect_pr.as_ref().unwrap();
         assert_eq!(parsed.orientation, None);
+        assert_eq!(parsed.extra_xml.len(), 1);
+        assert!(parsed.retains_only_canonical_page_size());
         let mut explicit = parsed.clone();
+        explicit.extra_xml.clear();
+        explicit.extra_xml_positions.clear();
         explicit.orientation = Some(ST_PageOrientation::Portrait);
         assert_eq!(&explicit, section);
         assert!(!final_section_has_unsupported_properties(section));

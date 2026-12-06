@@ -11113,6 +11113,45 @@ struct SectionLeafReplay<'a, 'frame> {
 }
 
 impl CT_SectPr {
+    /// Prove that section retention contains only the canonical modeled page size.
+    #[doc(hidden)]
+    pub fn retains_only_canonical_page_size(&self) -> bool {
+        if self.extra_xml.is_empty() && self.extra_xml_positions.is_empty() {
+            return true;
+        }
+        let [raw] = self.extra_xml.as_slice() else {
+            return false;
+        };
+        if !matches!(
+            self.extra_xml_positions.as_slice(),
+            [CT_SectPrRawPosition::Schema {
+                slot: 4,
+                occurrence: usize::MAX
+            }]
+        ) {
+            return false;
+        }
+        let (Some(width), Some(height)) = (self.page_width, self.page_height) else {
+            return false;
+        };
+        let orientation = match self.orientation {
+            None | Some(ST_PageOrientation::Portrait) => "",
+            Some(ST_PageOrientation::Landscape) => " w:orient=\"landscape\"",
+        };
+        let mut work = SectionLeafWork::default();
+        let Ok((1, true, true, 4, 0, 0, _, payload, _, _)) =
+            Self::decode_section_leaf(raw, &mut work, &mut None, &mut None)
+        else {
+            return false;
+        };
+        payload.as_ref()
+            == format!(
+                r#"<w:pgSz w:w="{}" w:h="{}"{orientation}/>"#,
+                width.0, height.0
+            )
+            .as_bytes()
+    }
+
     fn empty() -> Self {
         Self {
             page_width: None,
