@@ -17275,3 +17275,15 @@ Actual rustfmt rejected two complete-element assertions in the new justification
 ## Q-S961-INT-3348, Insert composed controls into the actual isolated test module
 
 The isolated composition appended added controls at the final closing brace of an already instrumented comparison file. That brace belonged to a later standalone diagnostic test. Restore the exact previous isolated source, then insert the added controls at the existing test module opening. Retain the unrelated standalone diagnostic and every original source byte.
+
+## Q-S961-INT-3349, Locate the reached reject recompare warning in the new justification fixture
+
+The original whole paragraph revision identity regression now passes. The new public justification control reaches rejecting the tracked output, reopening it, and comparing it to the preserved original. That comparison returns an unexpected diagnostic. Identify the actual first story and opaque variant and the precise carrier difference. Preserve the original successful fixture and demand real rejection custody before changing the new control or product.
+
+## Q-S961-INT-3350, Use an actual original error for the justification extraction control
+
+The added qualified-value fixture is structurally readable, but the old source-child extraction accepts it. Record that actual success and replace the assumed error with one sourced from the actual existing extraction or prior public writer path. Preserve exact old error precedence and the unchanged input or receiver assertions.
+
+## Q-S961-INT-3351, Exercise the real public refusal for different bookmarked paragraph properties
+
+The original full bookmarked orientation regression now passes. The added changed-property comparison for equal text returns an acceptance refusal before the caller can receive its internal formatting warning. Verify the exact old public refusal and atomic source on the same authored property difference. Preserve the internal diagnostic witness and the later changed-text and boundary controls without treating public failure as success.
