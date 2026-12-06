@@ -18713,3 +18713,19 @@ The actual combined Clippy run found that the mixed Native fixture scans all can
 ## Q-S961-INT-3702, Pass a single exact receiver range by reference
 
 The actual combined Clippy run found that a moved-drawing negative control builds a single-element range array. Pass the same exact named range by reference to the existing receiver check. Keep the same deliberately stale span and refusal assertion.
+
+## Q-S961-INT-3703, Bind native Word receiver checks to the actual normalized owners
+
+Installed Word saved both pending move pairs as ordinary deletions and insertions with different picture revision IDs. The original Native shared ID can now select another owner. Bind the separate actual Word picture revisions and independently proved relocated receipt. Require the specific atomic refusal on matching selection and preserve the immediate unmatched live-state checks.
+
+## Q-S961-INT-3704, Preserve the first raw terminal hyperlink refusal
+
+The equipped workspace run and exact focused replay found that raw gain now reaches the later adjacency refusal after optional hyperlink shell restoration. Keep the established acceptance mismatch for the actual non-root raw owner. Preserve the existing raw loss refusal, atomicity checks and positive cases.
+
+## Q-S961-INT-3705, Preserve first refusal for terminal hyperlink marker collisions
+
+The equipped workspace run and exact focused replay found that the same-comment and unchanged-earlier cases now reach a later final-mark refusal. Keep the established acceptance mismatch when the containing source inventories overlap, including unchanged earlier owners. Preserve the earlier name and identifier refusals and the disjoint positive case.
+
+## Q-S961-INT-3706, Confine terminal hyperlink exclusion to optional ordinary restoration
+
+Independent review found that the first repair also affected a shared helper used for genuine moved hyperlinks. Place the negative proof at the optional ordinary capture and restoration point for the actual matched terminal owners. Keep moved-owner, mandatory Whole and cached-field publication unchanged.
