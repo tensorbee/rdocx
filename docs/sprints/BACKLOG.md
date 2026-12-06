@@ -17737,3 +17737,13 @@ The independent related replay design review found that isolated funded controls
 ## Q-S961-INT-3463, Preserve a Word event that crosses the namespace insertion boundary
 
 The independent related replay design review found that whole logical maps are described without a direct crossing-event or excluded-scope discriminator. Preserve the existing logical insertion map and event treatment. Exercise a reached crossing case or prove and exercise the actual fallback before using deferred assembly.
+
+## Q-S961-INT-3464, Count the actual selected comment opener attribute scan
+
+The independent Q3458 review found that the alternate modeled opener comparison measures the initial read but omits its separate attribute traversal. Account for the actual reached lexical and layout work, including the first opaque or malformed refusal. Preserve the exact original byte, graph and namespace checks.
+
+## Q-S961-INT-3465, Preserve the real formatter and inventory before selection refusal
+
+The related replay contract review found that actual inventory, initial flush and the public formatter callback already complete before the selected copy can refuse. Preserve those earlier operations in both matched cases. Require only the later assembly, callback registration, namespace closure and publication stages to remain unvisited.
+
+The exact F-X360 forty-case integration selector and twelve selected controls pass with the same-operation main publication handback. The unchanged 126-case template aggregate has only the same two linked related publisher failures, K1 and X8. Their scoped replay requirements remain open.

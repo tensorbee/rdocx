@@ -41,12 +41,33 @@ pub(crate) struct TemplateProgram {
     pub story: crate::StoryId,
     pub part: String,
     pub ranges: Vec<std::ops::Range<usize>>,
-    pub raw: Vec<u8>,
-    pub source: Option<std::sync::Arc<rdocx_oxml::document::ScopedWordSource>>,
+    pub content: TemplateProgramContent,
     pub scope: BTreeMap<String, String>,
     pub required_paragraph: bool,
     pub table_rows: bool,
     pub items: Vec<TemplateProgramItem>,
+}
+
+#[derive(Clone)]
+pub(crate) enum TemplateProgramContent {
+    Scoped(Arc<rdocx_oxml::document::ScopedWordSource>),
+    Bytes(Vec<u8>),
+}
+
+impl TemplateProgram {
+    pub(crate) fn bytes(&self) -> &[u8] {
+        match &self.content {
+            TemplateProgramContent::Scoped(source) => source.as_bytes(),
+            TemplateProgramContent::Bytes(bytes) => bytes,
+        }
+    }
+
+    pub(crate) fn scoped_source(&self) -> Option<&Arc<rdocx_oxml::document::ScopedWordSource>> {
+        match &self.content {
+            TemplateProgramContent::Scoped(source) => Some(source),
+            TemplateProgramContent::Bytes(_) => None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1746,12 +1767,21 @@ fn replay_program_blocks<'data>(
                     return Err(template_error("import changed template source topology"));
                 }
                 let owner_start = current.ranges[0].start;
-                let mut raw = if let Some(parent) = &current.source {
-                    TemplateReplay::Scoped(evaluation.operation.compose_sources(&[(
-                        Some(parent.as_ref()),
-                        item.range.start - owner_start..item.range.end - owner_start,
-                        &[],
-                    )])?)
+                let childless = children.is_empty();
+                let mut raw = if let Some(parent) = current.scoped_source() {
+                    let range = item.range.start - owner_start..item.range.end - owner_start;
+                    let source = if childless {
+                        evaluation
+                            .operation
+                            .compose_childless_template_item(parent, range)?
+                    } else {
+                        evaluation.operation.compose_sources(&[(
+                            Some(parent.as_ref()),
+                            range,
+                            &[],
+                        )])?
+                    };
+                    TemplateReplay::Scoped(source)
                 } else {
                     TemplateReplay::Unscoped(item.raw.clone())
                 };
@@ -1838,6 +1868,7 @@ fn replay_program_blocks<'data>(
                     return Err(template_error("template child sources overlap"));
                 }
                 raw = match raw {
+                    TemplateReplay::Scoped(source) if childless => TemplateReplay::Scoped(source),
                     TemplateReplay::Scoped(source) => {
                         let mut pieces = Vec::new();
                         let mut at = 0;
@@ -1934,10 +1965,10 @@ fn replay_program_blocks<'data>(
                 };
                 let owner_start = current.ranges[0].start;
                 let gap = current
-                    .raw
+                    .bytes()
                     .get(gap_start - owner_start..item.range.start - owner_start)
                     .ok_or_else(|| template_error("template source gap is stale"))?;
-                if let Some(parent) = &current.source {
+                if let Some(parent) = current.scoped_source() {
                     let gap_source = evaluation.operation.compose_sources(&[(
                         Some(parent.as_ref()),
                         gap_start - owner_start..item.range.start - owner_start,
@@ -1970,7 +2001,7 @@ fn replay_program_blocks<'data>(
                     .get(first..end)
                     .ok_or_else(|| template_error("repeated source items are missing"))?;
                 let mut fragment_sources = Vec::new();
-                if let Some(parent) = &current.source {
+                if let Some(parent) = current.scoped_source() {
                     for (position, item) in selected.iter().enumerate() {
                         if position > 0 {
                             let start = selected[position - 1].range.end - current.ranges[0].start;
@@ -1994,7 +2025,7 @@ fn replay_program_blocks<'data>(
                         );
                     }
                 }
-                let fragment_source = if current.source.is_some() {
+                let fragment_source = if current.scoped_source().is_some() {
                     let pieces = fragment_sources
                         .iter()
                         .map(|source| (Some(source), 0..source.as_bytes().len(), &[][..]))
@@ -2009,7 +2040,7 @@ fn replay_program_blocks<'data>(
                         if position > 0 {
                             let start = selected[position - 1].range.end - current.ranges[0].start;
                             let end = item.range.start - current.ranges[0].start;
-                            fragment.extend_from_slice(&current.raw[start..end]);
+                            fragment.extend_from_slice(&current.bytes()[start..end]);
                         }
                         fragment.extend(crate::document::close_content_fragment_namespaces(
                             &item.raw,
@@ -2075,9 +2106,9 @@ fn replay_program_blocks<'data>(
                         let last = imported.items.last().unwrap();
                         let start = first.range.start - imported.ranges[0].start;
                         let suffix =
-                            imported.raw.len() - (last.range.end - imported.ranges[0].start);
+                            imported.bytes().len() - (last.range.end - imported.ranges[0].start);
                         let range = start..rendered.bytes().len() - suffix;
-                        if current.source.is_some() {
+                        if current.scoped_source().is_some() {
                             output_sources.push(match rendered {
                                 TemplateReplay::Scoped(source) => TemplateReplay::Scoped(
                                     evaluation.operation.compose_sources(&[(
@@ -2118,7 +2149,7 @@ fn replay_program_blocks<'data>(
                             false,
                             &BTreeMap::new(),
                         )?;
-                        if current.source.is_some() {
+                        if current.scoped_source().is_some() {
                             output_sources.push(TemplateReplay::Unscoped(fragment));
                         } else {
                             output.extend(fragment);
@@ -2128,7 +2159,7 @@ fn replay_program_blocks<'data>(
             }
         }
     }
-    if current.source.is_some() {
+    if current.scoped_source().is_some() {
         let pieces = output_sources
             .iter()
             .map(|piece| match piece {
@@ -2220,7 +2251,7 @@ fn replay_program<'data>(
             && current.required_paragraph
             && flattened_execution_items(blocks).is_empty())
     {
-        return if let Some(source) = &current.source {
+        return if let Some(source) = current.scoped_source() {
             #[cfg(test)]
             f393_replay_carrier_attempt(5, source);
             let produced = evaluation.operation.repeat_source(source);
@@ -2231,7 +2262,7 @@ fn replay_program<'data>(
             f393_replay_carrier_finish_result(5, source, Ok(produced.as_bytes()));
             Ok(TemplateReplay::Scoped(produced))
         } else {
-            Ok(TemplateReplay::Unscoped(current.raw.clone()))
+            Ok(TemplateReplay::Unscoped(current.bytes().to_vec()))
         };
     }
     let output = replay_program_blocks(
@@ -2259,7 +2290,7 @@ fn replay_program<'data>(
     };
     let start = base.items.first().expect("nonempty source").range.start - base.ranges[0].start;
     let end = base.items.last().expect("nonempty source").range.end - base.ranges[0].start;
-    if let Some(source) = &base.source {
+    if let Some(source) = base.scoped_source() {
         let mut pieces = vec![(Some(source.as_ref()), 0..start, &[][..])];
         match &output {
             TemplateReplay::Scoped(rendered) => {
@@ -2280,7 +2311,7 @@ fn replay_program<'data>(
         };
         Ok(TemplateReplay::Scoped(source))
     } else {
-        let mut raw = base.raw.clone();
+        let mut raw = base.bytes().to_vec();
         raw.splice(start..end, output.into_bytes(&mut evaluation.operation)?);
         if current.required_paragraph {
             candidate.template_require_cell_paragraph(&mut raw, &current.scope)?;
@@ -2587,7 +2618,7 @@ fn prepare_unowned_textbox_edits<'a>(
         parts: &mut BTreeMap<String, Vec<std::ops::Range<usize>>>,
     ) {
         let physical_textbox = program.story.kind() == crate::StoryKind::TextBox
-            && matches!(Reader::from_reader(program.raw.as_slice()).read_event(), Ok(Event::Start(ref start) | Event::Empty(ref start)) if matches_local_name(start.name().as_ref(),b"txbxContent"));
+            && matches!(Reader::from_reader(program.bytes()).read_event(), Ok(Event::Start(ref start) | Event::Empty(ref start)) if matches_local_name(start.name().as_ref(),b"txbxContent"));
         if physical_textbox {
             parts
                 .entry(program.part.clone())
@@ -3062,7 +3093,7 @@ pub(crate) fn render_grammar(
         }
         let source =
             canonical_root_base(&mut candidate, &source, &pending_drawings, &mut evaluation)?;
-        changed |= rendered.bytes() != source.raw.as_slice();
+        changed |= rendered.bytes() != source.bytes();
         if let TemplateReplay::Scoped(produced) = rendered {
             candidate.template_publish_program_source(
                 &source,
@@ -3160,7 +3191,7 @@ pub(crate) fn render_grammar(
             &pending_drawings,
             &mut evaluation,
         )?;
-        changed |= rendered.bytes() != source.raw.as_slice();
+        changed |= rendered.bytes() != source.bytes();
         if let TemplateReplay::Scoped(produced) = rendered {
             candidate.template_publish_program_source(
                 &source,
@@ -3225,7 +3256,7 @@ pub(crate) fn render_grammar(
             false,
             &mut evaluation,
         )?;
-        changed |= rendered.bytes() != current.raw.as_slice();
+        changed |= rendered.bytes() != current.bytes();
         if let TemplateReplay::Scoped(produced) = rendered {
             candidate.template_publish_program_source(
                 &current,
@@ -5007,7 +5038,7 @@ fn scoped_template_initial_writer_carries_actual_main_bytes_and_preserves_legacy
     assert_eq!(candidate.package.parts, ordinary.package.parts);
     assert_eq!(actual.len(), expected.len());
     for (actual, expected) in actual.iter().zip(&expected) {
-        assert_eq!(actual.raw, expected.raw);
+        assert_eq!(actual.bytes(), expected.bytes());
         assert_eq!(actual.ranges, expected.ranges);
         assert_eq!(actual.items.len(), expected.items.len());
     }
@@ -5278,7 +5309,7 @@ fn scoped_template_initial_writer_preserves_opaque_and_inline_control_bytes() {
     assert_eq!(candidate.package.parts, ordinary.package.parts);
     assert_eq!(actual.len(), expected.len());
     for (actual, expected) in actual.iter().zip(expected) {
-        assert_eq!(actual.raw, expected.raw);
+        assert_eq!(actual.bytes(), expected.bytes());
     }
 }
 
@@ -5328,7 +5359,7 @@ fn scoped_template_initial_writer_retains_actual_checked_w14_insertion() {
     assert_eq!(candidate.package.parts, ordinary.package.parts);
     assert_eq!(actual.len(), expected.len());
     for (actual, expected) in actual.iter().zip(&expected) {
-        assert_eq!(actual.raw, expected.raw);
+        assert_eq!(actual.bytes(), expected.bytes());
         assert_eq!(actual.ranges, expected.ranges);
     }
 }
@@ -5570,7 +5601,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
         .iter()
         .find(|program| program.story.kind() == crate::StoryKind::Body)
         .unwrap();
-    let parent = body.source.as_ref().unwrap();
+    let parent = body.scoped_source().unwrap();
     let item = &body.items[0];
     let selected = evaluation
         .operation
@@ -5596,7 +5627,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
         )
         .unwrap();
     assert!(
-        imported.source.is_some(),
+        imported.scoped_source().is_some(),
         "the main import returns its actual source"
     );
     assert_eq!(allocations.len(), 1);
@@ -5688,7 +5719,7 @@ fn scoped_template_initial_revision_and_ruby_keep_real_visible_inputs() {
         .find(|program| program.story.kind() == crate::StoryKind::Body)
         .unwrap();
     let item = &body.items[0];
-    let parent = body.source.as_ref().unwrap();
+    let parent = body.scoped_source().unwrap();
     assert!(
         std::str::from_utf8(parent.as_bytes())
             .unwrap()
@@ -6066,8 +6097,7 @@ pub(crate) fn f382_import_repeated_comment_fixture(
         .ok_or_else(|| template_error("F382 fixture has no selected paragraph"))?;
     let selected = if source_branch {
         let parent = body
-            .source
-            .as_ref()
+            .scoped_source()
             .ok_or_else(|| template_error("F382 fixture has no actual Source"))?;
         let selected = evaluation.operation.compose_sources(&[(
             Some(parent.as_ref()),
@@ -6215,8 +6245,7 @@ pub(crate) fn f381_repeated_modern_source_control(
         }
         let selected = if source_branch {
             let parent = body
-                .source
-                .as_ref()
+                .scoped_source()
                 .ok_or_else(|| template_error("F381 repeat control has no Source parent"))?;
             let selected = evaluation.operation.compose_sources(&[(
                 Some(parent.as_ref()),
@@ -6241,13 +6270,13 @@ pub(crate) fn f381_repeated_modern_source_control(
             &mut pending_drawings,
             &mut evaluation,
         )?;
-        assert_eq!(imported.source.is_some(), source_branch);
+        assert_eq!(imported.scoped_source().is_some(), source_branch);
         assert_eq!(imported.items.len(), 1);
         let imported_item = &imported.items[0];
         let start = imported_item.range.start - imported.ranges[0].start;
         let end = imported_item.range.end - imported.ranges[0].start;
-        assert_eq!(&imported.raw[start..end], imported_item.raw.as_slice());
-        let selected_source = if let Some(parent) = &imported.source {
+        assert_eq!(&imported.bytes()[start..end], imported_item.raw.as_slice());
+        let selected_source = if let Some(parent) = imported.scoped_source() {
             let selected = evaluation.operation.compose_sources(&[(
                 Some(parent.as_ref()),
                 start..end,
@@ -6287,7 +6316,7 @@ pub(crate) fn f381_repeated_modern_source_control(
         );
         // Append real block content before the fixture's retained final section.
         let insertion = terminal.range.start - fresh.ranges[0].start;
-        if let Some(parent) = &fresh.source {
+        if let Some(parent) = fresh.scoped_source() {
             let middle = if let Some(selected) = &selected_source {
                 (Some(selected), 0..selected.as_bytes().len(), &[][..])
             } else {
@@ -6310,7 +6339,7 @@ pub(crate) fn f381_repeated_modern_source_control(
                 &mut evaluation.sources,
             )?;
         } else {
-            let mut bytes = fresh.raw.clone();
+            let mut bytes = fresh.bytes().to_vec();
             bytes.splice(insertion..insertion, imported_item.raw.iter().copied());
             evaluation.sources.invalidate_model();
             candidate.template_publish_program(&fresh, bytes)?;
@@ -6449,8 +6478,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         .ok_or_else(|| template_error("F378 fixture has no actual first item"))?;
     let selected = if source_branch {
         let parent = body
-            .source
-            .as_ref()
+            .scoped_source()
             .ok_or_else(|| template_error("F378 actual parent Source absent"))?;
         let selected = evaluation.operation.compose_sources(&[(
             Some(parent.as_ref()),
@@ -6478,7 +6506,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         &mut evaluation,
     )?;
     assert_eq!(
-        imported.source.is_some(),
+        imported.scoped_source().is_some(),
         source_branch,
         "F378 actual importer Source branch"
     );
@@ -6491,10 +6519,10 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
     let imported_start = imported_item.range.start - imported.ranges[0].start;
     let imported_end = imported_item.range.end - imported.ranges[0].start;
     assert_eq!(
-        &imported.raw[imported_start..imported_end],
+        &imported.bytes()[imported_start..imported_end],
         imported_item.raw.as_slice()
     );
-    let selected_source = if let Some(parent) = &imported.source {
+    let selected_source = if let Some(parent) = imported.scoped_source() {
         let selected = evaluation.operation.compose_sources(&[(
             Some(parent.as_ref()),
             imported_start..imported_end,
@@ -6523,7 +6551,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         .ok_or_else(|| template_error("F378 actual current first item disappeared"))?;
     let start = current_item.range.start - fresh.ranges[0].start;
     let end = current_item.range.end - fresh.ranges[0].start;
-    let rendered = if let Some(parent) = &fresh.source {
+    let rendered = if let Some(parent) = fresh.scoped_source() {
         let middle = match &selected_source {
             Some(source) => (Some(source), 0..source.as_bytes().len(), &[][..]),
             None => (None, 0..0, selected_bytes.as_slice()),
@@ -6534,7 +6562,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
             (Some(parent.as_ref()), end..parent.as_bytes().len(), &[]),
         ])?)
     } else {
-        let mut bytes = fresh.raw.clone();
+        let mut bytes = fresh.bytes().to_vec();
         let selected = match selected_source {
             Some(source) => evaluation.operation.finish_source(source)?,
             None => selected_bytes,
@@ -6775,7 +6803,7 @@ fn f393_replay_r1_case(count: usize, observe: bool) -> (Vec<u8>, F393ReplayCarri
         "F393 R1 inventory contains only the requested ordinary paragraphs"
     );
     assert!(
-        body.source.is_some(),
+        body.scoped_source().is_some(),
         "F393 R1 body must retain actual current Source"
     );
     let current_source = evaluation
@@ -6833,7 +6861,7 @@ fn f393_replay_r1_case(count: usize, observe: bool) -> (Vec<u8>, F393ReplayCarri
         result.expect("F393 R1 actual replay must succeed before intended duplicate RED");
     assert_eq!(
         replayed.bytes(),
-        body.raw.as_slice(),
+        body.bytes(),
         "F393 R1 no-tag actual replay bytes"
     );
     let TemplateReplay::Scoped(source) = &replayed else {
@@ -8248,8 +8276,7 @@ fn f380_projected_header_factory_keeps_actual_arcs_and_resolved_wires() {
             .compose_sources(&[(
                 Some(
                     program
-                        .source
-                        .as_ref()
+                        .scoped_source()
                         .expect("actual program Source")
                         .as_ref(),
                 ),
@@ -8706,7 +8733,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
         let selected = evaluation
             .operation
             .compose_sources(&[(
-                Some(body.source.as_ref().unwrap().as_ref()),
+                Some(body.scoped_source().unwrap().as_ref()),
                 selected_start..selected_end,
                 &[],
             )])
@@ -8744,7 +8771,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
         let imported =
             result.expect("genuine first/fresh/current import must succeed before source credit");
         assert_eq!(imported.items.len(), count);
-        assert!(imported.source.is_some());
+        assert!(imported.scoped_source().is_some());
         assert_eq!(observations.len(), 1);
         assert!(observations[0].missing_original_header_sources.is_empty());
         assert_eq!(
@@ -8934,7 +8961,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
             );
             assert_eq!(values(replacement, b"pStyle", W_NS, b"val"), ["HeaderOnly"]);
         }
-        let parent = imported.source.as_ref().unwrap();
+        let parent = imported.scoped_source().unwrap();
         let begin = imported.items[0].range.start - imported.ranges[0].start;
         let end = imported.items[count - 1].range.end - imported.ranges[0].start;
         let middle = evaluation
@@ -8949,7 +8976,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
             canonical_root_base(&mut working, body, &pending_drawings, &mut evaluation).unwrap();
         let begin = fresh.items[first].range.start - fresh.ranges[0].start;
         let end = fresh.items[first + count - 1].range.end - fresh.ranges[0].start;
-        let root = fresh.source.as_ref().unwrap();
+        let root = fresh.scoped_source().unwrap();
         let produced = evaluation
             .operation
             .compose_sources(&[

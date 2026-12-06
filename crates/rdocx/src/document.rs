@@ -19306,12 +19306,74 @@ fn restart_merges_continued_below(table: &mut CT_Tbl, row_index: usize) -> Resul
     Ok(())
 }
 
+#[cfg(test)]
+#[test]
+fn scoped_template_main_publication_shares_actual_package_storage() {
+    let mut seed = Document::new();
+    seed.add_paragraph("before");
+    let original = Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+    let main = original.doc_part_name.clone();
+    let original_storage = Arc::clone(original.package.get_part_shared(&main).unwrap());
+    for (text, inserts_w14) in [("replacement", false), ("replacement w14:raw", true)] {
+        let (mut current, lineage) =
+            crate::template::TemplateWordLineage::clone_for_staging(&original);
+        let xml = format!(
+            r#"<w:document xmlns:w="{WORD_NAMESPACE}"><w:body><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>"#,
+        );
+        let mut operation =
+            rdocx_oxml::document::ScopedWordOperation::new(original_storage.as_slice());
+        let source = operation
+            .compose_sources(&[(None, 0..0, xml.as_bytes())])
+            .unwrap();
+        let pointer = source.as_bytes().as_ptr();
+        let mut expected = xml.into_bytes();
+        declare_w14_on_part_root(&mut expected).unwrap();
+        let mut sources = TemplateMainSources::default();
+        let mut writer = TemplateMainWriter {
+            operation: &mut operation,
+            lineage: &lineage,
+            sources: &mut sources,
+        };
+        set_story_source_xml_in(
+            &mut current,
+            &main,
+            Vec::new(),
+            Some((&mut writer, source, ScopedStoryPublication::ShareMain)),
+        )
+        .unwrap();
+
+        let package = current.package.get_part_shared(&main).unwrap();
+        let (published, reader) = writer.sources.published_main.as_ref().unwrap();
+        assert!(Arc::ptr_eq(package, published));
+        assert!(Arc::ptr_eq(
+            writer.sources.reader_source.as_ref().unwrap(),
+            reader
+        ));
+        assert_eq!(package.as_slice(), expected);
+        assert_eq!(package.as_ptr(), reader.as_bytes().as_ptr());
+        if !inserts_w14 {
+            assert_eq!(package.as_ptr(), pointer);
+        }
+        assert_eq!(current.paragraph(0).unwrap().text(), text);
+        assert!(Arc::ptr_eq(
+            original.package.get_part_shared(&main).unwrap(),
+            &original_storage,
+        ));
+        assert_eq!(original.paragraph(0).unwrap().text(), "before");
+    }
+}
+
 pub(crate) fn set_story_source_xml(
     document: &mut Document,
     part_name: &str,
     xml: Vec<u8>,
 ) -> Result<()> {
     set_story_source_xml_in(document, part_name, xml, None)
+}
+
+enum ScopedStoryPublication {
+    Copy,
+    ShareMain,
 }
 
 fn set_story_source_xml_in(
@@ -19321,6 +19383,7 @@ fn set_story_source_xml_in(
     mut scoped: Option<(
         &mut TemplateMainWriter<'_, '_>,
         rdocx_oxml::document::ScopedWordSource,
+        ScopedStoryPublication,
     )>,
 ) -> Result<()> {
     if part_name == document.doc_part_name {
@@ -19348,21 +19411,28 @@ fn set_story_source_xml_in(
                 "cannot serialize a modified document with a shadowed `{prefix}` namespace"
             )));
         }
-        let (xml, mut main_scoped) = if let Some((template, source)) = scoped.take() {
+        let (xml, mut main_scoped) = if let Some((template, source, publication)) = scoped.take() {
             let source = template.operation.declare_source_w14_on_root(source)?;
-            let retained = template.operation.repeat_source(&source)?;
-            (
-                template.operation.finish_source(retained)?,
-                Some((template, source)),
-            )
+            let (xml, source) = match publication {
+                ScopedStoryPublication::Copy => {
+                    let retained = template.operation.repeat_source(&source)?;
+                    (
+                        Arc::new(template.operation.finish_source(retained)?),
+                        source,
+                    )
+                }
+                ScopedStoryPublication::ShareMain => {
+                    template.operation.share_template_main_publication(source)?
+                }
+            };
+            (xml, Some((template, source)))
         } else {
             let mut xml = xml;
             declare_writer_root_bindings(&mut xml, &WRITER_ROOT_BINDINGS)?;
             declare_w14_on_part_root(&mut xml)?;
-            (xml, None)
+            (Arc::new(xml), None)
         };
         let namespace_scopes = document_namespace_scopes(&xml)?;
-        let xml = Arc::new(xml);
         let rebuilt = if main_scoped.is_none() {
             document.source_blocks(&xml)
         } else {
@@ -19435,7 +19505,7 @@ fn set_story_source_xml_in(
             !blocked,
         );
     } else if document.comments_part_name.as_deref() == Some(part_name) {
-        let mut comments = if let Some((writer, source)) = scoped.as_mut() {
+        let mut comments = if let Some((writer, source, _)) = scoped.as_mut() {
             #[cfg(test)]
             crate::field::F378_IMPORT_OBSERVATIONS.with(|rows| {
                 if let Some(row) = rows.borrow_mut().as_mut().and_then(|rows| rows.last_mut())
@@ -19474,7 +19544,7 @@ fn set_story_source_xml_in(
         // Existing ordinary/scoped model writer emits the generated attributes.
         document.comments_dirty = changed;
     } else if document.footnotes_part_name.as_deref() == Some(part_name) {
-        document.footnotes = Arc::new(if let Some((template, source)) = scoped.as_mut() {
+        document.footnotes = Arc::new(if let Some((template, source, _)) = scoped.as_mut() {
             #[cfg(test)]
             crate::field::note_f380_suffix_work(|work| {
                 work.source_attempts[4] += 1;
@@ -19500,7 +19570,7 @@ fn set_story_source_xml_in(
     } else {
         document.package.set_part(part_name, xml);
     }
-    if let Some((template, source)) = scoped {
+    if let Some((template, source, _)) = scoped {
         let bytes = document
             .package
             .get_part_shared(part_name)
@@ -21051,21 +21121,20 @@ fn copy_template_source_range(
     }
 }
 
-fn retain_template_source_range(
+fn template_program_content(
+    source: &StorySource<'_>,
     range: Range<usize>,
     scoped: &mut Option<(
         &mut rdocx_oxml::document::ScopedWordOperation<'_>,
         &rdocx_oxml::document::ScopedWordSource,
     )>,
-) -> Result<Option<Arc<rdocx_oxml::document::ScopedWordSource>>> {
+) -> Result<crate::template::TemplateProgramContent> {
+    use crate::template::TemplateProgramContent;
     if let Some((operation, parent)) = scoped {
-        Ok(Some(Arc::new(operation.compose_sources(&[(
-            Some(*parent),
-            range,
-            &[],
-        )])?)))
+        let selected = operation.compose_sources(&[(Some(*parent), range, &[])])?;
+        Ok(TemplateProgramContent::Scoped(Arc::new(selected)))
     } else {
-        Ok(None)
+        Ok(TemplateProgramContent::Bytes(source.xml[range].to_vec()))
     }
 }
 
@@ -21159,8 +21228,7 @@ fn prepare_template_source_programs_in(
             story: qualified[index].0.clone(),
             part: source.part_name.clone(),
             ranges,
-            raw: copy_template_source_range(source, owner.full.clone(), &mut scoped)?,
-            source: retain_template_source_range(owner.full.clone(), &mut scoped)?,
+            content: template_program_content(source, owner.full.clone(), &mut scoped)?,
             scope: scopes[&owner.full.start].clone(),
             required_paragraph: owner.kind == StoryKind::TableCell,
             table_rows: false,
@@ -21192,8 +21260,7 @@ fn prepare_template_source_programs_in(
                     story: qualified[index].0.clone(),
                     part: source.part_name.clone(),
                     ranges: vec![item.full.clone()],
-                    raw: copy_template_source_range(source, item.full.clone(), &mut scoped)?,
-                    source: retain_template_source_range(item.full.clone(), &mut scoped)?,
+                    content: template_program_content(source, item.full.clone(), &mut scoped)?,
                     scope: item_scopes[&item.full.start].clone(),
                     required_paragraph: false,
                     table_rows: false,
@@ -21322,8 +21389,7 @@ fn prepare_template_source_programs_in(
                     story: story.clone(),
                     part: source.part_name.clone(),
                     ranges: vec![item.full.clone()],
-                    raw: copy_template_source_range(source, item.full.clone(), &mut scoped)?,
-                    source: retain_template_source_range(item.full.clone(), &mut scoped)?,
+                    content: template_program_content(source, item.full.clone(), &mut scoped)?,
                     scope: item_scopes[&item.full.start].clone(),
                     required_paragraph: false,
                     table_rows: true,
@@ -44475,7 +44541,12 @@ impl Document {
                 pieces.push((Some(parent.as_ref()), end..parent.as_bytes().len(), &[]));
             }
             let updated = writer.operation.compose_sources(&pieces)?;
-            set_story_source_xml_in(self, &part, Vec::new(), Some((writer, updated)))?;
+            set_story_source_xml_in(
+                self,
+                &part,
+                Vec::new(),
+                Some((writer, updated, ScopedStoryPublication::Copy)),
+            )?;
             let source = writer
                 .sources
                 .published_main
@@ -44569,7 +44640,12 @@ impl Document {
                 ])?;
                 let retained = writer.operation.repeat_source(&updated)?;
                 let bytes = writer.operation.finish_source(retained)?;
-                set_story_source_xml_in(self, &part, bytes, Some((writer, updated)))?;
+                set_story_source_xml_in(
+                    self,
+                    &part,
+                    bytes,
+                    Some((writer, updated, ScopedStoryPublication::Copy)),
+                )?;
             } else {
                 let mut xml = source.xml.into_owned();
                 let note = close_content_fragment_namespaces(&xml[owner.full.clone()], &scope)?;
@@ -56726,7 +56802,7 @@ impl Document {
         lineage: &crate::template::TemplateWordLineage<'frozen>,
         sources: &mut TemplateMainSources,
     ) -> Result<()> {
-        if program.raw == replacement.as_bytes() {
+        if program.bytes() == replacement.as_bytes() {
             return Ok(());
         }
         let mut context = TemplateMainWriter {
@@ -56768,7 +56844,7 @@ impl Document {
             .ok_or_else(|| {
                 Error::Other("template physical owner disappeared during staging".into())
             })?;
-        if source.as_bytes().get(owner.full.clone()) != Some(program.raw.as_slice()) {
+        if source.as_bytes().get(owner.full.clone()) != Some(program.bytes()) {
             return Err(Error::Other(
                 "template original owner changed during staged dependency allocation".into(),
             ));
@@ -56783,9 +56859,22 @@ impl Document {
             (Some(&replacement), 0..replacement.as_bytes().len(), &[]),
             (Some(&source), owner.full.end..source.as_bytes().len(), &[]),
         ])?;
-        let retained = context.operation.repeat_source(&updated)?;
-        let bytes = context.operation.finish_source(retained)?;
-        set_story_source_xml_in(self, part, bytes, Some((&mut context, updated)))
+        let (bytes, publication) =
+            if part == &self.doc_part_name && program.story.kind() == StoryKind::Body {
+                (Vec::new(), ScopedStoryPublication::ShareMain)
+            } else {
+                let retained = context.operation.repeat_source(&updated)?;
+                (
+                    context.operation.finish_source(retained)?,
+                    ScopedStoryPublication::Copy,
+                )
+            };
+        set_story_source_xml_in(
+            self,
+            part,
+            bytes,
+            Some((&mut context, updated, publication)),
+        )
     }
 
     pub(crate) fn claim_pending_drawing_ids(
@@ -56963,7 +57052,7 @@ impl Document {
             TemplateFragmentSelection::Source(selected) => {
                 let selected = *selected;
                 let selected = if source.table_rows {
-                    let parent = source.source.as_ref().ok_or_else(|| {
+                    let parent = source.scoped_source().ok_or_else(|| {
                         Error::Other("selected table has no source companion".into())
                     })?;
                     let start = source
@@ -56991,7 +57080,7 @@ impl Document {
             }
             TemplateFragmentSelection::Bytes(selected) => {
                 let selected = if source.table_rows {
-                    let mut raw = source.raw.clone();
+                    let mut raw = source.bytes().to_vec();
                     let start = source
                         .items
                         .first()
@@ -57229,7 +57318,12 @@ impl Document {
                     lineage: &evaluation.lineage,
                     sources: &mut evaluation.sources,
                 };
-                set_story_source_xml_in(self, &part, emitted, Some((&mut writer, produced)))?;
+                set_story_source_xml_in(
+                    self,
+                    &part,
+                    emitted,
+                    Some((&mut writer, produced, ScopedStoryPublication::Copy)),
+                )?;
                 #[cfg(test)]
                 crate::field::F378_IMPORT_OBSERVATIONS.with(|rows| {
                     if let Some(row) = rows.borrow_mut().as_mut().and_then(|rows| rows.last_mut()) {
@@ -57275,7 +57369,7 @@ impl Document {
         program: &crate::template::TemplateProgram,
         replacement: Vec<u8>,
     ) -> Result<()> {
-        if program.raw == replacement {
+        if program.bytes() == replacement.as_slice() {
             return Ok(());
         }
         // Allocation already canonicalized identifiers. Another prepare here
@@ -57301,7 +57395,7 @@ impl Document {
             })?;
         let part = source.part_name.clone();
         let mut xml = source.xml.into_owned();
-        if xml[owner.full.clone()] != program.raw {
+        if &xml[owner.full.clone()] != program.bytes() {
             return Err(Error::Other(
                 "template original owner changed during staged dependency allocation".into(),
             ));
@@ -57408,7 +57502,12 @@ impl Document {
         let xml = context.operation.finish_source(retained)?;
         #[cfg(test)]
         crate::field::note_f380_suffix_work(|work| work.source_completed[2] += 1);
-        set_story_source_xml_in(self, part, xml, Some((&mut context, source)))
+        set_story_source_xml_in(
+            self,
+            part,
+            xml,
+            Some((&mut context, source, ScopedStoryPublication::Copy)),
+        )
     }
 
     pub(crate) fn template_chart_parts(&self) -> Vec<(String, Vec<u8>)> {
@@ -67176,7 +67275,7 @@ mod tests {
         if source_branch {
             assert!(headers[0].source_parent.is_some());
         }
-        // The real helper asserted imported.source matches source_branch before
+        // The real helper checked the imported Source branch before
         // its finalizer returned, so neither branch is inferred from a counter.
         assert!(matches!(result.unwrap(), Err(Error::Other(message)) if message == F407_ORPHAN));
         f407_assert_unchanged(&mut document, &mut held, &before);
@@ -75237,23 +75336,23 @@ mod tests {
                     crate::template::f382_import_repeated_comment_fixture(&donor, source_branch)
                         .unwrap();
                 assert_eq!(
-                    imported.source.is_some(),
+                    imported.scoped_source().is_some(),
                     source_branch,
                     "{label} actual returned Source branch"
                 );
-                if let Some(source) = &imported.source {
+                if let Some(source) = imported.scoped_source() {
                     assert_eq!(
                         source.as_bytes(),
-                        imported.raw.as_slice(),
+                        imported.bytes(),
                         "actual returned same program bytes"
                     );
                 }
                 println!(
                     "F382 {label} imported actual program {}",
-                    String::from_utf8_lossy(&imported.raw)
+                    String::from_utf8_lossy(imported.bytes())
                 );
                 let closed =
-                    close_content_fragment_namespaces(&imported.raw, &imported.scope).unwrap();
+                    close_content_fragment_namespaces(imported.bytes(), &imported.scope).unwrap();
                 let events = markers(&closed);
                 assert_eq!(events.len(), 3, "{label} selected full111 returned owner");
                 assert!(events.iter().all(|(_, id)| id == &events[0].1));
@@ -75943,13 +76042,14 @@ mod tests {
             assert_eq!(a.ranges, b.ranges);
             assert_eq!(&a.scope, expected_scope);
             assert_eq!(a.scope, b.scope);
-            assert_eq!(a.raw, b.raw);
+            assert_eq!(a.bytes(), b.bytes());
             assert_eq!(a.required_paragraph, b.required_paragraph);
             assert_eq!(a.table_rows, b.table_rows);
-            assert!(a.source.is_none());
+            assert!(a.scoped_source().is_none());
             assert_eq!(b.ranges.len(), 1);
-            let selected = b.source.as_ref().expect("actual current Source");
-            assert_eq!(selected.as_bytes(), b.raw.as_slice());
+            let selected = b.scoped_source().expect("actual current Source");
+            assert_eq!(selected.as_bytes(), b.bytes());
+            assert!(std::ptr::eq(selected.as_bytes(), b.bytes()));
             assert_eq!(selected.as_bytes(), &parent.as_bytes()[b.ranges[0].clone()]);
             let copied = operation.repeat_source(selected).unwrap();
             assert_eq!(copied.as_bytes(), selected.as_bytes());
@@ -76552,16 +76652,16 @@ mod tests {
             assert_eq!(a.part, b.part);
             assert_eq!(a.ranges, b.ranges);
             assert_eq!(a.scope, b.scope);
-            assert_eq!(a.raw, b.raw);
+            assert_eq!(a.bytes(), b.bytes());
             assert_eq!(a.required_paragraph, b.required_paragraph);
             assert_eq!(a.table_rows, b.table_rows);
-            assert!(a.source.is_none());
+            assert!(a.scoped_source().is_none());
             assert_eq!(b.ranges.len(), 1, "fixture has one actual owner interval");
             let selected = b
-                .source
-                .as_ref()
+                .scoped_source()
                 .expect("actual current scoped Source handback");
-            assert_eq!(selected.as_bytes(), b.raw.as_slice());
+            assert_eq!(selected.as_bytes(), b.bytes());
+            assert!(std::ptr::eq(selected.as_bytes(), b.bytes()));
             assert_eq!(selected.as_bytes(), &parent.as_bytes()[b.ranges[0].clone()]);
             let copied = operation.repeat_source(selected).unwrap();
             assert_eq!(copied.as_bytes(), selected.as_bytes());
@@ -127302,7 +127402,7 @@ fn scoped_template_returned_field_preparation_uses_same_operation_before_next_wr
     let programs = current
         .template_programs_scoped(&mut operation, &lineage, &mut sources)
         .unwrap();
-    let source = programs[0].source.as_ref().unwrap();
+    let source = programs[0].scoped_source().unwrap();
     assert!(
         std::str::from_utf8(source.as_bytes())
             .unwrap()
@@ -127751,7 +127851,7 @@ fn scoped_template_revision_installer_prepares_sibling_fields_without_losing_oth
         .iter()
         .find(|program| program.story.kind() == StoryKind::Body)
         .unwrap();
-    let source = body.source.as_ref().unwrap();
+    let source = body.scoped_source().unwrap();
     let item = &body.items[0];
     let paragraph = operation
         .compose_sources(&[(
@@ -128069,7 +128169,13 @@ fn scoped_template_comments_dirty_refresh_and_fragment_reader_keep_actual_fields
         assert_eq!(output.as_bytes(), ordinary_bytes);
         let retained = writer.operation.repeat_source(&output).unwrap();
         let bytes = writer.operation.finish_source(retained).unwrap();
-        set_story_source_xml_in(&mut loaded, part, bytes, Some((&mut writer, output))).unwrap();
+        set_story_source_xml_in(
+            &mut loaded,
+            part,
+            bytes,
+            Some((&mut writer, output, ScopedStoryPublication::Copy)),
+        )
+        .unwrap();
         Arc::clone(
             writer
                 .sources
