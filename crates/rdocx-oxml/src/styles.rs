@@ -10266,9 +10266,93 @@ mod tests {
         ]
         .map(|token| serialized.find(token).unwrap());
         assert!(positions.windows(2).all(|pair| pair[0] < pair[1]));
-        assert!(serialized.contains(&format!(
-            r#"<q:pPr xmlns:q="{W_NS}"><q:spacing q:after="0"/></q:pPr>"#
-        )));
+        let expected = r#"<q:pPr><q:spacing q:after="0"/></q:pPr>"#;
+        assert_eq!(serialized.matches(expected).count(), 1);
+        let mut reader = quick_xml::NsReader::from_str(&serialized);
+        let mut path: Vec<(bool, Vec<u8>)> = Vec::new();
+        let mut selected_depth = None;
+        let mut property_start = None;
+        let mut counts = [0, 0, 0];
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let word = matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes());
+            let start = matches!(&event, quick_xml::events::Event::Start(_));
+            match event {
+                quick_xml::events::Event::Start(element)
+                | quick_xml::events::Event::Empty(element) => {
+                    let local = element.local_name().as_ref().to_vec();
+                    if word && local.as_slice() == b"style" {
+                        let corpus = element.attributes().map(|attribute| attribute.unwrap()).any(|attribute| {
+                            let (namespace, name) = reader.resolver().resolve_attribute(attribute.key);
+                            matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes())
+                                && name.as_ref() == b"styleId" && attribute.value.as_ref() == b"Corpus"
+                        });
+                        if corpus {
+                            assert!(start);
+                            assert_eq!(path, vec![(true, b"styles".to_vec())]);
+                            assert_eq!(
+                                element
+                                    .attributes()
+                                    .map(|attribute| attribute.unwrap())
+                                    .filter(|attribute| attribute.key.as_ref() == b"xmlns:q"
+                                        && attribute.value.as_ref() == W_NS.as_bytes())
+                                    .count(),
+                                1
+                            );
+                            selected_depth = Some(path.len());
+                            counts[0] += 1;
+                        }
+                    }
+                    if let Some(depth) = selected_depth {
+                        if path.len() == depth + 1 && local.as_slice() == b"pPr" {
+                            assert!(start && word && element.name().as_ref() == b"q:pPr");
+                            property_start = Some(before);
+                            counts[1] += 1;
+                        }
+                        if path.len() == depth + 2
+                            && path
+                                .last()
+                                .is_some_and(|(word, local)| *word && local.as_slice() == b"pPr")
+                            && local.as_slice() == b"spacing"
+                        {
+                            assert!(word && element.name().as_ref() == b"q:spacing");
+                            assert_eq!(element.attributes().map(|attribute| attribute.unwrap()).filter(|attribute| {
+                                let (namespace, name) = reader.resolver().resolve_attribute(attribute.key);
+                                matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes())
+                                    && name.as_ref() == b"after" && attribute.key.as_ref() == b"q:after" && attribute.value.as_ref() == b"0"
+                            }).count(), 1);
+                            counts[2] += 1;
+                        }
+                    }
+                    if start {
+                        path.push((word, local));
+                    }
+                }
+                quick_xml::events::Event::End(_) => {
+                    if let Some(depth) = selected_depth {
+                        if path.len() == depth + 2
+                            && path
+                                .last()
+                                .is_some_and(|(word, local)| *word && local.as_slice() == b"pPr")
+                        {
+                            assert_eq!(
+                                &serialized[property_start.take().unwrap()
+                                    ..reader.buffer_position() as usize],
+                                expected
+                            );
+                        }
+                        if path.len() == depth + 1 {
+                            selected_depth = None;
+                        }
+                    }
+                    path.pop().unwrap();
+                }
+                quick_xml::events::Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(counts, [1, 1, 1]);
         assert_eq!(serialized.matches("name-trivia").count(), 1);
         assert_eq!(serialized.matches("next kept").count(), 1);
         assert_eq!(serialized.matches("link-trivia").count(), 1);
