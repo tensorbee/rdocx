@@ -17395,3 +17395,11 @@ Strict Clippy reports an unnecessary Option dereference in the new cleared borde
 ## Q-S961-INT-3378, Select the last border supplier directly in both controls
 
 Strict Clippy reports two complete forward scans when the new controls select the last known border supplier. Use the direct reverse selection in both fixtures. Keep the same real parsed supplier and all scope and physical error assertions.
+
+## Q-S961-INT-3379, Use explicit role labels in the corpus frame control
+
+The revised lower corpus control does not compile because its private XML write role type does not implement Debug. Keep the two real Source and Publication operands and use static labels in the failure message. Repeat the complete lower corpus control and strict lint gates.
+
+## Q-S961-INT-3380, Bound the stalled LibreOffice conversion and retain the exact successful retry
+
+The pinned conditional table case found the expected executables, then the owned headless process stalled after macOS service connection errors. The integrator stopped only that authenticated process and kept the resulting failed receipt. The exact current integration executable then passed the complete case in a bounded retry with the same authenticated oracle tools and input.
