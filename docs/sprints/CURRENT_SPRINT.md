@@ -18522,3 +18522,13 @@ The private F286 metadata case uses the expanded 29-endpoint closure as a filena
 ## Q-S961-INT-3432, Verify the checked binding publisher under both All modes
 
 The private F286 NativeAll and PythonAll binding cases omit LocalCell and reach the checked publisher while the fault control expects the direct publisher. Meet the real reached-route contract, preserving the direct fault and atomicity checks on configurations that actually publish directly. Under both All modes verify the checked publication and that the direct fault remains unvisited.
+
+## Q-S961-INT-3433, Measure namespace payload in the scoped comment ancestry scan
+
+The fourth independent Q3312 review found that the new ownership reader records its event and byte extent but leaves local declaration rows and copied prefix and URI bytes out of the measured work. Count the bindings actually accepted by this reader before the first refusal, or reuse an equivalent already measured scan. Preserve the original factories, opaque refusal and F407.
+
+## Q-S961-INT-3434, Remove a repeated full-item copy when nested replay does no work
+
+The Q3225 exact follow-up reproduced the original F360 failure with the scoped single carrier active. The final replay asks for 983 Field bytes after 28419 of 29302 are used. Immediately before this the existing nested splice copies already materialized complete items with no child replacement pieces. Require exact evidence of the owner and earlier admission before removing redundant materialization. Keep the applicable errors, all normal nested routes and the original unchanged deciding tests.
+
+F-X320 A9c has a genuine Word 16.115.3 open and save receipt for the pinned candidate. The ordinary current Native generator independently reproduced the recorded candidate hash. Update the recorded Word version and build in the evidence commit and verify the exact candidate again on the frozen final source. F-X329 W1 and W2 already hold their informative installed Word results on the specified inputs.
