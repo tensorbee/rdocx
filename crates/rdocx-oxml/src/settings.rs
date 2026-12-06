@@ -4668,7 +4668,7 @@ mod tests {
             .num_start = Some(5);
         let rewritten = String::from_utf8(document.to_xml().unwrap()).unwrap();
         assert!(
-            rewritten.contains(r#"<x:keep x:flag="section-exact"/>"#),
+            rewritten.contains(r#"<x:keep x:flag="section-exact" xmlns:x="urn:producer"/>"#),
             "{rewritten}"
         );
         assert!(

@@ -2054,6 +2054,10 @@ duplicate representation. Malformed records and incompatible actual
 namespace requirements refuse publication. The real section root supplies only
 required declarations, while leaf bytes remain unchanged. Raw siblings whose
 meaning cannot be preserved under that root refuse at their reached seats.
+If the inherited frame is unavailable, each external dependency must have
+one matching explicit declaration on the actual section root before the leaf
+overlay. Publication compares the complete source and destination meanings
+at the ordinary raw sibling's actual write.
 Opaque-only page-size owners preserve unchanged state and refuse an authored
 Some value they cannot own. Direct assignment is not rolled back by that refusal.
 Source identity and Styles selection remain independent checks. Emitted column

@@ -11108,6 +11108,7 @@ struct SectionLeafReplay<'a, 'frame> {
     leaves: &'a mut [SectionLeafRow],
     before_frame: &'a [(&'frame str, &'frame str)],
     before_known: bool,
+    root_declarations_before: &'a [(String, String)],
     work: &'a mut SectionLeafWork,
     failure: &'a mut SectionLeafFailure,
 }
@@ -14546,6 +14547,26 @@ impl CT_SectPr {
         }
     }
 
+    // This is current pre-overlay OUTPUT meaning, never historical Source custody.
+    // Each dependency needs its own unique actual physical root declaration.
+    fn section_root_covers_namespace_uses(
+        required: &[(String, Option<String>)],
+        root_declarations_before: &[(String, String)],
+    ) -> bool {
+        required.iter().all(|(prefix, uri)| {
+            let Some(uri) = uri else {
+                return false;
+            };
+            let mut declarations = root_declarations_before
+                .iter()
+                .filter(|(candidate, _)| candidate == prefix);
+            declarations
+                .next()
+                .is_some_and(|(_, declared)| declared == uri)
+                && declarations.next().is_none()
+        })
+    }
+
     fn write_section_raw<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
@@ -14590,7 +14611,13 @@ impl CT_SectPr {
             let prior = Self::section_namespace_uses(raw, before_frame, work, None, &mut lost_read);
             let prior =
                 Self::section_leaf_namespace_result(prior, index, lost_read, failure, work)?;
-            if !before_known && !prior.is_empty() {
+            if !before_known
+                && !prior.is_empty()
+                && !Self::section_root_covers_namespace_uses(
+                    &prior,
+                    replay.root_declarations_before,
+                )
+            {
                 return Err(OxmlError::InvalidValue(
                     "ordinary raw section sibling has unavailable original output bindings".into(),
                 ));
@@ -16042,6 +16069,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16079,6 +16107,7 @@ impl CT_SectPr {
                             leaves: &mut leaves,
                             before_frame: &before_frame,
                             before_known,
+                            root_declarations_before: &original_declarations_before,
                             work: &mut leaf_work,
                             failure: &mut leaf_failure,
                         },
@@ -16096,6 +16125,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16133,6 +16163,7 @@ impl CT_SectPr {
                             leaves: &mut leaves,
                             before_frame: &before_frame,
                             before_known,
+                            root_declarations_before: &original_declarations_before,
                             work: &mut leaf_work,
                             failure: &mut leaf_failure,
                         },
@@ -16188,6 +16219,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16241,6 +16273,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16278,6 +16311,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16336,6 +16370,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16400,6 +16435,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16464,6 +16500,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16506,6 +16543,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16576,6 +16614,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16617,6 +16656,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16727,6 +16767,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16764,6 +16805,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16804,6 +16846,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16898,6 +16941,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16912,6 +16956,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16925,6 +16970,7 @@ impl CT_SectPr {
                         leaves: &mut leaves,
                         before_frame: &before_frame,
                         before_known,
+                        root_declarations_before: &original_declarations_before,
                         work: &mut leaf_work,
                         failure: &mut leaf_failure,
                     },
@@ -16944,6 +16990,7 @@ impl CT_SectPr {
                             leaves: &mut leaves,
                             before_frame: &before_frame,
                             before_known,
+                            root_declarations_before: &original_declarations_before,
                             work: &mut leaf_work,
                             failure: &mut leaf_failure,
                         },
@@ -17063,6 +17110,7 @@ impl CT_SectPr {
                         leaves: &mut *(leaves),
                         before_frame,
                         before_known,
+                        root_declarations_before: replay.root_declarations_before,
                         work: &mut *(leaf_work),
                         failure: &mut *(failure),
                     },
@@ -17113,6 +17161,7 @@ impl CT_SectPr {
                                 leaves: &mut *(leaves),
                                 before_frame,
                                 before_known,
+                                root_declarations_before: replay.root_declarations_before,
                                 work: &mut *(leaf_work),
                                 failure: &mut *(failure),
                             },
@@ -17143,6 +17192,7 @@ impl CT_SectPr {
                         leaves: &mut *(leaves),
                         before_frame,
                         before_known,
+                        root_declarations_before: replay.root_declarations_before,
                         work: &mut *(leaf_work),
                         failure: &mut *(failure),
                     },
@@ -29545,6 +29595,259 @@ mod tests {
                 Some(27)
             );
         }
+    }
+
+    #[test]
+    fn q3224_original_root_only_corpus_keeps_exact_siblings_across_edits_and_reopen() {
+        let xml = r#"<x:sectPr xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:corpus="urn:s91:corpus" corpus:stamp="opaque-attribute"><x:pgSz x:w="12240" x:h="15840"/><x:pgMar x:top="1440" x:right="1440" x:bottom="1440" x:left="1440" x:header="720" x:footer="720" x:gutter="0"/><corpus:keep key="one"/><corpus:keep key="two"/></x:sectPr>"#;
+        let opaque = br#"<corpus:keep key="one"/><corpus:keep key="two"/>"#;
+        let mut section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        assert_eq!(section.margin_left, Some(Twips(1440)));
+        for left in [1440, 1600] {
+            section.margin_left = Some(Twips(left));
+            let before = section.clone();
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            let output = writer.into_inner();
+            assert_eq!(
+                output
+                    .windows(opaque.len())
+                    .filter(|bytes| *bytes == opaque)
+                    .count(),
+                1
+            );
+            let text = std::str::from_utf8(&output).unwrap();
+            assert!(text.contains("corpus:stamp=\"opaque-attribute\""));
+            assert!(text.contains("xmlns:corpus=\"urn:s91:corpus\""));
+            assert_eq!(section, before);
+            section = f408_section_in_ordinary_document(&output);
+            assert_eq!(section.margin_left, Some(Twips(left)));
+        }
+        let context = [("w", W_NS), ("x", W_NS), ("corpus", "urn:s91:corpus")];
+        let mut detached = Writer::new(Vec::new());
+        assert_eq!(
+            section
+                .write_xml_role(
+                    &mut detached,
+                    crate::text::XmlWriteRole::Publication,
+                    Some(&context),
+                )
+                .unwrap_err()
+                .to_string(),
+            "invalid value: retained raw XML namespace meaning would change"
+        );
+        let mut parent = BytesStart::new("w:document");
+        parent.push_attribute(("xmlns:w", W_NS));
+        parent.push_attribute(("xmlns:x", W_NS));
+        parent.push_attribute(("xmlns:corpus", "urn:s91:corpus"));
+        for (label, role) in [
+            ("Source", crate::text::XmlWriteRole::Source),
+            ("Publication", crate::text::XmlWriteRole::Publication),
+        ] {
+            let mut output = Writer::new(Vec::new());
+            output.write_event(Event::Start(parent.borrow())).unwrap();
+            let _frame = crate::text::emitted_root_binding_scope(&parent, 0, false).unwrap();
+            output
+                .write_event(Event::Start(BytesStart::new("w:body")))
+                .unwrap();
+            section
+                .write_xml_role(&mut output, role, Some(&context))
+                .unwrap_or_else(|error| panic!("equivalent {label} root: {error}"));
+            output
+                .write_event(Event::End(BytesEnd::new("w:body")))
+                .unwrap();
+            output
+                .write_event(Event::End(BytesEnd::new("w:document")))
+                .unwrap();
+            assert_eq!(
+                output
+                    .get_ref()
+                    .windows(opaque.len())
+                    .filter(|bytes| *bytes == opaque)
+                    .count(),
+                1
+            );
+        }
+    }
+
+    #[test]
+    fn q3224_root_coverage_is_complete_unique_and_default_explicit() {
+        let required = vec![("corpus".to_owned(), Some("urn:s91:corpus".to_owned()))];
+        let declared = vec![("corpus".to_owned(), "urn:s91:corpus".to_owned())];
+        assert!(CT_SectPr::section_root_covers_namespace_uses(
+            &required, &declared
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &required,
+            &[]
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &required,
+            &[("corpus".into(), "urn:foreign".into())]
+        ));
+        let mut duplicate = declared.clone();
+        duplicate.extend(declared.iter().cloned());
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &required, &duplicate
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &[("corpus".into(), None)],
+            &declared
+        ));
+        let mut two = required.clone();
+        two.push(("missing".into(), Some("urn:missing".into())));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &two, &declared
+        ));
+        assert!(CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), Some(String::new()))],
+            &[(String::new(), String::new())]
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), Some(String::new()))],
+            &[]
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), None)],
+            &[(String::new(), String::new())]
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), Some("urn:bound".into()))],
+            &[(String::new(), String::new())]
+        ));
+        assert!(CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), Some("urn:bound".into()))],
+            &[(String::new(), "urn:bound".into())]
+        ));
+    }
+
+    #[test]
+    fn q3224_public_raw_mutations_cannot_borrow_planned_or_unrelated_prefixes() {
+        let xml = format!(
+            r#"<x:sectPr xmlns:x="{W_NS}" xmlns:corpus="urn:s91:corpus" corpus:stamp="opaque-attribute"><x:pgSz x:w="12240"/><corpus:keep key="one"/><corpus:keep key="two"/></x:sectPr>"#
+        );
+        let original = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        for raw in [
+            b"<missing:keep/>".as_slice(),
+            b"<corpus:pair missing:flag='keep'/>".as_slice(),
+            b"<x:unknown/>".as_slice(),
+        ] {
+            let mut current = original.clone();
+            current.push_extra_xml(raw.to_vec(), 8, 2);
+            let before = current.clone();
+            let error = current.to_xml(&mut Writer::new(Vec::new())).unwrap_err();
+            assert!(
+                error.to_string().contains(
+                    "ordinary raw section sibling has unavailable original output bindings"
+                )
+            );
+            assert_eq!(current, before);
+        }
+        let mut missing_root = original.clone();
+        let index = missing_root
+            .extra_xml
+            .iter()
+            .zip(&missing_root.extra_xml_positions)
+            .position(|(raw, position)| CT_SectPr::raw_position_is_root_attributes(position, raw))
+            .unwrap();
+        missing_root.extra_xml.remove(index);
+        missing_root.extra_xml_positions.remove(index);
+        assert!(missing_root.to_xml(&mut Writer::new(Vec::new())).is_err());
+
+        // Mutable root DATA establishes current output meaning, not historical Source.
+        let mut authored = original.clone();
+        let index = authored
+            .extra_xml
+            .iter()
+            .zip(&authored.extra_xml_positions)
+            .position(|(raw, position)| CT_SectPr::raw_position_is_root_attributes(position, raw))
+            .unwrap();
+        authored.extra_xml[index] = std::str::from_utf8(&authored.extra_xml[index])
+            .unwrap()
+            .replace("urn:s91:corpus", "urn:current-authored")
+            .into_bytes();
+        let mut output = Writer::new(Vec::new());
+        authored.to_xml(&mut output).unwrap();
+        let output = std::str::from_utf8(output.get_ref()).unwrap();
+        assert!(output.contains("xmlns:corpus=\"urn:current-authored\""));
+        assert!(output.contains("<corpus:keep key=\"one\"/><corpus:keep key=\"two\"/>"));
+
+        // The same edit cannot retarget an actual leaf requiring its own original URI.
+        let bound = xml.replace("x:w=\"12240\"", "x:w=\"12240\" corpus:leaf=\"kept\"");
+        let mut conflict = CT_SectPr::from_xml_fragment_checked(bound.as_bytes()).unwrap();
+        let index = conflict
+            .extra_xml
+            .iter()
+            .zip(&conflict.extra_xml_positions)
+            .position(|(raw, position)| CT_SectPr::raw_position_is_root_attributes(position, raw))
+            .unwrap();
+        conflict.extra_xml[index] = std::str::from_utf8(&conflict.extra_xml[index])
+            .unwrap()
+            .replace("urn:s91:corpus", "urn:current-authored")
+            .into_bytes();
+        let before = conflict.clone();
+        assert!(conflict.to_xml(&mut Writer::new(Vec::new())).is_err());
+        assert_eq!(conflict, before);
+    }
+
+    #[test]
+    fn q3224_root_slice_keeps_old_decoder_and_physical_writer_errors() {
+        let xml = format!(
+            r#"<x:sectPr xmlns:x="{W_NS}" xmlns:corpus="urn:s91:corpus" corpus:stamp="opaque-attribute"><x:pgSz x:w="12240"/><corpus:keep key="one"/><corpus:keep key="two"/></x:sectPr>"#
+        );
+        let original = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let mut reference = original.clone();
+        let mut keep = 0;
+        while keep < reference.extra_xml.len() {
+            if reference.extra_xml[keep].starts_with(b"<corpus:keep") {
+                reference.extra_xml.remove(keep);
+                reference.extra_xml_positions.remove(keep);
+            } else {
+                keep += 1;
+            }
+        }
+        let mut old_storage = [0u8; 0];
+        let mut old = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old_error = reference.to_xml(&mut old).unwrap_err();
+        let mut current_storage = [0u8; 0];
+        let mut current = Writer::new(std::io::Cursor::new(current_storage.as_mut_slice()));
+        let current_error = original.to_xml(&mut current).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(current_error.to_string(), old_error.to_string());
+        assert_eq!(old.get_ref().position(), 0);
+        assert_eq!(current.get_ref().position(), 0);
+
+        let mut malformed = original.clone();
+        let index = malformed
+            .extra_xml
+            .iter()
+            .zip(&malformed.extra_xml_positions)
+            .position(|(raw, position)| CT_SectPr::raw_position_is_root_attributes(position, raw))
+            .unwrap();
+        malformed.extra_xml[index] = std::str::from_utf8(&malformed.extra_xml[index])
+            .unwrap()
+            .replace("urn:s91:corpus", "&undefined;")
+            .into_bytes();
+        let mut root = crate::text::FieldXmlStart::new("w:sectPr", None).unwrap();
+        let old_error = root
+            .root_record(
+                &malformed.extra_xml[index],
+                None,
+                crate::text::XmlWriteRole::Publication,
+            )
+            .unwrap_err();
+        let before = malformed.clone();
+        let current_error = malformed.to_xml(&mut Writer::new(Vec::new())).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(current_error.to_string(), old_error.to_string());
+        assert!(current_error.to_string().contains("undefined"));
+        assert_eq!(malformed, before);
     }
 
     #[test]
