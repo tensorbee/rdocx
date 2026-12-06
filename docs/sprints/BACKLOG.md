@@ -17801,3 +17801,15 @@ The private Run 9 controller review found that pair startup still requires the s
 ## Q-S961-INT-3478, Keep the full related replay observable beyond the scoped timeout
 
 The initial K1 and X8 replay builds and passes every shorter selector before the original aggregate reaches the controller's five-minute timeout. Rerun the exact aggregate binary with a longer bounded limit, preserve every case and its output, and record any slow or stalled case before accepting the result. Keep the original focused controls and strict lint as separate observations.
+
+## Q-S961-INT-3479, Compare installed related maps with an independent eager reference
+
+The second independent related publication review confirms live reader entry and ordinary stale-context parity. It finds that the scoped ranges, namespace maps and Word events are compared only against the deferred record carrying them. Build the eager reference through the real eager composer and compare its independently obtained package and coverage facts with the live deferred result.
+
+## Q-S961-INT-3480, Derive first-selection callback correspondence through the public route
+
+The second independent related publication review confirms the first reservation is exercised. Its callback correspondence is supplied manually to the diagnostic trial. Begin observation before the real inventory and callback, derive the original and prepared callback correspondence through the actual implementation, and preserve exact first-refusal behavior and output evidence.
+
+## Q-S961-INT-3481, Authenticate the full source and producer of the Native startup pilot
+
+The independent startup pilot review found that a caller flag can accept unverified shipping files outside the known private owners. Check the complete frozen source, the verified overlay and the actual compiler start and exit receipts before accepting the named executable. Reject a changed shipping file or substituted build even when the input receipt claims it is authenticated.
