@@ -22050,9 +22050,9 @@ enum StoryTextPiece {
 }
 
 /// The text a visible run `w:br` or `w:cr` adds, as the typed model reads it.
-/// Direct runs and flattened simple fields read breaks as line feeds.
-/// Inside a closed complex field's cached result, page and column breaks
-/// read as form feeds and vertical tabs. CR remains a line feed in both views.
+/// Direct runs read breaks as line feeds. Genuinely admitted simple-field
+/// results and closed complex-field results read page and column breaks as
+/// form feeds and vertical tabs. CR remains a line feed in both views.
 fn story_break_text(
     reader: &NsReader<&[u8]>,
     element: &BytesStart<'_>,
@@ -24906,7 +24906,19 @@ fn story_run_character(
         ),
         _ => return Ok(None),
     };
-    let plain = if item.complex_field { in_result } else { plain };
+    // A non-opaque fldSimple frame has already passed the actual existing
+    // story_simple_field_is_typed admission. Its direct run is cached result,
+    // not an ordinary flattened run. Read only these two existing stack seats.
+    let simple_field_result = stack.iter().rev().nth(1).is_some_and(|parent| {
+        !parent.opaque
+            && parent.namespace == StoryNamespace::Word
+            && parent.local_name.as_ref() == b"fldSimple"
+    });
+    let plain = if item.complex_field || simple_field_result {
+        in_result
+    } else {
+        plain
+    };
     Ok(Some(StoryTextPiece::Character(plain, in_result)))
 }
 

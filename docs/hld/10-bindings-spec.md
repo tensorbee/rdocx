@@ -1937,6 +1937,10 @@ bytes. That snapshot carries the namespace declarations `Paragraph.xml` already
 writes, so the item parses alone. The native exact-slice API stays the separate
 source excerpt. Cached complex-field text agrees between owned bulk snapshots and direct
 native reads when the field spans sibling runs or nests inside another field.
+In the body, headers and footers, story item text agrees with typed paragraph
+text for direct runs in admitted simple-field results. They read page breaks
+as form feeds and column breaks as vertical tabs. Ordinary run breaks and
+carriage returns remain line feeds.
 Snapshot reads preserve source locations, XML, direct-body coordinates and the
 document revision, leaving held live handles valid. Valid empty comment owners
 remain visible as empty comments without an anchor. Reading them, listing story

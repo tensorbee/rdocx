@@ -408199,11 +408199,11 @@ mod story_text_reads_run_tabs_and_breaks {
             ),
             (
                 r#"<w:fldSimple w:instr="PAGE"><w:r><w:t>S</w:t><w:tab/><w:br/><w:br w:type="page"/><w:br w:type="column"/><w:cr/><w:t>T</w:t></w:r></w:fldSimple>"#.to_owned(),
-                "S\t\n\n\n\nT",
+                "S\t\n\u{000c}\u{000b}\nT",
             ),
             (
                 r#"<q:fldSimple xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:instr="PAGE"><q:r><q:t>S</q:t><q:br q:type="page"/><q:br q:type="column"/><q:cr/><q:t>T</q:t></q:r></q:fldSimple>"#.to_owned(),
-                "S\n\n\nT",
+                "S\u{000c}\u{000b}\nT",
             ),
             (
                 field(
@@ -408274,6 +408274,76 @@ mod story_text_reads_run_tabs_and_breaks {
             r#"<f:opaque xmlns:f="urn:foreign"><w:r><w:t>hidden</w:t><w:cr/></w:r></f:opaque>"#,
         ] {
             assert!(source_before.contains(opaque), "{opaque}");
+        }
+    }
+
+    #[test]
+    fn admitted_simple_field_breaks_match_all_public_story_text_routes() {
+        for (between, cache, typed_field) in [
+            (
+                r#"<w:fldSimple w:instr="PAGE"><w:r><w:t>S</w:t><w:tab/><w:br/><w:br w:type="page"/><w:br w:type="column"/><w:cr/><w:t>T</w:t></w:r></w:fldSimple>"#,
+                "S\t\n\u{000c}\u{000b}\nT",
+                true,
+            ),
+            (
+                r#"<q:fldSimple xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:instr="PAGE"><q:r><q:t>S</q:t><q:tab/><q:br/><q:br q:type="page"/><q:br q:type="column"/><q:cr/><q:t>T</q:t></q:r></q:fldSimple>"#,
+                "S\t\n\u{000c}\u{000b}\nT",
+                true,
+            ),
+            (
+                r#"<f:fldSimple xmlns:f="urn:q3271-foreign" f:instr="PAGE"><w:r><w:t>hidden</w:t><w:br w:type="page"/><w:br w:type="column"/></w:r></f:fldSimple>"#,
+                "",
+                false,
+            ),
+            (
+                r#"<w:fldSimple xmlns:w="urn:q3271-shadow" xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" w:instr="PAGE"><q:r><q:t>hidden</q:t><q:br q:type="page"/><q:br q:type="column"/></q:r></w:fldSimple>"#,
+                "",
+                false,
+            ),
+            (
+                r#"<w:r><w:tab/><w:br/><w:br w:type="page"/><w:br w:type="column"/><w:cr/></w:r>"#,
+                "\t\n\n\n\n",
+                false,
+            ),
+        ] {
+            let mut document = document_with_runs(between);
+            let before = document.to_bytes().unwrap();
+            let expected = format!("left{cache}right");
+            assert_eq!(document.paragraphs()[0].text(), expected, "{between}");
+            let expected_item = Some(expected.clone());
+            assert_eq!(
+                paragraph_texts(&document),
+                [
+                    (StoryKind::Body, expected_item.clone()),
+                    (StoryKind::Header, expected_item.clone()),
+                    (StoryKind::Footer, expected_item.clone()),
+                ],
+                "{between}"
+            );
+            let mut fields = 0;
+            for story in document.stories().unwrap() {
+                let mut paragraphs = 0;
+                for item in document.story_items(&story).unwrap() {
+                    if item.kind() == StoryItemKind::Paragraph {
+                        assert_eq!(item.text().unwrap(), expected_item, "{story:?}: {between}");
+                        paragraphs += 1;
+                    } else if item.kind() == StoryItemKind::Field {
+                        assert!(
+                            typed_field,
+                            "opaque/ordinary input cannot acquire a Field owner"
+                        );
+                        assert_eq!(item.text().unwrap().as_deref(), Some(cache), "{story:?}");
+                        fields += 1;
+                    }
+                }
+                assert_eq!(paragraphs, 1);
+            }
+            assert_eq!(fields, if typed_field { 3 } else { 0 });
+            assert_eq!(
+                document.to_bytes().unwrap(),
+                before,
+                "read-only source/package preservation"
+            );
         }
     }
 
