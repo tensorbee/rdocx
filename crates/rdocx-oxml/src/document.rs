@@ -11090,6 +11090,7 @@ type SectionLeafFailure = Option<(
     (usize, usize),
 )>;
 type SectionLeafBindingRows = Vec<(usize, Vec<(String, Option<String>)>)>;
+type SectionLeafFrames<'a> = (&'a [(String, String)], &'a [(String, String)]);
 type SectionColumnInterval = (usize, std::ops::Range<usize>, bool);
 type SectionColumnIntervals = Vec<(usize, Vec<SectionColumnInterval>)>;
 type DecodedSectionLeaf<'a> = (
@@ -13134,6 +13135,225 @@ impl CT_SectPr {
             _ => return None,
         };
         Some((key, 0, index))
+    }
+
+    // Reconcile only one already completed columns row at the Source conflict
+    // seat. All three output components commit together after actual validation.
+    fn close_source_columns_row(
+        row: &mut SectionLeafRow,
+        required: &mut Vec<(String, Option<String>)>,
+        frames: SectionLeafFrames<'_>,
+        intervals: Option<&mut Vec<SectionColumnInterval>>,
+        work: &mut SectionLeafWork,
+        lost_read: &mut Option<(usize, usize)>,
+    ) -> Result<bool> {
+        let attempt = (|| -> Result<bool> {
+            if row.1 != 2 || row.2 != 7 || row.3 != 0 {
+                return Ok(false);
+            }
+            let Ok(payload) = &row.5 else {
+                return Ok(false);
+            };
+            let mut external = Vec::new();
+            external.try_reserve_exact(required.len()).map_err(|_| {
+                work.3 = true;
+                Self::section_leaf_overflow()
+            })?;
+            let capacity = external
+                .capacity()
+                .checked_mul(std::mem::size_of::<(&str, &str)>())
+                .ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+            Self::section_leaf_capacity_work(work, 0, capacity)?;
+            for (prefix, uri) in required.iter() {
+                let Some(uri) = uri else { return Ok(false) };
+                external.push((prefix.as_str(), uri.as_str()));
+                Self::section_leaf_capacity_work(work, std::mem::size_of::<(&str, &str)>(), 0)?;
+            }
+            let mut reader = Reader::from_reader(payload.as_slice());
+            let event = reader.read_event();
+            let opening_end = reader.buffer_position() as usize;
+            Self::section_leaf_read_work(work, 0, opening_end, lost_read)?;
+            let (root, empty) = match event? {
+                Event::Start(root) => (root, false),
+                Event::Empty(root) => (root, true),
+                _ => return Ok(false),
+            };
+            let prefixes =
+                crate::numbering::property_scalar_prefixes(&root, &external, Some(&mut *work))?;
+            if !is_word_element(root.name().as_ref(), b"cols", &prefixes) {
+                return Ok(false);
+            }
+            let local = crate::text::raw_namespace_declarations(&root, Some(&mut *work))?;
+            let name = root.name();
+            let actual = Self::section_namespace_uses(
+                payload,
+                &external,
+                work,
+                Some((name.as_ref(), empty)),
+                lost_read,
+            )?;
+            if actual.len() != required.len()
+                || actual
+                    .iter()
+                    .any(|fact| required.iter().filter(|other| *other == fact).count() != 1)
+            {
+                return Ok(false);
+            }
+            let mut closed = Vec::new();
+            closed.try_reserve_exact(required.len()).map_err(|_| {
+                work.3 = true;
+                Self::section_leaf_overflow()
+            })?;
+            let capacity = closed
+                .capacity()
+                .checked_mul(std::mem::size_of::<usize>())
+                .ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+            Self::section_leaf_capacity_work(work, 0, capacity)?;
+            let mut declarations = Vec::new();
+            for (index, (prefix, uri)) in required.iter().enumerate() {
+                let uri = uri.as_deref().expect("validated positive URI");
+                let conflict = if let Some((_, current)) =
+                    frames.0.iter().find(|(known, _)| known == prefix)
+                {
+                    current != uri
+                } else {
+                    frames.1.iter().any(|(known, _)| known == prefix)
+                };
+                if !conflict {
+                    continue;
+                }
+                // An original external use cannot borrow a locally rebound root.
+                if local.iter().any(|(known, _)| known == prefix) {
+                    return Ok(false);
+                }
+                let escaped = quick_xml::escape::escape(uri);
+                if let std::borrow::Cow::Owned(value) = &escaped {
+                    Self::section_leaf_capacity_work(work, value.len(), value.capacity())?;
+                }
+                Self::copy_section_leaf_bytes(&mut declarations, b" xmlns", work)?;
+                if !prefix.is_empty() {
+                    Self::copy_section_leaf_bytes(&mut declarations, b":", work)?;
+                    Self::copy_section_leaf_bytes(&mut declarations, prefix.as_bytes(), work)?;
+                }
+                Self::copy_section_leaf_bytes(&mut declarations, b"=\"", work)?;
+                Self::copy_section_leaf_bytes(&mut declarations, escaped.as_bytes(), work)?;
+                Self::copy_section_leaf_bytes(&mut declarations, b"\"", work)?;
+                closed.push(index);
+                Self::section_leaf_capacity_work(work, std::mem::size_of::<usize>(), 0)?;
+            }
+            if closed.is_empty() {
+                return Ok(false);
+            }
+            let at = opening_end
+                .checked_sub(if empty { 2 } else { 1 })
+                .ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+            if payload.get(at..).is_none()
+                || payload.get(opening_end.saturating_sub(1)) != Some(&b'>')
+                || empty && payload.get(at) != Some(&b'/')
+            {
+                return Ok(false);
+            }
+            let total = payload
+                .len()
+                .checked_add(declarations.len())
+                .ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+            let mut candidate = Vec::new();
+            Self::reserve_section_leaf_bytes(&mut candidate, total, work)?;
+            Self::copy_section_leaf_bytes(&mut candidate, &payload[..at], work)?;
+            Self::copy_section_leaf_bytes(&mut candidate, &declarations, work)?;
+            Self::copy_section_leaf_bytes(&mut candidate, &payload[at..], work)?;
+            // Check the actual emitted URI values too. Escaping alone does not
+            // prove XML attribute normalization preserved every namespace URI.
+            let mut verify = Reader::from_reader(candidate.as_slice());
+            let event = verify.read_event();
+            let verified_end = verify.buffer_position() as usize;
+            Self::section_leaf_read_work(work, 0, verified_end, lost_read)?;
+            let verified = match event? {
+                Event::Start(root) if !empty => root,
+                Event::Empty(root) if empty => root,
+                _ => return Ok(false),
+            };
+            let emitted = crate::text::raw_namespace_declarations(&verified, Some(&mut *work))?;
+            for &index in &closed {
+                let (prefix, uri) = &required[index];
+                if emitted
+                    .iter()
+                    .filter(|(name, value)| name == prefix && Some(value) == uri.as_ref())
+                    .count()
+                    != 1
+                {
+                    return Ok(false);
+                }
+            }
+            let next_required = Self::section_namespace_uses(
+                &candidate,
+                &external,
+                work,
+                Some((name.as_ref(), empty)),
+                lost_read,
+            )?;
+            if next_required.len() != required.len() - closed.len()
+                || required.iter().enumerate().any(|(index, fact)| {
+                    !closed.contains(&index)
+                        && next_required.iter().filter(|other| *other == fact).count() != 1
+                })
+            {
+                return Ok(false);
+            }
+            let mut shifted = Vec::new();
+            for (item, range, direct) in intervals
+                .as_ref()
+                .map(|rows| rows.as_slice())
+                .unwrap_or(&[])
+            {
+                if range.start >= range.end || range.end > payload.len() {
+                    return Ok(false);
+                }
+                let range = if range.start >= at {
+                    let start = range.start.checked_add(declarations.len()).ok_or_else(|| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                    let end = range.end.checked_add(declarations.len()).ok_or_else(|| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                    start..end
+                } else if range.end <= at {
+                    range.clone()
+                } else {
+                    return Ok(false);
+                };
+                if range.end > candidate.len() {
+                    return Ok(false);
+                }
+                Self::record_section_column_interval(&mut shifted, *item, range, *direct, work)?;
+            }
+            drop(external);
+            // No fallible operation follows the local three-component commit.
+            row.5 = Ok(candidate);
+            *required = next_required;
+            if let Some(intervals) = intervals {
+                *intervals = shifted;
+            }
+            Ok(true)
+        })();
+        match attempt {
+            Err(_) if !work.3 => Ok(false), // Keep the original semantic conflict.
+            result => result,
+        }
     }
 
     fn section_leaf_common_failure(
@@ -15803,12 +16023,13 @@ impl CT_SectPr {
                 if leaves[entry].5.is_err() {
                     continue;
                 }
-                let Some((_, required)) = leaf_requirements
+                let Some(requirement) = leaf_requirements
                     .iter()
-                    .find(|(index, _)| *index == leaves[entry].0)
+                    .position(|(index, _)| *index == leaves[entry].0)
                 else {
                     continue;
                 };
+                let required = &leaf_requirements[requirement].1;
                 let mut conflict = false;
                 for (prefix, uri) in required {
                     let Some(uri) = uri else {
@@ -15827,12 +16048,58 @@ impl CT_SectPr {
                         break;
                     }
                 }
+                if conflict
+                    && role == crate::text::XmlWriteRole::Source
+                    && source_context.is_some()
+                    && before_known
+                    && leaves[entry].1 == 2
+                    && leaf_requirements
+                        .iter()
+                        .filter(|(index, _)| *index == leaves[entry].0)
+                        .count()
+                        == 1
+                    && column_intervals
+                        .iter()
+                        .filter(|(index, _)| *index == leaves[entry].0)
+                        .count()
+                        <= 1
+                {
+                    let columns = column_intervals
+                        .iter()
+                        .position(|(index, _)| *index == leaves[entry].0);
+                    let mut lost_read = None;
+                    let reconciled = Self::close_source_columns_row(
+                        &mut leaves[entry],
+                        &mut leaf_requirements[requirement].1,
+                        (&planned, &fixed),
+                        columns.map(|index| &mut column_intervals[index].1),
+                        &mut leaf_work,
+                        &mut lost_read,
+                    );
+                    match reconciled {
+                        Ok(true) => conflict = false,
+                        Ok(false) => {}
+                        Err(error) => {
+                            let row = &leaves[entry];
+                            Self::section_leaf_failure(
+                                &mut leaf_failure,
+                                row.0,
+                                Some((row.1, row.2, row.3, row.4)),
+                                error,
+                                lost_read,
+                                &mut leaf_work,
+                            );
+                            break;
+                        }
+                    }
+                }
                 if conflict {
                     leaves[entry].5 = Err(OxmlError::InvalidValue(
                         "incompatible retained section leaf namespace requirements".into(),
                     ));
                     continue;
                 }
+                let required = &leaf_requirements[requirement].1;
                 let plan_before = planned.capacity();
                 if let Err(error) = planned
                     .try_reserve(required.len())
@@ -42472,5 +42739,358 @@ mod tests {
             foreign.to_xml(&mut Writer::new(Vec::new())),
             Err(OxmlError::InvalidValue(_))
         ));
+    }
+    fn q3219_section(children: &str) -> CT_SectPr {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:x="urn:opaque"><w:body><w:sectPr>{children}</w:sectPr></w:body></w:document>"#
+        );
+        CT_Document::from_xml(xml.as_bytes())
+            .unwrap()
+            .body
+            .sect_pr
+            .unwrap()
+    }
+
+    #[test]
+    fn q3219_source_columns_close_locally_without_rebinding_the_section() {
+        let payload = "<w:cols w:num='2' w:equalWidth='0'><w:col w:w='120'/><w:col w:w='240'/><x:opaque xmlns:w='urn:inner'><w:opaque w:keep='literal'/><n xmlns='urn:default'><n xmlns=''/></n></x:opaque><!--keep--></w:cols>";
+        let section = q3219_section(&format!(
+            "<q:before q:keep='one'/>{payload}<q:after q:keep='two'/>"
+        ));
+        let before = section.clone();
+        let context = [("q", W_NS), ("w", "urn:foreign"), ("x", "urn:opaque")];
+        let mut writer = Writer::new(Vec::new());
+        section
+            .write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+            )
+            .unwrap();
+        let output = writer.into_inner();
+        let text = std::str::from_utf8(&output).unwrap();
+        let expected = payload.replacen('>', &format!(" xmlns:w=\"{W_NS}\">"), 1);
+        assert!(text.contains(&expected), "{text}");
+        assert_eq!(text.matches(&format!("xmlns:w=\"{W_NS}\"")).count(), 1);
+        let mut reader = Reader::from_reader(output.as_slice());
+        let Event::Start(root) = reader.read_event().unwrap() else {
+            panic!("actual section root")
+        };
+        let declarations = crate::text::raw_namespace_declarations(&root, None).unwrap();
+        assert!(
+            !declarations
+                .iter()
+                .any(|(prefix, uri)| prefix == "w" && uri == W_NS)
+        );
+        assert!(text.contains("q:keep='one'") && text.contains("q:keep='two'"));
+        assert_eq!(section, before);
+
+        let compatible = [("w", W_NS), ("q", W_NS), ("x", "urn:opaque")];
+        let mut writer = Writer::new(Vec::new());
+        section
+            .write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&compatible),
+            )
+            .unwrap();
+        assert!(
+            std::str::from_utf8(writer.get_ref())
+                .unwrap()
+                .contains(payload)
+        );
+        // A real foreign-w section attribute and an already locally closed leaf
+        // remain a distinct no-conflict input, not permission to hoist Word w.
+        let xml = format!(
+            r#"<q:document xmlns:q="{W_NS}" xmlns:w="urn:foreign"><q:body><q:sectPr w:stamp='literal'><w:cols xmlns:w="{W_NS}" w:num='1'><w:col w:w='120'/></w:cols></q:sectPr></q:body></q:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let local = document.body.sect_pr.as_ref().unwrap();
+        let mut writer = Writer::new(Vec::new());
+        local
+            .write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+            )
+            .unwrap();
+        let text = std::str::from_utf8(writer.get_ref()).unwrap();
+        // Source received this real destination frame. Check qualified data,
+        // not the source quote delimiter normalized by the existing root writer.
+        let qualified = format!(
+            r#"<destination xmlns:q="{W_NS}" xmlns:w="urn:foreign" xmlns:x="urn:opaque">{text}</destination>"#
+        );
+        let mut reader = quick_xml::NsReader::from_reader(qualified.as_bytes());
+        let mut stamps = 0;
+        loop {
+            let (namespace, event) = reader
+                .read_resolved_event()
+                .unwrap_or_else(|error| panic!("{error}: {text}"));
+            match event {
+                Event::Start(root) | Event::Empty(root)
+                    if root.local_name().as_ref() == b"sectPr" =>
+                {
+                    assert_eq!(
+                        namespace,
+                        quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                            W_NS.as_bytes()
+                        )),
+                        "{text}"
+                    );
+                    for attribute in root.attributes() {
+                        let attribute = attribute.unwrap_or_else(|error| panic!("{error}: {text}"));
+                        if attribute.key.as_ref() == b"w:stamp" {
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            assert_eq!(
+                                namespace,
+                                quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                                    b"urn:foreign"
+                                )),
+                                "{text}"
+                            );
+                            assert_eq!(local.as_ref(), b"stamp", "{text}");
+                            assert_eq!(
+                                attribute
+                                    .decoded_and_normalized_value(
+                                        quick_xml::XmlVersion::Implicit1_0,
+                                        root.decoder()
+                                    )
+                                    .unwrap(),
+                                "literal",
+                                "{text}"
+                            );
+                            stamps += 1;
+                        }
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(stamps, 1, "{text}");
+        assert!(text.contains(&format!(r#"<w:cols xmlns:w="{W_NS}" w:num='1'>"#)));
+    }
+
+    #[test]
+    fn q3219_completed_row_closure_is_atomic_and_moves_real_column_intervals() {
+        for payload in [
+            "<w:cols/>",
+            "<w:cols w:num='2'><w:col w:w='120'/><w:col w:w='240'/></w:cols>",
+        ] {
+            for change in [0, 1, 2, 3] {
+                let mut section = q3219_section(payload);
+                if !section.columns.as_ref().unwrap().columns.is_empty() {
+                    let columns = section.columns.as_mut().unwrap();
+                    match change {
+                        0 => {}
+                        1 => columns.columns[0].width = Some(Twips(130)),
+                        2 => columns.columns.push(CT_Column {
+                            width: Some(Twips(360)),
+                            space: None,
+                        }),
+                        3 => {
+                            columns.columns.pop();
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+                let mut work = (Vec::new(), 0, 0, false);
+                let mut required = Vec::new();
+                let mut intervals = Vec::new();
+                let mut failure = None;
+                let mut rows = section.section_leaf_outputs(
+                    &mut work,
+                    &mut required,
+                    &mut intervals,
+                    &mut failure,
+                );
+                assert!(failure.is_none());
+                let row = rows.iter_mut().find(|row| row.1 == 2).unwrap();
+                let old = row.5.as_ref().unwrap().clone();
+                let header = (row.0, row.1, row.2, row.3, row.4);
+                let required_index = required
+                    .iter()
+                    .position(|(index, _)| *index == row.0)
+                    .unwrap();
+                let interval_index = intervals.iter().position(|(index, _)| *index == row.0);
+                let old_intervals = interval_index
+                    .map(|index| intervals[index].1.clone())
+                    .unwrap_or_default();
+                let planned = vec![
+                    ("q".to_owned(), W_NS.to_owned()),
+                    ("w".to_owned(), "urn:foreign".to_owned()),
+                ];
+                assert!(
+                    CT_SectPr::close_source_columns_row(
+                        row,
+                        &mut required[required_index].1,
+                        (&planned, &planned),
+                        interval_index.map(|index| &mut intervals[index].1),
+                        &mut work,
+                        &mut None
+                    )
+                    .unwrap()
+                );
+                assert_eq!((row.0, row.1, row.2, row.3, row.4), header);
+                let current = row.5.as_ref().unwrap();
+                let delta = current.len() - old.len();
+                let mut reader = Reader::from_reader(old.as_slice());
+                let event = reader.read_event().unwrap();
+                let empty = matches!(event, Event::Empty(_));
+                let at = reader.buffer_position() as usize - if empty { 2 } else { 1 };
+                assert_eq!(&current[..at], &old[..at]);
+                assert_eq!(&current[at + delta..], &old[at..]);
+                assert_eq!(
+                    &current[at..at + delta],
+                    format!(" xmlns:w=\"{W_NS}\"").as_bytes()
+                );
+                assert!(
+                    !required[required_index]
+                        .1
+                        .iter()
+                        .any(|(prefix, _)| prefix == "w")
+                );
+                if let Some(index) = interval_index {
+                    assert_eq!(intervals[index].1.len(), old_intervals.len());
+                    for ((item, range, direct), (old_item, previous, old_direct)) in
+                        intervals[index].1.iter().zip(&old_intervals)
+                    {
+                        assert_eq!((*item, *direct), (*old_item, *old_direct));
+                        assert_eq!(&current[range.clone()], &old[previous.clone()]);
+                        assert_eq!(range.start, previous.start + delta);
+                        assert_eq!(range.end, previous.end + delta);
+                    }
+                }
+                assert!(!work.3 && !work.0.is_empty() && work.1 > 0 && work.2 > 0);
+            }
+        }
+        // A real numeric observation overflow retains its attempted read and
+        // leaves the successful row, requirements and geometry uncommitted.
+        let section = q3219_section("<w:cols><w:col w:w='120'/></w:cols>");
+        for fault in ["unresolved", "malformed", "crossing", "overflow"] {
+            let mut work = (Vec::new(), 0, 0, false);
+            let mut requirements = Vec::new();
+            let mut geometry = Vec::new();
+            let mut rows = section.section_leaf_outputs(
+                &mut work,
+                &mut requirements,
+                &mut geometry,
+                &mut None,
+            );
+            let row = rows.iter_mut().find(|row| row.1 == 2).unwrap();
+            let needed = &mut requirements
+                .iter_mut()
+                .find(|(index, _)| *index == row.0)
+                .unwrap()
+                .1;
+            let columns = &mut geometry
+                .iter_mut()
+                .find(|(index, _)| *index == row.0)
+                .unwrap()
+                .1;
+            match fault {
+                "unresolved" => needed[0].1 = None,
+                "malformed" => {
+                    row.5.as_mut().unwrap().pop();
+                }
+                "crossing" => columns[0].1 = 0..row.5.as_ref().unwrap().len(),
+                "overflow" => work.1 = usize::MAX,
+                _ => unreachable!(),
+            }
+            let bytes = row.5.as_ref().unwrap().clone();
+            let needs = needed.clone();
+            let spans = columns.clone();
+            let planned = vec![("w".to_owned(), "urn:foreign".to_owned())];
+            let result = CT_SectPr::close_source_columns_row(
+                row,
+                &mut *needed,
+                (&planned, &planned),
+                Some(&mut *columns),
+                &mut work,
+                &mut None,
+            );
+            if fault == "overflow" {
+                assert!(result.is_err() && work.3);
+            } else {
+                assert!(!result.unwrap());
+            }
+            assert_eq!(row.5.as_ref().unwrap(), &bytes);
+            assert_eq!(needed, &needs);
+            assert_eq!(columns, &spans);
+        }
+    }
+
+    #[test]
+    fn q3219_unrelated_raw_and_other_family_failures_are_not_closed() {
+        let context = [("q", W_NS), ("w", "urn:foreign"), ("x", "urn:opaque")];
+        let raw = q3219_section("<w:pgNumType w:start='12'/><w:pgNumType w:start='27'/><w:cols/>");
+        let mut writer = Writer::new(Vec::new());
+        assert!(
+            raw.write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context)
+            )
+            .is_err()
+        );
+        let page = q3219_section("<w:pgSz w:w='12000'/>");
+        let mut writer = Writer::new(Vec::new());
+        assert!(
+            page.write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context)
+            )
+            .is_err()
+        );
+        let columns = q3219_section("<w:cols><w:col w:w='120'/></w:cols>");
+        let mut writer = Writer::new(Vec::new());
+        assert!(
+            columns
+                .write_xml_role(
+                    &mut writer,
+                    crate::text::XmlWriteRole::Publication,
+                    Some(&context)
+                )
+                .is_err()
+        );
+        let xml = format!(
+            r#"<x:sectPr xmlns:x="{W_NS}" xmlns:corpus="urn:s91:corpus" corpus:stamp="opaque-attribute"><x:pgSz x:w="12240"/><corpus:keep key="one"/></x:sectPr>"#
+        );
+        let opaque = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let mut ordinary = Writer::new(Vec::new());
+        opaque.to_xml(&mut ordinary).unwrap();
+        let ordinary = ordinary.into_inner();
+        assert!(String::from_utf8_lossy(&ordinary).contains("<corpus:keep key=\"one\"/>"));
+        // Q3224 supports this ordinary root-owned corpus. Its genuine detached
+        // Publication refusal remains a separate role/context operation.
+        let reopened = f408_section_in_ordinary_document(&ordinary);
+        let detached_context = [("w", W_NS), ("x", W_NS), ("corpus", "urn:s91:corpus")];
+        let mut writer = Writer::new(Vec::new());
+        assert_eq!(
+            reopened
+                .write_xml_role(
+                    &mut writer,
+                    crate::text::XmlWriteRole::Publication,
+                    Some(&detached_context)
+                )
+                .unwrap_err()
+                .to_string(),
+            "invalid value: retained raw XML namespace meaning would change"
+        );
+        let mut exhausted = [];
+        let mut writer = Writer::new(std::io::Cursor::new(exhausted.as_mut_slice()));
+        let error = columns
+            .write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+            )
+            .unwrap_err();
+        assert!(
+            matches!(error, OxmlError::Io(ref error) if error.kind() == std::io::ErrorKind::WriteZero)
+        );
+        assert_eq!(writer.get_ref().position(), 0);
     }
 }

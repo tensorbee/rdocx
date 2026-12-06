@@ -18708,4 +18708,127 @@ mod tests {
             assert!(row.emitted.is_none());
         }
     }
+    #[test]
+    fn q3219_source_closed_columns_publish_actual_emitted_ranges_only_after_copy() {
+        use std::io::Write;
+        struct BoundedOutput<'a> {
+            remaining: &'a mut [u8],
+            position: &'a std::cell::Cell<usize>,
+        }
+        impl Write for BoundedOutput<'_> {
+            fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+                let count = self.remaining.write(bytes)?;
+                self.position.set(
+                    self.position
+                        .get()
+                        .checked_add(count)
+                        .ok_or_else(|| std::io::Error::other("test position overflow"))?,
+                );
+                Ok(count)
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                self.remaining.flush()
+            }
+        }
+        let first = "<w:col w:w='120'/>";
+        let second = "<w:col w:w='240'/>";
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:x="urn:opaque"><w:body><w:sectPr><w:cols w:num='2'>{first}{second}<x:opaque xmlns:w='urn:inner'><w:opaque/><!--keep--><n xmlns='urn:default'><n xmlns=''/></n></x:opaque></w:cols></w:sectPr></w:body></w:document>"#
+        );
+        let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let section = document.body.sect_pr.as_ref().unwrap();
+        let context = [("q", W_NS), ("w", "urn:foreign"), ("x", "urn:opaque")];
+        let mut plain = Writer::new(Vec::new());
+        section
+            .write_xml_role(
+                &mut plain,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+            )
+            .unwrap();
+        let reference = plain.into_inner();
+        let position = std::cell::Cell::new(0);
+        let mut layer = StylesLayerObservation::new();
+        let mut writer = Writer::new(StylesWriteOutput {
+            bytes: Vec::new(),
+            position: &position,
+        });
+        section
+            .write_xml_role_observed(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+                None,
+                Some(&mut StylesWriterObservation {
+                    position: &position,
+                    layer: &mut layer,
+                }),
+            )
+            .unwrap();
+        let output = writer.into_inner().bytes;
+        assert_eq!(output, reference);
+        assert_eq!(position.get(), output.len());
+        assert!(layer.pending.is_none() && !layer.vetoed);
+        let rows = layer
+            .rows
+            .iter()
+            .filter(|row| row.family == StylesLayerFamily::Columns)
+            .collect::<Vec<_>>();
+        assert_eq!(rows.len(), 2);
+        for (item, expected) in [first, second].into_iter().enumerate() {
+            let row = rows.iter().find(|row| row.item == Some(item)).unwrap();
+            assert!(row.selection == StylesSelection::Selected);
+            let range = row.emitted.as_ref().unwrap();
+            assert!(range.start < range.end && range.end <= output.len());
+            assert_eq!(&output[range.clone()], expected.as_bytes());
+        }
+        let first_range = rows
+            .iter()
+            .find(|row| row.item == Some(0))
+            .unwrap()
+            .emitted
+            .as_ref()
+            .unwrap()
+            .clone();
+        let capacity = first_range.start + 3;
+        assert!(first_range.start < capacity && capacity < first_range.end);
+        for observed in [false, true] {
+            let mut storage = vec![0; capacity];
+            let position = std::cell::Cell::new(0);
+            let mut layer = StylesLayerObservation::new();
+            let mut writer = Writer::new(BoundedOutput {
+                remaining: &mut storage,
+                position: &position,
+            });
+            let mut observation = StylesWriterObservation {
+                position: &position,
+                layer: &mut layer,
+            };
+            let error = section
+                .write_xml_role_observed(
+                    &mut writer,
+                    crate::text::XmlWriteRole::Source,
+                    Some(&context),
+                    None,
+                    if observed {
+                        Some(&mut observation)
+                    } else {
+                        None
+                    },
+                )
+                .unwrap_err();
+            assert!(matches!(error, OxmlError::Io(ref error)
+                if error.kind() == std::io::ErrorKind::WriteZero));
+            drop(writer);
+            assert_eq!(position.get(), capacity);
+            assert_eq!(storage, reference[..capacity]);
+            assert!(
+                !layer
+                    .rows
+                    .iter()
+                    .any(|row| row.family == StylesLayerFamily::Columns),
+                "incomplete physical columns copy cannot publish child ranges"
+            );
+        }
+    }
 }

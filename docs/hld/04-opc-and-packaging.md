@@ -2058,6 +2058,11 @@ If the inherited frame is unavailable, each external dependency must have
 one matching explicit declaration on the actual section root before the leaf
 overlay. Publication compares the complete source and destination meanings
 at the ordinary raw sibling's actual write.
+In a Source projection with an actual destination frame, a completed retained
+columns leaf can close its conflicting external binding on its own physical
+opening. The original leaf content and descendant declarations are preserved.
+The writer validates the completed leaf and updates all dependent column ranges
+together before exposing complete copied rows.
 Opaque-only page-size owners preserve unchanged state and refuse an authored
 Some value they cannot own. Direct assignment is not rolled back by that refusal.
 Source identity and Styles selection remain independent checks. Emitted column
