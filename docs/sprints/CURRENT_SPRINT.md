@@ -18532,3 +18532,11 @@ The fourth independent Q3312 review found that the new ownership reader records 
 The Q3225 exact follow-up reproduced the original F360 failure with the scoped single carrier active. The final replay asks for 983 Field bytes after 28419 of 29302 are used. Immediately before this the existing nested splice copies already materialized complete items with no child replacement pieces. Require exact evidence of the owner and earlier admission before removing redundant materialization. Keep the applicable errors, all normal nested routes and the original unchanged deciding tests.
 
 F-X320 A9c has a genuine Word 16.115.3 open and save receipt for the pinned candidate. The ordinary current Native generator independently reproduced the recorded candidate hash. Update the recorded Word version and build in the evidence commit and verify the exact candidate again on the frozen final source. F-X329 W1 and W2 already hold their informative installed Word results on the specified inputs.
+
+## Q-S961-INT-3435, Verify the actual binding fallback for the full focused GREEN matrix
+
+The revised private F286 Native cases all pass. Both binding All cases pass the checked commit-fault control and reach later aggregate failures. The original GREEN matrix expects direct publisher counters and a direct candidate even when LocalCell omits that route. Require the actual checked edit, mandatory state, save and reopen results under both All modes. Keep every reached direct eligibility and branch count under the original applicable policies.
+
+## Q-S961-INT-3436, Preserve binding mutant discrimination on reached direct routes
+
+Both revised private binding All cases reach direct-only G2, in-place and two-run RED assertions after the checks that originally stopped the run. For each original mutant keep the actual divergent RED where the direct site is reached. Under the two All modes require genuine absence of that site and the expected unchanged checked fallback behavior. Keep the original operations and explicit per-row outcomes.
