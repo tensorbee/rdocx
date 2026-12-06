@@ -18102,3 +18102,31 @@ Review confirmed the corrected joined display expectations and their original di
 ## Q-S961-INT-3329, Pass the existing projected run references directly
 
 Strict Clippy reports two needless borrows in the new joined navigation path. Each projected run is already a reference. Pass that existing reference to the helper, preserving ownership, display and exclusion behavior, then rerun the affected checks.
+
+## Q-S961-INT-3330, Select the fresh content-control test by its actual module
+
+Run8 compiled the lower crate and catalogued exactly one content_control::tests selector for the fresh owner control. The request used text::tests and ran no body at position three. The corrected exact selector was then run against the retained unchanged executable and reached the standalone fragment reopen error recorded separately below. Future requests must use the actual module and assert one body.
+
+## Q-S961-INT-3331, Reopen marker controls in the real paragraph and package binding scope
+
+Both original public marker regressions and the focused alternate-prefix stage test passed. Two new lower controls stop during reopen. The parsed-owner test finds zero projected markers after re-reading emitted paragraph bytes with its input-only root binding helper. The fresh-owner test passes exact local marker checks and then errors on unbound canonical w in a standalone paragraph fragment. Use the actual qualified package envelope for each producer, then prove nested marker identities, text and model projection through the same reader ordinary consumers use. Preserve the physical marker and unrelated payload assertions. Determine whether any further product correction is required after the controls reach their real consumer.
+
+## Q-S961-INT-3332, Trace the third Word declaration in the nested section styles case
+
+The exact full nested styles test now passes the earlier output coordinate failure and reaches all five family checks. Its aggregate reports one remaining mismatch. Section keeps the opaque producer bytes and emits three canonical Word declarations instead of two. Locate the extra declaration owner and its physical binding. Keep two expected declarations, the four passing families and the opaque producer packet intact.
+
+## Q-S961-INT-3333, Resolve the remaining same-property parent range mismatch
+
+The first two new local transport controls and the actual finite-sink error control passed. The changed-style started run property case still returns invalid styles publication coordinates on repeated save. The first refusal moved into the strict local parent enclosure check at styles.rs:1890 after a successful local copy. Observe the actual local row and selected parent, resolving their relationship before any outer displacement. Preserve the strict enclosure, old error priority and exact foreign payload.
+
+## Q-S961-INT-3334, Trace the redundant Word declaration on the started border property
+
+The started border styles test now reaches its byte comparison. The sole observed difference is xmlns:w on the started w:pPr opening, alongside the preserved foreign binding and physical border data. Prove its actual publisher and explain why this owner was declined while the empty-related control publishes. Preserve physical bytes outside the redundant local binding and the later mutation assertions.
+
+## Q-S961-INT-3335, Carry the proven canonical binding into isolated restart analysis
+
+All six exact restart formatter refusals identify the same captured w:pgNumType with start seven. The original binding frame sees w absent while the destination resolves w to Word. Capture omits the inherited canonical binding because ordinary package output supplies it. Verify the actual standalone section writer frame and retain the binding proof for this admitted owner in layout analysis. Retain conflicting or unresolved authored bindings, selected and duplicate ownership rules, original writer error order and cached PAGEREF expectations.
+
+## Q-S961-INT-3336, Preserve the first producer boundary for self-generated justification
+
+The 583-byte initial comparison output already contains the locally declared centered w:jc. The actual accept input is identical, and the 332-byte resolved output carries the same child. Resolve did not introduce it. Trace the comparison-side injection or lower writer that first emits the declaration. Treat only demonstrably generated, model-equivalent carrier bytes as redundant. Preserve authored namespace, source payload, real formatting changes and package/revision behavior.
