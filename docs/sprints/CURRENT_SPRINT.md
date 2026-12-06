@@ -19472,3 +19472,31 @@ The original protected-owner regression passed its earlier redundant declaration
 ## Q-S961-INT-3664, Limit the new hyperlink move restoration to the authenticated main story
 
 The independent move patch review found that the shared body comparison also runs for related stories. Require the actual main receiver frame for the new ordinary hyperlink move stages and keep existing related-story move dispatch.
+
+## Q-S961-INT-3665, Bind the actual final wheel and CLI release environments
+
+Independent review found that the ordinary wheel and CLI builders recorded only selected variables while inheriting other Cargo and compiler overrides. Construct and record the complete ordinary build environment, verify the committed release profile and bind both actual CLI compiler profiles in admission. Preserve the historical baseline and installed Python evidence.
+
+## Q-S961-INT-3666, Preserve the authored hyperlink shell in the final paragraph
+
+The original whole hyperlink regression now passes its moved scenario and reaches the appended body item. The sole linked item in the three-item accepted body retains two local declarations absent from its source. Use the exact final paragraph receipt and actual receiver scope. Keep the original final mark, resolution and reopening assertions.
+
+## Q-S961-INT-3667, Verify the moved drawing survivor after the real reopen
+
+Independent contract review found that the existing consumed debt row is removed before the final binding check, so the check cannot prove the actual surviving move owner. Carry a temporary settled witness through reopening and verify the final exact owner, bytes and graph before publishing. Preserve the unrelated and unmatched paths.
+
+## Q-S961-INT-3668, Preserve both original and edited drawing ID spelling
+
+Independent contract review found that the existing numeric inverse constructs its value from an integer and cannot prove the edited attribute's exact spelling. Bind both physical source literals and restore the corresponding original or edited side. Keep the initial support limited to the reviewed canonical spelling and refuse unproved shapes.
+
+## Q-S961-INT-3669, Reuse the existing final hyperlink publisher
+
+Independent source review found duplicate receipt capture, tracking and restoration logic in the final paragraph patch. Delegate ordinary final insertion and deletion to the existing authenticated publisher. Keep the distinct tracked move renderer on its existing path.
+
+## Q-S961-INT-3670, Check ordinary build configuration inside the compiler lease
+
+Independent affected review found that the ordinary release environment and configuration paths were first observed before waiting on the compiler lock. Capture the release policy inside the owned lease and recheck it immediately before each relevant wheel and CLI child, with the existing post-child observation retained.
+
+## Q-S961-INT-3671, Check the proved held bold carrier at the acceptance boundary
+
+The protected paragraph now passes the held-source comparison and reaches the actual accepted-story guard. The resolved paragraph preserves the original explicit true carrier while the edited source supplies implicit true for the same modeled bold value. Bind only the previously proved physical retained owner to that acceptance proof. Keep exact unrelated typed, raw, identity and refusal checks.
