@@ -14615,8 +14615,8 @@ mod tests {
                     _ => {}
                 }
             }
-            let mut ordinary = Writer::new(Vec::new());
-            model.styles[0].to_xml(&mut ordinary).unwrap();
+            let mut detached = Writer::new(Vec::new());
+            model.styles[0].to_xml(&mut detached).unwrap();
             let mut plan = model.full_publication_plan().unwrap();
             assert!(
                 plan.pending.is_none(),
@@ -14624,6 +14624,31 @@ mod tests {
                 case.field
             );
             assert_eq!(plan.units.len(), 1);
+            let mut reader = Reader::from_reader(plan.xml.as_slice());
+            assert!(matches!(reader.read_event().unwrap(), Event::Decl(_)));
+            let Event::Start(root) = reader.read_event().unwrap() else {
+                panic!("full field styles publication root");
+            };
+            assert_eq!(root.name().as_ref(), b"w:styles");
+            let ordinary = {
+                let _scope = crate::text::emitted_binding_scope(&root, false, false).unwrap();
+                let mut ordinary = Writer::new(Vec::new());
+                model.styles[0].to_xml(&mut ordinary).unwrap();
+                ordinary
+            };
+            if case.field == "sect_pr" && mode == "canonical" {
+                let scoped = std::str::from_utf8(ordinary.get_ref()).unwrap();
+                let section = "<w:sectPr>";
+                assert_eq!(scoped.matches(section).count(), 1);
+                let closed_section = format!("<w:sectPr xmlns:w=\"{W_NS}\">");
+                let detached_xml = std::str::from_utf8(detached.get_ref()).unwrap();
+                assert_eq!(detached_xml.matches(&closed_section).count(), 1);
+                assert_eq!(
+                    detached_xml,
+                    scoped.replacen(section, &closed_section, 1),
+                    "detached section requires only its actual local Word binding"
+                );
+            }
             assert_eq!(
                 &plan.xml[plan.units[0].span.clone()],
                 ordinary.get_ref().as_slice(),
