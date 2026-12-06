@@ -1668,6 +1668,7 @@ impl DocumentFragment {
             note_copy_sources,
             None,
             None,
+            None,
         )?;
         package_authoritative_body_fragment(
             &xml,
@@ -10101,6 +10102,11 @@ pub(crate) struct TemplateCommentWork {
     pub(crate) companion_records: usize,
     pub(crate) identity_bytes: usize,
     pub(crate) identity_records: usize,
+    pub(crate) proof_scan_bytes: usize,
+    pub(crate) compared_bytes: usize,
+    pub(crate) comment_owner_edges: usize,
+    pub(crate) namespace_declarations: usize,
+    pub(crate) non_direct_comment_refusals: usize,
     pub(crate) lookups: usize,
     pub(crate) parent_edges: usize,
     pub(crate) affected_nodes: usize,
@@ -10182,6 +10188,31 @@ pub(crate) fn note_template_comment_work(delta: TemplateCommentWork) {
             delta.identity_records,
             &mut work.invalid,
         );
+        add_template_comment_measurement(
+            &mut work.proof_scan_bytes,
+            delta.proof_scan_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.compared_bytes,
+            delta.compared_bytes,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.comment_owner_edges,
+            delta.comment_owner_edges,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.namespace_declarations,
+            delta.namespace_declarations,
+            &mut work.invalid,
+        );
+        add_template_comment_measurement(
+            &mut work.non_direct_comment_refusals,
+            delta.non_direct_comment_refusals,
+            &mut work.invalid,
+        );
         add_template_comment_measurement(&mut work.lookups, delta.lookups, &mut work.invalid);
         add_template_comment_measurement(
             &mut work.parent_edges,
@@ -10253,8 +10284,12 @@ pub(crate) fn note_template_comment_work(delta: TemplateCommentWork) {
 }
 
 #[cfg(debug_assertions)]
-pub(crate) fn template_comment_proof_active(active: bool) {
-    note_staging_work(|work| work.template_comment_active = active);
+pub(crate) fn template_comment_proof_active(active: bool) -> bool {
+    let mut previous = false;
+    note_staging_work(|work| {
+        previous = std::mem::replace(&mut work.template_comment_active, active)
+    });
+    previous
 }
 
 #[cfg(all(test, debug_assertions))]
@@ -10304,6 +10339,11 @@ thread_local! {
             companion_records: 0,
             identity_bytes: 0,
             identity_records: 0,
+            proof_scan_bytes: 0,
+            compared_bytes: 0,
+            comment_owner_edges: 0,
+            namespace_declarations: 0,
+            non_direct_comment_refusals: 0,
             lookups: 0,
             parent_edges: 0,
             affected_nodes: 0,
@@ -12366,6 +12406,16 @@ impl TemplateWordRecordInputs {
     }
 }
 
+struct TemplateBodyItemSource {
+    source: rdocx_oxml::document::ScopedWordSource,
+    publication: Option<TemplateBodyItemPublication>,
+}
+
+struct TemplateBodyItemPublication {
+    range: Range<usize>,
+    parent: std::sync::Weak<rdocx_oxml::document::ScopedWordSource>,
+}
+
 pub(crate) struct TemplateMainSources {
     pub(crate) source: Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
     reader_source: Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
@@ -12374,11 +12424,13 @@ pub(crate) struct TemplateMainSources {
     read_note_count: usize,
     notes_model_read: bool,
     related: BTreeMap<String, (Arc<Vec<u8>>, Arc<rdocx_oxml::document::ScopedWordSource>)>,
-    items: Vec<Option<rdocx_oxml::document::ScopedWordSource>>,
+    items: Vec<Option<TemplateBodyItemSource>>,
     blocks: Vec<std::sync::Weak<BodyBlockScan>>,
     model_lineage_valid: bool,
     first_visit: bool,
     original_part: Option<(String, usize)>,
+    // Only the actual first immutable-ingress Source constructor sets this.
+    original_body_source: Option<std::sync::Weak<rdocx_oxml::document::ScopedWordSource>>,
     // Metadata-only read cache, consumed before callbacks and never a Source input.
     callback_snapshot: Option<MainBodyScans>,
 }
@@ -12398,6 +12450,7 @@ impl Default for TemplateMainSources {
             model_lineage_valid: true,
             first_visit: true,
             original_part: None,
+            original_body_source: None,
             callback_snapshot: None,
         }
     }
@@ -13055,7 +13108,7 @@ impl MainPartBlocks {
                         .is_some_and(|prior| Arc::ptr_eq(&prior, block))
                     && let Some(source) = items.get_mut(index)
                 {
-                    block_source = source.take();
+                    block_source = source.take().map(|item| item.source);
                 }
                 if block_source.is_none()
                     && let Some(records) = writer.lineage.records
@@ -13068,7 +13121,11 @@ impl MainPartBlocks {
             if let Some(block) = block.filter(|_| template.is_none() || block_source.is_some()) {
                 reused = true;
                 if let Some(writer) = template.as_deref_mut() {
-                    writer.sources.items[index] = block_source;
+                    writer.sources.items[index] =
+                        block_source.map(|source| TemplateBodyItemSource {
+                            source,
+                            publication: None,
+                        });
                 }
                 blocks.push(Arc::clone(block));
             } else {
@@ -13086,7 +13143,10 @@ impl MainPartBlocks {
                     )?;
                     let copied = template.operation.repeat_source(&source)?;
                     let bytes = template.operation.finish_source(copied)?;
-                    template.sources.items[index] = Some(source);
+                    template.sources.items[index] = Some(TemplateBodyItemSource {
+                        source,
+                        publication: None,
+                    });
                     bytes
                 } else if let Some(template) = &mut template
                     && let Some(inputs) = template
@@ -13107,7 +13167,10 @@ impl MainPartBlocks {
                     // that copy through the existing producer before moving it.
                     let copied = template.operation.repeat_source(&source)?;
                     let xml = template.operation.finish_source(copied)?;
-                    template.sources.items[index] = Some(source);
+                    template.sources.items[index] = Some(TemplateBodyItemSource {
+                        source,
+                        publication: None,
+                    });
                     xml
                 } else {
                     frame.body_item_xml(item)?
@@ -13213,7 +13276,7 @@ impl MainPartBlocks {
             let mut pieces = vec![(None, 0..0, head.as_slice())];
             for (index, block) in blocks.iter().enumerate() {
                 pieces.push(match template.sources.items[index].as_ref() {
-                    Some(source) => (Some(source), 0..source.as_bytes().len(), &[][..]),
+                    Some(item) => (Some(&item.source), 0..item.source.as_bytes().len(), &[][..]),
                     None => (None, 0..0, block.bytes.as_slice()),
                 });
             }
@@ -13265,9 +13328,9 @@ impl MainPartBlocks {
                     .enumerate()
                     .map(|(index, block)| {
                         if let Some(template) = &mut template
-                            && let Some(source) = template.sources.items[index].as_ref()
+                            && let Some(item) = template.sources.items[index].as_ref()
                         {
-                            let copied = template.operation.repeat_source(source)?;
+                            let copied = template.operation.repeat_source(&item.source)?;
                             let bytes = template.operation.finish_source(copied)?;
                             Ok(block.fresh_context_piece_from(bytes))
                         } else {
@@ -13278,6 +13341,24 @@ impl MainPartBlocks {
             }
             _ => blocks,
         };
+        // Attach coordinates only to this actual completed concatenation.
+        // A later replacement Source cannot reuse these Weak parent identities.
+        if let Some(template) = &mut template
+            && let Some(parent) = template.sources.source.as_ref()
+        {
+            let mut at = Some(head.len());
+            for (item, block) in template.sources.items.iter_mut().zip(&blocks) {
+                let end = at.and_then(|at| at.checked_add(block.bytes.len()));
+                if let Some(item) = item {
+                    item.publication =
+                        at.zip(end).map(|(start, end)| TemplateBodyItemPublication {
+                            range: start..end,
+                            parent: Arc::downgrade(parent),
+                        });
+                }
+                at = end;
+            }
+        }
         let frame = std::sync::OnceLock::new();
         let _ = frame.set(prove_empty_body_frame(&head, &tail));
         Ok(Some((
@@ -16235,6 +16316,18 @@ fn changed_story_namespace_scope(
             #[cfg(test)]
             FX237_NAMESPACE_FRAME_COPIES.set(FX237_NAMESPACE_FRAME_COPIES.get() + 1);
             let mut scope = inherited.clone();
+            #[cfg(debug_assertions)]
+            {
+                let copied = scope.iter().try_fold(0usize, |total, (prefix, uri)| {
+                    total.checked_add(prefix.len())?.checked_add(uri.len())
+                });
+                note_template_comment_work(TemplateCommentWork {
+                    copied_string_bytes: copied.unwrap_or(0),
+                    map_entries: scope.len(),
+                    invalid: copied.is_none(),
+                    ..Default::default()
+                });
+            }
             update_story_namespace_scope(&mut scope, element)?;
             return Ok(Some(scope));
         }
@@ -16845,6 +16938,151 @@ fn admit_edited_paragraph(
     Ok(())
 }
 
+pub(crate) fn seed_template_comment_namespaces(
+    resolver: &mut quick_xml::name::NamespaceResolver,
+    scope: &BTreeMap<String, String>,
+) -> Result<()> {
+    use quick_xml::name::PrefixDeclaration;
+    for (prefix, uri) in scope {
+        let declaration = if prefix.is_empty() {
+            PrefixDeclaration::Default
+        } else {
+            PrefixDeclaration::Named(prefix.as_bytes())
+        };
+        resolver
+            .add(declaration, Namespace(uri.as_bytes()))
+            .map_err(|error| {
+                Error::Other(format!(
+                    "comment namespace scope could not be seeded: {error}"
+                ))
+            })?;
+        #[cfg(debug_assertions)]
+        note_template_comment_namespace_copy(declaration, uri.as_bytes());
+    }
+    Ok(())
+}
+
+#[cfg(debug_assertions)]
+fn note_template_comment_namespace_copy(
+    declaration: quick_xml::name::PrefixDeclaration<'_>,
+    uri: &[u8],
+) {
+    use quick_xml::name::PrefixDeclaration;
+    let prefix_bytes = match declaration {
+        PrefixDeclaration::Default => 0,
+        // The resolver checks the reserved binding without copying it.
+        PrefixDeclaration::Named(b"xml") => return,
+        PrefixDeclaration::Named(prefix) => prefix.len(),
+    };
+    let copied = prefix_bytes.checked_add(uri.len());
+    note_template_comment_work(TemplateCommentWork {
+        copied_string_bytes: copied.unwrap_or(0),
+        map_entries: 1,
+        invalid: copied.is_none(),
+        ..Default::default()
+    });
+}
+
+// Enter the existing quick-xml resolver's scope and apply its normal
+// namespace declarations once. Keep each successful installation observable
+// even if a later declaration in the same event fails.
+fn enter_template_comment_namespace_scope(
+    resolver: &mut quick_xml::name::NamespaceResolver,
+    element: &BytesStart<'_>,
+) -> quick_xml::Result<()> {
+    use quick_xml::name::NamespaceError;
+    resolver.set_level(resolver.level() + 1);
+    let mut declaration_count = 0;
+    for attribute in element.attributes().with_checks(false) {
+        let Ok(attribute) = attribute else {
+            break;
+        };
+        let Some(declaration) = attribute.key.as_namespace_binding() else {
+            continue;
+        };
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            namespace_declarations: 1,
+            ..Default::default()
+        });
+        if declaration_count >= resolver.max_declarations_per_element() {
+            return Err(NamespaceError::TooManyDeclarations(
+                resolver.max_declarations_per_element(),
+            )
+            .into());
+        }
+        declaration_count += 1;
+        resolver.add(declaration, Namespace(&attribute.value))?;
+        #[cfg(debug_assertions)]
+        note_template_comment_namespace_copy(declaration, &attribute.value);
+    }
+    Ok(())
+}
+
+#[cfg(debug_assertions)]
+fn template_comment_capacity<T>(values: &Vec<T>) -> Option<usize> {
+    values.capacity().checked_mul(std::mem::size_of::<T>())
+}
+
+#[cfg(debug_assertions)]
+fn note_template_comment_scan(bytes: usize, capacities: &[Option<usize>]) {
+    let capacity = capacities
+        .iter()
+        .try_fold(0usize, |sum, capacity| sum.checked_add((*capacity)?));
+    note_template_comment_work(TemplateCommentWork {
+        proof_scan_bytes: bytes,
+        vec_capacity_bytes: capacity.unwrap_or(0),
+        invalid: capacity.is_none(),
+        ..Default::default()
+    });
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn note_template_comment_strings(strings: &[&String]) {
+    let sizes = strings
+        .iter()
+        .try_fold((0usize, 0usize), |(len, capacity), text| {
+            Some((
+                len.checked_add(text.len())?,
+                capacity.checked_add(text.capacity())?,
+            ))
+        });
+    let (copied, capacity) = sizes.unwrap_or_default();
+    note_template_comment_work(TemplateCommentWork {
+        copied_string_bytes: copied,
+        vec_capacity_bytes: capacity,
+        invalid: sizes.is_none(),
+        ..Default::default()
+    });
+}
+
+pub(crate) fn template_comment_equal_bytes(left: &[u8], right: &[u8]) -> bool {
+    #[cfg(debug_assertions)]
+    {
+        if left.len() != right.len() {
+            return false;
+        }
+        for (index, (left, right)) in left.iter().zip(right).enumerate() {
+            if left != right {
+                note_template_comment_work(TemplateCommentWork {
+                    compared_bytes: index + 1,
+                    ..Default::default()
+                });
+                return false;
+            }
+        }
+        note_template_comment_work(TemplateCommentWork {
+            compared_bytes: left.len(),
+            ..Default::default()
+        });
+        true
+    }
+    #[cfg(not(debug_assertions))]
+    {
+        left == right
+    }
+}
+
 pub(crate) fn story_namespace_scope_at(
     xml: &[u8],
     offset: usize,
@@ -16868,50 +17106,72 @@ fn story_namespace_frames_at(
     let mut scopes = vec![BTreeMap::<String, String>::new()];
     let mut changed_frames = Vec::new();
     let mut buffer = Vec::new();
-    loop {
-        let before = source_displacement + reader.buffer_position() as usize;
-        let a9_event = reader.read_event_into(&mut buffer);
-        #[cfg(test)]
-        a9_lookup_read(
-            "story_namespace_scope_at.events",
-            before,
-            source_displacement + reader.buffer_position() as usize,
-        );
-        match a9_event
-            .map_err(|error| Error::Other(format!("story namespace scope scan failed: {error}")))?
-        {
-            Event::Start(element) => {
-                let inherited = scopes.last().expect("initial namespace scope");
-                let changed = changed_story_namespace_scope(inherited, &element)?;
-                if before == offset {
-                    return Ok((scopes.pop().expect("initial namespace scope"), changed));
-                }
-                changed_frames.push(changed.is_some());
-                if let Some(scope) = changed {
-                    scopes.push(scope);
-                }
-            }
-            Event::Empty(element) => {
-                if before == offset {
+    let result = (|| {
+        loop {
+            let before = source_displacement + reader.buffer_position() as usize;
+            let a9_event = reader.read_event_into(&mut buffer);
+            #[cfg(test)]
+            a9_lookup_read(
+                "story_namespace_scope_at.events",
+                before,
+                source_displacement + reader.buffer_position() as usize,
+            );
+            match a9_event.map_err(|error| {
+                Error::Other(format!("story namespace scope scan failed: {error}"))
+            })? {
+                Event::Start(element) => {
                     let inherited = scopes.last().expect("initial namespace scope");
                     let changed = changed_story_namespace_scope(inherited, &element)?;
-                    return Ok((scopes.pop().expect("initial namespace scope"), changed));
+                    if before == offset {
+                        return Ok((scopes.pop().expect("initial namespace scope"), changed));
+                    }
+                    changed_frames.push(changed.is_some());
+                    if let Some(scope) = changed {
+                        scopes.push(scope);
+                    }
                 }
-            }
-            Event::End(_) => {
-                if changed_frames.pop() == Some(true) {
-                    scopes.pop();
+                Event::Empty(element) => {
+                    if before == offset {
+                        let inherited = scopes.last().expect("initial namespace scope");
+                        let changed = changed_story_namespace_scope(inherited, &element)?;
+                        return Ok((scopes.pop().expect("initial namespace scope"), changed));
+                    }
                 }
+                Event::End(_) => {
+                    if changed_frames.pop() == Some(true) {
+                        scopes.pop();
+                    }
+                }
+                Event::Eof => {
+                    return Err(Error::Other(
+                        "story item namespace scope was not found".to_owned(),
+                    ));
+                }
+                _ => {}
             }
-            Event::Eof => {
-                return Err(Error::Other(
-                    "story item namespace scope was not found".to_owned(),
-                ));
-            }
-            _ => {}
+            buffer.clear();
         }
-        buffer.clear();
+    })();
+    #[cfg(debug_assertions)]
+    {
+        let capacity = scopes
+            .capacity()
+            .checked_mul(std::mem::size_of::<BTreeMap<String, String>>())
+            .and_then(|bytes| {
+                changed_frames
+                    .capacity()
+                    .checked_mul(std::mem::size_of::<bool>())
+                    .and_then(|frames| bytes.checked_add(frames))
+            })
+            .and_then(|bytes| bytes.checked_add(buffer.capacity()));
+        note_template_comment_work(TemplateCommentWork {
+            proof_scan_bytes: source_displacement + reader.buffer_position() as usize,
+            vec_capacity_bytes: capacity.unwrap_or(0),
+            invalid: capacity.is_none(),
+            ..Default::default()
+        });
     }
+    result
 }
 
 // Pooled local declaration frames and exact target offsets form one lexical proof.
@@ -17462,11 +17722,17 @@ fn direct_story_content_items_in(
 ) -> Result<Vec<StoryItemSpan>> {
     #[cfg(debug_assertions)]
     let observation = enter_native_work(3);
-    let result = (|| {
-        let mut items = Vec::new();
+    let mut items = Vec::new();
+    let result: Result<()> = (|| {
         for item in story_items {
             #[cfg(debug_assertions)]
-            native_work_extent(2, 1);
+            {
+                native_work_extent(2, 1);
+                note_template_comment_work(TemplateCommentWork {
+                    lookups: 1,
+                    ..Default::default()
+                });
+            }
             if !item.direct_owner_child {
                 continue;
             }
@@ -17478,11 +17744,15 @@ fn direct_story_content_items_in(
             }
             items.push(item.clone());
         }
-        Ok(items)
+        Ok(())
     })();
     #[cfg(debug_assertions)]
-    leave_native_work(3, observation, result.is_ok());
-    result
+    {
+        leave_native_work(3, observation, result.is_ok());
+        note_template_comment_scan(0, &[template_comment_capacity(&items)]);
+    }
+    result?;
+    Ok(items)
 }
 
 pub(crate) fn validate_fragment_block_content(content: &[u8]) -> Result<()> {
@@ -20345,19 +20615,148 @@ fn decoded_story_namespace_declaration(
 ) -> Result<Option<(String, String)>> {
     let name = attribute.key.as_ref();
     let prefix = if name == b"xmlns" {
-        ""
+        b"".as_slice()
     } else if let Some(prefix) = name.strip_prefix(b"xmlns:") {
-        std::str::from_utf8(prefix).map_err(|error| {
-            Error::Other(format!("story namespace scope prefix is invalid: {error}"))
-        })?
+        prefix
     } else {
         return Ok(None);
     };
+    #[cfg(debug_assertions)]
+    note_template_comment_work(TemplateCommentWork {
+        namespace_declarations: 1,
+        ..Default::default()
+    });
+    let prefix = std::str::from_utf8(prefix).map_err(|error| {
+        Error::Other(format!("story namespace scope prefix is invalid: {error}"))
+    })?;
     let value = attribute
         .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
         .map_err(|error| Error::Other(format!("story namespace scope value is invalid: {error}")))?
         .into_owned();
-    Ok(Some((prefix.to_owned(), value)))
+    let prefix = prefix.to_owned();
+    #[cfg(debug_assertions)]
+    note_template_comment_strings(&[&prefix, &value]);
+    Ok(Some((prefix, value)))
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+fn q3312_namespace_declarations_record_actual_failed_prefix() {
+    let xml = b"<root xmlns:first='urn:good'><later xmlns:second='&unresolved;'/></root>";
+    let offset = xml
+        .windows(b"<later".len())
+        .position(|part| part == b"<later")
+        .unwrap();
+    let _ = take_template_comment_work();
+    let previous = template_comment_proof_active(true);
+    let result = story_namespace_scope_at(xml, offset);
+    template_comment_proof_active(previous);
+    assert!(
+        matches!(result, Err(Error::Other(message)) if message.contains("namespace scope value"))
+    );
+    let work = take_template_comment_work();
+    assert_eq!(work.namespace_declarations, 2);
+    assert!(work.copied_string_bytes >= "first".len() + "urn:good".len());
+    assert!(work.proof_scan_bytes > offset && work.proof_scan_bytes < xml.len());
+    assert!(!work.invalid);
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+fn q3312_direct_comment_scope_reports_reached_opaque_prefix() {
+    let xml = b"<q:p xml:space='preserve' xmlns='urn:default'><q:empty present='1' xmlns:q='urn:transient'/><q:r><q:commentReference q:id='2'/></q:r><x:keep present='1' xmlns:x='urn:opaque'><q:r><q:commentReference q:id='1'/></q:r></x:keep><q:r/></q:p>";
+    let scope = BTreeMap::from([("q".to_owned(), WORD_NAMESPACE.to_owned())]);
+    let markers = crate::comments::comment_source_markers_in_scope(xml, Some(&scope)).unwrap();
+    let [direct, opaque] = markers.as_slice() else {
+        panic!("the qualified lexical reader must find both actual references");
+    };
+    assert_eq!((direct.id, opaque.id), (2, 1));
+    let _ = take_template_comment_work();
+    let previous = template_comment_proof_active(true);
+    let admitted =
+        Document::template_comment_markers_in_direct_paragraphs(xml, Some(&scope), &[direct], None);
+    let admitted_work = take_template_comment_work();
+    let refused =
+        Document::template_comment_markers_in_direct_paragraphs(xml, Some(&scope), &[opaque], None);
+    template_comment_proof_active(previous);
+    let refused_work = take_template_comment_work();
+    assert!(admitted.unwrap());
+    assert_eq!(admitted_work.proof_scan_bytes, xml.len());
+    assert_eq!(admitted_work.non_direct_comment_refusals, 0);
+    for work in [admitted_work, refused_work] {
+        assert_eq!(work.namespace_declarations, 3);
+        assert_eq!(work.map_entries, 4);
+        assert_eq!(
+            work.copied_string_bytes,
+            "q".len()
+                + WORD_NAMESPACE.len()
+                + "urn:default".len()
+                + "q".len()
+                + "urn:transient".len()
+                + "x".len()
+                + "urn:opaque".len(),
+        );
+    }
+    assert!(!refused.unwrap());
+    assert_eq!(refused_work.non_direct_comment_refusals, 1);
+    assert_eq!(refused_work.proof_scan_bytes, opaque.span.end);
+    assert!(opaque.span.end < xml.len());
+    assert!(!admitted_work.invalid && !refused_work.invalid);
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+fn q3312_direct_comment_scope_keeps_failed_namespace_prefix() {
+    let xml = b"<q:p><x:keep normal='1' xmlns:x='urn:prefix' xml:space='preserve' xmlns:xml='urn:wrong' xmlns:y='urn:unreached'/><q:r/></q:p>";
+    let scope = BTreeMap::from([("q".to_owned(), WORD_NAMESPACE.to_owned())]);
+    let mut reference = NsReader::from_reader(xml.as_slice());
+    seed_template_comment_namespaces(reference.resolver_mut(), &scope).unwrap();
+    assert!(matches!(reference.read_event().unwrap(), Event::Start(_)));
+    let old_error = reference.read_event().unwrap_err();
+    let prefix_end = reference.buffer_position() as usize;
+
+    let _ = take_template_comment_work();
+    let previous = template_comment_proof_active(true);
+    let result =
+        Document::template_comment_markers_in_direct_paragraphs(xml, Some(&scope), &[], None);
+    template_comment_proof_active(previous);
+    assert!(matches!(result, Err(Error::Other(message))
+        if message == format!("comment paragraph scope scan failed: {old_error}")));
+    let work = take_template_comment_work();
+    assert_eq!(work.proof_scan_bytes, prefix_end);
+    assert_eq!(work.namespace_declarations, 2);
+    assert_eq!(work.map_entries, 2);
+    assert_eq!(
+        work.copied_string_bytes,
+        "q".len() + WORD_NAMESPACE.len() + "x".len() + "urn:prefix".len(),
+    );
+    assert!(!work.invalid);
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+fn q3312_namespace_limit_counts_only_declarations() {
+    let xml = b"<first one='1' two='2' xmlns:x='urn:first' three='3' xmlns:y='urn:second'/>";
+    let mut reference = NsReader::from_reader(xml.as_slice());
+    reference.resolver_mut().set_max_declarations_per_element(1);
+    let expected = reference.read_event().unwrap_err().to_string();
+
+    let mut reader = quick_xml::Reader::from_reader(xml.as_slice());
+    let Event::Empty(element) = reader.read_event().unwrap() else {
+        panic!("expected the original empty event");
+    };
+    let mut resolver = quick_xml::name::NamespaceResolver::default();
+    resolver.set_max_declarations_per_element(1);
+    let _ = take_template_comment_work();
+    let previous = template_comment_proof_active(true);
+    let actual = enter_template_comment_namespace_scope(&mut resolver, &element);
+    template_comment_proof_active(previous);
+    assert_eq!(actual.unwrap_err().to_string(), expected);
+    let work = take_template_comment_work();
+    assert_eq!(work.namespace_declarations, 2);
+    assert_eq!(work.map_entries, 1);
+    assert_eq!(work.copied_string_bytes, "x".len() + "urn:first".len());
+    assert!(!work.invalid);
 }
 
 fn story_word_prefix_for_scope(scope: &BTreeMap<String, String>) -> String {
@@ -21229,6 +21628,7 @@ fn prepare_template_source_programs_in(
             part: source.part_name.clone(),
             ranges,
             content: template_program_content(source, owner.full.clone(), &mut scoped)?,
+            original_main: None,
             scope: scopes[&owner.full.start].clone(),
             required_paragraph: owner.kind == StoryKind::TableCell,
             table_rows: false,
@@ -21261,6 +21661,7 @@ fn prepare_template_source_programs_in(
                     part: source.part_name.clone(),
                     ranges: vec![item.full.clone()],
                     content: template_program_content(source, item.full.clone(), &mut scoped)?,
+                    original_main: None,
                     scope: item_scopes[&item.full.start].clone(),
                     required_paragraph: false,
                     table_rows: false,
@@ -21308,7 +21709,27 @@ fn prepare_template_source_programs_in(
         items.sort_by_key(|item| (item.full.start, item.full.end));
         let fields = &template_fields[owner_index];
         let mut blocked_until = 0;
+        // This is the existing physical direct-child traversal. Unsupported
+        // children end the narrow known decoder axis instead of guessing slots.
+        let mut direct_body_slot = (story.kind() == StoryKind::Body).then_some(0usize);
         for (index, item) in items.iter().enumerate() {
+            let input_body_slot = if item.direct_owner_child {
+                match item.kind {
+                    StoryItemKind::Paragraph
+                    | StoryItemKind::Table
+                    | StoryItemKind::ContentControl => {
+                        let slot = direct_body_slot;
+                        direct_body_slot = slot.and_then(|slot| slot.checked_add(1));
+                        slot.filter(|_| item.kind == StoryItemKind::Paragraph)
+                    }
+                    _ => {
+                        direct_body_slot = None;
+                        None
+                    }
+                }
+            } else {
+                None
+            };
             if item.full.start < blocked_until {
                 continue;
             }
@@ -21370,6 +21791,9 @@ fn prepare_template_source_programs_in(
                             .iter()
                             .any(|(at, _, _)| *at == row_index);
                     row_items.push(TemplateProgramItem {
+                        body_slot: None,
+                        direct_body_slot: None,
+                        original_body_slot: None,
                         location: location.clone(),
                         range: range.clone(),
                         kind: if *is_row {
@@ -21390,6 +21814,7 @@ fn prepare_template_source_programs_in(
                     part: source.part_name.clone(),
                     ranges: vec![item.full.clone()],
                     content: template_program_content(source, item.full.clone(), &mut scoped)?,
+                    original_main: None,
                     scope: item_scopes[&item.full.start].clone(),
                     required_paragraph: false,
                     table_rows: true,
@@ -21398,6 +21823,9 @@ fn prepare_template_source_programs_in(
                 prepared.extend(row_items);
             }
             prepared.push(TemplateProgramItem {
+                body_slot: None,
+                direct_body_slot: input_body_slot,
+                original_body_slot: None,
                 location,
                 range: item.full.clone(),
                 kind: TemplateItemKind::Source(item.kind),
@@ -22205,16 +22633,16 @@ pub(crate) fn scan_story_owners(
 ) -> Result<Vec<StoryOwnerSpan>> {
     #[cfg(debug_assertions)]
     let observation = enter_native_work(2);
-    let result = (|| {
+    let mut reader = NsReader::from_reader(xml);
+    let mut stack: Vec<XmlElementFrame> = Vec::new();
+    let mut owners = Vec::new();
+    let mut buffer = Vec::new();
+    let source_displacement = story_xml_source_displacement(xml);
+    let result: Result<()> = (|| {
         let empty_word_prefixes = Arc::new(Vec::new());
         #[cfg(test)]
         STORY_OWNER_SCANS.set(STORY_OWNER_SCANS.get() + 1);
-        let source_displacement = story_xml_source_displacement(xml);
-        let mut reader = NsReader::from_reader(xml);
         reader.config_mut().trim_text(false);
-        let mut stack: Vec<XmlElementFrame> = Vec::new();
-        let mut owners = Vec::new();
-        let mut buffer = Vec::new();
         loop {
             let before = source_displacement + reader.buffer_position() as usize;
             let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
@@ -22384,11 +22812,22 @@ pub(crate) fn scan_story_owners(
             owner.owner_index = *count;
             *count += 1;
         }
-        Ok(owners)
+        Ok(())
     })();
     #[cfg(debug_assertions)]
-    leave_native_work(2, observation, result.is_ok());
-    result
+    {
+        leave_native_work(2, observation, result.is_ok());
+        note_template_comment_scan(
+            source_displacement + reader.buffer_position() as usize,
+            &[
+                template_comment_capacity(&owners),
+                template_comment_capacity(&stack),
+                Some(buffer.capacity()),
+            ],
+        );
+    }
+    result?;
+    Ok(owners)
 }
 
 /// Pair the non-cell story owners of `scanned`, the bytes revision resolution
@@ -23408,332 +23847,353 @@ fn scan_story_items(
     let mut buffer = Vec::new();
     let mut ancestor_prefixes = Arc::new(Vec::new());
     let mut ancestor_frames: Vec<Arc<Vec<String>>> = Vec::new();
-    loop {
-        let before = source_displacement + reader.buffer_position() as usize;
-        let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
-            Ok(event) => event,
-            Err(error) => {
-                #[cfg(test)]
-                a9_lookup_read(
-                    "scan_story_items.events",
-                    before,
-                    source_displacement + reader.buffer_position() as usize,
-                );
-                return Err(Error::Other(format!("story item scan failed: {error}")));
-            }
-        };
-        let namespace_kind = story_namespace(&namespace);
-        let is_word_namespace = namespace_kind == StoryNamespace::Word;
-        drop(namespace);
-        let after = source_displacement + reader.buffer_position() as usize;
-        #[cfg(test)]
-        a9_lookup_read("scan_story_items.events", before, after);
-        if !active {
-            if before != owner.full.start {
-                match &event {
-                    Event::Start(element) => {
-                        let next = story_word_prefixes_at(element, &ancestor_prefixes, false)?;
-                        ancestor_frames.push(std::mem::replace(&mut ancestor_prefixes, next));
-                    }
-                    Event::End(_) => {
-                        if let Some(previous) = ancestor_frames.pop() {
-                            ancestor_prefixes = previous;
-                        }
-                    }
-                    Event::Eof => break,
-                    _ => {}
+    let result: Result<()> = (|| {
+        loop {
+            let before = source_displacement + reader.buffer_position() as usize;
+            let (namespace, event) = match reader.read_resolved_event_into(&mut buffer) {
+                Ok(event) => event,
+                Err(error) => {
+                    #[cfg(test)]
+                    a9_lookup_read(
+                        "scan_story_items.events",
+                        before,
+                        source_displacement + reader.buffer_position() as usize,
+                    );
+                    return Err(Error::Other(format!("story item scan failed: {error}")));
                 }
-                buffer.clear();
-                continue;
+            };
+            let namespace_kind = story_namespace(&namespace);
+            let is_word_namespace = namespace_kind == StoryNamespace::Word;
+            drop(namespace);
+            let after = source_displacement + reader.buffer_position() as usize;
+            #[cfg(test)]
+            a9_lookup_read("scan_story_items.events", before, after);
+            if !active {
+                if before != owner.full.start {
+                    match &event {
+                        Event::Start(element) => {
+                            let next = story_word_prefixes_at(element, &ancestor_prefixes, false)?;
+                            ancestor_frames.push(std::mem::replace(&mut ancestor_prefixes, next));
+                        }
+                        Event::End(_) => {
+                            if let Some(previous) = ancestor_frames.pop() {
+                                ancestor_prefixes = previous;
+                            }
+                        }
+                        Event::Eof => break,
+                        _ => {}
+                    }
+                    buffer.clear();
+                    continue;
+                }
+                active = true;
             }
-            active = true;
-        }
-        match event {
-            Event::Start(element) => {
-                let is_word = is_word_namespace;
-                let local_name = story_frame_local_name(element.local_name().as_ref());
-                let sdt_context =
-                    if stack.is_empty() && is_word && local_name.as_ref() == b"sdtContent" {
-                        Some(StorySdtContext::Block)
+            match event {
+                Event::Start(element) => {
+                    let is_word = is_word_namespace;
+                    let local_name = story_frame_local_name(element.local_name().as_ref());
+                    let sdt_context =
+                        if stack.is_empty() && is_word && local_name.as_ref() == b"sdtContent" {
+                            Some(StorySdtContext::Block)
+                        } else {
+                            story_element_sdt_context(&stack, namespace_kind, &local_name)
+                        };
+                    let depth = stack.len();
+                    let in_nested_owner = stack.iter().skip(1).any(|frame| {
+                        frame.is_word && matches!(frame.local_name.as_ref(), b"tc" | b"txbxContent")
+                    });
+                    #[cfg(test)]
+                    FX211_PROFILE_CONTEXT.set(if in_nested_owner { 1 } else { 2 });
+                    let child_opaque = in_nested_owner
+                        || opaque_story_event(
+                            &mut stack,
+                            namespace_kind,
+                            &local_name,
+                            &element,
+                            false,
+                            xml,
+                            before,
+                            after,
+                            typed_dispatch,
+                        )?;
+                    #[cfg(test)]
+                    FX211_PROFILE_CONTEXT.set(0);
+                    let item_kind = if depth == 1 && !in_nested_owner {
+                        Some(if child_opaque {
+                            StoryItemKind::PreservedNode
+                        } else {
+                            direct_story_item_kind(is_word, &local_name)
+                        })
+                    } else if !in_nested_owner && !child_opaque && is_word {
+                        match local_name.as_ref() {
+                            b"sdt" => Some(StoryItemKind::ContentControl),
+                            b"fldSimple" => Some(StoryItemKind::Field),
+                            // A drawing in `mc:Choice` is read only for the text
+                            // boxes it holds, and lists no item of its own.
+                            b"drawing"
+                                if stack.last().is_some_and(|parent| {
+                                    parent.namespace == StoryNamespace::MarkupCompatibility
+                                }) =>
+                            {
+                                None
+                            }
+                            b"drawing" | b"pict" => Some(StoryItemKind::Drawing),
+                            _ => None,
+                        }
                     } else {
-                        story_element_sdt_context(&stack, namespace_kind, &local_name)
+                        None
                     };
-                let depth = stack.len();
-                let in_nested_owner = stack.iter().skip(1).any(|frame| {
-                    frame.is_word && matches!(frame.local_name.as_ref(), b"tc" | b"txbxContent")
-                });
-                #[cfg(test)]
-                FX211_PROFILE_CONTEXT.set(if in_nested_owner { 1 } else { 2 });
-                let child_opaque = in_nested_owner
-                    || opaque_story_event(
-                        &mut stack,
-                        namespace_kind,
-                        &local_name,
-                        &element,
-                        false,
-                        xml,
-                        before,
-                        after,
-                        typed_dispatch,
-                    )?;
-                #[cfg(test)]
-                FX211_PROFILE_CONTEXT.set(0);
-                let item_kind = if depth == 1 && !in_nested_owner {
-                    Some(if child_opaque {
-                        StoryItemKind::PreservedNode
-                    } else {
-                        direct_story_item_kind(is_word, &local_name)
-                    })
-                } else if !in_nested_owner && !child_opaque && is_word {
-                    match local_name.as_ref() {
-                        b"sdt" => Some(StoryItemKind::ContentControl),
-                        b"fldSimple" => Some(StoryItemKind::Field),
-                        // A drawing in `mc:Choice` is read only for the text
-                        // boxes it holds, and lists no item of its own.
-                        b"drawing"
-                            if stack.last().is_some_and(|parent| {
-                                parent.namespace == StoryNamespace::MarkupCompatibility
-                            }) =>
-                        {
-                            None
-                        }
-                        b"drawing" | b"pict" => Some(StoryItemKind::Drawing),
-                        _ => None,
-                    }
-                } else {
-                    None
-                };
-                let opaque = child_opaque || item_kind == Some(StoryItemKind::PreservedNode);
-                if !opaque
-                    && !in_nested_owner
-                    && is_word
-                    && local_name.as_ref() == b"fldChar"
-                    && complex_field_scan_context(&stack)
-                    && let Some(run) = story_enclosing_run_source(xml, &stack)?
-                {
-                    let marker = complex_field_marker(&reader, &element)?;
-                    if let Some(ranges) = template_field_ranges.as_mut() {
-                        match marker {
-                            Some(ComplexFieldMarker::Begin) => template_open_fields.push(before),
-                            Some(ComplexFieldMarker::End) => ranges.push(
-                                template_open_fields.pop().unwrap_or(owner.full.start)..after,
-                            ),
-                            Some(ComplexFieldMarker::Separate)
-                                if template_open_fields.is_empty() =>
-                            {
-                                ranges.push(owner.full.start..owner.full.end)
+                    let opaque = child_opaque || item_kind == Some(StoryItemKind::PreservedNode);
+                    if !opaque
+                        && !in_nested_owner
+                        && is_word
+                        && local_name.as_ref() == b"fldChar"
+                        && complex_field_scan_context(&stack)
+                        && let Some(run) = story_enclosing_run_source(xml, &stack)?
+                    {
+                        let marker = complex_field_marker(&reader, &element)?;
+                        if let Some(ranges) = template_field_ranges.as_mut() {
+                            match marker {
+                                Some(ComplexFieldMarker::Begin) => {
+                                    template_open_fields.push(before)
+                                }
+                                Some(ComplexFieldMarker::End) => ranges.push(
+                                    template_open_fields.pop().unwrap_or(owner.full.start)..after,
+                                ),
+                                Some(ComplexFieldMarker::Separate)
+                                    if template_open_fields.is_empty() =>
+                                {
+                                    ranges.push(owner.full.start..owner.full.end)
+                                }
+                                _ => {}
                             }
-                            _ => {}
                         }
+                        scan_complex_field_marker(
+                            &mut complex_fields,
+                            &mut items,
+                            marker,
+                            before,
+                            after,
+                            run,
+                        );
                     }
-                    scan_complex_field_marker(
-                        &mut complex_fields,
-                        &mut items,
-                        marker,
-                        before,
-                        after,
-                        run,
-                    );
-                }
-                let inherited = stack
-                    .last()
-                    .map(|frame| &frame.word_prefixes)
-                    .unwrap_or(&ancestor_prefixes);
-                let word_prefixes = story_word_prefixes_at(&element, inherited, is_word_namespace)?;
-                stack.push(XmlElementFrame {
-                    namespace: namespace_kind,
-                    local_name,
-                    is_word,
-                    full_start: before,
-                    owner_kind: None,
-                    item_kind,
-                    direct_owner_child: depth == 1 && !in_nested_owner,
-                    sdt_context,
-                    word_prefixes,
-                    opaque,
-                    typed_sdt_content_seen: false,
-                });
-            }
-            Event::Empty(element) => {
-                let is_word = is_word_namespace;
-                let local_name = element.local_name();
-                let sdt_context =
-                    story_element_sdt_context(&stack, namespace_kind, local_name.as_ref());
-                let depth = stack.len();
-                let in_nested_owner = stack.iter().skip(1).any(|frame| {
-                    frame.is_word && matches!(frame.local_name.as_ref(), b"tc" | b"txbxContent")
-                });
-                #[cfg(test)]
-                FX211_PROFILE_CONTEXT.set(if in_nested_owner { 1 } else { 2 });
-                let opaque = in_nested_owner
-                    || opaque_story_event(
-                        &mut stack,
-                        namespace_kind,
-                        local_name.as_ref(),
-                        &element,
-                        true,
-                        xml,
-                        before,
-                        after,
-                        typed_dispatch,
-                    )?;
-                #[cfg(test)]
-                FX211_PROFILE_CONTEXT.set(0);
-                let kind = if depth == 1 && !in_nested_owner {
-                    Some(if opaque {
-                        StoryItemKind::PreservedNode
-                    } else {
-                        direct_story_item_kind(is_word, local_name.as_ref())
-                    })
-                } else if !in_nested_owner && !opaque && is_word {
-                    match local_name.as_ref() {
-                        b"sdt" => Some(StoryItemKind::ContentControl),
-                        b"fldSimple" => Some(StoryItemKind::Field),
-                        b"drawing" | b"pict" => Some(StoryItemKind::Drawing),
-                        _ => None,
-                    }
-                } else {
-                    None
-                };
-                if !opaque
-                    && !in_nested_owner
-                    && is_word
-                    && local_name.as_ref() == b"fldChar"
-                    && complex_field_scan_context(&stack)
-                    && let Some(run) = story_enclosing_run_source(xml, &stack)?
-                {
-                    let marker = complex_field_marker(&reader, &element)?;
-                    if let Some(ranges) = template_field_ranges.as_mut() {
-                        match marker {
-                            Some(ComplexFieldMarker::Begin) => template_open_fields.push(before),
-                            Some(ComplexFieldMarker::End) => ranges.push(
-                                template_open_fields.pop().unwrap_or(owner.full.start)..after,
-                            ),
-                            Some(ComplexFieldMarker::Separate)
-                                if template_open_fields.is_empty() =>
-                            {
-                                ranges.push(owner.full.start..owner.full.end)
-                            }
-                            _ => {}
-                        }
-                    }
-                    scan_complex_field_marker(
-                        &mut complex_fields,
-                        &mut items,
-                        marker,
-                        before,
-                        after,
-                        run,
-                    );
-                }
-                if let Some(kind) = kind {
-                    items.push(StoryItemSpan {
-                        kind,
-                        full: before..after,
-                        scan: before..after,
+                    let inherited = stack
+                        .last()
+                        .map(|frame| &frame.word_prefixes)
+                        .unwrap_or(&ancestor_prefixes);
+                    let word_prefixes =
+                        story_word_prefixes_at(&element, inherited, is_word_namespace)?;
+                    stack.push(XmlElementFrame {
+                        namespace: namespace_kind,
+                        local_name,
+                        is_word,
+                        full_start: before,
+                        owner_kind: None,
+                        item_kind,
                         direct_owner_child: depth == 1 && !in_nested_owner,
-                        complex_field: false,
-                        complex_ancestors: Vec::new(),
                         sdt_context,
+                        word_prefixes,
+                        opaque,
+                        typed_sdt_content_seen: false,
                     });
                 }
-            }
-            Event::End(_) => {
-                let Some(frame) = stack.pop() else {
-                    return Err(Error::Other(
-                        "story item XML contains an unmatched closing element".to_owned(),
-                    ));
-                };
-                if !frame.opaque
-                    && frame.namespace == StoryNamespace::Word
-                    && frame.local_name.as_ref() == b"p"
-                {
-                    paragraphs.push((frame.full_start..after, frame.word_prefixes.clone()));
-                    complex_fields.clear();
-                }
-                if let Some(kind) = frame.item_kind {
-                    items.push(StoryItemSpan {
-                        kind,
-                        full: frame.full_start..after,
-                        scan: frame.full_start..after,
-                        direct_owner_child: frame.direct_owner_child,
-                        complex_field: false,
-                        complex_ancestors: Vec::new(),
-                        sdt_context: frame.sdt_context,
+                Event::Empty(element) => {
+                    let is_word = is_word_namespace;
+                    let local_name = element.local_name();
+                    let sdt_context =
+                        story_element_sdt_context(&stack, namespace_kind, local_name.as_ref());
+                    let depth = stack.len();
+                    let in_nested_owner = stack.iter().skip(1).any(|frame| {
+                        frame.is_word && matches!(frame.local_name.as_ref(), b"tc" | b"txbxContent")
                     });
+                    #[cfg(test)]
+                    FX211_PROFILE_CONTEXT.set(if in_nested_owner { 1 } else { 2 });
+                    let opaque = in_nested_owner
+                        || opaque_story_event(
+                            &mut stack,
+                            namespace_kind,
+                            local_name.as_ref(),
+                            &element,
+                            true,
+                            xml,
+                            before,
+                            after,
+                            typed_dispatch,
+                        )?;
+                    #[cfg(test)]
+                    FX211_PROFILE_CONTEXT.set(0);
+                    let kind = if depth == 1 && !in_nested_owner {
+                        Some(if opaque {
+                            StoryItemKind::PreservedNode
+                        } else {
+                            direct_story_item_kind(is_word, local_name.as_ref())
+                        })
+                    } else if !in_nested_owner && !opaque && is_word {
+                        match local_name.as_ref() {
+                            b"sdt" => Some(StoryItemKind::ContentControl),
+                            b"fldSimple" => Some(StoryItemKind::Field),
+                            b"drawing" | b"pict" => Some(StoryItemKind::Drawing),
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    };
+                    if !opaque
+                        && !in_nested_owner
+                        && is_word
+                        && local_name.as_ref() == b"fldChar"
+                        && complex_field_scan_context(&stack)
+                        && let Some(run) = story_enclosing_run_source(xml, &stack)?
+                    {
+                        let marker = complex_field_marker(&reader, &element)?;
+                        if let Some(ranges) = template_field_ranges.as_mut() {
+                            match marker {
+                                Some(ComplexFieldMarker::Begin) => {
+                                    template_open_fields.push(before)
+                                }
+                                Some(ComplexFieldMarker::End) => ranges.push(
+                                    template_open_fields.pop().unwrap_or(owner.full.start)..after,
+                                ),
+                                Some(ComplexFieldMarker::Separate)
+                                    if template_open_fields.is_empty() =>
+                                {
+                                    ranges.push(owner.full.start..owner.full.end)
+                                }
+                                _ => {}
+                            }
+                        }
+                        scan_complex_field_marker(
+                            &mut complex_fields,
+                            &mut items,
+                            marker,
+                            before,
+                            after,
+                            run,
+                        );
+                    }
+                    if let Some(kind) = kind {
+                        items.push(StoryItemSpan {
+                            kind,
+                            full: before..after,
+                            scan: before..after,
+                            direct_owner_child: depth == 1 && !in_nested_owner,
+                            complex_field: false,
+                            complex_ancestors: Vec::new(),
+                            sdt_context,
+                        });
+                    }
                 }
-                if after == owner.full.end {
-                    break;
+                Event::End(_) => {
+                    let Some(frame) = stack.pop() else {
+                        return Err(Error::Other(
+                            "story item XML contains an unmatched closing element".to_owned(),
+                        ));
+                    };
+                    if !frame.opaque
+                        && frame.namespace == StoryNamespace::Word
+                        && frame.local_name.as_ref() == b"p"
+                    {
+                        paragraphs.push((frame.full_start..after, frame.word_prefixes.clone()));
+                        complex_fields.clear();
+                    }
+                    if let Some(kind) = frame.item_kind {
+                        items.push(StoryItemSpan {
+                            kind,
+                            full: frame.full_start..after,
+                            scan: frame.full_start..after,
+                            direct_owner_child: frame.direct_owner_child,
+                            complex_field: false,
+                            complex_ancestors: Vec::new(),
+                            sdt_context: frame.sdt_context,
+                        });
+                    }
+                    if after == owner.full.end {
+                        break;
+                    }
                 }
+                Event::Text(value) => {
+                    let decoded = value.decode().map_err(|error| {
+                        Error::Other(format!("field instruction decode failed: {error}"))
+                    })?;
+                    let value = quick_xml::escape::unescape(&decoded).map_err(|error| {
+                        Error::Other(format!("field instruction unescape failed: {error}"))
+                    })?;
+                    push_complex_field_instruction(&mut complex_fields, &stack, &value);
+                }
+                Event::CData(value) => {
+                    let value = value.decode().map_err(|error| {
+                        Error::Other(format!("field instruction CDATA decode failed: {error}"))
+                    })?;
+                    push_complex_field_instruction(&mut complex_fields, &stack, &value);
+                }
+                Event::GeneralRef(value) => push_complex_field_instruction(
+                    &mut complex_fields,
+                    &stack,
+                    &oxml_core::xml_text::resolve_entity(&value),
+                ),
+                Event::Eof => break,
+                _ => {}
             }
-            Event::Text(value) => {
-                let decoded = value.decode().map_err(|error| {
-                    Error::Other(format!("field instruction decode failed: {error}"))
-                })?;
-                let value = quick_xml::escape::unescape(&decoded).map_err(|error| {
-                    Error::Other(format!("field instruction unescape failed: {error}"))
-                })?;
-                push_complex_field_instruction(&mut complex_fields, &stack, &value);
-            }
-            Event::CData(value) => {
-                let value = value.decode().map_err(|error| {
-                    Error::Other(format!("field instruction CDATA decode failed: {error}"))
-                })?;
-                push_complex_field_instruction(&mut complex_fields, &stack, &value);
-            }
-            Event::GeneralRef(value) => push_complex_field_instruction(
-                &mut complex_fields,
-                &stack,
-                &oxml_core::xml_text::resolve_entity(&value),
-            ),
-            Event::Eof => break,
-            _ => {}
+            buffer.clear();
         }
-        buffer.clear();
-    }
-    let mut typed_complex_admission = HashMap::<usize, bool>::new();
-    if items.iter().any(|item| item.complex_field) {
-        for (paragraph, word_prefixes) in &paragraphs {
-            for candidate in items.iter().filter(|item| {
-                item.complex_field
-                    && paragraph.start <= item.scan.start
-                    && item.scan.end <= paragraph.end
-            }) {
-                if let Some(dispatch) = typed_dispatch {
-                    dispatch.set(true);
+        let mut typed_complex_admission = HashMap::<usize, bool>::new();
+        if items.iter().any(|item| item.complex_field) {
+            for (paragraph, word_prefixes) in &paragraphs {
+                for candidate in items.iter().filter(|item| {
+                    item.complex_field
+                        && paragraph.start <= item.scan.start
+                        && item.scan.end <= paragraph.end
+                }) {
+                    if let Some(dispatch) = typed_dispatch {
+                        dispatch.set(true);
+                    }
+                    let admitted = typed_complex_field_candidate_is_admitted(
+                        xml,
+                        paragraph,
+                        candidate,
+                        word_prefixes,
+                    )?;
+                    typed_complex_admission.insert(candidate.full.start, admitted);
                 }
-                let admitted = typed_complex_field_candidate_is_admitted(
-                    xml,
-                    paragraph,
-                    candidate,
-                    word_prefixes,
-                )?;
-                typed_complex_admission.insert(candidate.full.start, admitted);
             }
         }
-    }
-    items.retain(|item| {
-        !item.complex_field
-            || (typed_complex_admission
-                .get(&item.full.start)
-                .copied()
-                .unwrap_or(false)
-                && item.complex_ancestors.iter().all(|ancestor| {
-                    typed_complex_admission
-                        .get(ancestor)
-                        .copied()
-                        .unwrap_or(false)
-                }))
-    });
-    if let Some(ranges) = template_field_ranges {
-        ranges.extend(
-            template_open_fields
-                .into_iter()
-                .map(|start| start..owner.full.end),
-        );
-    }
-    items.sort_by_key(|item| (item.full.start, item.full.end));
-    items.dedup_by(|left, right| left.kind == right.kind && left.full == right.full);
+        items.retain(|item| {
+            !item.complex_field
+                || (typed_complex_admission
+                    .get(&item.full.start)
+                    .copied()
+                    .unwrap_or(false)
+                    && item.complex_ancestors.iter().all(|ancestor| {
+                        typed_complex_admission
+                            .get(ancestor)
+                            .copied()
+                            .unwrap_or(false)
+                    }))
+        });
+        if let Some(ranges) = template_field_ranges {
+            ranges.extend(
+                template_open_fields
+                    .into_iter()
+                    .map(|start| start..owner.full.end),
+            );
+        }
+        items.sort_by_key(|item| (item.full.start, item.full.end));
+        items.dedup_by(|left, right| left.kind == right.kind && left.full == right.full);
+        Ok(())
+    })();
+    #[cfg(debug_assertions)]
+    note_template_comment_scan(
+        source_displacement + reader.buffer_position() as usize,
+        &[
+            template_comment_capacity(&stack),
+            template_comment_capacity(&items),
+            template_comment_capacity(&complex_fields),
+            template_comment_capacity(&paragraphs),
+            template_comment_capacity(&ancestor_frames),
+            Some(buffer.capacity()),
+        ],
+    );
+    result?;
     Ok(items)
 }
 
@@ -35743,11 +36203,21 @@ impl Document {
             }
             // This branch actually keeps the first staging clone's ingress
             // part. Later generated or refreshed parts cannot enter it.
-            template.sources.source = Some(Arc::new(template.operation.source_part(
+            let source = Arc::new(template.operation.source_part(
                 &part,
                 0..length,
                 &BTreeMap::new(),
-            )?));
+            )?);
+            template.sources.original_body_source = self
+                .package
+                .get_part_shared(&part)
+                .filter(|current| {
+                    template
+                        .lineage
+                        .original_main_storage_matches(&part, current)
+                })
+                .map(|_| Arc::downgrade(&source));
+            template.sources.source = Some(source);
         }
         #[cfg(test)]
         eprintln!("FX211_FLUSH_STAGE nested-scopes-before");
@@ -36663,6 +37133,142 @@ impl Document {
             }
         }
         Ok(stories)
+    }
+
+    /// The late exception requires physical range markers directly in a Word
+    /// paragraph and a reference in its direct Word run. In a part, that
+    /// paragraph must itself be a direct main body item. A retained writer row
+    /// is already bound to that item and is read here as a scoped paragraph.
+    pub(crate) fn template_comment_markers_in_direct_paragraphs(
+        xml: &[u8],
+        paragraph_scope: Option<&BTreeMap<String, String>>,
+        markers: &[&crate::comments::CommentSourceMarker],
+        expected_items: Option<(usize, usize)>,
+    ) -> Result<bool> {
+        let mut reader = quick_xml::Reader::from_reader(xml);
+        let mut resolver = quick_xml::name::NamespaceResolver::default();
+        if let Some(scope) = paragraph_scope {
+            seed_template_comment_namespaces(&mut resolver, scope)?;
+        }
+        reader.config_mut().trim_text(false);
+        let displacement = story_xml_source_displacement(xml);
+        let paragraph_depth = if paragraph_scope.is_some() { 0 } else { 2 };
+        let mut depth = 0usize;
+        let mut document = false;
+        let mut in_body = false;
+        let mut seen_body = false;
+        let mut paragraph = None;
+        let mut in_run = false;
+        let mut items = 0usize;
+        let mut matched = 0usize;
+        let result = (|| {
+            loop {
+                let before = displacement + reader.buffer_position() as usize;
+                let scope_error =
+                    |error| Error::Other(format!("comment paragraph scope scan failed: {error}"));
+                let event = reader.read_event().map_err(scope_error)?;
+                if let Event::Start(element) | Event::Empty(element) = &event {
+                    enter_template_comment_namespace_scope(&mut resolver, element)
+                        .map_err(scope_error)?;
+                }
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    lookups: 1,
+                    ..Default::default()
+                });
+                let start = matches!(&event, Event::Start(_));
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let word = word_element(&resolver.resolve_element(element.name()).0);
+                        let local = element.local_name();
+                        let local = local.as_ref();
+                        if paragraph_depth == 0 && depth == 0 {
+                            paragraph = (start && word && local == b"p").then_some(0);
+                        } else if paragraph_depth == 2 {
+                            if depth == 0 {
+                                document = start && word && local == b"document";
+                            } else if depth == 1 && document && word && local == b"body" {
+                                if seen_body {
+                                    return Ok(false);
+                                }
+                                seen_body = true;
+                                in_body = start;
+                            } else if depth == 2 && in_body && !(word && local == b"sectPr") {
+                                paragraph = (start && word && local == b"p").then_some(items);
+                                items += 1;
+                            }
+                        }
+                        if depth == paragraph_depth + 1 {
+                            in_run = paragraph.is_some() && word && start && local == b"r";
+                        }
+                        for marker in markers {
+                            #[cfg(debug_assertions)]
+                            note_template_comment_work(TemplateCommentWork {
+                                lookups: 1,
+                                ..Default::default()
+                            });
+                            if marker.span.start != before {
+                                continue;
+                            }
+                            let direct =
+                                word && paragraph.is_some_and(|item| {
+                                    expected_items.is_none_or(|(_, selected)| item == selected)
+                                }) && match marker.family {
+                                    0 => {
+                                        depth == paragraph_depth + 1
+                                            && local == b"commentRangeStart"
+                                    }
+                                    1 => {
+                                        depth == paragraph_depth + 1 && local == b"commentRangeEnd"
+                                    }
+                                    2 => {
+                                        depth == paragraph_depth + 2
+                                            && in_run
+                                            && local == b"commentReference"
+                                    }
+                                    _ => false,
+                                };
+                            if !direct {
+                                #[cfg(debug_assertions)]
+                                note_template_comment_work(TemplateCommentWork {
+                                    non_direct_comment_refusals: 1,
+                                    ..Default::default()
+                                });
+                                return Ok(false);
+                            }
+                            matched += 1;
+                        }
+                        if start {
+                            depth += 1;
+                        } else {
+                            resolver.pop();
+                        }
+                    }
+                    Event::End(_) => {
+                        resolver.pop();
+                        depth = depth.checked_sub(1).ok_or_else(|| {
+                            Error::Other("comment paragraph scope has an unmatched end".into())
+                        })?;
+                        if depth == paragraph_depth + 1 {
+                            in_run = false;
+                        } else if depth == paragraph_depth {
+                            paragraph = None;
+                        } else if depth == 1 {
+                            in_body = false;
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            Ok(depth == 0
+                && (paragraph_scope.is_some() || seen_body)
+                && matched == markers.len()
+                && expected_items.is_none_or(|(count, _)| count == items))
+        })();
+        #[cfg(debug_assertions)]
+        note_template_comment_scan(displacement + reader.buffer_position() as usize, &[]);
+        result
     }
 
     #[allow(clippy::type_complexity)] // Each physical owner retains its story, original range and namespace scope.
@@ -56554,6 +57160,51 @@ impl Document {
         Ok(locations)
     }
 
+    pub(crate) fn template_body_programs_from_current_writer(
+        &self,
+        lineage: &crate::template::TemplateWordLineage<'_>,
+        sources: &TemplateMainSources,
+    ) -> Result<Vec<crate::template::TemplateProgram>> {
+        // The Bytes route has no scoped parent. Join only the direct items
+        // emitted by this same successful writer and its own child spans.
+        let (physical, body, children) = self.spanned_story_sources()?;
+        let mut roots = Vec::new();
+        for source in physical {
+            if source.root_kind != StoryKind::Body {
+                continue;
+            }
+            let mut programs = prepare_template_source_programs(&source)?;
+            if sources.model_lineage_valid && children.len() == self.document.body.content.len() {
+                for program in &mut programs {
+                    if program.story.kind() != StoryKind::Body
+                        || program.table_rows
+                        || !matches!(program.ranges.as_slice(), [full]
+                            if full.start <= body.start && body.end <= full.end)
+                    {
+                        continue;
+                    }
+                    for item in &mut program.items {
+                        if item.kind
+                            != crate::template::TemplateItemKind::Source(StoryItemKind::Paragraph)
+                        {
+                            continue;
+                        }
+                        if let Some(slot) = item.direct_body_slot
+                            && children.get(slot) == Some(&item.range)
+                            && self.document.body.content.get(slot).is_some_and(|current| {
+                                lineage.unchanged_main_paragraph(slot, current)
+                            })
+                        {
+                            item.body_slot = Some(slot);
+                        }
+                    }
+                }
+            }
+            roots.extend(programs);
+        }
+        Ok(roots)
+    }
+
     pub(crate) fn template_programs_scoped<'frozen>(
         &mut self,
         operation: &mut rdocx_oxml::document::ScopedWordOperation<'frozen>,
@@ -56581,16 +57232,84 @@ impl Document {
                 part_name: self.doc_part_name.clone(),
                 xml: Cow::Borrowed(source.as_bytes()),
             };
-            roots.extend(prepare_template_source_programs_in(
-                &story,
-                Some((writer.operation, source)),
-            )?);
-        } else {
-            for source in self.story_sources()? {
-                if source.root_kind == StoryKind::Body {
-                    roots.extend(prepare_template_source_programs(&source)?);
+            let mut programs =
+                prepare_template_source_programs_in(&story, Some((writer.operation, source)))?;
+            // Only rows emitted by the exact parent being scanned may name a
+            // direct body owner. Byte equality and callback paths are not joins.
+            if writer.sources.model_lineage_valid {
+                for program in &mut programs {
+                    if program.story.kind() != StoryKind::Body || program.table_rows {
+                        continue;
+                    }
+                    for item in &mut program.items {
+                        if item.kind
+                            != crate::template::TemplateItemKind::Source(StoryItemKind::Paragraph)
+                        {
+                            continue;
+                        }
+                        if writer
+                            .sources
+                            .original_body_source
+                            .as_ref()
+                            .and_then(std::sync::Weak::upgrade)
+                            .is_some_and(|original| Arc::ptr_eq(&original, source))
+                            && let Some(slot) = item.direct_body_slot
+                            && self.document.body.content.get(slot).is_some_and(|current| {
+                                writer.lineage.unchanged_main_paragraph(slot, current)
+                            })
+                        {
+                            item.body_slot = Some(slot);
+                            item.original_body_slot = Some(slot);
+                            if program.original_main.is_none() {
+                                program.original_main = self
+                                    .package
+                                    .get_part_shared(&program.part)
+                                    .filter(|storage| {
+                                        writer
+                                            .lineage
+                                            .original_main_storage_matches(&program.part, storage)
+                                    })
+                                    .map(Arc::downgrade);
+                            }
+                            continue;
+                        }
+                        let mut selected = None;
+                        let mut ambiguous = false;
+                        for (slot, emitted) in writer.sources.items.iter().enumerate() {
+                            #[cfg(debug_assertions)]
+                            note_template_comment_work(TemplateCommentWork {
+                                lookups: 1,
+                                ..Default::default()
+                            });
+                            let Some(publication) =
+                                emitted.as_ref().and_then(|item| item.publication.as_ref())
+                            else {
+                                continue;
+                            };
+                            if publication.range != item.range
+                                || !publication
+                                    .parent
+                                    .upgrade()
+                                    .is_some_and(|parent| Arc::ptr_eq(&parent, source))
+                                || !self.document.body.content.get(slot).is_some_and(|current| {
+                                    writer.lineage.unchanged_main_paragraph(slot, current)
+                                })
+                            {
+                                continue;
+                            }
+                            if selected.replace(slot).is_some() {
+                                ambiguous = true;
+                            }
+                        }
+                        item.body_slot = (!ambiguous).then_some(selected).flatten();
+                    }
                 }
             }
+            roots.extend(programs);
+        } else {
+            roots.extend(
+                self.template_body_programs_from_current_writer(writer.lineage, writer.sources)?,
+            );
         }
         for story in self.related_story_sources()? {
             if story.root_kind != StoryKind::Comment {
@@ -57016,6 +57735,7 @@ impl Document {
         self.remove_unreachable_image_parts(part_name, &own);
     }
 
+    #[allow(clippy::too_many_arguments)] // This copy keeps its source, proof, and replay state distinct.
     pub(crate) fn template_import_repeated_blocks(
         &mut self,
         source: &crate::template::TemplateProgram,
@@ -57024,6 +57744,7 @@ impl Document {
         note_copy_sources: &mut Vec<(StoryKind, String, i32, String, i32)>,
         pending_drawings: &mut HashSet<u32>,
         evaluation: &mut crate::template::TemplateEvaluation<'_, '_>,
+        comment_selection: Option<crate::template::TemplateCommentSelection<'_>>,
     ) -> Result<crate::template::TemplateProgram> {
         let part = &source.part;
         let scoped = matches!(&selected, TemplateFragmentSelection::Source(_));
@@ -57115,6 +57836,7 @@ impl Document {
                 note_copy_sources,
                 Some(&mut identity_state),
                 Some((evaluation, input)),
+                comment_selection.map(|selection| (fragment.package.as_slice(), selection)),
             )?;
             if let Some(source) = source {
                 let source = package_authoritative_body_source(
@@ -57146,6 +57868,7 @@ impl Document {
                 note_copy_sources,
                 Some(&mut identity_state),
                 None,
+                comment_selection.map(|selection| (fragment.package.as_slice(), selection)),
             )?;
             (
                 package_authoritative_body_fragment(
@@ -74992,18 +75715,34 @@ mod tests {
             package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{body}<w:sectPr/></w:body></w:document>"#).into_bytes());
             Document::from_bytes(&written(&package)).unwrap()
         }
-        fn verify_active_copies(package: &OpcPackage, label: &str, targets: &[&str]) {
+        fn verify_active_copies(
+            package: &OpcPackage,
+            label: &str,
+            targets: &[&str],
+            retained_root: Option<i32>,
+        ) {
             let body = package.get_part("/word/document.xml").unwrap();
             assert_eq!(
                 bookmark_names(body),
                 targets,
                 "{label} exact final qualified bookmark names"
             );
-            let events = markers(body);
+            let mut events = markers(body);
+            let copied_families: &[&str] = if let Some(root) = retained_root {
+                let root = root.to_string();
+                assert_eq!(
+                    events.pop(),
+                    Some(("commentReference".to_owned(), root.clone()))
+                );
+                assert!(events.iter().all(|(_, id)| id != &root));
+                &["commentRangeStart", "commentRangeEnd"]
+            } else {
+                &["commentRangeStart", "commentRangeEnd", "commentReference"]
+            };
             assert_eq!(
                 events.len(),
-                targets.len() * 3,
-                "{label} complete full111 copies"
+                targets.len() * copied_families.len(),
+                "{label} complete qualified copied marker vectors"
             );
             let xml = package.get_part(COMMENTS).unwrap();
             println!(
@@ -75012,13 +75751,16 @@ mod tests {
             );
             let model = rdocx_oxml::comments::CT_Comments::from_xml(xml).unwrap();
             let mut seen = std::collections::BTreeSet::new();
-            for (events, local_target) in events.chunks_exact(3).zip(targets) {
+            if retained_root.is_some() {
+                assert_eq!(model.comments.len(), targets.len() + 1);
+            }
+            for (events, local_target) in events.chunks_exact(copied_families.len()).zip(targets) {
                 assert_eq!(
                     events
                         .iter()
                         .map(|(name, _)| name.as_str())
                         .collect::<Vec<_>>(),
-                    ["commentRangeStart", "commentRangeEnd", "commentReference"]
+                    copied_families
                 );
                 assert!(events.iter().all(|(_, id)| id == &events[0].1));
                 assert!(
@@ -75241,6 +75983,7 @@ mod tests {
                         &OpcPackage::from_reader(std::io::Cursor::new(&twice)).unwrap(),
                         label,
                         &["MailMerge1", "MailMerge2"],
+                        None,
                     );
                     let mut reopened_twice = Document::from_bytes(&twice).unwrap();
                     verify_active_copies(
@@ -75250,6 +75993,7 @@ mod tests {
                         .unwrap(),
                         label,
                         &["MailMerge1", "MailMerge2"],
+                        None,
                     );
                     assert_eq!(donor.to_bytes().unwrap(), donor_before);
                     let held_after = host.direct_body_item_location(2).unwrap().unwrap();
@@ -75310,7 +76054,7 @@ mod tests {
                     } else {
                         &["MailMerge2", "MailMerge4"]
                     };
-                    verify_active_copies(&package, label, expected);
+                    verify_active_copies(&package, label, expected, None);
                     let mut reopened = Document::from_bytes(&saved).unwrap();
                     verify_active_copies(
                         &OpcPackage::from_reader(std::io::Cursor::new(
@@ -75319,6 +76063,7 @@ mod tests {
                         .unwrap(),
                         label,
                         expected,
+                        None,
                     );
                 }
                 assert_eq!(donor.to_bytes().unwrap(), frozen);
@@ -75408,95 +76153,153 @@ mod tests {
                 let mut package = OpcPackage::from_reader(std::io::Cursor::new(&frozen)).unwrap();
                 let mut main = format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p>"#).into_bytes();
                 main.extend_from_slice(&payload);
-                main.extend_from_slice(b"<w:p><w:r><w:t>{{ item }}</w:t></w:r></w:p><w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p><w:sectPr/></w:body></w:document>");
-                package.set_part("/word/document.xml", main);
+                main.extend_from_slice(b"<w:p><w:r><w:t>{{ item }}</w:t></w:r></w:p><w:p><w:r><w:t>{% endfor %}</w:t></w:r></w:p>");
+                let tail = b"<w:sectPr/></w:body></w:document>";
+                main.extend_from_slice(tail);
+                package.set_part("/word/document.xml", main.clone());
                 let template_input = written(&package);
-                let mut actual = Document::from_bytes(&template_input).unwrap();
-                let snapshot = actual.clone_for_staging();
-                let data = if label == "T-LEGACY0" {
+
+                let input_markers = crate::comments::comment_source_markers(&main).unwrap();
+                assert_eq!(
+                    input_markers
+                        .iter()
+                        .map(|marker| (marker.id, marker.family))
+                        .collect::<Vec<_>>(),
+                    [(1, 0), (1, 1), (1, 2)]
+                );
+                let reference = input_markers[2].span.clone();
+                let mut with_retained_point = main[..reference.start].to_vec();
+                with_retained_point
+                    .extend_from_slice(&main[reference.end..main.len() - tail.len()]);
+                with_retained_point.extend_from_slice(b"<w:p><w:r>");
+                with_retained_point.extend_from_slice(&main[reference]);
+                with_retained_point.extend_from_slice(b"</w:r></w:p>");
+                with_retained_point.extend_from_slice(tail);
+                package.set_part("/word/document.xml", with_retained_point);
+                let retained_input = written(&package);
+
+                let empty = label == "T-LEGACY0";
+                let data = if empty {
                     serde_json::json!({"items":[]})
                 } else {
                     serde_json::json!({"items":["one","two"]})
                 };
-                let mut callbacks = Vec::new();
-                let count = if label == "T-FORMATTER" {
-                    actual
-                        .render_template_with_formatter(&data, &mut |context, value| {
+                for (input, retained) in [(&template_input, false), (&retained_input, true)] {
+                    let mut actual = Document::from_bytes(input).unwrap();
+                    actual.validate_comment_ownership().unwrap();
+                    assert_eq!(
+                        f407_counts(&actual.package, "/word/document.xml", "1"),
+                        [1, 1, 1]
+                    );
+                    let original_bytes = actual.clone_for_staging().to_bytes().unwrap();
+                    let mut snapshot = actual.clone_for_staging();
+                    let mut callbacks = Vec::new();
+                    let result = if label == "T-FORMATTER" {
+                        actual.render_template_with_formatter(&data, &mut |context, value| {
                             callbacks.push((context.path.to_owned(), context.occurrence));
                             value.text.push('!');
                             Ok(())
                         })
-                        .unwrap()
-                } else if label == "T-GRAMMAR1" {
-                    actual.render_template_versioned(&data, 1).unwrap()
-                } else {
-                    actual.render_template(&data).unwrap()
-                };
-                assert_eq!(
-                    count,
-                    if label == "T-LEGACY0" { 0 } else { 2 },
-                    "{label} actual scalar/copy count"
-                );
-                if label == "T-FORMATTER" {
-                    assert_eq!(callbacks, [("item".into(), 0), ("item".into(), 1)]);
-                } else {
-                    assert!(callbacks.is_empty());
-                }
-                let saved = actual.to_bytes().unwrap();
-                let saved_package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
-                if label == "T-LEGACY0" {
-                    assert!(
-                        markers(saved_package.get_part("/word/document.xml").unwrap()).is_empty()
-                    );
-                    assert!(
-                        bookmark_names(saved_package.get_part("/word/document.xml").unwrap())
-                            .is_empty()
-                    );
-                    assert!(
-                        !String::from_utf8_lossy(
-                            saved_package.get_part("/word/document.xml").unwrap()
-                        )
-                        .contains("commented")
-                    );
-                } else {
-                    verify_active_copies(&saved_package, label, &["Mark", "MailMerge1"]);
+                    } else if label == "T-GRAMMAR1" {
+                        actual.render_template_versioned(&data, 1)
+                    } else {
+                        actual.render_template(&data)
+                    };
+                    if label == "T-FORMATTER" {
+                        assert_eq!(callbacks, [("item".into(), 0), ("item".into(), 1)]);
+                    } else {
+                        assert!(callbacks.is_empty());
+                    }
+                    if !retained {
+                        assert!(
+                            matches!(result, Err(Error::Other(ref message))
+                                if message == "invalid template: template publication would orphan retained comment root 1"),
+                            "{label} exact original input refusal: {result:?}"
+                        );
+                        assert!(Arc::ptr_eq(
+                            &actual.document.value,
+                            &snapshot.document.value
+                        ));
+                        assert!(Arc::ptr_eq(&actual.identifiers, &snapshot.identifiers));
+                        assert!(Arc::ptr_eq(
+                            actual.comments.as_ref().unwrap(),
+                            snapshot.comments.as_ref().unwrap()
+                        ));
+                        assert_eq!(actual.package.parts, snapshot.package.parts);
+                        actual.validate_comment_ownership().unwrap();
+                        assert_eq!(actual.to_bytes().unwrap(), original_bytes);
+                        assert_eq!(snapshot.to_bytes().unwrap(), original_bytes);
+                        println!("F382 {label} original input refused atomically");
+                        continue;
+                    }
+
                     assert_eq!(
-                        actual.paragraph(1).unwrap().text(),
-                        if label == "T-FORMATTER" {
-                            "one!"
-                        } else {
-                            "one"
-                        }
+                        result.unwrap(),
+                        if empty { 0 } else { 2 },
+                        "{label} actual scalar/copy count"
                     );
-                    assert_eq!(
-                        actual.paragraph(3).unwrap().text(),
-                        if label == "T-FORMATTER" {
-                            "two!"
-                        } else {
-                            "two"
-                        }
-                    );
+                    actual.validate_comment_ownership().unwrap();
+                    let targets = if empty {
+                        &[][..]
+                    } else {
+                        &["Mark", "MailMerge1"][..]
+                    };
+                    if !empty {
+                        assert_eq!(
+                            actual.paragraph(1).unwrap().text(),
+                            if label == "T-FORMATTER" {
+                                "one!"
+                            } else {
+                                "one"
+                            }
+                        );
+                        assert_eq!(
+                            actual.paragraph(3).unwrap().text(),
+                            if label == "T-FORMATTER" {
+                                "two!"
+                            } else {
+                                "two"
+                            }
+                        );
+                    }
+                    let saved = actual.to_bytes().unwrap();
                     let mut reopened = Document::from_bytes(&saved).unwrap();
-                    verify_active_copies(
-                        &OpcPackage::from_reader(std::io::Cursor::new(
-                            reopened.to_bytes().unwrap(),
-                        ))
-                        .unwrap(),
-                        label,
-                        &["Mark", "MailMerge1"],
-                    );
+                    reopened.validate_comment_ownership().unwrap();
+                    for bytes in [&saved, &reopened.to_bytes().unwrap()] {
+                        let final_package =
+                            OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+                        verify_active_copies(&final_package, label, targets, Some(1));
+                        let body = final_package.get_part("/word/document.xml").unwrap();
+                        if empty {
+                            assert!(!String::from_utf8_lossy(body).contains("commented"));
+                        }
+                        let final_comments = rdocx_oxml::comments::CT_Comments::from_xml(
+                            final_package.get_part(COMMENTS).unwrap(),
+                        )
+                        .unwrap();
+                        let old = &snapshot.comments.as_ref().unwrap().comments[0];
+                        assert_eq!(old.id, 1);
+                        assert_eq!(
+                            final_comments
+                                .comments
+                                .iter()
+                                .find(|comment| comment.id == 1),
+                            Some(old)
+                        );
+                        let original_edges = snapshot.package.get_part_rels(COMMENTS).unwrap();
+                        let final_edges = final_package.get_part_rels(COMMENTS).unwrap();
+                        let edge = original_edges.get_by_id("rIdF382").unwrap();
+                        assert_eq!(final_edges.get_by_id(&edge.id), Some(edge));
+                        let part = OpcPackage::resolve_rel_target(COMMENTS, &edge.target);
+                        assert_eq!(
+                            final_package.get_part(&part),
+                            snapshot.package.get_part(&part)
+                        );
+                    }
+                    assert_eq!(snapshot.to_bytes().unwrap(), original_bytes);
+                    println!("F382 {label} retained-reference companion PASS");
                 }
-                let mut snapshot = snapshot;
-                assert_eq!(
-                    snapshot.to_bytes().unwrap(),
-                    Document::from_bytes(&template_input)
-                        .unwrap()
-                        .to_bytes()
-                        .unwrap(),
-                    "actual owned pre-publication snapshot remains unchanged"
-                );
                 assert_eq!(donor.to_bytes().unwrap(), frozen);
-                println!("F382 {label} PASS");
             }));
             if observation.is_err() {
                 failures.push(label);
@@ -75600,7 +76403,7 @@ mod tests {
                     assert!(package.get_part(COMMENTS).is_none());
                     assert_eq!(host.paragraph(0).unwrap().text(), "no-comment-source");
                 } else {
-                    verify_active_copies(&package, label, &["MailMerge1"]);
+                    verify_active_copies(&package, label, &["MailMerge1"], None);
                     let mut reopened = Document::from_bytes(&saved).unwrap();
                     verify_active_copies(
                         &OpcPackage::from_reader(std::io::Cursor::new(
@@ -75609,6 +76412,7 @@ mod tests {
                         .unwrap(),
                         label,
                         &["MailMerge1"],
+                        None,
                     );
                     if label == "U-UNRELATED" {
                         let comments = rdocx_oxml::comments::CT_Comments::from_xml(
@@ -133398,4 +134202,112 @@ fn fx397_finite_revision_correspondence_requires_qualified_id_and_author() {
     }
     assert_eq!(missing, 36);
     println!("F397_Q971_MISSING_REJECTED {missing}");
+}
+
+#[cfg(test)]
+#[test]
+fn q3312_ingress_paragraph_slots_require_actual_parent_and_clone() {
+    let mut input = Document::new();
+    input.add_paragraph("Q3312 actual Paragraph");
+    let input_bytes = input.to_bytes().unwrap();
+    let original = Document::from_bytes(&input_bytes).unwrap();
+    let records = original.template_word_record_inputs();
+    let data = serde_json::Value::Null;
+    let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+        original
+            .package
+            .parts
+            .iter()
+            .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+            .collect(),
+        original.document.body.paragraphs().collect(),
+        vec![&original.document.body],
+        Vec::new(),
+        Vec::new(),
+        records.records(),
+        &data,
+    )
+    .unwrap();
+    let (mut current, mut lineage) =
+        crate::template::TemplateWordLineage::clone_for_staging(&original);
+    lineage.records = Some(&records);
+    let mut sources = TemplateMainSources::default();
+    let root = |programs: Vec<crate::template::TemplateProgram>| {
+        programs
+            .into_iter()
+            .find(|program| program.story.kind() == StoryKind::Body)
+            .unwrap()
+    };
+    let actual = root(
+        current
+            .template_programs_scoped(&mut operation, &lineage, &mut sources)
+            .unwrap(),
+    );
+    assert_eq!(actual.items[0].body_slot, Some(0));
+    assert_eq!(actual.items[0].original_body_slot, Some(0));
+    let source = current.package.get_part(&current.doc_part_name).unwrap();
+    let ordinary = prepare_template_source_programs(&StorySource {
+        root_kind: StoryKind::Body,
+        part_name: current.doc_part_name.clone(),
+        xml: Cow::Borrowed(source),
+    })
+    .unwrap();
+    assert!(
+        ordinary
+            .iter()
+            .flat_map(|program| &program.items)
+            .all(|item| { item.body_slot.is_none() && item.original_body_slot.is_none() }),
+        "equal bytes without the actual constructor do not carry an owner"
+    );
+    let old = &current.document.body.content[0];
+    let equal_replacement = Arc::new(old.as_ref().clone());
+    assert_eq!(equal_replacement.as_ref(), old.as_ref());
+    assert!(!Arc::ptr_eq(&equal_replacement, old));
+    current.document.body.content[0] = equal_replacement;
+    let changed = root(
+        current
+            .template_programs_scoped(&mut operation, &lineage, &mut sources)
+            .unwrap(),
+    );
+    assert!(
+        changed
+            .items
+            .iter()
+            .all(|item| item.body_slot.is_none() && item.original_body_slot.is_none())
+    );
+    let (mut current, mut lineage) =
+        crate::template::TemplateWordLineage::clone_for_staging(&original);
+    lineage.records = Some(&records);
+    let mut sources = TemplateMainSources::default();
+    let _actual = current
+        .template_programs_scoped(&mut operation, &lineage, &mut sources)
+        .unwrap();
+    let equal_parent = operation
+        .source_part(
+            &original.doc_part_name,
+            0..original
+                .package
+                .get_part(&original.doc_part_name)
+                .unwrap()
+                .len(),
+            &Default::default(),
+        )
+        .unwrap();
+    assert_eq!(
+        equal_parent.as_bytes(),
+        sources.source.as_ref().unwrap().as_bytes()
+    );
+    sources.source = Some(Arc::new(equal_parent));
+    let unrelated = root(
+        current
+            .template_programs_scoped(&mut operation, &lineage, &mut sources)
+            .unwrap(),
+    );
+    assert!(
+        unrelated
+            .items
+            .iter()
+            .all(|item| item.body_slot.is_none() && item.original_body_slot.is_none()),
+        "another actual Source with equal bytes is not this constructor receipt"
+    );
 }

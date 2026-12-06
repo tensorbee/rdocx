@@ -3907,13 +3907,42 @@ impl CommentAnchorRead {
     }
 }
 
+fn template_copy_edges<'a>(
+    doc: &'a Document,
+    part: &str,
+    id: &'a str,
+) -> impl Iterator<Item = &'a oxml_opc::relationship::Relationship> {
+    doc.package
+        .get_part_rels(part)
+        .into_iter()
+        .flat_map(|rels| &rels.items)
+        .filter(move |edge| {
+            #[cfg(debug_assertions)]
+            note_template_comment_work(TemplateCommentWork {
+                lookups: 1,
+                ..Default::default()
+            });
+            edge.id == id
+        })
+}
+
 pub(crate) fn comment_source_markers(xml: &[u8]) -> Result<Vec<CommentSourceMarker>> {
+    comment_source_markers_in_scope(xml, None)
+}
+
+pub(crate) fn comment_source_markers_in_scope(
+    xml: &[u8],
+    scope: Option<&BTreeMap<String, String>>,
+) -> Result<Vec<CommentSourceMarker>> {
     let source_displacement = crate::document::story_xml_source_displacement(xml);
     let mut reader = NsReader::from_reader(xml);
+    if let Some(scope) = scope {
+        crate::document::seed_template_comment_namespaces(reader.resolver_mut(), scope)?;
+    }
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let mut markers = Vec::new();
-    let mut preceding_run: Option<(usize, usize, Vec<u8>)> = None;
+    let mut preceding_run: Option<(usize, usize, &[u8])> = None;
     let result = (|| {
         loop {
             let start = source_displacement + reader.buffer_position() as usize;
@@ -3936,7 +3965,10 @@ pub(crate) fn comment_source_markers(xml: &[u8]) -> Result<Vec<CommentSourceMark
                                 })
                             })
                         {
-                            preceding_run = Some((start, end, element.name().as_ref().to_vec()));
+                            let name_start = start + 1;
+                            let name_end = name_start + element.name().as_ref().len();
+                            preceding_run =
+                                xml.get(name_start..name_end).map(|name| (start, end, name));
                         }
                         let family = match local.as_ref() {
                             b"commentRangeStart" => Some(0),
@@ -3986,14 +4018,22 @@ pub(crate) fn comment_source_markers(xml: &[u8]) -> Result<Vec<CommentSourceMark
                             let marker_end =
                                 source_displacement + reader.buffer_position() as usize;
                             let empty_run = preceding.and_then(|(run_start, run_end, name)| {
-                                let mut close = b"</".to_vec();
-                                close.extend(name);
-                                close.push(b'>');
-                                (family == 2
-                                    && run_end == start
-                                    && xml.get(marker_end..marker_end + close.len())
-                                        == Some(close.as_slice()))
-                                .then_some(run_start..marker_end + close.len())
+                                if family != 2 || run_end != start {
+                                    return None;
+                                }
+                                let close_end =
+                                    marker_end.checked_add(name.len())?.checked_add(3)?;
+                                let close = xml.get(marker_end..close_end)?;
+                                (crate::document::template_comment_equal_bytes(&close[..2], b"</")
+                                    && crate::document::template_comment_equal_bytes(
+                                        &close[2..close.len() - 1],
+                                        name,
+                                    )
+                                    && crate::document::template_comment_equal_bytes(
+                                        &close[close.len() - 1..],
+                                        b">",
+                                    ))
+                                .then_some(run_start..close_end)
                             });
                             markers.push(CommentSourceMarker {
                                 id,
@@ -4230,6 +4270,149 @@ fn template_comment_graph_error(error: Error) -> Error {
     }
 }
 
+/// The graph has already validated the qualified row and its attributes.
+/// Dirty comments publication can reorder the four conventional modeled
+/// attributes. Admit that order change only, keeping all other XML exact.
+fn template_comment_definition_matches_writer_order(original: &[u8], decoded: &[u8]) -> bool {
+    use crate::document::template_comment_equal_bytes;
+
+    struct Opening<'a> {
+        modeled: [Option<&'a [u8]>; 4],
+        preserved: &'a [u8],
+        tail: &'a [u8],
+    }
+
+    fn strip_measured_prefix<'a>(bytes: &'a [u8], prefix: &[u8]) -> Option<&'a [u8]> {
+        let (head, rest) = bytes.split_at_checked(prefix.len())?;
+        template_comment_equal_bytes(head, prefix).then_some(rest)
+    }
+
+    fn read_opening(row: &[u8], require_writer_order: bool) -> Option<Opening<'_>> {
+        let mut reader = quick_xml::Reader::from_reader(row);
+        let event = reader.read_event();
+        let opening_end = reader.buffer_position() as usize;
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            proof_scan_bytes: opening_end,
+            ..Default::default()
+        });
+        let Ok(Event::Start(start)) = event else {
+            return None;
+        };
+        if !template_comment_equal_bytes(start.name().as_ref(), b"w:comment") {
+            return None;
+        }
+        let opening = strip_measured_prefix(row.get(..opening_end)?, b"<w:comment")?;
+        let (mut preserved, closing) = opening.split_at_checked(opening.len().checked_sub(1)?)?;
+        if !template_comment_equal_bytes(closing, b">") {
+            return None;
+        }
+        let mut modeled = [None; 4];
+        let mut next_rank = 0;
+        let mut reached_preserved = false;
+        #[cfg(debug_assertions)]
+        let tag: &[u8] = start.as_ref();
+        #[cfg(debug_assertions)]
+        let mut scan_end = start.name().as_ref().len();
+        #[cfg(debug_assertions)]
+        let mut note_attribute_scan = |end: Option<usize>| {
+            let reached = end.filter(|end| (scan_end..=tag.len()).contains(end));
+            note_template_comment_work(TemplateCommentWork {
+                proof_scan_bytes: reached.map_or(0, |end| end - scan_end),
+                invalid: reached.is_none(),
+                ..Default::default()
+            });
+            if let Some(end) = reached {
+                scan_end = end;
+            }
+        };
+        // CT_Comments::write_xml_in emits these modeled fields before
+        // preserved attributes, in the order used by write_comment.
+        let modeled_order: [&[u8]; 4] = [b"w:author", b"w:date", b"w:initials", b"w:id"];
+        // Both direct rows already passed lexical and qualified duplicate
+        // checks in comment_part_entries. This borrowed pass keeps no keys.
+        for attribute in start.attributes().with_checks(false) {
+            #[cfg(debug_assertions)]
+            {
+                use quick_xml::events::attributes::AttrError;
+                let reached = match &attribute {
+                    Ok(attribute) => {
+                        // Attributes borrows the value from this opener. The
+                        // iterator has also consumed its closing quote.
+                        attribute
+                            .value
+                            .as_ptr()
+                            .addr()
+                            .checked_sub(tag.as_ptr().addr())
+                            .and_then(|offset| offset.checked_add(attribute.value.len()))
+                            .and_then(|closing| closing.checked_add(1))
+                    }
+                    Err(
+                        AttrError::ExpectedEq(offset)
+                        | AttrError::ExpectedValue(offset)
+                        | AttrError::UnquotedValue(offset)
+                        | AttrError::ExpectedQuote(offset, _),
+                    ) => Some(offset.saturating_add(1).min(tag.len())),
+                    Err(AttrError::Duplicated(..)) => None,
+                };
+                note_attribute_scan(reached);
+            }
+            let attribute = attribute.ok()?;
+            let key = attribute.key.as_ref();
+            let Some(rank) = modeled_order
+                .iter()
+                .position(|name| template_comment_equal_bytes(key, name))
+            else {
+                reached_preserved = true;
+                continue;
+            };
+            if reached_preserved
+                || modeled[rank].is_some()
+                || (require_writer_order && rank < next_rank)
+            {
+                return None;
+            }
+            next_rank = rank + 1;
+            let next = strip_measured_prefix(preserved, b" ")?;
+            let next = strip_measured_prefix(next, key)?;
+            let next = strip_measured_prefix(next, b"=\"")?;
+            let next = strip_measured_prefix(next.get(attribute.value.len()..)?, b"\"")?;
+            modeled[rank] = Some(&preserved[..preserved.len() - next.len()]);
+            preserved = next;
+        }
+        #[cfg(debug_assertions)]
+        // The iterator's terminal step consumes remaining attribute spacing.
+        note_attribute_scan(Some(tag.len()));
+        modeled[3]?;
+        Some(Opening {
+            modeled,
+            preserved,
+            tail: row.get(opening_end..)?,
+        })
+    }
+
+    if original.len() != decoded.len() {
+        return false;
+    }
+    let Some(original) = read_opening(original, false) else {
+        return false;
+    };
+    let Some(decoded) = read_opening(decoded, true) else {
+        return false;
+    };
+    original
+        .modeled
+        .into_iter()
+        .zip(decoded.modeled)
+        .all(|(original, decoded)| match (original, decoded) {
+            (Some(original), Some(decoded)) => template_comment_equal_bytes(original, decoded),
+            (None, None) => true,
+            _ => false,
+        })
+        && template_comment_equal_bytes(original.preserved, decoded.preserved)
+        && template_comment_equal_bytes(original.tail, decoded.tail)
+}
+
 impl Document {
     /// Return a selected comment's exact accepted-view run range.
     /// Unknown or malformed ownership and unrepresentable endpoints are errors.
@@ -4442,7 +4625,14 @@ impl Document {
             .get_part_rels(owner)
             .iter()
             .flat_map(|rels| &rels.items)
-            .filter(|relationship| relationship.rel_type == relationship_type)
+            .filter(|relationship| {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    comment_owner_edges: 1,
+                    ..Default::default()
+                });
+                relationship.rel_type == relationship_type
+            })
         {
             if !crate::document::relationship_is_internal(relationship) || target.is_some() {
                 return Err(Error::Other(
@@ -4450,6 +4640,8 @@ impl Document {
                 ));
             }
             let part = OpcPackage::resolve_rel_target(owner, &relationship.target);
+            #[cfg(debug_assertions)]
+            crate::document::note_template_comment_strings(&[&part]);
             if self.package.get_part(&part).is_none() {
                 return Err(Error::Other(format!(
                     "comment relationship targets missing part {part}"
@@ -5511,6 +5703,177 @@ impl Document {
         Ok(())
     }
 
+    /// Prove the same actual non-reply definition and its selected companion
+    /// and relationship ownership on both sides of this fragment factory.
+    pub(crate) fn template_same_comment_copy_definition(
+        &self,
+        fragment: &Document,
+        id: i32,
+    ) -> Result<bool> {
+        let owner = &self.doc_part_name;
+        if owner != &fragment.doc_part_name {
+            return Ok(false);
+        }
+        for document in [self, fragment] {
+            let Some(glossary) = document.glossary_part_name.as_ref() else {
+                continue;
+            };
+            let local = crate::document::part_name_identity(glossary);
+            let main = crate::document::part_name_identity(owner);
+            #[cfg(debug_assertions)]
+            crate::document::note_template_comment_strings(&[&local, &main]);
+            if local == main
+                || document
+                    .template_comment_dependencies_shared(owner, std::slice::from_ref(glossary))?
+            {
+                return Ok(false);
+            }
+        }
+        let glossary = self.glossary_comment_owner()?;
+        let (counts, _) = self.template_comment_marker_counts_at(owner, glossary.as_deref())?;
+        if counts.get(&id) != Some(&[1, 1, 1]) {
+            return Ok(false);
+        }
+
+        let mut selected = HashSet::new();
+        selected
+            .try_reserve(1)
+            .map_err(|_| Error::Other("comment selection allocation failed".into()))?;
+        selected.insert(id);
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            set_capacity_entries: selected.capacity(),
+            ..Default::default()
+        });
+        let mut before = self.comment_owned_graph_at(owner, None, None, Some(&selected), false)?;
+        let mut after =
+            fragment.comment_owned_graph_at(owner, None, None, Some(&selected), false)?;
+        if before.parents.get(&id) != Some(&None) || after.parents.get(&id) != Some(&None) {
+            return Ok(false);
+        }
+        // Earlier copies can add companion parts for other roots. An empty
+        // projection in one of those parts contributes no selected ownership.
+        for entries in [&mut before.entries, &mut after.entries] {
+            entries.retain(|_, selected| {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    lookups: 1,
+                    ..Default::default()
+                });
+                !selected.is_empty()
+            });
+        }
+        if before.entries.len() != after.entries.len() {
+            return Ok(false);
+        }
+        let Some(definition_part) =
+            self.comment_relationship_part_at(owner, oxml_opc::relationship::rel_types::COMMENTS)?
+        else {
+            return Ok(false);
+        };
+        if fragment
+            .comment_relationship_part_at(owner, oxml_opc::relationship::rel_types::COMMENTS)?
+            .as_ref()
+            != Some(&definition_part)
+        {
+            return Ok(false);
+        }
+
+        for (part, expected) in &before.entries {
+            #[cfg(debug_assertions)]
+            note_template_comment_work(TemplateCommentWork {
+                lookups: 1,
+                ..Default::default()
+            });
+            let Some(actual) = after.entries.get(part) else {
+                return Ok(false);
+            };
+            let (Some(old_xml), Some(new_xml)) =
+                (self.package.get_part(part), fragment.package.get_part(part))
+            else {
+                return Ok(false);
+            };
+            if expected.len() != actual.len() {
+                return Ok(false);
+            }
+            for ((old_id, old_range), (new_id, new_range)) in expected.iter().zip(actual) {
+                #[cfg(debug_assertions)]
+                note_template_comment_work(TemplateCommentWork {
+                    lookups: 1,
+                    ..Default::default()
+                });
+                let (Some(old), Some(new)) = (
+                    old_xml.get(old_range.clone()),
+                    new_xml.get(new_range.clone()),
+                ) else {
+                    return Ok(false);
+                };
+                if old_id != new_id {
+                    return Ok(false);
+                }
+                if !crate::document::template_comment_equal_bytes(old, new)
+                    && (part != &definition_part
+                        || !template_comment_definition_matches_writer_order(old, new))
+                {
+                    return Ok(false);
+                }
+                let old_scope =
+                    crate::document::story_namespace_scope_at(old_xml, old_range.start)?;
+                let new_scope =
+                    crate::document::story_namespace_scope_at(new_xml, new_range.start)?;
+                if old_scope.len() != new_scope.len()
+                    || !old_scope.iter().zip(&new_scope).all(
+                        |((old_prefix, old_uri), (new_prefix, new_uri))| {
+                            crate::document::template_comment_equal_bytes(
+                                old_prefix.as_bytes(),
+                                new_prefix.as_bytes(),
+                            ) && crate::document::template_comment_equal_bytes(
+                                old_uri.as_bytes(),
+                                new_uri.as_bytes(),
+                            )
+                        },
+                    )
+                {
+                    return Ok(false);
+                }
+                if part != &definition_part {
+                    continue;
+                }
+                let ids = crate::field::relationship_ids_in_xml_with_scope(old, Some(&old_scope))?;
+                for id in ids {
+                    let mut old_edges = template_copy_edges(self, part, &id);
+                    let mut new_edges = template_copy_edges(fragment, part, &id);
+                    let (Some(old_edge), Some(new_edge)) = (old_edges.next(), new_edges.next())
+                    else {
+                        return Ok(false);
+                    };
+                    if old_edge != new_edge
+                        || old_edges.next().is_some()
+                        || new_edges.next().is_some()
+                    {
+                        return Ok(false);
+                    }
+                    if crate::document::relationship_is_internal(old_edge) {
+                        let target = OpcPackage::resolve_rel_target(part, &old_edge.target);
+                        let (Some(before_target), Some(after_target)) = (
+                            self.package.get_part(&target),
+                            fragment.package.get_part(&target),
+                        ) else {
+                            return Ok(false);
+                        };
+                        if !crate::document::template_comment_equal_bytes(
+                            before_target,
+                            after_target,
+                        ) {
+                            return Ok(false);
+                        }
+                    }
+                }
+            }
+        }
+        Ok(true)
+    }
+
     /// Prove only original defined marker decreases after the old whole
     /// candidate preparation. This does not mutate or globally validate either
     /// package, and graph projection is separate from physical marker counts.
@@ -5762,29 +6125,49 @@ impl Document {
             "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible",
         ];
         let mut targets = HashSet::new();
-        for relationship in RELATIONS {
-            if let Some(part) = self.comment_relationship_part_at(owner, relationship)? {
-                targets.insert(crate::document::part_name_identity(&part));
-            }
-        }
-        for other in owners.iter().filter(|other| other.as_str() != owner) {
-            for relationship in self
-                .package
-                .get_part_rels(other)
-                .iter()
-                .flat_map(|rels| &rels.items)
-            {
-                if RELATIONS.contains(&relationship.rel_type.as_str())
-                    && crate::document::relationship_is_internal(relationship)
-                    && targets.contains(&crate::document::part_name_identity(
-                        &OpcPackage::resolve_rel_target(other, &relationship.target),
-                    ))
-                {
-                    return Ok(true);
+        let result = (|| {
+            for relationship in RELATIONS {
+                if let Some(part) = self.comment_relationship_part_at(owner, relationship)? {
+                    let identity = crate::document::part_name_identity(&part);
+                    #[cfg(debug_assertions)]
+                    crate::document::note_template_comment_strings(&[&identity]);
+                    targets.insert(identity);
                 }
             }
-        }
-        Ok(false)
+            for other in owners.iter().filter(|other| other.as_str() != owner) {
+                for relationship in self
+                    .package
+                    .get_part_rels(other)
+                    .iter()
+                    .flat_map(|rels| &rels.items)
+                {
+                    #[cfg(debug_assertions)]
+                    note_template_comment_work(TemplateCommentWork {
+                        comment_owner_edges: 1,
+                        ..Default::default()
+                    });
+                    if !RELATIONS.contains(&relationship.rel_type.as_str())
+                        || !crate::document::relationship_is_internal(relationship)
+                    {
+                        continue;
+                    }
+                    let part = OpcPackage::resolve_rel_target(other, &relationship.target);
+                    let identity = crate::document::part_name_identity(&part);
+                    #[cfg(debug_assertions)]
+                    crate::document::note_template_comment_strings(&[&part, &identity]);
+                    if targets.contains(&identity) {
+                        return Ok(true);
+                    }
+                }
+            }
+            Ok(false)
+        })();
+        #[cfg(debug_assertions)]
+        note_template_comment_work(TemplateCommentWork {
+            set_capacity_entries: targets.capacity(),
+            ..Default::default()
+        });
+        result
     }
 
     /// The same qualified marker parser as strict inventory, without invoking
@@ -6066,6 +6449,97 @@ mod tests {
     use std::process::Command;
 
     use super::*;
+
+    #[test]
+    fn q3458_comment_definition_writer_order_keeps_the_raw_row() {
+        let original = br#"<w:comment w:id="17" w:initials="XY" w:author="A&amp;B" w:date="opaque" ext:a="one" ext:b="two"><w:p/></w:comment>"#;
+        let emitted = br#"<w:comment w:author="A&amp;B" w:date="opaque" w:initials="XY" w:id="17" ext:a="one" ext:b="two"><w:p/></w:comment>"#;
+        assert!(template_comment_definition_matches_writer_order(
+            original, emitted
+        ));
+        assert!(!template_comment_definition_matches_writer_order(
+            emitted, original
+        ));
+
+        let altered: &[(&str, &[u8])] = &[
+            ("raw value", br#"<w:comment w:author="A&#38;B" w:date="opaque" w:initials="XY" w:id="17" ext:a="one" ext:b="two"><w:p/></w:comment>"#),
+            ("opaque order", br#"<w:comment w:author="A&amp;B" w:date="opaque" w:initials="XY" w:id="17" ext:b="two" ext:a="one"><w:p/></w:comment>"#),
+            ("opaque movement", br#"<w:comment w:author="A&amp;B" w:date="opaque" ext:a="one" w:initials="XY" w:id="17" ext:b="two"><w:p/></w:comment>"#),
+            ("modeled layout", br#"<w:comment w:author='A&amp;B' w:date="opaque" w:initials="XY" w:id="17" ext:a="one" ext:b="two"><w:p/></w:comment>"#),
+            ("modeled duplicate", br#"<w:comment w:author="A&amp;B" w:date="opaque" w:initials="XY" w:id="17" w:id = "17" ext:b="two"><w:p/></w:comment>"#),
+            ("qualified name", br#"<q:comment w:author="A&amp;B" w:date="opaque" w:initials="XY" w:id="17" ext:a="one" ext:b="two"><w:p/></q:comment>"#),
+            ("element tail", br#"<w:comment w:author="A&amp;B" w:date="opaque" w:initials="XY" w:id="17" ext:a="one" ext:b="two"><w:r/></w:comment>"#),
+        ];
+        for (change, row) in altered {
+            assert_eq!(row.len(), original.len(), "{change}");
+            assert!(
+                !template_comment_definition_matches_writer_order(original, row),
+                "{change}",
+            );
+        }
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    fn q3464_comment_definition_writer_order_measures_reached_work() {
+        use crate::document::{take_staging_work, take_template_comment_work};
+
+        let original =
+            br#"<w:comment w:id="17" w:author="A" ext:date="one" ext:b=""  ><w:p/></w:comment>"#;
+        let emitted =
+            br#"<w:comment w:author="A" w:id="17" ext:date="one" ext:b=""  ><w:p/></w:comment>"#;
+        let refused =
+            br#"<w:comment w:author="A" ext:date="one" w:id="17" ext:b=""  ><w:p/></w:comment>"#;
+        let malformed =
+            br#"<w:comment broken w:id="17" ext:date="one" ext:b=""  ><w:p/></w:comment>"#;
+        let observe = |original: &[u8], decoded: &[u8]| {
+            let _ = take_staging_work();
+            template_comment_proof_active(true);
+            let result = template_comment_definition_matches_writer_order(original, decoded);
+            template_comment_proof_active(false);
+            let work = take_template_comment_work();
+            assert!(!work.invalid);
+            (result, work)
+        };
+        let opening_len = |row: &[u8]| row.iter().position(|byte| *byte == b'>').unwrap() + 1;
+        let shell_bytes = b"<w:comment>".len();
+        let opening = opening_len(original);
+        let all_attributes = opening - shell_bytes;
+        let root_checks = b"w:comment".len() + shell_bytes;
+        let known_id_checks = b"w:id".len() + b" w:id=\"\"".len();
+        let known_author_checks = b"w:author".len() + b" w:author=\"\"".len();
+        // The opaque ext:date key reaches only the first byte of w:author.
+        let row_checks = root_checks + known_id_checks + known_author_checks + 1;
+
+        let (accepted, complete) = observe(original, emitted);
+        assert!(accepted);
+        assert_eq!(complete.proof_scan_bytes, 2 * (opening + all_attributes));
+        assert_eq!(
+            complete.compared_bytes,
+            2 * row_checks + original.len() - shell_bytes
+        );
+
+        let (accepted, stopped) = observe(original, refused);
+        assert!(!accepted);
+        let refused_prefix =
+            br#"<w:comment w:author="A" ext:date="one" w:id="17""#.len() - b"<w:comment".len();
+        assert_eq!(
+            stopped.proof_scan_bytes,
+            2 * opening + all_attributes + refused_prefix
+        );
+        assert_eq!(stopped.compared_bytes, 2 * row_checks - b" w:id=\"\"".len());
+
+        let (accepted, failed) = observe(malformed, malformed);
+        assert!(!accepted);
+        // The lexical parser reads the first byte of the next key before
+        // reporting that the first key had no equals sign.
+        let malformed_prefix = b" broken w".len();
+        assert_eq!(
+            failed.proof_scan_bytes,
+            opening_len(malformed) + malformed_prefix
+        );
+        assert_eq!(failed.compared_bytes, root_checks);
+    }
 
     // F-X298 stage 2e, review pass 3 D1: the comment anchoring walk detaches
     // only the slot holding the anchored paragraph. The literal guard that

@@ -29,6 +29,18 @@ pub struct TemplateFormatContext<'a> {
 // Source kind, source part, old id, destination part, new id.
 type NoteCopy = (crate::StoryKind, String, i32, String, i32);
 
+// Borrow the original document and the actual aligned input/current items.
+// The complete replacement includes both control-marker items.
+pub(crate) struct TemplateCommentSelection<'a> {
+    pub original: &'a Document,
+    pub original_main: &'a std::sync::Weak<Vec<u8>>,
+    pub original_items: &'a [TemplateProgramItem],
+    pub current_items: &'a [TemplateProgramItem],
+    pub selected_items: std::ops::Range<usize>,
+    pub original_cut: std::ops::Range<usize>,
+    pub current_cut: std::ops::Range<usize>,
+}
+
 // Part name, original bytes, rendered bytes.
 type PartRewrite = (String, Vec<u8>, Vec<u8>);
 type ScopedPartRewrite = (String, Vec<u8>, rdocx_oxml::document::ScopedWordSource);
@@ -42,6 +54,8 @@ pub(crate) struct TemplateProgram {
     pub part: String,
     pub ranges: Vec<std::ops::Range<usize>>,
     pub content: TemplateProgramContent,
+    // Only original ingress can bind this complete physical main-part owner.
+    pub original_main: Option<std::sync::Weak<Vec<u8>>>,
     pub scope: BTreeMap<String, String>,
     pub required_paragraph: bool,
     pub table_rows: bool,
@@ -79,6 +93,12 @@ pub(crate) enum TemplateItemKind {
 #[derive(Clone)]
 pub(crate) struct TemplateProgramItem {
     pub location: crate::ContentLocation,
+    // Actual direct-body publication slot, never a callback location.
+    pub body_slot: Option<usize>,
+    // Physical direct-child axis from the existing scanner, not authority.
+    pub direct_body_slot: Option<usize>,
+    // Only the exact immutable-ingress parent may qualify original coordinates.
+    pub original_body_slot: Option<usize>,
     pub range: std::ops::Range<usize>,
     pub kind: TemplateItemKind,
     pub field_owned: bool,
@@ -212,6 +232,9 @@ fn scalar_tokens(source: &str, versioned: bool) -> Result<Vec<ScalarToken>> {
 
 struct ParsedProgram<'source> {
     source: &'source TemplateProgram,
+    // Borrowed only from the actual pre-normalization root-program join.
+    // Callback locations alone do not prove original XML byte coordinates.
+    original: Option<&'source TemplateProgram>,
     blocks: Vec<Block<usize>>,
     scalars: Vec<Vec<(usize, ScalarToken)>>,
     children: Vec<Vec<ParsedProgram<'source>>>,
@@ -242,6 +265,7 @@ enum ExecutedBlock<'data> {
     },
     Repeat {
         source_range: std::ops::Range<usize>,
+        replacement_range: std::ops::Range<usize>,
         copies: Vec<Vec<ExecutedBlock<'data>>>,
     },
 }
@@ -526,6 +550,7 @@ fn record_body_preparation<'a>(
 
 pub(crate) struct TemplateWordLineage<'a> {
     pub(crate) records: Option<&'a crate::document::TemplateWordRecordInputs>,
+    original_document: &'a Document,
     main_body: &'a [Arc<rdocx_oxml::document::BodyContent>],
     frozen_notes: &'a [rdocx_oxml::footnotes::CT_Footnote],
     frozen_comments: Option<&'a rdocx_oxml::comments::CT_Comments>,
@@ -597,6 +622,7 @@ impl<'a> TemplateWordLineage<'a> {
             candidate,
             Self {
                 records: None,
+                original_document: document,
                 main_body: &document.document.body.content,
                 frozen_notes: &document.footnotes.footnotes,
                 frozen_comments: document.comments.as_deref(),
@@ -640,6 +666,29 @@ impl<'a> TemplateWordLineage<'a> {
             work.original_source_completed.push((*name).to_owned())
         });
         Ok(Some(source))
+    }
+
+    pub(crate) fn original_main_storage_matches(&self, name: &str, current: &Arc<Vec<u8>>) -> bool {
+        self.original_document.doc_part_name == name
+            && self
+                .original_document
+                .package
+                .get_part_shared(name)
+                .is_some_and(|original| Arc::ptr_eq(original, current))
+    }
+
+    pub(crate) fn unchanged_main_paragraph(
+        &self,
+        slot: usize,
+        current: &Arc<rdocx_oxml::document::BodyContent>,
+    ) -> bool {
+        matches!(
+            current.as_ref(),
+            rdocx_oxml::document::BodyContent::Paragraph(_)
+        ) && self
+            .main_body
+            .get(slot)
+            .is_some_and(|original| Arc::ptr_eq(original, current))
     }
 
     pub(crate) fn initial_main_part(&self) -> Option<(&'a str, usize)> {
@@ -1229,6 +1278,7 @@ fn parse_program<'program>(
                     if marker.is_some() && item.kind == TemplateItemKind::TableRow {
                         Ok(ParsedProgram {
                             source: child,
+                            original: None,
                             blocks: Vec::new(),
                             scalars: Vec::new(),
                             children: Vec::new(),
@@ -1249,6 +1299,7 @@ fn parse_program<'program>(
     let blocks = parse_blocks(&indices, |index| Ok(markers[*index].clone()))?;
     Ok(ParsedProgram {
         source,
+        original: None,
         blocks,
         scalars,
         children,
@@ -1415,6 +1466,7 @@ fn evaluate_program_blocks<'data>(
                 name,
                 path,
                 source_range,
+                replacement_range,
                 body,
             } => {
                 let array = match program_path_value(path, evaluation, scopes)? {
@@ -1457,6 +1509,7 @@ fn evaluate_program_blocks<'data>(
                 if emit {
                     output.push(ExecutedBlock::Repeat {
                         source_range: source_range.clone(),
+                        replacement_range: replacement_range.clone(),
                         copies,
                     });
                 }
@@ -1983,6 +2036,7 @@ fn replay_program_blocks<'data>(
             }
             ExecutedBlock::Repeat {
                 source_range,
+                replacement_range,
                 copies,
             } => {
                 if source_range.is_empty() {
@@ -2068,6 +2122,55 @@ fn replay_program_blocks<'data>(
                     } else {
                         crate::document::TemplateFragmentSelection::Bytes(fragment.clone())
                     };
+                    let comment_selection = if offset == 0
+                        && std::ptr::eq(current, program.source)
+                        && current.story.kind() == crate::StoryKind::Body
+                        && !current.table_rows
+                        && current.part == evaluation.lineage.original_document.doc_part_name
+                    {
+                        program.original.and_then(|original| {
+                            let [body] = original.ranges.as_slice() else {
+                                return None;
+                            };
+                            let [current_body] = current.ranges.as_slice() else {
+                                return None;
+                            };
+                            if original.story.kind() != crate::StoryKind::Body
+                                || original.story.owner_index() != current.story.owner_index()
+                                || original.table_rows
+                                || original.part != current.part
+                            {
+                                return None;
+                            }
+                            let replacement = original.items.get(replacement_range.clone())?;
+                            let current_replacement =
+                                current.items.get(replacement_range.clone())?;
+                            let start = replacement.first()?.range.start;
+                            let end = replacement.last()?.range.end;
+                            let current_start = current_replacement.first()?.range.start;
+                            let current_end = current_replacement.last()?.range.end;
+                            if start < body.start
+                                || end > body.end
+                                || start >= end
+                                || current_start < current_body.start
+                                || current_end > current_body.end
+                                || current_start >= current_end
+                            {
+                                return None;
+                            }
+                            Some(TemplateCommentSelection {
+                                original: evaluation.lineage.original_document,
+                                original_main: original.original_main.as_ref()?,
+                                original_items: &original.items,
+                                current_items: &current.items,
+                                selected_items: source_range.clone(),
+                                original_cut: start..end,
+                                current_cut: current_start..current_end,
+                            })
+                        })
+                    } else {
+                        None
+                    };
                     let imported = candidate.template_import_repeated_blocks(
                         current,
                         selection,
@@ -2075,6 +2178,7 @@ fn replay_program_blocks<'data>(
                         note_copies.as_deref_mut().expect("structural import"),
                         pending_drawings,
                         evaluation,
+                        comment_selection,
                     )?;
                     if imported.items.len() != source_range.len()
                         || imported
@@ -2872,7 +2976,8 @@ pub(crate) fn render_grammar(
     let main_part = candidate.doc_part_name.clone();
     let programs = sources
         .iter()
-        .map(|source| {
+        .zip(&originals)
+        .map(|(source, original)| {
             let actual_source = if source.part == main_part {
                 main_sources.source.as_ref()
             } else {
@@ -2882,7 +2987,9 @@ pub(crate) fn render_grammar(
                     .and_then(|bytes| main_sources.related_source(&source.part, bytes))
             };
             let mut scoped = actual_source.map(|source| (&mut operation, source.as_ref()));
-            parse_program(source, versioned, false, &mut scoped)
+            let mut program = parse_program(source, versioned, false, &mut scoped)?;
+            program.original = Some(original);
+            Ok(program)
         })
         .collect::<Result<Vec<_>>>()?;
     for program in &programs {
@@ -4252,6 +4359,7 @@ enum Block<T> {
         name: String,
         path: Vec<String>,
         source_range: std::ops::Range<usize>,
+        replacement_range: std::ops::Range<usize>,
         body: Vec<Block<T>>,
     },
     If {
@@ -4358,6 +4466,7 @@ fn parse_block_level<T: Clone, F: Fn(&T) -> Result<Option<Control>>>(
                     name,
                     path,
                     source_range: index + 1..next - 1,
+                    replacement_range: index..next,
                     body,
                 });
                 index = next;
@@ -5624,6 +5733,7 @@ fn scoped_template_imported_note_keeps_actual_published_source_for_next_reader()
             &mut allocations,
             &mut HashSet::new(),
             &mut evaluation,
+            None,
         )
         .unwrap();
     assert!(
@@ -6122,6 +6232,7 @@ pub(crate) fn f382_import_repeated_comment_fixture(
         &mut copied_stories,
         &mut pending_drawings,
         &mut evaluation,
+        None,
     )?;
     // Return the actual owning candidate and provisional imported program.
     // The document aggregate inspects both. This is not final publication.
@@ -6269,6 +6380,7 @@ pub(crate) fn f381_repeated_modern_source_control(
             &mut allocations,
             &mut pending_drawings,
             &mut evaluation,
+            None,
         )?;
         assert_eq!(imported.scoped_source().is_some(), source_branch);
         assert_eq!(imported.items.len(), 1);
@@ -6504,6 +6616,7 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         &mut allocations,
         &mut pending_drawings,
         &mut evaluation,
+        None,
     )?;
     assert_eq!(
         imported.scoped_source().is_some(),
@@ -8757,6 +8870,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
             &mut allocations,
             &mut pending_drawings,
             &mut evaluation,
+            None,
         );
         let observations = F378_IMPORT_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
         let phase_work = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
@@ -9429,6 +9543,390 @@ fn f380_factory_errors_keep_actual_ingress_and_old_p_priority() {
         }
         println!(
             "F380 E-OLD-FIRST SOURCE_PHASE fault={fault} actual_first_error_verified=true atomic_receiver=true"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories() {
+    use oxml_opc::{OpcPackage, relationship::rel_types};
+    use rdocx_oxml::namespace::W_NS;
+    use std::io::Cursor;
+
+    use crate::field::{Q3312_LATE_FAULT, Q3312LateFault};
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+    enum Case {
+        After,
+        Before,
+        ChangedPairOwner,
+        ChangedRetainedOwner,
+        OpeningShell,
+        ClosingShell,
+        Reversed,
+        NestedPair,
+        NestedReference,
+        OpaquePair,
+        OpaqueReference,
+        DuplicatePair,
+        DuplicateReference,
+        ForeignReference,
+        WrongOriginalContext,
+        EarlierBookmark,
+        Late(Q3312LateFault),
+    }
+    let cases = [
+        Case::After,
+        Case::Before,
+        Case::ChangedPairOwner,
+        Case::ChangedRetainedOwner,
+        Case::OpeningShell,
+        Case::ClosingShell,
+        Case::Reversed,
+        Case::NestedPair,
+        Case::NestedReference,
+        Case::OpaquePair,
+        Case::OpaqueReference,
+        Case::DuplicatePair,
+        Case::DuplicateReference,
+        Case::ForeignReference,
+        Case::WrongOriginalContext,
+        Case::Late(Q3312LateFault::WrongSelectedContext),
+        Case::EarlierBookmark,
+        Case::Late(Q3312LateFault::MainIdentity),
+        Case::Late(Q3312LateFault::SharedGlossary),
+        Case::Late(Q3312LateFault::Definition),
+        Case::Late(Q3312LateFault::DependencyOwner),
+    ];
+    for (case, scoped) in cases
+        .into_iter()
+        .flat_map(|case| [(case, true), (case, false)])
+    {
+        let mut seed = Document::new();
+        let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+        let main = "/word/document.xml";
+        let comments = "/word/comments.xml";
+        let mut open = "<w:r><w:t>{% for item in items %}</w:t></w:r>".to_owned();
+        let mut close = "<w:r><w:t>{% endfor %}</w:t></w:r>".to_owned();
+        let reference = r#"<w:r><w:commentReference w:id="1"/></w:r>"#;
+        let text_box = |content: &str| {
+            format!(
+                r#"<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" id="Q3312Box"><v:textbox><w:txbxContent><w:p>{content}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r>"#,
+            )
+        };
+        let opaque = |content: &str| {
+            format!(r#"<f:keep xmlns:f="urn:rdocx:q3312:opaque">{content}</f:keep>"#)
+        };
+        let mut before = String::new();
+        let mut after = String::new();
+        match case {
+            Case::Before => before = format!("<w:p>{reference}</w:p>"),
+            Case::OpeningShell => open.push_str(reference),
+            Case::ClosingShell => close.push_str(reference),
+            Case::NestedReference => after = format!("<w:p>{}</w:p>", text_box(reference)),
+            Case::OpaqueReference => after = format!("<w:p>{}</w:p>", opaque(reference)),
+            Case::DuplicatePair => after = format!(
+                r#"<w:p><w:commentRangeStart w:id="1"/>{reference}<w:commentRangeEnd w:id="1"/></w:p>"#,
+            ),
+            Case::DuplicateReference => after = format!("<w:p>{reference}</w:p><w:p>{reference}</w:p>"),
+            Case::ForeignReference => after = r#"<w:p><w:r><f:commentReference xmlns:f="urn:rdocx:q3312:foreign" f:id="1"/></w:r></w:p>"#.to_owned(),
+            _ => after = format!("<w:p>{reference}</w:p>"),
+        }
+        let (first, last) = if case == Case::Reversed {
+            ("commentRangeEnd", "commentRangeStart")
+        } else {
+            ("commentRangeStart", "commentRangeEnd")
+        };
+        let bookmark = if case == Case::EarlierBookmark {
+            r#"<w:bookmarkStart w:id="84" w:name="unclosed"/>"#
+        } else {
+            ""
+        };
+        let selected = usize::from(case == Case::Before) + 1;
+        let pair =
+            format!(r#"<w:{first} w:id="1"/><w:r><w:t>Selected</w:t></w:r><w:{last} w:id="1"/>"#,);
+        let pair = match case {
+            Case::NestedPair => text_box(&pair),
+            Case::OpaquePair => opaque(&pair),
+            _ => pair,
+        };
+        package.set_part(main, format!(
+        r#"<w:document xmlns:w="{W_NS}"><w:body>{before}<w:p>{open}</w:p><w:p>{bookmark}{pair}</w:p><w:p><w:r><w:t>Another item</w:t></w:r></w:p><w:p>{close}</w:p>{after}<w:sectPr/></w:body></w:document>"#,
+    ).into_bytes());
+        package.set_part(comments, format!(
+        r#"<w:comments xmlns:w="{W_NS}"><w:comment w:id="1" w:author="Q3312"><w:p><w:r><w:t>Retained definition</w:t></w:r></w:p></w:comment></w:comments>"#,
+    ).into_bytes());
+        package.content_types.add_override(
+            comments,
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+        );
+        package.get_or_create_part_rels(main).add_with_id(
+            "Q3312Comments",
+            rel_types::COMMENTS,
+            "comments.xml",
+        );
+        let mut zip = Cursor::new(Vec::new());
+        package.write_to(&mut zip).unwrap();
+        let frozen_bytes = zip.into_inner();
+        let original = Document::from_bytes(&frozen_bytes).unwrap();
+        if matches!(case, Case::DuplicatePair | Case::DuplicateReference) {
+            assert!(original.validate_comment_ownership().is_err());
+        } else {
+            original.validate_comment_ownership().unwrap();
+        }
+        let other_original = (case == Case::WrongOriginalContext)
+            .then(|| Document::from_bytes(&frozen_bytes).unwrap());
+        if let Some(other) = &other_original {
+            let old_part = original.package.get_part_shared(main).unwrap();
+            let other_part = other.package.get_part_shared(main).unwrap();
+            assert_eq!(old_part.as_slice(), other_part.as_slice());
+            assert!(!Arc::ptr_eq(old_part, other_part));
+        }
+        let mut held = original.clone_for_staging();
+        let held_before = held.to_bytes().unwrap();
+
+        let records = original.template_word_record_inputs();
+        let data = serde_json::json!({"items": [1, 2]});
+        let root = |programs: Vec<TemplateProgram>| {
+            programs
+                .into_iter()
+                .find(|program| program.story.kind() == crate::StoryKind::Body)
+                .unwrap()
+        };
+
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_template_word_inputs(
+            original
+                .package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.as_str(), bytes.as_slice()))
+                .collect(),
+            original.document.body.paragraphs().collect(),
+            vec![&original.document.body],
+            Vec::new(),
+            Vec::new(),
+            records.records(),
+            &data,
+        )
+        .unwrap();
+        let (mut candidate, mut lineage) = TemplateWordLineage::clone_for_staging(&original);
+        lineage.records = Some(&records);
+        let mut sources = crate::document::TemplateMainSources::default();
+        let ingress = root(
+            candidate
+                .template_programs_scoped(&mut operation, &lineage, &mut sources)
+                .unwrap(),
+        );
+        assert_eq!(ingress.items[selected].original_body_slot, Some(selected));
+        assert!(ingress.original_main.as_ref().is_some_and(|main_storage| {
+            std::sync::Weak::ptr_eq(
+                main_storage,
+                &Arc::downgrade(original.package.get_part_shared(main).unwrap()),
+            )
+        }));
+        if scoped && case == Case::After {
+            let item = &ingress.items[selected];
+            let bytes =
+                crate::document::close_content_fragment_namespaces(&item.raw, &item.scope).unwrap();
+            let fragment =
+                crate::document::DocumentFragment::from_part_content(&original, main, bytes)
+                    .unwrap();
+            let mut ordinary = Document::new();
+            ordinary.add_paragraph("Ordinary destination");
+            let before = ordinary.to_bytes().unwrap();
+            let position = ordinary.direct_body_item_location(0).unwrap().unwrap();
+            let outcome = ordinary.import_fragment(
+                &position,
+                &fragment,
+                crate::document::FragmentConflictPolicy::reuse_equivalent(),
+            );
+            assert!(matches!(outcome, Err(Error::Other(ref error))
+                if error == "document fragment comment ownership is incomplete or ambiguous"));
+            assert_eq!(ordinary.to_bytes().unwrap(), before);
+        }
+        candidate
+            .prepare_staged_template_package(&mut operation, &mut lineage, &mut sources)
+            .unwrap();
+        let substitute = match case {
+            Case::ChangedPairOwner => Some(selected),
+            Case::ChangedRetainedOwner => Some(4),
+            _ => None,
+        };
+        if let Some(slot) = substitute {
+            let actual = &candidate.document.body.content[slot];
+            candidate.document.body.content[slot] = Arc::new(actual.as_ref().clone());
+        }
+        let mut current = root(if scoped {
+            candidate
+                .template_programs_scoped(&mut operation, &lineage, &mut sources)
+                .unwrap()
+        } else {
+            candidate
+                .template_body_programs_from_current_writer(&lineage, &sources)
+                .unwrap()
+        });
+        retain_original_template_locations(&ingress, &mut current).unwrap();
+        assert_eq!(
+            current.items[selected].body_slot,
+            (case != Case::ChangedPairOwner).then_some(selected)
+        );
+        if case == Case::ChangedRetainedOwner {
+            assert!(current.items[4].body_slot.is_none());
+        }
+        assert_eq!(current.scoped_source().is_some(), scoped);
+        let mut parsed = parse_program(&current, true, false, &mut None).unwrap();
+        parsed.original = Some(&ingress);
+        let mut evaluation = TemplateEvaluation {
+            data: &data,
+            operation,
+            lineage,
+            sources,
+            versioned: true,
+            occurrence: 0,
+            callback_locations: None,
+            identity_state: None,
+            formatter: None,
+        };
+        if let Some(other) = &other_original {
+            evaluation.lineage.original_document = other;
+        }
+        let execution = evaluate_program_blocks(
+            &parsed,
+            &parsed.blocks,
+            &mut Vec::new(),
+            &mut evaluation,
+            true,
+        )
+        .unwrap();
+        if let Case::Late(fault) = case {
+            Q3312_LATE_FAULT.set(Some(fault));
+        }
+        #[cfg(debug_assertions)]
+        let _ = crate::document::take_template_comment_work();
+        let mut allocations = Vec::new();
+        let mut drawings = HashSet::new();
+        let rendered = replay_program(
+            &parsed,
+            &execution,
+            &current,
+            0,
+            &mut candidate,
+            Some(&mut allocations),
+            &mut drawings,
+            true,
+            &mut evaluation,
+        );
+        let fault_still_armed = Q3312_LATE_FAULT.take();
+        assert_eq!(fault_still_armed, None, "{case:?}, Source {scoped}");
+        if !matches!(case, Case::After | Case::Before) {
+            let expected = if case == Case::EarlierBookmark {
+                "document fragment bookmark ownership is incomplete or ambiguous"
+            } else {
+                "document fragment comment ownership is incomplete or ambiguous"
+            };
+            assert!(
+                matches!(rendered, Err(Error::Other(ref error)) if error == expected),
+                "{case:?}, Source {scoped}"
+            );
+            #[cfg(debug_assertions)]
+            {
+                let work = crate::document::take_template_comment_work();
+                if matches!(
+                    case,
+                    Case::EarlierBookmark
+                        | Case::WrongOriginalContext
+                        | Case::Late(Q3312LateFault::MainIdentity)
+                ) {
+                    assert_eq!(work, crate::document::TemplateCommentWork::default());
+                } else {
+                    assert!(work.marker_bytes > 0 && !work.invalid, "{case:?}: {work:?}");
+                }
+                if matches!(case, Case::Late(Q3312LateFault::SharedGlossary)) {
+                    assert!(
+                        work.comment_owner_edges > 0 && work.set_capacity_entries > 0,
+                        "shared-target refusal records its reached ownership proof: {work:?}"
+                    );
+                }
+                if matches!(
+                    case,
+                    Case::NestedPair
+                        | Case::NestedReference
+                        | Case::OpaquePair
+                        | Case::OpaqueReference
+                ) {
+                    assert_eq!(work.non_direct_comment_refusals, 1, "{case:?}: {work:?}");
+                }
+            }
+            assert_eq!(original.package.get_part(main), package.get_part(main));
+            assert_eq!(
+                original.package.get_part(comments),
+                package.get_part(comments)
+            );
+            assert_eq!(held.package.get_part(main), package.get_part(main));
+            assert_eq!(held.package.get_part(comments), package.get_part(comments));
+            assert_eq!(held.to_bytes().unwrap(), held_before);
+            continue;
+        }
+        #[cfg(debug_assertions)]
+        {
+            let work = crate::document::take_template_comment_work();
+            assert!(
+                work.proof_scan_bytes > 0 && work.compared_bytes > 0 && !work.invalid,
+                "{case:?}: {work:?}"
+            );
+        }
+        let rendered = rendered.unwrap();
+        let fresh =
+            canonical_root_base(&mut candidate, &current, &drawings, &mut evaluation).unwrap();
+        match rendered {
+            TemplateReplay::Scoped(source) => {
+                candidate
+                    .template_publish_program_source(
+                        &fresh,
+                        source,
+                        &mut evaluation.operation,
+                        &evaluation.lineage,
+                        &mut evaluation.sources,
+                    )
+                    .unwrap();
+            }
+            TemplateReplay::Unscoped(raw) => {
+                candidate.template_publish_program(&fresh, raw).unwrap();
+            }
+        }
+        let mut published = candidate.prepare_template_publication(&original).unwrap();
+        let saved = published.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        reopened.validate_comment_ownership().unwrap();
+        let markers =
+            crate::comments::comment_source_markers(reopened.package.get_part(main).unwrap())
+                .unwrap();
+        assert_eq!(markers.len(), 5);
+        assert_eq!(
+            markers
+                .iter()
+                .filter(|marker| marker.id == 1 && marker.family == 2)
+                .count(),
+            1
+        );
+        let pairs = markers
+            .iter()
+            .filter(|marker| marker.id != 1)
+            .collect::<Vec<_>>();
+        assert_eq!(pairs.len(), 4);
+        assert_eq!(
+            pairs.iter().map(|marker| marker.family).collect::<Vec<_>>(),
+            [0, 1, 0, 1],
+        );
+        assert_eq!(pairs[0].id, pairs[1].id);
+        assert_eq!(pairs[2].id, pairs[3].id);
+        assert_ne!(pairs[0].id, pairs[2].id);
+        assert_eq!(reopened.comments.as_ref().unwrap().comments.len(), 3);
+        assert_eq!(original.package.get_part(main), package.get_part(main));
+        assert_eq!(
+            original.package.get_part(comments),
+            package.get_part(comments)
         );
     }
 }

@@ -17763,3 +17763,5 @@ The independent All comparator review found that the runner first pins a result 
 ## Q-S961-INT-3469, Specify the borrowed tag byte view in the opener proof
 
 The actual combined Native build rejects the ambiguous borrowed start-tag type in the new comment opener work counter. Specify its existing byte slice type and preserve the bound raw buffer, visited attributes, exact old validations and accounting.
+
+The combined F-X360 and F-X382 source passes all twenty-one scoped selectors and strict Clippy. The actual Source and Bytes factories, the four original destructive F382 inputs, all four retained-reference companions, and the original F407 controls reached their required results.

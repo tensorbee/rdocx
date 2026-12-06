@@ -5761,6 +5761,7 @@ fn import_rich_fragment(
         false,
         &mut Vec::new(),
         None,
+        None,
     )
     .map(|imported| imported.typed)
 }
@@ -5778,6 +5779,7 @@ pub(crate) fn import_document_fragment_content(
         &mut crate::template::TemplateEvaluation<'_, '_>,
         crate::document::TemplateFragmentSources,
     )>,
+    template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
 ) -> Result<(Vec<u8>, Option<Arc<rdocx_oxml::document::ScopedWordSource>>)> {
     // A caller that imports several copies passes one state, so every copy's
     // bookmark names, control ids and non-visual drawing ids stay distinct.
@@ -5799,6 +5801,7 @@ pub(crate) fn import_document_fragment_content(
         source_owned_numbering,
         note_copy_sources,
         template,
+        template_decode,
     )
     .map(|imported| (imported.xml, imported.source))
 }
@@ -5880,6 +5883,8 @@ struct FragmentOriginalPart {
 struct FragmentOriginalInputs {
     main_part: String,
     main_storage: Arc<Vec<u8>>,
+    // Same-call inner decode only. This alone never permits partial ownership.
+    decoded_main: Option<std::sync::Weak<Vec<u8>>>,
     main_source: Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
     styles: Arc<CT_Styles>,
     numbering: Option<Arc<rdocx_oxml::numbering::CT_Numbering>>,
@@ -5954,9 +5959,25 @@ thread_local! {
     pub(crate) static F378_SELECTED_OWNER_OBSERVATIONS: std::cell::RefCell<Option<Vec<Vec<FragmentSelectedOwner>>>> = const { std::cell::RefCell::new(None) };
 }
 
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Q3312LateFault {
+    MainIdentity,
+    SharedGlossary,
+    Definition,
+    WrongSelectedContext,
+    DependencyOwner,
+}
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static Q3312_LATE_FAULT: std::cell::Cell<Option<Q3312LateFault>> = const { std::cell::Cell::new(None) };
+}
+
 fn retain_fragment_original_inputs(
     fragment: &Document,
     sources: Option<&crate::document::TemplateMainSources>,
+    decoded_main: Option<std::sync::Weak<Vec<u8>>>,
 ) -> FragmentOriginalInputs {
     let main_storage = Arc::clone(
         fragment
@@ -6002,6 +6023,8 @@ fn retain_fragment_original_inputs(
     }
     FragmentOriginalInputs {
         main_part: fragment.doc_part_name.clone(),
+        decoded_main: decoded_main
+            .filter(|decoded| std::sync::Weak::ptr_eq(decoded, &Arc::downgrade(&main_storage))),
         main_storage,
         main_source: sources.and_then(|sources| sources.source.as_ref()).cloned(),
         styles: Arc::clone(&fragment.styles),
@@ -6295,6 +6318,7 @@ fn import_fragment_content_with_state(
         &mut crate::template::TemplateEvaluation<'_, '_>,
         crate::document::TemplateFragmentSources,
     )>,
+    template_decode: Option<(&[u8], crate::template::TemplateCommentSelection<'_>)>,
 ) -> Result<ImportedFragmentContent> {
     let mut fragment_sources = None;
     let mut modern_originals = BTreeMap::new();
@@ -6313,6 +6337,13 @@ fn import_fragment_content_with_state(
         Document::from_bytes(bytes)
     }
     .map_err(|error| Error::Other(format!("invalid document fragment: {error}")))?;
+    let comment_selection = template_decode
+        .filter(|(expected, _)| std::ptr::eq(*expected, bytes))
+        .map(|(_, selection)| selection);
+    let decoded_main = comment_selection
+        .as_ref()
+        .and_then(|_| fragment.package.get_part_shared(&fragment.doc_part_name))
+        .map(Arc::downgrade);
     if let Some((_, input)) = template.as_mut() {
         modern_originals = std::mem::take(&mut input.modern_originals);
         let input = crate::document::TemplateFragmentSources {
@@ -6422,7 +6453,15 @@ fn import_fragment_content_with_state(
     };
     // Retain only already loaded handles and root relationship metadata.
     // New owner parsing/lookup remains after the complete old prefix below.
-    let original_inputs = retain_fragment_original_inputs(&fragment, fragment_sources.as_ref());
+    #[cfg(test)]
+    if comment_selection.is_some() && Q3312_LATE_FAULT.get() == Some(Q3312LateFault::MainIdentity) {
+        Q3312_LATE_FAULT.set(None);
+        let part = fragment.doc_part_name.clone();
+        let original = fragment.package.get_part(&part).unwrap().to_vec();
+        fragment.package.set_part(&part, original);
+    }
+    let original_inputs =
+        retain_fragment_original_inputs(&fragment, fragment_sources.as_ref(), decoded_main);
     prune_document_fragment_dependencies(
         &mut fragment,
         &dependency_source,
@@ -6440,7 +6479,68 @@ fn import_fragment_content_with_state(
             }
         }
     }
-    validate_fragment_identity_ownership(&fragment_identity_values)?;
+    #[cfg(test)]
+    if comment_selection.is_some() {
+        match Q3312_LATE_FAULT.get() {
+            Some(Q3312LateFault::SharedGlossary) => {
+                Q3312_LATE_FAULT.set(None);
+                let glossary = "/word/glossary/document.xml";
+                let main = fragment.doc_part_name.clone();
+                fragment.glossary_part_name = Some(glossary.to_owned());
+                fragment.package.set_part(glossary, format!(
+                    r#"<w:glossaryDocument xmlns:w="{W_NS}"><w:docParts/></w:glossaryDocument>"#,
+                ).into_bytes());
+                fragment.package.get_or_create_part_rels(&main).add_with_id(
+                    "rQ3312Local",
+                    rel_types::GLOSSARY_DOCUMENT,
+                    "glossary/document.xml",
+                );
+                fragment
+                    .package
+                    .get_or_create_part_rels(glossary)
+                    .add_with_id("rQ3312Shared", rel_types::COMMENTS, "../comments.xml");
+            }
+            Some(Q3312LateFault::Definition) => {
+                Q3312_LATE_FAULT.set(None);
+                let part = fragment.comments_part_name.as_ref().unwrap().clone();
+                let actual = fragment.package.get_part(&part).unwrap();
+                let changed = std::str::from_utf8(actual)
+                    .unwrap()
+                    .replace("Retained definition", "Changed definition");
+                assert_ne!(actual, changed.as_bytes());
+                fragment.package.set_part(&part, changed.into_bytes());
+            }
+            _ => {}
+        }
+    }
+    let mut paired_comment = None;
+    validate_fragment_identity_ownership(&fragment_identity_values, |id| {
+        paired_comment = comment_selection.and_then(|selection| {
+            original_inputs.decoded_main.as_ref()?;
+            #[cfg(debug_assertions)]
+            let previous = crate::document::template_comment_proof_active(true);
+            #[cfg(test)]
+            let selection = {
+                let mut current = selection;
+                if Q3312_LATE_FAULT.get() == Some(Q3312LateFault::WrongSelectedContext) {
+                    Q3312_LATE_FAULT.set(None);
+                    current.selected_items.start += 1;
+                }
+                current
+            };
+            let proof = prove_template_fragment_comment_pair(
+                id,
+                selection,
+                &fragment,
+                &original_inputs,
+                &fragment_xml,
+            );
+            #[cfg(debug_assertions)]
+            crate::document::template_comment_proof_active(previous);
+            proof
+        });
+        paired_comment.is_some()
+    })?;
     let companion_comment_ids = if policy.native_body_only() {
         &[][..]
     } else {
@@ -7210,7 +7310,7 @@ fn import_fragment_content_with_state(
     let mut companion_bookmark_ids = Vec::new();
     for note in &note_copies {
         let values = body_identity_values(&wrap_fragment_companion(&note.xml))?;
-        validate_fragment_identity_ownership(&values)?;
+        validate_fragment_identity_ownership(&values, |_| false)?;
         companion_bookmark_ids.extend(values.bookmark_ids);
         identity_xml.extend_from_slice(&note.xml);
     }
@@ -7603,6 +7703,7 @@ fn import_fragment_content_with_state(
     } else {
         fragment_selected_dependency_owners(
             &original_inputs,
+            paired_comment,
             &used_relationships,
             &mut source_note_models,
             template
@@ -12744,6 +12845,7 @@ fn merge_selected_fragment_dependency_definitions(
 
 fn fragment_selected_dependency_owners(
     original: &FragmentOriginalInputs,
+    paired_comment: Option<(i32, std::ops::Range<usize>)>,
     selected_relationships: &[String],
     completed_note_models: &mut HashMap<(StoryKind, String), Arc<CT_Footnotes>>,
     mut operation: Option<&mut rdocx_oxml::document::ScopedWordOperation<'_>>,
@@ -12774,6 +12876,15 @@ fn fragment_selected_dependency_owners(
             xml,
             source_parent: original.main_source.clone(),
         });
+    }
+    #[cfg(test)]
+    if paired_comment.is_some() && Q3312_LATE_FAULT.get() == Some(Q3312LateFault::DependencyOwner) {
+        Q3312_LATE_FAULT.set(None);
+        let owner = owners
+            .iter_mut()
+            .find(|owner| owner.story.kind() == StoryKind::Body)
+            .unwrap();
+        owner.storage = Arc::new(owner.storage.as_ref().clone());
     }
     for part in &original.parts {
         let kind = match part.relationship.rel_type.as_str() {
@@ -12821,7 +12932,17 @@ fn fragment_selected_dependency_owners(
         if index < owners.len() {
             let owner = &owners[index];
             let values = body_identity_values(&wrap_fragment_companion(&owner.xml))?;
-            validate_fragment_identity_ownership(&values)?;
+            validate_fragment_identity_ownership(&values, |id| {
+                let Some((expected, range)) = &paired_comment else {
+                    return false;
+                };
+                owner.story.kind() == StoryKind::Body
+                    && owner.part == original.main_part
+                    && Arc::ptr_eq(&owner.storage, &original.main_storage)
+                    && owner.range.start <= range.start
+                    && range.end <= owner.range.end
+                    && id.parse::<i32>() == Ok(*expected)
+            })?;
             for note in fragment_note_references(&owner.xml)? {
                 if seen_notes.insert(note) {
                     pending_notes.push(note);
@@ -13467,55 +13588,115 @@ fn fragment_store_id_edits(
 }
 
 pub(crate) fn relationship_ids_in_xml(xml: &[u8]) -> Result<Vec<String>> {
+    relationship_ids_in_xml_with_scope(xml, None)
+}
+
+pub(crate) fn relationship_ids_in_xml_with_scope(
+    xml: &[u8],
+    scope: Option<&BTreeMap<String, String>>,
+) -> Result<Vec<String>> {
     let mut reader = NsReader::from_reader(xml);
+    if let Some(scope) = scope {
+        crate::document::seed_template_comment_namespaces(reader.resolver_mut(), scope)?;
+    }
     let mut buffer = Vec::new();
     let mut ids = Vec::new();
-    loop {
-        #[cfg(test)]
-        let before = reader.buffer_position() as usize;
-        let read = reader.read_event_into(&mut buffer);
-        #[cfg(test)]
-        note_f380_suffix_work(|work| {
-            work.relationship_scan_bytes += reader.buffer_position() as usize - before
-        });
-        let event = read.map_err(|error| {
-            Error::Other(format!("invalid rich mail merge relationship XML: {error}"))
-        })?;
-        match event {
-            Event::Start(element) | Event::Empty(element) => {
-                for attribute in element.attributes() {
-                    let attribute = attribute.map_err(|error| {
-                        Error::Other(format!(
-                            "invalid rich mail merge relationship attribute: {error}"
-                        ))
-                    })?;
-                    let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
-                    if namespace_matches(&namespace, R_NS)
-                        && matches!(local.as_ref(), b"id" | b"embed" | b"link")
-                    {
-                        let raw = std::str::from_utf8(&attribute.value).map_err(|error| {
+    let result: Result<()> = (|| {
+        loop {
+            #[cfg(test)]
+            let before = reader.buffer_position() as usize;
+            let read = reader.read_event_into(&mut buffer);
+            #[cfg(test)]
+            note_f380_suffix_work(|work| {
+                work.relationship_scan_bytes += reader.buffer_position() as usize - before
+            });
+            let event = read.map_err(|error| {
+                Error::Other(format!("invalid rich mail merge relationship XML: {error}"))
+            })?;
+            match event {
+                Event::Start(element) | Event::Empty(element) => {
+                    for attribute in element.attributes() {
+                        let attribute = attribute.map_err(|error| {
                             Error::Other(format!(
-                                "invalid rich mail merge relationship id: {error}"
+                                "invalid rich mail merge relationship attribute: {error}"
                             ))
                         })?;
-                        let id = quick_xml::escape::unescape(raw)
-                            .map_err(|error| {
+                        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+                        if namespace_matches(&namespace, R_NS)
+                            && matches!(local.as_ref(), b"id" | b"embed" | b"link")
+                        {
+                            let raw = std::str::from_utf8(&attribute.value).map_err(|error| {
                                 Error::Other(format!(
                                     "invalid rich mail merge relationship id: {error}"
                                 ))
-                            })?
-                            .into_owned();
-                        if !ids.contains(&id) {
-                            ids.push(id);
+                            })?;
+                            let id = quick_xml::escape::unescape(raw)
+                                .map_err(|error| {
+                                    Error::Other(format!(
+                                        "invalid rich mail merge relationship id: {error}"
+                                    ))
+                                })?
+                                .into_owned();
+                            #[cfg(debug_assertions)]
+                            if scope.is_some() {
+                                crate::document::note_template_comment_work(
+                                    crate::document::TemplateCommentWork {
+                                        copied_string_bytes: id.len(),
+                                        vec_capacity_bytes: id.capacity(),
+                                        ..Default::default()
+                                    },
+                                );
+                            }
+                            if !ids.contains(&id) {
+                                ids.push(id);
+                            }
                         }
                     }
                 }
+                Event::Eof => break,
+                _ => {}
             }
-            Event::Eof => return Ok(ids),
-            _ => {}
+            buffer.clear();
         }
-        buffer.clear();
+        Ok(())
+    })();
+    #[cfg(debug_assertions)]
+    if scope.is_some() {
+        let capacity = ids
+            .capacity()
+            .checked_mul(std::mem::size_of::<String>())
+            .and_then(|bytes| bytes.checked_add(buffer.capacity()));
+        crate::document::note_template_comment_work(crate::document::TemplateCommentWork {
+            proof_scan_bytes: reader.buffer_position() as usize,
+            vec_capacity_bytes: capacity.unwrap_or(0),
+            invalid: capacity.is_none(),
+            ..Default::default()
+        });
     }
+    result?;
+    Ok(ids)
+}
+
+#[cfg(all(test, debug_assertions))]
+#[test]
+fn q3312_relationship_reader_keeps_genuine_failed_prefix_and_capacity() {
+    use crate::document::{take_template_comment_work, template_comment_proof_active};
+    let xml = br#"<w:comment><w:p r:id="first"/><w:p r:id="&unresolved;"/></w:comment>"#;
+    let scope = BTreeMap::from([
+        ("w".to_owned(), W_NS.to_owned()),
+        ("r".to_owned(), R_NS.to_owned()),
+    ]);
+    let _ = take_template_comment_work();
+    let previous = template_comment_proof_active(true);
+    let result = relationship_ids_in_xml_with_scope(xml, Some(&scope));
+    template_comment_proof_active(previous);
+    assert!(matches!(result, Err(Error::Other(message)) if message.contains("relationship id")));
+    let work = take_template_comment_work();
+    assert!(work.proof_scan_bytes > 25 && work.proof_scan_bytes < xml.len());
+    assert!(
+        work.copied_string_bytes > 0 && work.vec_capacity_bytes >= std::mem::size_of::<String>()
+    );
+    assert!(!work.invalid);
 }
 
 pub(crate) fn patch_relationship_ids(
@@ -22437,7 +22618,177 @@ pub(crate) fn freshen_content_fragment_identities(
     patch_body_identity_attributes(wrapped_fragment, &remap, None)
 }
 
-fn validate_fragment_identity_ownership(values: &BodyIdentityValues) -> Result<()> {
+fn prove_template_fragment_comment_pair(
+    id: &str,
+    selection: crate::template::TemplateCommentSelection<'_>,
+    prepared: &Document,
+    inputs: &FragmentOriginalInputs,
+    fragment_xml: &[u8],
+) -> Option<(i32, std::ops::Range<usize>)> {
+    use crate::comments::comment_source_markers;
+    let crate::template::TemplateCommentSelection {
+        original,
+        original_main,
+        original_items,
+        current_items,
+        selected_items,
+        original_cut,
+        current_cut,
+    } = selection;
+    let id = id.parse::<i32>().ok()?;
+    if original.doc_part_name != inputs.main_part || original_items.len() != current_items.len() {
+        return None;
+    }
+    let original_xml = original.package.get_part_shared(&original.doc_part_name)?;
+    if !std::sync::Weak::ptr_eq(original_main, &Arc::downgrade(original_xml))
+        || !crate::document::template_comment_equal_bytes(
+            fragment_xml,
+            inputs.main_storage.as_slice(),
+        )
+    {
+        return None;
+    }
+    original_xml.get(original_cut.clone())?;
+    let events = comment_source_markers(original_xml).ok()?;
+    let mut families = [None, None, None];
+    for event in &events {
+        #[cfg(debug_assertions)]
+        crate::document::note_template_comment_work(crate::document::TemplateCommentWork {
+            lookups: 1,
+            ..Default::default()
+        });
+        if event.id == id && families.get_mut(event.family)?.replace(event).is_some() {
+            return None;
+        }
+    }
+    let [Some(start), Some(end), Some(reference)] = families else {
+        return None;
+    };
+    let before = reference.span.end <= original_cut.start;
+    if start.span.end > end.span.start
+        || !(before || original_cut.end <= reference.span.start)
+        || !Document::template_comment_markers_in_direct_paragraphs(
+            original_xml,
+            None,
+            &[start, end, reference],
+            None,
+        )
+        .ok()?
+    {
+        return None;
+    }
+    // Match the original physical occurrence to the unchanged Paragraph the
+    // current writer actually emitted on the same side of the complete cut.
+    let mut retained = original_items
+        .iter()
+        .zip(current_items)
+        .filter(|(old, current)| {
+            #[cfg(debug_assertions)]
+            crate::document::note_template_comment_work(crate::document::TemplateCommentWork {
+                lookups: 1,
+                ..Default::default()
+            });
+            old.original_body_slot.is_some()
+                && old.original_body_slot == current.body_slot
+                && old.range.start <= reference.span.start
+                && reference.span.end <= old.range.end
+                && if before {
+                    current.range.end <= current_cut.start
+                } else {
+                    current_cut.end <= current.range.start
+                }
+        });
+    let (old_reference, current_reference) = retained.next()?;
+    if retained.next().is_some()
+        || !crate::document::template_comment_equal_bytes(
+            original_xml.get(old_reference.range.clone())?,
+            &current_reference.raw,
+        )
+    {
+        return None;
+    }
+    let current_markers = crate::comments::comment_source_markers_in_scope(
+        &current_reference.raw,
+        Some(&current_reference.scope),
+    )
+    .ok()?;
+    let relative = reference
+        .span
+        .start
+        .checked_sub(old_reference.range.start)?
+        ..reference.span.end.checked_sub(old_reference.range.start)?;
+    if !matches!(current_markers.as_slice(), [marker]
+        if marker.id == id && marker.family == 2 && marker.span == relative)
+        || !Document::template_comment_markers_in_direct_paragraphs(
+            &current_reference.raw,
+            Some(&current_reference.scope),
+            &[current_markers.first()?],
+            None,
+        )
+        .ok()?
+    {
+        return None;
+    }
+    let original_items = original_items.get(selected_items.clone())?;
+    let current_items = current_items.get(selected_items)?;
+    let mut paired_item =
+        original_items
+            .iter()
+            .zip(current_items)
+            .enumerate()
+            .filter(|(_, (before, current))| {
+                #[cfg(debug_assertions)]
+                crate::document::note_template_comment_work(crate::document::TemplateCommentWork {
+                    lookups: 1,
+                    ..Default::default()
+                });
+                before.original_body_slot.is_some()
+                    && before.original_body_slot == current.body_slot
+                    && original_cut.start <= before.range.start
+                    && before.range.start <= start.span.start
+                    && end.span.end <= before.range.end
+                    && before.range.end <= original_cut.end
+            });
+    let (item_index, _) = paired_item.next()?;
+    if paired_item.next().is_some() {
+        return None;
+    }
+    let incoming = comment_source_markers(&inputs.main_storage).ok()?;
+    let mut incoming = incoming.iter().filter(|marker| {
+        #[cfg(debug_assertions)]
+        crate::document::note_template_comment_work(crate::document::TemplateCommentWork {
+            lookups: 1,
+            ..Default::default()
+        });
+        marker.id == id
+    });
+    let (Some(first), Some(last), None) = (incoming.next(), incoming.next(), incoming.next())
+    else {
+        return None;
+    };
+    let range = first.span.start..last.span.end;
+    if [first.family, last.family] != [0, 1]
+        || first.span.end > last.span.start
+        || !Document::template_comment_markers_in_direct_paragraphs(
+            &inputs.main_storage,
+            None,
+            &[first, last],
+            Some((current_items.len(), item_index)),
+        )
+        .ok()?
+        || !original
+            .template_same_comment_copy_definition(prepared, id)
+            .ok()?
+    {
+        return None;
+    }
+    Some((id, range))
+}
+
+fn validate_fragment_identity_ownership(
+    values: &BodyIdentityValues,
+    allow_template_pair: impl FnOnce(&str) -> bool,
+) -> Result<()> {
     let mut open_bookmarks = Vec::new();
     let mut seen_bookmarks = HashSet::new();
     for (id, start) in &values.bookmark_events {
@@ -22464,7 +22815,12 @@ fn validate_fragment_identity_ownership(values: &BodyIdentityValues) -> Result<(
     for (id, kind) in &values.comment_events {
         comment_counts.entry(id).or_default()[usize::from(*kind)] += 1;
     }
-    if comment_counts.values().any(|counts| *counts != [1, 1, 1]) {
+    let mut partial = comment_counts
+        .into_iter()
+        .filter(|(_, counts)| *counts != [1, 1, 1]);
+    if let Some((id, counts)) = partial.next()
+        && (counts != [1, 1, 0] || partial.next().is_some() || !allow_template_pair(id))
+    {
         return Err(Error::Other(
             "document fragment comment ownership is incomplete or ambiguous".to_owned(),
         ));
@@ -46297,4 +46653,38 @@ pub(crate) fn update_bibliography_caches(
         document.package.set_part(&part, xml);
     }
     Ok(report)
+}
+
+#[cfg(test)]
+#[test]
+fn q3312_decoded_main_receipt_does_not_follow_equal_replacement_storage() {
+    let mut input = Document::new();
+    input.add_paragraph("actual decoded main");
+    let bytes = input.to_bytes().unwrap();
+    let mut decoded = Document::from_bytes(&bytes).unwrap();
+    let ingress = Arc::downgrade(
+        decoded
+            .package
+            .get_part_shared(&decoded.doc_part_name)
+            .unwrap(),
+    );
+    let actual = retain_fragment_original_inputs(&decoded, None, Some(ingress.clone()));
+    assert!(actual.decoded_main.as_ref().is_some_and(|origin| {
+        std::sync::Weak::ptr_eq(origin, &Arc::downgrade(&actual.main_storage))
+    }));
+    drop(actual);
+    let owner = decoded.doc_part_name.clone();
+    let equal = decoded.package.get_part(&owner).unwrap().to_vec();
+    decoded.package.set_part(&owner, equal);
+    assert!(
+        ingress.upgrade().is_some(),
+        "the opening still owns the genuine input, not a dead numeric key"
+    );
+    let crossed = retain_fragment_original_inputs(&decoded, None, Some(ingress));
+    assert!(
+        crossed.decoded_main.is_none(),
+        "equal replacement bytes cannot continue the actual decode"
+    );
+    let ordinary = retain_fragment_original_inputs(&decoded, None, None);
+    assert!(ordinary.decoded_main.is_none());
 }
