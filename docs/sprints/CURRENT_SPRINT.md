@@ -18548,3 +18548,19 @@ The fifth independent Q3312 review found that the measured namespace loop stops 
 ## Q-S961-INT-3438, Exercise the actual Field copy charge on the replay handback
 
 The independent Q3434 microscope found that the proposed test reads input credit and leaves actual output spending unchecked. Use separate real operations to show the old copy and the new move, prove the original initial physical copy is still charged and preserve sticky refusal when that initial copy cannot be admitted.
+
+## Q-S961-INT-3439, Trace the reached comment factory admission refusal
+
+The scoped comment build passes its lexical and original F407 controls. The genuine Source and Bytes factory aggregate fails at the first positive result with the existing incomplete fragment ownership error. Identify and preserve the exact factory, fragment and first refusing proof condition. Repair only the qualified original and selected owner route while retaining all negative cases.
+
+## Q-S961-INT-3440, Run both original destructive F382 cases and retained-reference companions
+
+Four exact F382 aggregate inputs reach the published retained-root orphan refusal. These are the original destructive shapes without an outside reference, and Q3307 already requires their exact atomic refusal. Restore those deciding expectations and replay the separate original outside-reference inputs with their complete copy, definition, link, callback and reopen checks. Preserve the unchanged F407 decision.
+
+## Q-S961-INT-3441, Name the scoped template item transport state
+
+Strict Clippy rejects the nested optional tuple storing the scoped template item and its optional original-parent seat. Give the existing concrete data model clear field names and retain the same physical source, exact range and weak parent identity at its existing consumers.
+
+## Q-S961-INT-3442, Use the existing optional decode guard directly
+
+Strict Clippy identifies the explicit None return for the original decoded main part. Use the optional-reference propagation without changing the guard order, failure outcome or proof observations.
