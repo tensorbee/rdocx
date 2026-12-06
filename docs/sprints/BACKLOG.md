@@ -17347,3 +17347,7 @@ Independent inspection of the clear candidate found that a positioned paragraph 
 ## Q-S961-INT-3366, Use the first position accessor in the duplicate record controls
 
 All 27 exact canonical comparison and duplicate record tests passed. Strict Clippy reports three identical first-element access patterns in the new decoder controls. Use the first-position accessor at those three sites with the same optional operand and retain every test assertion. Repeat the affected tests and strict lint checks.
+
+## Q-S961-INT-3367, Assert the completed range after selected border copying consumes its staging slot
+
+The successful copied border control checks for a pending copied range after the existing completion method moves that range into the physical source and emitted coordinates. Check the actual completed source and emitted range, the same live parent and the consumed staging slot. Keep the separate finite write failure and its no-root assertion.
