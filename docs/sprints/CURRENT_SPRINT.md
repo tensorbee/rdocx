@@ -19344,3 +19344,7 @@ Independent review found that the final probe could reset the next deadline from
 ## Q-S961-INT-3632, Resolve the offline workspace publication dry run
 
 The actual locked offline dry run exited 101 when Cargo tried to make an HTTP request. Identify the exact registry prerequisite and whether the authentic local registry data can satisfy it. Preserve the reviewed local crate graph and dry-run semantics, with no publication, bypass or expansion of network authority.
+
+## Q-S961-INT-3633, End the fixture author title borrow before editing the slide
+
+The actual Rust fixture author failed to compile because its unique title iterator still borrowed the presentation at the slide edit. End that iterator scope before mutating the same selected title. Preserve the author calls and the independent fixture checks.
