@@ -126,6 +126,38 @@ struct DrawingDebtPart {
     rendered: Option<(DrawingDebtRanges, Vec<u8>)>,
 }
 
+fn drawing_extended_record(
+    row: &serde_json::Value,
+) -> Result<Option<crate::comparison::ExtendedDrawingDebt>> {
+    let Some(value) = row.get("extended") else {
+        return Ok(None);
+    };
+    const ROW_FIELDS: [&str; 13] = [
+        "part",
+        "role",
+        "source_hash",
+        "locator",
+        "old",
+        "new",
+        "marker_prefix",
+        "mc_prefix",
+        "ignorable_key",
+        "preserve_key",
+        "prior_ignorable",
+        "prior_preserve",
+        "extended",
+    ];
+    if row.as_object().is_none_or(|object| {
+        object.len() != ROW_FIELDS.len()
+            || ROW_FIELDS.iter().any(|name| !object.contains_key(*name))
+    }) {
+        return Err(Error::Other(
+            "drawing inverse extended row schema is invalid".into(),
+        ));
+    }
+    crate::comparison::ExtendedDrawingDebt::from_record(value).map(Some)
+}
+
 fn drawing_record_string<'a>(row: &'a serde_json::Value, name: &str) -> Result<&'a str> {
     row.get(name)
         .and_then(serde_json::Value::as_str)
@@ -464,7 +496,8 @@ impl DrawingDebtReceiver {
                 .map_err(|error| Error::Other(error.to_string()))?;
             let record: serde_json::Value = serde_json::from_slice(&decoded)
                 .map_err(|error| Error::Other(error.to_string()))?;
-            if record.get("version").and_then(serde_json::Value::as_u64) != Some(1) {
+            let version = record.get("version").and_then(serde_json::Value::as_u64);
+            if !matches!(version, Some(1 | 2)) {
                 return Err(Error::Other(
                     "drawing inverse version is unsupported".into(),
                 ));
@@ -474,6 +507,46 @@ impl DrawingDebtReceiver {
                 .and_then(serde_json::Value::as_array)
                 .filter(|rows| !rows.is_empty())
                 .ok_or_else(|| Error::Other("drawing inverse rows are missing".into()))?;
+            let extended_rows = rows.iter().any(|row| row.get("extended").is_some());
+            if version != Some(if extended_rows { 2 } else { 1 }) {
+                return Err(Error::Other(
+                    "drawing inverse version is unsupported".into(),
+                ));
+            }
+            if extended_rows && record.as_object().is_none_or(|object| object.len() != 2) {
+                return Err(Error::Other(
+                    "drawing inverse extended envelope is invalid".into(),
+                ));
+            }
+            for row in rows {
+                let Some(extended) = drawing_extended_record(row)? else {
+                    continue;
+                };
+                if drawing_record_string(row, "part")? != document.doc_part_name
+                    || drawing_record_string(row, "role")? != "document"
+                {
+                    return Err(Error::Other(
+                        "drawing inverse extended role is outside the main part".into(),
+                    ));
+                }
+                if let Some(pictures) = &extended.pictures {
+                    for (side, picture) in ["old", "new"].into_iter().zip(pictures) {
+                        if drawing_record_range(&row[side])?.is_some()
+                            && crate::comparison::drawing_picture_graph(
+                                &document.package,
+                                &document.doc_part_name,
+                                &picture.embed,
+                            )
+                            .as_ref()
+                                != Some(picture)
+                        {
+                            return Err(Error::Other(
+                                "drawing inverse extended picture graph is stale".into(),
+                            ));
+                        }
+                    }
+                }
+            }
             Ok(rows.clone())
         })()
         .and_then(|rows| {
@@ -616,8 +689,16 @@ impl DrawingDebtReceiver {
                     "drawing inverse story or input binding is stale".into(),
                 ));
             }
-            let original = drawing_record_u32(row, "original_id")?;
-            let temporary = drawing_record_u32(row, "temporary_id")?;
+            let extended = drawing_extended_record(row)?;
+            let (original, temporary) = if let Some(extended) = &extended {
+                let first = &extended.ids[0];
+                (first.original, first.temporary)
+            } else {
+                (
+                    drawing_record_u32(row, "original_id")?,
+                    drawing_record_u32(row, "temporary_id")?,
+                )
+            };
             if original == temporary || temporary == 0 {
                 return Err(Error::Other(
                     "drawing inverse temporary id is invalid".into(),
@@ -626,7 +707,13 @@ impl DrawingDebtReceiver {
             let old_meta = drawing_record_metadata(&row["old"], RevisionKind::Deletion)?;
             let new_meta = drawing_record_metadata(&row["new"], RevisionKind::Insertion)?;
             let locator = drawing_record_string(row, "locator")?;
-            if locator != format!("v1:{}:{}:{temporary}", old_meta.id, new_meta.id)
+            if locator
+                != crate::comparison::drawing_debt_locator(
+                    extended.is_some(),
+                    old_meta.id,
+                    new_meta.id,
+                    temporary,
+                )
                 || !expected_markers.insert(locator)
             {
                 return Err(Error::Other(
@@ -698,12 +785,18 @@ impl DrawingDebtReceiver {
                     .collect::<Vec<_>>();
                 let raw_str =
                     std::str::from_utf8(raw).map_err(|error| Error::Other(error.to_string()))?;
-                let id = crate::comparison::drawing_publication_id_span(raw_str, &context)
-                    .ok_or_else(|| {
-                        Error::Other("drawing inverse lacks one direct qualified drawing".into())
-                    })?;
-                if raw_str[id].parse::<u32>().ok() != Some(expected_id) {
-                    return Err(Error::Other("drawing inverse physical id changed".into()));
+                if let Some(extended) = &extended {
+                    extended.checked_run(raw_str, &context, usize::from(side_name == "new"))?;
+                } else {
+                    let id = crate::comparison::drawing_publication_id_span(raw_str, &context)
+                        .ok_or_else(|| {
+                            Error::Other(
+                                "drawing inverse lacks one direct qualified drawing".into(),
+                            )
+                        })?;
+                    if raw_str[id].parse::<u32>().ok() != Some(expected_id) {
+                        return Err(Error::Other("drawing inverse physical id changed".into()));
+                    }
                 }
                 if side_name == "new" {
                     validate_drawing_debt_mc(tree, index, row)?;
@@ -811,7 +904,15 @@ fn drawing_remove_marker(
             edits.push((name - 1..end + 1, Vec::new()));
         }
     }
-    if restore {
+    let extended = drawing_extended_record(row)?;
+    if let Some(extended) = &extended {
+        let physical = extended.checked_run(text, context, 1)?;
+        if restore {
+            for ((span, _), entry) in physical.ids.into_iter().zip(&extended.ids) {
+                edits.push((span, entry.insertion_literal.as_bytes().to_vec()));
+            }
+        }
+    } else if restore {
         let span = crate::comparison::drawing_publication_id_span(text, context)
             .ok_or_else(|| Error::Other("drawing inverse output lost its actual drawing".into()))?;
         if text[span.clone()].parse::<u32>().ok() != Some(drawing_record_u32(row, "temporary_id")?)
@@ -1023,8 +1124,7 @@ impl DrawingDebtReceiver {
         let record = if retained.is_empty() {
             None
         } else {
-            let data = serde_json::to_vec(&serde_json::json!({"version": 1, "rows": &retained}))
-                .map_err(|error| Error::Other(error.to_string()))?;
+            let data = crate::comparison::drawing_debt_record(&retained)?;
             use base64::Engine;
             Some(
                 format!(
@@ -1329,7 +1429,7 @@ fn drawing_pending_locator(
                         })
                     };
                     if value.len() > 35
-                        || version != Some("v1")
+                        || !matches!(version, Some("v1" | "v2"))
                         || fields.next().is_some()
                         || !decimal(deletion)
                         || !decimal(insertion)

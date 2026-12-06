@@ -2634,14 +2634,21 @@ on the inline or anchor root before equality. Story-root, paragraph, run, and
 drawing-owner declaration placement is therefore equivalent in the comparison
 model without changing package serialization. Retained drawing payload remains
 significant after declaration placement normalization, so a real drawing
-change is still tracked. Generated comparison replacements with two proved
-drawing-only runs assign a distinct physical identifier to the inserted
-drawing. The compared package retains the original relationship graph and
-records the paired occurrence so partial or complete resolution can restore
-the settled identifier. Reopened resolution qualifies the actual part, owned
-marker, range, revision and drawing occurrence before changing the identifier.
-It preserves retained drawings and removes only the metadata owned by the
-settled occurrence. Missing or changed proof refuses atomically when the
+change is still tracked. Qualified drawing replacements assign temporary
+physical identifiers only to the generated insertion. The direct singleton
+retains its private v1 receipt. The extended main-story receipt admits either
+the selected compatibility Choice drawing or the direct typed text box anchor
+with its admitted inline picture. The latter requires both corresponding
+physical identities to agree before allocation. Each paired run owns one
+receipt with ordered, disjoint drawing entries. Reopened resolution binds the
+actual part, graph, run, revision, marker and each qualified drawing position
+before editing. Pending receipts follow the actual range and hash changes.
+The extended envelope remains while any extended receipt survives. When only
+v1 receipts remain, the package uses the original v1 envelope. Completed
+resolution restores the authored insertion identities when the old run is
+gone and keeps the temporary identities when both runs survive. The existing
+authored duplicate rules and physical relationship ownership remain in
+effect. Resolution removes only the metadata of the settled occurrence. Missing or changed proof refuses atomically when the
 scope selects the occurrence, requires full resolution or changes another
 revision. An unmatched selective operation that resolves zero revisions keeps
 the original package and still reports any earlier writer error. A related

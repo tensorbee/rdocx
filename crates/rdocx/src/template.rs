@@ -6626,6 +6626,7 @@ pub(crate) fn f381_repeated_modern_source_control(
 pub(crate) fn f378_publish_repeated_selected_story_fixture(
     document: &mut Document,
     source_branch: bool,
+    replacement_item_index: Option<usize>,
 ) -> Result<()> {
     let data = Value::Null;
     document.validate_model_resource_limits()?;
@@ -6722,6 +6723,32 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         .items
         .first()
         .ok_or_else(|| template_error("F378 fixture has no actual first item"))?;
+    // The positive still selects this exact original commented first item.
+    // Its distinct replacement seat is an already existing actual body item.
+    let replacement_item = replacement_item_index.map(|index| {
+        assert_eq!(
+            index, 1,
+            "the genuine existing unselected tail, not a new blank item"
+        );
+        let target = body.items.get(index).expect("actual second original item");
+        let start = target
+            .range
+            .start
+            .checked_sub(body.ranges[0].start)
+            .expect("actual replacement starts within original body frame");
+        let end = target
+            .range
+            .end
+            .checked_sub(body.ranges[0].start)
+            .expect("actual replacement ends within original body frame");
+        assert!(item.range.end <= target.range.start);
+        assert_eq!(body.bytes().get(start..end), Some(target.raw.as_slice()));
+        assert_eq!(
+            target.raw.as_slice(),
+            b"<w:p><w:r><w:t>F378-unselected-tail</w:t></w:r></w:p>"
+        );
+        target
+    });
     let selected = if source_branch {
         let parent = body
             .scoped_source()
@@ -6792,10 +6819,40 @@ pub(crate) fn f378_publish_repeated_selected_story_fixture(
         Vec::new()
     };
     let fresh = canonical_root_base(&mut candidate, body, &pending_drawings, &mut evaluation)?;
-    let current_item = fresh
-        .items
-        .first()
-        .ok_or_else(|| template_error("F378 actual current first item disappeared"))?;
+    let current_item = if let Some(target) = replacement_item {
+        let index = replacement_item_index.expect("selected actual replacement index");
+        let current = fresh
+            .items
+            .get(index)
+            .expect("same actual second current item");
+        let first = fresh.items.first().expect("retained actual first item");
+        assert_eq!(
+            first.raw, item.raw,
+            "original selected item survives before publication"
+        );
+        assert_eq!(
+            current.raw, target.raw,
+            "current destination is the frozen real tail item"
+        );
+        let start = current
+            .range
+            .start
+            .checked_sub(fresh.ranges[0].start)
+            .expect("current replacement starts inside actual frame");
+        let end = current
+            .range
+            .end
+            .checked_sub(fresh.ranges[0].start)
+            .expect("current replacement ends inside actual frame");
+        assert!(first.range.end <= current.range.start);
+        assert_eq!(fresh.bytes().get(start..end), Some(current.raw.as_slice()));
+        current
+    } else {
+        fresh
+            .items
+            .first()
+            .ok_or_else(|| template_error("F378 actual current first item disappeared"))?
+    };
     let start = current_item.range.start - fresh.ranges[0].start;
     let end = current_item.range.end - fresh.ranges[0].start;
     let rendered = if let Some(parent) = fresh.scoped_source() {
@@ -9338,7 +9395,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
             .is_none()
     );
     F380_SUFFIX_OBSERVATIONS.with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
-    let result = f378_publish_repeated_selected_story_fixture(&mut empty_document, true);
+    let result = f378_publish_repeated_selected_story_fixture(&mut empty_document, true, None);
     let phases = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
     println!("F380 S-SOME ALL_EMPTY_RECIPE actual_result={result:?} phases={phases:?}");
     result.expect("real all-empty copied producer must succeed before registration credit");
@@ -9422,7 +9479,7 @@ fn f380_empty_suffix_copy_feeds_later_same_operation_factory() {
     );
     F378_IMPORT_OBSERVATIONS.with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
     F380_SUFFIX_OBSERVATIONS.with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
-    let result = f378_publish_repeated_selected_story_fixture(&mut cache_document, true);
+    let result = f378_publish_repeated_selected_story_fixture(&mut cache_document, true, None);
     let imports = F378_IMPORT_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
     let phases = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
     println!("F380 S-SOME REAL_PUBLISHER_CACHE_HIT actual_result={result:?} phases={phases:?}");
@@ -9586,7 +9643,7 @@ fn f380_factory_errors_keep_actual_ingress_and_old_p_priority() {
         let identifiers = Arc::clone(&document.identifiers);
         F380_SUFFIX_OBSERVATIONS
             .with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
-        let result = f378_publish_repeated_selected_story_fixture(&mut document, true);
+        let result = f378_publish_repeated_selected_story_fixture(&mut document, true, None);
         let work = F380_SUFFIX_OBSERVATIONS.with(|cell| cell.borrow_mut().take().unwrap());
         println!(
             "F380 E-OLD-FIRST SOURCE_PHASE fault={fault} actual_result={result:?} work={work:?}"

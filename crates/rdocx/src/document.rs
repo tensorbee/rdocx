@@ -14155,6 +14155,7 @@ fn bytes_declare_namespace(bytes: &[u8]) -> bool {
 /// The root start tag of emitted item bytes binds `w` to a namespace other
 /// than Word. Only the root start tag is scanned, so a matching byte sequence
 /// inside a text run or opaque payload cannot disable the span check.
+#[cfg(debug_assertions)]
 fn root_declares_foreign_word(bytes: &[u8]) -> bool {
     let Some(end) = bytes.iter().position(|byte| *byte == b'>') else {
         return false;
@@ -64325,6 +64326,7 @@ mod tests {
                     crate::template::f378_publish_repeated_selected_story_fixture(
                         &mut host,
                         label == "S-SOME",
+                        None,
                     )
                 }));
                 let observations = crate::field::F378_IMPORT_OBSERVATIONS
@@ -66178,6 +66180,7 @@ mod tests {
                     crate::template::f378_publish_repeated_selected_story_fixture(
                         &mut document,
                         source,
+                        None,
                     )
                 }));
                 let observed = crate::field::F378_IMPORT_OBSERVATIONS
@@ -66702,6 +66705,7 @@ mod tests {
                 Some(mode) => crate::template::f378_publish_repeated_selected_story_fixture(
                     &mut document,
                     mode,
+                    None,
                 ),
             };
             assert!(matches!(result, Err(Error::Other(message)) if message == F407_ORPHAN));
@@ -67002,6 +67006,7 @@ mod tests {
         expected_copies: usize,
         reject_original_ids: bool,
         source_story: &[u8],
+        retained_original_story: Option<&str>,
     ) {
         const R: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
         let main = package.get_part("/word/document.xml").unwrap();
@@ -67059,6 +67064,14 @@ mod tests {
             assert_eq!(relationship.target_mode, None);
             let part = OpcPackage::resolve_rel_target("/word/document.xml", &relationship.target);
             let xml = package.get_part(&part).unwrap();
+            if retained_original_story == Some(part.as_str()) {
+                assert_eq!(
+                    xml, source_story,
+                    "retained original physical story is exact"
+                );
+                assert_eq!(f407_counts(package, &part, "1"), [1, 1, 1]);
+                continue;
+            }
             if !xml
                 .windows(b"F378-source-selected-story".len())
                 .any(|window| window == b"F378-source-selected-story")
@@ -67766,7 +67779,7 @@ mod tests {
         println!("F378 {label} ADMITTED actual public import");
         let saved = host.to_bytes().unwrap();
         let package = OpcPackage::from_reader(std::io::Cursor::new(&saved)).unwrap();
-        f378_verify_copied_graph(&package, footer, 1, true, &source_story);
+        f378_verify_copied_graph(&package, footer, 1, true, &source_story, None);
         assert_eq!(package.get_part(old_part).unwrap(), old_xml);
         assert_eq!(
             package.get_part("/word/f378-story-target.xml").unwrap(),
@@ -67790,6 +67803,7 @@ mod tests {
             1,
             true,
             &source_story,
+            None,
         );
         assert_eq!(donor.to_bytes().unwrap(), source_before);
         if label == "G-H-R" {
@@ -68036,6 +68050,7 @@ mod tests {
             crate::template::f378_publish_repeated_selected_story_fixture(
                 &mut document,
                 source_branch,
+                None,
             )
         }));
         let observations =
@@ -68091,6 +68106,7 @@ mod tests {
                 crate::template::f378_publish_repeated_selected_story_fixture(
                     &mut note_document,
                     true,
+                    None,
                 )
             }));
             let mut observations = crate::field::F378_IMPORT_OBSERVATIONS
@@ -68353,6 +68369,7 @@ mod tests {
                 copies,
                 false,
                 &source_story,
+                None,
             );
             let mut reopened = Document::from_bytes(&saved).unwrap();
             f378_verify_copied_graph(
@@ -68362,6 +68379,7 @@ mod tests {
                 copies,
                 false,
                 &source_story,
+                None,
             );
         }
         assert_eq!(source.to_bytes().unwrap(), source_before);
@@ -68975,6 +68993,74 @@ mod tests {
 
     #[test]
     fn f378_current_comments_handoff_skips_only_unchanged_or_scoped_cases() {
+        // Preserve both exact original destructive operations independently.
+        // Each still selects the commented first item and replaces that item.
+        for scoped in [true, false] {
+            let mut original = f378_fixture(false, false);
+            original.validate_comment_ownership().unwrap();
+            let before = original.to_bytes().unwrap();
+            let mut held = original.clone_for_staging();
+            let before_package = OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+            assert_eq!(
+                f407_counts(&before_package, "/word/document.xml", "0"),
+                [1, 1, 1]
+            );
+            assert_eq!(
+                f407_counts(&before_package, "/word/header1.xml", "1"),
+                [1, 1, 1]
+            );
+            crate::field::F378_IMPORT_OBSERVATIONS
+                .with(|rows| assert!(rows.borrow_mut().replace(Vec::new()).is_none()));
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                crate::template::f378_publish_repeated_selected_story_fixture(
+                    &mut original,
+                    scoped,
+                    None,
+                )
+            }));
+            let rows = crate::field::F378_IMPORT_OBSERVATIONS
+                .with(|rows| rows.borrow_mut().take().unwrap());
+            let error = result
+                .unwrap()
+                .expect_err("original destructive operation must refuse");
+            assert!(matches!(error, Error::Other(ref message) if message == F407_ORPHAN));
+            assert_eq!(
+                rows.len(),
+                1,
+                "one original real importer even on final refusal"
+            );
+            let row = &rows[0];
+            assert_eq!(
+                row.source_comment_owner.as_deref(),
+                Some("/word/comments.xml")
+            );
+            assert_eq!(row.selected_comment_ids, [0, 1]);
+            assert_eq!(
+                row.comment_ids,
+                BTreeMap::from([("0".into(), "2".into()), ("1".into(), "3".into())])
+            );
+            assert_eq!(row.reference_census_bytes, 0);
+            assert_eq!(row.appended_reference_names, 0);
+            assert_eq!(row.comments_hook, Some((scoped, true, true)));
+            assert!(!row.comments_hook_active);
+            let calls = if scoped { [0; 4] } else { [1; 4] };
+            assert_eq!(row.comments_attempts, calls);
+            assert_eq!(row.comments_completed, calls);
+            assert_eq!(
+                row.comments_same_arc,
+                if scoped { None } else { Some(false) }
+            );
+            assert_eq!(row.comments_part.as_deref(), Some("/word/comments.xml"));
+            assert!(original.package.same_package_as(&held.package));
+            f407_assert_unchanged(&mut original, &mut held, &before);
+            original.validate_comment_ownership().unwrap();
+            let mut reopened = Document::from_bytes(&before).unwrap();
+            reopened.validate_comment_ownership().unwrap();
+            assert_eq!(reopened.to_bytes().unwrap(), before);
+            println!(
+                "Q3210 F378 original-destructive scoped={scoped} PASS exact refusal and custody"
+            );
+        }
         for label in [
             "no-comments-bytes",
             "unchanged-comments-bytes",
@@ -69033,7 +69119,11 @@ mod tests {
             crate::field::F378_IMPORT_OBSERVATIONS
                 .with(|rows| assert!(rows.borrow_mut().replace(Vec::new()).is_none()));
             let actual = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                crate::template::f378_publish_repeated_selected_story_fixture(&mut document, scoped)
+                crate::template::f378_publish_repeated_selected_story_fixture(
+                    &mut document,
+                    scoped,
+                    changed.then_some(1),
+                )
             }));
             let rows = crate::field::F378_IMPORT_OBSERVATIONS
                 .with(|rows| rows.borrow_mut().take().unwrap());
@@ -69056,6 +69146,18 @@ mod tests {
                 "one actual production importer, not a synthetic observation"
             );
             let row = &rows[0];
+            if changed {
+                assert_eq!(
+                    row.source_comment_owner.as_deref(),
+                    Some("/word/comments.xml")
+                );
+                assert_eq!(row.selected_comment_ids, [0, 1]);
+                assert_eq!(
+                    row.comment_ids,
+                    BTreeMap::from([("0".into(), "2".into()), ("1".into(), "3".into())])
+                );
+                document.validate_comment_ownership().unwrap();
+            }
             assert_eq!(row.reference_census_bytes, 0);
             assert_eq!(
                 row.appended_reference_names, 0,
@@ -69109,7 +69211,52 @@ mod tests {
             for output in [&saved, &reopened.to_bytes().unwrap()] {
                 let package = OpcPackage::from_reader(std::io::Cursor::new(output)).unwrap();
                 if let Some(story) = &source_story {
-                    f378_verify_copied_graph(&package, false, 1, true, story);
+                    assert_eq!(package.get_part("/word/header1.xml").unwrap(), story);
+                    assert_eq!(f407_counts(&package, "/word/document.xml", "0"), [1, 1, 1]);
+                    assert_eq!(f407_counts(&package, "/word/header1.xml", "1"), [1, 1, 1]);
+                    let original_comments = rdocx_oxml::comments::CT_Comments::from_xml(
+                        before_comments.as_deref().unwrap(),
+                    )
+                    .unwrap();
+                    let current_comments = rdocx_oxml::comments::CT_Comments::from_xml(
+                        package.get_part("/word/comments.xml").unwrap(),
+                    )
+                    .unwrap();
+                    for id in [0, 1] {
+                        assert_eq!(
+                            current_comments
+                                .comments
+                                .iter()
+                                .find(|comment| comment.id == id),
+                            original_comments
+                                .comments
+                                .iter()
+                                .find(|comment| comment.id == id),
+                            "retained original root/reply model stays exact",
+                        );
+                    }
+                    let extended = rdocx_oxml::comments_extended::CT_CommentsEx::from_xml(
+                        package.get_part("/word/commentsExtended.xml").unwrap(),
+                    )
+                    .unwrap();
+                    assert_eq!(
+                        extended
+                            .comments
+                            .iter()
+                            .find(|row| row.para_id == "00000011")
+                            .unwrap()
+                            .para_id_parent
+                            .as_deref(),
+                        Some("00000010")
+                    );
+                    f378_verify_copied_graph(
+                        &package,
+                        false,
+                        1,
+                        true,
+                        story,
+                        Some("/word/header1.xml"),
+                    );
                     assert_eq!(
                         f378_attributes(
                             package.get_part("/word/comments.xml").unwrap(),
@@ -69636,7 +69783,7 @@ mod tests {
         let mut reopened = Document::from_bytes(&saved).unwrap();
         for bytes in [&saved, &reopened.to_bytes().unwrap()] {
             let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
-            f378_verify_copied_graph(&package, footer, 1, true, &source_story);
+            f378_verify_copied_graph(&package, footer, 1, true, &source_story, None);
             let story_reltype = if footer {
                 rel_types::FOOTER
             } else {
@@ -70318,7 +70465,7 @@ mod tests {
         let mut reopened = Document::from_bytes(&saved).unwrap();
         for bytes in [&saved, &reopened.to_bytes().unwrap()] {
             let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
-            f378_verify_copied_graph(&package, false, 1, true, &source_story);
+            f378_verify_copied_graph(&package, false, 1, true, &source_story, None);
             let external_owner = if label == "E-EXTERNAL-DIRECT" {
                 "/word/document.xml".to_owned()
             } else {
@@ -70931,7 +71078,9 @@ mod tests {
                 .with(|cell| assert!(cell.borrow_mut().replace(Vec::new()).is_none()));
             stage.set("CHANNELS_PUBLIC_CALL");
             let result = if let Some(scoped) = source_branch {
-                crate::template::f378_publish_repeated_selected_story_fixture(&mut host, scoped)
+                crate::template::f378_publish_repeated_selected_story_fixture(
+                    &mut host, scoped, None,
+                )
             } else {
                 let fragment = f378_selected_fragment(&donor);
                 archive(
@@ -70964,8 +71113,7 @@ mod tests {
                 donor_before,
                 "source receiver remains exact"
             );
-            result.expect("all applicable real owner channels require successful public admission and operation");
-            stage.set("CHANNELS_ADMITTED_PROVENANCE");
+            stage.set("CHANNELS_REACHED_PROVENANCE");
             assert_eq!(imports.len(), 1);
             let row = &imports[0];
             assert_eq!(
@@ -71038,6 +71186,59 @@ mod tests {
                     if scoped { None } else { Some(false) }
                 );
             }
+            assert_eq!(
+                (work.note_publications, work.comment_updates),
+                (2, 1),
+                "real distinct final-S part publications and current typed comment update, before final receiver publication"
+            );
+            assert_eq!(
+                work.comment_source_writer_attempts,
+                if source_branch == Some(true) { 2 } else { 0 }
+            );
+            assert_eq!(
+                work.comment_source_writer_completed,
+                work.comment_source_writer_attempts
+            );
+            assert_eq!(
+                work.comment_source_writer_bytes > 0,
+                source_branch == Some(true)
+            );
+            if source_branch.is_some() {
+                assert!(
+                    matches!(result, Err(Error::Other(ref message)) if message == F407_ORPHAN),
+                    "destructive selected replacement must refuse retained root 0"
+                );
+                assert!(host.package.same_package_as(&held.package));
+                assert_eq!(host.package.parts, held.package.parts);
+                assert!(Arc::ptr_eq(&host.document.value, &held.document.value));
+                assert!(Arc::ptr_eq(&host.identifiers, &held.identifiers));
+                assert!(Arc::ptr_eq(&host.styles, &held.styles));
+                assert!(Arc::ptr_eq(&host.footnotes, &held.footnotes));
+                match (&host.numbering, &held.numbering) {
+                    (None, None) => {}
+                    (Some(actual), Some(original)) => assert!(Arc::ptr_eq(actual, original)),
+                    _ => panic!("refusal changed numbering owner availability"),
+                }
+                match (&host.comments, &held.comments) {
+                    (None, None) => {}
+                    (Some(actual), Some(original)) => assert!(Arc::ptr_eq(actual, original)),
+                    _ => panic!("refusal changed comment owner availability"),
+                }
+                match (&host.comments_extended, &held.comments_extended) {
+                    (None, None) => {}
+                    (Some(actual), Some(original)) => assert!(Arc::ptr_eq(actual, original)),
+                    _ => panic!("refusal changed comment companion owner availability"),
+                }
+                assert_eq!(host.to_bytes().unwrap(), input);
+                assert_eq!(held.to_bytes().unwrap(), input);
+                assert_eq!(donor.to_bytes().unwrap(), donor_before);
+                stage.set("CHANNELS_ATOMIC_REFUSAL");
+                println!(
+                    "F380 {label} CHANNELS ATOMIC_REFUSAL retained_root0=true prefix_observed=true"
+                );
+                return;
+            }
+            result.expect("all applicable real owner channels require successful public admission and operation");
             let comments = host.comments.as_ref().unwrap();
             let mut current = rdocx_oxml::comments::CT_Comments::new();
             current.root_attributes = comments.root_attributes.clone();
@@ -71229,23 +71430,6 @@ mod tests {
                 );
                 assert_eq!(values(main, b"hyperlink", b"anchor")[0], "MailMerge1");
             }
-            assert_eq!(
-                (work.note_publications, work.comment_updates),
-                (2, 1),
-                "real distinct final-S part publications and current typed comment update, after semantic target checks"
-            );
-            assert_eq!(
-                work.comment_source_writer_attempts,
-                if source_branch == Some(true) { 2 } else { 0 }
-            );
-            assert_eq!(
-                work.comment_source_writer_completed,
-                work.comment_source_writer_attempts
-            );
-            assert_eq!(
-                work.comment_source_writer_bytes > 0,
-                source_branch == Some(true)
-            );
             stage.set("CHANNELS_COMPLETE");
             println!(
                 "F380 {label} CHANNELS COMPLETE all4_owner_channels=true footnote4=true endnote4=true comment2=true old_users=true save_reopen=true"
@@ -71838,6 +72022,7 @@ mod tests {
                                     crate::template::f378_publish_repeated_selected_story_fixture(
                                         &mut candidate,
                                         label == "S-SOME",
+                                        None,
                                     );
                                 let observed = crate::field::F378_IMPORT_OBSERVATIONS
                                     .with(|c| c.borrow_mut().take().unwrap());
@@ -72150,6 +72335,7 @@ mod tests {
                         let result = crate::template::f378_publish_repeated_selected_story_fixture(
                             &mut document,
                             label == "S-SOME",
+                            None,
                         );
                         let healthy_phase_work = crate::field::F380_SUFFIX_OBSERVATIONS
                             .with(|c| c.borrow_mut().take().unwrap());
@@ -81478,8 +81664,8 @@ mod tests {
         document.flush_to_package(None).unwrap();
         assert_eq!(
             FX282_STYLES_WORK.get(),
-            [1, 2],
-            "changed model writes once and proves its actual parsed successor once"
+            [2, 3],
+            "conservative and final namespace-compacted payloads each parse and prove once, after the authored plan"
         );
         let cache = document.styles_part_cache.as_ref().unwrap();
         assert_eq!(
@@ -81612,6 +81798,16 @@ mod tests {
     /// The old full-writer part for the current authored model over `source`.
     fn style_append_full_writer(document: &Document, source: &[u8]) -> Vec<u8> {
         retain_styles_root_attributes(source, &document.styles.to_xml().unwrap()).unwrap()
+    }
+
+    /// Final standalone full publication, without the append classifier or the cache.
+    fn style_append_final_full_writer(document: &Document, source: &[u8]) -> Vec<u8> {
+        let plan = document.styles.full_publication_plan().unwrap();
+        let source_root = retain_styles_root_attributes(source, plan.conservative_xml()).unwrap();
+        let (mut bytes, omissions) = plan.into_namespace_plan(Some(source_root));
+        let end = bytes.len();
+        compact_styles_namespace_ranges(&mut bytes, &omissions.unwrap(), 0..end).unwrap();
+        bytes
     }
 
     /// The last `count` generated direct styles, ending at the root end tag.
@@ -81917,7 +82113,20 @@ mod tests {
             if name != "removal" && name != "reorder" {
                 document.add_style(appended()).unwrap();
             }
-            let expected = style_append_full_writer(&document, source.as_bytes());
+            let expected = style_append_final_full_writer(&document, source.as_bytes());
+            if name == "defaults" {
+                let conservative = style_append_full_writer(&document, source.as_bytes());
+                let conservative = std::str::from_utf8(&conservative).unwrap();
+                let with_declarations = r#"w:styleId="Heading1" xmlns:q="urn:producer" q:authored="yes" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006""#;
+                let without_declarations = r#"w:styleId="Heading1" q:authored="yes""#;
+                assert_eq!(conservative.matches(with_declarations).count(), 1);
+                assert_eq!(
+                    expected,
+                    conservative
+                        .replacen(with_declarations, without_declarations, 1)
+                        .into_bytes(),
+                );
+            }
             assert!(begin_style_append_observation());
             document.flush_to_package(None).unwrap();
             observations.push((name, end_style_append_observation().unwrap()));
@@ -81995,7 +82204,20 @@ mod tests {
                     "Appended Unproved",
                 ))
                 .unwrap();
-            let expected = style_append_full_writer(&document, source.as_bytes());
+            let expected = style_append_final_full_writer(&document, source.as_bytes());
+            if name == "direct style alias" {
+                let conservative = style_append_full_writer(&document, source.as_bytes());
+                let conservative = std::str::from_utf8(&conservative).unwrap();
+                let with_declarations = r#"<ww:name ww:val="Normal" xmlns:ww="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/>"#;
+                let without_declarations = r#"<ww:name ww:val="Normal"/>"#;
+                assert_eq!(conservative.matches(with_declarations).count(), 1);
+                assert_eq!(
+                    expected,
+                    conservative
+                        .replacen(with_declarations, without_declarations, 1)
+                        .into_bytes(),
+                );
+            }
             assert!(begin_style_append_observation());
             document.flush_to_package(None).unwrap();
             observations.push((name, end_style_append_observation().unwrap()));
@@ -82019,7 +82241,12 @@ mod tests {
                 "Appended Unproved",
             ))
             .unwrap();
-        let generated = style_append_full_writer(&document, source.as_bytes());
+        // The append fit check uses the conservative writer before namespace omission.
+        let conservative_plan = document.styles.full_publication_plan().unwrap();
+        let generated =
+            retain_styles_root_attributes(source.as_bytes(), conservative_plan.conservative_xml())
+                .unwrap();
+        drop(conservative_plan);
         let generated_model = CT_Styles::from_xml(&generated).unwrap();
         let suffix = style_append_generated_suffix(&generated, 1);
         let insertion = source.rfind("</w:style>").unwrap() + "</w:style>".len();
@@ -82795,7 +83022,7 @@ mod tests {
                 drawing_ns::R
             )
         }
-        fn assert_shell(mut document: Document, empty_fact: bool) {
+        fn assert_shell(mut document: Document, owner_count: usize, has_frame: bool) -> Vec<u8> {
             let old_xml = document.document.to_xml().expect("old writer");
             #[cfg(debug_assertions)]
             {
@@ -82809,21 +83036,30 @@ mod tests {
                 let staging = take_staging_work();
                 let frame = take_frame_namespace_bytes();
                 assert_eq!(staging[1], 0, "frame proof is not a whole-part scan");
-                assert!(frame > 0, "frame proof discloses its own bytes");
+                assert_eq!(frame > 0, has_frame, "frame proof discloses its own bytes");
             }
-            CT_Document::from_xml(&written).expect("old parser");
-            let old = nested_modeled_namespace_owners(&written).expect("old owners");
+            let parsed = CT_Document::from_xml(&written).expect("old parser");
             let blocks = document.main_part_blocks.as_ref().expect("block record");
-            assert!(blocks.proved_document(&written).is_some());
-            let retained = blocks.retained_nested_owners(&written);
-            if empty_fact {
-                assert!(old.is_empty());
-                assert_eq!(format!("{retained:?}"), format!("{:?}", Some(old)));
-            } else {
-                assert_eq!(old.len(), 1);
-                let retained = retained.expect("frame background or section-tail owner omitted");
-                assert_eq!(format!("{retained:?}"), format!("{old:?}"));
-            }
+            assert_eq!(
+                blocks.frame.get().expect("frame was tested").is_some(),
+                has_frame
+            );
+            assert_eq!(
+                blocks.proved_document(&written).as_ref(),
+                has_frame.then_some(&parsed)
+            );
+            let whole_spans = modeled_owner_spans(&written).expect("old spans");
+            let spans = blocks
+                .proved_namespace_spans(&written)
+                .expect("namespace spans are independent of the parsed frame");
+            assert_eq!(format!("{spans:?}"), format!("{whole_spans:?}"));
+            let old = nested_modeled_namespace_owners(&written).expect("old owners");
+            assert_eq!(old.len(), owner_count);
+            let retained = blocks
+                .retained_nested_owners(&written)
+                .expect("frame background or section-tail owner omitted");
+            assert_eq!(format!("{retained:?}"), format!("{old:?}"));
+            written
         }
 
         let mut plain_document = Document::new();
@@ -82833,7 +83069,7 @@ mod tests {
             .body
             .content
             .push(std::sync::Arc::new(plain()));
-        assert_shell(plain_document, true);
+        let _ = assert_shell(plain_document, 0, true);
 
         let mut background = Document::new();
         background.document.background_xml = Some(
@@ -82845,7 +83081,7 @@ mod tests {
             .body
             .content
             .push(std::sync::Arc::new(plain()));
-        assert_shell(background, false);
+        let _ = assert_shell(background, 1, true);
 
         let mut tail = Document::new();
         tail.document.body.content.clear();
@@ -82853,11 +83089,46 @@ mod tests {
             .body
             .content
             .push(std::sync::Arc::new(plain()));
-        let section = tail.document.body.sect_pr.as_mut().expect("section tail");
-        section
+        let mut bound_tail = tail.clone_for_staging();
+        let inherited = format!("<w:custom>{}</w:custom>", local_owner("tail"));
+        tail.document
+            .body
+            .sect_pr
+            .as_mut()
+            .expect("section tail")
             .extra_xml
-            .push(format!("<w:custom>{}</w:custom>", local_owner("tail")).into_bytes());
-        assert_shell(tail, false);
+            .push(inherited.as_bytes().to_vec());
+        let written = assert_shell(tail, 1, false);
+        assert_eq!(
+            std::str::from_utf8(&written)
+                .unwrap()
+                .matches(inherited.as_str())
+                .count(),
+            1,
+            "the writer still publishes the original inherited section tail"
+        );
+
+        let bound = format!(
+            r#"<w:custom xmlns:w="{WORD_NAMESPACE}">{}</w:custom>"#,
+            local_owner("tail")
+        );
+        bound_tail
+            .document
+            .body
+            .sect_pr
+            .as_mut()
+            .expect("locally bound section tail")
+            .extra_xml
+            .push(bound.as_bytes().to_vec());
+        let written = assert_shell(bound_tail, 1, true);
+        assert_eq!(
+            std::str::from_utf8(&written)
+                .unwrap()
+                .matches(bound.as_str())
+                .count(),
+            1,
+            "the explicitly bound section tail still publishes its own literal bytes"
+        );
     }
 
     #[test]
@@ -109144,18 +109415,32 @@ mod tests {
             },
         };
         document.add_bookmark("F284Range", range).unwrap();
-        document
+        let data = serde_json::json!({"items":["A","B"]});
+        let mut commented = document.clone_for_staging();
+        commented
             .add_comment(range, "F284", None, "OPAQUE {{comment}} {% if never %}")
             .unwrap();
-        assert_eq!(
-            document
-                .render_template_versioned(&serde_json::json!({"items":["A","B"]}), 1)
-                .unwrap(),
-            4
-        );
+        commented.validate_comment_ownership().unwrap();
+        let before = commented.to_bytes().unwrap();
+        let mut held = commented.clone_for_staging();
+        assert!(matches!(
+            commented.render_template_versioned(&data, 1),
+            Err(Error::Other(message)) if message == F407_ORPHAN
+        ));
+        assert!(Arc::ptr_eq(&commented.document.value, &held.document.value));
+        assert!(Arc::ptr_eq(
+            commented.comments.as_ref().unwrap(),
+            held.comments.as_ref().unwrap()
+        ));
+        assert_eq!(commented.package.parts, held.package.parts);
+        assert_eq!(commented.to_bytes().unwrap(), before);
+        assert_eq!(held.to_bytes().unwrap(), before);
+        commented.validate_comment_ownership().unwrap();
+
+        assert_eq!(document.render_template_versioned(&data, 1).unwrap(), 4);
         let bytes = document.to_bytes().unwrap();
         let reopened = Document::from_bytes(&bytes).unwrap();
-        assert_eq!(reopened.comments().len(), 3);
+        assert!(reopened.comments().is_empty());
         assert_eq!(reopened.bookmarks().len(), 2);
         assert_eq!(
             reopened
@@ -109166,12 +109451,13 @@ mod tests {
                 .count(),
             3
         );
-        let comments = reopened.package.get_part("/word/comments.xml").unwrap();
+        let original = OpcPackage::from_reader(std::io::Cursor::new(&before)).unwrap();
+        let comments = original.get_part("/word/comments.xml").unwrap();
         assert_eq!(
             String::from_utf8_lossy(comments)
                 .matches("OPAQUE {{comment}}")
                 .count(),
-            3
+            1
         );
         let main =
             String::from_utf8_lossy(reopened.package.get_part(&reopened.doc_part_name).unwrap());

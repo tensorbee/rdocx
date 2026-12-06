@@ -56,10 +56,36 @@ pub(crate) const COMMENT_COMPARISON_OPEN: &str =
 pub(crate) const COMMENT_COMPARISON_CLOSE: &str = "</rdocx:comparisonComments>";
 
 #[cfg(test)]
+type DrawingIdDecision = ([Vec<u32>; 2], usize, usize);
+
+#[cfg(test)]
 std::thread_local! {
     static POLICY_DIAGNOSTIC_SCOPES: std::cell::RefCell<Vec<(String, String)>> = const { std::cell::RefCell::new(Vec::new()) };
     // Passive copy of the existing event, inactive outside the named test's scope.
     static F388_PAIRED_PROJECTION_CAPTURE: std::cell::RefCell<Option<Vec<serde_json::Value>>> = const { std::cell::RefCell::new(None) };
+    static Q3508_ID_DECISIONS: std::cell::RefCell<Option<Vec<DrawingIdDecision>>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+std::thread_local! {
+    static Q3508_QUALIFICATION_CONTROL: std::cell::RefCell<Option<Q3508QualificationControl>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+enum Q3508Perturbation {
+    WrongFrame,
+    AbsentContinuation,
+    CrossedContinuation,
+}
+
+#[cfg(test)]
+struct Q3508QualificationControl {
+    perturbation: Q3508Perturbation,
+    frame: Option<SourceSnapshots>,
+    before: Option<(HashSet<u32>, usize)>,
+    after: Option<(HashSet<u32>, usize)>,
 }
 
 #[cfg(test)]
@@ -732,6 +758,7 @@ struct DrawingDebtSeed {
     insertion: i32,
     original_id: u32,
     temporary_id: u32,
+    extended: Option<ExtendedDrawingDebt>,
     original_run: String,
     inserted_run: String,
     marker_prefix: String,
@@ -740,6 +767,237 @@ struct DrawingDebtSeed {
     preserve_key: String,
     prior_ignorable: Option<String>,
     prior_preserve: Option<String>,
+}
+
+impl DrawingDebtSeed {
+    fn locator(&self) -> String {
+        drawing_debt_locator(
+            self.extended.is_some(),
+            self.deletion,
+            self.insertion,
+            self.temporary_id,
+        )
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DrawingPictureGraph {
+    pub(crate) embed: String,
+    target: String,
+    content_type: String,
+    payload_hash: [u8; 32],
+}
+
+#[derive(Clone)]
+pub(crate) struct ExtendedDrawingEntry {
+    pub(crate) path: DrawingPath,
+    pub(crate) original: u32,
+    pub(crate) temporary: u32,
+    pub(crate) insertion_literal: String,
+}
+
+#[derive(Clone)]
+pub(crate) struct ExtendedDrawingDebt {
+    pub(crate) role: ExtendedDrawingRole,
+    pub(crate) ids: Vec<ExtendedDrawingEntry>,
+    pub(crate) pictures: Option<[DrawingPictureGraph; 2]>,
+}
+
+fn exact_drawing_fields<'a>(
+    value: &'a serde_json::Value,
+    fields: &[&str],
+) -> Option<&'a serde_json::Map<String, serde_json::Value>> {
+    let object = value.as_object()?;
+    (object.len() == fields.len() && fields.iter().all(|key| object.contains_key(*key)))
+        .then_some(object)
+}
+
+impl DrawingPictureGraph {
+    fn record(&self) -> serde_json::Value {
+        serde_json::json!({
+            "embed": self.embed, "target": self.target, "content_type": self.content_type,
+            "payload_hash": self.payload_hash,
+        })
+    }
+
+    fn from_record(value: &serde_json::Value) -> Option<Self> {
+        let row =
+            exact_drawing_fields(value, &["embed", "target", "content_type", "payload_hash"])?;
+        let string = |key| row.get(key)?.as_str().map(str::to_owned);
+        Some(Self {
+            embed: string("embed")?,
+            target: string("target")?,
+            content_type: string("content_type")?,
+            payload_hash: serde_json::from_value(row.get("payload_hash")?.clone()).ok()?,
+        })
+    }
+}
+
+impl ExtendedDrawingEntry {
+    fn record(&self) -> serde_json::Value {
+        serde_json::json!({
+            "path": self.path, "original": self.original, "temporary": self.temporary,
+            "insertion_literal": self.insertion_literal,
+        })
+    }
+
+    fn from_record(value: &serde_json::Value) -> Option<Self> {
+        let row = exact_drawing_fields(
+            value,
+            &["path", "original", "temporary", "insertion_literal"],
+        )?;
+        let id = |key| u32::try_from(row.get(key)?.as_u64()?).ok();
+        Some(Self {
+            path: serde_json::from_value(row.get("path")?.clone()).ok()?,
+            original: id("original")?,
+            temporary: id("temporary")?,
+            insertion_literal: row.get("insertion_literal")?.as_str()?.to_owned(),
+        })
+    }
+}
+
+impl ExtendedDrawingDebt {
+    fn record(&self) -> serde_json::Value {
+        let role = match self.role {
+            ExtendedDrawingRole::Compatibility => "compatibility",
+            ExtendedDrawingRole::TextboxPicture => "textbox-picture",
+        };
+        serde_json::json!({
+            "role": role,
+            "ids": self.ids.iter().map(ExtendedDrawingEntry::record).collect::<Vec<_>>(),
+            "pictures": self.pictures.as_ref().map(|pair| pair.each_ref().map(DrawingPictureGraph::record)),
+        })
+    }
+
+    pub(crate) fn from_record(value: &serde_json::Value) -> Result<Self> {
+        let invalid = || Error::Other("drawing inverse extended record schema is invalid".into());
+        let row = exact_drawing_fields(value, &["role", "ids", "pictures"]).ok_or_else(invalid)?;
+        let role = match row.get("role").and_then(serde_json::Value::as_str) {
+            Some("compatibility") => ExtendedDrawingRole::Compatibility,
+            Some("textbox-picture") => ExtendedDrawingRole::TextboxPicture,
+            _ => {
+                return Err(Error::Other(
+                    "drawing inverse extended role is invalid".into(),
+                ));
+            }
+        };
+        let rows = row
+            .get("ids")
+            .and_then(serde_json::Value::as_array)
+            .ok_or_else(invalid)?;
+        if rows.len() != role.count() {
+            return Err(invalid());
+        }
+        let ids = rows
+            .iter()
+            .map(ExtendedDrawingEntry::from_record)
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(invalid)?;
+        let pictures = match row.get("pictures").ok_or_else(invalid)? {
+            serde_json::Value::Null => None,
+            serde_json::Value::Array(rows) => {
+                let [left, right] = rows.as_slice() else {
+                    return Err(invalid());
+                };
+                Some([
+                    DrawingPictureGraph::from_record(left).ok_or_else(invalid)?,
+                    DrawingPictureGraph::from_record(right).ok_or_else(invalid)?,
+                ])
+            }
+            _ => return Err(invalid()),
+        };
+        let decoded = Self {
+            role,
+            ids,
+            pictures,
+        };
+        decoded.validate()?;
+        Ok(decoded)
+    }
+
+    fn validate(&self) -> Result<()> {
+        if self.ids.len() != self.role.count()
+            || (self.role == ExtendedDrawingRole::TextboxPicture) != self.pictures.is_some()
+            || self.ids.iter().any(|entry| {
+                entry.original == 0
+                    || entry.temporary == 0
+                    || entry.path.is_empty()
+                    || !entry
+                        .insertion_literal
+                        .bytes()
+                        .all(|byte| byte.is_ascii_digit())
+                    || entry.insertion_literal.parse::<u32>().ok() != Some(entry.original)
+                    || self
+                        .ids
+                        .iter()
+                        .any(|other| other.original == entry.temporary)
+            })
+            || self.ids.len() == 2
+                && (self.ids[0].original == self.ids[1].original
+                    || self.ids[0].temporary == self.ids[1].temporary
+                    || self.ids[0].path == self.ids[1].path)
+        {
+            return Err(Error::Other(
+                "drawing inverse extended entries are invalid".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    pub(crate) fn checked_run(
+        &self,
+        raw: &str,
+        context: &NamespaceBindings,
+        side: usize,
+    ) -> Result<ExtendedDrawingPublication> {
+        let physical = extended_drawing_publication(raw, context, self.role).ok_or_else(|| {
+            Error::Other("drawing inverse lacks the qualified extended occurrences".into())
+        })?;
+        if physical.embed.as_ref() != self.pictures.as_ref().map(|pictures| &pictures[side].embed)
+            || physical.ids.len() != self.ids.len()
+            || physical
+                .ids
+                .iter()
+                .zip(&self.ids)
+                .any(|((span, path), entry)| {
+                    let expected = if side == 0 {
+                        entry.original
+                    } else {
+                        entry.temporary
+                    };
+                    path != &entry.path
+                        || raw
+                            .get(span.clone())
+                            .and_then(|value| value.parse::<u32>().ok())
+                            != Some(expected)
+                })
+        {
+            return Err(Error::Other(
+                "drawing inverse extended physical binding changed".into(),
+            ));
+        }
+        Ok(physical)
+    }
+}
+
+pub(crate) fn drawing_debt_locator(
+    extended: bool,
+    deletion: i32,
+    insertion: i32,
+    first_temporary: u32,
+) -> String {
+    let version = if extended { "v2" } else { "v1" };
+    format!("{version}:{deletion}:{insertion}:{first_temporary}")
+}
+
+pub(crate) fn drawing_debt_record(rows: &[serde_json::Value]) -> Result<Vec<u8>> {
+    let version = if rows.iter().any(|row| row.get("extended").is_some()) {
+        2
+    } else {
+        1
+    };
+    serde_json::to_vec(&serde_json::json!({ "version": version, "rows": rows }))
+        .map_err(|error| Error::Other(error.to_string()))
 }
 
 pub(crate) const DRAWING_DEBT_PART: &str = "/customXml/rdocxComparisonDrawingDebt.xml";
@@ -817,7 +1075,7 @@ fn persist_generated_drawing_debts(
         }
         for seed in part_seeds {
             let mut sides = Vec::with_capacity(2);
-            for (id, kind, expected) in [
+            for (side, (id, kind, expected)) in [
                 (
                     seed.deletion,
                     rdocx_oxml::RevisionKind::Deletion,
@@ -828,7 +1086,10 @@ fn persist_generated_drawing_debts(
                     rdocx_oxml::RevisionKind::Insertion,
                     seed.inserted_run.as_str(),
                 ),
-            ] {
+            ]
+            .into_iter()
+            .enumerate()
+            {
                 let index = revision_indices
                     .get(&id)
                     .copied()
@@ -867,23 +1128,60 @@ fn persist_generated_drawing_debts(
                         "comparison drawing debt generated run publication changed".into(),
                     ));
                 }
-                let drawings = run
-                    .children
-                    .iter()
-                    .filter(|child| {
-                        let child = &tree.elements[**child];
-                        child.word && child.local == "drawing"
-                    })
-                    .count();
-                if drawings != 1
-                    || run.children.iter().any(|child| {
-                        let child = &tree.elements[*child];
-                        child.word && !matches!(child.local.as_str(), "rPr" | "drawing")
-                    })
-                {
-                    return Err(Error::Other(
-                        "comparison drawing debt run is not exclusive".into(),
-                    ));
+                if let Some(extended) = &seed.extended {
+                    if part != candidate.doc_part_name || root.local != "document" {
+                        return Err(Error::Other(
+                            "comparison extended drawing debt is outside the main part".into(),
+                        ));
+                    }
+                    let context = tree
+                        .source_scope(index)
+                        .into_iter()
+                        .map(|(prefix, uri)| {
+                            (
+                                if prefix.is_empty() {
+                                    "xmlns".to_owned()
+                                } else {
+                                    format!("xmlns:{prefix}")
+                                },
+                                uri,
+                            )
+                        })
+                        .collect::<Vec<_>>();
+                    let physical = extended.checked_run(expected, &context, side)?;
+                    if let Some(pictures) = &extended.pictures
+                        && physical
+                            .embed
+                            .as_deref()
+                            .and_then(|embed| {
+                                drawing_picture_graph(&candidate.package, part, embed)
+                            })
+                            .as_ref()
+                            != Some(&pictures[side])
+                    {
+                        return Err(Error::Other(
+                            "comparison extended drawing debt picture graph changed".into(),
+                        ));
+                    }
+                } else {
+                    let drawings = run
+                        .children
+                        .iter()
+                        .filter(|child| {
+                            let child = &tree.elements[**child];
+                            child.word && child.local == "drawing"
+                        })
+                        .count();
+                    if drawings != 1
+                        || run.children.iter().any(|child| {
+                            let child = &tree.elements[*child];
+                            child.word && !matches!(child.local.as_str(), "rPr" | "drawing")
+                        })
+                    {
+                        return Err(Error::Other(
+                            "comparison drawing debt run is not exclusive".into(),
+                        ));
+                    }
                 }
                 let metadata = revision
                     .revision
@@ -898,10 +1196,7 @@ fn persist_generated_drawing_debts(
                     "pending": true,
                 }));
             }
-            let locator = format!(
-                "v1:{}:{}:{}",
-                seed.deletion, seed.insertion, seed.temporary_id
-            );
+            let locator = seed.locator();
             if !locators.insert((seed.part.clone(), locator.clone())) {
                 return Err(Error::Other(
                     "comparison drawing debt locator is duplicated".into(),
@@ -913,12 +1208,10 @@ fn persist_generated_drawing_debts(
             rows.try_reserve(1).map_err(|_| {
                 Error::Other("comparison drawing debt row allocation failed".into())
             })?;
-            rows.push(serde_json::json!({
+            let mut row = serde_json::json!({
                 "part": seed.part,
                 "role": root.local,
                 "source_hash": part_hash,
-                "original_id": seed.original_id,
-                "temporary_id": seed.temporary_id,
                 "locator": locator,
                 "old": sides.remove(0),
                 "new": sides.remove(0),
@@ -928,11 +1221,17 @@ fn persist_generated_drawing_debts(
                 "preserve_key": seed.preserve_key,
                 "prior_ignorable": seed.prior_ignorable,
                 "prior_preserve": seed.prior_preserve,
-            }));
+            });
+            if let Some(extended) = &seed.extended {
+                row["extended"] = extended.record();
+            } else {
+                row["original_id"] = serde_json::json!(seed.original_id);
+                row["temporary_id"] = serde_json::json!(seed.temporary_id);
+            }
+            rows.push(row);
         }
     }
-    let record = serde_json::to_vec(&serde_json::json!({ "version": 1, "rows": rows }))
-        .map_err(|error| Error::Other(error.to_string()))?;
+    let record = drawing_debt_record(&rows)?;
     let encoded = format!(
         "{DRAWING_DEBT_OPEN}{}{DRAWING_DEBT_CLOSE}",
         base64::engine::general_purpose::STANDARD.encode(record)
@@ -962,6 +1261,7 @@ fn mark_generated_drawing_debt_run(
     insertion: i32,
     original_id: u32,
     temporary_id: u32,
+    extended: Option<ExtendedDrawingDebt>,
 ) -> Result<DrawingDebtSeed> {
     const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
     let scope = actual_root_bindings(xml, parent)?;
@@ -1040,8 +1340,9 @@ fn mark_generated_drawing_debt_run(
     if let Some((_, _, end, _)) = &preserve {
         edits.push((*end, format!(" {pending_name}")));
     }
+    let locator = drawing_debt_locator(extended.is_some(), deletion, insertion, temporary_id);
     let mut suffix = format!(
-        " xmlns:{marker_prefix}=\"{DRAWING_DEBT_NS}\" xmlns:{mc_prefix}=\"{MC}\" {pending_name}=\"v1:{deletion}:{insertion}:{temporary_id}\"",
+        " xmlns:{marker_prefix}=\"{DRAWING_DEBT_NS}\" xmlns:{mc_prefix}=\"{MC}\" {pending_name}=\"{locator}\"",
     );
     if ignorable.is_none() {
         suffix.push_str(&format!(" {ignorable_key}=\"{marker_prefix}\""));
@@ -1061,6 +1362,7 @@ fn mark_generated_drawing_debt_run(
         insertion,
         original_id,
         temporary_id,
+        extended,
         original_run: String::new(),
         inserted_run: marked,
         marker_prefix,
@@ -1804,7 +2106,7 @@ impl Document {
                 Some((original_body, &original_spans, &original_bindings)),
                 (edited_body, &edited_spans, &edited_bindings),
                 [&held_original, &held_edited],
-                Some([&original, &edited]),
+                Some(([&original, &edited], &carried_links)),
                 &mut metadata,
                 &mut diagnostics,
             )?
@@ -12545,6 +12847,7 @@ struct SourceSnapshots {
     ambiguous_paragraphs: HashSet<usize>,
     /// Main-call, operation-local positive graph facts. Never inherited by a nested frame.
     textbox_identity: Option<MainTextboxIdentityContext>,
+    drawing_picture_graphs: HashMap<usize, DrawingPictureGraph>,
     runs: HashMap<usize, RunSource>,
     tables: HashMap<usize, String>,
     rows: HashMap<usize, String>,
@@ -14336,7 +14639,7 @@ fn compare_body(
     original_source: Option<OriginalBodySource<'_>>,
     edited_source: OriginalBodySource<'_>,
     held: [&HeldRevisions; 2],
-    graph_documents: Option<[&Document; 2]>,
+    graph_documents: Option<([&Document; 2], &[CarriedRelationship])>,
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
 ) -> Result<String> {
@@ -14363,7 +14666,53 @@ fn compare_body(
                 .and_then(|(wrapped, _)| crate::document::comparison_bookmark_keys(&wrapped))
         });
     }
-    if let (Some(graph_documents), Some(original_source)) = (graph_documents, original_source) {
+    if let (Some((graph_documents, carried)), Some(original_source)) =
+        (graph_documents, original_source)
+    {
+        for (side, ((document, graph), source)) in [original, edited]
+            .into_iter()
+            .zip(graph_documents)
+            .zip([original_source, edited_source])
+            .enumerate()
+        {
+            let part = graph.package.get_part(&graph.doc_part_name);
+            if !part.is_some_and(|part| {
+                let stored = source.0.as_bytes();
+                (stored.as_ptr() as usize)
+                    .checked_sub(part.as_ptr() as usize)
+                    .and_then(|start| start.checked_add(stored.len()).map(|end| start..end))
+                    .and_then(|span| part.get(span))
+                    == Some(stored)
+            }) {
+                continue;
+            }
+            for content in &document.body.content {
+                let BodyContent::Paragraph(paragraph) = content.as_ref() else {
+                    continue;
+                };
+                for run in &paragraph.runs {
+                    if let Some(embed) = nested_drawing_picture(run)
+                        && let Some(source_picture) =
+                            drawing_picture_graph(&graph.package, &graph.doc_part_name, embed)
+                    {
+                        let picture = if side == 0 {
+                            Some(source_picture)
+                        } else {
+                            planned_drawing_picture_graph(
+                                &source_picture,
+                                graph_documents[0],
+                                carried,
+                            )
+                        };
+                        if let Some(picture) = picture {
+                            frame
+                                .drawing_picture_graphs
+                                .insert(std::ptr::from_ref(run) as usize, picture);
+                        }
+                    }
+                }
+            }
+        }
         frame.textbox_identity = main_textbox_identity_context(
             &frame,
             [original, edited],
@@ -31663,15 +32012,290 @@ fn projected_drawing_publications_equal(
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ExtendedDrawingRole {
+    Compatibility,
+    TextboxPicture,
+}
+
+impl ExtendedDrawingRole {
+    pub(crate) fn count(self) -> usize {
+        match self {
+            Self::Compatibility => 1,
+            Self::TextboxPicture => 2,
+        }
+    }
+}
+
+pub(crate) type DrawingPath = Vec<(String, String, usize)>;
+
+pub(crate) struct ExtendedDrawingPublication {
+    // Physical order, original input coordinates.
+    pub(crate) ids: Vec<(Range<usize>, DrawingPath)>,
+    pub(crate) embed: Option<String>,
+}
+
+const DRAWING_WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+const DRAWING_A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const DRAWING_WPS: &str = "http://schemas.microsoft.com/office/word/2010/wordprocessingShape";
+const DRAWING_PIC: &str = "http://schemas.openxmlformats.org/drawingml/2006/picture";
+const DRAWING_MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+const DRAWING_REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+fn drawing_path(tree: &crate::revision::XmlTree<'_>, mut index: usize) -> Option<DrawingPath> {
+    let mut path = Vec::new();
+    loop {
+        let node = &tree.elements[index];
+        let prefix = node.name.split_once(':').map_or("", |(prefix, _)| prefix);
+        let namespace = tree
+            .source_scope(index)
+            .into_iter()
+            .find_map(|(name, value)| (name == prefix).then_some(value))
+            .or_else(|| prefix.is_empty().then(String::new))?;
+        let parent = node.parent;
+        let ordinal = match parent {
+            Some(parent) => tree.elements[parent]
+                .children
+                .iter()
+                .position(|&child| child == index)?,
+            None => 0,
+        };
+        path.push((namespace, node.local.clone(), ordinal));
+        let Some(parent) = parent else {
+            break;
+        };
+        index = parent;
+    }
+    path.reverse();
+    Some(path)
+}
+
+fn drawing_names_match(path: &[(String, String, usize)], names: &[(&str, &str)]) -> bool {
+    path.len() == names.len()
+        && path
+            .iter()
+            .zip(names)
+            .all(|((ns, local, _), (expected_ns, expected_local))| {
+                ns == expected_ns && local == expected_local
+            })
+}
+
+fn drawing_opening_attribute(
+    source: &str,
+    node: &crate::revision::XmlElement,
+    key: &[u8],
+    reject_namespaced_peer: bool,
+) -> Option<Range<usize>> {
+    let opening = source.get(node.start..node.open_end)?.as_bytes();
+    let mut reader = Reader::from_reader(opening);
+    let (Event::Start(element) | Event::Empty(element)) = reader.read_event().ok()? else {
+        return None;
+    };
+    let mut found = false;
+    for attribute in element.attributes() {
+        let attribute = attribute.ok()?;
+        let actual = attribute.key.as_ref();
+        if actual == key {
+            if found || attribute.value.is_empty() {
+                return None;
+            }
+            found = true;
+        } else if reject_namespaced_peer && actual.rsplit(|&b| b == b':').next() == Some(key) {
+            return None;
+        }
+    }
+    if !found {
+        return None;
+    }
+    let (_, start, end) = crate::field::attribute_source_span(opening, key)?;
+    Some(node.start + start..node.start + end)
+}
+
+/// Qualify the actual bounded publication. The existing story scanner chooses
+/// the reachable text box, including the actual supported MC Choice.
+pub(crate) fn extended_drawing_publication(
+    xml: &str,
+    parent: &NamespaceBindings,
+    role: ExtendedDrawingRole,
+) -> Option<ExtendedDrawingPublication> {
+    let closed = source_fragment(xml, parent).ok()?;
+    let original_open = element_opening(xml).ok()?.0;
+    let closed_open = element_opening(&closed).ok()?.0;
+    let added = closed_open.checked_sub(original_open)?;
+    if closed.get(closed_open..)? != xml.get(original_open..)? {
+        return None;
+    }
+    let tree = crate::revision::XmlTree::parse(closed.as_bytes()).ok()?;
+    let root = &tree.elements[tree.root];
+    if !root.word || root.local != "r" || root.empty {
+        return None;
+    }
+    let mut slots = root.children.iter().copied();
+    let first = slots.next()?;
+    let property = &tree.elements[first];
+    let host = if property.word && property.local == "rPr" {
+        slots.next()?
+    } else {
+        first
+    };
+    if slots.next().is_some() {
+        return None;
+    }
+    let mut previous = root.open_end;
+    for &slot in &root.children {
+        let owner = &tree.elements[slot];
+        if !closed
+            .get(previous..owner.start)?
+            .bytes()
+            .all(|byte| byte.is_ascii_whitespace())
+        {
+            return None;
+        }
+        previous = owner.end;
+    }
+    if !closed
+        .get(previous..root.close_start)?
+        .bytes()
+        .all(|byte| byte.is_ascii_whitespace())
+    {
+        return None;
+    }
+    let host = &tree.elements[host];
+    let host_closed = source_child(&closed, host.start..host.end).ok()?;
+    let boxes = policy_textbox_intervals(&host_closed).ok()?;
+    let [(_, _, box_path, Some(_))] = boxes.as_slice() else {
+        return None;
+    };
+    let direct = [(W_NS, "drawing"), (DRAWING_WP, "anchor")];
+    let choice = [
+        (DRAWING_MC, "AlternateContent"),
+        (DRAWING_MC, "Choice"),
+        (W_NS, "drawing"),
+        (DRAWING_WP, "anchor"),
+    ];
+    let prefix = match role {
+        ExtendedDrawingRole::Compatibility => choice.as_slice(),
+        ExtendedDrawingRole::TextboxPicture => direct.as_slice(),
+    };
+    let shape = [
+        (DRAWING_A, "graphic"),
+        (DRAWING_A, "graphicData"),
+        (DRAWING_WPS, "wsp"),
+        (DRAWING_WPS, "txbx"),
+        (W_NS, "txbxContent"),
+    ];
+    let box_names = [prefix, &shape].concat();
+    if !drawing_names_match(box_path, &box_names) {
+        return None;
+    }
+    let outer = [&[(W_NS, "r")], prefix, &[(DRAWING_WP, "docPr")]].concat();
+    let inner = [
+        (W_NS, "p"),
+        (W_NS, "r"),
+        (W_NS, "drawing"),
+        (DRAWING_WP, "inline"),
+    ];
+    let mut inner_base = [&[(W_NS, "r")], box_names.as_slice(), &inner].concat();
+    let inline_depth = inner_base.len();
+    let mut inner_id = inner_base.clone();
+    inner_id.push((DRAWING_WP, "docPr"));
+    inner_base.extend([
+        (DRAWING_A, "graphic"),
+        (DRAWING_A, "graphicData"),
+        (DRAWING_PIC, "pic"),
+        (DRAWING_PIC, "blipFill"),
+        (DRAWING_A, "blip"),
+    ]);
+    let mut ids = Vec::new();
+    let mut embed = None;
+    for (index, node) in tree.elements.iter().enumerate() {
+        if !matches!(node.local.as_str(), "docPr" | "blip") {
+            continue;
+        }
+        let path = drawing_path(&tree, index)?;
+        if node.local == "blip" {
+            if role != ExtendedDrawingRole::TextboxPicture
+                || !drawing_names_match(&path, &inner_base)
+            {
+                continue;
+            }
+            if !ids
+                .get(1)
+                .is_some_and(|(_, id): &(Range<usize>, DrawingPath)| {
+                    path[..inline_depth] == id[..inline_depth]
+                })
+            {
+                return None;
+            }
+            let scope = tree.source_scope(index);
+            let opening = closed.get(node.start..node.open_end)?;
+            let mut reader = Reader::from_str(opening);
+            let (Event::Start(element) | Event::Empty(element)) = reader.read_event().ok()? else {
+                return None;
+            };
+            for attribute in element.attributes() {
+                let attribute = attribute.ok()?;
+                let key = std::str::from_utf8(attribute.key.as_ref()).ok()?;
+                let Some((prefix, local)) = key.split_once(':') else {
+                    continue;
+                };
+                if !scope
+                    .iter()
+                    .any(|(name, uri)| name == prefix && uri == DRAWING_REL)
+                {
+                    continue;
+                }
+                if local != "embed" || embed.is_some() {
+                    return None;
+                }
+                embed = Some(
+                    attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                        .ok()?
+                        .into_owned(),
+                );
+            }
+            continue;
+        }
+        let supported = match ids.len() {
+            0 => {
+                drawing_names_match(&path, &outer)
+                    && path[2..prefix.len() + 1]
+                        .iter()
+                        .zip(&box_path[1..prefix.len()])
+                        .all(|(doc, admitted)| doc == admitted)
+            }
+            1 => {
+                role == ExtendedDrawingRole::TextboxPicture
+                    && drawing_names_match(&path, &inner_id)
+                    && path.get(2..box_path.len() + 1)? == box_path.get(1..)?
+            }
+            _ => false,
+        };
+        if !supported {
+            return None;
+        }
+        let span = drawing_opening_attribute(&closed, node, b"id", true)?;
+        let span = span.start.checked_sub(added)?..span.end.checked_sub(added)?;
+        let literal = xml.get(span.clone())?;
+        if !literal.bytes().all(|byte| byte.is_ascii_digit()) || literal.parse::<u32>().ok()? == 0 {
+            return None;
+        }
+        ids.push((span, path));
+    }
+    (ids.len() == role.count() && (role == ExtendedDrawingRole::TextboxPicture) == embed.is_some())
+        .then_some(ExtendedDrawingPublication { ids, embed })
+}
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum RunHostRole {
     Raw(usize, usize),
     Typed(usize, usize),
 }
 
-// Selected input owners plus actual prior/input/derived typed host intervals.
+// Selected input owners plus the actual prior/input/derived host intervals.
 // No source/model graph is retained by this operation-local handback.
-type ProjectedDrawingContinuation = (usize, usize, [Range<usize>; 3]);
+type ProjectedDrawingContinuation = (RunHostRole, usize, usize, [Range<usize>; 3]);
 
 /// The aligned pair, its role-local selections and actual source frame own this
 /// policy. Projection happens before allocating the established outer records.
@@ -31733,6 +32357,404 @@ fn drawing_debt_complete_source(
     raw.next().is_none()
 }
 
+fn nested_drawing_picture(run: &CT_R) -> Option<&str> {
+    let [RunContent::Drawing(drawing)] = run.content.as_slice() else {
+        return None;
+    };
+    if drawing.inline.is_some() {
+        return None;
+    }
+    let anchor = drawing.anchor.as_ref()?;
+    if !anchor.embed_id.is_empty() || anchor.link_id.is_some() || anchor.chart_rel_id.is_some() {
+        return None;
+    }
+    let body = anchor.shape.as_ref()?.text_body.as_ref()?;
+    let [content] = body.content.as_slice() else {
+        return None;
+    };
+    let BodyContent::Paragraph(paragraph) = content.as_ref() else {
+        return None;
+    };
+    let mut drawings = paragraph
+        .runs
+        .iter()
+        .flat_map(|run| &run.content)
+        .filter_map(|item| match item {
+            RunContent::Drawing(drawing) => Some(drawing),
+            _ => None,
+        });
+    let drawing = drawings.next()?;
+    if drawing.anchor.is_some() || drawings.next().is_some() {
+        return None;
+    }
+    let inline = drawing.inline.as_ref()?;
+    (!inline.embed_id.is_empty() && inline.link_id.is_none() && inline.chart_rel_id.is_none())
+        .then_some(inline.embed_id.as_str())
+}
+
+pub(crate) fn drawing_picture_graph(
+    package: &OpcPackage,
+    part: &str,
+    embed: &str,
+) -> Option<DrawingPictureGraph> {
+    let mut matching = package
+        .get_part_rels(part)?
+        .items
+        .iter()
+        .filter(|edge| edge.id == embed);
+    let edge = matching.next()?;
+    if matching.next().is_some()
+        || edge.rel_type != rel_types::IMAGE
+        || !crate::document::relationship_is_internal(edge)
+    {
+        return None;
+    }
+    let target = OpcPackage::resolve_rel_target(part, &edge.target);
+    let content_type = package.content_types.content_type_for(&target)?;
+    if !content_type.starts_with("image/") {
+        return None;
+    }
+    Some(DrawingPictureGraph {
+        embed: embed.to_owned(),
+        payload_hash: Sha256::digest(package.get_part(&target)?).into(),
+        content_type: content_type.to_owned(),
+        target,
+    })
+}
+
+// Relationship import may allocate a different physical target for the exact
+// edited source image. Bind the real planned destination before publication.
+fn planned_drawing_picture_graph(
+    source: &DrawingPictureGraph,
+    original: &Document,
+    carried: &[CarriedRelationship],
+) -> Option<DrawingPictureGraph> {
+    let owner = &original.doc_part_name;
+    let mut plan = carried
+        .iter()
+        .filter(|entry| entry.owner == *owner && entry.relationship.id == source.embed);
+    let Some(entry) = plan.next() else {
+        let existing = drawing_picture_graph(&original.package, owner, &source.embed)?;
+        return (existing.payload_hash == source.payload_hash
+            && existing.content_type == source.content_type)
+            .then_some(existing);
+    };
+    if plan.next().is_some()
+        || entry.relationship.rel_type != rel_types::IMAGE
+        || !crate::document::relationship_is_internal(&entry.relationship)
+    {
+        return None;
+    }
+    let target = OpcPackage::resolve_rel_target(owner, &entry.relationship.target);
+    let (bytes, content_type) = if let Some(media) = &entry.media {
+        if media.part_name != target {
+            return None;
+        }
+        (media.bytes.as_slice(), media.content_type.as_str())
+    } else {
+        (
+            original.package.get_part(&target)?,
+            original.package.content_types.content_type_for(&target)?,
+        )
+    };
+    let payload_hash: [u8; 32] = Sha256::digest(bytes).into();
+    if payload_hash != source.payload_hash || content_type != source.content_type {
+        return None;
+    }
+    Some(DrawingPictureGraph {
+        embed: source.embed.clone(),
+        target,
+        content_type: source.content_type.clone(),
+        payload_hash,
+    })
+}
+
+struct ExtendedDrawingInput {
+    role: ExtendedDrawingRole,
+    owners: [usize; 2],
+    hosts: [Range<usize>; 2],
+    ids: Vec<(u32, DrawingPath)>,
+    pictures: Option<[DrawingPictureGraph; 2]>,
+}
+
+fn compatibility_debt_host(
+    run: &CT_R,
+    source: &RunSource,
+    selection: RunSourceSelection<'_>,
+) -> Option<Range<usize>> {
+    let [drawing] = run.alt_drawings.as_slice() else {
+        return None;
+    };
+    if !run.content.is_empty()
+        || !source.typed_slots.is_empty()
+        || !source.projected_raw_slots.is_empty()
+        || !source.projected_typed_slots.is_empty()
+        || selection.0 != [(0, 0, 0)]
+        || !selection.1.is_empty()
+        || !CT_R::raw_child_has_alternate_content_drawing(*run.extra_xml_positions.first()?)
+        || drawing.anchor.as_ref()?.shape.as_ref()?.text_body.is_none()
+    {
+        return None;
+    }
+    let [Some((span, 0, _)), rest @ ..] = source.raw_slots.as_slice() else {
+        return None;
+    };
+    (rest.iter().all(Option::is_none) && span.start < span.end && span.end <= source.scoped.len())
+        .then(|| span.clone())
+}
+
+fn extended_drawing_input(
+    runs: [&CT_R; 2],
+    sources: [&RunSource; 2],
+    selections: [RunSourceSelection<'_>; 2],
+    metadata: &Metadata<'_>,
+) -> Option<ExtendedDrawingInput> {
+    let [left, right] = sources;
+    let frame = metadata.source_frames.last()?;
+    if frame.story != "body" || metadata.ids.drawing_part.is_none() || left.owner == right.owner {
+        return None;
+    }
+
+    #[cfg(test)]
+    let competing = Q3508_QUALIFICATION_CONTROL.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let control = slot.as_mut()?;
+        if !matches!(control.perturbation, Q3508Perturbation::WrongFrame)
+            || !sources
+                .iter()
+                .all(|source| frame.drawing_picture_graphs.contains_key(&source.owner))
+        {
+            return None;
+        }
+        let frame = control.frame.take()?;
+        assert!(
+            sources
+                .iter()
+                .all(|source| !frame.runs.contains_key(&source.owner))
+        );
+        control.before = Some((
+            metadata.ids.drawing_allocator.as_ref()?.clone(),
+            metadata.ids.drawing_debts.len(),
+        ));
+        Some(frame)
+    });
+    #[cfg(test)]
+    let frame = competing.as_ref().unwrap_or(frame);
+    for source in sources {
+        let actual = frame.runs.get(&source.owner)?;
+        if actual.owner != source.owner
+            || actual.raw != source.raw
+            || actual.scoped != source.scoped
+            || actual.parent != source.parent
+            || actual.raw_slots != source.raw_slots
+            || actual.typed_slots != source.typed_slots
+            || actual.projected_raw_slots != source.projected_raw_slots
+            || actual.projected_typed_slots != source.projected_typed_slots
+        {
+            return None;
+        }
+    }
+    let (role, hosts, pictures) = if let (Some(a), Some(b)) = (
+        frame.drawing_picture_graphs.get(&left.owner),
+        frame.drawing_picture_graphs.get(&right.owner),
+    ) {
+        if !drawing_debt_complete_source(metadata, left, selections[0])
+            || !drawing_debt_complete_source(metadata, right, selections[1])
+        {
+            return None;
+        }
+        let ranges = [
+            left.typed_slots.first()?.clone()?,
+            right.typed_slots.first()?.clone()?,
+        ];
+        (
+            ExtendedDrawingRole::TextboxPicture,
+            ranges,
+            Some([a.clone(), b.clone()]),
+        )
+    } else if metadata.options.ignore_formatting {
+        (
+            ExtendedDrawingRole::Compatibility,
+            [
+                compatibility_debt_host(runs[0], left, selections[0])?,
+                compatibility_debt_host(runs[1], right, selections[1])?,
+            ],
+            None,
+        )
+    } else {
+        return None;
+    };
+    let mut input = ExtendedDrawingInput {
+        role,
+        owners: [left.owner, right.owner],
+        hosts,
+        ids: Vec::new(),
+        pictures,
+    };
+    let [a, b] = [0, 1].map(|side| {
+        let run = &sources[side].scoped;
+        let publication = extended_drawing_publication(run, &sources[side].parent, role)?;
+        if publication.embed.as_ref()
+            != input
+                .pictures
+                .as_ref()
+                .map(|pictures| &pictures[side].embed)
+        {
+            return None;
+        }
+        publication
+            .ids
+            .into_iter()
+            .map(|(span, path)| Some((run.get(span)?.parse::<u32>().ok()?, path)))
+            .collect::<Option<Vec<_>>>()
+    });
+    let (a, b) = (a?, b?);
+    #[cfg(test)]
+    Q3508_ID_DECISIONS.with(|state| {
+        if let Some(rows) = &mut *state.borrow_mut() {
+            rows.push((
+                [&a, &b].map(|side| side.iter().map(|(id, _)| *id).collect()),
+                metadata.ids.drawing_debts.len(),
+                metadata
+                    .ids
+                    .drawing_allocator
+                    .as_ref()
+                    .map_or(0, HashSet::len),
+            ));
+        }
+    });
+    if a != b || a.len() == 2 && a[0].0 == a[1].0 {
+        return None;
+    }
+    input.ids = a;
+    Some(input)
+}
+
+impl ExtendedDrawingInput {
+    fn joins(
+        &self,
+        projected: bool,
+        continuation: Option<&ProjectedDrawingContinuation>,
+        right: &RunSource,
+    ) -> bool {
+        if right.owner != self.owners[1] {
+            return false;
+        }
+        if !projected {
+            return self.role == ExtendedDrawingRole::TextboxPicture;
+        }
+        let (host_role, range) = match self.role {
+            ExtendedDrawingRole::Compatibility if right.projected_raw_slots.contains(&0) => (
+                RunHostRole::Raw(0, 0),
+                right
+                    .raw_slots
+                    .first()
+                    .and_then(Option::as_ref)
+                    .map(|slot| &slot.0),
+            ),
+            ExtendedDrawingRole::TextboxPicture if right.projected_typed_slots.contains(&0) => (
+                RunHostRole::Typed(0, 0),
+                right.typed_slots.first().and_then(Option::as_ref),
+            ),
+            _ => return false,
+        };
+        continuation.is_some_and(|(role, a, b, [prior, input, current])| {
+            *role == host_role
+                && [*a, *b] == self.owners
+                && prior == &self.hosts[0]
+                && input == &self.hosts[1]
+                && range == Some(current)
+        })
+    }
+
+    fn checked_publication(
+        &self,
+        xml: &str,
+        parent: &NamespaceBindings,
+        side: usize,
+    ) -> Option<ExtendedDrawingPublication> {
+        let found = extended_drawing_publication(xml, parent, self.role)?;
+        if found.embed.as_ref() != self.pictures.as_ref().map(|pictures| &pictures[side].embed)
+            || found.ids.len() != self.ids.len()
+        {
+            return None;
+        }
+        found
+            .ids
+            .iter()
+            .zip(&self.ids)
+            .all(|((span, path), (id, expected))| {
+                path == expected
+                    && xml
+                        .get(span.clone())
+                        .and_then(|value| value.parse::<u32>().ok())
+                        == Some(*id)
+            })
+            .then_some(found)
+    }
+}
+
+fn extended_drawing_debt(
+    input: ExtendedDrawingInput,
+    runs: [&str; 2],
+    parent: &NamespaceBindings,
+    revisions: [i32; 2],
+    allocator: &mut HashSet<u32>,
+) -> Result<Option<DrawingDebtSeed>> {
+    let [old, new] = runs;
+    if input.checked_publication(old, parent, 0).is_none() {
+        return Ok(None);
+    }
+    let Some(output) = input.checked_publication(new, parent, 1) else {
+        return Ok(None);
+    };
+    if allocator
+        .iter()
+        .copied()
+        .max()
+        .unwrap_or(0)
+        .checked_add(output.ids.len() as u32)
+        .is_none()
+    {
+        return Err(Error::Other("drawing id range is exhausted".into()));
+    }
+    let mut entries = Vec::with_capacity(output.ids.len());
+    let mut edits = Vec::with_capacity(output.ids.len());
+    for ((span, path), (original, _)) in output.ids.into_iter().zip(input.ids) {
+        let temporary = crate::document::reserve_u32(allocator, 1, "drawing")?;
+        entries.push(ExtendedDrawingEntry {
+            path,
+            original,
+            temporary,
+            insertion_literal: new[span.clone()].to_owned(),
+        });
+        edits.push((span, temporary));
+    }
+    let mut renumbered = new.to_owned();
+    for (span, temporary) in edits.into_iter().rev() {
+        renumbered.replace_range(span, &temporary.to_string());
+    }
+    let first = &entries[0];
+    let original = first.original;
+    let temporary = first.temporary;
+    let extended = ExtendedDrawingDebt {
+        role: input.role,
+        ids: entries,
+        pictures: input.pictures,
+    };
+    let mut seed = mark_generated_drawing_debt_run(
+        &renumbered,
+        parent,
+        revisions[0],
+        revisions[1],
+        original,
+        temporary,
+        Some(extended),
+    )?;
+    seed.original_run = old.to_owned();
+    Ok(Some(seed))
+}
+
 type InsertedRunPublication = (Range<usize>, i32);
 
 fn paired_run_replacement(
@@ -31767,6 +32789,18 @@ fn paired_run_replacement(
     let right_complete = complete_run_selection(edited);
     let left_selection = selections[0].unwrap_or((&left_complete.0, &left_complete.1));
     let right_selection = selections[1].unwrap_or((&right_complete.0, &right_complete.1));
+    let extended_debt_input =
+        left_source
+            .as_ref()
+            .zip(right_source.as_ref())
+            .and_then(|(left, right)| {
+                extended_drawing_input(
+                    [original, edited],
+                    [left, right],
+                    [left_selection, right_selection],
+                    metadata,
+                )
+            });
     let mut inserted = edited.clone();
     if !metadata.options.ignore_formatting {
         preserve_unmodeled_run_properties(&mut inserted, original);
@@ -31966,8 +33000,9 @@ fn paired_run_replacement(
                 }
                 projected_drawing
                     .as_ref()
-                    .is_some_and(|(a, b, [prior, input, current])| {
-                        *a == left.owner
+                    .is_some_and(|(role, a, b, [prior, input, current])| {
+                        *role == RunHostRole::Typed(0, 0)
+                            && *a == left.owner
                             && *b == right.owner
                             && prior == left_input
                             && input == right_input
@@ -32008,6 +33043,7 @@ fn paired_run_replacement(
                     insertion_id,
                     old_value,
                     temporary,
+                    None,
                 )?;
                 receipt.part = part;
                 receipt.original_run = old_run.to_owned();
@@ -32029,6 +33065,76 @@ fn paired_run_replacement(
             }
         }
     }
+
+    #[cfg(test)]
+    Q3508_QUALIFICATION_CONTROL.with(|slot| {
+        let mut slot = slot.borrow_mut();
+        let Some(control) = slot.as_mut() else { return };
+        if matches!(control.perturbation, Q3508Perturbation::WrongFrame) {
+            return;
+        }
+        let Some(input) = &extended_debt_input else {
+            return;
+        };
+        let Some(right) = right_source.as_ref() else {
+            return;
+        };
+        assert!(input.joins(projected, projected_drawing.as_ref(), right));
+        assert!(control.before.is_none());
+        control.before = Some((
+            metadata.ids.drawing_allocator.as_ref().unwrap().clone(),
+            metadata.ids.drawing_debts.len(),
+        ));
+        match control.perturbation {
+            Q3508Perturbation::AbsentContinuation => projected_drawing = None,
+            Q3508Perturbation::CrossedContinuation => {
+                let (_, original, edited, _) = projected_drawing.as_mut().unwrap();
+                std::mem::swap(original, edited);
+            }
+            Q3508Perturbation::WrongFrame => unreachable!(),
+        }
+    });
+    if let Some(input) = extended_debt_input
+        && right_source
+            .as_ref()
+            .is_some_and(|right| input.joins(projected, projected_drawing.as_ref(), right))
+        && let Some(part) = metadata.ids.drawing_part.as_ref()
+        && let Some(allocator) = metadata.ids.drawing_allocator.as_mut()
+    {
+        let old_range = element_inner_range_any_prefix(&deleted, "del")?;
+        let new_range = element_inner_range_any_prefix(&inserted, "ins")?;
+        if inserted.get(new_range.clone()) == Some(inserted_xml.as_str())
+            && let Some(mut seed) = extended_drawing_debt(
+                input,
+                [&deleted[old_range], &inserted[new_range.clone()]],
+                &revision_parent,
+                [actual_deletion_id, insertion_id],
+                allocator,
+            )?
+        {
+            seed.part = part.clone();
+            inserted.replace_range(new_range, &seed.inserted_run);
+            metadata
+                .ids
+                .drawing_debts
+                .try_reserve(1)
+                .map_err(|_| Error::Other("comparison drawing receipt allocation failed".into()))?;
+            metadata.ids.drawing_debts.push(seed);
+        }
+    }
+
+    #[cfg(test)]
+    Q3508_QUALIFICATION_CONTROL.with(|slot| {
+        if let Some(control) = slot.borrow_mut().as_mut()
+            && control.before.is_some()
+            && control.after.is_none()
+        {
+            control.after = Some((
+                metadata.ids.drawing_allocator.as_ref().unwrap().clone(),
+                metadata.ids.drawing_debts.len(),
+            ));
+        }
+    });
     let arm = metadata
         .leaf_capture
         .then_some((0..deleted.len(), actual_deletion_id));
@@ -32317,18 +33423,18 @@ fn project_paired_textboxes(
     }
     // Borrow only the one actual complete typed outer host. The returned
     // ranges are copied from these selected operands, never found by value.
-    let direct_drawing = hosts[0]
+    let selected_drawing = hosts[0]
         .first()
         .zip(hosts[1].first())
         .filter(|(a, b)| {
             hosts[0].len() == 1
                 && hosts[1].len() == 1
-                && a.0 == RunHostRole::Typed(0, 0)
-                && b.0 == RunHostRole::Typed(0, 0)
+                && a.0 == b.0
+                && matches!(a.0, RunHostRole::Typed(0, 0) | RunHostRole::Raw(0, 0))
                 && a.4.len() == 1
                 && b.4.len() == 1
         })
-        .map(|(a, b)| (left.owner, right.owner, a.2.clone(), b.2.clone()));
+        .map(|(a, b)| (a.0, left.owner, right.owner, a.2.clone(), b.2.clone()));
     let mut replacements = Vec::new();
     for (left_host, right_host) in hosts[0].iter().zip(&hosts[1]) {
         if std::mem::discriminant(&left_host.0) != std::mem::discriminant(&right_host.0)
@@ -32694,12 +33800,20 @@ fn project_paired_textboxes(
     right.raw = retain_source_root_namespaces(&right.scoped, &right.raw, &right.parent)?;
     // All old Results, typed reparse and checked range/root transport completed.
     // This handback belongs only to this actual mutated model/source pair.
-    if let (Some(output), Some((a, b, prior, input)), Some(current)) = (
-        continuation,
-        direct_drawing,
-        right.typed_slots.first().and_then(Option::as_ref),
-    ) {
-        *output = Some((a, b, [prior, input, current.clone()]));
+    if let (Some(output), Some((role, a, b, prior, input))) = (continuation, selected_drawing) {
+        let current = match role {
+            RunHostRole::Raw(_, ordinal) => right
+                .raw_slots
+                .get(ordinal)
+                .and_then(Option::as_ref)
+                .map(|slot| &slot.0),
+            RunHostRole::Typed(_, ordinal) => {
+                right.typed_slots.get(ordinal).and_then(Option::as_ref)
+            }
+        };
+        if let Some(current) = current {
+            *output = Some((role, a, b, [prior, input, current.clone()]));
+        }
     }
     Ok(true)
 }
@@ -39663,15 +40777,10 @@ mod tests {
                     let mut reopened = Document::from_bytes(&result.to_bytes().unwrap()).unwrap();
                     inspect(&reopened, properties, some);
                     assert!(reopened.story_revisions().unwrap().is_empty());
-                    let repeat_properties = if opaque_diagnostic && accept {
-                        r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"/><x:opaque x:kept="left"/></w:rPr>"#
-                    } else {
-                        properties
-                    };
                     assert!(
                         reopened
                             .compare_with_options(
-                                &controlled(repeat_properties),
+                                &controlled(properties),
                                 "Ada",
                                 "2026-11-24T00:00:00Z",
                                 &options
@@ -45986,6 +47095,55 @@ mod tests {
         let accepted_bytes = accepted.to_bytes().unwrap();
         let mut left = Document::from_bytes(&accepted_bytes).unwrap();
         let mut right = Document::from_bytes(&edited_bytes).unwrap();
+        let role = ExtendedDrawingRole::TextboxPicture;
+        let [accepted_drawing, edited_drawing] =
+            [&left, &right].map(|document| q3508_physical_drawings(document, role).remove(0));
+        assert_eq!(accepted_drawing.0, [9, 10]);
+        assert_eq!(edited_drawing.0, [9, 10]);
+        assert_eq!(accepted_drawing.1, edited_drawing.1);
+        assert!(
+            !left
+                .identifiers
+                .comparison_drawing_ids(&right.identifiers)
+                .contains(&12)
+        );
+
+        // The direct no-op proof below requires unequal outer lexical IDs.
+        // The real compare and inverse above now restore the authored 9.
+        // Build the probe from a separate reopened package and edit only its
+        // actual qualified outer ID before any of its source facts are read.
+        let source = std::str::from_utf8(right.package.get_part(&owner).unwrap()).unwrap();
+        let tree = crate::revision::XmlTree::parse(source.as_bytes()).unwrap();
+        let qualified = tree
+            .elements
+            .iter()
+            .filter_map(|node| {
+                if !node.word || node.local != "r" {
+                    return None;
+                }
+                let parent = publication_parent_at(source, node.start).unwrap();
+                let run = source.get(node.start..node.end)?;
+                let physical = extended_drawing_publication(run, &parent, role)?;
+                let [(outer, _), (_, _)] = physical.ids.as_slice() else {
+                    return None;
+                };
+                Some(node.start + outer.start..node.start + outer.end)
+            })
+            .collect::<Vec<_>>();
+        let [outer] = qualified.as_slice() else {
+            panic!("one actual typed probe run")
+        };
+        assert_eq!(&source[outer.clone()], "9");
+        let mut distinct = source.to_owned();
+        distinct.replace_range(outer.clone(), "12");
+        right.package.set_part(&owner, distinct.into_bytes());
+        right = Document::from_package(right.package).unwrap();
+        let edited_probe = q3508_physical_drawings(&right, role).remove(0);
+        assert_eq!(edited_probe.0, [12, 10]);
+        assert_eq!(edited_probe.1, edited_drawing.1);
+        eprintln!(
+            "F385_PROJECTED_OUTER_ID_LEXICAL public_accept=[9,10] edited=[9,10] independent_probe=[12,10] same_picture_graph=true"
+        );
         remap_equivalent_story_relationships(&left, &mut right, &[], &[]).unwrap();
         let left_part = left.package.get_part(&owner).unwrap();
         let right_part = right.package.get_part(&owner).unwrap();
@@ -49694,6 +50852,10 @@ mod tests {
 
     #[test]
     fn fx245_shared_chart_cycles_and_opaque_sidecars_survive_collision_remapping() {
+        use super::{
+            COMMENT_COMPARISON_REL, DRAWING_DEBT_CLOSE, DRAWING_DEBT_OPEN, DRAWING_DEBT_PART,
+        };
+
         let mut original = fx245_document(14.0, "End of report.");
         original
             .add_chart(
@@ -49761,11 +50923,50 @@ mod tests {
             .compare(&edited, "Reviewer", "2026-01-01T00:00:00Z")
             .unwrap();
         let redline = Document::from_bytes(&redline.to_bytes().unwrap()).unwrap();
+        let receipt_links = |doc: &Document| {
+            doc.package
+                .part_rels
+                .iter()
+                .flat_map(|(owner, rels)| rels.items.iter().map(move |link| (owner.as_str(), link)))
+                .chain(
+                    doc.package
+                        .package_rels
+                        .items
+                        .iter()
+                        .map(|link| ("/", link)),
+                )
+                .filter(|(owner, link)| {
+                    OpcPackage::resolve_rel_target(owner, &link.target)
+                        .eq_ignore_ascii_case(DRAWING_DEBT_PART)
+                })
+                .map(|(owner, link)| {
+                    (
+                        owner == doc.doc_part_name.as_str(),
+                        link.rel_type == COMMENT_COMPARISON_REL,
+                        link.target_mode.is_none(),
+                    )
+                })
+                .collect::<Vec<_>>()
+        };
+        assert!(!original_parts.contains_key(DRAWING_DEBT_PART));
+        let receipt = redline.package.get_part(DRAWING_DEBT_PART).unwrap();
+        assert!(receipt.starts_with(DRAWING_DEBT_OPEN.as_bytes()));
+        assert!(receipt.ends_with(DRAWING_DEBT_CLOSE.as_bytes()));
+        assert_eq!(
+            redline
+                .package
+                .content_types
+                .override_for(DRAWING_DEBT_PART),
+            Some("application/xml")
+        );
+        assert_eq!(receipt_links(&redline), [(true, true, true)]);
         let added = redline
             .package
             .parts
             .iter()
-            .filter(|(name, _)| !original_parts.contains_key(*name))
+            .filter(|(name, _)| {
+                name.as_str() != DRAWING_DEBT_PART && !original_parts.contains_key(*name)
+            })
             .collect::<Vec<_>>();
         assert_eq!(
             added.len(),
@@ -49780,6 +50981,17 @@ mod tests {
         );
         let (accepted, rejected) = fx245_resolve_pair(original, edited);
         for doc in [&accepted, &rejected] {
+            assert!(doc.package.get_part(DRAWING_DEBT_PART).is_none());
+            assert!(
+                doc.package
+                    .content_types
+                    .override_for(DRAWING_DEBT_PART)
+                    .is_none()
+            );
+            assert!(receipt_links(doc).is_empty());
+            for &(name, bytes) in &added {
+                assert_eq!(doc.package.get_part(name), Some(bytes.as_slice()));
+            }
             let ids = doc
                 .document
                 .body
@@ -50540,7 +51752,7 @@ mod tests {
     }
     fn issue425_anchored_policy_fixture(inner: &str, alternate: bool) -> Document {
         let drawing = format!(
-            r#"<w:drawing><wp:anchor simplePos="0" relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="1270000" cy="635000"/><wp:docPr id="9" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>{inner}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>"#
+            r#"<w:drawing><wp:anchor simplePos="0" relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="1270000" cy="635000"/><wp:wrapNone/><wp:docPr id="9" name="Box"/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent>{inner}</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing>"#
         );
         let host = if alternate {
             format!(
@@ -50557,6 +51769,761 @@ mod tests {
             .package
             .set_part(&document.doc_part_name, xml.into_bytes());
         Document::from_package(document.package).unwrap()
+    }
+
+    fn q3508_word_artifact(label: &str, bytes: &[u8]) {
+        use std::io::Write;
+
+        if let Some(root) = std::env::var_os("RDOCX_Q3508_WORD_OUTPUT") {
+            let path = std::path::PathBuf::from(root).join(format!("{label}.docx"));
+            std::fs::OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .open(path)
+                .unwrap()
+                .write_all(bytes)
+                .unwrap();
+        }
+    }
+
+    fn q3508_pending_record(doc: &Document) -> (Vec<u8>, serde_json::Value) {
+        use super::*;
+        let xml = std::str::from_utf8(doc.package.get_part(DRAWING_DEBT_PART).unwrap()).unwrap();
+        let bytes = base64::engine::general_purpose::STANDARD
+            .decode(
+                xml.strip_prefix(DRAWING_DEBT_OPEN)
+                    .unwrap()
+                    .strip_suffix(DRAWING_DEBT_CLOSE)
+                    .unwrap(),
+            )
+            .unwrap();
+        let value = serde_json::from_slice(&bytes).unwrap();
+        (bytes, value)
+    }
+
+    fn q3508_assert_consumed(doc: &Document) {
+        use super::*;
+        assert!(doc.story_revisions().unwrap().is_empty());
+        assert!(!doc.package.contains_part(DRAWING_DEBT_PART));
+        assert!(
+            !doc.package
+                .content_types
+                .overrides
+                .contains_key(DRAWING_DEBT_PART)
+        );
+        assert!(
+            !doc.package
+                .part_rels
+                .iter()
+                .any(|(part, rels)| rels.items.iter().any(|edge| {
+                    crate::document::relationship_is_internal(edge)
+                        && OpcPackage::resolve_rel_target(part, &edge.target) == DRAWING_DEBT_PART
+                }))
+        );
+        let raw = doc.package.get_part(&doc.doc_part_name).unwrap();
+        assert!(
+            !raw.windows(DRAWING_DEBT_NS.len())
+                .any(|part| part == DRAWING_DEBT_NS.as_bytes())
+        );
+    }
+
+    fn q3508_physical_drawings(
+        doc: &Document,
+        role: super::ExtendedDrawingRole,
+    ) -> Vec<(Vec<u32>, Option<Vec<u8>>, String)> {
+        use super::*;
+        let raw = std::str::from_utf8(doc.package.get_part(&doc.doc_part_name).unwrap()).unwrap();
+        let tree = crate::revision::XmlTree::parse(raw.as_bytes()).unwrap();
+        tree.elements
+            .iter()
+            .filter_map(|node| {
+                if !node.word || node.local != "r" {
+                    return None;
+                }
+                let parent = publication_parent_at(raw, node.start).unwrap();
+                let run = &raw[node.start..node.end];
+                let found = extended_drawing_publication(run, &parent, role)?;
+                let ids = found
+                    .ids
+                    .into_iter()
+                    .map(|(span, _)| run[span].parse::<u32>().unwrap())
+                    .collect();
+                let picture = found.embed.map(|id| {
+                    let graph =
+                        drawing_picture_graph(&doc.package, &doc.doc_part_name, &id).unwrap();
+                    doc.package.get_part(&graph.target).unwrap().to_vec()
+                });
+                Some((ids, picture, run.to_owned()))
+            })
+            .collect()
+    }
+
+    #[test]
+    fn q3508_compatibility_debt_remaps_choice_and_preserves_opaque_fallback() {
+        use super::*;
+        let make = |text: &str| {
+            issue425_anchored_policy_fixture(
+                &format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"),
+                true,
+            )
+        };
+        let [mut old, new] = [make("Old choice."), make("New choice.")];
+        let fallback = |run: &str| {
+            let start = run.find("<mc:Fallback>").unwrap();
+            let end = run.find("</mc:Fallback>").unwrap() + "</mc:Fallback>".len();
+            run[start..end].to_owned()
+        };
+        let before = q3508_physical_drawings(&old, ExtendedDrawingRole::Compatibility);
+        let literal = fallback(&before[0].2);
+        old.compare_with_options(
+            &new,
+            "Q3508",
+            "2026-11-28T00:00:00Z",
+            &ComparisonOptions {
+                ignore_formatting: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        let pending = old.to_bytes().unwrap();
+        q3508_word_artifact("raw-pending", &pending);
+        let actual = Document::from_bytes(&pending).unwrap();
+        let (_, row) = q3508_pending_record(&actual);
+        let [row] = row["rows"].as_array().unwrap().as_slice() else {
+            panic!("one selected choice row")
+        };
+        assert_eq!(row["extended"]["role"], "compatibility");
+        let drawings = q3508_physical_drawings(&actual, ExtendedDrawingRole::Compatibility);
+        assert_eq!(drawings.len(), 2);
+        assert_eq!(drawings[0].0, [9]);
+        assert_ne!(drawings[1].0, [9]);
+        assert!(
+            drawings
+                .iter()
+                .all(|drawing| fallback(&drawing.2) == literal)
+        );
+        for (accept, label, text) in [
+            (true, "raw-accept", "New choice."),
+            (false, "raw-reject", "Old choice."),
+        ] {
+            let mut resolved = Document::from_bytes(&pending).unwrap();
+            if accept {
+                resolved.accept_all().unwrap();
+            } else {
+                resolved.reject_all().unwrap();
+            }
+            let bytes = resolved.to_bytes().unwrap();
+            q3508_word_artifact(label, &bytes);
+            let resolved = Document::from_bytes(&bytes).unwrap();
+            q3508_assert_consumed(&resolved);
+            let drawings = q3508_physical_drawings(&resolved, ExtendedDrawingRole::Compatibility);
+            assert_eq!(drawings.len(), 1);
+            assert_eq!(drawings[0].0, [9]);
+            assert!(drawings[0].2.contains(text));
+            assert_eq!(fallback(&drawings[0].2), literal);
+        }
+    }
+
+    #[test]
+    fn q3508_compatibility_refuses_crossed_choices_and_inactive_drawing_id_lookalikes() {
+        use super::*;
+        let make = |text: &str, from: &str, to: &str| {
+            let mut doc = issue425_anchored_policy_fixture(
+                &format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"),
+                true,
+            );
+            let part = doc.doc_part_name.clone();
+            let source = std::str::from_utf8(doc.package.get_part(&part).unwrap()).unwrap();
+            assert_eq!(source.matches(from).count(), 1);
+            doc.package
+                .set_part(&part, source.replacen(from, to, 1).into_bytes());
+            Document::from_package(doc.package).unwrap()
+        };
+        let original_choice = r#"<mc:Choice Requires="wps">"#;
+        let crossed_choice = concat!(
+            r#"<mc:Choice xmlns:unknown="urn:q3508-inactive" Requires="unknown"><w:r/></mc:Choice>"#,
+            r#"<mc:Choice Requires="wps">"#,
+        );
+        let options = ComparisonOptions {
+            ignore_formatting: true,
+            ..Default::default()
+        };
+        let mut crossed = make("Old selected.", original_choice, original_choice);
+        let edited = make("New selected.", original_choice, crossed_choice);
+        let path = |doc: &Document| {
+            let source =
+                std::str::from_utf8(doc.package.get_part(&doc.doc_part_name).unwrap()).unwrap();
+            let tree = crate::revision::XmlTree::parse(source.as_bytes()).unwrap();
+            tree.elements
+                .iter()
+                .filter_map(|node| {
+                    if !node.word || node.local != "r" {
+                        return None;
+                    }
+                    let context = publication_parent_at(source, node.start).unwrap();
+                    let actual = extended_drawing_publication(
+                        &source[node.start..node.end],
+                        &context,
+                        ExtendedDrawingRole::Compatibility,
+                    )?;
+                    Some(actual.ids[0].1[2].2)
+                })
+                .next()
+        };
+        assert_eq!(path(&crossed), Some(0));
+        assert_eq!(path(&edited), Some(1));
+        let before = crossed.to_bytes().unwrap();
+        let error = crossed
+            .compare_with_options(&edited, "Q3508", "2026-11-28T00:00:00Z", &options)
+            .unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "comparison changed a qualified textbox owner path at body/paragraph[0]"
+        );
+        assert_eq!(crossed.to_bytes().unwrap(), before);
+        q3508_assert_consumed(&crossed);
+
+        for decoy in [
+            r#"<foreign:docPr xmlns:foreign="urn:q3508-foreign" id="9"/>"#,
+            r#"<wp:docPr id="27"/>"#,
+        ] {
+            let fallback = format!("<mc:Fallback>{decoy}");
+            let mut old = make("Old selected.", "<mc:Fallback>", &fallback);
+            let new = make("New selected.", "<mc:Fallback>", &fallback);
+            assert_eq!(path(&old), None);
+            assert_eq!(path(&new), None);
+            let before = old.to_bytes().unwrap();
+            let error = old
+                .compare_with_options(&new, "Q3508", "2026-11-28T00:00:00Z", &options)
+                .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!(
+                    "duplicate drawing id 9 in authored XML of part {}",
+                    old.doc_part_name
+                )
+            );
+            assert_eq!(old.to_bytes().unwrap(), before);
+            q3508_assert_consumed(&old);
+        }
+    }
+
+    fn q3508_typed_input(text: &str, other_picture: bool) -> Document {
+        use super::*;
+        let (mut document, part, _) =
+            f385_related_field_document(crate::StoryKind::TextBox, text).unwrap();
+        if other_picture {
+            let id = document
+                .package
+                .get_part_rels(&part)
+                .unwrap()
+                .items
+                .iter()
+                .find(|edge| edge.rel_type == rel_types::IMAGE)
+                .unwrap()
+                .id
+                .clone();
+            document.replace_image(&id, F385_OTHER_PNG).unwrap();
+        }
+        Document::from_bytes(&document.to_bytes().unwrap()).unwrap()
+    }
+
+    #[test]
+    fn q3508_typed_two_occurrences_roundtrip_through_fully_settled_mixed_decision() {
+        use super::*;
+        let role = ExtendedDrawingRole::TextboxPicture;
+        for (ignore_formatting, label) in [(false, "typed-generic"), (true, "typed-projected")] {
+            let [mut old, new] = [
+                q3508_typed_input("Old picture.", false),
+                q3508_typed_input("New picture.", true),
+            ];
+            let [before, after] =
+                [&old, &new].map(|doc| q3508_physical_drawings(doc, role).remove(0).1);
+            assert_ne!(before, after);
+            old.compare_with_options(
+                &new,
+                "Q3508",
+                "2026-11-28T00:00:00Z",
+                &ComparisonOptions {
+                    ignore_formatting,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            let pending = old.to_bytes().unwrap();
+            q3508_word_artifact(&format!("{label}-pending"), &pending);
+            let mut mixed = Document::from_bytes(&pending).unwrap();
+            let (_, record) = q3508_pending_record(&mixed);
+            assert_eq!(record["version"], 2);
+            let [row] = record["rows"].as_array().unwrap().as_slice() else {
+                panic!("one whole-run two-ID row")
+            };
+            assert_eq!(row["extended"]["role"], "textbox-picture");
+            let pairs = q3508_physical_drawings(&mixed, role);
+            assert_eq!(pairs.len(), 2);
+            assert_eq!(pairs[0].0, [9, 10]);
+            assert_eq!(pairs[0].1, before);
+            let temporary = &pairs[1].0;
+            assert_eq!(temporary.len(), 2);
+            assert!(temporary.iter().all(|value| *value > 10));
+            assert_ne!(temporary[0], temporary[1]);
+            assert_eq!(pairs[1].1, after);
+            assert!(
+                pairs
+                    .iter()
+                    .all(|pair| pair.2.contains("fldCharType='begin'"))
+            );
+            assert_eq!(mixed.story_revisions().unwrap().len(), 2);
+            let insertion = row["new"]["revision"].as_i64().unwrap() as i32;
+            let deletion = row["old"]["revision"].as_i64().unwrap() as i32;
+            assert_eq!(mixed.accept_revision_id(insertion).unwrap(), 1);
+            let mut mixed = Document::from_bytes(&mixed.to_bytes().unwrap()).unwrap();
+            assert_eq!(mixed.story_revisions().unwrap().len(), 1);
+            assert_eq!(q3508_pending_record(&mixed).1["version"], 2);
+            assert_eq!(q3508_physical_drawings(&mixed, role)[1].0, *temporary);
+            assert_eq!(mixed.reject_revision_id(deletion).unwrap(), 1);
+            let mixed = Document::from_bytes(&mixed.to_bytes().unwrap()).unwrap();
+            q3508_assert_consumed(&mixed);
+            let drawings = q3508_physical_drawings(&mixed, role);
+            assert_eq!(drawings.len(), 2);
+            assert_eq!(drawings[0].0, [9, 10]);
+            assert_eq!(drawings[1].0, *temporary);
+            assert_eq!(drawings[0].1, before);
+            assert_eq!(drawings[1].1, after);
+            assert!(
+                drawings
+                    .iter()
+                    .all(|view| view.2.contains("fldCharType='begin'"))
+            );
+            for (accept, operation, expected) in
+                [(true, "accept", &after), (false, "reject", &before)]
+            {
+                let mut resolved = Document::from_bytes(&pending).unwrap();
+                if accept {
+                    resolved.accept_all().unwrap();
+                } else {
+                    resolved.reject_all().unwrap();
+                }
+                let resolved_bytes = resolved.to_bytes().unwrap();
+                q3508_word_artifact(&format!("{label}-{operation}"), &resolved_bytes);
+                let resolved = Document::from_bytes(&resolved_bytes).unwrap();
+                q3508_assert_consumed(&resolved);
+                let drawings = q3508_physical_drawings(&resolved, role);
+                assert_eq!(drawings.len(), 1);
+                assert_eq!(drawings[0].0, [9, 10]);
+                assert_eq!(&drawings[0].1, expected);
+            }
+        }
+    }
+
+    #[test]
+    fn q3508_half_matches_keep_exact_original_failure_in_both_typed_routes() {
+        use super::*;
+        for ignore_formatting in [false, true] {
+            for (changed, colliding) in [(9, 10), (10, 9)] {
+                let mut old = q3508_typed_input("Old picture.", false);
+                let mut new = q3508_typed_input("New picture.", false);
+                let part = new.doc_part_name.clone();
+                let source = std::str::from_utf8(new.package.get_part(&part).unwrap()).unwrap();
+                let needle = format!(r#"wp:docPr id="{changed}""#);
+                assert_eq!(source.matches(&needle).count(), 1);
+                new.package.set_part(
+                    &part,
+                    source
+                        .replacen(&needle, r#"wp:docPr id="12""#, 1)
+                        .into_bytes(),
+                );
+                let new = Document::from_package(new.package).unwrap();
+                let next = q3508_physical_drawings(&new, ExtendedDrawingRole::TextboxPicture);
+                assert_eq!(next[0].0, if changed == 9 { [12, 10] } else { [9, 12] });
+                let before = old.to_bytes().unwrap();
+                Q3508_ID_DECISIONS
+                    .with(|capture| assert!(capture.replace(Some(Vec::new())).is_none()));
+                let outcome = old.compare_with_options(
+                    &new,
+                    "Q3508",
+                    "2026-11-28T00:00:00Z",
+                    &ComparisonOptions {
+                        ignore_formatting,
+                        ..Default::default()
+                    },
+                );
+                let decisions = Q3508_ID_DECISIONS.with(|capture| capture.take().unwrap());
+                let [(ids, debt, occupied)] = decisions.as_slice() else {
+                    panic!("one actual paired ID decision: {decisions:?}")
+                };
+                assert_eq!(ids, &[vec![9, 10], next[0].0.clone()]);
+                assert_eq!((*debt, *occupied), (0, 3));
+                assert_eq!(
+                    outcome.unwrap_err().to_string(),
+                    format!("duplicate drawing id {colliding} in authored XML of part {part}")
+                );
+                assert_eq!(old.to_bytes().unwrap(), before);
+                q3508_assert_consumed(&old);
+            }
+        }
+    }
+
+    #[test]
+    fn q3508_current_publisher_requires_its_actual_frame_and_projected_continuation() {
+        use super::*;
+        let competitor = q3508_typed_input("Independent owner.", false);
+        let source = std::str::from_utf8(
+            competitor
+                .package
+                .get_part(&competitor.doc_part_name)
+                .unwrap(),
+        )
+        .unwrap();
+        let (body, scopes) = main_body_source(source.as_bytes()).unwrap();
+        let body = &source[body];
+        let spans = story_content_spans(body, &scopes).unwrap();
+        let model = story_document(body, &scopes).unwrap();
+        let held = HeldRevisions::of(body, &spans, &scopes, false).unwrap();
+        let options = ComparisonOptions {
+            ignore_formatting: true,
+            ..Default::default()
+        };
+        for (raw, case) in [
+            (false, Q3508Perturbation::WrongFrame),
+            (false, Q3508Perturbation::AbsentContinuation),
+            (false, Q3508Perturbation::CrossedContinuation),
+            (true, Q3508Perturbation::AbsentContinuation),
+            (true, Q3508Perturbation::CrossedContinuation),
+        ] {
+            let frame = if matches!(case, Q3508Perturbation::WrongFrame) {
+                let mut frame = SourceSnapshots {
+                    story: "body".to_owned(),
+                    ..Default::default()
+                };
+                frame.body(&model, (body, &spans, &scopes), &held).unwrap();
+                assert!(!frame.runs.is_empty());
+                Some(frame)
+            } else {
+                None
+            };
+            let make = |text| {
+                if raw {
+                    issue425_anchored_policy_fixture(
+                        &format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"),
+                        true,
+                    )
+                } else {
+                    q3508_typed_input(text, false)
+                }
+            };
+            let [mut old, mut new] = [make("Old figure."), make("New figure.")];
+            let before = old.to_bytes().unwrap();
+            let before_new = new.to_bytes().unwrap();
+            Q3508_QUALIFICATION_CONTROL.with(|slot| {
+                assert!(
+                    slot.replace(Some(Q3508QualificationControl {
+                        perturbation: case,
+                        frame,
+                        before: None,
+                        after: None,
+                    }))
+                    .is_none()
+                );
+            });
+            let failure = old.compare_with_options(&new, "Q3508", "2026-11-28T00:00:00Z", &options);
+            let observed = Q3508_QUALIFICATION_CONTROL.with(|slot| slot.take().unwrap());
+            let (allocator, debt) = observed
+                .before
+                .as_ref()
+                .expect("actual old frame/continuation boundary");
+            assert!(!allocator.is_empty());
+            assert_eq!(*debt, 0);
+            assert_eq!(observed.after, observed.before);
+            assert_eq!(
+                failure.unwrap_err().to_string(),
+                format!(
+                    "duplicate drawing id 9 in authored XML of part {}",
+                    old.doc_part_name
+                ),
+            );
+            assert_eq!(old.to_bytes().unwrap(), before);
+            assert_eq!(new.to_bytes().unwrap(), before_new);
+            q3508_assert_consumed(&old);
+            old.compare_with_options(&new, "Q3508", "2026-11-28T00:00:00Z", &options)
+                .unwrap();
+            assert_eq!(q3508_pending_record(&old).1["version"], 2);
+            assert_eq!(old.story_revisions().unwrap().len(), 2);
+        }
+    }
+
+    #[test]
+    fn q3508_actual_run_roles_refuse_opaque_candidates_and_exhausted_allocation() {
+        use super::*;
+        let doc = q3508_typed_input("Owner.", false);
+        let role = ExtendedDrawingRole::TextboxPicture;
+        let source =
+            std::str::from_utf8(doc.package.get_part(&doc.doc_part_name).unwrap()).unwrap();
+        let tree = crate::revision::XmlTree::parse(source.as_bytes()).unwrap();
+        let (run, context, physical) = tree
+            .elements
+            .iter()
+            .filter_map(|node| {
+                if !node.word || node.local != "r" {
+                    return None;
+                }
+                let context = publication_parent_at(source, node.start).unwrap();
+                let raw = &source[node.start..node.end];
+                let physical = extended_drawing_publication(raw, &context, role)?;
+                Some((raw, context, physical))
+            })
+            .next()
+            .unwrap();
+        for changed in [
+            run.replacen(r#"<wp:docPr id="9""#, r#"<wp:docPr id="9" id="12""#, 1),
+            run.replacen(
+                "<wps:bodyPr/>",
+                r#"<wps:bodyPr><wp:docPr id="12"/></wps:bodyPr>"#,
+                1,
+            ),
+            run.replacen(" r:embed=", " r:link=", 1),
+        ] {
+            assert_ne!(changed, run);
+            assert!(extended_drawing_publication(&changed, &context, role).is_none());
+        }
+        let graph = drawing_picture_graph(
+            &doc.package,
+            &doc.doc_part_name,
+            physical.embed.as_deref().unwrap(),
+        )
+        .unwrap();
+        let input = ExtendedDrawingInput {
+            role,
+            owners: [1, 2],
+            hosts: [0..run.len(), 0..run.len()],
+            ids: physical
+                .ids
+                .into_iter()
+                .map(|(span, path)| (run[span].parse().unwrap(), path))
+                .collect(),
+            pictures: Some([graph.clone(), graph]),
+        };
+        let mut occupied = HashSet::from([9, 10, u32::MAX - 1]);
+        let expected = occupied.clone();
+        assert_eq!(
+            extended_drawing_debt(input, [run, run], &context, [0, 1], &mut occupied)
+                .err()
+                .unwrap()
+                .to_string(),
+            "drawing id range is exhausted",
+        );
+        assert_eq!(occupied, expected);
+    }
+
+    #[test]
+    fn q3508_two_id_inverse_declines_an_exact_stale_nested_receipt() {
+        use super::*;
+        let [mut old, new] = [
+            q3508_typed_input("Old picture.", false),
+            q3508_typed_input("New picture.", false),
+        ];
+        old.compare(&new, "Q3508", "2026-11-28T00:00:00Z").unwrap();
+        let mut pending = Document::from_bytes(&old.to_bytes().unwrap()).unwrap();
+        let (_, mut record) = q3508_pending_record(&pending);
+        let row = &mut record["rows"][0];
+        assert_eq!(row["extended"]["ids"].as_array().unwrap().len(), 2);
+        assert_eq!(row["extended"]["ids"][1]["original"], 10);
+        let insertion = row["new"]["revision"].as_i64().unwrap() as i32;
+        row["extended"]["ids"][1]["temporary"] = serde_json::json!(37);
+        let data = serde_json::to_vec(&record).unwrap();
+        let marked = format!(
+            "{DRAWING_DEBT_OPEN}{}{DRAWING_DEBT_CLOSE}",
+            base64::engine::general_purpose::STANDARD.encode(data)
+        );
+        pending
+            .package
+            .set_part(DRAWING_DEBT_PART, marked.into_bytes());
+        let before = pending.to_bytes().unwrap();
+        let mut pending = Document::from_bytes(&before).unwrap();
+        let error = pending.accept_revision_id(insertion).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "drawing inverse extended physical binding changed"
+        );
+        assert_eq!(pending.to_bytes().unwrap(), before);
+    }
+
+    fn q3508_mixed_pending_package() -> Vec<u8> {
+        use super::*;
+        let make = |label: &str, other_picture| {
+            let typed = q3508_typed_input(label, other_picture);
+            let ordinary = issue425_anchored_policy_fixture(
+                &format!("<w:p><w:r><w:t>Direct {label}</w:t></w:r></w:p>"),
+                false,
+            );
+            let first = |doc: &Document| {
+                let xml =
+                    std::str::from_utf8(doc.package.get_part(&doc.doc_part_name).unwrap()).unwrap();
+                let (range, bindings) = main_body_source(xml.as_bytes()).unwrap();
+                let body = &xml[range];
+                let spans = story_content_spans(body, &bindings).unwrap();
+                source_fragment(&body[spans[0].clone()], &bindings).unwrap()
+            };
+            let direct = first(&ordinary).replacen(r#"wp:docPr id="9""#, r#"wp:docPr id="31""#, 1);
+            let changed = format!(
+                "{}<w:p><w:r><w:t>Stable boundary.</w:t></w:r></w:p>{direct}",
+                first(&typed)
+            );
+            f385_replace_body(typed, &changed).unwrap()
+        };
+        let [mut old, new] = [make("Old", false), make("New", true)];
+        old.compare_with_options(
+            &new,
+            "Q3508",
+            "2026-11-28T00:00:00Z",
+            &ComparisonOptions {
+                ignore_formatting: true,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        old.to_bytes().unwrap()
+    }
+
+    #[test]
+    fn q3508_mixed_envelope_transports_and_downgrades_in_both_real_resolution_orders() {
+        use super::*;
+        let bytes = q3508_mixed_pending_package();
+        q3508_word_artifact("mixed-pending", &bytes);
+        let pending = Document::from_bytes(&bytes).unwrap();
+        let (_, record) = q3508_pending_record(&pending);
+        assert_eq!(record["version"], 2);
+        let rows = record["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        let by_role = [false, true].map(|extended| {
+            let row = rows
+                .iter()
+                .find(|row| row.get("extended").is_some() == extended)
+                .unwrap();
+            ["old", "new"].map(|side| row[side]["revision"].as_i64().unwrap() as i32)
+        });
+        for first in [0, 1] {
+            let mut staged = Document::from_bytes(&bytes).unwrap();
+            let [deletion, insertion] = by_role[first];
+            assert_eq!(staged.accept_revision_id(deletion).unwrap(), 1);
+            assert_eq!(staged.accept_revision_id(insertion).unwrap(), 1);
+            let output = staged.to_bytes().unwrap();
+            if first == 1 {
+                q3508_word_artifact("mixed-downgraded", &output);
+            }
+            let mut reopened = Document::from_bytes(&output).unwrap();
+            let (wire, record) = q3508_pending_record(&reopened);
+            assert_eq!(record["version"], if first == 1 { 1 } else { 2 });
+            let [row] = record["rows"].as_array().unwrap().as_slice() else {
+                panic!("one surviving owner")
+            };
+            if first == 1 {
+                assert!(row.get("extended").is_none());
+                assert_eq!(row["original_id"], 31);
+                assert!(row["locator"].as_str().unwrap().starts_with("v1:"));
+                assert_eq!(
+                    wire,
+                    serde_json::to_vec(&serde_json::json!({"version":1,"rows":[row]})).unwrap()
+                );
+            } else {
+                assert_eq!(row["extended"]["role"], "textbox-picture");
+            }
+            let [deletion, insertion] = by_role[1 - first];
+            assert_eq!(reopened.accept_revision_id(deletion).unwrap(), 1);
+            assert_eq!(reopened.accept_revision_id(insertion).unwrap(), 1);
+            let settled = Document::from_bytes(&reopened.to_bytes().unwrap()).unwrap();
+            q3508_assert_consumed(&settled);
+            let typed = q3508_physical_drawings(&settled, ExtendedDrawingRole::TextboxPicture);
+            assert_eq!(typed.len(), 1);
+            assert_eq!(typed[0].0, [9, 10]);
+            assert_eq!(typed[0].1.as_deref(), Some(F385_OTHER_PNG));
+            let source =
+                std::str::from_utf8(settled.package.get_part(&settled.doc_part_name).unwrap())
+                    .unwrap();
+            assert_eq!(source.matches(r#"wp:docPr id="31""#).count(), 1);
+        }
+    }
+
+    #[test]
+    fn q3508_public_receiver_refuses_version_role_schema_and_crossed_mixed_rows_atomically() {
+        use super::*;
+        let bytes = q3508_mixed_pending_package();
+        let pending = Document::from_bytes(&bytes).unwrap();
+        let (_, record) = q3508_pending_record(&pending);
+        assert_eq!(record["version"], 2);
+        let rows = record["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        let extended = rows
+            .iter()
+            .position(|row| row.get("extended").is_some())
+            .unwrap();
+        assert_eq!(rows[extended]["extended"]["role"], "textbox-picture");
+        assert!(rows[1 - extended].get("original_id").is_some());
+        let selected = rows[extended]["new"]["revision"].as_i64().unwrap() as i32;
+
+        let mut valid = Document::from_bytes(&bytes).unwrap();
+        assert_eq!(valid.accept_revision_id(selected).unwrap(), 1);
+        let valid = Document::from_bytes(&valid.to_bytes().unwrap()).unwrap();
+        assert_eq!(valid.story_revisions().unwrap().len(), 3);
+        assert_eq!(q3508_pending_record(&valid).1["version"], 2);
+
+        let mut wrong_version = record.clone();
+        wrong_version["version"] = serde_json::json!(1);
+        let mut unknown_role = record.clone();
+        unknown_role["rows"][extended]["extended"]["role"] =
+            serde_json::json!("unrecognized-shape");
+        let mut unknown_field = record.clone();
+        unknown_field["rows"][extended]["extended"]["unrecognized_field"] = serde_json::json!(true);
+        let mut mixed_schema = record.clone();
+        mixed_schema["rows"][extended]["original_id"] = serde_json::json!(9);
+        let mut crossed = record.clone();
+        crossed["rows"][extended]["new"] = rows[1 - extended]["new"].clone();
+        crossed["rows"][1 - extended]["new"] = rows[extended]["new"].clone();
+        for (mutated, reason) in [
+            (wrong_version, "drawing inverse version is unsupported"),
+            (unknown_role, "drawing inverse extended role is invalid"),
+            (
+                unknown_field,
+                "drawing inverse extended record schema is invalid",
+            ),
+            (
+                mixed_schema,
+                "drawing inverse extended row schema is invalid",
+            ),
+            (
+                crossed,
+                "drawing inverse locator does not match its exact row",
+            ),
+        ] {
+            let mut staged = Document::from_bytes(&bytes).unwrap();
+            let encoded = base64::engine::general_purpose::STANDARD
+                .encode(serde_json::to_vec(&mutated).unwrap());
+            staged.package.set_part(
+                DRAWING_DEBT_PART,
+                format!("{DRAWING_DEBT_OPEN}{encoded}{DRAWING_DEBT_CLOSE}").into_bytes(),
+            );
+            let exact = staged.to_bytes().unwrap();
+            let mut staged = Document::from_bytes(&exact).unwrap();
+            let inventory = staged
+                .story_revisions()
+                .unwrap()
+                .iter()
+                .map(|item| item.id())
+                .collect::<Vec<_>>();
+            assert_eq!(inventory.len(), 4);
+            let error = staged.accept_revision_id(selected).unwrap_err().to_string();
+            assert!(error.contains(reason), "{selected}: {error}");
+            assert_eq!(staged.to_bytes().unwrap(), exact);
+            assert_eq!(
+                staged
+                    .story_revisions()
+                    .unwrap()
+                    .iter()
+                    .map(|item| item.id())
+                    .collect::<Vec<_>>(),
+                inventory
+            );
+        }
     }
 
     #[test]
@@ -59313,11 +61280,6 @@ mod tests {
                 return Err(fail());
             }
         }
-        let section_at = left.open_end - left.start - 1;
-        let mut expected_section = literal_section.to_owned();
-        if published {
-            expected_section.insert_str(section_at, &format!(" xmlns:w=\"{W_NS}\""));
-        }
         let outer_labels = ["outer-prefix", "outer-terminator"];
         let expected_outer_count = if owner == "nested" { 2 } else { 0 };
         if source_fragments
@@ -59438,8 +61400,9 @@ mod tests {
         fragments.push(TerminalLinkCustodyFragment {
             label: "final-direct-body-section",
             range: right.start..right.end,
-            expected: expected_section,
-            source_insertion: Some(section_at),
+            // Publication restores the authored opening in the qualified body frame.
+            expected: literal_section.to_owned(),
+            source_insertion: None,
         });
         Ok(fragments)
     }
@@ -59496,7 +61459,6 @@ mod tests {
             let published = source
                 .replace(neighbor, &closed_neighbor)
                 .replace(control, &closed_control)
-                .replace(section, &closed_section)
                 .replace(outer_prefix, &closed_prefix)
                 .replace(outer_terminator, &closed_terminator);
             let matches = |input: &str, output: &str, phase: &str| {
@@ -59539,7 +61501,9 @@ mod tests {
                 .filter(|fragment| fragment.label == "final-direct-body-section")
                 .collect::<Vec<_>>();
             assert_eq!(final_section.len(), 1);
-            assert_eq!(final_section[0].source_insertion, section.find('>'));
+            assert_eq!(final_section[0].source_insertion, None);
+            assert_eq!(final_section[0].expected, section);
+            assert_eq!(&published[final_section[0].range.clone()], section);
             let section_parent =
                 publication_parent_at(&source, source.find(section).unwrap()).unwrap();
             assert!(
@@ -59556,25 +61520,32 @@ mod tests {
                 "xmlns:w=\"urn:wrong-word\"",
                 1,
             );
+            let missing_destination_word =
+                published.replacen(&format!(" xmlns:w=\"{W_NS}\""), "", 1);
             assert!(!matches(&source_word, &published, "resolved-accept"));
             assert!(!matches(&source, &destination_word, "resolved-accept"));
+            assert!(!matches(
+                &source,
+                &missing_destination_word,
+                "resolved-accept"
+            ));
             for (name, changed) in [
                 (
-                    "section-missing-word",
-                    published.replacen(&closed_section, section, 1),
+                    "section-redundant-local-word",
+                    published.replacen(section, &closed_section, 1),
                 ),
                 (
                     "section-extra-binding",
                     published.replacen(
-                        &closed_section,
-                        &closed_section.replacen("<w:sectPr ", "<w:sectPr xmlns:q='urn:extra' ", 1),
+                        section,
+                        &section.replacen("<w:sectPr ", "<w:sectPr xmlns:q='urn:extra' ", 1),
                         1,
                     ),
                 ),
                 (
                     "section-duplicate-word",
                     published.replacen(
-                        &closed_section,
+                        section,
                         &closed_section.replacen(
                             &word_attribute,
                             &format!("{word_attribute}{word_attribute}"),
@@ -59586,15 +61557,15 @@ mod tests {
                 (
                     "section-local-word-shadow",
                     published.replacen(
-                        &closed_section,
+                        section,
                         &closed_section.replace(&word_attribute, " xmlns:w=\"urn:wrong-word\""),
                         1,
                     ),
                 ),
                 (
-                    "section-insertion-order",
+                    "section-redundant-local-word-first",
                     published.replacen(
-                        &closed_section,
+                        section,
                         &section.replacen("<w:sectPr ", &format!("<w:sectPr{word_attribute} "), 1),
                         1,
                     ),
@@ -59602,8 +61573,8 @@ mod tests {
                 (
                     "section-authored-order",
                     published.replacen(
-                        &closed_section,
-                        &closed_section.replace(
+                        section,
+                        &section.replace(
                             "xmlns:x='urn:F389' x:section='retained'",
                             "x:section='retained' xmlns:x='urn:F389'",
                         ),
@@ -59613,48 +61584,40 @@ mod tests {
                 (
                     "section-authored-spelling",
                     published.replacen(
-                        &closed_section,
-                        &closed_section.replace("x:section='retained'", "x:section=\"retained\""),
+                        section,
+                        &section.replace("x:section='retained'", "x:section=\"retained\""),
                         1,
                     ),
                 ),
                 (
                     "section-dropped-label",
-                    published.replacen(
-                        &closed_section,
-                        &closed_section.replace(" x:section='retained'", ""),
-                        1,
-                    ),
+                    published.replacen(section, &section.replace(" x:section='retained'", ""), 1),
                 ),
                 (
                     "section-changed-label",
                     published.replacen(
-                        &closed_section,
-                        &closed_section.replace("x:section='retained'", "x:section='changed'"),
+                        section,
+                        &section.replace("x:section='retained'", "x:section='changed'"),
                         1,
                     ),
                 ),
                 (
                     "section-dropped-authored-x",
-                    published.replacen(
-                        &closed_section,
-                        &closed_section.replace(" xmlns:x='urn:F389'", ""),
-                        1,
-                    ),
+                    published.replacen(section, &section.replace(" xmlns:x='urn:F389'", ""), 1),
                 ),
                 (
                     "section-wrong-authored-x",
                     published.replacen(
-                        &closed_section,
-                        &closed_section.replace("xmlns:x='urn:F389'", "xmlns:x='urn:wrong'"),
+                        section,
+                        &section.replace("xmlns:x='urn:F389'", "xmlns:x='urn:wrong'"),
                         1,
                     ),
                 ),
                 (
                     "section-foreign-attribute",
                     published.replacen(
-                        &closed_section,
-                        &closed_section.replacen(
+                        section,
+                        &section.replacen(
                             " x:section='retained'",
                             " x:section='retained' x:extra='changed'",
                             1,
@@ -59665,61 +61628,50 @@ mod tests {
                 (
                     "section-child-word-instead",
                     published.replacen(
-                        &closed_section,
+                        section,
                         &section.replacen("<w:pgSz ", &format!("<w:pgSz{word_attribute} "), 1),
                         1,
                     ),
                 ),
                 (
                     "section-geometry",
-                    published.replacen(
-                        &closed_section,
-                        &closed_section.replace("12240", "12241"),
-                        1,
-                    ),
+                    published.replacen(section, &section.replace("12240", "12241"), 1),
                 ),
                 (
                     "section-child-attribute-order",
                     published.replacen(
-                        &closed_section,
-                        &closed_section
-                            .replace("w:w='12240' w:h='15840'", "w:h='15840' w:w='12240'"),
+                        section,
+                        &section.replace("w:w='12240' w:h='15840'", "w:h='15840' w:w='12240'"),
                         1,
                     ),
                 ),
                 (
                     "section-opaque-before-child",
                     published.replacen(
-                        &closed_section,
-                        &closed_section.replace("<w:pgSz ", "<x:opaque/><w:pgSz "),
+                        section,
+                        &section.replace("<w:pgSz ", "<x:opaque/><w:pgSz "),
                         1,
                     ),
                 ),
                 (
                     "section-opaque-after-child",
                     published.replacen(
-                        &closed_section,
-                        &closed_section.replace("</w:sectPr>", "<x:opaque/></w:sectPr>"),
+                        section,
+                        &section.replace("</w:sectPr>", "<x:opaque/></w:sectPr>"),
                         1,
                     ),
                 ),
-                (
-                    "section-missing",
-                    published.replacen(&closed_section, "", 1),
-                ),
+                ("section-missing", published.replacen(section, "", 1)),
                 (
                     "section-duplicate",
-                    published.replacen(
-                        &closed_section,
-                        &format!("{closed_section}{closed_section}"),
-                        1,
-                    ),
+                    published.replacen(section, &format!("{section}{section}"), 1),
                 ),
                 (
                     "section-not-final",
                     published.replacen("</w:body>", "<w:p/></w:body>", 1),
                 ),
             ] {
+                assert_ne!(published, changed, "{owner}/{name} changed the fixture");
                 assert!(
                     !matches(&source, &changed, "resolved-accept"),
                     "{owner}/{name}"
@@ -59740,11 +61692,11 @@ mod tests {
                 "resolved-accept"
             ));
             assert!(!matches(&source_reordered, &published, "resolved-accept"));
-            let mut outside = published.replacen(&closed_section, "", 1);
-            outside = outside.replacen("</w:tc>", &format!("{closed_section}</w:tc>"), 1);
+            let mut outside = published.replacen(section, "", 1);
+            outside = outside.replacen("</w:tc>", &format!("{section}</w:tc>"), 1);
             assert!(!matches(&source, &outside, "resolved-accept"));
-            let mut before = published.replacen(&closed_section, "", 1);
-            before = before.replacen("<w:body>", &format!("<w:body>{closed_section}"), 1);
+            let mut before = published.replacen(section, "", 1);
+            before = before.replacen("<w:body>", &format!("<w:body>{section}"), 1);
             assert!(!matches(&source, &before, "resolved-accept"));
             let final_only_input = source
                 .replace(section, &closed_section)
