@@ -18206,3 +18206,7 @@ The existing opaque section envelope accepts only its private literal root. The 
 ## Q-S961-INT-3353, Keep one authored opaque paragraph property after rejecting justification
 
 The isolated public comparison reproduces a physical duplicate in the reopened rejected main story. The original paragraph properties have one opaque element before keepNext. Rejection leaves identical opaque elements before and after keepNext, and recompare reports retained formatting. The plain paragraph returns zero diagnostics. Trace the first handback that adds the second element, preserve the original qualified attribute and exact opaque payload, and check both resolution directions in each actual story.
+
+## Q-S961-INT-3354, Hand back the copied border property at the positioned writer
+
+The focused border replay reaches a selected paragraph border field with physical source and emitted ranges 7 through 137. Its copy is missing when the enclosing paragraph completes. Hand back the actual written field range only when the same current child root proves that copy. Keep the checked writer failure, unrelated fields, parent and generation checks, and raw-only or cleared border behavior.
