@@ -19512,3 +19512,15 @@ Independent review found that the protected bold guard introduced a forwarding-o
 ## Q-S961-INT-3674, Use the existing paragraph raw child representation for move eligibility
 
 The scoped moved-drawing core check found that CT_P stores raw child positions together with their bytes. Use the existing position-and-bytes predicate for each actual raw child. Keep the move ownership conditions and original source tests intact.
+
+## Q-S961-INT-3675, Read the exact version 3 move locator
+
+The corrected moved-drawing core compiles, but the original regression now reaches the inverse marker reader and is refused because it recognizes only the old locator shapes. Dispatch the reviewed move locator to its own canonical ID and temporary ID grammar. Preserve the exact version 1 and 2 parsing and invalid locator refusals.
+
+## Q-S961-INT-3676, Keep retained drawing custody checks ahead of the settled move proof
+
+Independent early source review found that the new settled move check ran before the existing retained pending-row validation. Preserve the original retained-custody error priority and validate the separate settled move witnesses afterward.
+
+## Q-S961-INT-3677, Keep ignored legacy fields from changing the inverse version
+
+Independent review found that a legacy row with an ignored move field could be reclassified as version 3. Discriminate the genuine new move role by its exact locator and schema. Preserve old version 1 and 2 row admission and mixed-row downgrade behavior.
