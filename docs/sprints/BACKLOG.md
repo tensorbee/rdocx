@@ -17681,3 +17681,7 @@ The original direct-binding canary panics before construction in the private ove
 ## Q-S961-INT-3449, Compare populated selected comment companion projections
 
 The actual second Source factory copy reaches the original storage, marker ancestry and decoded range checks, then sees one original graph part versus two after the preceding copy adds an unrelated companion part. Compare populated projections for the selected comment. Preserve checks for missing, extra or changed selected entries and all parser errors, definition ownership, exact rows, scopes and edges.
+
+## Q-S961-INT-3450, Encode the private persisted comparison receipt explicitly
+
+The private Run 5 binding compilation rejects the new optional Result in three receipt fields. Encode the reached mismatch list, comparison error and absent observation explicitly in JSON with the existing receipt conventions. Preserve the exact observed phase, real comparator and earlier errors without changing dependency features or shipping source.
