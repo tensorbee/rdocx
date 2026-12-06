@@ -17655,6 +17655,10 @@ impl<'a> PropertySide<'a> {
             &metadata.ids,
             None,
         )?;
+        let xml = place_paragraph_mark_toggles(&xml, &after, original, edited, metadata)
+            .ok()
+            .flatten()
+            .unwrap_or(xml);
         accepted.xml = (!xml.is_empty()).then_some(xml);
         Ok((accepted, rejected))
     }
@@ -23343,10 +23347,106 @@ fn paragraph_properties_xml(
         && let Some(span) = direct_word_element_spans(paragraph, "pPr")?.first()
     {
         let context = root_namespace_bindings(paragraph, "p", &[])?;
-        restore_current_property_roots(&output, &paragraph[span.clone()], &context)
+        let restored = restore_current_property_roots(&output, &paragraph[span.clone()], &context)?;
+        // Placement may only shorten a freshly generated toggle's own closure.
+        // An unavailable proof leaves the complete restored property source.
+        Ok(
+            place_paragraph_mark_toggles(&restored, &generated, original, edited, metadata)
+                .ok()
+                .flatten()
+                .unwrap_or(restored),
+        )
     } else {
         Ok(output)
     }
+}
+
+fn place_paragraph_mark_toggles(
+    current: &str,
+    generated: &str,
+    original: &CT_P,
+    edited: &CT_P,
+    metadata: &Metadata<'_>,
+) -> Result<Option<String>> {
+    let (Some(old_mark), Some(new_mark)) = (
+        original
+            .properties
+            .as_ref()
+            .and_then(|properties| properties.rpr.as_ref()),
+        edited
+            .properties
+            .as_ref()
+            .and_then(|properties| properties.rpr.as_ref()),
+    ) else {
+        return Ok(None);
+    };
+    let adds_bold = old_mark.bold.is_none() && new_mark.bold.is_some();
+    let adds_italic = old_mark.italic.is_none() && new_mark.italic.is_some();
+    if !(adds_bold || adds_italic) || !ordinary_whole_owner(original, metadata) {
+        return Ok(None);
+    }
+    let key = std::ptr::from_ref(original) as usize;
+    let mut frames = metadata
+        .source_frames
+        .iter()
+        .filter(|frame| frame.roots.contains_key(&key));
+    let Some(frame) = frames.next().filter(|_| frames.next().is_none()) else {
+        return Ok(None);
+    };
+    if frame.ambiguous_paragraphs.contains(&key) {
+        return Ok(None);
+    }
+    let (raw, parent) = &frame.roots[&key];
+    let Some((physical, paragraph_scope)) = frame.budget_sources.get(&key) else {
+        return Ok(None);
+    };
+    if raw != physical || actual_root_bindings(physical, parent)? != *paragraph_scope {
+        return Ok(None);
+    }
+
+    let source_properties = direct_word_element_spans_in_scope(physical, "pPr", paragraph_scope)?;
+    let [source_properties] = source_properties.as_slice() else {
+        return Ok(None);
+    };
+    let source_properties = &physical[source_properties.clone()];
+    let property_scope = actual_root_bindings(source_properties, paragraph_scope)?;
+    if actual_root_bindings(current, paragraph_scope)? != property_scope {
+        return Ok(None);
+    }
+
+    let original_marks =
+        direct_word_element_spans_in_scope(source_properties, "rPr", paragraph_scope)?;
+    let current_marks = direct_word_element_spans_in_scope(current, "rPr", paragraph_scope)?;
+    let generated_marks = direct_word_element_spans(generated, "rPr")?;
+    let ([original_mark], [current_mark], [generated_mark]) = (
+        original_marks.as_slice(),
+        current_marks.as_slice(),
+        generated_marks.as_slice(),
+    ) else {
+        return Ok(None);
+    };
+    let original_mark = &source_properties[original_mark.clone()];
+    let current_bytes = &current[current_mark.clone()];
+    if actual_root_bindings(current_bytes, &property_scope)?
+        != actual_root_bindings(original_mark, &property_scope)?
+    {
+        return Ok(None);
+    }
+    // Give the existing child comparison a self-contained read of the exact
+    // original mark. Only the physical parent above can authorize placement.
+    let original_marker_source = source_fragment(original_mark, &property_scope)?;
+    let Some(placed) = place_fresh_generated_toggle_children(
+        current_bytes,
+        Some(&original_marker_source),
+        Some(&generated[generated_mark.clone()]),
+        &property_scope,
+    )?
+    else {
+        return Ok(None);
+    };
+    let mut properties = current.to_owned();
+    properties.replace_range(current_mark.clone(), &placed);
+    Ok(Some(properties))
 }
 
 fn paragraph_properties_xml_impl(

@@ -415358,58 +415358,162 @@ fn issue425_property_sources_preserve_opaque_roots_and_precedence() {
                         expected_facts.retain(|(_, _, _, value)| {
                             value != "run > metadata" && value != "run child"
                         });
+                        #[derive(Default)]
+                        struct RunEvidence {
+                            start: usize,
+                            properties: usize,
+                            toggles: [usize; 2],
+                            property_notes: usize,
+                            opaque_children: usize,
+                            opaque_notes: usize,
+                        }
                         let mut reader = quick_xml::NsReader::from_str(&xml);
-                        let mut stack = Vec::new();
-                        let mut starts = Vec::new();
-                        let mut owner_payloads = Vec::new();
+                        let mut path: Vec<(bool, Vec<u8>)> = Vec::new();
                         let mut paragraph_index = 0;
+                        let mut selected: Option<RunEvidence> = None;
+                        let mut run_count = 0;
                         loop {
                             let before = reader.buffer_position() as usize;
                             let (namespace, event) = reader.read_resolved_event().unwrap();
+                            let word = matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD.as_bytes());
+                            let producer = matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:producer");
+                            let start = matches!(&event, quick_xml::events::Event::Start(_));
                             match event {
-                                quick_xml::events::Event::Start(element) => {
-                                    if element.local_name().as_ref() == b"p"
-                                        && matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD.as_bytes())
-                                    {
+                                quick_xml::events::Event::Start(element)
+                                | quick_xml::events::Event::Empty(element) => {
+                                    let local = element.local_name();
+                                    let local = local.as_ref();
+                                    if start && word && local == b"p" {
                                         paragraph_index += 1;
                                     }
-                                    let is_run_property = paragraph_index == 2
-                                        && element.local_name().as_ref() == b"r"
-                                        && matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD.as_bytes())
-                                        && stack.last().is_some_and(|local: &Vec<u8>| {
-                                            local.as_slice() == b"p"
+                                    if start
+                                        && word
+                                        && local == b"r"
+                                        && paragraph_index == 2
+                                        && path
+                                            .iter()
+                                            .map(|(word, local)| (*word, local.as_slice()))
+                                            .eq([
+                                                (true, b"document".as_slice()),
+                                                (true, b"body".as_slice()),
+                                                (true, b"p".as_slice()),
+                                            ])
+                                    {
+                                        assert!(selected.is_none());
+                                        assert_eq!(element.name().as_ref(), b"q:r");
+                                        selected = Some(RunEvidence {
+                                            start: before,
+                                            ..Default::default()
                                         });
-                                    starts.push(is_run_property.then_some(before));
-                                    stack.push(element.local_name().as_ref().to_vec());
+                                    }
+                                    if let Some(owner) = selected.as_mut() {
+                                        let is_properties = path.len() == 4 && local == b"rPr";
+                                        let direct_property_child = path.len() == 5
+                                            && path.last().is_some_and(|(word, local)| {
+                                                *word && local == b"rPr"
+                                            });
+                                        let is_opaque = direct_property_child && local == b"opaque";
+                                        if is_properties {
+                                            assert!(word && element.name().as_ref() == b"q:rPr");
+                                            owner.properties += 1;
+                                        }
+                                        if direct_property_child && (local == b"i" || local == b"b")
+                                        {
+                                            assert!(
+                                                word,
+                                                "foreign formatting lookalike: {element:?}"
+                                            );
+                                            let index = usize::from(local == b"b");
+                                            assert_eq!(
+                                                element.name().as_ref(),
+                                                if index == 0 { b"q:i" } else { b"q:b" }
+                                            );
+                                            assert!(
+                                                element.attributes().map(Result::unwrap).all(
+                                                    |attribute| attribute.key.as_ref() != b"xmlns"
+                                                        && !attribute
+                                                            .key
+                                                            .as_ref()
+                                                            .starts_with(b"xmlns:")
+                                                ),
+                                                "toggle must inherit its Word q binding"
+                                            );
+                                            owner.toggles[index] += 1;
+                                        }
+                                        if is_opaque {
+                                            assert!(
+                                                producer && element.name().as_ref() == b"w:opaque"
+                                            );
+                                            owner.opaque_children += 1;
+                                        }
+                                        if is_properties || is_opaque {
+                                            let mut notes = 0;
+                                            for attribute in
+                                                element.attributes().map(Result::unwrap)
+                                            {
+                                                if attribute.key.as_ref() == b"w:note" {
+                                                    let (namespace, name) = reader
+                                                        .resolver()
+                                                        .resolve_attribute(attribute.key);
+                                                    assert!(
+                                                        matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:producer")
+                                                            && name.as_ref() == b"note"
+                                                    );
+                                                    notes += 1;
+                                                }
+                                            }
+                                            if is_properties {
+                                                owner.property_notes += notes;
+                                            } else {
+                                                owner.opaque_notes += notes;
+                                            }
+                                        }
+                                    }
+                                    if start {
+                                        path.push((word, local.to_vec()));
+                                    }
                                 }
                                 quick_xml::events::Event::End(_) => {
-                                    if let Some(Some(start)) = starts.pop() {
-                                        owner_payloads
-                                            .push(&xml[start..reader.buffer_position() as usize]);
+                                    if path.len() == 4
+                                        && let Some(owner) = selected.take()
+                                    {
+                                        let raw =
+                                            &xml[owner.start..reader.buffer_position() as usize];
+                                        assert_eq!(
+                                            raw.matches(r#"w:note="run > metadata""#).count(),
+                                            1,
+                                            "{raw}"
+                                        );
+                                        assert_eq!(
+                                            raw.matches(r#"<w:opaque w:note="run child"/>"#)
+                                                .count(),
+                                            1,
+                                            "{raw}"
+                                        );
+                                        assert_eq!(
+                                            (
+                                                owner.properties,
+                                                owner.property_notes,
+                                                owner.opaque_children,
+                                                owner.opaque_notes
+                                            ),
+                                            (1, 1, 1, 1),
+                                            "{raw}"
+                                        );
+                                        assert_eq!(
+                                            owner.toggles,
+                                            if accept { [1, 0] } else { [0, 1] },
+                                            "{raw}"
+                                        );
+                                        run_count += 1;
                                     }
-                                    stack.pop();
+                                    path.pop().unwrap();
                                 }
                                 quick_xml::events::Event::Eof => break,
                                 _ => {}
                             }
                         }
-                        assert!(!owner_payloads.is_empty());
-                        for owner in owner_payloads {
-                            assert_eq!(
-                                owner.matches(r#"w:note="run > metadata""#).count(),
-                                1,
-                                "{owner}"
-                            );
-                            assert_eq!(
-                                owner.matches(r#"<w:opaque w:note="run child"/>"#).count(),
-                                1,
-                                "{owner}"
-                            );
-                            assert!(
-                                owner.contains(if accept { "w:i " } else { "q:b" }),
-                                "{owner}"
-                            );
-                        }
+                        assert!(selected.is_none() && run_count > 0);
                     }
                     assert_eq!(
                         actual_facts, expected_facts,
