@@ -19580,3 +19580,7 @@ Independent review found that matching digests could appear in a nonzero verdict
 ## Q-S961-INT-3691, Capture cancellation at the focused gate decision
 
 Independent review found that a cancellation could arrive during the terminal success decision. Mask the owned signals during restoration and capture handled and kernel-pending signals at the final cutoff. Withhold focused qualification if either set contains a cancellation.
+
+## Q-S961-INT-3692, Verify Word-saved moved-drawing custody through the native receiver
+
+Independent review found that the existing CLI and package audits cannot inspect live owner identity on Word-saved version 3 pending inputs. Reuse the native receiver and existing test module to check matching selection and exact unmatched operations on the actual closed Word copies. Bind the observed preserved, detectably stale or lost custody to the exact Word output and independent package evidence. Require the genuine surviving owner or specific atomic refusal. Complete custody loss leaves the Word gate unqualified.
