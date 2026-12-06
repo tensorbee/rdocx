@@ -19524,3 +19524,23 @@ Independent early source review found that the new settled move check ran before
 ## Q-S961-INT-3677, Keep ignored legacy fields from changing the inverse version
 
 Independent review found that a legacy row with an ignored move field could be reclassified as version 3. Discriminate the genuine new move role by its exact locator and schema. Preserve old version 1 and 2 row admission and mixed-row downgrade behavior.
+
+## Q-S961-INT-3678, Carry the proved drawing witness through its actual move paragraph merge
+
+The exact reordered-drawing body now reaches ordinary revision rendering and refuses paragraph merging while a new move witness is being observed. Restrict the additional merge proof to the authenticated move pair and its actual overlapping observed owners. Keep existing comparison leaf, ordinary and legacy merge refusal behavior.
+
+## Q-S961-INT-3679, Use the existing resolution value in new test diagnostics
+
+The full moved-drawing test snapshot reached Rust type checking. Its only reported failure formats the existing non-Debug Resolution in a new assertion. Give the test an explicit accepted or rejected label without changing the production enum.
+
+## Q-S961-INT-3680, Reopen the genuine mixed drawing records after each downgrade
+
+Independent review found that the mixed public regression needs to assert the exact genuine version 2 to version 1 transition and reopen between selected resolution stages. Verify both move-first and legacy-first actual package sequences and continue resolving the retained rows after reopen.
+
+## Q-S961-INT-3681, Check an existing handle across the settled drawing no-op comparison
+
+Independent review found that the settled accepted-document test asserts an empty comparison result and exact bytes, but omits the required existing model handle. Capture the handle before comparing and verify its actual identity and usable content afterward.
+
+## Q-S961-INT-3682, Exercise noncanonical drawing ID literals on each input independently
+
+Independent review found that the current negative loop gives both input documents the same replacement literal. Add exact one-sided and opposite-spelling cases in the existing matrix. Keep the actual unsupported move refusal and its atomic package and handle checks.
