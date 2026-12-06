@@ -9002,7 +9002,7 @@ pub(crate) fn remap_xml_relationship_ids(
 }
 
 pub(crate) fn uniquify_drawing_ids_in_xml(xml: &[u8]) -> Result<Vec<u8>> {
-    let edits = unique_drawing_id_edits(xml)?;
+    let edits = unique_drawing_id_edits(xml, None)?;
     let mut updated = xml.to_vec();
     for (start, end, replacement) in edits.into_iter().rev() {
         updated.splice(start..end, replacement);
@@ -9010,7 +9010,10 @@ pub(crate) fn uniquify_drawing_ids_in_xml(xml: &[u8]) -> Result<Vec<u8>> {
     Ok(updated)
 }
 
-pub(crate) fn unique_drawing_id_edits(xml: &[u8]) -> Result<Vec<(usize, usize, Vec<u8>)>> {
+pub(crate) fn unique_drawing_id_edits(
+    xml: &[u8],
+    observed: Option<&mut Vec<(usize, usize, u32)>>,
+) -> Result<Vec<(usize, usize, Vec<u8>)>> {
     let mut reader = NsReader::from_reader(xml);
     let mut buffer = Vec::new();
     let mut occurrences = Vec::new();
@@ -9073,7 +9076,7 @@ pub(crate) fn unique_drawing_id_edits(xml: &[u8]) -> Result<Vec<(usize, usize, V
         .ok_or_else(|| Error::Other("drawing id range is exhausted".to_owned()))?;
     let mut seen = HashSet::new();
     let mut edits = Vec::new();
-    for (start, end, value) in occurrences {
+    for &(start, end, value) in &occurrences {
         if seen.insert(value) {
             continue;
         }
@@ -9086,6 +9089,9 @@ pub(crate) fn unique_drawing_id_edits(xml: &[u8]) -> Result<Vec<(usize, usize, V
         next = next
             .checked_add(1)
             .ok_or_else(|| Error::Other("drawing id range is exhausted".to_owned()))?;
+    }
+    if let Some(observed) = observed {
+        *observed = occurrences;
     }
     Ok(edits)
 }

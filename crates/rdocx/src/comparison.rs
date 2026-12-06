@@ -2127,7 +2127,10 @@ impl Document {
         // Preserve the exact old validation/planning failure prefix. Proposed
         // whole-story edits are not authority to rewrite retained authored IDs.
         // Only the actual paired generated producer above registers new IDs.
-        drop(crate::document::unique_drawing_id_edits(&tracked_xml)?);
+        drop(crate::document::unique_drawing_id_edits(
+            &tracked_xml,
+            None,
+        )?);
         // Physical package source is not a parse-closure scratch buffer. The
         // imported model retains its actual ancestor namespace context.
         let tracked = CT_Document::from_xml(&tracked_xml)?;
@@ -44313,7 +44316,7 @@ mod tests {
                 );
                 assert!(source_b.scoped.contains("urn:q3388:opaque"));
                 assert!(
-                    crate::document::unique_drawing_id_edits(source_b.scoped.as_bytes())
+                    crate::document::unique_drawing_id_edits(source_b.scoped.as_bytes(), None)
                         .unwrap()
                         .is_empty()
                 );
@@ -44815,7 +44818,7 @@ mod tests {
                     .contains(DRAWING_DEBT_NS)
             );
             assert!(
-                crate::document::unique_drawing_id_edits(source)
+                crate::document::unique_drawing_id_edits(source, None)
                     .unwrap()
                     .is_empty(),
                 "{part}"
@@ -44848,7 +44851,7 @@ mod tests {
                 assert!(!xml.contains(DRAWING_DEBT_NS), "{part}: {xml}");
                 assert!(xml.contains("id=\"31\""), "{part}: {xml}");
                 assert!(
-                    crate::document::unique_drawing_id_edits(source)
+                    crate::document::unique_drawing_id_edits(source, None)
                         .unwrap()
                         .is_empty()
                 );
@@ -45073,7 +45076,7 @@ mod tests {
     fn q3321_generic_failure_prefix_and_authored_copy_scope_are_separate() {
         let repeated = br#"<root xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:docPr id="31"/><wp:docPr id="31"/></root>"#.to_vec();
         let retained = repeated.clone();
-        let edits = crate::document::unique_drawing_id_edits(&repeated).unwrap();
+        let edits = crate::document::unique_drawing_id_edits(&repeated, None).unwrap();
         assert_eq!(edits.len(), 1);
         drop(edits);
         assert_eq!(
@@ -45091,7 +45094,7 @@ mod tests {
             br#"<root xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><wp:docPr id="4294967294"/><wp:docPr id="4294967294"/></root>"#,
         ] {
             let old = crate::document::uniquify_drawing_ids_in_xml(invalid).unwrap_err();
-            let unchanged_prefix = crate::document::unique_drawing_id_edits(invalid).unwrap_err();
+            let unchanged_prefix = crate::document::unique_drawing_id_edits(invalid, None).unwrap_err();
             assert_eq!(old.to_string(), unchanged_prefix.to_string());
         }
     }
@@ -51399,7 +51402,8 @@ mod tests {
             let tracked = Document::from_bytes(&bytes).unwrap();
             assert!(
                 crate::document::unique_drawing_id_edits(
-                    tracked.package.get_part(&tracked.doc_part_name).unwrap()
+                    tracked.package.get_part(&tracked.doc_part_name).unwrap(),
+                    None,
                 )
                 .unwrap()
                 .is_empty()
@@ -51443,7 +51447,7 @@ mod tests {
                 assert!(reopened.package.get_part(DRAWING_DEBT_PART).is_none());
                 let xml = reopened.package.get_part(&reopened.doc_part_name).unwrap();
                 assert!(
-                    crate::document::unique_drawing_id_edits(xml)
+                    crate::document::unique_drawing_id_edits(xml, None)
                         .unwrap()
                         .is_empty()
                 );

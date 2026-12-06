@@ -6064,6 +6064,21 @@ pub(crate) struct FragmentSuffixWork {
     pub(crate) drawing_scan_bytes: usize,
     pub(crate) reference_scan_bytes: usize,
     pub(crate) slot_checks: usize,
+    pub(crate) drawing_receipt_reserve_attempts: usize,
+    pub(crate) drawing_receipt_comparisons: usize,
+    pub(crate) drawing_receipt_copy_bytes: usize,
+    pub(crate) drawing_receipt_backing_bytes: usize,
+    pub(crate) drawing_receipt_retained_frame_capacity: usize,
+    pub(crate) drawing_receipt_occurrence_capacity: usize,
+    pub(crate) drawing_receipt_inverse_entries: usize,
+    pub(crate) drawing_receipt_identity_entries: usize,
+    pub(crate) drawing_receipt_sort_comparisons: usize,
+    // Standard stable-sort internal moves and scratch are not observed here.
+    pub(crate) drawing_receipt_sort_input_entries: usize,
+    pub(crate) drawing_receipt_validation_entries: usize,
+    pub(crate) drawing_receipt_joins: usize,
+    pub(crate) drawing_receipt_joined_reuses: usize,
+    pub(crate) drawing_receipt_released_frame_capacity: usize,
     pub(crate) incidence_entries: usize,
     pub(crate) incidence_visits: usize,
     pub(crate) queued_names: usize,
@@ -7351,14 +7366,20 @@ fn import_fragment_content_with_state(
     // Word does not repeat a bookmark name across stories.
     let mut stories = Vec::with_capacity(copied_stories.len());
     for part in &copied_stories {
-        let (xml, wrapped, remap, recipe) = allocate_copied_story(document, identity_state, part)?;
+        let mut drawing_occurrences = Vec::new();
+        let (xml, wrapped, remap, recipe) = allocate_copied_story(
+            document,
+            identity_state,
+            part,
+            Some(&mut drawing_occurrences),
+        )?;
         for (old, new) in &remap.bookmark_names {
             identity_remap
                 .bookmark_names
                 .entry(old.clone())
                 .or_insert_with(|| new.clone());
         }
-        stories.push((part, xml, wrapped, remap, recipe));
+        stories.push((part, xml, wrapped, remap, recipe, drawing_occurrences));
     }
     let mut completed_comment_marker_maps = BTreeMap::new();
     let mut initial_comment_reference_input = None;
@@ -7467,7 +7488,7 @@ fn import_fragment_content_with_state(
     // remain immutable behind their original users.
     let mut completed_story_transports = HashMap::new();
     let mut completed_story_recipes = HashMap::new();
-    for (part, xml, wrapped, mut remap, mut recipe) in stories {
+    for (part, xml, wrapped, mut remap, mut recipe, drawing_occurrences) in stories {
         for (old, new) in &identity_remap.bookmark_names {
             remap
                 .bookmark_names
@@ -7521,11 +7542,28 @@ fn import_fragment_content_with_state(
         if patched != xml {
             document.package.set_part(part, patched);
         }
+        // New receipt work follows every old producer, note and marker Result.
+        let drawing_receipt = match recipe.as_deref() {
+            Some([drawing, identity, ..]) => copied_drawing_receipt(
+                &xml,
+                &drawing_occurrences,
+                Some(drawing),
+                &identity.edits,
+                xml.capacity(),
+                drawing_occurrences.capacity(),
+            ),
+            _ => Err(Error::Other(
+                "copied drawing receipt lost its actual producer frame".into(),
+            )),
+        };
         completed_story_recipes.insert(part.clone(), recipe);
-        completed_story_transports.insert(part.clone(), (remap, marker_maps));
+        completed_story_transports.insert(
+            part.clone(),
+            (remap, marker_maps, (Some((xml, drawing_receipt)), None)),
+        );
     }
     identity_remap.drop_paragraph_identities = true;
-    let edits = crate::document::unique_drawing_id_edits(&fragment_xml)?
+    let edits = crate::document::unique_drawing_id_edits(&fragment_xml, None)?
         .into_iter()
         .map(|(start, end, replacement)| FieldSourceEdit {
             start,
@@ -8420,11 +8458,13 @@ fn import_fragment_content_with_state(
     let mut renamed_story_destinations = HashMap::<String, String>::new();
     let mut completed_parent_ids = HashMap::new();
     for (source_part, old_destination, parent_part, old_parent_id) in &imported_story_parents {
-        let Some(owner) = selected_owners.iter().find(|owner| {
-            matches!(owner.story.kind(), StoryKind::Header | StoryKind::Footer)
-                && crate::document::part_name_identity(&owner.part)
-                    == crate::document::part_name_identity(source_part)
-        }) else {
+        let Some((selected_owner_index, owner)) =
+            selected_owners.iter().enumerate().find(|(_, owner)| {
+                matches!(owner.story.kind(), StoryKind::Header | StoryKind::Footer)
+                    && crate::document::part_name_identity(&owner.part)
+                        == crate::document::part_name_identity(source_part)
+            })
+        else {
             continue;
         };
         let relation_type = if owner.story.kind() == StoryKind::Header {
@@ -8455,7 +8495,9 @@ fn import_fragment_content_with_state(
             imported_parent_changed = true;
             continue;
         }
-        let completed = completed_story_transports.get(old_destination).cloned();
+        let completed = completed_story_transports
+            .get(old_destination)
+            .map(|(remap, markers, _)| (remap.clone(), markers.clone()));
         let had_completed = completed.is_some();
         let (mut remap, mut marker_maps) = completed.unwrap_or_default();
         remap.comment_ids = comment_import.comment_ids.clone();
@@ -8476,26 +8518,52 @@ fn import_fragment_content_with_state(
             &note_id_maps,
             &remap,
             &marker_maps,
+            None,
         )?;
-        let mut desired = owner.storage.as_ref().clone();
-        for edit in edits.iter().rev() {
-            desired.splice(edit.start..edit.end, edit.replacement.iter().copied());
-        }
-        let current_a = document
-            .package
-            .get_part(old_destination)
-            .ok_or_else(|| Error::Other("imported companion publication disappeared".into()))?;
-        if desired == *current_a {
-            continue;
-        }
-        // A missing genuine ORIGINAL source remains an unclosed ingress path
-        // in this partial implementation. It never becomes a Bytes producer.
+        // This unclosed original-Source branch keeps its exact old sequence.
         if template.is_some() && owner.source_parent.is_none() {
+            let mut desired = owner.storage.as_ref().clone();
+            for edit in edits.iter().rev() {
+                desired.splice(edit.start..edit.end, edit.replacement.iter().copied());
+            }
+            let current_a = document
+                .package
+                .get_part(old_destination)
+                .ok_or_else(|| Error::Other("imported companion publication disappeared".into()))?;
+            if desired == *current_a {
+                continue;
+            }
             #[cfg(test)]
             missing_original_header_sources.push(owner.part.clone());
             completed_story_recipes.insert(old_destination.clone(), None);
             continue;
         }
+        // All old builders and the actual current lookup precede new refusal.
+        let current_a = document
+            .package
+            .get_part(old_destination)
+            .ok_or_else(|| Error::Other("imported companion publication disappeared".into()))?;
+        if let Some((_, _, receipt)) = completed_story_transports.get_mut(old_destination) {
+            let producer = story_producer_parts
+                .get(old_destination)
+                .map(String::as_str);
+            merge_copied_drawing_receipt(
+                selected_owner_index,
+                &original_inputs,
+                &selected_owners,
+                producer,
+                receipt,
+                &mut edits,
+            )?;
+        }
+        let mut desired = owner.storage.as_ref().clone();
+        for edit in edits.iter().rev() {
+            desired.splice(edit.start..edit.end, edit.replacement.iter().copied());
+        }
+        if desired == *current_a {
+            continue;
+        }
+        let mut fresh_drawing_receipt = (None, None);
         let destination = if had_completed {
             old_destination.clone()
         } else {
@@ -8511,8 +8579,9 @@ fn import_fragment_content_with_state(
                 &fresh_parts,
                 &mut copied,
             )?;
-            let (_, _, mut fresh_identity, _) =
-                allocate_copied_story(document, identity_state, &fresh)?;
+            let mut occurrences = Vec::new();
+            let (fresh_original, fresh_wrapped, mut fresh_identity, drawing_batches) =
+                allocate_copied_story(document, identity_state, &fresh, Some(&mut occurrences))?;
             fresh_identity.comment_ids = comment_import.comment_ids.clone();
             for (old, new) in &identity_remap.bookmark_names {
                 fresh_identity
@@ -8521,12 +8590,34 @@ fn import_fragment_content_with_state(
                     .or_insert_with(|| new.clone());
             }
             remap = fresh_identity;
-            let initial_edits = final_fragment_owner_edits(
+            // The ONE identity builder consumes its actual uniquified frame.
+            let drawing_batch = drawing_batches
+                .as_deref()
+                .and_then(|batches| batches.first());
+            let mut initial_edits = final_fragment_owner_edits(
                 &owner.storage,
                 &dependency_maps,
                 &note_id_maps,
                 &remap,
                 &BTreeMap::new(),
+                Some((&fresh_wrapped, drawing_batch)),
+            )?;
+            let receipt = copied_drawing_receipt(
+                &fresh_original,
+                &occurrences,
+                None,
+                &initial_edits,
+                fresh_original.capacity(),
+                occurrences.capacity(),
+            );
+            fresh_drawing_receipt.0 = Some((fresh_original, receipt));
+            merge_copied_drawing_receipt(
+                selected_owner_index,
+                &original_inputs,
+                &selected_owners,
+                Some(source_part),
+                &mut fresh_drawing_receipt,
+                &mut initial_edits,
             )?;
             let mut initial = owner.storage.as_ref().clone();
             for edit in initial_edits.into_iter().rev() {
@@ -8539,6 +8630,15 @@ fn import_fragment_content_with_state(
                 &note_id_maps,
                 &remap,
                 &marker_maps,
+                None,
+            )?;
+            merge_copied_drawing_receipt(
+                selected_owner_index,
+                &original_inputs,
+                &selected_owners,
+                Some(source_part),
+                &mut fresh_drawing_receipt,
+                &mut edits,
             )?;
             desired = owner.storage.as_ref().clone();
             for edit in edits.iter().rev() {
@@ -8627,7 +8727,17 @@ fn import_fragment_content_with_state(
             }]),
         );
         story_producer_parts.insert(destination.clone(), owner.part.clone());
-        completed_story_transports.insert(destination.clone(), (remap, marker_maps));
+        let carried_receipt =
+            if fresh_drawing_receipt.0.is_some() || fresh_drawing_receipt.1.is_some() {
+                fresh_drawing_receipt
+            } else {
+                completed_story_transports
+                    .get_mut(old_destination)
+                    .map(|(_, _, receipt)| std::mem::take(receipt))
+                    .unwrap_or_default()
+            };
+        completed_story_transports
+            .insert(destination.clone(), (remap, marker_maps, carried_receipt));
     }
     if imported_parent_changed {
         let final_document = if let (Some((evaluation, _)), Some(source)) =
@@ -8690,15 +8800,24 @@ fn import_fragment_content_with_state(
             continue;
         }
         let producer_part = story_producer_parts.get(destination).unwrap_or(source_part);
-        let (owner_index, _) = selected_owners
-            .iter()
-            .enumerate()
-            .find(|(_, owner)| {
-                matches!(owner.story.kind(), StoryKind::Header | StoryKind::Footer)
-                    && crate::document::part_name_identity(&owner.part)
-                        == crate::document::part_name_identity(producer_part)
-            })
-            .expect("actual selected companion producer owner");
+        let owner_index = if let Some((index, _)) = completed_story_transports
+            .get(destination)
+            .and_then(|(_, _, receipt)| receipt.1.as_ref())
+        {
+            // The same immutable selected vector survives the checked join.
+            *index
+        } else {
+            selected_owners
+                .iter()
+                .enumerate()
+                .find(|(_, owner)| {
+                    matches!(owner.story.kind(), StoryKind::Header | StoryKind::Footer)
+                        && crate::document::part_name_identity(&owner.part)
+                            == crate::document::part_name_identity(producer_part)
+                })
+                .expect("actual selected companion producer owner")
+                .0
+        };
         let current_source = template
             .as_ref()
             .and_then(|(evaluation, _)| evaluation.sources.related_source(destination, &current))
@@ -8718,6 +8837,14 @@ fn import_fragment_content_with_state(
             current,
             current_source,
             original_edits,
+            _drawing_receipt: completed_story_transports.get_mut(destination).and_then(
+                |(_, _, receipt)| {
+                    // Unused missing-Source metadata is dropped, never validated or consumed.
+                    // Successful joined rows retain this transport's actual owner_index.
+                    drop(receipt.0.take());
+                    receipt.1.take().map(|(_, rows)| rows)
+                },
+            ),
             owned_by_import: completed_story_transports.contains_key(old_destination)
                 || renamed_story_destinations.contains_key(old_destination),
             suffix_edits: Vec::new(),
@@ -9268,7 +9395,8 @@ fn import_fragment_content_with_state(
             for (index, (original, current)) in censuses.iter().enumerate() {
                 let transport = &mut story_transports[index];
                 let mut completed_names = identity_remap.bookmark_names.clone();
-                if let Some((remap, _)) = completed_story_transports.get(&transport.destination) {
+                if let Some((remap, _, _)) = completed_story_transports.get(&transport.destination)
+                {
                     completed_names.extend(remap.bookmark_names.clone());
                 } else {
                     for name in &own_definitions[index] {
@@ -10296,12 +10424,469 @@ fn first_fragment_opening_end(xml: &[u8]) -> Result<usize> {
     }
 }
 
+fn copied_drawing_receipt(
+    original: &[u8],
+    occurrences: &[(usize, usize, u32)],
+    drawing: Option<&FragmentStoryEditBatch>,
+    identity: &[FieldSourceEdit],
+    original_capacity: usize,
+    occurrence_capacity: usize,
+) -> Result<Vec<FieldSourceEdit>> {
+    #[cfg(test)]
+    let _guard = FragmentSuffixWorkGuard::begin("drawing-receipt-producer");
+    #[cfg(test)]
+    note_f380_suffix_work(|work| {
+        work.drawing_receipt_retained_frame_capacity += original_capacity;
+        work.drawing_receipt_occurrence_capacity += occurrence_capacity;
+    });
+    let _ = (original_capacity, occurrence_capacity);
+    let mut slots = Vec::new();
+    #[cfg(test)]
+    note_f380_suffix_work(|work| work.drawing_receipt_reserve_attempts += 1);
+    slots
+        .try_reserve(occurrences.len())
+        .map_err(|_| Error::Other("drawing receipt allocation failed".into()))?;
+    #[cfg(test)]
+    note_f380_suffix_work(|work| {
+        work.drawing_receipt_backing_bytes +=
+            slots.capacity() * std::mem::size_of::<FragmentDependencySlot>()
+    });
+    let mut previous = 0;
+    for &(start, end, _) in occurrences {
+        #[cfg(test)]
+        note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+        let start = start
+            .checked_sub(FRAGMENT_COMPANION_OPEN.len())
+            .ok_or_else(|| Error::Other("drawing occurrence escaped original frame".into()))?;
+        let end = end
+            .checked_sub(FRAGMENT_COMPANION_OPEN.len())
+            .ok_or_else(|| Error::Other("drawing occurrence escaped original frame".into()))?;
+        if start < previous || start >= end || end > original.len() {
+            return Err(Error::Other(
+                "drawing occurrence crossed original frame".into(),
+            ));
+        }
+        previous = end;
+        slots.push(FragmentDependencySlot {
+            kind: 0,
+            original_value: String::new(),
+            original: start..end,
+        });
+    }
+    if let Some(batch) = drawing {
+        if batch.input_len != original.len() {
+            return Err(Error::Other(
+                "drawing receipt changed its input frame".into(),
+            ));
+        }
+        slots = translated_fragment_dependency_slots(slots, std::slice::from_ref(batch))?;
+    }
+    let mut receipt = Vec::new();
+    #[cfg(test)]
+    note_f380_suffix_work(|work| work.drawing_receipt_reserve_attempts += 1);
+    receipt
+        .try_reserve(slots.len())
+        .map_err(|_| Error::Other("drawing receipt allocation failed".into()))?;
+    #[cfg(test)]
+    note_f380_suffix_work(|work| {
+        work.drawing_receipt_backing_bytes +=
+            receipt.capacity() * std::mem::size_of::<FieldSourceEdit>()
+    });
+    for (slot, &(start, end, _)) in slots.iter().zip(occurrences) {
+        let mut found = None;
+        for edit in identity {
+            #[cfg(test)]
+            note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+            if edit.start == slot.original.start && edit.end == slot.original.end {
+                if found.replace(edit).is_some() {
+                    return Err(Error::Other(
+                        "drawing receipt has duplicate actual edit ranges".into(),
+                    ));
+                }
+            }
+        }
+        let edit = found
+            .ok_or_else(|| Error::Other("drawing receipt lost its actual identity edit".into()))?;
+        let mut replacement = Vec::new();
+        #[cfg(test)]
+        note_f380_suffix_work(|work| work.drawing_receipt_reserve_attempts += 1);
+        replacement
+            .try_reserve(edit.replacement.len())
+            .map_err(|_| Error::Other("drawing receipt allocation failed".into()))?;
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_backing_bytes += replacement.capacity();
+            work.drawing_receipt_copy_bytes += edit.replacement.len();
+        });
+        replacement.extend_from_slice(&edit.replacement);
+        receipt.push(FieldSourceEdit {
+            start: start - FRAGMENT_COMPANION_OPEN.len(),
+            end: end - FRAGMENT_COMPANION_OPEN.len(),
+            replacement,
+        });
+    }
+    Ok(receipt)
+}
+
+// The fresh branch's one actual identity producer reads the uniquified frame.
+// Its exact output slots return through the real inverse drawing batch.
+fn translate_copied_identity_edits(
+    original: &[u8],
+    batch: Option<&FragmentStoryEditBatch>,
+    mut identity: Vec<FieldSourceEdit>,
+) -> Result<Vec<FieldSourceEdit>> {
+    #[cfg(test)]
+    let _guard = FragmentSuffixWorkGuard::begin("drawing-receipt-translate");
+    let batch = batch
+        .ok_or_else(|| Error::Other("fresh drawing receipt has no actual producer batch".into()))?;
+    if batch.input_len != original.len() {
+        return Err(Error::Other(
+            "fresh drawing receipt changed its input frame".into(),
+        ));
+    }
+    let mut inverse = Vec::new();
+    #[cfg(test)]
+    note_f380_suffix_work(|work| work.drawing_receipt_reserve_attempts += 1);
+    inverse
+        .try_reserve(batch.edits.len())
+        .map_err(|_| Error::Other("drawing receipt allocation failed".into()))?;
+    #[cfg(test)]
+    note_f380_suffix_work(|work| {
+        work.drawing_receipt_backing_bytes +=
+            inverse.capacity() * std::mem::size_of::<FieldSourceEdit>()
+    });
+    let mut removed = 0usize;
+    let mut added = 0usize;
+    let mut previous = 0;
+    for edit in &batch.edits {
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_inverse_entries += 1;
+            work.drawing_receipt_comparisons += 1;
+        });
+        if edit.start < previous || edit.start >= edit.end || edit.end > original.len() {
+            return Err(Error::Other(
+                "fresh drawing batch crossed original frame".into(),
+            ));
+        }
+        previous = edit.end;
+        let start = edit
+            .start
+            .checked_sub(removed)
+            .and_then(|n| n.checked_add(added))
+            .ok_or_else(|| Error::Other("drawing receipt length overflow".into()))?;
+        let end = start
+            .checked_add(edit.replacement.len())
+            .ok_or_else(|| Error::Other("drawing receipt length overflow".into()))?;
+        let mut replacement = Vec::new();
+        #[cfg(test)]
+        note_f380_suffix_work(|work| work.drawing_receipt_reserve_attempts += 1);
+        replacement
+            .try_reserve(edit.end - edit.start)
+            .map_err(|_| Error::Other("drawing receipt allocation failed".into()))?;
+        replacement.extend_from_slice(&original[edit.start..edit.end]);
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_copy_bytes += replacement.len();
+            work.drawing_receipt_backing_bytes += replacement.capacity();
+        });
+        inverse.push(FieldSourceEdit {
+            start,
+            end,
+            replacement,
+        });
+        removed = removed
+            .checked_add(edit.end - edit.start)
+            .ok_or_else(|| Error::Other("drawing receipt length overflow".into()))?;
+        added = added
+            .checked_add(edit.replacement.len())
+            .ok_or_else(|| Error::Other("drawing receipt length overflow".into()))?;
+    }
+    let input_len = original
+        .len()
+        .checked_sub(removed)
+        .and_then(|n| n.checked_add(added))
+        .ok_or_else(|| Error::Other("drawing receipt length overflow".into()))?;
+    let mut slots = Vec::new();
+    #[cfg(test)]
+    note_f380_suffix_work(|work| work.drawing_receipt_reserve_attempts += 1);
+    slots
+        .try_reserve(identity.len())
+        .map_err(|_| Error::Other("drawing receipt allocation failed".into()))?;
+    #[cfg(test)]
+    note_f380_suffix_work(|work| {
+        work.drawing_receipt_backing_bytes +=
+            slots.capacity() * std::mem::size_of::<FragmentDependencySlot>()
+    });
+    for edit in &mut identity {
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_identity_entries += 1;
+            work.drawing_receipt_comparisons += 1;
+        });
+        edit.start = edit
+            .start
+            .checked_sub(FRAGMENT_COMPANION_OPEN.len())
+            .ok_or_else(|| Error::Other("fresh identity escaped original frame".into()))?;
+        edit.end = edit
+            .end
+            .checked_sub(FRAGMENT_COMPANION_OPEN.len())
+            .ok_or_else(|| Error::Other("fresh identity escaped original frame".into()))?;
+        slots.push(FragmentDependencySlot {
+            kind: 0,
+            original_value: String::new(),
+            original: edit.start..edit.end,
+        });
+    }
+    let slots = translated_fragment_dependency_slots(
+        slots,
+        &[FragmentStoryEditBatch {
+            input_len,
+            edits: inverse,
+        }],
+    )?;
+    for (edit, slot) in identity.iter_mut().zip(slots) {
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_identity_entries += 1;
+            work.drawing_receipt_comparisons += 1;
+        });
+        edit.start = slot.original.start;
+        edit.end = slot.original.end;
+    }
+    Ok(identity)
+}
+
+fn merge_copied_drawing_receipt(
+    owner_index: usize,
+    original: &FragmentOriginalInputs,
+    selected: &[FragmentSelectedOwner],
+    producer: Option<&str>,
+    receipt_state: &mut (
+        Option<(Vec<u8>, Result<Vec<FieldSourceEdit>>)>,
+        Option<(usize, Vec<FieldSourceEdit>)>,
+    ),
+    edits: &mut Vec<FieldSourceEdit>,
+) -> Result<()> {
+    if receipt_state.0.is_none() && receipt_state.1.is_none() {
+        return Ok(());
+    }
+    #[cfg(test)]
+    let _guard = FragmentSuffixWorkGuard::begin("drawing-receipt-consumer");
+    if matches!(receipt_state.0.as_ref(), Some((_, Err(_)))) {
+        if let Some((_, Err(error))) = receipt_state.0.take() {
+            return Err(error);
+        }
+    }
+    #[cfg(test)]
+    note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+    let owner = selected
+        .get(owner_index)
+        .ok_or_else(|| Error::Other("drawing receipt lost its selected owner index".into()))?;
+    if receipt_state.1.is_none() {
+        let Some((frame, result)) = receipt_state.0.take() else {
+            return Ok(());
+        };
+        let receipt = result?;
+        let producer = producer
+            .ok_or_else(|| Error::Other("drawing receipt lost its physical producer".into()))?;
+        let same_part = |part: &str| part.eq_ignore_ascii_case(producer);
+        #[cfg(test)]
+        note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+        if !matches!(owner.story.kind(), StoryKind::Header | StoryKind::Footer)
+            || !same_part(&owner.part)
+        {
+            return Err(Error::Other(
+                "drawing receipt selected a different physical owner".into(),
+            ));
+        }
+        let mut owners = 0;
+        for (index, actual) in selected.iter().enumerate() {
+            #[cfg(test)]
+            note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+            if actual.story.kind() == owner.story.kind() && same_part(&actual.part) {
+                if index != owner_index
+                    || actual.story != owner.story
+                    || !Arc::ptr_eq(&actual.storage, &owner.storage)
+                {
+                    return Err(Error::Other(
+                        "drawing receipt has ambiguous physical owners".into(),
+                    ));
+                }
+                owners += 1;
+            }
+        }
+        if owners != 1 {
+            return Err(Error::Other(
+                "drawing receipt has no unique physical owner".into(),
+            ));
+        }
+        let mut original_found = false;
+        for part in &original.parts {
+            #[cfg(test)]
+            note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+            let expected_kind = if owner.story.kind() == StoryKind::Header {
+                rel_types::HEADER
+            } else {
+                rel_types::FOOTER
+            };
+            if part.relationship.rel_type == expected_kind && same_part(&part.part) {
+                if !part
+                    .storage
+                    .as_ref()
+                    .is_some_and(|storage| Arc::ptr_eq(storage, &owner.storage))
+                {
+                    return Err(Error::Other(
+                        "drawing receipt lost its loaded original frame".into(),
+                    ));
+                }
+                original_found = true;
+            }
+        }
+        if !original_found || frame.len() != owner.storage.len() {
+            return Err(Error::Other(
+                "drawing receipt changed its original frame".into(),
+            ));
+        }
+        for (left, right) in frame.iter().zip(owner.storage.iter()) {
+            #[cfg(test)]
+            note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+            if left != right {
+                return Err(Error::Other(
+                    "drawing receipt changed its original bytes".into(),
+                ));
+            }
+        }
+        let mut previous = 0;
+        for replacement in &receipt {
+            #[cfg(test)]
+            note_f380_suffix_work(|work| {
+                work.drawing_receipt_validation_entries += 1;
+                work.drawing_receipt_comparisons += 1;
+            });
+            if replacement.start < previous
+                || replacement.start >= replacement.end
+                || replacement.end > frame.len()
+                || replacement.start < owner.range.start
+                || replacement.end > owner.range.end
+            {
+                return Err(Error::Other(
+                    "drawing receipt crossed its selected original owner".into(),
+                ));
+            }
+            previous = replacement.end;
+        }
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_joins += 1;
+            work.drawing_receipt_released_frame_capacity += frame.capacity();
+        });
+        receipt_state.1 = Some((owner_index, receipt));
+        drop(frame);
+    } else {
+        #[cfg(test)]
+        note_f380_suffix_work(|work| work.drawing_receipt_joined_reuses += 1);
+    }
+    let Some((joined_owner_index, receipt)) = receipt_state.1.as_ref() else {
+        return Ok(());
+    };
+    #[cfg(test)]
+    note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+    if *joined_owner_index != owner_index {
+        return Err(Error::Other(
+            "drawing receipt changed its completed selected owner".into(),
+        ));
+    }
+    // The index and rows are bound to the same immutable selected vector above.
+    // No repeated part, owner, original-Arc or full-frame search is needed.
+    for replacement in receipt {
+        for edit in edits.iter() {
+            #[cfg(test)]
+            note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+            if edit.start < replacement.end
+                && replacement.start < edit.end
+                && (edit.start != replacement.start || edit.end != replacement.end)
+            {
+                return Err(Error::Other(
+                    "drawing receipt overlaps another original edit".into(),
+                ));
+            }
+        }
+    }
+    edits.retain(|edit| {
+        !receipt.iter().any(|replacement| {
+            #[cfg(test)]
+            note_f380_suffix_work(|work| work.drawing_receipt_comparisons += 1);
+            edit.start == replacement.start && edit.end == replacement.end
+        })
+    });
+    let capacity = edits.capacity();
+    #[cfg(test)]
+    note_f380_suffix_work(|work| work.drawing_receipt_reserve_attempts += 1);
+    edits
+        .try_reserve(receipt.len())
+        .map_err(|_| Error::Other("drawing receipt allocation failed".into()))?;
+    #[cfg(test)]
+    note_f380_suffix_work(|work| {
+        work.drawing_receipt_backing_bytes +=
+            (edits.capacity() - capacity) * std::mem::size_of::<FieldSourceEdit>()
+    });
+    let _ = capacity;
+    for replacement in receipt {
+        let mut bytes = Vec::new();
+        #[cfg(test)]
+        note_f380_suffix_work(|work| work.drawing_receipt_reserve_attempts += 1);
+        bytes
+            .try_reserve(replacement.replacement.len())
+            .map_err(|_| Error::Other("drawing receipt allocation failed".into()))?;
+        bytes.extend_from_slice(&replacement.replacement);
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_copy_bytes += bytes.len();
+            work.drawing_receipt_backing_bytes += bytes.capacity();
+        });
+        edits.push(FieldSourceEdit {
+            start: replacement.start,
+            end: replacement.end,
+            replacement: bytes,
+        });
+    }
+    // Preserve the original stable library ordering, including equal starts.
+    // Count actual comparator calls and input length, not internal moves/scratch.
+    #[cfg(test)]
+    note_f380_suffix_work(|work| work.drawing_receipt_sort_input_entries += edits.len());
+    edits.sort_by(|left, right| {
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_sort_comparisons += 1;
+            work.drawing_receipt_comparisons += 1;
+        });
+        left.start.cmp(&right.start)
+    });
+    let mut previous = 0;
+    for edit in edits {
+        #[cfg(test)]
+        note_f380_suffix_work(|work| {
+            work.drawing_receipt_validation_entries += 1;
+            work.drawing_receipt_comparisons += 1;
+        });
+        if edit.start < previous || edit.start > edit.end || edit.end > owner.storage.len() {
+            return Err(Error::Other(
+                "drawing receipt produced overlapping original edits".into(),
+            ));
+        }
+        previous = edit.end;
+    }
+    Ok(())
+}
+
 fn final_fragment_owner_edits(
     original: &[u8],
     dependencies: &FragmentDependencyMaps,
     notes: &HashMap<StoryKind, BTreeMap<String, String>>,
     identities: &BodyIdentityRemap,
     markers: &BTreeMap<String, BTreeMap<String, String>>,
+    identity_frame: Option<(&[u8], Option<&FragmentStoryEditBatch>)>,
 ) -> Result<Vec<FieldSourceEdit>> {
     let mut edits = word_value_edits(
         original,
@@ -10316,8 +10901,24 @@ fn final_fragment_owner_edits(
         .collect();
     edits.extend(word_value_edits(original, &[b"numId"], &numbers, None)?);
     edits.extend(fragment_note_id_edits(original, notes)?);
-    let wrapped = wrap_fragment_companion(original);
-    for mut edit in body_identity_edits(&wrapped, identities, true)? {
+    let wrapped;
+    let actual_identity = match identity_frame {
+        Some((frame, _)) => frame,
+        None => {
+            wrapped = wrap_fragment_companion(original);
+            wrapped.as_slice()
+        }
+    };
+    let identity = body_identity_edits(actual_identity, identities, true)?;
+    // Defer new coordinate bookkeeping until the remaining old marker Result.
+    let (identity, translated) = match identity_frame {
+        Some((_, batch)) => (
+            Vec::new(),
+            Some(translate_copied_identity_edits(original, batch, identity)),
+        ),
+        None => (identity, None),
+    };
+    for mut edit in identity {
         if edit.start < FRAGMENT_COMPANION_OPEN.len()
             || edit.end > FRAGMENT_COMPANION_OPEN.len() + original.len()
         {
@@ -10330,6 +10931,9 @@ fn final_fragment_owner_edits(
         edits.push(edit);
     }
     edits.extend(retained_fragment_marker_edits(original, markers)?);
+    if let Some(translated) = translated {
+        edits.extend(translated?);
+    }
     edits.sort_by_key(|edit| edit.start);
     let mut at = 0;
     for edit in &edits {
@@ -12012,6 +12616,7 @@ fn allocate_copied_story(
     document: &mut Document,
     identity_state: &mut BodyIdentityState,
     part: &str,
+    drawing_occurrences: Option<&mut Vec<(usize, usize, u32)>>,
 ) -> Result<CopiedStoryAllocation> {
     let xml = document
         .package
@@ -12019,7 +12624,7 @@ fn allocate_copied_story(
         .ok_or_else(|| Error::Other(format!("document fragment story part {part} is missing")))?
         .to_vec();
     let initial = wrap_fragment_companion(&xml);
-    let drawing_edits = crate::document::unique_drawing_id_edits(&initial)?;
+    let drawing_edits = crate::document::unique_drawing_id_edits(&initial, drawing_occurrences)?;
     let mut wrapped = initial.to_vec();
     for (start, end, replacement) in drawing_edits.iter().rev() {
         wrapped.splice(*start..*end, replacement.iter().copied());
@@ -12406,6 +13011,8 @@ struct FragmentStoryTransport {
     current: Arc<Vec<u8>>,
     current_source: Option<Arc<rdocx_oxml::document::ScopedWordSource>>,
     original_edits: Option<Vec<FragmentStoryEditBatch>>,
+    // Completed metadata custody only. Missing-Source paths never consume it.
+    _drawing_receipt: Option<Vec<FieldSourceEdit>>,
     owned_by_import: bool,
     suffix_edits: Vec<FieldSourceEdit>,
     suffix_own_names: Option<BTreeMap<String, String>>,
@@ -12437,7 +13044,7 @@ fn prepare_fragment_suffix_story(
         .package
         .set_part(&fresh, transport.current.as_ref().clone());
     let (_, wrapped, remap, drawing_batches) =
-        allocate_copied_story(document, identity_state, &fresh)?;
+        allocate_copied_story(document, identity_state, &fresh, None)?;
     let drawing_batches = drawing_batches.ok_or_else(|| {
         Error::Other("selected companion drawing slots lost their current frame".into())
     })?;
@@ -12551,12 +13158,24 @@ fn translated_fragment_dependency_slots(
         let mut removed = 0_usize;
         let mut added = 0_usize;
         for slot in &mut slots {
+            #[cfg(test)]
+            note_f380_suffix_work(|work| {
+                if work.phase.starts_with("drawing-receipt-") {
+                    work.drawing_receipt_comparisons += 1;
+                }
+            });
             if slot.original.end > batch.input_len {
                 return Err(Error::Other(
                     "selected companion dependency slot lost its completed transport".into(),
                 ));
             }
             while let Some(edit) = batch.edits.get(cursor) {
+                #[cfg(test)]
+                note_f380_suffix_work(|work| {
+                    if work.phase.starts_with("drawing-receipt-") {
+                        work.drawing_receipt_comparisons += 1;
+                    }
+                });
                 if edit.end > slot.original.start {
                     break;
                 }
@@ -32194,6 +32813,346 @@ mod tests {
             wrapped.extend_from_slice(b"</root>");
             validate_strict_xml_1_0(&wrapped).unwrap();
         }
+    }
+
+    #[test]
+    fn q3230_real_drawing_recipe_keeps_occurrences_and_lexical_spans() {
+        use super::*;
+        F380_SUFFIX_OBSERVATIONS
+            .with(|rows| assert!(rows.borrow_mut().replace(Vec::new()).is_none()));
+        for (first, second) in [("1", "1"), ("&#49;", "01")] {
+            let original = format!(
+                "<w:hdr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:pic=\"http://schemas.openxmlformats.org/drawingml/2006/picture\"><w:p><w:r><w:drawing><wp:inline><wp:docPr id=\"{first}\"/><pic:cNvPr id=\"1\"/></wp:inline></w:drawing></w:r><w:r><w:drawing><wp:inline><wp:docPr id=\"{second}\"/><pic:cNvPr id=\"1\"/></wp:inline></w:drawing></w:r></w:p></w:hdr>"
+            ).into_bytes();
+            let mut document = Document::new();
+            document
+                .package
+                .set_part("/word/header-receipt.xml", original.clone());
+            let relationship = document
+                .package
+                .get_or_create_part_rels("/word/document.xml")
+                .add(rel_types::HEADER, "header-receipt.xml");
+            let main = format!(
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p/><w:sectPr><w:headerReference w:type="default" r:id="{relationship}"/></w:sectPr></w:body></w:document>"#,
+            ).into_bytes();
+            document
+                .package
+                .set_part("/word/document.xml", main.clone());
+            let actual_relationships = relationship_ids_in_xml(&main).unwrap();
+            assert_eq!(actual_relationships, [relationship]);
+            let original_inputs = retain_fragment_original_inputs(&document, None, None);
+            let selected = fragment_selected_dependency_owners(
+                &original_inputs,
+                None,
+                &actual_relationships,
+                &mut HashMap::new(),
+                None,
+            )
+            .unwrap();
+            let (owner_index, _) = selected
+                .iter()
+                .enumerate()
+                .find(|(_, owner)| owner.part == "/word/header-receipt.xml")
+                .unwrap();
+            let mut state =
+                BodyIdentityState::from_documents(std::slice::from_ref(&document)).unwrap();
+            let mut occurrences = Vec::new();
+            let (source, wrapped, remap, batches) = allocate_copied_story(
+                &mut document,
+                &mut state,
+                "/word/header-receipt.xml",
+                Some(&mut occurrences),
+            )
+            .unwrap();
+            assert_eq!(occurrences.len(), 2);
+            assert_eq!(source, original);
+            let drawing = &batches.as_ref().unwrap()[0];
+            let mut identity = body_identity_edits(&wrapped, &remap, true).unwrap();
+            for edit in &mut identity {
+                edit.start -= FRAGMENT_COMPANION_OPEN.len();
+                edit.end -= FRAGMENT_COMPANION_OPEN.len();
+            }
+            let receipt = copied_drawing_receipt(
+                &source,
+                &occurrences,
+                Some(drawing),
+                &identity,
+                source.capacity(),
+                occurrences.capacity(),
+            )
+            .unwrap();
+            assert_eq!(receipt.len(), 2);
+            assert_ne!(receipt[0].replacement, receipt[1].replacement);
+            for (edit, &(start, end, _)) in receipt.iter().zip(&occurrences) {
+                assert_eq!(
+                    (edit.start, edit.end),
+                    (
+                        start - FRAGMENT_COMPANION_OPEN.len(),
+                        end - FRAGMENT_COMPANION_OPEN.len()
+                    )
+                );
+            }
+            let mut actual = source.clone();
+            for edit in receipt.iter().rev() {
+                actual.splice(edit.start..edit.end, edit.replacement.iter().copied());
+            }
+            let values = body_identity_values(&wrap_fragment_companion(&actual)).unwrap();
+            assert_eq!(values.drawing_ids.len(), 2);
+            assert_ne!(values.drawing_ids[0], values.drawing_ids[1]);
+            assert_eq!(values.non_visual_drawing_ids, ["1", "1"]);
+            let fresh = final_fragment_owner_edits(
+                &source,
+                &FragmentDependencyMaps::default(),
+                &HashMap::new(),
+                &remap,
+                &BTreeMap::new(),
+                Some((&wrapped, Some(drawing))),
+            )
+            .unwrap();
+            let final_receipt = copied_drawing_receipt(
+                &source,
+                &occurrences,
+                None,
+                &fresh,
+                source.capacity(),
+                occurrences.capacity(),
+            )
+            .unwrap();
+            assert_eq!(
+                receipt
+                    .iter()
+                    .map(|edit| (edit.start, edit.end, &edit.replacement))
+                    .collect::<Vec<_>>(),
+                final_receipt
+                    .iter()
+                    .map(|edit| (edit.start, edit.end, &edit.replacement))
+                    .collect::<Vec<_>>(),
+            );
+            let mut completed = (Some((source.clone(), Ok(receipt.clone()))), None);
+            let mut merged = fresh.clone();
+            merged.reverse(); // Exercise the real stable library merge ordering.
+            merge_copied_drawing_receipt(
+                owner_index,
+                &original_inputs,
+                &selected,
+                Some("/word/header-receipt.xml"),
+                &mut completed,
+                &mut merged,
+            )
+            .unwrap();
+            let observed_sort_input = F380_SUFFIX_OBSERVATIONS.with(|rows| {
+                rows.borrow()
+                    .as_ref()
+                    .unwrap()
+                    .last()
+                    .unwrap()
+                    .drawing_receipt_sort_input_entries
+            });
+            assert_eq!(
+                observed_sort_input,
+                fresh.len(),
+                "actual complete merge sort input"
+            );
+            assert!(
+                completed.0.is_none(),
+                "full staged frame released at the checked join"
+            );
+            assert_eq!(completed.1.as_ref().unwrap().0, owner_index);
+            assert_eq!(
+                merged
+                    .iter()
+                    .map(|e| (e.start, e.end, &e.replacement))
+                    .collect::<Vec<_>>(),
+                fresh
+                    .iter()
+                    .map(|e| (e.start, e.end, &e.replacement))
+                    .collect::<Vec<_>>()
+            );
+            let mut repeated = fresh.clone();
+            merge_copied_drawing_receipt(
+                owner_index,
+                &original_inputs,
+                &selected,
+                None,
+                &mut completed,
+                &mut repeated,
+            )
+            .unwrap(); // Completed association does not rediscover an absent producer string.
+            assert!(completed.0.is_none());
+            assert_eq!(
+                repeated
+                    .iter()
+                    .map(|e| (e.start, e.end, &e.replacement))
+                    .collect::<Vec<_>>(),
+                fresh
+                    .iter()
+                    .map(|e| (e.start, e.end, &e.replacement))
+                    .collect::<Vec<_>>()
+            );
+            let other_index = selected
+                .iter()
+                .position(|actual| actual.story.kind() == StoryKind::Body)
+                .unwrap();
+            assert_ne!(other_index, owner_index);
+            let mut wrong_owner = fresh.clone();
+            assert!(
+                merge_copied_drawing_receipt(
+                    other_index,
+                    &original_inputs,
+                    &selected,
+                    None,
+                    &mut completed,
+                    &mut wrong_owner,
+                )
+                .is_err()
+            );
+            assert_eq!(completed.1.as_ref().unwrap().0, owner_index);
+            let mut invalid_final = fresh.clone();
+            invalid_final.push(FieldSourceEdit {
+                start: source.len() + 1,
+                end: source.len() + 2,
+                replacement: Vec::new(),
+            });
+            assert!(
+                merge_copied_drawing_receipt(
+                    owner_index,
+                    &original_inputs,
+                    &selected,
+                    None,
+                    &mut completed,
+                    &mut invalid_final,
+                )
+                .is_err()
+            );
+            let mut bad_batch = drawing.clone();
+            assert!(!bad_batch.edits.is_empty());
+            bad_batch.edits[0].end = source.len() + 1;
+            assert!(
+                translate_copied_identity_edits(&source, Some(&bad_batch), identity.clone())
+                    .is_err()
+            );
+            let mut none = (None, None);
+            let mut untouched = fresh.clone();
+            let before_count =
+                F380_SUFFIX_OBSERVATIONS.with(|rows| rows.borrow().as_ref().unwrap().len());
+            merge_copied_drawing_receipt(
+                owner_index,
+                &original_inputs,
+                &selected,
+                None,
+                &mut none,
+                &mut untouched,
+            )
+            .unwrap();
+            assert_eq!(
+                F380_SUFFIX_OBSERVATIONS.with(|rows| rows.borrow().as_ref().unwrap().len()),
+                before_count
+            );
+            let mut missing = identity.clone();
+            let current_start = translated_fragment_dependency_slots(
+                vec![FragmentDependencySlot {
+                    kind: 0,
+                    original_value: String::new(),
+                    original: receipt[0].start..receipt[0].end,
+                }],
+                std::slice::from_ref(drawing),
+            )
+            .unwrap()[0]
+                .original
+                .start;
+            missing.retain(|edit| edit.start != current_start);
+            assert!(
+                copied_drawing_receipt(
+                    &source,
+                    &occurrences,
+                    Some(drawing),
+                    &missing,
+                    source.capacity(),
+                    occurrences.capacity(),
+                )
+                .is_err()
+            );
+            let mut duplicated = identity.clone();
+            duplicated.push(
+                identity
+                    .iter()
+                    .find(|edit| edit.start == current_start)
+                    .unwrap()
+                    .clone(),
+            );
+            assert!(
+                copied_drawing_receipt(
+                    &source,
+                    &occurrences,
+                    Some(drawing),
+                    &duplicated,
+                    source.capacity(),
+                    occurrences.capacity(),
+                )
+                .is_err()
+            );
+        }
+        let rows = F380_SUFFIX_OBSERVATIONS.with(|rows| rows.borrow_mut().take().unwrap());
+        let producers = rows
+            .iter()
+            .filter(|row| row.phase == "drawing-receipt-producer")
+            .collect::<Vec<_>>();
+        assert!(
+            producers.iter().any(
+                |row| row.drawing_receipt_comparisons > 0 && row.drawing_receipt_copy_bytes > 0
+            )
+        );
+        let translations = rows
+            .iter()
+            .filter(|row| row.phase == "drawing-receipt-translate")
+            .collect::<Vec<_>>();
+        assert!(
+            translations
+                .iter()
+                .any(|row| row.drawing_receipt_inverse_entries > 0
+                    && row.drawing_receipt_identity_entries > 0)
+        );
+        assert!(
+            translations
+                .iter()
+                .any(|row| row.drawing_receipt_inverse_entries == 1
+                    && row.drawing_receipt_identity_entries == 0)
+        );
+        let consumers = rows
+            .iter()
+            .filter(|row| row.phase == "drawing-receipt-consumer")
+            .collect::<Vec<_>>();
+        assert_eq!(
+            consumers
+                .iter()
+                .filter(|row| row.drawing_receipt_joins == 1)
+                .count(),
+            2
+        );
+        assert!(
+            consumers
+                .iter()
+                .filter(|row| row.drawing_receipt_joins == 1)
+                .all(|row| row.drawing_receipt_released_frame_capacity > 0)
+        );
+        assert!(
+            consumers
+                .iter()
+                .any(|row| row.drawing_receipt_joined_reuses == 1
+                    && row.drawing_receipt_validation_entries > 0)
+        );
+        assert!(
+            consumers
+                .iter()
+                .any(|row| row.drawing_receipt_sort_comparisons > 0
+                    && row.drawing_receipt_sort_input_entries > 0)
+        );
+        assert!(
+            consumers
+                .iter()
+                .any(|row| row.drawing_receipt_joined_reuses == 1
+                    && row.drawing_receipt_validation_entries == 0)
+        );
     }
 
     #[test]
