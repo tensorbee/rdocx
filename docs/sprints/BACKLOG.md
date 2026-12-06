@@ -17495,3 +17495,19 @@ The speculative drawing control reaches genuine revision ID exhaustion and check
 ## Q-S961-INT-3403, Remove redundant drawing fixture formatting borrows
 
 Strict Clippy flags six redundant borrows in the nested and outer drawing fixture model snapshots. Format the same typed values and preserve every original success, no-op and failure assertion.
+
+## Q-S961-INT-3404, Validate the opening of a relocated drawing record
+
+Independent source review found that namespace resolution alone can report an owned root before a malformed opening attribute is rejected. Require a complete checked opening and preserve ordinary behavior for an unqualified target. A genuine owned opening with unavailable content still supplies refusal without inverse authority.
+
+## Q-S961-INT-3405, Bound related drawing record lookup work
+
+Independent source review found that each target lookup scans the whole package key inventory. Keep the direct existing lookup for a single target, reuse one operation-local index for multiple targets and avoid repeating exact target observations when the local inventory is available. Keep actual lookup fallback and its work visible.
+
+## Q-S961-INT-3406, Exercise the remaining relocated drawing refusal controls
+
+Add actual controls for a different selected revision, relocation with its markers still present and the earlier writer error winning while the owned relocated relationship exists. Keep the old settlement routes and all protected snapshots.
+
+## Q-S961-INT-3407, Reopen the drawing fixture through its actual package
+
+The focused build found that the new control attempts to clone a Document that has no Clone implementation. Keep the actual modified package and reopen it for each independent test leg.
