@@ -18942,3 +18942,7 @@ The actual strict Clippy run rejected the nested type of the new test capture. N
 ## Q-S961-INT-3532, Diagnose the Word save refusal after the drawing fixtures open
 
 Installed Word opens the corrected pending and accepted drawing documents and displays their expected text and drawing content. The first raw pending Save As produced a zero-byte file, and the typed pending and accepted raw attempts did not materialize a usable file. A known valid fixture saved to the same local directory. Isolate source location, receipt state and fixture structure with exact controls before changing the repair. Preserve the original opens, failed saves and actual application outcomes.
+
+## Q-S961-INT-3533, Run the pinned LibreOffice chart oracle in its qualified host context
+
+The integrated workspace stopped advancing in two chart conversions while both LibreOffice children waited. A direct conversion of the same chart input failed in the workspace context. The pinned host executable converted it on both short and long temporary paths. Preserve the drained, incomplete workspace attempt and rerun the ordinary workspace gate with the qualified local oracle context and without new skips.
