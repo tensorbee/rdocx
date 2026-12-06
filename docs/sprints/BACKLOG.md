@@ -17143,3 +17143,7 @@ The marked fixture now reaches the intended append, exact source publication, ca
 ## Q-S961-INT-3315, Keep drawing identifiers unique in changed comparison stories
 
 The corrected F126 exact ID-only route reaches and passes archive byte equality. The original whole case now reaches its genuine drawing extent change and fails when the tracked footer has two drawing identifiers of 31. Determine which generated owner introduces the second identifier. Use the existing checked allocation path for actual changed comparison output with preserved source custody, distinct authored-duplicate refusal and exact accept and reject checks in body, header and footer.
+
+## Q-S961-INT-3316, Refuse duplicate expanded page-size attributes in the retained proof
+
+Independent review found that the proposed page-size proof can accept two aliases of the same Word width, height or orientation attribute. Reject repeated expanded keys in the checked proof. Keep valid single-alias records, the original writer error order, and the existing fallback for unproved retained records. Exercise each duplicate with distinct lexical prefixes that resolve to the same Word name.
