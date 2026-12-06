@@ -419418,17 +419418,31 @@ fn retained_content_declares_only_namespaces_its_position_lacks() {
     seed.add_paragraph("body");
     let id = seed.add_footnote("seed");
     let _ = id;
+    let original_note = format!(
+        r#"<w:footnote w:id="1"><w:p><w:r><w:t>note</w:t></w:r><w:r>{shape}</w:r></w:p></w:footnote>"#
+    );
     let footnotes = format!(
-        r#"<w:footnotes{full}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="1"><w:p><w:r><w:t>note</w:t></w:r><w:r>{shape}</w:r></w:p></w:footnote></w:footnotes>"#
+        r#"<w:footnotes{full}><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{original_note}</w:footnotes>"#
     );
     let mut document = package_with(&mut seed, &[("/word/footnotes.xml", footnotes)]);
     let added = document.add_footnote("added");
-    report(
+    let saved = report(
         "F1-footnote-pict",
         format!("add_footnote {added}"),
         &mut document,
         &dump,
         &mut actual,
+    )
+    .expect("the original footnote picture case publishes");
+    let package = oxml_opc::OpcPackage::from_reader(Cursor::new(saved)).unwrap();
+    let note_part = package.get_part("/word/footnotes.xml").unwrap();
+    assert_eq!(
+        note_part
+            .windows(original_note.len())
+            .filter(|bytes| *bytes == original_note.as_bytes())
+            .count(),
+        1,
+        "original qualified footnote and picture bytes remain exact"
     );
 
     // C leg: a comment holding the pict run, then `add_comment`.
@@ -420818,7 +420832,7 @@ LEG F1-footnote-pict | add_footnote 2 | reopens
   PART /word/_rels/document.xml.rels 853 293d1027 redundant=0 [] unresolved=[] foreign=0
   PART /word/document.xml 601 f8d5b32a redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
-  PART /word/footnotes.xml 1214 eedf41d4 redundant=2 ["w:footnote xmlns:r", "w:footnote xmlns:w"] unresolved=[] foreign=0
+  PART /word/footnotes.xml 1067 902f53d2 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6619 515db572 redundant=0 [] unresolved=[] foreign=0
   PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] foreign=0
@@ -420834,7 +420848,10 @@ LEG C1-comment-pict | add_comment ok 1 | reopens
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6685 3d806398 redundant=0 [] unresolved=[] foreign=0
-  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] foreign=0"########.lines().map(str::to_owned).collect();
+  PART /word/theme/theme1.xml 8721 85886776 redundant=0 [] unresolved=[] foreign=0"########
+        .lines()
+        .map(str::to_owned)
+        .collect();
     for row in &actual {
         println!("F342 OBS {row}");
     }
