@@ -18434,3 +18434,7 @@ Independent source review found that two unrelated-revision fixtures insert a pa
 ## Q-S961-INT-3410, Use the ordinary DocumentModel mutation in the writer-error control
 
 The focused build rejects a second Arc mutation on the facade DocumentModel. Mutate the existing typed model through its ordinary dereference and keep the actual first writer error and untouched package checks.
+
+## Q-S961-INT-3411, Keep XML namespace binding validation for the relocated record
+
+Independent source review found that a plain XML reader can accept an otherwise recognized root after it rebinds a reserved namespace prefix. Use the namespace-aware event reader before reading the checked decoded root declaration. Keep both invalid reserved-prefix controls distinct from the valid escaped URI.
