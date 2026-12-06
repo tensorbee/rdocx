@@ -18692,3 +18692,23 @@ The independent related formatter review found that the real formatter has no Wo
 ## Q-S961-INT-3473, Compare both real eager compositions and the insertion endpoints
 
 The independent related formatter review found one eager comparison arm missing the whole composition and no exact equality at the insertion endpoints. Exercise both real whole composition and reader paths. Require exact observed event maps, allow actual endpoint-equal cases, and retain the crossed eager fallback.
+
+## Q-S961-INT-3474, Verify the installed related source at actual reader entry
+
+The independent related publication review found that the next-reader control infers source selection from output and context identity. Inspect the live registered allocation at the actual reader entry. Compare the selected ranges, namespace maps and Word events with the eager reference, and check that the ordinary stale-context path reproduces the same observable result.
+
+## Q-S961-INT-3475, Measure related finish copying and refusal separately
+
+The independent related publication review found that net allowance alone cannot distinguish the required finish copy from a charge offset by new input credit. Record the measured gross charge and original source credit separately. Prove the exhausted arm reaches the real guard without making a physical copy, and the funded arm makes the one expected copy.
+
+## Q-S961-INT-3476, Disclose the actual changed-context callback disposition
+
+The actual private Native and Python All comparisons reject the changed-context and alternate-prefix controls because their receipt omits the callback disposition from the disclosure section. Add the already checked actual disposition to that section, retain the strict same-value check and rerun both All comparisons and their legacy controls.
+
+## Q-S961-INT-3477, Use the authenticated successor owner pin during paired replay
+
+The private Run 9 controller review found that pair startup still requires the superseded Run 8 binding afterimage. Bind the one changed binding owner to the independently reviewed successor stream and verify its actual file digest. Retain the exact Run 8 afterimages for every unchanged owner.
+
+## Q-S961-INT-3478, Keep the full related replay observable beyond the scoped timeout
+
+The initial K1 and X8 replay builds and passes every shorter selector before the original aggregate reaches the controller's five-minute timeout. Rerun the exact aggregate binary with a longer bounded limit, preserve every case and its output, and record any slow or stalled case before accepting the result. Keep the original focused controls and strict lint as separate observations.
