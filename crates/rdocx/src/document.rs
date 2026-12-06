@@ -7480,6 +7480,14 @@ impl DocumentIdentifiers {
         Ok(id)
     }
 
+    // Same-operation comparison owns only numeric drawing IDs, not the registry.
+    pub(crate) fn comparison_drawing_ids(&self, edited: &Self) -> HashSet<u32> {
+        self.drawing_ids
+            .union(&edited.drawing_ids)
+            .copied()
+            .collect()
+    }
+
     pub(crate) fn reserve_drawing_id(&mut self) -> Result<u32> {
         reserve_u32(&mut self.drawing_ids, 1, "drawing")
     }
@@ -8157,7 +8165,11 @@ fn reserve_i32(occupied: &mut HashSet<i32>, minimum: i32, category: &str) -> Res
     Ok(candidate)
 }
 
-fn reserve_u32(occupied: &mut HashSet<u32>, minimum: u32, category: &str) -> Result<u32> {
+pub(crate) fn reserve_u32(
+    occupied: &mut HashSet<u32>,
+    minimum: u32,
+    category: &str,
+) -> Result<u32> {
     let candidate = occupied
         .iter()
         .copied()
@@ -60356,7 +60368,7 @@ fn materialize_header_footer_inheritance(
 ///
 /// Falls back to the absolute part name when the two live in different
 /// directories, which OPC also permits.
-fn relative_target(source_part: &str, target_part: &str) -> String {
+pub(crate) fn relative_target(source_part: &str, target_part: &str) -> String {
     let dir = match source_part.rfind('/') {
         Some(pos) => &source_part[..=pos],
         None => "/",

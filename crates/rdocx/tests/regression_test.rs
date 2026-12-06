@@ -28238,21 +28238,78 @@ fn text_only_comparison_with_body_header_and_footer_drawings_accepts_exactly() {
     assert_eq!(self_comparison.to_bytes().unwrap(), before);
 
     let mut changed = f_x126_comparison_document("original", "original", 31);
-    changed
-        .compare(
-            &f_x126_comparison_document("original", "original", 32),
-            "Ada",
-            "2026-09-18T18:02:00Z",
-        )
-        .expect("real drawing changes remain comparable");
+    let identity_before = changed.to_bytes().unwrap();
+    assert!(
+        changed
+            .compare(
+                &f_x126_comparison_document("original", "original", 32),
+                "Ada",
+                "2026-09-18T18:02:00Z",
+            )
+            .expect("docPr ID-only changes remain comparison-equal")
+            .is_empty()
+    );
+    assert!(changed.story_revisions().unwrap().is_empty());
+    assert_eq!(changed.to_bytes().unwrap(), identity_before);
     let tracked = changed.to_bytes().unwrap();
-    for (accept, expected, unexpected) in [(true, 32, 31), (false, 31, 32)] {
+    for accept in [true, false] {
         let mut resolved = Document::from_bytes(&tracked).unwrap();
         if accept {
-            resolved.accept_all().unwrap();
+            assert_eq!(resolved.accept_all().unwrap(), 0);
         } else {
-            resolved.reject_all().unwrap();
+            assert_eq!(resolved.reject_all().unwrap(), 0);
         }
+        assert!(resolved.story_revisions().unwrap().is_empty());
+        let bytes = resolved.to_bytes().unwrap();
+        assert_eq!(bytes, identity_before);
+        let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        for part in [
+            "/word/document.xml",
+            "/word/header1.xml",
+            "/word/footer1.xml",
+        ] {
+            let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+            assert!(xml.contains(r#"wp:docPr id="31""#), "{part}: {xml}");
+            assert!(!xml.contains(r#"wp:docPr id="32""#), "{part}: {xml}");
+        }
+    }
+
+    // Change an actual modeled drawing property, keeping all IDs and image graphs fixed.
+    let extent_document = |cx: u32| {
+        let bytes = f_x126_comparison_document("original", "original", 31)
+            .to_bytes()
+            .unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        for part in [
+            "/word/document.xml",
+            "/word/header1.xml",
+            "/word/footer1.xml",
+        ] {
+            let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
+            let old = r#"<wp:extent cx="1" cy="1"/>"#;
+            assert_eq!(xml.matches(old).count(), 1, "{part}");
+            let xml = xml.replacen(old, &format!(r#"<wp:extent cx="{cx}" cy="1"/>"#), 1);
+            package.set_part(part, xml.into_bytes());
+        }
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut bytes).unwrap();
+        Document::from_bytes(bytes.get_ref()).unwrap()
+    };
+    let mut semantic_change = extent_document(1);
+    let semantic_edited = extent_document(2);
+    semantic_change
+        .compare(&semantic_edited, "Ada", "2026-09-18T18:03:00Z")
+        .expect("real non-ID drawing changes remain comparable");
+    assert!(!semantic_change.story_revisions().unwrap().is_empty());
+    let tracked = semantic_change.to_bytes().unwrap();
+    for (accept, expected, unexpected) in [(true, 2, 1), (false, 1, 2)] {
+        let mut resolved = Document::from_bytes(&tracked).unwrap();
+        if accept {
+            assert!(resolved.accept_all().unwrap() > 0);
+        } else {
+            assert!(resolved.reject_all().unwrap() > 0);
+        }
+        assert!(resolved.story_revisions().unwrap().is_empty());
         let bytes = resolved.to_bytes().unwrap();
         let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
         for part in [
@@ -28262,13 +28319,48 @@ fn text_only_comparison_with_body_header_and_footer_drawings_accepts_exactly() {
         ] {
             let xml = std::str::from_utf8(package.get_part(part).unwrap()).unwrap();
             assert!(
-                xml.contains(&format!(r#"wp:docPr id="{expected}""#)),
+                xml.contains(&format!(r#"<wp:extent cx="{expected}" cy="1"/>"#)),
                 "{part}: {xml}"
             );
             assert!(
-                !xml.contains(&format!(r#"wp:docPr id="{unexpected}""#)),
+                !xml.contains(&format!(r#"<wp:extent cx="{unexpected}" cy="1"/>"#)),
                 "{part}: {xml}"
             );
+            assert!(
+                xml.contains(r#"wp:docPr id="31" name="Inherited picture""#),
+                "{part}: {xml}"
+            );
+        }
+        for (owner, relationship_id, target, payload) in [
+            (
+                "/word/document.xml",
+                "bodyImage",
+                "/word/media/body.png",
+                b"body image".as_slice(),
+            ),
+            (
+                "/word/header1.xml",
+                "storyImage",
+                "/word/media/header.png",
+                b"header image".as_slice(),
+            ),
+            (
+                "/word/footer1.xml",
+                "storyImage",
+                "/word/media/footer.png",
+                b"footer image".as_slice(),
+            ),
+        ] {
+            let relationship = package
+                .get_part_rels(owner)
+                .unwrap()
+                .get_by_id(relationship_id)
+                .unwrap();
+            assert_eq!(
+                oxml_opc::OpcPackage::resolve_rel_target(owner, &relationship.target),
+                target
+            );
+            assert_eq!(package.get_part(target), Some(payload));
         }
     }
 }

@@ -2628,7 +2628,25 @@ on the inline or anchor root before equality. Story-root, paragraph, run, and
 drawing-owner declaration placement is therefore equivalent in the comparison
 model without changing package serialization. Retained drawing payload remains
 significant after declaration placement normalization, so a real drawing
-change is still tracked.
+change is still tracked. Generated comparison replacements with two proved
+drawing-only runs assign a distinct physical identifier to the inserted
+drawing. The compared package retains the original relationship graph and
+records the paired occurrence so partial or complete resolution can restore
+the settled identifier. Reopened resolution qualifies the actual part, owned
+marker, range, revision and drawing occurrence before changing the identifier.
+It preserves retained drawings and removes only the metadata owned by the
+settled occurrence. Missing or changed proof refuses atomically when the
+scope selects the occurrence, requires full resolution or changes another
+revision. An unmatched selective operation that resolves zero revisions keeps
+the original package and still reports any earlier writer error. A related
+custom XML part with the owned drawing record root and a relocated target
+establishes incomplete inverse proof. Full resolution and actual mutations
+refuse before publishing a changed package.
+
+Current section placement can remove introduced root declarations only after
+the prior-property writer completes and the selected section span is matched
+to its exact unclosed source. The declaration must match the actual
+destination frame. Authored declarations and descendant bytes remain in place.
 
 Literal redaction also uses the complete package boundary. The Word facade
 flushes a staged clone, removes one non-empty exact literal from relationship-

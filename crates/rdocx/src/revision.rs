@@ -108,6 +108,992 @@ pub struct StoryRevision {
     text: String,
 }
 
+type DrawingDebtSlots = Vec<(usize, &'static str, NamespaceDeclarations)>;
+type DrawingDebtRanges = Vec<Option<Range<usize>>>;
+
+// Plain operation-local transport, never a Source/model owner.
+pub(crate) struct DrawingDebtReceiver {
+    rows: Vec<serde_json::Value>,
+    pending: Option<Error>,
+    selected_locator: bool,
+    prepared: Vec<DrawingDebtPart>,
+}
+
+struct DrawingDebtPart {
+    part: String,
+    // One slot per actually selected whole source run, ordered in source.
+    slots: DrawingDebtSlots,
+    rendered: Option<(DrawingDebtRanges, Vec<u8>)>,
+}
+
+fn drawing_record_string<'a>(row: &'a serde_json::Value, name: &str) -> Result<&'a str> {
+    row.get(name)
+        .and_then(serde_json::Value::as_str)
+        .ok_or_else(|| Error::Other(format!("drawing inverse field {name} is invalid")))
+}
+
+fn drawing_record_u32(row: &serde_json::Value, name: &str) -> Result<u32> {
+    row.get(name)
+        .and_then(serde_json::Value::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+        .ok_or_else(|| Error::Other(format!("drawing inverse number {name} is invalid")))
+}
+
+fn drawing_record_range(side: &serde_json::Value) -> Result<Option<Range<usize>>> {
+    let raw = side
+        .get("range")
+        .ok_or_else(|| Error::Other("drawing inverse range is missing".into()))?;
+    if raw.is_null() {
+        return Ok(None);
+    }
+    let items = raw
+        .as_array()
+        .filter(|items| items.len() == 2)
+        .ok_or_else(|| Error::Other("drawing inverse range is invalid".into()))?;
+    let start = items[0]
+        .as_u64()
+        .and_then(|n| usize::try_from(n).ok())
+        .ok_or_else(|| Error::Other("drawing inverse range start overflows".into()))?;
+    let end = items[1]
+        .as_u64()
+        .and_then(|n| usize::try_from(n).ok())
+        .ok_or_else(|| Error::Other("drawing inverse range end overflows".into()))?;
+    if start >= end {
+        return Err(Error::Other("drawing inverse range is empty".into()));
+    }
+    Ok(Some(start..end))
+}
+
+fn drawing_record_metadata(
+    side: &serde_json::Value,
+    kind: RevisionKind,
+) -> Result<RevisionMetadata> {
+    let id = drawing_record_u32(side, "revision")?;
+    let id =
+        i32::try_from(id).map_err(|_| Error::Other("drawing inverse revision overflows".into()))?;
+    let timestamp = match side.get("timestamp") {
+        Some(serde_json::Value::Null) => None,
+        Some(value) => Some(
+            value
+                .as_str()
+                .ok_or_else(|| Error::Other("drawing inverse timestamp is invalid".into()))?
+                .to_owned(),
+        ),
+        None => return Err(Error::Other("drawing inverse timestamp is missing".into())),
+    };
+    Ok(RevisionMetadata {
+        id,
+        kind,
+        author: drawing_record_string(side, "author")?.to_owned(),
+        timestamp,
+    })
+}
+
+fn drawing_record_hash_matches(value: &serde_json::Value, bytes: &[u8]) -> bool {
+    let actual = Sha256::digest(bytes);
+    value.as_array().is_some_and(|items| {
+        items.len() == actual.len()
+            && items
+                .iter()
+                .zip(actual.iter())
+                .all(|(item, byte)| item.as_u64() == Some(u64::from(*byte)))
+    })
+}
+
+fn validate_drawing_debt_mc(
+    tree: &XmlTree<'_>,
+    index: usize,
+    row: &serde_json::Value,
+) -> Result<()> {
+    const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+    let element = &tree.elements[index];
+    let marker = drawing_record_string(row, "marker_prefix")?;
+    let mc = drawing_record_string(row, "mc_prefix")?;
+    for (prefix, uri) in [(marker, crate::comparison::DRAWING_DEBT_NS), (mc, MC)] {
+        if element
+            .namespace_declarations
+            .iter()
+            .filter(|(name, value)| name == prefix && value == uri)
+            .count()
+            != 1
+        {
+            return Err(Error::Other(
+                "drawing inverse owned namespace declaration changed".into(),
+            ));
+        }
+    }
+    let scope = tree.source_scope(index);
+    let mut reader = Reader::from_reader(&tree.source[element.start..element.open_end]);
+    let Event::Start(start) = reader.read_event().map_err(xml_error)? else {
+        return Err(Error::Other(
+            "drawing inverse marker lacks a complete run opening".into(),
+        ));
+    };
+    let mut found = [false; 3];
+    for attribute in start.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        let key = std::str::from_utf8(attribute.key.as_ref())
+            .map_err(|error| Error::Other(error.to_string()))?;
+        let Some((prefix, local)) = key.split_once(':') else {
+            continue;
+        };
+        let uri = scope
+            .iter()
+            .find(|(name, _)| name == prefix)
+            .map(|(_, uri)| uri.as_str());
+        let (slot, expected) =
+            if uri == Some(crate::comparison::DRAWING_DEBT_NS) && local == "pending" {
+                if prefix != marker {
+                    return Err(Error::Other(
+                        "drawing inverse owned marker prefix changed".into(),
+                    ));
+                }
+                (0, drawing_record_string(row, "locator")?.to_owned())
+            } else if uri == Some(MC) && matches!(local, "Ignorable" | "PreserveAttributes") {
+                let (slot, field, prior, token) = if local == "Ignorable" {
+                    (1, "ignorable_key", "prior_ignorable", marker.to_owned())
+                } else {
+                    (
+                        2,
+                        "preserve_key",
+                        "prior_preserve",
+                        format!("{marker}:pending"),
+                    )
+                };
+                if key != drawing_record_string(row, field)? {
+                    return Err(Error::Other(
+                        "drawing inverse MC attribute owner changed".into(),
+                    ));
+                }
+                let expected = match row.get(prior) {
+                    Some(serde_json::Value::Null) => token,
+                    Some(value) => format!(
+                        "{} {token}",
+                        value.as_str().ok_or_else(|| Error::Other(
+                            "drawing inverse MC prior is invalid".into()
+                        ))?
+                    ),
+                    None => return Err(Error::Other("drawing inverse MC prior is missing".into())),
+                };
+                (slot, expected)
+            } else {
+                continue;
+            };
+        if found[slot] {
+            return Err(Error::Other(
+                "drawing inverse expanded marker/MC attribute is duplicated".into(),
+            ));
+        }
+        found[slot] = true;
+        let (_, begin, end) = crate::field::attribute_source_span(
+            &tree.source[element.start..element.open_end],
+            attribute.key.as_ref(),
+        )
+        .ok_or_else(|| Error::Other("drawing inverse exact attribute source is absent".into()))?;
+        if tree.source.get(element.start + begin..element.start + end) != Some(expected.as_bytes())
+        {
+            return Err(Error::Other(
+                "drawing inverse marker/MC token data changed".into(),
+            ));
+        }
+    }
+    if found != [true; 3] {
+        return Err(Error::Other(
+            "drawing inverse required marker/MC attributes are missing".into(),
+        ));
+    }
+    Ok(())
+}
+
+// An editor can keep the custom XML relationship while changing its target
+// and stripping the physical occurrence marker. The retained root establishes
+// missing inverse evidence, without granting authority to any relocated row.
+fn has_relocated_drawing_debt(document: &Document) -> bool {
+    use crate::comparison::{COMMENT_COMPARISON_REL, DRAWING_DEBT_NS, DRAWING_DEBT_PART};
+    use quick_xml::name::PrefixDeclaration;
+
+    let owner = &document.doc_part_name;
+    let Some(relationships) = document.package.get_part_rels(owner) else {
+        return false;
+    };
+    let mut targets = relationships
+        .items
+        .iter()
+        .filter(|relationship| {
+            relationship.rel_type == COMMENT_COMPARISON_REL
+                && crate::document::relationship_is_internal(relationship)
+        })
+        .map(|relationship| oxml_opc::OpcPackage::resolve_rel_target(owner, &relationship.target))
+        .filter(|target| target != DRAWING_DEBT_PART)
+        .peekable();
+    let Some(first) = targets.next() else {
+        return false;
+    };
+    let several_targets = targets.peek().is_some();
+    // A single target uses the ordinary lookup. For several targets, reuse
+    // the operation-local index to avoid rescanning the package for each one.
+    let lookup = several_targets
+        .then(|| document.package.try_lookup())
+        .flatten();
+    let mut inspected = HashSet::new();
+    std::iter::once(first).chain(targets).any(|target| {
+        if inspected.contains(&target) {
+            return false;
+        }
+        let raw = lookup.as_ref().map_or_else(
+            || document.package.get_part(&target),
+            |lookup| lookup.get_part(&target),
+        );
+        let is_owned = raw.is_some_and(|raw| {
+            let mut reader = quick_xml::NsReader::from_reader(raw);
+            loop {
+                match reader.read_event() {
+                    Ok(Event::Start(root) | Event::Empty(root)) => {
+                        let (local, prefix) = root.name().decompose();
+                        if local.as_ref() != b"drawingIdDebt" {
+                            return false;
+                        }
+                        let mut owned = false;
+                        for attribute in root.attributes() {
+                            let Ok(attribute) = attribute else {
+                                return false;
+                            };
+                            let Ok(value) = attribute.decoded_and_normalized_value(
+                                XmlVersion::Implicit1_0,
+                                reader.decoder(),
+                            ) else {
+                                return false;
+                            };
+                            let root_binding = match (prefix, attribute.key.as_namespace_binding())
+                            {
+                                (None, Some(PrefixDeclaration::Default)) => true,
+                                (Some(prefix), Some(PrefixDeclaration::Named(name))) => {
+                                    prefix.as_ref() == name
+                                }
+                                _ => false,
+                            };
+                            if root_binding {
+                                owned = value == DRAWING_DEBT_NS;
+                            }
+                        }
+                        return owned;
+                    }
+                    Ok(Event::Decl(_) | Event::PI(_) | Event::Comment(_)) => {}
+                    Ok(Event::Text(text)) if text.iter().all(u8::is_ascii_whitespace) => {}
+                    _ => return false,
+                }
+            }
+        });
+        if !is_owned && several_targets && inspected.try_reserve(1).is_ok() {
+            inspected.insert(target);
+        }
+        is_owned
+    })
+}
+
+impl DrawingDebtReceiver {
+    fn read(document: &Document) -> Self {
+        let result = (|| -> Result<Vec<serde_json::Value>> {
+            let Some(raw) = document
+                .package
+                .get_part(crate::comparison::DRAWING_DEBT_PART)
+            else {
+                return Ok(Vec::new());
+            };
+            if document
+                .package
+                .content_types
+                .overrides
+                .get(crate::comparison::DRAWING_DEBT_PART)
+                .is_none_or(|content| content != "application/xml")
+            {
+                return Err(Error::Other(
+                    "drawing inverse content-type override is missing".into(),
+                ));
+            }
+            if document
+                .package
+                .package_rels
+                .items
+                .iter()
+                .any(|relationship| {
+                    crate::document::relationship_is_internal(relationship)
+                        && oxml_opc::OpcPackage::resolve_rel_target("/", &relationship.target)
+                            == crate::comparison::DRAWING_DEBT_PART
+                })
+            {
+                return Err(Error::Other(
+                    "drawing inverse package-root ownership is ambiguous".into(),
+                ));
+            }
+            let mut relationships =
+                document
+                    .package
+                    .part_rels
+                    .iter()
+                    .flat_map(|(owner, relationships)| {
+                        relationships
+                            .items
+                            .iter()
+                            .filter(move |relationship| {
+                                crate::document::relationship_is_internal(relationship)
+                                    && oxml_opc::OpcPackage::resolve_rel_target(
+                                        owner,
+                                        &relationship.target,
+                                    ) == crate::comparison::DRAWING_DEBT_PART
+                            })
+                            .map(move |relationship| (owner, relationship))
+                    });
+            let valid = relationships.next().is_some_and(|(owner, relationship)| {
+                owner == &document.doc_part_name
+                    && relationship.rel_type == crate::comparison::COMMENT_COMPARISON_REL
+            });
+            if !valid || relationships.next().is_some() {
+                return Err(Error::Other(
+                    "drawing inverse relationship is missing or ambiguous".into(),
+                ));
+            }
+            let encoded = std::str::from_utf8(raw)
+                .map_err(|error| Error::Other(error.to_string()))?
+                .strip_prefix(crate::comparison::DRAWING_DEBT_OPEN)
+                .and_then(|value| value.strip_suffix(crate::comparison::DRAWING_DEBT_CLOSE))
+                .ok_or_else(|| Error::Other("drawing inverse root is invalid".into()))?;
+            use base64::Engine;
+            let decoded = base64::engine::general_purpose::STANDARD
+                .decode(encoded)
+                .map_err(|error| Error::Other(error.to_string()))?;
+            let record: serde_json::Value = serde_json::from_slice(&decoded)
+                .map_err(|error| Error::Other(error.to_string()))?;
+            if record.get("version").and_then(serde_json::Value::as_u64) != Some(1) {
+                return Err(Error::Other(
+                    "drawing inverse version is unsupported".into(),
+                ));
+            }
+            let rows = record
+                .get("rows")
+                .and_then(serde_json::Value::as_array)
+                .filter(|rows| !rows.is_empty())
+                .ok_or_else(|| Error::Other("drawing inverse rows are missing".into()))?;
+            Ok(rows.clone())
+        })()
+        .and_then(|rows| {
+            if has_relocated_drawing_debt(document) {
+                Err(Error::Other(
+                    "drawing inverse record moved from its owned package part".into(),
+                ))
+            } else {
+                Ok(rows)
+            }
+        });
+        match result {
+            Ok(rows) => Self {
+                rows,
+                pending: None,
+                selected_locator: false,
+                prepared: Vec::new(),
+            },
+            Err(error) => Self {
+                rows: Vec::new(),
+                pending: Some(error),
+                selected_locator: false,
+                prepared: Vec::new(),
+            },
+        }
+    }
+
+    fn prepare_tree(
+        &mut self,
+        tree: &XmlTree<'_>,
+        part: &str,
+        scope: &RevisionScope<'_>,
+    ) -> Vec<usize> {
+        if !self.selected_locator {
+            // A locator only supplies refusal evidence. Actual parsed ancestor
+            // metadata, never a stored row ID, establishes scoped selection.
+            self.selected_locator = tree.drawing_debt.iter().any(|(index, _)| {
+                let mut current = Some(*index);
+                while let Some(index) = current {
+                    let element = &tree.elements[index];
+                    if element.revision.as_ref().is_some_and(|metadata| {
+                        tree.semantic_element(index) && scope.matches(metadata)
+                    }) {
+                        return true;
+                    }
+                    current = element.parent;
+                }
+                false
+            });
+        }
+        // All new failures are latched, retaining every original renderer Result.
+        let result = self.prepare_tree_checked(tree, part);
+        match result {
+            Ok((selected, slots)) => {
+                if !slots.is_empty() {
+                    self.prepared.push(DrawingDebtPart {
+                        part: part.to_owned(),
+                        slots,
+                        rendered: None,
+                    });
+                }
+                selected
+            }
+            Err(error) => {
+                if self.pending.is_none() {
+                    self.pending = Some(error);
+                }
+                Vec::new()
+            }
+        }
+    }
+
+    fn observe_render(&mut self, part: &str, output: &[u8], mapped: DrawingDebtRanges) {
+        let Some(trace) = self.prepared.iter_mut().find(|trace| trace.part == part) else {
+            return;
+        };
+        if trace.rendered.is_some()
+            || trace.slots.len() != mapped.len()
+            || mapped
+                .iter()
+                .flatten()
+                .any(|range| range.start >= range.end || range.end > output.len())
+        {
+            if self.pending.is_none() {
+                self.pending = Some(Error::Other(
+                    "drawing inverse actual renderer handback is invalid".into(),
+                ));
+            }
+            return;
+        }
+        trace.rendered = Some((mapped, Sha256::digest(output).to_vec()));
+    }
+
+    fn prepare_tree_checked(
+        &self,
+        tree: &XmlTree<'_>,
+        part: &str,
+    ) -> Result<(Vec<usize>, DrawingDebtSlots)> {
+        if tree.drawing_debt_allocation_failed {
+            return Err(Error::Other(
+                "drawing inverse locator storage failed".into(),
+            ));
+        }
+        let mut locators = HashMap::new();
+        for (index, locator) in &tree.drawing_debt {
+            let locator = locator
+                .as_ref()
+                .map_err(|error| Error::Other(error.clone()))?;
+            let run = &tree.elements[*index];
+            if !run.word
+                || run.local != "r"
+                || !tree.semantic_element(*index)
+                || locators.insert(locator.as_str(), *index).is_some()
+            {
+                return Err(Error::Other(
+                    "drawing inverse locator owner is invalid or duplicated".into(),
+                ));
+            }
+        }
+        let source_hash = self
+            .rows
+            .iter()
+            .any(|row| row["part"].as_str() == Some(part))
+            .then(|| serde_json::json!(Sha256::digest(tree.source).to_vec()));
+        let mut selected = Vec::new();
+        let mut expected_markers = HashSet::new();
+        for (row_index, row) in self.rows.iter().enumerate() {
+            if drawing_record_string(row, "part")? != part {
+                continue;
+            }
+            if drawing_record_string(row, "role")? != tree.elements[tree.root].local
+                || !tree.elements[tree.root].word
+                || !matches!(
+                    tree.elements[tree.root].local.as_str(),
+                    "document" | "hdr" | "ftr"
+                )
+                || source_hash.as_ref() != Some(&row["source_hash"])
+            {
+                return Err(Error::Other(
+                    "drawing inverse story or input binding is stale".into(),
+                ));
+            }
+            let original = drawing_record_u32(row, "original_id")?;
+            let temporary = drawing_record_u32(row, "temporary_id")?;
+            if original == temporary || temporary == 0 {
+                return Err(Error::Other(
+                    "drawing inverse temporary id is invalid".into(),
+                ));
+            }
+            let old_meta = drawing_record_metadata(&row["old"], RevisionKind::Deletion)?;
+            let new_meta = drawing_record_metadata(&row["new"], RevisionKind::Insertion)?;
+            let locator = drawing_record_string(row, "locator")?;
+            if locator != format!("v1:{}:{}:{temporary}", old_meta.id, new_meta.id)
+                || !expected_markers.insert(locator)
+            {
+                return Err(Error::Other(
+                    "drawing inverse locator does not match its exact row".into(),
+                ));
+            }
+            for (side_name, metadata, expected_id) in
+                [("old", old_meta, original), ("new", new_meta, temporary)]
+            {
+                let side = &row[side_name];
+                let pending = side
+                    .get("pending")
+                    .and_then(serde_json::Value::as_bool)
+                    .ok_or_else(|| {
+                        Error::Other("drawing inverse pending state is invalid".into())
+                    })?;
+                let Some(range) = drawing_record_range(side)? else {
+                    if pending || side_name == "new" {
+                        return Err(Error::Other(
+                            "drawing inverse pending run is missing".into(),
+                        ));
+                    }
+                    continue;
+                };
+                let index = tree
+                    .elements
+                    .iter()
+                    .position(|element| element.start == range.start && element.end == range.end)
+                    .ok_or_else(|| {
+                        Error::Other("drawing inverse range is not a whole actual run".into())
+                    })?;
+                let run = &tree.elements[index];
+                let raw = tree.source.get(range.clone()).ok_or_else(|| {
+                    Error::Other("drawing inverse run exceeds its actual source".into())
+                })?;
+                if !run.word
+                    || run.local != "r"
+                    || !tree.semantic_element(index)
+                    || !drawing_record_hash_matches(&side["hash"], raw)
+                {
+                    return Err(Error::Other("drawing inverse run binding is stale".into()));
+                }
+                if pending
+                    && !run.parent.is_some_and(|parent| {
+                        tree.semantic_element(parent)
+                            && tree.elements[parent].revision.as_ref() == Some(&metadata)
+                    })
+                {
+                    return Err(Error::Other(
+                        "drawing inverse pending revision owner changed".into(),
+                    ));
+                }
+                let context = run
+                    .parent
+                    .map(|parent| tree.source_scope(parent))
+                    .unwrap_or_default();
+                let context = context
+                    .into_iter()
+                    .map(|(prefix, uri)| {
+                        (
+                            if prefix.is_empty() {
+                                "xmlns".to_owned()
+                            } else {
+                                format!("xmlns:{prefix}")
+                            },
+                            uri,
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                let raw_str =
+                    std::str::from_utf8(raw).map_err(|error| Error::Other(error.to_string()))?;
+                let id = crate::comparison::drawing_publication_id_span(raw_str, &context)
+                    .ok_or_else(|| {
+                        Error::Other("drawing inverse lacks one direct qualified drawing".into())
+                    })?;
+                if raw_str[id].parse::<u32>().ok() != Some(expected_id) {
+                    return Err(Error::Other("drawing inverse physical id changed".into()));
+                }
+                if side_name == "new" {
+                    validate_drawing_debt_mc(tree, index, row)?;
+                }
+                if side_name == "new" && locators.get(locator) != Some(&index) {
+                    return Err(Error::Other(
+                        "drawing inverse marker is missing or crossed".into(),
+                    ));
+                }
+                selected.push((range, index, row_index, side_name, context));
+            }
+        }
+        if locators
+            .keys()
+            .any(|locator| !expected_markers.contains(locator))
+        {
+            return Err(Error::Other(
+                "drawing inverse locator has no exact sidecar row".into(),
+            ));
+        }
+        selected.sort_by_key(|item| item.0.start);
+        let mut previous = 0;
+        for (range, ..) in &selected {
+            if range.start < previous {
+                return Err(Error::Other("drawing inverse source owners overlap".into()));
+            }
+            previous = range.end;
+        }
+        Ok((
+            selected.iter().map(|item| item.1).collect(),
+            selected
+                .into_iter()
+                .map(|(_, _, row, side, context)| (row, side, context))
+                .collect(),
+        ))
+    }
+}
+
+fn drawing_remove_marker(
+    run: &[u8],
+    row: &serde_json::Value,
+    context: &Vec<(String, String)>,
+    restore: bool,
+) -> Result<Vec<u8>> {
+    let text = std::str::from_utf8(run).map_err(|error| Error::Other(error.to_string()))?;
+    let mut reader = Reader::from_reader(run);
+    let Event::Start(_) = reader.read_event().map_err(xml_error)? else {
+        return Err(Error::Other(
+            "drawing inverse output has no complete run".into(),
+        ));
+    };
+    let opening = reader.buffer_position() as usize;
+    let marker = drawing_record_string(row, "marker_prefix")?;
+    let mc = drawing_record_string(row, "mc_prefix")?;
+    let mut edits = Vec::<(Range<usize>, Vec<u8>)>::new();
+    for (key, prior, expected) in [
+        (
+            format!("{marker}:pending"),
+            None,
+            drawing_record_string(row, "locator")?.to_owned(),
+        ),
+        (
+            format!("xmlns:{marker}"),
+            None,
+            crate::comparison::DRAWING_DEBT_NS.to_owned(),
+        ),
+        (
+            format!("xmlns:{mc}"),
+            None,
+            "http://schemas.openxmlformats.org/markup-compatibility/2006".to_owned(),
+        ),
+        (
+            drawing_record_string(row, "ignorable_key")?.to_owned(),
+            row["prior_ignorable"].as_str(),
+            row["prior_ignorable"]
+                .as_str()
+                .map_or_else(|| marker.to_owned(), |prior| format!("{prior} {marker}")),
+        ),
+        (
+            drawing_record_string(row, "preserve_key")?.to_owned(),
+            row["prior_preserve"].as_str(),
+            row["prior_preserve"].as_str().map_or_else(
+                || format!("{marker}:pending"),
+                |prior| format!("{prior} {marker}:pending"),
+            ),
+        ),
+    ] {
+        let (name, start, end) =
+            crate::field::attribute_source_span(&run[..opening], key.as_bytes()).ok_or_else(
+                || Error::Other("drawing inverse owned output attribute is missing".into()),
+            )?;
+        if run.get(start..end) != Some(expected.as_bytes()) {
+            return Err(Error::Other(
+                "drawing inverse owned output attribute changed".into(),
+            ));
+        }
+        if let Some(prior) = prior {
+            edits.push((start..end, prior.as_bytes().to_vec()));
+        } else {
+            if name == 0 || run.get(name - 1) != Some(&b' ') || end + 1 > opening {
+                return Err(Error::Other(
+                    "drawing inverse owned attribute boundary changed".into(),
+                ));
+            }
+            edits.push((name - 1..end + 1, Vec::new()));
+        }
+    }
+    if restore {
+        let span = crate::comparison::drawing_publication_id_span(text, context)
+            .ok_or_else(|| Error::Other("drawing inverse output lost its actual drawing".into()))?;
+        if text[span.clone()].parse::<u32>().ok() != Some(drawing_record_u32(row, "temporary_id")?)
+        {
+            return Err(Error::Other(
+                "drawing inverse output temporary id changed".into(),
+            ));
+        }
+        edits.push((
+            span,
+            drawing_record_u32(row, "original_id")?
+                .to_string()
+                .into_bytes(),
+        ));
+    }
+    edits.sort_by_key(|edit| edit.0.start);
+    let mut previous = 0;
+    for (range, _) in &edits {
+        if range.start < previous || range.start > range.end || range.end > run.len() {
+            return Err(Error::Other("drawing inverse output edits overlap".into()));
+        }
+        previous = range.end;
+    }
+    let mut output = run.to_vec();
+    for (range, bytes) in edits.into_iter().rev() {
+        output.splice(range, bytes);
+    }
+    Ok(output)
+}
+
+// Transport untouched pending roots through this exact actual splice recipe.
+fn drawing_range_after_edits(
+    range: Range<usize>,
+    edits: &[(Range<usize>, Vec<u8>)],
+) -> Result<Range<usize>> {
+    let mut removed = 0usize;
+    let mut inserted = 0usize;
+    for (edit, bytes) in edits {
+        if edit.end <= range.start {
+            removed = removed
+                .checked_add(edit.len())
+                .ok_or_else(|| Error::Other("drawing inverse recipe removal overflow".into()))?;
+            inserted = inserted
+                .checked_add(bytes.len())
+                .ok_or_else(|| Error::Other("drawing inverse recipe insertion overflow".into()))?;
+        } else if edit.start < range.end {
+            return Err(Error::Other(
+                "drawing inverse recipe crosses another pending owner".into(),
+            ));
+        }
+    }
+    let start = range
+        .start
+        .checked_sub(removed)
+        .and_then(|start| start.checked_add(inserted));
+    let end = range
+        .end
+        .checked_sub(removed)
+        .and_then(|end| end.checked_add(inserted));
+    match (start, end) {
+        (Some(start), Some(end)) if start < end => Ok(start..end),
+        _ => Err(Error::Other("drawing inverse recipe range overflow".into())),
+    }
+}
+
+impl DrawingDebtReceiver {
+    fn finish(
+        &mut self,
+        candidate: &mut Document,
+        resolution: Resolution,
+        scope: &RevisionScope<'_>,
+    ) -> Result<()> {
+        if let Some(error) = self.pending.take() {
+            return Err(error);
+        }
+        for row in &self.rows {
+            if !self
+                .prepared
+                .iter()
+                .any(|part| row["part"].as_str() == Some(part.part.as_str()))
+            {
+                return Err(Error::Other(
+                    "drawing inverse story was not actually visited".into(),
+                ));
+            }
+        }
+        let mut rows = self.rows.clone();
+        let mut consumed = HashSet::new();
+        let mut updates = Vec::new();
+        for trace in &self.prepared {
+            let Some((mapped, observed_hash)) = &trace.rendered else {
+                continue;
+            };
+            let source = candidate
+                .package
+                .get_part(&trace.part)
+                .ok_or_else(|| Error::Other("drawing inverse rendered story disappeared".into()))?;
+            if &Sha256::digest(source)[..] != observed_hash.as_slice() {
+                return Err(Error::Other(
+                    "drawing inverse rendered source changed before commit".into(),
+                ));
+            }
+            let mut edits = Vec::new();
+            for (slot, (row_index, side_name, _)) in trace.slots.iter().enumerate() {
+                let side = &mut rows[*row_index][*side_name];
+                let kind = if *side_name == "old" {
+                    RevisionKind::Deletion
+                } else {
+                    RevisionKind::Insertion
+                };
+                let metadata = drawing_record_metadata(side, kind)?;
+                let pending = side["pending"].as_bool().ok_or_else(|| {
+                    Error::Other("drawing inverse pending state is invalid".into())
+                })?;
+                let selected = pending && scope.matches(&metadata);
+                let range = mapped
+                    .get(slot)
+                    .ok_or_else(|| Error::Other("drawing inverse render slot is absent".into()))?;
+                let must_survive = !selected || keeps_content(resolution, metadata.kind);
+                if range.is_some() != must_survive {
+                    return Err(Error::Other(
+                        "drawing inverse actual handback lacks the selected survival proof".into(),
+                    ));
+                }
+
+                if let Some(range) = range {
+                    let raw = source.get(range.clone()).ok_or_else(|| {
+                        Error::Other("drawing inverse rendered owner escapes output".into())
+                    })?;
+                    side["range"] = serde_json::json!([range.start, range.end]);
+                    side["hash"] = serde_json::json!(Sha256::digest(raw).to_vec());
+                } else {
+                    side["range"] = serde_json::Value::Null;
+                    side["hash"] = serde_json::Value::Null;
+                }
+                side["pending"] = serde_json::json!(pending && !selected && range.is_some());
+            }
+            for (row_index, row) in rows
+                .iter()
+                .enumerate()
+                .filter(|(_, row)| row["part"].as_str() == Some(trace.part.as_str()))
+            {
+                let old = drawing_record_range(&row["old"])?;
+                let new = drawing_record_range(&row["new"])?;
+                let complete = row["old"]["pending"].as_bool() == Some(false)
+                    && row["new"]["pending"].as_bool() == Some(false);
+                if new.is_none() || complete {
+                    if let Some(new) = new {
+                        let context = trace.slots.iter().find(|(index, side, _)| *index == row_index && *side == "new")
+                            .map(|(_, _, context)| context).ok_or_else(|| Error::Other("drawing inverse surviving owner has no actual renderer context".into()))?;
+                        // Full acceptance restores only when the actual old run is gone.
+                        // A mixed scope retaining both keeps the checked distinct ID.
+                        let restore = old.is_none();
+                        let bytes =
+                            drawing_remove_marker(&source[new.clone()], row, context, restore)?;
+                        edits.push((new, bytes));
+                    }
+                    consumed.insert(row_index);
+                }
+            }
+            edits.sort_by_key(|edit| edit.0.start);
+            let mut previous = 0;
+            for (range, _) in &edits {
+                if range.start < previous || range.start >= range.end || range.end > source.len() {
+                    return Err(Error::Other("drawing inverse final edits overlap".into()));
+                }
+                previous = range.end;
+            }
+            let mut output = source.to_vec();
+            for (range, bytes) in edits.iter().rev() {
+                output.splice(range.clone(), bytes.iter().copied());
+            }
+            let hash = serde_json::json!(Sha256::digest(&output).to_vec());
+            for (index, row) in rows
+                .iter_mut()
+                .enumerate()
+                .filter(|(_, row)| row["part"].as_str() == Some(trace.part.as_str()))
+            {
+                if consumed.contains(&index) {
+                    continue;
+                }
+                for side in ["old", "new"] {
+                    if let Some(range) = drawing_record_range(&row[side])? {
+                        let range = drawing_range_after_edits(range, &edits)?;
+                        let raw = output.get(range.clone()).ok_or_else(|| {
+                            Error::Other("drawing inverse remapped owner exceeds output".into())
+                        })?;
+                        row[side]["range"] = serde_json::json!([range.start, range.end]);
+                        row[side]["hash"] = serde_json::json!(Sha256::digest(raw).to_vec());
+                    }
+                }
+                row["source_hash"] = hash.clone();
+            }
+            if !edits.is_empty() {
+                updates.push((trace.part.clone(), output));
+            }
+        }
+        let retained = rows
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, row)| (!consumed.contains(&index)).then_some(row))
+            .collect::<Vec<_>>();
+        // All validation and complete recipes succeed before any candidate mutation.
+        let main_model = updates
+            .iter()
+            .find(|(part, _)| part == &candidate.doc_part_name)
+            .map(|(_, bytes)| CT_Document::from_xml(bytes))
+            .transpose()?;
+        let record = if retained.is_empty() {
+            None
+        } else {
+            let data = serde_json::to_vec(&serde_json::json!({"version": 1, "rows": &retained}))
+                .map_err(|error| Error::Other(error.to_string()))?;
+            use base64::Engine;
+            Some(
+                format!(
+                    "{}{}{}",
+                    crate::comparison::DRAWING_DEBT_OPEN,
+                    base64::engine::general_purpose::STANDARD.encode(data),
+                    crate::comparison::DRAWING_DEBT_CLOSE
+                )
+                .into_bytes(),
+            )
+        };
+        for (part, bytes) in updates {
+            candidate.package.set_part(&part, bytes);
+        }
+        if let Some(model) = main_model {
+            candidate.document = crate::document::DocumentModel::unproved(model);
+        }
+        if !self.rows.is_empty() {
+            if let Some(record) = record {
+                candidate
+                    .package
+                    .set_part(crate::comparison::DRAWING_DEBT_PART, record);
+            } else {
+                candidate
+                    .package
+                    .remove_part(crate::comparison::DRAWING_DEBT_PART);
+                candidate
+                    .package
+                    .content_types
+                    .remove_override(crate::comparison::DRAWING_DEBT_PART);
+                if let Some(relationships) = candidate
+                    .package
+                    .get_part_rels_mut(&candidate.doc_part_name)
+                {
+                    relationships.items.retain(|relationship| {
+                        relationship.rel_type != crate::comparison::COMMENT_COMPARISON_REL
+                            || !crate::document::relationship_is_internal(relationship)
+                            || oxml_opc::OpcPackage::resolve_rel_target(
+                                &candidate.doc_part_name,
+                                &relationship.target,
+                            ) != crate::comparison::DRAWING_DEBT_PART
+                    });
+                }
+            }
+        }
+        self.rows = retained;
+        Ok(())
+    }
+
+    fn validate_final_binding(&self, candidate: &Document) -> Result<()> {
+        let mut checked = HashSet::new();
+        for row in &self.rows {
+            let part = drawing_record_string(row, "part")?;
+            if !checked.insert(part) {
+                continue;
+            }
+            let source = candidate.package.get_part(part).ok_or_else(|| {
+                Error::Other("drawing inverse final pending story is absent".into())
+            })?;
+            if !drawing_record_hash_matches(&row["source_hash"], source) {
+                return Err(Error::Other(
+                    "drawing inverse final writer changed pending custody".into(),
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
 fn comment_comparison_record(
     document: &Document,
 ) -> Result<Option<(serde_json::Value, RevisionMetadata)>> {
@@ -291,11 +1277,85 @@ struct SnapshotField {
     result: bool,
 }
 
+// Called at the existing element parse seat. A failure is deferred, never a
+// replacement for an original parser/renderer Result.
+fn drawing_pending_locator(
+    start: &BytesStart<'_>,
+    scope: &NamespaceScope,
+) -> Option<std::result::Result<String, String>> {
+    if !scope
+        .values()
+        .any(|uri| uri == crate::comparison::DRAWING_DEBT_NS)
+    {
+        return None;
+    }
+    let mut found = None;
+    for attribute in start.attributes() {
+        let attribute = match attribute {
+            Ok(attribute) => attribute,
+            Err(error) => return Some(Err(error.to_string())),
+        };
+        let key = match std::str::from_utf8(attribute.key.as_ref()) {
+            Ok(key) => key,
+            Err(error) => return Some(Err(error.to_string())),
+        };
+        let Some((prefix, "pending")) = key.split_once(':') else {
+            continue;
+        };
+        if scope
+            .get(prefix)
+            .is_none_or(|uri| uri != crate::comparison::DRAWING_DEBT_NS)
+        {
+            continue;
+        }
+        if found.is_some() {
+            return Some(Err("drawing inverse locator is duplicated".into()));
+        }
+        found = Some(
+            attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                .map_err(|error| error.to_string())
+                .and_then(|value| {
+                    let mut fields = value.split(':');
+                    let version = fields.next();
+                    let deletion = fields.next();
+                    let insertion = fields.next();
+                    let temporary = fields.next();
+                    let decimal = |field: Option<&str>| {
+                        field.is_some_and(|field| {
+                            !field.is_empty()
+                                && field.len() <= 10
+                                && field.bytes().all(|byte| byte.is_ascii_digit())
+                        })
+                    };
+                    if value.len() > 35
+                        || version != Some("v1")
+                        || fields.next().is_some()
+                        || !decimal(deletion)
+                        || !decimal(insertion)
+                        || !decimal(temporary)
+                        || deletion.and_then(|v| v.parse::<i32>().ok()).is_none()
+                        || insertion.and_then(|v| v.parse::<i32>().ok()).is_none()
+                        || temporary
+                            .and_then(|v| v.parse::<u32>().ok())
+                            .is_none_or(|id| id == 0)
+                    {
+                        return Err("drawing inverse locator is invalid".into());
+                    }
+                    Ok(value.into_owned())
+                }),
+        );
+    }
+    found
+}
+
 pub(crate) struct XmlTree<'a> {
     source: &'a [u8],
     pub(crate) elements: Vec<XmlElement>,
     pub(crate) root: usize,
     note_admission: Option<Vec<bool>>,
+    drawing_debt: Vec<(usize, std::result::Result<String, String>)>,
+    drawing_debt_allocation_failed: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -932,6 +1992,7 @@ impl Document {
     ) -> Result<usize> {
         let mut candidate = self.clone_for_staging();
         candidate.prepare_staged_package(None)?;
+        let mut drawing_debt = DrawingDebtReceiver::read(&candidate);
         let footnote_custody = crate::comparison::validate_footnote_custody(&candidate, &scope)?;
         let footnote_was_pending = crate::comparison::footnote_work_pending(&candidate)?;
         // Defer discovery errors until the unchanged main renderer has run.
@@ -969,13 +2030,15 @@ impl Document {
             })?
             .to_vec();
         let tree = XmlTree::parse(&source)?;
+        let drawing_runs = drawing_debt.prepare_tree(&tree, &candidate.doc_part_name, &scope);
+        let drawing_run_count = drawing_runs.len();
         let mut state = RenderState {
             resolution,
             scope: scope.clone(),
             resolved: HashSet::new(),
             discarded: false,
-            leaf_elements: Vec::new(),
-            leaf_ranges: Vec::new(),
+            leaf_elements: drawing_runs,
+            leaf_ranges: vec![None; drawing_run_count],
             leaf_updates: Vec::new(),
             retiring_simple_fields: HashSet::new(),
             accepted_run_property_states: HashMap::new(),
@@ -991,13 +2054,20 @@ impl Document {
         }
         let mut output = Vec::with_capacity(source.len());
         output.extend_from_slice(&source[..tree.elements[tree.root].start]);
-        output.extend_from_slice(&tree.render(tree.root, &mut state, false)?);
+        let rendered_root = tree.render(tree.root, &mut state, false)?;
+        state.shift_leaves(0, output.len());
+        output.extend_from_slice(&rendered_root);
         output.extend_from_slice(&source[tree.elements[tree.root].end..]);
 
         let mut resolved = state.resolved.len();
         if resolved > 0 {
             let staged = CT_Document::from_xml(&output)?;
             staged.to_xml()?;
+            drawing_debt.observe_render(
+                &candidate.doc_part_name,
+                &output,
+                std::mem::take(&mut state.leaf_ranges),
+            );
             candidate.document = crate::document::DocumentModel::unproved(staged);
             candidate.package.set_part(&candidate.doc_part_name, output);
         }
@@ -1033,7 +2103,13 @@ impl Document {
                     .filter_map(|(index, root)| root.clone().map(|root| (index, root)))
                     .collect::<Vec<_>>();
                 let (updated, count, mapped) = if active.is_empty() {
-                    let (updated, count) = resolve_story_xml(&part, resolution, scope.clone())?;
+                    let (updated, count) = resolve_story_xml_with_drawing_debt(
+                        &part,
+                        resolution,
+                        scope.clone(),
+                        &mut drawing_debt,
+                        &part_name,
+                    )?;
                     (updated, count, Vec::new())
                 } else {
                     resolve_story_xml_with_publication_roots(
@@ -1045,6 +2121,7 @@ impl Document {
                             .iter()
                             .map(|(_, root)| root.clone())
                             .collect::<Vec<_>>(),
+                        Some((&mut drawing_debt, &part_name)),
                     )?
                 };
                 if mapped.len() != active.len() {
@@ -1058,7 +2135,13 @@ impl Document {
                 trace.source_hash = Some(Sha256::digest(&updated).into());
                 (updated, count)
             } else {
-                resolve_story_xml(&part, resolution, scope.clone())?
+                resolve_story_xml_with_drawing_debt(
+                    &part,
+                    resolution,
+                    scope.clone(),
+                    &mut drawing_debt,
+                    &part_name,
+                )?
             };
             if count > 0 {
                 candidate.package.set_part(&part_name, updated);
@@ -1116,6 +2199,11 @@ impl Document {
                 .ok_or_else(|| Error::Other("resolved revision count overflowed".to_owned()))?;
         }
         if resolved == 0 {
+            if (matches!(scope, RevisionScope::All) || drawing_debt.selected_locator)
+                && let Some(error) = drawing_debt.pending.take()
+            {
+                return Err(error);
+            }
             return Ok(0);
         }
         crate::comparison::validate_removed_ordinary_note_references(
@@ -1132,7 +2220,9 @@ impl Document {
             publication.as_deref_mut(),
         )?;
         candidate.reconcile_comment_removal(self)?;
+        drawing_debt.finish(&mut candidate, resolution, &scope)?;
         candidate = crate::comparison::reopen_staged(candidate)?;
+        drawing_debt.validate_final_binding(&candidate)?;
         if let Some(trace) = publication {
             if let Some(bytes) = candidate.package.get_part(&trace.part_name) {
                 trace.validate_source(bytes)?;
@@ -1148,12 +2238,30 @@ impl Document {
     }
 }
 
+#[cfg(test)]
 pub(crate) fn resolve_story_xml(
     source: &[u8],
     resolution: Resolution,
     scope: RevisionScope<'_>,
 ) -> Result<(Vec<u8>, usize)> {
     let (output, count, _) = resolve_story_xml_with_leaf_ranges(source, resolution, scope, &[])?;
+    Ok((output, count))
+}
+
+fn resolve_story_xml_with_drawing_debt(
+    source: &[u8],
+    resolution: Resolution,
+    scope: RevisionScope<'_>,
+    drawing: &mut DrawingDebtReceiver,
+    part: &str,
+) -> Result<(Vec<u8>, usize)> {
+    let mut tree = XmlTree::parse(source)?;
+    tree.qualify_note_revisions()?;
+    let selected = drawing.prepare_tree(&tree, part, &scope);
+    let (output, count, mapped) = render_with_source_ranges(&tree, resolution, scope, selected)?;
+    if count > 0 {
+        drawing.observe_render(part, &output, mapped);
+    }
     Ok((output, count))
 }
 
@@ -1208,10 +2316,22 @@ pub(crate) fn resolve_story_xml_with_publication_roots(
     scope: RevisionScope<'_>,
     publication: i32,
     roots: &[Range<usize>],
+    drawing: Option<(&mut DrawingDebtReceiver, &str)>,
 ) -> Result<ResolvedStoryLeaves> {
     let mut tree = XmlTree::parse(source)?;
     tree.qualify_note_revisions()?;
     let selected = publication_root_indices(&tree, resolution, &scope, publication, roots)?;
+    if let Some((drawing, part)) = drawing {
+        // This helper's old prerequisite admits note-owned complete Fields.
+        // Drawing protocol rows cannot acquire that role. Discovery still
+        // reaches the same tree and defers malformed/foreign marker failures.
+        let unexpected = drawing.prepare_tree(&tree, part, &scope);
+        if !unexpected.is_empty() && drawing.pending.is_none() {
+            drawing.pending = Some(Error::Other(
+                "drawing inverse cannot borrow note publication ownership".into(),
+            ));
+        }
+    }
     render_with_source_ranges(&tree, resolution, scope, selected)
 }
 
@@ -3246,7 +4366,7 @@ impl<'a> XmlTree<'a> {
     // The revision parser models structural containers, while scalar run
     // content remains raw. Only recognized scalar leaves of an admitted run
     // share its semantic authority. Opaque ancestors do not transmit it.
-    fn semantic_element(&self, index: usize) -> bool {
+    pub(crate) fn semantic_element(&self, index: usize) -> bool {
         self.note_admission.as_ref().is_none_or(|admitted| {
             let element = &self.elements[index];
             admitted[index]
@@ -4036,6 +5156,8 @@ impl<'a> XmlTree<'a> {
             );
         });
 
+        let mut drawing_debt = Vec::new();
+        let mut drawing_debt_allocation_failed = false;
         let mut root = None;
         let mut buffer = Vec::new();
 
@@ -4098,6 +5220,13 @@ impl<'a> XmlTree<'a> {
                             after,
                             false,
                         )?;
+                        if let Some(locator) = drawing_pending_locator(&start, &scope) {
+                            if drawing_debt.try_reserve(1).is_err() {
+                                drawing_debt_allocation_failed = true;
+                            } else {
+                                drawing_debt.push((index, locator));
+                            }
+                        }
                         root.get_or_insert(index);
                         stack.push(index);
                         scopes.push(scope);
@@ -4115,6 +5244,13 @@ impl<'a> XmlTree<'a> {
                             after,
                             true,
                         )?;
+                        if let Some(locator) = drawing_pending_locator(&start, &scope) {
+                            if drawing_debt.try_reserve(1).is_err() {
+                                drawing_debt_allocation_failed = true;
+                            } else {
+                                drawing_debt.push((index, locator));
+                            }
+                        }
                         root.get_or_insert(index);
                     }
                     Event::End(_) => {
@@ -4310,6 +5446,8 @@ impl<'a> XmlTree<'a> {
             elements,
             root,
             note_admission: None,
+            drawing_debt,
+            drawing_debt_allocation_failed,
         })
     }
 
@@ -8292,6 +9430,7 @@ fn cell_alignment_observer_rejects_other_scopes_parents_and_source_gaps() {
         RevisionScope::Ids(&HashSet::from([7, 8])),
         8,
         std::slice::from_ref(&(root.start..root.end)),
+        None,
     )
     .unwrap_err();
     assert_eq!(
@@ -8369,6 +9508,7 @@ fn cell_alignment_observer_rejects_other_scopes_parents_and_source_gaps() {
         RevisionScope::Ids(&selected_ids),
         8,
         &roots,
+        None,
     )
     .unwrap_err();
     assert_eq!(
@@ -11329,6 +12469,7 @@ fn paragraph_move_keeps_independent_publication_root_transport() {
             RevisionScope::All,
             80,
             &roots,
+            None,
         )
         .unwrap();
         assert_eq!((output.clone(), count), plain);
@@ -11354,7 +12495,8 @@ fn paragraph_move_keeps_independent_publication_root_transport() {
                 resolution,
                 RevisionScope::All,
                 81,
-                &roots
+                &roots,
+                None
             )
             .unwrap_err()
             .to_string(),
@@ -11366,7 +12508,8 @@ fn paragraph_move_keeps_independent_publication_root_transport() {
                 resolution,
                 RevisionScope::All,
                 80,
-                &roots[..4]
+                &roots[..4],
+                None
             )
             .unwrap_err()
             .to_string(),
@@ -11379,7 +12522,8 @@ fn paragraph_move_keeps_independent_publication_root_transport() {
                 resolution,
                 RevisionScope::All,
                 80,
-                &overlap
+                &overlap,
+                None
             )
             .unwrap_err()
             .to_string(),
@@ -11402,7 +12546,8 @@ fn paragraph_move_keeps_independent_publication_root_transport() {
                 resolution,
                 RevisionScope::All,
                 80,
-                &cross
+                &cross,
+                None
             )
             .unwrap_err()
             .to_string(),
@@ -11415,7 +12560,8 @@ fn paragraph_move_keeps_independent_publication_root_transport() {
                 resolution,
                 RevisionScope::All,
                 80,
-                std::slice::from_ref(&(0..0))
+                std::slice::from_ref(&(0..0)),
+                None
             )
             .unwrap_err()
             .to_string(),
@@ -12678,4 +13824,40 @@ fn q3353_real_later_property_state_error_remains_atomic() {
     let before = document.to_bytes().unwrap();
     assert_eq!(document.reject_all().unwrap_err().to_string(), old_error);
     assert_eq!(document.to_bytes().unwrap(), before);
+}
+
+#[cfg(test)]
+#[test]
+fn q3321_owned_marker_cleanup_preserves_existing_mc_and_opaque_attribute_bytes() {
+    let original = br#"<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:oldmc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:keep="urn:keep" oldmc:Ignorable="keep" oldmc:PreserveAttributes="keep:meta" keep:meta="&#65;"><w:drawing><wp:inline><wp:docPr id="31"/></wp:inline></w:drawing></w:r>"#;
+    let marked = br#"<w:r xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:oldmc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:keep="urn:keep" oldmc:Ignorable="keep rd" oldmc:PreserveAttributes="keep:meta rd:pending" keep:meta="&#65;" xmlns:rd="urn:rdocx:comparison:drawing-id-debt:1" xmlns:ownmc="http://schemas.openxmlformats.org/markup-compatibility/2006" rd:pending="v1:2:3:1"><w:drawing><wp:inline><wp:docPr id="1"/></wp:inline></w:drawing></w:r>"#;
+    // Primitive byte/MC proof only. This is not a persisted-row producer or
+    // Native ownership substitute; the public-operation controls decide those.
+    let row = serde_json::json!({
+        "original_id": 31, "temporary_id": 1, "marker_prefix": "rd", "mc_prefix": "ownmc",
+        "locator": "v1:2:3:1", "ignorable_key": "oldmc:Ignorable", "preserve_key": "oldmc:PreserveAttributes",
+        "prior_ignorable": "keep", "prior_preserve": "keep:meta",
+    });
+    let tree = XmlTree::parse(marked).unwrap();
+    validate_drawing_debt_mc(&tree, tree.root, &row).unwrap();
+    assert_eq!(
+        drawing_remove_marker(marked, &row, &Vec::new(), true).unwrap(),
+        original
+    );
+    let mut stale = row.clone();
+    stale["prior_preserve"] = serde_json::json!("foreign:meta");
+    assert!(validate_drawing_debt_mc(&tree, tree.root, &stale).is_err());
+    assert!(drawing_remove_marker(marked, &stale, &Vec::new(), true).is_err());
+    assert_eq!(tree.source, marked);
+}
+
+#[cfg(test)]
+#[test]
+fn q3321_real_edit_recipe_rejects_crossed_and_overflowed_pending_ranges() {
+    assert_eq!(
+        drawing_range_after_edits(20..30, &[(5..15, vec![0; 3])]).unwrap(),
+        13..23
+    );
+    assert!(drawing_range_after_edits(20..30, &[(25..26, vec![0; 3])]).is_err());
+    assert!(drawing_range_after_edits(usize::MAX - 1..usize::MAX, &[(0..1, vec![0; 2])]).is_err());
 }
