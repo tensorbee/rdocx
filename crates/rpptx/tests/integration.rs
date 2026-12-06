@@ -12913,7 +12913,7 @@ struct M21RecordedMovieSample {
 
 #[cfg(all(feature = "digital-signatures", feature = "render"))]
 const M21_CURRENT_MINIMAL_SOURCE_SHA256: &str =
-    "4566e218cd5855162101dd6dec3101f68e90d3ae1323e5fe93cb63db00b0adc7";
+    "c34e2de01e767bda698cb38cc626ab2abee534fa211faa6f50b66a69273c1d8f";
 
 #[cfg(all(feature = "digital-signatures", feature = "render"))]
 const M21_LEGACY_UNSIGNED_SOURCE_SHA256: &str =
