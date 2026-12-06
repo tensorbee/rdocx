@@ -17511,3 +17511,15 @@ Add actual controls for a different selected revision, relocation with its marke
 ## Q-S961-INT-3407, Reopen the drawing fixture through its actual package
 
 The focused build found that the new control attempts to clone a Document that has no Clone implementation. Keep the actual modified package and reopen it for each independent test leg.
+
+## Q-S961-INT-3408, Recognize the decoded namespace of a relocated drawing record
+
+Independent source review found that raw namespace bytes miss an equivalent XML character reference. Validate the checked root opening, resolve its own actual declaration and compare the decoded namespace. Preserve valid named and default roots, malformed-opening controls and earlier canonical errors.
+
+## Q-S961-INT-3409, Keep the actual terminal section position in drawing controls
+
+Independent source review found that two unrelated-revision fixtures insert a paragraph after the final section properties. Insert at the actual direct body opening so the section stays last. Preserve every selected revision and atomic result assertion.
+
+## Q-S961-INT-3410, Use the ordinary DocumentModel mutation in the writer-error control
+
+The focused build rejects a second Arc mutation on the facade DocumentModel. Mutate the existing typed model through its ordinary dereference and keep the actual first writer error and untouched package checks.
