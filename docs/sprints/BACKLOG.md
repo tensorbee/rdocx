@@ -17983,3 +17983,7 @@ Exercise both real revision resolution orders and the fully settled public accep
 ## Q-S961-INT-3520, Validate the extended drawing receipt lifecycle in installed Word
 
 Run the bounded Word comparison matrix for pending, resolved, mixed and exact legacy downgrade shapes. Record actual overwrite and reopen results on installed Word and close all test files when done.
+
+## Q-S961-INT-3521, Give the F195 Rust preparations distinct compiler locks
+
+The independent review found that the per-family font preparation wrapper holds the same Cargo lock required by its child builds. Use the existing separate target for the same canonical physical tree. Verify the orchestration and Cargo locks are distinct and retain the actual compiler, fixture and renderer qualification for each family.
