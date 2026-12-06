@@ -19544,3 +19544,19 @@ Independent review found that the settled accepted-document test asserts an empt
 ## Q-S961-INT-3682, Exercise noncanonical drawing ID literals on each input independently
 
 Independent review found that the current negative loop gives both input documents the same replacement literal. Add exact one-sided and opposite-spelling cases in the existing matrix. Keep the actual unsupported move refusal and its atomic package and handle checks.
+
+## Q-S961-INT-3683, Investigate settled moved-drawing handle identity
+
+The expanded native run preserved the archive across the settled no-op but reported a different modeled document pointer after serialization. Isolate the public comparison from save-side publication and prove existing document and body handles across the comparison itself. Keep exact archive equality and fix any actual comparison mutation.
+
+## Q-S961-INT-3684, Exercise ambiguous drawing literals through a loadable public fixture
+
+The expanded native literal and ambiguous-owner case stopped when the public loader could not find a required drawing ID. Preserve each intended noncanonical or ambiguous condition in an otherwise loadable fixture so the actual comparison exercises the relevant refusal and atomicity checks.
+
+## Q-S961-INT-3685, Preserve genuine mixed move and legacy drawing receipt custody
+
+The expanded mixed native case failed on authored drawing ID 51 before producing pending custody. Trace the actual authored inputs and both comparison producers. Prove genuine mixed version 3, version 2 and version 1 transitions with reopened packages, preserving authored-duplicate refusal.
+
+## Q-S961-INT-3686, Exercise opaque and shadowed drawing claims through a loadable fixture
+
+The expanded native opaque and shadowed source case stopped because a required drawing ID was missing at load. Keep the intended namespace, raw attribute and shadowed-name distinctions with valid typed ownership, then exercise the real public comparison and custody assertions.
