@@ -18482,3 +18482,43 @@ The second independent review found missing work in shared-target lookup, per-ed
 ## Q-S961-INT-3422, Add the remaining bound template factory refusal cases
 
 The second independent review found that the live factory tests still omit duplicate families, foreign same-name markers and a wrong physical context. Exercise the actual Source and Bytes imports and preserve the earlier errors, final F407 check and public atomicity.
+
+## Q-S961-INT-3423, Account for the replay root splice after scalar output
+
+The independent Q3225 design review found that the proposed inner move leaves a second physical Field copy at the subsequent root splice. Trace the actual scalar and shell operands for the original K1 and X8 cases. Preserve the existing scope, Field coverage and charges for any genuine copies. Require terminal success of both unchanged cases.
+
+## Q-S961-INT-3424, Bind the scalar replay move to the actual formatter
+
+The Q3225 design does not yet identify a concrete lower capability before generic replay erases the output origin. Bind a true formatter result and its empty captured gap, or document and review the exact safe assembly contract and operation ownership before choosing a broader lower method.
+
+## Q-S961-INT-3425, Prove the replay move keeps its allocation and accounting
+
+The Q3225 design controls do not yet distinguish moving an allocation from copying equal bytes. Compare the live allocation identity, complete metadata and byte coverage against a matched ordinary assembly. Use a separate exhausted-budget pair to exercise the actual copy and move outcomes.
+
+## Q-S961-INT-3426, Qualify template comments outside opaque content
+
+The third independent Q3312 source review found that opaque content suppresses modeled owner discovery while its qualified comment markers remain visible to the marker scan. Require a qualified direct modeled enclosure for each selected marker. Exercise both real buffer factories with an opaque enclosure and preserve the existing nested owner refusals.
+
+## Q-S961-INT-3427, Check the original template source identity before byte comparison
+
+The third independent Q3312 source review found that the equal-byte wrong-original case expects zero work after a counted same-fragment comparison. Bind the exact original owner before reading fragment bytes, then preserve the reached work at each remaining refusal and keep the real wrong-owner case.
+
+## Q-S961-INT-3428, Measure the reached template ownership scanner work
+
+The third independent Q3312 source review found that repeated owner discovery omits actual byte fingerprinting and lexical allocation work. Use one bounded traversal where possible and account for the actual remaining scans and storage, including the work performed before a refusal.
+
+## Q-S961-INT-3429, Exercise sparse opening decline under NativeAll
+
+The private F286 opening case reaches a transient Source record with its part bytes omitted under NativeAll. Preserve the positive Normal proof. Under the actual omission, require the scoped decline and the mandatory whole-parser result, and retain the original later failed-slot discrimination.
+
+## Q-S961-INT-3430, Check the actual metadata fallback when the opening record is omitted
+
+The private F286 independent metadata case compares equal absent loan facts and then requires a positive retained parent. Keep the Normal and isolated positive proof controls. Under the actual opening-record omission, verify whole fallback output and zero reached loan comparison work.
+
+## Q-S961-INT-3431, Use a bounded split-pair receipt name for NativeAll
+
+The private F286 metadata case uses the expanded 29-endpoint closure as a filename component and reaches the filesystem name limit. Use the actual installed policy name for the receipt filename, keep the complete ordered closure in its contents, and preserve the Normal and LocalCell receipt names.
+
+## Q-S961-INT-3432, Verify the checked binding publisher under both All modes
+
+The private F286 NativeAll and PythonAll binding cases omit LocalCell and reach the checked publisher while the fault control expects the direct publisher. Meet the real reached-route contract, preserving the direct fault and atomicity checks on configurations that actually publish directly. Under both All modes verify the checked publication and that the direct fault remains unvisited.
