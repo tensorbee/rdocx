@@ -2055,7 +2055,25 @@ mod tests {
                 let (accepted, boundaries) = paragraph.accepted_view_with_field_owners();
                 assert!(!boundaries.is_empty());
                 assert!(boundaries.iter().all(|at| *at <= accepted.runs.len()));
-                assert_eq!(accepted.accepted_text(), paragraph.accepted_text());
+                if body.contains(r#"<w:br w:type="column"/>"#) {
+                    // Field display preserves typed column breaks. Ordinary run
+                    // text extraction deliberately reads every break as a newline.
+                    assert_eq!(paragraph.accepted_text(), "before\nafter\u{b}end");
+                    assert_eq!(accepted.accepted_text(), "before\nafter\nend");
+                    let content = accepted
+                        .runs
+                        .iter()
+                        .flat_map(|run| &run.content)
+                        .collect::<Vec<_>>();
+                    assert_eq!(content.len(), 5);
+                    assert!(matches!(content[0], rdocx_oxml::text::RunContent::Text(text) if text.text == "before"));
+                    assert!(matches!(content[1], rdocx_oxml::text::RunContent::Break(rdocx_oxml::text::BreakType::Line)));
+                    assert!(matches!(content[2], rdocx_oxml::text::RunContent::Text(text) if text.text == "after"));
+                    assert!(matches!(content[3], rdocx_oxml::text::RunContent::Break(rdocx_oxml::text::BreakType::Column)));
+                    assert!(matches!(content[4], rdocx_oxml::text::RunContent::Text(text) if text.text == "end"));
+                } else {
+                    assert_eq!(accepted.accepted_text(), paragraph.accepted_text());
+                }
             }
             assert_eq!(to_markdown(&input), expected, "{body}");
             assert_eq!(input.document.to_xml().unwrap(), before);
