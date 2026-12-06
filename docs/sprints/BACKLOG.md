@@ -18437,3 +18437,11 @@ The actual locked offline dry run exited 101 when Cargo tried to make an HTTP re
 ## Q-S961-INT-3633, End the fixture author title borrow before editing the slide
 
 The actual Rust fixture author failed to compile because its unique title iterator still borrowed the presentation at the slide edit. End that iterator scope before mutating the same selected title. Preserve the author calls and the independent fixture checks.
+
+## Q-S961-INT-3634, Accept the exact cleared F276 fixture review verdict
+
+Independent review found that the fixture builder required a verdict phrase written in a different form from the pinned clean review. Use the established verdict matcher and preserve the exact review and fixture manifest pins. Bind activation to the reviewed builder successor.
+
+## Q-S961-INT-3635, Validate the reviewed outline patch member map
+
+The first outline qualification command read the top-level manifest fields as file names and stopped before touching source. Read the actual member map and verify every member before compiling. The corrected command passed all 22 run property cases.
