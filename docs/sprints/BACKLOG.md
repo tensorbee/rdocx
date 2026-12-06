@@ -17551,3 +17551,11 @@ Independent review found the new factory cases omit actual decode identity loss,
 ## Q-S961-INT-3417, Preserve the original template lint boundary
 
 Independent review found an existing type-complexity allowance moved to a different helper and an additional private positional argument. Restore the existing annotation to its owner and give the actual private caller operands a readable shape before strict Clippy.
+
+## Q-S961-INT-3418, Include typed hyperlinks in the private namespace owner comparison
+
+The private F286 Native libtest build reports two exhaustive NestedNamespaceOwner patterns missing typed_hyperlinks. Compare the actual field in both operands and retain every earlier field and the real ownership observation. Keep this adaptation inside the verification-only overlay.
+
+## Q-S961-INT-3419, Check the borrowed private namespace proof identity
+
+The private F286 Native libtest build reports that the pointer identity control receives Cow namespace proofs. Qualify and compare the actual borrowed Normal entries. Preserve the original positive cache requirement and keep All observations separate.
