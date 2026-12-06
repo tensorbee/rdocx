@@ -18624,3 +18624,7 @@ Both actual All pairs fail the stored paired boundary comparison while all eight
 ## Q-S961-INT-3457, Observe only a reached selected row byte mismatch
 
 The row-shape diagnostic originally attached to a combined identity or byte mismatch guard. An identity failure leaves the byte comparison unvisited. Preserve the two original checks and their order, then report row shape only after the actual exact byte comparison reaches a mismatch.
+
+## Q-S961-INT-3458, Recognize the actual typed comment opening order
+
+The exact second Source copy shows equal root name, identical remaining bytes and identical raw qualified attributes. The existing writer moves the modeled author attribute before the identifier. Admit that proven ordering change only for the selected actual comment definition. Preserve unknown attributes, raw body, selected values, physical scope, companion rows and all original graph and relationship checks.
