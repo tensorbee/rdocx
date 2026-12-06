@@ -2547,6 +2547,80 @@ mod tests {
     use crate::namespace::W_NS;
     use crate::text::RunContent;
 
+    // Shared by the three exact revision-closure oracle tests below.
+    fn assert_revision_raw_owner(
+        output: &str,
+        expected: &str,
+        expected_namespace: &str,
+        owner: &[&str],
+    ) -> std::ops::Range<usize> {
+        assert_eq!(output.matches(expected).count(), 1, "{output}");
+        let offset = output.match_indices(expected).next().unwrap().0;
+        let mut reader = quick_xml::NsReader::from_str(output);
+        let mut path: Vec<(bool, String)> = Vec::new();
+        let mut selected_depth = None;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let word = matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes());
+            let selected_namespace = matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == expected_namespace.as_bytes());
+            let start = matches!(&event, quick_xml::events::Event::Start(_));
+            match event {
+                quick_xml::events::Event::Start(element)
+                | quick_xml::events::Event::Empty(element) => {
+                    if before == offset {
+                        assert!(selected_namespace, "{expected}");
+                        assert_eq!(
+                            path,
+                            owner
+                                .iter()
+                                .map(|local| (true, (*local).to_owned()))
+                                .collect::<Vec<_>>()
+                        );
+                        assert_eq!(start, !expected.ends_with("/>"));
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let key = attribute.key.as_ref();
+                            if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                                continue;
+                            }
+                            let (namespace, _) = reader.resolver().resolve_attribute(attribute.key);
+                            assert!(
+                                matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == expected_namespace.as_bytes()),
+                                "{expected}"
+                            );
+                        }
+                        if !start {
+                            let end = reader.buffer_position() as usize;
+                            assert_eq!(&output[offset..end], expected);
+                            return offset..end;
+                        }
+                        selected_depth = Some(path.len());
+                    }
+                    if start {
+                        path.push((
+                            word,
+                            String::from_utf8(element.local_name().as_ref().to_vec()).unwrap(),
+                        ));
+                    }
+                }
+                quick_xml::events::Event::End(_) => {
+                    path.pop().unwrap();
+                    if selected_depth == Some(path.len()) {
+                        assert!(selected_namespace, "{expected}");
+                        let end = reader.buffer_position() as usize;
+                        assert_eq!(&output[offset..end], expected);
+                        return offset..end;
+                    }
+                }
+                quick_xml::events::Event::Eof => {
+                    panic!("missing qualified physical operand: {expected}")
+                }
+                _ => {}
+            }
+        }
+    }
+
     #[test]
     fn prior_section_properties_preserve_inherited_opaque_names_when_serialized() {
         use quick_xml::{name::ResolveResult, reader::NsReader};
@@ -3128,9 +3202,35 @@ mod tests {
         assert_eq!(document.revisions().len(), 1);
         assert_eq!(document.revisions()[0].id(), 10);
         let output = String::from_utf8(document.to_xml().expect("document writes")).unwrap();
-        assert!(output.contains(r#"<word:pPrChange word:id="10" word:author="Gia">"#));
-        assert!(output.contains(r#"<x:pPrChange x:id="11" x:author="No"/>"#));
-        assert!(output.contains(r#"<word:pPrChange word:id="12"/>"#));
+        for (raw, prefix, expected_namespace) in [
+            (
+                r#"<word:pPrChange word:id="10" word:author="Gia"><word:pPr><word:jc word:val="right"/></word:pPr></word:pPrChange>"#,
+                "word",
+                W_NS,
+            ),
+            (
+                r#"<x:pPrChange x:id="11" x:author="No"/>"#,
+                "x",
+                "urn:not-word",
+            ),
+            (r#"<word:pPrChange word:id="12"/>"#, "word", W_NS),
+        ] {
+            let declaration = format!(r#" xmlns:{prefix}="{expected_namespace}""#);
+            let mut expected = raw.to_owned();
+            let end = raw.find('>').unwrap();
+            expected.insert_str(
+                if raw.as_bytes()[end - 1] == b'/' {
+                    end - 1
+                } else {
+                    end
+                },
+                &declaration,
+            );
+            assert_eq!(expected.matches(&declaration).count(), 1);
+            assert_eq!(expected.replacen(&declaration, "", 1), raw);
+            let owner = &["document", "body", "p", "pPr"];
+            assert_revision_raw_owner(&output, &expected, expected_namespace, owner);
+        }
 
         let collision_xml = format!(
             r#"<word:document xmlns:word="{W_NS}" xmlns:x="urn:not-word"><word:body>
@@ -3743,16 +3843,39 @@ mod tests {
                 "missing exact subtree {raw} in {output}"
             );
         }
-        for raw in [
-            r#"<w:rPrChange w:id="6" w:author="Fox"><w:rPr><w:i/></w:rPr></w:rPrChange>"#,
-            r#"<w:tblPrChange w:id="7" w:author="Gia"><w:tblPr><w:jc w:val="center"/></w:tblPr></w:tblPrChange>"#,
-            r#"<w:pPrChange w:id="9" w:author="Ivy"><w:pPr><w:jc w:val="right"/></w:pPr></w:pPrChange>"#,
-            r#"<w:sectPrChange w:id="10" w:author="Jay"><w:sectPr><w:titlePg/></w:sectPr></w:sectPrChange>"#,
+        for (raw, owner, close) in [
+            (
+                r#"<w:rPrChange w:id="6" w:author="Fox"><w:rPr><w:i/></w:rPr></w:rPrChange>"#,
+                &["document", "body", "p", "r", "rPr"][..],
+                true,
+            ),
+            (
+                r#"<w:tblPrChange w:id="7" w:author="Gia"><w:tblPr><w:jc w:val="center"/></w:tblPr></w:tblPrChange>"#,
+                &["document", "body", "tbl", "tblPr"][..],
+                false,
+            ),
+            (
+                r#"<w:pPrChange w:id="9" w:author="Ivy"><w:pPr><w:jc w:val="right"/></w:pPr></w:pPrChange>"#,
+                &["document", "body", "tbl", "tr", "tc", "p", "pPr"][..],
+                true,
+            ),
+            (
+                r#"<w:sectPrChange w:id="10" w:author="Jay"><w:sectPr><w:titlePg/></w:sectPr></w:sectPrChange>"#,
+                &["document", "body", "sectPr"][..],
+                true,
+            ),
         ] {
-            assert!(
-                output.contains(raw),
-                "missing exact subtree {raw} in {output}"
-            );
+            let mut expected = raw.to_owned();
+            if close {
+                let declaration = format!(r#" xmlns:w="{W_NS}""#);
+                expected.insert_str(raw.find('>').unwrap(), &declaration);
+                assert_eq!(expected.matches(&declaration).count(), 1);
+                assert_eq!(expected.replacen(&declaration, "", 1), raw);
+            } else {
+                assert_eq!(expected, raw);
+            }
+            let expected_namespace = W_NS;
+            assert_revision_raw_owner(&output, &expected, expected_namespace, owner);
         }
         assert!(output.contains(r#"<x:ins xmlns:x="urn:not-word" x:id="99" x:author="No"/>"#));
         let reopened = CT_Document::from_xml(output.as_bytes()).expect("output reparses");
@@ -3919,9 +4042,48 @@ mod tests {
         assert_eq!(output.matches(nested_word).count(), 1);
         assert!(output.contains(raw_at_boundary));
         assert!(output.contains(&format!(r#"<w:r xmlns:w="{W_NS}">"#)));
+        let original_style = "<wx:rStyle><wx:opaque/></wx:rStyle>";
+        let declaration = format!(r#" xmlns:wx="{W_NS}""#);
+        let mut expected = original_style.to_owned();
+        expected.insert_str(original_style.find('>').unwrap(), &declaration);
+        assert_eq!(expected.matches(&declaration).count(), 1);
+        assert_eq!(expected.replacen(&declaration, "", 1), original_style);
+        let owner = &["document", "body", "p", "hyperlink", "r", "rPr"];
+        let expected_namespace = W_NS;
+        let span = assert_revision_raw_owner(&output, &expected, expected_namespace, owner);
+        let mut reader = quick_xml::NsReader::from_str(&output[span]);
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes())
+        );
+        let quick_xml::events::Event::Start(root) = event else {
+            panic!("original rStyle opening required")
+        };
+        assert_eq!(root.name().as_ref(), b"wx:rStyle");
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes())
+        );
+        let quick_xml::events::Event::Empty(child) = event else {
+            panic!("original rStyle opaque child required")
+        };
+        assert_eq!(child.name().as_ref(), b"wx:opaque");
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes())
+        );
+        let quick_xml::events::Event::End(root) = event else {
+            panic!("original rStyle close required")
+        };
+        assert_eq!(root.name().as_ref(), b"wx:rStyle");
+        assert_eq!(reader.buffer_position() as usize, expected.len());
+        assert!(matches!(
+            reader.read_resolved_event().unwrap().1,
+            quick_xml::events::Event::Eof
+        ));
         let positions = [
             output.find(foreign_run_properties).unwrap(),
-            output.find("<wx:rStyle>").unwrap(),
+            output.find(&expected).unwrap(),
             output.find(foreign_before_property).unwrap(),
             output.find(foreign_between_duplicate).unwrap(),
             output.find("<w:b/>").unwrap(),
