@@ -15116,6 +15116,19 @@ impl CT_SectPr {
         self.write_xml_role(writer, crate::text::XmlWriteRole::Publication, None)
     }
 
+    /// Serialize the section in the isolated envelope used by the page-number reader.
+    #[doc(hidden)]
+    pub fn page_number_analysis_xml(&self) -> Result<Vec<u8>> {
+        let mut writer = Writer::new(Vec::new());
+        let mut envelope = BytesStart::new("pageSource");
+        envelope.push_attribute(("xmlns:w", W_NS));
+        writer.write_event(Event::Start(envelope.borrow()))?;
+        let _scope = crate::text::emitted_root_binding_scope(&envelope, 0, false)?;
+        self.to_xml(&mut writer)?;
+        writer.write_event(Event::End(BytesEnd::new("pageSource")))?;
+        Ok(writer.into_inner())
+    }
+
     pub(crate) fn write_xml_role<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
@@ -29960,6 +29973,42 @@ mod tests {
             .expect_err("item writer rejects");
         assert_eq!(frame.to_string(), full.to_string());
         assert_eq!(item.to_string(), full.to_string());
+    }
+
+    #[test]
+    fn q3335_page_number_analysis_replaces_and_restores_the_actual_emitted_root() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgNumType w:start="7"/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let section = document.body.sect_pr.as_ref().unwrap();
+        let saved = document.to_xml().unwrap();
+        let mut outer = BytesStart::new("outer");
+        outer.push_attribute(("xmlns:w", "urn:foreign"));
+        let _outer = crate::text::emitted_root_binding_scope(&outer, 0, false).unwrap();
+        let assert_outer_scope = || {
+            assert_eq!(
+                crate::text::emitted_bindings()
+                    .genuine_bindings_for(&[])
+                    .into_iter()
+                    .find(|(prefix, _)| *prefix == "w"),
+                Some(("w", "urn:foreign"))
+            );
+        };
+        let analysis = String::from_utf8(section.page_number_analysis_xml().unwrap()).unwrap();
+        assert!(analysis.starts_with(&format!(r#"<pageSource xmlns:w="{W_NS}">"#)));
+        assert!(
+            analysis.contains(r#"<w:pgNumType w:start="7"/>"#),
+            "{analysis}"
+        );
+        assert!(analysis.ends_with("</pageSource>"));
+        assert_outer_scope();
+
+        let mut malformed = section.clone();
+        assert_eq!(malformed.extra_xml[0].pop(), Some(b'>'));
+        assert!(malformed.page_number_analysis_xml().is_err());
+        assert_outer_scope();
+        assert_eq!(document.to_xml().unwrap(), saved);
     }
 
     #[test]

@@ -2469,8 +2469,10 @@ page identity, displayed integer and formatted text are separate facts.
 Layout substitution and eligible saved-cache updates share the doc-hidden
 `format_page_field_result` policy in the existing layout engine. The companion
 `section_page_number_format` and restart projection share one private effective
-numbering provider. It positively qualifies the modeled first owner through
-the section writer's retained namespace context before admitting direct Word
+numbering provider. It writes the section inside the reader's isolated Word
+namespace envelope. The section writer sees that envelope during emission, so
+retained geometry and direct page numbering use the same qualified context.
+The provider qualifies the modeled first owner before admitting direct Word
 numbering duplicates. For the imported duplicate recovery qualified against
 Word, later explicit format and start attributes independently replace those
 values, while omitted attributes and empty elements retain prior values.

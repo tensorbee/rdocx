@@ -1193,13 +1193,7 @@ fn read_effective_section_page_number(
     modeled_start: Option<usize>,
 ) -> Option<EffectiveSectionPageNumber> {
     use quick_xml::{events::Event, name::ResolveResult, reader::NsReader};
-    let mut writer = quick_xml::Writer::new(Vec::new());
-    section.to_xml(&mut writer).ok()?;
-    let mut xml =
-        b"<pageSource xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-            .to_vec();
-    xml.extend(writer.into_inner());
-    xml.extend_from_slice(b"</pageSource>");
+    let xml = section.page_number_analysis_xml().ok()?;
     let mut reader = NsReader::from_reader(xml.as_slice());
     let mut buffer = Vec::new();
     let mut depth = 0usize;
@@ -40172,6 +40166,28 @@ mod tests {
             section_page_number_format(&CT_SectPr::default_letter()).as_deref(),
             Some("decimal")
         );
+    }
+
+    #[test]
+    fn q3335_page_restart_with_a_retained_size_uses_the_analysis_wrapper_binding() {
+        for (numbering, format) in [
+            (r#"<w:pgNumType w:start="7"/>"#.to_owned(), "decimal"),
+            (
+                format!(
+                    r#"<q:pgNumType xmlns:q="{}" xmlns:w="urn:foreign" q:start="7" q:fmt="lowerRoman" w:fmt="upperLetter"/>"#,
+                    rdocx_oxml::namespace::W_NS
+                ),
+                "lowerRoman",
+            ),
+        ] {
+            let numbering = format!(r#"<w:pgSz w:w="12240" w:h="15840"/>{numbering}"#);
+            let input = issue423_input(&numbering, "PAGE", false);
+            let model = input.document.clone();
+            let section = input.document.body.sect_pr.as_ref().unwrap();
+            assert_eq!(section_page_number_format(section).as_deref(), Some(format));
+            assert_eq!(section_page_number_start(section), Some(7));
+            assert_eq!(input.document, model);
+        }
     }
 
     #[test]
