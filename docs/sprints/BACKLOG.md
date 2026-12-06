@@ -18673,3 +18673,7 @@ Independent review found that a cancellation could arrive during the terminal su
 ## Q-S961-INT-3692, Verify Word-saved moved-drawing custody through the native receiver
 
 Independent review found that the existing CLI and package audits cannot inspect live owner identity on Word-saved version 3 pending inputs. Reuse the native receiver and existing test module to check matching selection and exact unmatched operations on the actual closed Word copies. Bind the observed preserved, detectably stale or lost custody to the exact Word output and independent package evidence. Require the genuine surviving owner or specific atomic refusal. Complete custody loss leaves the Word gate unqualified.
+
+## Q-S961-INT-3693, Correct the ordinary comparison no-op control
+
+Independent review found that the new unsaved-equal case expected the public comparison to commit despite its earlier exact-source no-op. The actual run reproduced the failed assertion while the moved-drawing selection and six nearby controls passed. Prove the existing early behavior separately from the new exact late decision. Keep real revision publication and exact retained model checks.
