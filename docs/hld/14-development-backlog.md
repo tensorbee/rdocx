@@ -17441,3 +17441,21 @@ Intake Q-S961-INT-2391. Independent design approval, exclusive source leases and
 S96.1 finding under the existing F-X385 story. Main CI at `eb980e94` recorded two ordinary Python Word test failures during retrieval of the same pinned Issue 158 fixture. The saved `MAIN_CI_FAILED.log` at lines 1741 and 1742 reports HTTP 504. The single attempt remained in `crates/rdocx-py/tests/test_python_docx_parity.py` at the current source anchor.
 
 Adopt the independently reviewed retry in the existing helper. Keep the original URL, timeout, checksum, local override and both Word test bodies. Retry only HTTP 504 with at most two retries. The isolated mock trace `c9a9793aacc6d53c2ab38538ec0cf1163e5c470124a97ae3d95a0782161b4028` demonstrates predecessor failure before publication and successor publication of identical fixture bytes after two 504 responses, with the clean response and local override also passing. The trace and original main CI failure are separate records. Actual final-source hosted CI remains pending under the existing final gate. F-X385 remains in progress.
+
+### Q-S961-INT-3927, Explain the remaining F-X294 Run overhead
+
+S96.1 finding under F-X294 and Issue446. The independently reviewed quiet Final24 cohort completed all 24 calls. Dense Run median was 0.629748 seconds against released M at 0.583308 seconds. Sparse Run median was 1.521552 seconds against M at 1.474974 seconds. Both Word rows improved. The reviewed historical paired-reader control removes two of four selected reads and preserves output. It cannot attribute the remaining full public Run overhead. Exact actual review SHA-256 is 838594b343ab0c235bb4bce4286ffa0444ac67568e36669ccbac62c3c412e823.
+
+Adopt the reviewed no-clock discriminator on the same two Run rows. Trace actual existing read, eligibility, alignment and owner publication work. Reuse each released M observation only where its fixture, role and work definition still match. Preserve every original adverse timing sample, comparison output and failure condition. No numerical acceptance follows from the complete recording or from an isolated work count.
+
+### Q-S961-INT-3928, Resolve the remaining F-X285 flat timing misses
+
+S96.1 finding under F-X285. The independently reviewed a7fe Mac campaign retained the exact ordinary wheel and original quiet sequence. Seventy-two of the 79 scored flat cases passed, and all five linear cases passed. The seven misses were Document.reply_to, Paragraph.replace_text, Cell.replace_text, Document.replace_text_at, Document.add_picture, Cell.add_picture and Document.add_hyperlink_to_story. Exact actual review SHA-256 is c189071fb70d2350b34663bdd84eef004d11cdb9d779bfd976fe06515d5aa883.
+
+Adopt the method-specific existing-work diagnosis. Track scoped replacement and picture work as candidate clusters, and retain the distinct reply and hyperlink contracts. Confirm a shared cause before selecting any shared repair. Use the exact retained 25 and 100 paragraph fixture pair in the deciding observations. Preserve the original limits, operation order, cold and warm inputs, correctness checks and all earlier adverse reports. A new timed campaign requires a reviewed changed subject.
+
+### Q-S961-INT-3929, Resolve the remaining cold Issue407 misses
+
+S96.1 finding under F-X285 and Issue407. The distinct a7fe Mac campaign passed all three original primary rows. The secondary single-call gate passed four of six. Cold insert_paragraph had a median of 4.823 milliseconds and cold remove_content had a median of 4.726 milliseconds against their original 3 millisecond limits. Both cold rows also missed on the older distinct combined candidate.
+
+Adopt a no-clock phase witness for first-use authority, owner planning and the existing native splice path on the exact retained cold and warm fixture roles. Use earlier work-count records only where physical fixture, subject and field semantics match. Preserve the complete raw vectors, original warm controls and separate primary result. The two cold failures remain open and must not be replaced by timing the unchanged artifact again.
