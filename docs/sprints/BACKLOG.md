@@ -18885,3 +18885,67 @@ The first actual compiler run found three unsupported lower-hex array formats an
 ## Q-S961-INT-3745, Qualify the actual issue 158 rejection from its reached observation
 
 The diagnostic child passed its exact refusal reproduction and captured one complete paragraph-merge event. The outer runner required a second event from a path this operation did not reach. Preserve the original outer refusal and authenticate the actual child, exact source bytes and single reached event separately. Do not infer an unobserved receiver or a product fix.
+
+## Q-S961-INT-3746, Remove the unused startup import from the NativeAll K1 controller
+
+Independent controller review found one unused producer import after removal of the startup capture. Remove the import from a preserved successor. Keep existing exact three-role commands, receipts, process ownership and provenance checks. The current proof is source only and the required final-head controller, launch and NativeAll execution remain open.
+
+## Q-S961-INT-3747, Pin the actual CLI producer in the installed cohort successor
+
+Independent source review found that the installed cohort successor selects the new CLI producer but still checks the previous producer's source digest. Bind the actual new CLI producer source and preserve exact terminal, wheel, fixture and artifact validation.
+
+## Q-S961-INT-3748, Keep significant paragraph source gaps out of the issue 158 fallback
+
+Independent review found that the initial exterior observation proposal could admit a paragraph merge whose ordinary renderer discards an XML comment between children. Require source gaps that the merge may safely omit, preserve the existing specialized admission order and keep unsupported overlap or movement paths unchanged. Test discarded-gap refusal independently of the successful exact issue 158 workflow.
+
+## Q-S961-INT-3749, Join the F276 consumers to the new artifact producers
+
+The F276 artifact validator, request builder and installation bridge still require paths from the previous wheel, CLI and SDK generation. Bind the new exact producer paths and source digests through all three consumers. Reuse the existing historical baseline, installer, process ownership and timing requirements.
+
+## Q-S961-INT-3750, Bind the new F276 installer authorization to its actual runner
+
+Independent source review found that the new installation bridge template names its predecessor's runner digest. Bind the exact new runner in a fresh successor template while retaining empty request operands and false installation, timing and final acceptance grants.
+
+## Q-S961-INT-3751, Bind the Mac performance setup to the new ordinary wheel producer
+
+The reviewed Mac setup still pins the earlier source and wheel producer, and the new producer directory lacks the source manifest used by the physical binding checks. Provide the exact new producer manifest and a fresh setup on the reviewed final source. Preserve prior Mac evidence, measurement requirements and the distinct native Linux cases.
+
+## Q-S961-INT-3752, Keep the final floor source pins inside the canonical worktree
+
+Independent review found that the stage 6 floor bridge applies its canonical checkout path rule to three pin groups but omits source pins. Require canonical relative source paths and reject aliased ancestors before the runner reads their content. Retain the complete tracked source pin set and the separate protected custody equivalents.
+
+## Q-S961-INT-3753, Identify the remaining issue 158 refusal on the guarded candidate
+
+The formatted candidate passed all 43 selected revision tests but the exact paired-input CLI comparison still refused with the original paragraph merge error. Preserve the completed children and original refusal. Capture the reached admission decision before deciding whether the new fallback refused the original owner or another stage refused later.
+
+## Q-S961-INT-3754, Check the physical workspace artifact and export parents before floor revalidation
+
+Independent review found that the new stage 6 bridge calls the existing artifact and F380 parsers before checking the recorded physical parent directories. Confirm the exact admitted parents before delegating to those parsers. Preserve the existing byte, artifact and source proofs.
+
+## Q-S961-INT-3755, Keep new floor receipts in their own packet directory
+
+Independent review found that the floor recorder accepts a nested output location and does not bind it to a simple fresh direct child of its packet. Require the same direct output location in the launcher and recorder. Preserve exclusive writes, the stage roster and the packaging refusal.
+
+## Q-S961-INT-3756, Distinguish the test-only rejection probe from public comparison phases
+
+Independent review found that the issue 158 diagnostic leaves a pre-existing non-deciding test-only Reject pass without its own phase marker. Label the dedicated probe separately in the trace and preserve the original deciding stages. Interpret the first receipt according to the actual source order and the recorded resolution before drawing any CLI conclusion.
+
+## Q-S961-INT-3757, Preserve the later direct body paragraph merge in issue 158
+
+The exact diagnostic confirmed that the guarded content-control chain rendered successfully. The same global acceptance traversal then refused a separate modeled direct body chain whose three paragraph participants are outside the selected whole-run observations. Admit only the proved adjacent chain while preserving exact source boundaries, property custody, existing admission priority and overlap refusals.
+
+## Q-S961-INT-3758, Keep issue 158 trace writes from changing comparison decisions
+
+Independent review found that the phase-marker reference uses writes that can panic when the trace destination cannot be written. Use the existing test-only trace writer behavior that discards write errors. Keep phase order and product decisions unchanged.
+
+## Q-S961-INT-3759, Reconcile the issue 158 body comparison acceptance with the edited document
+
+The second repair passed both new guards and the surrounding revision suite. The actual comparison advanced beyond paragraph merge admission and failed the existing acceptance postcondition at body story item 9. Determine the exact difference between the accepted and edited story items, then correct the producer or a proved representation mismatch without weakening the postcondition.
+
+## Q-S961-INT-3760, Validate the detached archive measurement edits as literal rows
+
+Independent review found that the detached recorder's syntax comparison ignores the entire assignment for a measurement table. Require the exact assignment target and the permitted literal row schema, and reject other changes before running the recorder. Preserve the original inventory, limits and final source distinctions.
+
+## Q-S961-INT-3761, Bind detached archive outputs to their original physical target
+
+Independent review found that the detached archive recorder creates a new target without retaining its physical identity or rechecking the parent before reading the archived files. Record and verify the exact target identity before collecting the 22 archives. Preserve the separate compiler target and all original output checks.
