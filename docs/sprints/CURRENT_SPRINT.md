@@ -19900,3 +19900,17 @@ The exact paired replay passed 46 revision tests and got past the earlier direct
 ## Q-S961-INT-3771, Reconcile public author resolution on the issue 158 redline
 
 The ordinary CLI comparison and revision listing succeeded on the exact issue 158 pair. The separate public author-selected Accept and Reject commands both refused the generated redline without writing output. Check the existing selection contract and preserve atomic refusal while qualifying any supported reopened public destination.
+
+The exact saved redline now resolves all 232 revisions on each public author-selected route. Both outputs reopen without pending revisions and match the visible main-story text, picture bytes, paragraph count and table count of their respective inputs. The source and scoped evidence cleared the affected microscope. Final sprint acceptance is pending.
+
+## Q-S961-INT-3772, Correct the read-only GitHub refresh preflight digest
+
+The scheduled refresh stopped before any GitHub request because its invocation transcribed one wrong digit in the runner digest. Authenticate the already sealed runner with the correct digest and repeat the requested read-only refresh.
+
+## Q-S961-INT-3773, Exercise complete and mixed author selections in the revision tests
+
+Independent microscope found that the new public preparation route lacked a regression for an unselected parsed revision. Exercise the same completeness predicate with insertion and paragraph property revisions, including a mixed-author selection. Keep the actual saved-redline Accept and Reject replays as the positive public evidence.
+
+## Q-S961-INT-3774, Use the detached archive recorder's actual child receipts
+
+Independent review found that the measured-row admission helper required a separate child source file that the recorder never produces. Join the actual child start and terminal receipts to the independently pinned source snapshots. Keep archive measurement admission distinct from README validation, publication and sprint acceptance.

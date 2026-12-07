@@ -2257,6 +2257,8 @@ struct RenderState<'a> {
     /// removed row. Its paragraph marks need no merge partner.
     discarded: bool,
     leaf_elements: Vec<usize>,
+    // Only the public main story can qualify this, after preparing drawing rows.
+    complete_prepared_author: bool,
     // Only exact indices returned by successful v3 receiver preparation.
     // Ordinary comparison observations and legacy debts never populate this.
     move_drawing_elements: HashSet<usize>,
@@ -2614,6 +2616,10 @@ impl Document {
         let tree = XmlTree::parse(&source)?;
         let drawing_runs = drawing_debt.prepare_tree(&tree, &candidate.doc_part_name, &scope);
         let drawing_run_count = drawing_runs.len();
+        let complete_prepared_author = drawing_run_count != 0
+            && drawing_debt.pending.is_none()
+            && drawing_debt.selected_locator
+            && tree.has_complete_author_selection(&scope);
         let move_drawing_elements =
             drawing_debt.prepared_move_elements(&candidate.doc_part_name, &drawing_runs);
         let mut state = RenderState {
@@ -2622,6 +2628,7 @@ impl Document {
             resolved: HashSet::new(),
             discarded: false,
             leaf_elements: drawing_runs,
+            complete_prepared_author,
             move_drawing_elements,
             leaf_ranges: vec![None; drawing_run_count],
             leaf_updates: Vec::new(),
@@ -3170,6 +3177,7 @@ fn render_with_source_ranges(
         discarded: false,
         leaf_ranges: vec![None; selected.len()],
         leaf_elements: selected,
+        complete_prepared_author: false,
         move_drawing_elements,
         leaf_updates: Vec::new(),
         retiring_simple_fields: HashSet::new(),
@@ -4950,6 +4958,25 @@ impl<'a> XmlTree<'a> {
         }
         self.note_admission = Some(admitted);
         Ok(())
+    }
+
+    // Completeness comes from the actual parsed owners in this story.
+    // Drawing preparation and exterior observer checks remain separate.
+    fn has_complete_author_selection(&self, scope: &RevisionScope<'_>) -> bool {
+        if !matches!(scope, RevisionScope::Author(_)) {
+            return false;
+        }
+        let mut revisions = self
+            .elements
+            .iter()
+            .enumerate()
+            .filter_map(|(index, element)| {
+                element.revision.as_ref().map(|metadata| (index, metadata))
+            })
+            .peekable();
+        revisions.peek().is_some()
+            && revisions
+                .all(|(index, metadata)| self.semantic_element(index) && scope.matches(metadata))
     }
 
     // The revision parser models structural containers, while scalar run
@@ -7231,7 +7258,7 @@ impl<'a> XmlTree<'a> {
         child_slot: usize,
         state: &RenderState<'_>,
     ) -> Option<Vec<usize>> {
-        if !matches!(state.scope, RevisionScope::Ids(_))
+        if (!matches!(state.scope, RevisionScope::Ids(_)) && !state.complete_prepared_author)
             || state.discarded
             || state.leaf_elements.is_empty()
             || !state.move_drawing_elements.is_empty()
@@ -7288,7 +7315,7 @@ impl<'a> XmlTree<'a> {
         child_slot: usize,
         state: &RenderState<'_>,
     ) -> Option<Vec<usize>> {
-        if !matches!(state.scope, RevisionScope::Ids(_))
+        if (!matches!(state.scope, RevisionScope::Ids(_)) && !state.complete_prepared_author)
             || state.discarded
             || state.leaf_elements.is_empty()
             || !state.move_drawing_elements.is_empty()
@@ -7582,7 +7609,7 @@ impl<'a> XmlTree<'a> {
         state: &RenderState<'_>,
     ) -> bool {
         if !matches!(state.resolution, Resolution::Reject)
-            || !matches!(state.scope, RevisionScope::Ids(_))
+            || (!matches!(state.scope, RevisionScope::Ids(_)) && !state.complete_prepared_author)
             || state.discarded
             || state.leaf_elements.is_empty()
             || !state.move_drawing_elements.is_empty()
@@ -16567,4 +16594,41 @@ fn q3770_empty_paragraph_before_retained_table_uses_real_observers() {
         )
         .is_err()
     );
+}
+
+#[cfg(test)]
+#[test]
+fn q3771_complete_author_selection_requires_every_parsed_revision() {
+    let source = |content: &str| {
+        format!(
+            r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p>{content}</w:p></w:body></w:document>"#
+        )
+    };
+    let run = r#"<w:ins w:id="1" w:author="Reviewer"><w:r><w:t>Added</w:t></w:r></w:ins>"#;
+    let property =
+        r#"<w:pPr><w:pPrChange w:id="2" w:author="Reviewer"><w:pPr/></w:pPrChange></w:pPr>"#;
+    let complete = source(&format!("{property}{run}"));
+    let tree = XmlTree::parse(complete.as_bytes()).unwrap();
+    let revisions = tree
+        .elements
+        .iter()
+        .filter_map(|node| node.revision.as_ref())
+        .collect::<Vec<_>>();
+    assert_eq!(revisions.len(), 2);
+    assert!(
+        revisions
+            .iter()
+            .any(|revision| revision.kind == RevisionKind::ParagraphPropertyChange)
+    );
+    assert!(tree.has_complete_author_selection(&RevisionScope::Author("Reviewer")));
+    assert!(!tree.has_complete_author_selection(&RevisionScope::Author("Other")));
+    assert!(!tree.has_complete_author_selection(&RevisionScope::All));
+    let partial_property = property.replace("Reviewer", "Other");
+    let partial = source(&format!("{partial_property}{run}"));
+    let tree = XmlTree::parse(partial.as_bytes()).unwrap();
+    assert!(!tree.has_complete_author_selection(&RevisionScope::Author("Reviewer")));
+    assert!(!tree.has_complete_author_selection(&RevisionScope::Author("Other")));
+    let no_revisions = source(r#"<w:r><w:t>Plain</w:t></w:r>"#);
+    let tree = XmlTree::parse(no_revisions.as_bytes()).unwrap();
+    assert!(!tree.has_complete_author_selection(&RevisionScope::Author("Reviewer")));
 }
