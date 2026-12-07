@@ -5307,6 +5307,8 @@ notes through save and reopen. Unselected OPC members and producer owner bytes
 remain exact. Prefix/property normalization positives and qualified owner
 reinterpretation refusal protect source selection.
 
+The direct paragraph lookup control demonstrates one normalized main writer copy and zero full assemblies on current eligible fixtures with 25 or 100 generated rich paragraphs, an identical paragraph pair and an intervening table. It distinguishes a later identical paragraph after a table by its physical body slot and compares the original saved package. The proof-disabled control uses both original writer passes. A field-bearing control reaches the original writer proof before the decline and compares actual validation, frame, assembly and owner work with the original two-call route. The related-part refusal and absent-index controls preserve the discovery and lookup order. Shared controls cover the Native note and chart callers and the installed Python paragraph and positioned-run consumers.
+
 The private physical-position probe rejects a different identical sibling and
 requires one collision-free sentinel in each normalized model. Separate unit
 controls exercise initial relationship-allocation failure and actual final OPC

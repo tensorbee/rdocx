@@ -3533,6 +3533,8 @@ Body/Cell paragraph, property and cell-text routes retain their distinct
 qualification and error prefixes. No new authority or retained history joins
 this dispatch.
 
+Direct Native paragraph location validates every related story in discovery order. The second writer can reuse the prepared main XML when its original normalized writer check proves identical bytes. Its original record supplies the body spans. The direct finder runs after the writer guard and related-source borrows have ended. A declined proof follows the existing writer assembly, and a controlled paragraph uses the original ordinal lookup. The facade position maps to the selected physical body occurrence.
+
 Comparison normalization keeps its first successful body range and borrows that
 same immutable UTF8 slice for the typed story reader and source guard. Physical
 coordinates, namespace bindings, masking and all other source checks remain.

@@ -13014,6 +13014,8 @@ impl MainPartBlocks {
     /// eligibility. An explicit w14 declaration makes whole-part declaration
     /// processing inert, so unqualified frames retain the full writer.
     fn writer_bytes_match(&self, document: &CT_Document, expected: &[u8]) -> Option<bool> {
+        #[cfg(test)]
+        a9_lookup_candidate("writer_bytes_match.frame_attempt");
         let (head, tail) = document.body_frame_xml().ok()?;
         if !document
             .extra_namespaces
@@ -34657,19 +34659,22 @@ impl Document {
 
     /// Current writer bytes and pieces, without claiming a flushed part.
     fn serialized_main_part(&self) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
-        self.serialized_main_part_in(None)
+        self.serialized_main_part_in(None, None)
     }
 
     fn serialized_main_part_in(
         &self,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
+        reusable_xml: Option<Vec<u8>>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
+        #[cfg(test)]
+        a9_lookup_candidate("writer.resource_validation");
         self.document.validate_resource_limits()?;
         let mut scans = self
             .main_body_scans
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.serialized_main_part_with_scans(&mut scans, template)
+        self.serialized_main_part_with_scans(&mut scans, template, reusable_xml)
     }
 
     // Ordinary reads/writes use their live cache. Callback metadata uses an isolated snapshot.
@@ -34677,6 +34682,7 @@ impl Document {
         &self,
         scans: &mut MainBodyScans,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
+        reusable_xml: Option<Vec<u8>>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
         if let Some(record) = offered_canonical_blocks(scans.serialized.as_ref())
             && let Some(kept) = self.kept_main_part()
@@ -34685,7 +34691,12 @@ impl Document {
         {
             // These are an opening's normalized writer bytes, not its raw
             // source. Requalify the complete current writer before copying.
-            let xml = if let Some(template) = &mut template
+            let reusable_xml =
+                reusable_xml.filter(|xml| template.is_none() && xml.as_slice() == expected);
+            let reused = reusable_xml.is_some();
+            let xml = if let Some(xml) = reusable_xml {
+                xml
+            } else if let Some(template) = &mut template
                 && let Some(records) = template.lineage.records
                 && let Some(source) = records.source_for_part(template.operation, expected)?
             {
@@ -34699,13 +34710,16 @@ impl Document {
                 }
                 expected.to_vec()
             };
-            #[cfg(test)]
-            a9_lookup_read("writer.copied_normalized_output", 0, xml.len());
+            if !reused {
+                #[cfg(test)]
+                a9_lookup_read("writer.copied_normalized_output", 0, xml.len());
+                note_transaction_output("normalized_opening_copy", xml.len());
+            }
             let mut record = record.clone();
             record.part = None;
-            note_transaction_output("normalized_opening_copy", xml.len());
             return Ok((xml, Some(record)));
         }
+        drop(reusable_xml);
         let (xml, record) = MainPartBlocks::serialize_in(
             &self.document,
             &self.document.body.content,
@@ -34729,7 +34743,7 @@ impl Document {
         &self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
-        let (xml, mut record) = self.serialized_main_part_in(template.as_deref_mut())?;
+        let (xml, mut record) = self.serialized_main_part_in(template.as_deref_mut(), None)?;
         if let Some(record) = &mut record {
             let part = if let Some(template) = &mut template
                 && let Some(source) = &template.sources.source
@@ -34783,6 +34797,15 @@ impl Document {
         &self,
     ) -> Result<(Vec<u8>, Range<usize>, Vec<Range<usize>>)> {
         let (xml, record) = self.serialized_main_part()?;
+        self.body_spans_from_main_writer(xml, record)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn body_spans_from_main_writer(
+        &self,
+        xml: Vec<u8>,
+        record: Option<MainPartBlocks>,
+    ) -> Result<(Vec<u8>, Range<usize>, Vec<Range<usize>>)> {
         if let Some(record) = record {
             let (content, children) = record.body_spans()?;
             let start = content.start;
@@ -47111,17 +47134,33 @@ impl Document {
         else {
             return Ok(None);
         };
-        let story = self
-            .stories()?
+        let (stories, direct_source) = if ordinal.is_none() {
+            let (mut sources, content, children) = self.spanned_story_sources()?;
+            let xml = std::mem::take(&mut sources[0].xml).into_owned();
+            let layout = self
+                .main_story_layout(&xml, &content, &children, false)
+                .ok();
+            sources[0].xml = Cow::Borrowed(xml.as_slice());
+            // Collect every related story before selecting the direct owner.
+            let stories = Self::stories_in_sources(sources, layout, children.len())?;
+            (stories, Some(xml))
+        } else {
+            (self.stories()?, None)
+        };
+        let story = stories
             .into_iter()
             .find(|story| story.kind == StoryKind::Body)
             .ok_or_else(|| Error::Other("document body story is missing".to_owned()))?;
-        // Preserve the complete story-source validation before selecting the
-        // incremental direct-body route, including unrelated malformed parts.
-        if ordinal.is_none() {
-            return self.direct_body_item_location(slot).map(|location| {
-                location.filter(|location| location.item_kind == StoryItemKind::Paragraph)
-            });
+        if let Some(xml) = direct_source {
+            // Use the original second writer's record and spans. It can keep
+            // this buffer only when it would otherwise copy the same bytes.
+            let (xml, record) = self.serialized_main_part_in(None, Some(xml))?;
+            let (xml, content, children) = self.body_spans_from_main_writer(xml, record)?;
+            return self
+                .direct_body_item_location_in(&xml, &content, &children, slot)
+                .map(|location| {
+                    location.filter(|location| location.item_kind == StoryItemKind::Paragraph)
+                });
         }
         let (source, owner) = self.story_source_and_owner(&story)?;
         // The body section properties come last, so the n-th direct item is
@@ -56983,7 +57022,7 @@ impl Document {
             .take()
             .ok_or_else(|| Error::Other("template callback public view was not captured".into()))?;
         self.document.validate_resource_limits()?;
-        let (main, _) = self.serialized_main_part_with_scans(&mut snapshot, None)?;
+        let (main, _) = self.serialized_main_part_with_scans(&mut snapshot, None, None)?;
         let public_main = StorySource {
             root_kind: StoryKind::Body,
             part_name: self.doc_part_name.clone(),
@@ -57404,7 +57443,7 @@ impl Document {
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
     ) -> Result<Vec<(StoryKind, String, i32, usize)>> {
         let stories = if let Some(writer) = template.as_deref_mut() {
-            let (main, record) = self.serialized_main_part_in(Some(writer))?;
+            let (main, record) = self.serialized_main_part_in(Some(writer), None)?;
             let (layout, child_count) = if let Some(record) = record {
                 let (content, children) = record.body_spans()?;
                 (
@@ -85088,6 +85127,134 @@ mod tests {
         let document = Document::from_bytes(output.get_ref()).unwrap();
         document.serialized_main_part().unwrap();
         document
+    }
+
+    #[test]
+    fn direct_paragraph_location_reuses_current_main_writer() {
+        let mut copy_counts = Vec::new();
+        for count in [25, 100] {
+            let body = format!(
+                "{}<w:p><w:r><w:t>alpha</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>alpha</w:t></w:r></w:p>",
+                issue407_runs(count)
+            );
+            let mut document = writer_comparison_document(&body, true);
+            let paragraph = document.paragraphs().len() - 1;
+            let slot = document.content_index_of_paragraph(paragraph).unwrap();
+            assert_eq!(slot, paragraph + 1);
+            assert!(document.content_index_of_table(0).unwrap() < slot);
+            let expected = document.direct_body_item_location(slot).unwrap().unwrap();
+            assert_eq!(expected.item_kind, StoryItemKind::Paragraph);
+            let before = document.to_bytes().unwrap();
+            let writer = a9_lookup_sample(|| document.serialized_main_part().map(|_| ()));
+            assert_eq!(
+                writer
+                    .get("writer.copied_normalized_output")
+                    .map(|work| work[0]),
+                Some(1),
+                "expected normalized writer input at size {count}: {writer:?}"
+            );
+            assert!(!writer.contains_key("writer.assembled_output"));
+            let counts = a9_lookup_sample(|| {
+                assert_eq!(
+                    document.paragraph_story_location(paragraph)?,
+                    Some(expected.clone())
+                );
+                Ok(())
+            });
+            assert!(
+                !counts.contains_key("writer.assembled_output"),
+                "direct paragraph assembled an extra main source at size {count}: {counts:?}"
+            );
+            assert_eq!(document.to_bytes().unwrap(), before);
+            assert!(
+                document
+                    .paragraph_story_location(paragraph + 1)
+                    .unwrap()
+                    .is_none()
+            );
+            copy_counts.push(
+                counts
+                    .get("writer.copied_normalized_output")
+                    .map(|work| work[0]),
+            );
+
+            let _off = CanonicalBlockProofOff::enter();
+            let counts = a9_lookup_sample(|| {
+                assert_eq!(
+                    document.paragraph_story_location(paragraph)?,
+                    Some(expected)
+                );
+                Ok(())
+            });
+            assert!(!counts.contains_key("writer.copied_normalized_output"));
+            assert_eq!(
+                counts.get("writer.assembled_output").map(|work| work[0]),
+                Some(2)
+            );
+        }
+        assert_eq!(copy_counts, [Some(1), Some(1)]);
+    }
+
+    #[test]
+    fn direct_paragraph_location_preserves_entered_writer_decline() {
+        let body = "<w:p><w:r><w:t>before</w:t></w:r></w:p><w:p><w:fldSimple w:instr=' PAGE '><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p><w:p><w:r><w:t>target</w:t></w:r></w:p>";
+        let reference = writer_comparison_document(body, true);
+        let candidate = writer_comparison_document(body, true);
+        let mut expected = None;
+        let old = a9_lookup_sample(|| {
+            assert!(
+                reference
+                    .stories()?
+                    .iter()
+                    .any(|story| story.kind == StoryKind::Body)
+            );
+            expected = reference.direct_body_item_location(2)?;
+            Ok(())
+        });
+        assert!(expected.is_some());
+        assert_eq!(
+            old.get("writer.resource_validation").map(|work| work[2]),
+            Some(2)
+        );
+        assert_eq!(
+            old.get("writer_bytes_match.frame_attempt")
+                .map(|work| work[2]),
+            Some(2)
+        );
+        assert!(
+            old.get("writer_bytes_match.current_child")
+                .is_some_and(|work| work[2] > 0)
+        );
+        assert_eq!(
+            old.get("writer.assembled_output").map(|work| work[0]),
+            Some(2)
+        );
+        let current = a9_lookup_sample(|| {
+            assert_eq!(candidate.paragraph_story_location(2)?, expected);
+            Ok(())
+        });
+        assert_eq!(current, old);
+    }
+
+    #[test]
+    fn direct_paragraph_location_keeps_related_source_refusal() {
+        let mut document =
+            writer_comparison_document("<w:p><w:r><w:t>direct</w:t></w:r></w:p>", true);
+        document.set_header("related");
+        document.prepare_staged_package(None).unwrap();
+        let part = document
+            .related_story_sources()
+            .unwrap()
+            .into_iter()
+            .find(|source| source.root_kind == StoryKind::Header)
+            .unwrap()
+            .part_name;
+        document.package.remove_part(&part);
+        let expected = document.stories().unwrap_err();
+        assert!(expected.to_string().contains("missing part"));
+        let actual = document.paragraph_story_location(0).unwrap_err();
+        assert_eq!(actual.to_string(), expected.to_string());
+        assert!(document.paragraph_story_location(1).unwrap().is_none());
     }
 
     #[test]
@@ -128139,7 +128306,9 @@ fn scoped_template_actual_toc_reparse_forwards_reader_facts_into_next_main_write
     assert!(!context.sources.model_lineage_valid);
     let xml = String::from_utf8(current.document.to_xml().unwrap()).unwrap();
     assert!(xml.contains("w:id=\"51\""));
-    let (bytes, _) = current.serialized_main_part_in(Some(&mut context)).unwrap();
+    let (bytes, _) = current
+        .serialized_main_part_in(Some(&mut context), None)
+        .unwrap();
     let source = context.sources.source.as_ref().unwrap();
     assert_eq!(bytes, source.as_bytes());
     let xml = std::str::from_utf8(source.as_bytes()).unwrap();
@@ -128526,7 +128695,9 @@ fn scoped_template_drawing_reparse_keeps_text_for_actual_next_writer() {
         unreachable!()
     };
     assert!(paragraph.runs.iter().flat_map(|run| &run.content).any(|item| matches!(item, RunContent::Drawing(drawing) if drawing.inline.as_ref().is_some_and(|inline| inline.doc_pr_id != 50))));
-    let (bytes, _) = current.serialized_main_part_in(Some(&mut context)).unwrap();
+    let (bytes, _) = current
+        .serialized_main_part_in(Some(&mut context), None)
+        .unwrap();
     let source = context.sources.source.as_ref().unwrap();
     assert_eq!(source.as_bytes(), bytes);
     let xml = std::str::from_utf8(source.as_bytes()).unwrap();
@@ -132367,7 +132538,9 @@ fn fx371_toc_registry_scoped_reader_and_role_images() {
     assert_eq!(fx371_actual_start_ids(&current), [1, 2]);
     assert!(context.sources.reader_source.is_some());
     assert!(!context.sources.model_lineage_valid);
-    let (bytes, _) = current.serialized_main_part_in(Some(&mut context)).unwrap();
+    let (bytes, _) = current
+        .serialized_main_part_in(Some(&mut context), None)
+        .unwrap();
     let source = context.sources.source.as_ref().unwrap();
     assert_eq!(bytes, source.as_bytes());
     let xml = std::str::from_utf8(source.as_bytes()).unwrap();
