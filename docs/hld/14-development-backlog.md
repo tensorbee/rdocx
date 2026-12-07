@@ -17539,3 +17539,23 @@ S96.1 finding under F-X294. The independently reviewed initial M route owner cou
 S96.1 finding under F-X285 and Issue407. The eight independently reviewed original trial-zero cases identify a separate cold pass over all completed owners for primary generation indexing. Both original cold operations recorded 703 visits at size 100 and 7003 at size 1000 in that index pass, apart from the earlier address preparation. Warm authority reuse made no such visits. Exact independent actual review SHA-256 is 9551359513af5f67d133559f117c78f7b8bbcf931f72955082f0275e5860c27e.
 
 Adopt a bounded design to insert each primary generation when constructing its owner record, preserving the exact order and number of real inserts. Keep all prepublication allocations, address preparation, typed routes, original errors and both saved and live outcomes. Check the separate avoided owner traversal and repeat the original performance measurements only on a reviewed, changed candidate. Cold removal authority deferral and the two original timing thresholds remain open.
+
+### Q-S961-INT-3947, Reuse the qualified late bookmark body scope
+
+S96.1 finding under F-X294. The independently reviewed released M dense comparison matched every comparable publication count on the exact original dense operands. Current execution still performed two later bookmark body reads after earlier paired body scope extraction. Adopt the bounded direct late-helper design with unchanged original namespace, physical source and first-error proofs. Independent actual M review SHA-256 is 531466aee6dd3cc68d55f3c5cc2cf6b06ba16cbb188b70000faba7113ab3d280. Both original time misses remain open.
+
+### Q-S961-INT-3948, Retain one original second writer decision
+
+S96.1 finding under F-X285. The first direct paragraph repair could repeat its model guard and frame work on a declined normalized proof. Adopt the independently reviewed single original second writer path. Its successful original normalized branch may consume the first owned equal byte buffer. Original resource validation, fallback, record spans and error order stay authoritative. Exact design review SHA-256 is 87831e2b693fedde54de22823ff502baad6f7b1716e51aa6087e651b579d1529.
+
+### Q-S961-INT-3949, Reject extra assembly in the direct paragraph work gate
+
+S96.1 finding under F-X285. The first scoped direct test could accept one normalized copy alongside an additional full writer assembly. Adopt exact zero assemblies along with the one-copy bound in the eligible direct fixtures, plus the real physically entered decline and original fallback work comparison.
+
+### Q-S961-INT-3950, Label the paragraphs and table in the direct locator fixtures
+
+S96.1 finding under F-X285. Record 25 or 100 generated rich paragraphs plus an identical direct pair and an intervening table. Keep the exact physical-slot, saved package and proof-off evidence. This local Native discriminator does not replace the original Mac timing inputs.
+
+### Q-S961-INT-3951, Supply the installed Python test module's ordinary imports
+
+S96.1 finding under F-X285. The first current candidate's isolated pytest invocation stopped during collection because the existing test module imports python-docx and Pillow. Preserve that setup failure. Verify and supply the already admitted ordinary dependency files, then assert installed product identity and run the five selected direct and shared owner tests. Do not count collection failure as a public procedure result.
