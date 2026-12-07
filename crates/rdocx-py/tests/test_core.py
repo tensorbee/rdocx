@@ -19070,8 +19070,8 @@ def test_fx293_grid_span_matches_same_source_merge_and_preserves_owners(combined
         assert set(a.namelist()) == set(b.namelist())
         assert all(a.read(name) == b.read(name) for name in a.namelist() if name != "word/document.xml")
         span_xml, merge_xml = a.read("word/document.xml"), b.read("word/document.xml")
-        # Merge's existing physical-fragment route closes these root bindings.
-        # Accept only the exact redundant declarations, not arbitrary XML drift.
+        # Both physical routes keep the same owner bindings without redundant
+        # declarations on the table opening.
         expected_bindings = {
             "mc": "http://schemas.openxmlformats.org/markup-compatibility/2006",
             "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
@@ -19085,9 +19085,8 @@ def test_fx293_grid_span_matches_same_source_merge_and_preserves_owners(combined
                     break
                 bindings[value[0]] = value[1]
             assert bindings == expected_bindings
-        closed_table = ("<w:tbl" + "".join(f' xmlns:{key}="{value}"' for key, value in sorted(expected_bindings.items())) + ">").encode()
-        assert span_xml.count(b"<w:tbl>") == merge_xml.count(closed_table) == 1
-        assert merge_xml.replace(closed_table, b"<w:tbl>", 1) == span_xml
+        assert span_xml.count(b"<w:tbl>") == merge_xml.count(b"<w:tbl>") == 1
+        assert merge_xml == span_xml
         def expanded(element):
             return (element.tag, sorted(element.attrib.items()), element.text, element.tail, [expanded(child) for child in element])
         assert expanded(etree.fromstring(span_xml)) == expanded(etree.fromstring(merge_xml))
@@ -26104,7 +26103,11 @@ def test_checked_merge_retains_semantic_paragraphs_and_owners():
             return document.section(0).header.tables[0]
         return document.tables[0]
 
-    def loaded_fixture(route, ppr, defaults):
+    tracked_ppr = '<w:rPr><w:ins w:id="17" w:author="F376"/></w:rPr>'
+    inherited_mark = '<w:ins w:id="17" w:author="F376" />'
+    closed_mark = f'<w:ins w:id="17" w:author="F376"  xmlns:w="{w}"/>'
+
+    def loaded_fixture(route, ppr, defaults, *, close_header_mark=True):
         document = rdocx.Document()
         document.add_paragraph("exact unrelated neighbour")
         if route == "nested":
@@ -26169,6 +26172,10 @@ def test_checked_merge_retains_semantic_paragraphs_and_owners():
             root_start = members[owner].find(b"<", declaration_end + 2)
             opening_end = members[owner].index(b">", root_start)
             members[owner] = members[owner][:opening_end] + "".join(extra).encode() + members[owner][opening_end:]
+            if ppr == tracked_ppr and close_header_mark:
+                # Keep the explicit-binding input alongside the inherited case.
+                assert members[owner].count(inherited_mark.encode()) == 1
+                members[owner] = members[owner].replace(inherited_mark.encode(), closed_mark.encode(), 1)
         if defaults is not None:
             members["word/styles.xml"] = (f'<w:styles xmlns:w="{w}" xmlns:x="urn:F376-producer"><w:docDefaults><w:pPrDefault>{defaults}</w:pPrDefault></w:docDefaults>'
                 '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
@@ -26196,22 +26203,34 @@ def test_checked_merge_retains_semantic_paragraphs_and_owners():
         return loaded, owner
 
     for route in ["direct", "nested", "header"]:
-        for name, ppr, defaults, retain in [
-            ("tracked-mark", '<w:rPr><w:ins w:id="17" w:author="F376"/></w:rPr>', None, True),
+        cases = [
+            ("tracked-mark", tracked_ppr, None, True),
             ("ordinary", '<w:jc w:val="right"/>', None, False),
             ("numbered-sourced-default", "", '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>', True),
             ("clean-sourced-default", "", '<w:pPr><w:jc w:val="right"/></w:pPr>', False),
             ("opaque-sourced-default", "", '<w:pPr x:producer="kept"><w:jc w:val="right"/></w:pPr>', True),
-        ]:
-            document, owner = loaded_fixture(route, ppr, defaults)
+        ]
+        if route == "header":
+            cases.append(("inherited-tracked-mark", tracked_ppr, None, True))
+        for name, ppr, defaults, retain in cases:
+            inherited_header = name == "inherited-tracked-mark"
+            document, owner = loaded_fixture(route, ppr, defaults, close_header_mark=not inherited_header)
             table = table_for(document, route)
             first, second = table.cell(0, 0), table.cell(0, 1)
             neighbour = document.paragraphs[0]
             before = document.to_bytes()
             expected = [(p.text, p.element.xml) for cell in [first, second] for p in cell.paragraphs]
             assert len(expected) == 2 and expected[0][0] == "" and expected[1][0] == "Total"
-            if name == "tracked-mark":
+            if name in ("tracked-mark", "inherited-tracked-mark"):
                 assert "F376" in expected[0][1]
+            if inherited_header:
+                with zipfile.ZipFile(io.BytesIO(before)) as archive:
+                    header_xml = archive.read(owner)
+                assert header_xml.count(inherited_mark.encode()) == 1
+                assert closed_mark.encode() not in header_xml
+                text, xml = expected[0]
+                assert xml.count(inherited_mark) == 1 and closed_mark not in xml
+                expected[0] = text, xml.replace(inherited_mark, closed_mark, 1)
             if name.endswith("sourced-default"):
                 assert first.paragraphs[0].alignment is None
                 with zipfile.ZipFile(io.BytesIO(before)) as archive:

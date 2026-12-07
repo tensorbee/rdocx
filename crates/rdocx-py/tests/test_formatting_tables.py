@@ -1281,6 +1281,9 @@ def test_colour_inputs_and_nested_font_formats_reach_actual_rendering(tmp_path):
 def test_word_theme_colour_view_retains_cached_rgb_modifiers_and_opaque_source():
     from rdocx import Document, RGBColor, MSO_THEME_COLOR
     from xml.etree import ElementTree as ET
+    word_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    inherited_opaque = b'<w:unknownColourMetadata value="retain"/>'
+    closed_opaque = f'<w:unknownColourMetadata value="retain" xmlns:w="{word_ns}"/>'.encode()
     document = Document()
     document.add_paragraph("").add_run("source").font.color = "123456"
     output = BytesIO()
@@ -1290,11 +1293,14 @@ def test_word_theme_colour_view_retains_cached_rgb_modifiers_and_opaque_source()
             if member.filename == "word/document.xml":
                 assert data.count(b'w:val="123456"') == 1
                 data = data.replace(b'w:val="123456"', b'w:val="123456" w:themeColor="accent1" w:themeTint="80" w:themeShade="40"')
-                data = data.replace(b"</w:rPr>", b'<w:unknownColourMetadata value="retain"/></w:rPr>', 1)
+                data = data.replace(b"</w:rPr>", inherited_opaque + b"</w:rPr>", 1)
             target.writestr(member, data)
     document = Document.from_bytes(output.getvalue())
     colour = document.paragraphs[0].runs[0].font.color
     before = document.to_bytes()
+    with ZipFile(BytesIO(before)) as package:
+        original_xml = package.read("word/document.xml")
+    assert original_xml.count(inherited_opaque) == 1 and closed_opaque not in original_xml
     assert colour.type is MSO_COLOR_TYPE.THEME and colour.theme_color == "accent1"
     assert colour.rgb == RGBColor(0x12, 0x34, 0x56)
     assert document.to_bytes() == before
@@ -1303,7 +1309,7 @@ def test_word_theme_colour_view_retains_cached_rgb_modifiers_and_opaque_source()
     assert reopened.paragraphs[0].runs[0].font.color.theme_color == "accent2"
     with ZipFile(BytesIO(reopened.to_bytes())) as package:
         xml = package.read("word/document.xml")
-        assert b'<w:unknownColourMetadata value="retain"/>' in xml
+        assert xml.count(closed_opaque) == 1 and inherited_opaque not in xml
         root = ET.fromstring(xml)
         ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
         node = root.find(".//" + ns + "color")

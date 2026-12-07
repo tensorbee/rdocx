@@ -18853,3 +18853,19 @@ The successful installed8 venv contains uv bootstrap source outside its installe
 ## Q-S961-INT-3737, Authenticate the final Mac binding file-list manifest
 
 The first data placement preflight treated the outer manifest fields as file paths and stopped before writing any destination. Read and authenticate the exact ten-entry files list before placing the five independently reviewed binding files. Preserve the absent-only writes, exact readback and separate physical binding review.
+
+## Q-S961-INT-3738, Authenticate the retained F375 fixture catalogue alongside its exact members
+
+Independent review found that the original retained F375 Native fixture directory contains its manifest as well as the 15 expected DOCX files. Verify the exact manifest and all 15 file identities without admitting unrelated entries. Preserve the original retained source and required installed cases.
+
+## Q-S961-INT-3739, Keep the inherited header tracked-mark closure control
+
+Independent review found that pre-closing the F376 fixture removed the original inherited-namespace route. Retain the precise inherited and explicit closure histories. Require exact returned, fresh and reopened paragraph bytes and unchanged unrelated package parts.
+
+## Q-S961-INT-3740, Keep the original inherited opaque colour fixture
+
+Independent review found that pre-closing the F197 fixture removed its inherited namespace input. Retain the original input bytes and require exactly one emitted opaque node with the expected local declaration. Preserve all original source, colour, modifier and atomicity checks.
+
+## Q-S961-INT-3741, Keep width-only section admission local to the checked replacement guards
+
+Independent review found that extending the shared section qualifier would also widen ordinary comparison retention and diagnostic behavior. Limit the width-only allowance to the three checked replacement guards. Preserve existing complete-size comparison behavior and exact retained section semantics.
