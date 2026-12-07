@@ -19640,3 +19640,127 @@ The equipped workspace run and exact focused replay found that the same-comment 
 ## Q-S961-INT-3706, Confine terminal hyperlink exclusion to optional ordinary restoration
 
 Independent review found that the first repair also affected a shared helper used for genuine moved hyperlinks. Place the negative proof at the optional ordinary capture and restoration point for the actual matched terminal owners. Keep moved-owner, mandatory Whole and cached-field publication unchanged.
+
+## Q-S961-INT-3707, Authenticate the release builder target through installed Python verification
+
+Independent review of the producer rebind found that the installed phase did not enforce the actual source and target identities recorded by the wheel and CLI producers. Bind those physical identities and the exact wheel terminal to the installed request. Preserve the same producer paths, existing installed suites and nested Cargo lane, and recheck the admitted target around those children.
+
+## Q-S961-INT-3708, Supply the exact wheel receipt to the final CLI recheck
+
+Independent review found that the installed runner still called the CLI producer check with its old arguments during final rechecking. Pass the same admitted wheel terminal used by the earlier check. Preserve the producer and artifact ownership checks throughout the installed run.
+
+## Q-S961-INT-3709, Authenticate the complete verified archive inventory
+
+The scratch verification controller can accept any nonempty subset of crates within the size limit. It does not check membership against the 22 publishable packages or require a successful patched dry run on the same source. Require the complete expected name and version set and actual archive identities from the successful exact-source dry run before reporting the ceiling outcome. Preserve the current size thresholds and the separate offline dry-run requirement.
+
+## Q-S961-INT-3710, Bind the final Native catalogue summary to its actual receipt
+
+Independent review found that the final ordinary Native catalogue scanner still referenced the receipt variable from its predecessor. Build the summary from the retained final-source receipt and preserve the exact 1,648 registered selectors and 20 ignored outcomes. Require successful receipt joins and parser evidence before marking the ordinary catalogue ready for later disposition work.
+
+## Q-S961-INT-3711, Keep an installer failure terminal closed
+
+Independent review found that a failure while formatting the exception could leave the bridge failure field empty. Record success only after installation and all validation finish. Keep a failed attempt nonqualifying even when the exception itself cannot be rendered.
+
+## Q-S961-INT-3712, Refresh all 16 Native startup source body coordinates
+
+The final source roster confirms all 16 startup body hashes and shows that every retained brace-inclusive byte span is stale. Bind each startup locator to the matching body in the exact current committed source. Preserve the Q3312 locator, phase expectations, and reviewed overlay bytes. Actual private compiler artifacts and catalogues still qualify separately.
+
+## Q-S961-INT-3713, Supply the F285 installed audit with its verified wheel tags
+
+Independent review found that the final Mac setup handed the installed-wheel audit an object with only the artifact path and hash. Provide the exact tags required by the existing audit from the authenticated wheel and preserve the installed audit checks. The ordinary wheel producer and performance contracts remain unchanged.
+
+## Q-S961-INT-3714, Supply checked local inputs to the F285 offline dependency install
+
+Independent review found that the final Mac setup starts with an empty private uv cache but sends five named dependencies to an offline install without local inputs. Resolve the exact versions from the authenticated available local artifacts and give the fresh private install those inputs explicitly. Preserve the existing dependency and installed-state audit.
+
+## Q-S961-INT-3715, Bind the F285 final setup to the reviewed wheel producer sources
+
+Independent review found that the final Mac setup accepts the producer family name and caller-supplied receipt pins without joining them to the exact reviewed wheel producer, manifest and policy identities. Enforce that join before using the real final wheel receipt. Preserve the same-source and installed artifact checks.
+
+## Q-S961-INT-3716, Match the F294 factory request to the recorder report
+
+Independent review found that the current factory request expected a stride field the existing recorder does not emit. Keep stride in the recipe and verify the exact emitted changed indices. Preserve the four original factory arguments and all existing outcome checks.
+
+## Q-S961-INT-3717, Verify the installed F285 dependencies against the authenticated cached payloads
+
+Independent review found that the offline setup checks cached inputs and verifies installed version labels without joining the installed bytes to those inputs. Verify the installed payloads against the authenticated cached records before recording the dependency phase as complete. Preserve the existing offline resolver and artifact checks.
+
+## Q-S961-INT-3718, Remove the unused F285 wheelhouse import
+
+Independent review found an unused ZIP reader import left over after restoring the native offline cache route. Remove the import from the final setup controller.
+
+## Q-S961-INT-3719, Persist each F294 factory child result before stream validation
+
+Independent review found that a failing stream observation could prevent the launcher from retaining the finished child's actual process identity and exit status. Write the existing early child receipt immediately after the owned executor returns. Keep later stream and factory validation necessary for acceptance.
+
+## Q-S961-INT-3720, Retain the F294 executor failure field in each factory result
+
+The factory launcher omitted the failure value that the existing Final24 admission reads from each result. Record the actual executor result and failure field before admitting the child. Preserve the existing drained process, timeout and exit checks.
+
+## Q-S961-INT-3721, Prove the five F294 factory guards on both sides of the child
+
+The factory launcher collapsed its checks into a field that does not match the existing Final24 admission. Run and retain the five existing named checks before and after each child. Their values must reflect actual verification against the corresponding operands.
+
+## Q-S961-INT-3722, Record the observed F294 factory stream byte counts
+
+The launcher contract omitted the stdout and stderr byte counts that Final24 admission compares with the actual held files. Record each observed count alongside its digest and preserve the existing readback identity checks.
+
+## Q-S961-INT-3723, Authenticate the nested manifest for the isolated Python identity probe
+
+The first F294 identity wrapper stopped before starting a child because it treated the manifest metadata as file paths. Read the actual members map and verify every member before starting the original probe. Preserve the first refusal and the actual child receipt from the corrected invocation.
+
+## Q-S961-INT-3724, Start both ordinary artifact producers in isolated Python
+
+The exact workspace and exports passed, but the wheel producer refused to start because its queue omitted isolated Python mode. Pass both required interpreter flags to the wheel and CLI producers. Preserve the refused attempt and let downstream setup use only the successful successor receipts.
+
+## Q-S961-INT-3725, Match the actual uv local lxml provenance format
+
+The first Mac setup installed all 13 expected distributions and then refused the local lxml provenance because uv emitted an empty archive information object. Accept that observed shape only for the exact admitted local URI when the independent wheel, installed byte and RECORD checks all pass. Continue rejecting incorrect or malformed supplied digests.
+
+## Q-S961-INT-3726, Register the existing PowerPoint growth-gap marker in strict collection
+
+Both actual installed rpptx ordinary cohorts stopped in collection because their existing gap marker is absent from the PowerPoint project configuration. Extend the existing Q1574 registration to the PowerPoint project. Preserve the marked cases, reasons, and strict collection.
+
+## Q-S961-INT-3727, Preserve unchanged paragraph-owned section properties through the installed XML path
+
+The two installed issue 389 section property cases fail when the public XML setter refuses a retained paragraph-owned section. Diagnose the compare and serialization path using the exact current examples with the default and alternate prefixes. Preserve the refusal of changed or introduced section properties.
+
+## Q-S961-INT-3728, Reconcile the installed merged-table owner census with actual XML
+
+Both F293 tests report a table count of one in the merged document and zero from the expected source count. Inspect complete packages and the parsed owner census before correcting behavior or an XML string oracle. Preserve the original merge, grid span and owner assertions.
+
+## Q-S961-INT-3729, Provide the final F375 Native fixture inputs to the installed Word cohorts
+
+The direct omission case and all 15 bridge cases per wheel environment refuse because the real Native fixture directory is absent. Produce or rebind the exact requested current Native fixture set and pass its authenticated path to both installed cohorts. Preserve mandatory assertions and case membership.
+
+## Q-S961-INT-3730, Provide the final F382 Native namespace fixtures to the installed Word cohorts
+
+All four installed namespace cases in each environment refuse because F382_NATIVE_FIXTURE_DIR is absent. Supply an authenticated exact source Native producer and the original four fixture families. Preserve all namespace and lifetime assertions.
+
+## Q-S961-INT-3731, Reconcile the tracked-mark header merge with its original semantic contract
+
+The installed F376 header tracked-mark case presents different paragraph XML after merge. Independently compare exact source and merged package bytes and scoped namespace semantics before repairing the producer or a proved overly lexical oracle. Preserve the checked paragraph owners and retention behavior.
+
+## Q-S961-INT-3732, Bind the installed fragment companion tests to the existing rdocx import
+
+All eight selected-story companion parameterizations fail with an undefined rdocx name. Use the existing module or imported public names consistently. Preserve the exact eight routes and the original content and rejection assertions.
+
+## Q-S961-INT-3733, Reconcile the installed Word theme test with the opaque colour payload
+
+The installed Word theme colour control cannot find its expected opaque metadata spelling. Reproduce the full package and compare the actual XML node and attributes before deciding whether the producer lost data or the oracle assumes a prefix or serialization form. Preserve actual source retention, colour and modifier assertions.
+
+## Q-S961-INT-3734, Preserve the complete issue 158 workflow through the installed comparison CLI
+
+The exact release CLI rejects the issue 158 workflow because comparison leaf transport refuses a paragraph merge. Reproduce the fixture and identify the affected transport ownership rule. Preserve original input selection, resulting comparison and existing atomic refusal controls.
+
+## Q-S961-INT-3735, Keep the F295 issue 407 custody test readable on Python 3.9
+
+The real Python 3.9 cohort rejects the pinned issue 407 evidence at a newer f-string syntax before checking its contents. Retain the immutable original attachment and evaluate the existing custody claim on Python 3.9 using compatible source inspection. Preserve its actual call and default layout assertions.
+
+## Q-S961-INT-3736, Use an eligible exact wheel installation for the F294 isolated route
+
+The successful installed8 venv contains uv bootstrap source outside its installed distribution records. The original no-site loader correctly refuses that site, so bind a separate clean offline wheel-only target using the original install route. Preserve the complete RECORD and isolated-route gates.
+
+## Q-S961-INT-3737, Authenticate the final Mac binding file-list manifest
+
+The first data placement preflight treated the outer manifest fields as file paths and stopped before writing any destination. Read and authenticate the exact ten-entry files list before placing the five independently reviewed binding files. Preserve the absent-only writes, exact readback and separate physical binding review.
