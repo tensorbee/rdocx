@@ -7223,6 +7223,436 @@ impl<'a> XmlTree<'a> {
         actual_removed_owner.then_some(pair)
     }
 
+    // This final fallback observes nothing inside the complete control.
+    // Existing observer admissions stay first and keep their exact contracts.
+    fn observed_exterior_control_chain(
+        &self,
+        parent: usize,
+        child_slot: usize,
+        state: &RenderState<'_>,
+    ) -> Option<Vec<usize>> {
+        if !matches!(state.scope, RevisionScope::Ids(_))
+            || state.discarded
+            || state.leaf_elements.is_empty()
+            || !state.move_drawing_elements.is_empty()
+        {
+            return None;
+        }
+        let owner = self.elements.get(parent)?;
+        let control_index = owner.parent?;
+        let control = self.elements.get(control_index)?;
+        let body_index = control.parent?;
+        let body = self.elements.get(body_index)?;
+        let document = self.elements.get(body.parent?)?;
+        if !body.word
+            || body.local != "body"
+            || !body.modeled
+            || !self.semantic_element(body_index)
+            || !document.word
+            || document.local != "document"
+            || !document.modeled
+            || !self.semantic_element(control_index)
+        {
+            return None;
+        }
+        if !owner.word
+            || owner.local != "sdtContent"
+            || !owner.modeled
+            || !self.semantic_element(parent)
+            || !control.word
+            || control.local != "sdt"
+            || !control.modeled
+            || owner.start >= owner.end
+            || owner.end > self.source.len()
+        {
+            return None;
+        }
+        self.observations_exterior_to_chain(state, owner.start..owner.end)?;
+        let chain = self.observed_exterior_paragraph_chain(parent, child_slot, state)?;
+        if matches!(state.resolution, Resolution::Reject) {
+            // Reject is admitted only for the actual retained survivor property
+            // replacement. Earlier pPr owners still use the original grammar.
+            let survivor = self.elements.get(*chain.last()?)?;
+            let properties = *survivor.children.first()?;
+            let changes = self.selected_property_changes(properties, state).ok()?;
+            if changes.len() != 1 {
+                return None;
+            }
+        }
+        Some(chain)
+    }
+
+    fn observed_exterior_root_body_chain(
+        &self,
+        parent: usize,
+        child_slot: usize,
+        state: &RenderState<'_>,
+    ) -> Option<Vec<usize>> {
+        if !matches!(state.scope, RevisionScope::Ids(_))
+            || state.discarded
+            || state.leaf_elements.is_empty()
+            || !state.move_drawing_elements.is_empty()
+        {
+            return None;
+        }
+        let body = self.elements.get(parent)?;
+        let document = self.elements.get(self.root)?;
+        if body.parent != Some(self.root)
+            || !body.word
+            || body.local != "body"
+            || !body.modeled
+            || !self.semantic_element(parent)
+            || !document.word
+            || document.local != "document"
+            || !document.modeled
+            || !self.semantic_element(self.root)
+        {
+            return None;
+        }
+        let chain = self.observed_exterior_paragraph_chain(parent, child_slot, state)?;
+        let first = self.elements.get(*chain.first()?)?;
+        let last = self.elements.get(*chain.last()?)?;
+        // Check the FULL adjacent chain, not only its first paragraph.
+        self.observations_exterior_to_chain(state, first.start..last.end)?;
+        Some(chain)
+    }
+
+    fn observations_exterior_to_chain(
+        &self,
+        state: &RenderState<'_>,
+        range: Range<usize>,
+    ) -> Option<()> {
+        if range.start >= range.end || range.end > self.source.len() {
+            return None;
+        }
+        for &index in &state.leaf_elements {
+            let observed = self.elements.get(index)?;
+            let qualified = match observed.local.as_str() {
+                "r" => observed.modeled,
+                "t" | "delText" => {
+                    observed.children.is_empty()
+                        && observed
+                            .parent
+                            .and_then(|parent| self.elements.get(parent))
+                            .is_some_and(|run| run.word && run.local == "r" && run.modeled)
+                }
+                _ => false,
+            };
+            if !observed.word
+                || !qualified
+                || !self.semantic_element(index)
+                || observed.start >= observed.end
+                || observed.end > self.source.len()
+                || !(observed.end <= range.start || observed.start >= range.end)
+            {
+                return None;
+            }
+            let mut ancestor = Some(index);
+            while let Some(index) = ancestor {
+                let element = self.elements.get(index)?;
+                if element.revision.as_ref().is_some_and(|revision| {
+                    matches!(revision.kind, RevisionKind::MoveFrom | RevisionKind::MoveTo)
+                }) {
+                    return None;
+                }
+                ancestor = element.parent;
+            }
+        }
+        Some(())
+    }
+
+    fn observed_exterior_paragraph_chain(
+        &self,
+        parent: usize,
+        child_slot: usize,
+        state: &RenderState<'_>,
+    ) -> Option<Vec<usize>> {
+        let owner = self.elements.get(parent)?;
+        let root_body = owner.word && owner.local == "body" && owner.parent == Some(self.root);
+        let reject_control = owner.word
+            && owner.local == "sdtContent"
+            && matches!(state.resolution, Resolution::Reject);
+        let mut chain = Vec::new();
+        for &index in owner.children.get(child_slot..)? {
+            let paragraph = self.elements.get(index)?;
+            if paragraph.parent != Some(parent)
+                || !paragraph.word
+                || paragraph.local != "p"
+                || !paragraph.modeled
+                || !self.semantic_element(index)
+                || state.paragraph_moves.contains_key(&index)
+            {
+                return None;
+            }
+            if let Some(&previous) = chain.last() {
+                let previous: &XmlElement = self.elements.get(previous)?;
+                if !self
+                    .source
+                    .get(previous.end..paragraph.start)?
+                    .iter()
+                    .all(u8::is_ascii_whitespace)
+                {
+                    return None;
+                }
+            }
+            let attributes = self.ordinary_note_attributes(index).ok().flatten()?;
+            if attributes.iter().any(|(namespace, local, _)| {
+                !(namespace == WORD_NS
+                    && matches!(local.as_str(), "rsidR" | "rsidRDefault" | "rsidP")
+                    || namespace == "http://schemas.microsoft.com/office/word/2010/wordml"
+                        && matches!(local.as_str(), "paraId" | "textId"))
+            }) {
+                return None;
+            }
+            let properties = paragraph
+                .children
+                .iter()
+                .copied()
+                .filter(|child| self.elements[*child].word && self.elements[*child].local == "pPr")
+                .collect::<Vec<_>>();
+            if properties.len() != 1 || paragraph.children.first() != properties.first() {
+                return None;
+            }
+            // The merge discards every earlier shell and pPr. Admit only the
+            // actual finite property grammar, with no opaque attributes/gaps.
+            let retained = !self.paragraph_mark_removes(index, state);
+            let retained_root_reject =
+                root_body && retained && matches!(state.resolution, Resolution::Reject);
+            let mut pending = vec![properties[0]];
+            while let Some(property) = pending.pop() {
+                let element = self.elements.get(property)?;
+                if !element.word {
+                    return None;
+                }
+                let allowed = match element.local.as_str() {
+                    "pPr" if retained_root_reject => {
+                        &["pStyle", "rPr", "keepNext", "pageBreakBefore", "numPr"][..]
+                    }
+                    "pPr" if root_body => &["pStyle", "rPr", "keepNext", "pageBreakBefore"][..],
+                    "numPr" if retained_root_reject => &["ilvl", "numId"][..],
+                    "ilvl" | "numId" if retained_root_reject => &[][..],
+                    "pPr" if reject_control && retained => {
+                        if element.parent.is_some_and(|parent| {
+                            self.elements[parent].word && self.elements[parent].local == "pPrChange"
+                        }) {
+                            &["pStyle", "tabs"][..]
+                        } else {
+                            &["pStyle", "tabs", "rPr", "pPrChange"][..]
+                        }
+                    }
+                    "pPr" => &["pStyle", "tabs", "rPr"][..],
+                    "pPrChange" if reject_control && retained => &["pPr"][..],
+                    "keepNext" | "pageBreakBefore" if root_body => &[][..],
+                    "tabs" => &["tab"][..],
+                    "rPr" => &["ins", "del"][..],
+                    "pStyle" | "tab" | "ins" | "del" => &[][..],
+                    _ => return None,
+                };
+                if element
+                    .children
+                    .iter()
+                    .any(|child| !allowed.contains(&self.elements[*child].local.as_str()))
+                {
+                    return None;
+                }
+                if root_body {
+                    let mut names = HashSet::new();
+                    if element
+                        .children
+                        .iter()
+                        .any(|child| !names.insert(self.elements[*child].local.as_str()))
+                    {
+                        return None;
+                    }
+                }
+                if element.local == "numPr"
+                    && (element.children.len() != 2
+                        || self.elements[element.children[0]].local != "ilvl"
+                        || self.elements[element.children[1]].local != "numId")
+                {
+                    return None;
+                }
+                if element.local == "pPrChange"
+                    && (element.children.len() != 1
+                        || !element.revision.as_ref().is_some_and(|revision| {
+                            revision.kind == RevisionKind::ParagraphPropertyChange
+                                && state.scope.matches(revision)
+                        }))
+                {
+                    return None;
+                }
+                let attributes = self.ordinary_note_attributes(property).ok().flatten()?;
+                if matches!(element.local.as_str(), "ilvl" | "numId")
+                    && (attributes.len() != 1
+                        || attributes[0].0 != WORD_NS
+                        || attributes[0].1 != "val")
+                {
+                    return None;
+                }
+                if matches!(element.local.as_str(), "keepNext" | "pageBreakBefore")
+                    && attributes.iter().any(|(_, _, value)| {
+                        !matches!(value.as_str(), "0" | "1" | "true" | "false" | "on" | "off")
+                    })
+                {
+                    return None;
+                }
+                if attributes.iter().any(|(namespace, local, _)| {
+                    namespace != WORD_NS
+                        || !match element.local.as_str() {
+                            "keepNext" | "pageBreakBefore" if root_body => local == "val",
+                            "ilvl" | "numId" if retained_root_reject => local == "val",
+                            "pStyle" => local == "val",
+                            "tab" => matches!(local.as_str(), "val" | "leader" | "pos"),
+                            "ins" | "del" | "pPrChange" => {
+                                matches!(local.as_str(), "id" | "author" | "date")
+                            }
+                            _ => false,
+                        }
+                }) {
+                    return None;
+                }
+                if matches!(element.local.as_str(), "ins" | "del")
+                    && !element
+                        .revision
+                        .as_ref()
+                        .is_some_and(|revision| state.scope.matches(revision))
+                {
+                    return None;
+                }
+                let mut cursor = element.open_end;
+                for &child in &element.children {
+                    let child = self.elements.get(child)?;
+                    if !self
+                        .source
+                        .get(cursor..child.start)?
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                    {
+                        return None;
+                    }
+                    cursor = child.end;
+                }
+                if !element.empty
+                    && !self
+                        .source
+                        .get(cursor..element.close_start)?
+                        .iter()
+                        .all(u8::is_ascii_whitespace)
+                {
+                    return None;
+                }
+                pending.extend(element.children.iter().copied());
+            }
+            let mut cursor = paragraph.open_end;
+            for &child in &paragraph.children {
+                let child = self.elements.get(child)?;
+                if !self
+                    .source
+                    .get(cursor..child.start)?
+                    .iter()
+                    .all(u8::is_ascii_whitespace)
+                {
+                    return None;
+                }
+                cursor = child.end;
+            }
+            if !self
+                .source
+                .get(cursor..paragraph.close_start)?
+                .iter()
+                .all(u8::is_ascii_whitespace)
+            {
+                return None;
+            }
+            chain.push(index);
+            if !self.paragraph_mark_removes(index, state) {
+                return (chain.len() > 1).then_some(chain);
+            }
+        }
+        None
+    }
+
+    // This observer exception reaches the existing ordinary before-table
+    // validator with the original state. It does not prove content empty or
+    // render anything here: validate_removed_paragraphs must decide that once.
+    fn observed_paragraph_before_retained_table(
+        &self,
+        parent: usize,
+        child_slot: usize,
+        state: &RenderState<'_>,
+    ) -> bool {
+        if !matches!(state.resolution, Resolution::Reject)
+            || !matches!(state.scope, RevisionScope::Ids(_))
+            || state.discarded
+            || state.leaf_elements.is_empty()
+            || !state.move_drawing_elements.is_empty()
+        {
+            return false;
+        }
+        let Some(body) = self.elements.get(parent) else {
+            return false;
+        };
+        let Some(document) = self.elements.get(self.root) else {
+            return false;
+        };
+        if body.parent != Some(self.root)
+            || !body.word
+            || body.local != "body"
+            || !body.modeled
+            || !self.semantic_element(parent)
+            || !document.word
+            || document.local != "document"
+            || !document.modeled
+            || !self.semantic_element(self.root)
+        {
+            return false;
+        }
+        let Some(&paragraph_index) = body.children.get(child_slot) else {
+            return false;
+        };
+        let Some(&table_index) = body.children.get(child_slot + 1) else {
+            return false;
+        };
+        let paragraph = &self.elements[paragraph_index];
+        let table = &self.elements[table_index];
+        if paragraph.parent != Some(parent)
+            || !paragraph.word
+            || paragraph.local != "p"
+            || !paragraph.modeled
+            || !self.semantic_element(paragraph_index)
+            || !self.paragraph_mark_removes(paragraph_index, state)
+            || state.paragraph_moves.contains_key(&paragraph_index)
+            || table.parent != Some(parent)
+            || !table.word
+            || table.local != "tbl"
+            || !table.modeled
+            || !self.semantic_element(table_index)
+            || !self
+                .source
+                .get(paragraph.end..table.start)
+                .is_some_and(|gap| gap.iter().all(u8::is_ascii_whitespace))
+            || self
+                .observations_exterior_to_chain(state, paragraph.start..paragraph.end)
+                .is_none()
+        {
+            return false;
+        }
+        let mut rows = Vec::new();
+        for &child in &table.children {
+            self.collect_owned_rows(child, &mut rows);
+        }
+        !rows.is_empty()
+            && rows.iter().all(|&row| {
+                let element = &self.elements[row];
+                element.parent == Some(table_index)
+                    && element.word
+                    && element.local == "tr"
+                    && element.modeled
+                    && self.semantic_element(row)
+                    && self.selected_owner_markers(row, state).is_empty()
+            })
+    }
+
     fn render_inner_with_namespaces(
         &self,
         index: usize,
@@ -7250,7 +7680,9 @@ impl<'a> XmlTree<'a> {
                 && !state.discarded
                 && self.paragraph_mark_removes(child, state)
             {
-                if !state.leaf_elements.is_empty() {
+                if !state.leaf_elements.is_empty()
+                    && !self.observed_paragraph_before_retained_table(index, child_index, state)
+                {
                     let paragraphs = self
                         .observed_cell_merge_chain(index, child_index, state)
                         .or_else(|| {
@@ -7264,6 +7696,10 @@ impl<'a> XmlTree<'a> {
                         .or_else(|| {
                             self.observed_move_drawing_merge(index, child_index, state)
                                 .map(Vec::from)
+                        })
+                        .or_else(|| self.observed_exterior_control_chain(index, child_index, state))
+                        .or_else(|| {
+                            self.observed_exterior_root_body_chain(index, child_index, state)
                         })
                         .ok_or_else(|| {
                             Error::Other(
@@ -15393,5 +15829,742 @@ fn q3692_word_saved_move_receiver() {
     assert!(
         lost.is_empty(),
         "complete Word custody loss is unqualified: {lost:?}"
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn q3734_exterior_control_chain_guards_and_prior_observer_routes() {
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>Before</w:t></w:r></w:p><w:sdt><w:sdtPr/><w:sdtContent><w:p><w:pPr><w:rPr><w:del w:id="41" w:author="Q3734"/></w:rPr></w:pPr><w:r><w:t>A</w:t></w:r></w:p><w:p><w:pPr><w:rPr><w:del w:id="42" w:author="Q3734"/></w:rPr></w:pPr><w:r><w:t>B</w:t></w:r></w:p><w:p><w:pPr/><w:r><w:t>Tail</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:r><w:t>After</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let ids = HashSet::from([41, 42]);
+    let inspect = |source: &str, local: &str, resolution, scope| {
+        let mut tree = XmlTree::parse(source.as_bytes()).unwrap();
+        tree.qualify_note_revisions().unwrap();
+        let owner = tree
+            .elements
+            .iter()
+            .find(|element| element.word && element.local == "sdtContent")
+            .unwrap();
+        let selected = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, element)| {
+                element.word
+                    && element.local == local
+                    && (element.end <= owner.start || element.start >= owner.end)
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        assert_eq!(selected.len(), 2);
+        let ranges = selected
+            .iter()
+            .map(|index| {
+                let element = &tree.elements[*index];
+                element.start..element.end
+            })
+            .collect::<Vec<_>>();
+        (
+            render_with_source_ranges(&tree, resolution, scope, selected, HashSet::new()),
+            ranges,
+        )
+    };
+    let ordinary =
+        resolve_story_xml(xml.as_bytes(), Resolution::Accept, RevisionScope::Ids(&ids)).unwrap();
+    for local in ["r", "t"] {
+        let (observed, ranges) = inspect(&xml, local, Resolution::Accept, RevisionScope::Ids(&ids));
+        let (output, count, mapped) = observed.unwrap();
+        assert_eq!((output.clone(), count), ordinary);
+        assert_eq!(mapped.len(), ranges.len());
+        for (mapped, source) in mapped.into_iter().zip(ranges) {
+            assert_eq!(
+                &output[mapped.expect("exterior source retained")],
+                &xml.as_bytes()[source]
+            );
+        }
+        for scope in [RevisionScope::All, RevisionScope::Author("Q3734")] {
+            assert!(inspect(&xml, local, Resolution::Accept, scope).0.is_err());
+        }
+        let rejected = xml.replace("<w:del ", "<w:ins ");
+        assert!(
+            inspect(
+                &rejected,
+                local,
+                Resolution::Reject,
+                RevisionScope::Ids(&ids)
+            )
+            .0
+            .is_err()
+        );
+    }
+    for text in ["A", "B", "Tail"] {
+        let needle = if text == "Tail" {
+            format!("<w:pPr/><w:r><w:t>{text}")
+        } else {
+            format!("</w:pPr><w:r><w:t>{text}")
+        };
+        for gap in ["<!--kept-->", "<?kept value?>"] {
+            let changed = xml.replace(&needle, &needle.replace("<w:r>", &format!("{gap}<w:r>")));
+            assert_ne!(changed, xml);
+            assert!(
+                inspect(&changed, "r", Resolution::Accept, RevisionScope::Ids(&ids))
+                    .0
+                    .is_err()
+            );
+        }
+    }
+    let unknown = xml.replace("<w:pPr/>", "<w:pPr><w:unknown/></w:pPr>");
+    assert!(
+        inspect(&unknown, "r", Resolution::Accept, RevisionScope::Ids(&ids))
+            .0
+            .is_err()
+    );
+    let shell = xml.replace("<w:p><w:pPr/>", r#"<w:p data-private="kept"><w:pPr/>"#);
+    assert!(
+        inspect(&shell, "r", Resolution::Accept, RevisionScope::Ids(&ids))
+            .0
+            .is_err()
+    );
+    let table = xml.replace(
+        "</w:p><w:p><w:pPr/><w:r><w:t>Tail",
+        "</w:p><w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl><w:p><w:pPr/><w:r><w:t>Tail",
+    );
+    assert!(
+        inspect(&table, "r", Resolution::Accept, RevisionScope::Ids(&ids))
+            .0
+            .is_err()
+    );
+    let moved = xml.replace(
+        "<w:r><w:t>Before</w:t></w:r>",
+        r#"<w:moveFrom w:id="9" w:author="Q3734"><w:r><w:t>Before</w:t></w:r></w:moveFrom>"#,
+    );
+    assert!(
+        inspect(&moved, "r", Resolution::Accept, RevisionScope::Ids(&ids))
+            .0
+            .is_err()
+    );
+    // The second paragraph's retained jc is admitted by the original pair
+    // route, but deliberately lies outside the conservative final fallback.
+    let prior = xml.replace(
+        r#"<w:del w:id="42" w:author="Q3734"/></w:rPr>"#,
+        r#"<w:ins w:id="42" w:author="Q3734"/></w:rPr><w:jc w:val="center"/>"#,
+    );
+    let expected = resolve_story_xml(
+        prior.as_bytes(),
+        Resolution::Accept,
+        RevisionScope::Ids(&ids),
+    )
+    .unwrap();
+    let (actual, _) = inspect(&prior, "t", Resolution::Accept, RevisionScope::Ids(&ids));
+    let (output, count, _) = actual.expect("prior pair admission stays ahead of the new fallback");
+    assert_eq!((output.clone(), count), expected);
+    assert!(
+        std::str::from_utf8(&output)
+            .unwrap()
+            .contains(r#"<w:jc w:val="center"/>"#)
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn q3734_root_body_full_chain_exterior_maps_and_overlap_refusal() {
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>Before</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Normal"/><w:rPr><w:del w:id="41" w:author="Q3734"/></w:rPr></w:pPr><w:r><w:t>A</w:t></w:r></w:p><w:p><w:pPr><w:keepNext w:val="0"/><w:pageBreakBefore w:val="0"/><w:rPr><w:del w:id="42" w:author="Q3734"/></w:rPr></w:pPr><w:r><w:t>B</w:t></w:r></w:p><w:p><w:pPr><w:pStyle w:val="Normal"/><w:rPr><w:ins w:id="43" w:author="Q3734"/></w:rPr></w:pPr><w:r><w:t>C</w:t></w:r></w:p><w:p><w:r><w:t>After</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let ids = HashSet::from([41, 42, 43]);
+    let mut tree = XmlTree::parse(xml.as_bytes()).unwrap();
+    tree.qualify_note_revisions().unwrap();
+    let body = tree
+        .elements
+        .iter()
+        .position(|node| node.word && node.local == "body")
+        .unwrap();
+    let first = &tree.elements[tree.elements[body].children[1]];
+    let last = &tree.elements[tree.elements[body].children[3]];
+    let full = first.start..last.end;
+    let ordinary =
+        resolve_story_xml(xml.as_bytes(), Resolution::Accept, RevisionScope::Ids(&ids)).unwrap();
+    for local in ["r", "t"] {
+        let exterior = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && node.local == local
+                    && (node.end <= full.start || node.start >= full.end)
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        assert_eq!(exterior.len(), 2);
+        let (output, count, maps) = render_with_source_ranges(
+            &tree,
+            Resolution::Accept,
+            RevisionScope::Ids(&ids),
+            exterior.clone(),
+            HashSet::new(),
+        )
+        .unwrap();
+        assert_eq!((output.clone(), count), ordinary);
+        assert_eq!(maps.len(), exterior.len());
+        for (index, map) in exterior.iter().zip(maps) {
+            let node = &tree.elements[*index];
+            assert_eq!(
+                &output[map.expect("actual exterior source map")],
+                &xml.as_bytes()[node.start..node.end]
+            );
+        }
+        for paragraph_slot in [1, 2, 3] {
+            let paragraph = &tree.elements[tree.elements[body].children[paragraph_slot]];
+            let inside = tree
+                .elements
+                .iter()
+                .position(|node| {
+                    node.word
+                        && node.local == local
+                        && paragraph.start < node.start
+                        && node.end < paragraph.end
+                })
+                .unwrap();
+            assert!(
+                render_with_source_ranges(
+                    &tree,
+                    Resolution::Accept,
+                    RevisionScope::Ids(&ids),
+                    vec![exterior[0], inside],
+                    HashSet::new(),
+                )
+                .is_err(),
+                "every participant belongs to the FULL refused interval"
+            );
+        }
+        for (resolution, scope) in [
+            (Resolution::Accept, RevisionScope::All),
+            (Resolution::Accept, RevisionScope::Author("Q3734")),
+            (Resolution::Reject, RevisionScope::Ids(&ids)),
+        ] {
+            assert!(
+                render_with_source_ranges(
+                    &tree,
+                    resolution,
+                    scope,
+                    exterior.clone(),
+                    HashSet::new()
+                )
+                .is_err()
+            );
+        }
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn q3767_control_reject_selected_prior_properties_and_refusals() {
+    let removed = |id, text| {
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="Current"/><w:tabs><w:tab w:val="left" w:pos="100"/></w:tabs><w:rPr><w:ins w:id="{id}" w:author="Q3767"/></w:rPr></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let change = r#"<w:pPrChange w:id="44" w:author="Q3767" w:date="2026-12-07T00:00:00Z"><w:pPr><w:pStyle w:val="Prior"/><w:tabs><w:tab w:val="right" w:pos="200"/></w:tabs></w:pPr></w:pPrChange>"#;
+    let survivor = format!(
+        r#"<w:p><w:pPr><w:pStyle w:val="Current"/><w:rPr><w:del w:id="43" w:author="Q3767"/></w:rPr>{change}</w:pPr><w:r><w:t>Tail</w:t></w:r></w:p>"#
+    );
+    let inner = format!("{}{}{survivor}", removed(41, "A"), removed(42, "B"));
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>Before</w:t></w:r></w:p><w:sdt><w:sdtPr/><w:sdtContent>{inner}</w:sdtContent></w:sdt><w:p><w:r><w:t>After</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let ids = HashSet::from([41, 42, 43, 44]);
+    let inspect = |source: &str, local: &str, scope| {
+        let mut tree = XmlTree::parse(source.as_bytes()).unwrap();
+        tree.qualify_note_revisions().unwrap();
+        let owner = tree
+            .elements
+            .iter()
+            .find(|node| node.word && node.local == "sdtContent")
+            .unwrap();
+        let selected = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && node.local == local
+                    && (node.end <= owner.start || node.start >= owner.end)
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        assert_eq!(selected.len(), 2);
+        render_with_source_ranges(&tree, Resolution::Reject, scope, selected, HashSet::new())
+    };
+    let ordinary =
+        resolve_story_xml(xml.as_bytes(), Resolution::Reject, RevisionScope::Ids(&ids)).unwrap();
+    for local in ["r", "t"] {
+        let (output, count, maps) = inspect(&xml, local, RevisionScope::Ids(&ids)).unwrap();
+        assert_eq!((output.clone(), count), ordinary);
+        assert!(maps.iter().all(Option::is_some));
+        let text = std::str::from_utf8(&output).unwrap();
+        assert!(text.contains(r#"<w:pStyle w:val="Prior"/>"#));
+        assert!(text.contains(r#"<w:tab w:val="right" w:pos="200"/>"#));
+        assert!(!text.contains("pPrChange"));
+        assert!(inspect(&xml, local, RevisionScope::All).is_err());
+        assert!(inspect(&xml, local, RevisionScope::Author("Q3767")).is_err());
+    }
+    let partial = HashSet::from([41, 42, 43]);
+    assert!(inspect(&xml, "r", RevisionScope::Ids(&partial)).is_err());
+    for changed in [
+        xml.replace(change, ""),
+        xml.replace(change, &format!("{change}{change}")),
+        xml.replace("<w:pPrChange ", "<w:pPrChange data-opaque=\"kept\" "),
+        xml.replace("<w:pStyle w:val=\"Prior\"/>", "<w:unknown/>"),
+        xml.replace(
+            "<w:pStyle w:val=\"Prior\"/>",
+            "<!--kept--><w:pStyle w:val=\"Prior\"/>",
+        ),
+        xml.replace(
+            "<w:pStyle w:val=\"Prior\"/>",
+            "<w:pStyle w:val=\"Prior\" data-opaque=\"kept\"/>",
+        ),
+        xml.replace("</w:pPr></w:pPrChange>", "<w:pPr/></w:pPr></w:pPrChange>"),
+        xml.replace("</w:pPr></w:pPrChange>", "</w:pPr><w:pPr/></w:pPrChange>"),
+        xml.replace("</w:pPr><w:r><w:t>A", "</w:pPr><!--kept--><w:r><w:t>A"),
+        xml.replace(
+            "</w:p><w:p><w:pPr><w:pStyle w:val=\"Current\"/><w:rPr>",
+            "</w:p><w:tbl/><w:p><w:pPr><w:pStyle w:val=\"Current\"/><w:rPr>",
+        ),
+    ] {
+        assert_ne!(changed, xml);
+        assert!(inspect(&changed, "r", RevisionScope::Ids(&ids)).is_err());
+    }
+    // An observation inside the control, or a move observation, still refuses.
+    let mut overlap_tree = XmlTree::parse(xml.as_bytes()).unwrap();
+    overlap_tree.qualify_note_revisions().unwrap();
+    let before_run = overlap_tree
+        .elements
+        .iter()
+        .position(|node| {
+            node.word
+                && node.local == "r"
+                && &xml.as_bytes()[node.start..node.end] == b"<w:r><w:t>Before</w:t></w:r>"
+        })
+        .unwrap();
+    let inner_run = overlap_tree
+        .elements
+        .iter()
+        .position(|node| {
+            node.word
+                && node.local == "r"
+                && &xml.as_bytes()[node.start..node.end] == b"<w:r><w:t>A</w:t></w:r>"
+        })
+        .unwrap();
+    assert!(
+        render_with_source_ranges(
+            &overlap_tree,
+            Resolution::Reject,
+            RevisionScope::Ids(&ids),
+            vec![before_run, inner_run],
+            HashSet::new()
+        )
+        .is_err()
+    );
+    let after_run = overlap_tree
+        .elements
+        .iter()
+        .position(|node| {
+            node.word
+                && node.local == "r"
+                && &xml.as_bytes()[node.start..node.end] == b"<w:r><w:t>After</w:t></w:r>"
+        })
+        .unwrap();
+    assert!(
+        render_with_source_ranges(
+            &overlap_tree,
+            Resolution::Reject,
+            RevisionScope::Ids(&ids),
+            vec![before_run, after_run],
+            HashSet::from([before_run])
+        )
+        .is_err()
+    );
+    // The same shape does not admit direct-body Reject.
+    let body = xml
+        .replace("<w:sdt><w:sdtPr/><w:sdtContent>", "")
+        .replace("</w:sdtContent></w:sdt>", "");
+    let mut tree = XmlTree::parse(body.as_bytes()).unwrap();
+    tree.qualify_note_revisions().unwrap();
+    let selected = tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| {
+            node.word
+                && node.local == "r"
+                && (&body.as_bytes()[node.start..node.end] == b"<w:r><w:t>Before</w:t></w:r>"
+                    || &body.as_bytes()[node.start..node.end] == b"<w:r><w:t>After</w:t></w:r>")
+        })
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    assert_eq!(selected.len(), 2);
+    assert!(
+        render_with_source_ranges(
+            &tree,
+            Resolution::Reject,
+            RevisionScope::Ids(&ids),
+            selected,
+            HashSet::new()
+        )
+        .is_err()
+    );
+}
+
+#[cfg(test)]
+#[test]
+fn q3769_root_body_reject_full_chain_and_retained_numbering() {
+    let removed = |id, text| {
+        format!(
+            r#"<w:p><w:pPr><w:keepNext w:val="0"/><w:pageBreakBefore w:val="0"/><w:rPr><w:ins w:id="{id}" w:author="Q3769"/></w:rPr></w:pPr><w:r><w:t>{text}</w:t></w:r></w:p>"#
+        )
+    };
+    let numbering = r#"<w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr>"#;
+    let survivor = format!(
+        r#"<w:p><w:pPr><w:pStyle w:val="Retained"/>{numbering}<w:rPr><w:del w:id="64" w:author="Q3769"/></w:rPr></w:pPr><w:r><w:t>Tail</w:t></w:r></w:p>"#
+    );
+    let chain = format!(
+        "{}{}{}{survivor}",
+        removed(61, "A"),
+        removed(62, "B"),
+        removed(63, "C")
+    );
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>Before</w:t></w:r></w:p>{chain}<w:p><w:r><w:t>After</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let ids = HashSet::from([61, 62, 63, 64]);
+    fn parse(source: &str) -> XmlTree<'_> {
+        let mut tree = XmlTree::parse(source.as_bytes()).unwrap();
+        tree.qualify_note_revisions().unwrap();
+        tree
+    }
+    let tree = parse(&xml);
+    let body = tree
+        .elements
+        .iter()
+        .position(|node| node.word && node.local == "body")
+        .unwrap();
+    let first = &tree.elements[tree.elements[body].children[1]];
+    let last = &tree.elements[tree.elements[body].children[4]];
+    let full = first.start..last.end;
+    let ordinary =
+        resolve_story_xml(xml.as_bytes(), Resolution::Reject, RevisionScope::Ids(&ids)).unwrap();
+    for local in ["r", "t"] {
+        let exterior = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && node.local == local
+                    && (node.end <= full.start || node.start >= full.end)
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        assert_eq!(exterior.len(), 2);
+        let (output, count, maps) = render_with_source_ranges(
+            &tree,
+            Resolution::Reject,
+            RevisionScope::Ids(&ids),
+            exterior.clone(),
+            HashSet::new(),
+        )
+        .unwrap();
+        assert_eq!((output.clone(), count), ordinary);
+        assert!(std::str::from_utf8(&output).unwrap().contains(numbering));
+        assert_eq!(maps.len(), exterior.len());
+        for (&source, mapped) in exterior.iter().zip(maps) {
+            let source = &tree.elements[source];
+            assert_eq!(
+                &output[mapped.expect("exterior source retained")],
+                &xml.as_bytes()[source.start..source.end]
+            );
+        }
+        for slot in [1, 2, 3, 4] {
+            let paragraph = &tree.elements[tree.elements[body].children[slot]];
+            let inside = tree
+                .elements
+                .iter()
+                .position(|node| {
+                    node.word
+                        && node.local == local
+                        && paragraph.start < node.start
+                        && node.end < paragraph.end
+                })
+                .unwrap();
+            assert!(
+                render_with_source_ranges(
+                    &tree,
+                    Resolution::Reject,
+                    RevisionScope::Ids(&ids),
+                    vec![exterior[0], inside],
+                    HashSet::new()
+                )
+                .is_err()
+            );
+        }
+        for scope in [RevisionScope::All, RevisionScope::Author("Q3769")] {
+            assert!(
+                render_with_source_ranges(
+                    &tree,
+                    Resolution::Reject,
+                    scope,
+                    exterior.clone(),
+                    HashSet::new()
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            render_with_source_ranges(
+                &tree,
+                Resolution::Reject,
+                RevisionScope::Ids(&ids),
+                exterior.clone(),
+                HashSet::from([exterior[0]])
+            )
+            .is_err()
+        );
+    }
+    let inspect = |source: &str| {
+        let tree = parse(source);
+        let exterior = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && node.local == "r"
+                    && (&source.as_bytes()[node.start..node.end] == b"<w:r><w:t>Before</w:t></w:r>"
+                        || &source.as_bytes()[node.start..node.end]
+                            == b"<w:r><w:t>After</w:t></w:r>")
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        assert_eq!(exterior.len(), 2);
+        render_with_source_ranges(
+            &tree,
+            Resolution::Reject,
+            RevisionScope::Ids(&ids),
+            exterior,
+            HashSet::new(),
+        )
+    };
+    for changed in [
+        xml.replacen("<w:keepNext", &format!("{numbering}<w:keepNext"), 1),
+        xml.replacen("<w:keepNext", "<w:opaque/><w:keepNext", 1),
+        xml.replace(
+            numbering,
+            r#"<w:numPr><w:numId w:val="7"/><w:ilvl w:val="0"/></w:numPr>"#,
+        ),
+        xml.replace(
+            numbering,
+            r#"<w:numPr><w:ilvl w:val="0"/><w:ilvl w:val="1"/><w:numId w:val="7"/></w:numPr>"#,
+        ),
+        xml.replace("<w:numPr>", r#"<w:numPr data-opaque="kept">"#),
+        xml.replace(r#"<w:ilvl w:val="0"/>"#, "<w:ilvl/>"),
+        xml.replace(
+            r#"<w:ilvl w:val="0"/>"#,
+            r#"<w:ilvl xmlns:x="urn:foreign" x:val="0"/>"#,
+        ),
+        xml.replace(
+            r#"<w:numId w:val="7"/>"#,
+            r#"<w:numId w:val="7" data-opaque="kept"/>"#,
+        ),
+        xml.replace("</w:ilvl>", "<!--kept--></w:ilvl>").replace(
+            r#"<w:ilvl w:val="0"/>"#,
+            r#"<w:ilvl w:val="0"><!--kept--></w:ilvl>"#,
+        ),
+        xml.replacen(
+            "</w:pPr><w:r><w:t>A",
+            "</w:pPr><?kept value?><w:r><w:t>A",
+            1,
+        ),
+        xml.replace(
+            "</w:p><w:p><w:pPr><w:pStyle",
+            "</w:p><w:tbl/><w:p><w:pPr><w:pStyle",
+        ),
+    ] {
+        assert_ne!(changed, xml);
+        assert!(inspect(&changed).is_err());
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn q3770_empty_paragraph_before_retained_table_uses_real_observers() {
+    let removed = r#"<w:p><w:pPr><w:pStyle w:val="Normal"/><w:rPr><w:ins w:id="71" w:author="Q3770"/></w:rPr></w:pPr><w:ins w:id="72" w:author="Q3770"><w:r><w:t>Removed</w:t></w:r></w:ins></w:p>"#;
+    let table = r#"<w:tbl><w:tblPr/><w:tblGrid/><w:tr><w:tc><w:p><w:r><w:t>Kept1</w:t></w:r></w:p></w:tc></w:tr><w:tr><w:tc><w:p><w:r><w:t>Kept2</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#;
+    let xml = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:r><w:t>Before</w:t></w:r></w:p>{removed}{table}<w:p><w:r><w:t>After</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let ids = HashSet::from([71, 72, 73]);
+    fn parse(source: &str) -> XmlTree<'_> {
+        let mut tree = XmlTree::parse(source.as_bytes()).unwrap();
+        tree.qualify_note_revisions().unwrap();
+        tree
+    }
+    let tree = parse(&xml);
+    let body = tree
+        .elements
+        .iter()
+        .position(|node| node.word && node.local == "body")
+        .unwrap();
+    let paragraph = &tree.elements[tree.elements[body].children[1]];
+    let ordinary =
+        resolve_story_xml(xml.as_bytes(), Resolution::Reject, RevisionScope::Ids(&ids)).unwrap();
+    for local in ["r", "t"] {
+        let selected = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && node.local == local
+                    && (node.end <= paragraph.start || node.start >= paragraph.end)
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        // Includes two actual table observations, which must render normally.
+        assert_eq!(selected.len(), 4);
+        let (output, count, maps) = render_with_source_ranges(
+            &tree,
+            Resolution::Reject,
+            RevisionScope::Ids(&ids),
+            selected.clone(),
+            HashSet::new(),
+        )
+        .unwrap();
+        assert_eq!((output.clone(), count), ordinary);
+        assert_eq!(maps.len(), selected.len());
+        assert!(std::str::from_utf8(&output).unwrap().contains(table));
+        for (&index, map) in selected.iter().zip(maps) {
+            let source = &tree.elements[index];
+            assert_eq!(
+                &output[map.expect("real exterior observation retained")],
+                &xml.as_bytes()[source.start..source.end]
+            );
+        }
+        let inside = tree
+            .elements
+            .iter()
+            .position(|node| {
+                node.word
+                    && node.local == local
+                    && paragraph.start < node.start
+                    && node.end < paragraph.end
+            })
+            .unwrap();
+        assert!(
+            render_with_source_ranges(
+                &tree,
+                Resolution::Reject,
+                RevisionScope::Ids(&ids),
+                vec![selected[0], inside],
+                HashSet::new()
+            )
+            .is_err()
+        );
+        for scope in [RevisionScope::All, RevisionScope::Author("Q3770")] {
+            assert!(
+                render_with_source_ranges(
+                    &tree,
+                    Resolution::Reject,
+                    scope,
+                    selected.clone(),
+                    HashSet::new()
+                )
+                .is_err()
+            );
+        }
+        assert!(
+            render_with_source_ranges(
+                &tree,
+                Resolution::Reject,
+                RevisionScope::Ids(&ids),
+                selected.clone(),
+                HashSet::from([selected[0]])
+            )
+            .is_err()
+        );
+    }
+    let inspect = |source: &str| {
+        let tree = parse(source);
+        let selected = tree
+            .elements
+            .iter()
+            .enumerate()
+            .filter(|(_, node)| {
+                node.word
+                    && node.local == "r"
+                    && (&source.as_bytes()[node.start..node.end] == b"<w:r><w:t>Before</w:t></w:r>"
+                        || &source.as_bytes()[node.start..node.end]
+                            == b"<w:r><w:t>After</w:t></w:r>")
+            })
+            .map(|(index, _)| index)
+            .collect::<Vec<_>>();
+        assert_eq!(selected.len(), 2);
+        render_with_source_ranges(
+            &tree,
+            Resolution::Reject,
+            RevisionScope::Ids(&ids),
+            selected,
+            HashSet::new(),
+        )
+    };
+    for changed in [
+        xml.replace(
+            "<w:tr>",
+            r#"<w:tr><w:trPr><w:ins w:id="73" w:author="Q3770"/></w:trPr>"#,
+        ),
+        xml.replacen(
+            "<w:tr>",
+            r#"<w:tr><w:trPr><w:ins w:id="73" w:author="Q3770"/></w:trPr>"#,
+            1,
+        ),
+        xml.replace(table, &format!("<w:p/><w:tbl/>{table}")),
+        xml.replace(table, &format!("<x:opaque xmlns:x=\"urn:opaque\"/>{table}")),
+        xml.replace("</w:pPr><w:ins", "</w:pPr><!--kept--><w:ins"),
+        xml.replace(
+            "</w:pPr><w:ins",
+            "</w:pPr><w:r><w:t>Retained</w:t></w:r><w:ins",
+        ),
+        xml.replace(
+            "</w:pPr><w:ins",
+            "</w:pPr><x:opaque xmlns:x=\"urn:opaque\"/><w:ins",
+        ),
+        xml.replace("</w:pPr><w:ins", "</w:pPr><?kept value?><w:ins"),
+    ] {
+        assert_ne!(changed, xml);
+        assert!(inspect(&changed).is_err());
+    }
+    let partial = HashSet::from([71]);
+    let selected = tree
+        .elements
+        .iter()
+        .enumerate()
+        .filter(|(_, node)| {
+            node.word
+                && node.local == "r"
+                && (node.end <= paragraph.start || node.start >= paragraph.end)
+        })
+        .map(|(index, _)| index)
+        .collect::<Vec<_>>();
+    assert!(
+        render_with_source_ranges(
+            &tree,
+            Resolution::Reject,
+            RevisionScope::Ids(&partial),
+            selected,
+            HashSet::new()
+        )
+        .is_err()
     );
 }

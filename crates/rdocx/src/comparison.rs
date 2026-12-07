@@ -42,7 +42,10 @@ type GuardPropertyMarkers = Vec<(usize, usize, CT_Revision)>;
 #[derive(Clone, Copy)]
 enum SourceBodyProjection {
     Alignment,
-    Postcondition { ordinary_part: bool },
+    Postcondition {
+        ordinary_part: bool,
+        project_bookmarks: bool,
+    },
 }
 
 use oxml_opc::OpcPackage;
@@ -2450,8 +2453,8 @@ fn crossing_reply_additions(
         return Ok(None);
     }
     let markers = comparison_text_box_markers(&replay, edited, &stories, options)?;
-    if normalized_package(&replay, &stories, options, &markers, None)?
-        != normalized_package(edited, &other_stories, options, &markers, None)?
+    if normalized_package(true, &replay, &stories, options, &markers, None)?
+        != normalized_package(true, edited, &other_stories, options, &markers, None)?
     {
         return Ok(None);
     }
@@ -2980,7 +2983,9 @@ impl Document {
                 &new_ids,
             )?;
         }
+        let project_main_bookmarks = paired_main_bookmark_projection(&original, &edited)?;
         let mut accepted_body = resolved_package(
+            project_main_bookmarks,
             &candidate,
             |document| document.accept_revision_ids(&new_ids),
             &original_stories,
@@ -2994,6 +2999,7 @@ impl Document {
             )),
         )?;
         let mut edited_package = normalized_package(
+            project_main_bookmarks,
             &edited,
             &edited_stories,
             options,
@@ -3011,6 +3017,7 @@ impl Document {
         #[cfg(test)]
         {
             let diagnostic_rejected = resolved_package(
+                project_main_bookmarks,
                 &candidate,
                 |document| document.reject_revision_ids(&new_ids),
                 &original_stories,
@@ -3020,6 +3027,7 @@ impl Document {
                 None,
             );
             let diagnostic_original = normalized_package(
+                project_main_bookmarks,
                 &original,
                 &original_stories,
                 options,
@@ -3096,6 +3104,7 @@ impl Document {
             }
         }
         let mut rejected_package = resolved_package(
+            project_main_bookmarks,
             &candidate,
             |document| document.reject_revision_ids(&new_ids),
             &original_stories,
@@ -3109,6 +3118,7 @@ impl Document {
             )),
         )?;
         let mut original_package = normalized_package(
+            project_main_bookmarks,
             &original,
             &original_stories,
             options,
@@ -10366,7 +10376,42 @@ fn refuse_changed_existing_revisions(
     Ok(())
 }
 
+/// The optional bookmark spelling projection must use the same representation
+/// on both sides of this main-story postcondition. Keep literal marker bytes
+/// when exactly one actual input root has the otherwise ineligible non-Word
+/// default, with the same named scope and no intervening body declaration.
+fn paired_main_bookmark_projection(original: &Document, edited: &Document) -> Result<bool> {
+    let mut scopes = Vec::with_capacity(2);
+    for document in [original, edited] {
+        let source = document
+            .package
+            .get_part(&document.doc_part_name)
+            .ok_or_else(|| Error::Other("missing main source for bookmark projection".into()))?;
+        let source = std::str::from_utf8(source).map_err(utf8_error)?;
+        let root = root_namespace_bindings(source, "document", &[])?;
+        let (_, body) = main_body_source(source.as_bytes())?;
+        let root = root.into_iter().collect::<BTreeMap<_, _>>();
+        let body = body.into_iter().collect::<BTreeMap<_, _>>();
+        if root != body {
+            return Ok(true);
+        }
+        scopes.push(root);
+    }
+    let default_original = scopes[0].remove("xmlns");
+    let default_edited = scopes[1].remove("xmlns");
+    if scopes[0] != scopes[1] {
+        return Ok(true);
+    }
+    let one_non_word_default = match (default_original, default_edited) {
+        (Some(value), None) | (None, Some(value)) => !value.is_empty() && value != W_NS,
+        _ => false,
+    };
+    Ok(!one_non_word_default)
+}
+
+#[allow(clippy::too_many_arguments)]
 fn resolved_package(
+    project_main_bookmarks: bool,
     candidate: &Document,
     resolve: impl FnOnce(&mut Document) -> Result<usize>,
     stories: &[StoryPart],
@@ -10383,7 +10428,14 @@ fn resolved_package(
     if let Some(units) = units {
         project_resolved_note_tombstones(candidate, &mut resolved, &units)?;
     }
-    normalized_package(&resolved, stories, options, text_box_markers, protected)
+    normalized_package(
+        project_main_bookmarks,
+        &resolved,
+        stories,
+        options,
+        text_box_markers,
+        protected,
+    )
 }
 
 /// Comparison guards may omit only the current fully resolved units' transient
@@ -11073,6 +11125,7 @@ enum ProtectedBoldGuardRole {
 type ProtectedBoldGuard<'a> = Option<(&'a [ProtectedBoldWitness], ProtectedBoldGuardRole, &'a str)>;
 
 fn normalized_package(
+    project_main_bookmarks: bool,
     document: &Document,
     stories: &[StoryPart],
     options: &ComparisonOptions,
@@ -11160,6 +11213,7 @@ fn normalized_package(
     #[cfg(not(test))]
     let guarded_body = body;
     let main = guard_source_body_at(
+        project_main_bookmarks,
         &main_document,
         guarded_body,
         &bindings,
@@ -12278,12 +12332,13 @@ fn guard_source_body(
     options: &ComparisonOptions,
 ) -> Result<Vec<GuardItem>> {
     guard_source_body_at(
-        model, source, bindings, document, owner, options, owner, None, None,
+        true, model, source, bindings, document, owner, options, owner, None, None,
     )
 }
 
 #[allow(clippy::too_many_arguments)]
 fn guard_source_body_at(
+    project_bookmarks: bool,
     model: &CT_Document,
     source: &str,
     bindings: &[(String, String)],
@@ -12416,7 +12471,10 @@ fn guard_source_body_at(
         source,
         bindings,
         options,
-        SourceBodyProjection::Postcondition { ordinary_part },
+        SourceBodyProjection::Postcondition {
+            ordinary_part,
+            project_bookmarks,
+        },
     )?;
     Ok(content
         .into_iter()
@@ -12598,6 +12656,7 @@ fn guard_story_owners(
                 format!("{}:{owner}/{local}[{index}]", kind.label())
             };
             output.push(guard_source_body_at(
+                true,
                 &model,
                 &actual[inner.clone()],
                 &bindings,
@@ -12612,6 +12671,7 @@ fn guard_story_owners(
     } else {
         let model = story_document(&source[root.clone()], &root_bindings)?;
         output = vec![guard_source_body_at(
+            true,
             &model,
             &source[root.clone()],
             &root_bindings,
@@ -12871,7 +12931,10 @@ fn project_source_body(
             .into_iter()
             .map(|item| (item, Vec::new()))
             .collect(),
-        SourceBodyProjection::Postcondition { ordinary_part } => {
+        SourceBodyProjection::Postcondition {
+            ordinary_part,
+            project_bookmarks,
+        } => {
             let scalar;
             let signature_options = if ordinary_part {
                 scalar = ComparisonOptions {
@@ -12882,7 +12945,9 @@ fn project_source_body(
             } else {
                 options
             };
-            project_postcondition_bookmark_sources(source_model, &snapshots, &mut cleaned)?;
+            if project_bookmarks {
+                project_postcondition_bookmark_sources(source_model, &snapshots, &mut cleaned)?;
+            }
             postcondition_body(&cleaned, signature_options)
         }
     };
@@ -36398,6 +36463,86 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn q3759_paired_main_default_keeps_literal_bookmarks_and_other_guards() {
+        use super::*;
+        fn fixture(default: &str, body_scope: &str, paragraph: &str) -> Document {
+            let mut document = Document::new();
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:shared"{default}><w:body{body_scope}>{paragraph}</w:body></w:document>"#
+            );
+            document
+                .package
+                .set_part(&document.doc_part_name, xml.into_bytes());
+            Document::from_package(document.package).unwrap()
+        }
+        let paragraph = r#"<w:p><w:pPr><w:jc w:val="left"/></w:pPr><w:bookmarkStart w:id="1" w:name="anchor"/><w:r><w:t>Stable</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>"#;
+        let default = r#" xmlns="urn:retained-non-Word""#;
+        let original = fixture(default, "", paragraph);
+        let edited = fixture("", "", paragraph);
+        assert!(!paired_main_bookmark_projection(&original, &edited).unwrap());
+        assert!(!paired_main_bookmark_projection(&edited, &original).unwrap());
+        let options = ComparisonOptions::default();
+        let markers = TextBoxMarkers::default();
+        let parts = original.package.parts.clone();
+        let literal_original =
+            normalized_package(false, &original, &[], &options, &markers, None).unwrap();
+        let literal_edited =
+            normalized_package(false, &edited, &[], &options, &markers, None).unwrap();
+        assert_eq!(literal_original, literal_edited);
+        let projected_edited =
+            normalized_package(true, &edited, &[], &options, &markers, None).unwrap();
+        assert_ne!(literal_edited.0, projected_edited.0);
+        let mut projected_other_guards = projected_edited.0.clone();
+        assert_eq!(literal_edited.0.len(), projected_other_guards.len());
+        for (literal, projected) in literal_edited.0.iter().zip(&mut projected_other_guards) {
+            projected.content = literal.content.clone();
+        }
+        assert_eq!(literal_edited.0, projected_other_guards);
+        assert_eq!(literal_edited.1, projected_edited.1);
+        let mut related_document = fixture("", "", paragraph);
+        let header = "/word/header1.xml";
+        related_document.package.set_part(
+            header,
+            format!(r#"<w:hdr xmlns:w="{W_NS}">{paragraph}</w:hdr>"#).into_bytes(),
+        );
+        let stories = [StoryPart {
+            kind: ComparisonStoryKind::Header,
+            part_name: header.into(),
+        }];
+        let related_literal =
+            normalized_package(false, &related_document, &stories, &options, &markers, None)
+                .unwrap();
+        let related_projected =
+            normalized_package(true, &related_document, &stories, &options, &markers, None)
+                .unwrap();
+        assert_eq!(related_literal.1.len(), 1);
+        assert_eq!(related_literal.1, related_projected.1);
+        assert_ne!(related_literal.0, related_projected.0);
+        for changed in [
+            paragraph.replace("anchor", "changed"),
+            paragraph.replace("Stable", "Changed"),
+            paragraph.replace("left", "right"),
+            paragraph.replace("<w:bookmarkEnd w:id=\"1\"/>", ""),
+        ] {
+            let changed = fixture("", "", &changed);
+            let actual =
+                normalized_package(false, &changed, &[], &options, &markers, None).unwrap();
+            assert_ne!(literal_original, actual);
+        }
+        assert_eq!(original.package.parts, parts);
+        // Existing safe projection and default/reset refusal contracts stay in
+        // force outside the exact paired root-scope discriminator.
+        assert!(paired_main_bookmark_projection(&edited, &edited).unwrap());
+        assert!(paired_main_bookmark_projection(&original, &original).unwrap());
+        let reset = fixture(default, r#" xmlns="""#, paragraph);
+        assert!(paired_main_bookmark_projection(&original, &reset).unwrap());
+        let word_default = fixture(&format!(r#" xmlns="{W_NS}""#), "", paragraph);
+        assert!(paired_main_bookmark_projection(&word_default, &edited).unwrap());
+        let different_named = fixture(default, r#" xmlns:x="urn:changed""#, paragraph);
+        assert!(paired_main_bookmark_projection(&different_named, &edited).unwrap());
+    }
+
+    #[test]
     fn q3683_exact_noop_does_not_skip_unsaved_current_or_real_revision_publication() {
         use super::*;
         // The existing raw-equal early return keeps genuinely unpublished
@@ -45518,6 +45663,7 @@ mod tests {
         let options = ComparisonOptions::default();
         let expected = (
             guard_source_body_at(
+                true,
                 &model,
                 body,
                 &bindings,
@@ -45533,8 +45679,15 @@ mod tests {
         );
         assert_eq!(expected.0.len(), 2);
         let scope = Fx294WorkWindow::begin();
-        let actual =
-            normalized_package(&document, &[], &options, &TextBoxMarkers::default(), None).unwrap();
+        let actual = normalized_package(
+            true,
+            &document,
+            &[],
+            &options,
+            &TextBoxMarkers::default(),
+            None,
+        )
+        .unwrap();
         let actual_work = scope.finish();
         assert_eq!(actual, expected);
         assert_eq!(document.document, before_model);
@@ -45828,11 +45981,12 @@ mod tests {
             main_body_source(selected_source.as_bytes()).unwrap();
             let one_scan = scope.finish();
             let scope = Fx294WorkWindow::begin();
-            let actual = normalized_package(&document, &[], &options, &markers, None).unwrap();
+            let actual =
+                normalized_package(true, &document, &[], &options, &markers, None).unwrap();
             let current_work = scope.finish();
             let scope = Fx294WorkWindow::begin();
             FX294_LEGACY_BODY.with(|legacy| legacy.set(true));
-            let old = normalized_package(&document, &[], &options, &markers, None).unwrap();
+            let old = normalized_package(true, &document, &[], &options, &markers, None).unwrap();
             let old_work = scope.finish();
             assert_eq!(
                 actual, old,
@@ -45856,10 +46010,10 @@ mod tests {
         for bad in [b"not an XML Word root".as_slice(), b"<w:document xmlns:w='urn:foreign'><w:body/></w:document>", b"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body><w:p></w:body></w:document>"] {
             let mut document = Document::new();
             document.package.set_part(&document.doc_part_name, bad.to_vec());
-            let current = normalized_package(&document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
+            let current = normalized_package(true, &document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
             let scope = Fx294WorkWindow::begin();
             FX294_LEGACY_BODY.with(|legacy| legacy.set(true));
-            let old = normalized_package(&document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
+            let old = normalized_package(true, &document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
             let work = scope.finish();
             assert_eq!(std::mem::discriminant(&current), std::mem::discriminant(&old));
             assert_eq!(current.to_string(), old.to_string());
@@ -46037,10 +46191,24 @@ mod tests {
                     );
                 }
                 assert_eq!(
-                    normalized_package(&reopened, &[], &options, &TextBoxMarkers::default(), None)
-                        .unwrap(),
-                    normalized_package(&wanted, &[], &options, &TextBoxMarkers::default(), None)
-                        .unwrap()
+                    normalized_package(
+                        true,
+                        &reopened,
+                        &[],
+                        &options,
+                        &TextBoxMarkers::default(),
+                        None
+                    )
+                    .unwrap(),
+                    normalized_package(
+                        true,
+                        &wanted,
+                        &[],
+                        &options,
+                        &TextBoxMarkers::default(),
+                        None
+                    )
+                    .unwrap()
                 );
                 for i in 0..8 {
                     let word = if accept && i % 2 == 0 { "new" } else { "old" };
@@ -46655,6 +46823,7 @@ mod tests {
                 &ComparisonOptions::default(),
                 super::SourceBodyProjection::Postcondition {
                     ordinary_part: true,
+                    project_bookmarks: true,
                 },
             )
             .unwrap();
@@ -49873,6 +50042,7 @@ mod tests {
                     &options,
                     SourceBodyProjection::Postcondition {
                         ordinary_part: false,
+                        project_bookmarks: true,
                     },
                 )
                 .unwrap();
@@ -50100,6 +50270,7 @@ mod tests {
                 &options,
                 SourceBodyProjection::Postcondition {
                     ordinary_part: false,
+                    project_bookmarks: true,
                 },
             )
             .unwrap_err()
@@ -52079,6 +52250,7 @@ mod tests {
             &ComparisonOptions::default(),
             super::SourceBodyProjection::Postcondition {
                 ordinary_part: false,
+                project_bookmarks: true,
             },
         )
         .unwrap();
@@ -52108,6 +52280,7 @@ mod tests {
                 &ComparisonOptions::default(),
                 super::SourceBodyProjection::Postcondition {
                     ordinary_part: false,
+                    project_bookmarks: true,
                 },
             )
             .unwrap()
@@ -52929,8 +53102,8 @@ mod tests {
         assert_ne!(left_grouped, right_grouped);
         let markers = super::TextBoxMarkers::default();
         assert_ne!(
-            super::normalized_package(&left, &[], &options, &markers, None).unwrap(),
-            super::normalized_package(&right, &[], &options, &markers, None).unwrap()
+            super::normalized_package(true, &left, &[], &options, &markers, None).unwrap(),
+            super::normalized_package(true, &right, &[], &options, &markers, None).unwrap()
         );
     }
 
@@ -54504,6 +54677,7 @@ mod tests {
             let candidate = Document::from_package(candidate.package).unwrap();
             let markers = comparison_text_box_markers(&original, &edited, &[], &options).unwrap();
             let accepted = resolved_package(
+                true,
                 &candidate,
                 |document| document.accept_revision_ids(&metadata.ids.used),
                 &[],
@@ -54514,6 +54688,7 @@ mod tests {
             )
             .unwrap();
             let rejected = resolved_package(
+                true,
                 &candidate,
                 |document| document.reject_revision_ids(&metadata.ids.used),
                 &[],
@@ -54524,9 +54699,9 @@ mod tests {
             )
             .unwrap();
             let wanted_accepted =
-                normalized_package(&edited, &[], &options, &markers, None).unwrap();
+                normalized_package(true, &edited, &[], &options, &markers, None).unwrap();
             let wanted_rejected =
-                normalized_package(&original, &[], &options, &markers, None).unwrap();
+                normalized_package(true, &original, &[], &options, &markers, None).unwrap();
             eprintln!(
                 "POLICY_SIGNATURE_DIAGNOSTIC {}",
                 serde_json::json!({
@@ -54800,7 +54975,7 @@ mod tests {
         let identity = |inner: &str, metadata: &str, options: &ComparisonOptions| {
             let document = issue425_guard_fixture(inner, metadata);
             let markers = comparison_text_box_markers(&document, &document, &[], options).unwrap();
-            normalized_package(&document, &[], options, &markers, None).unwrap()
+            normalized_package(true, &document, &[], options, &markers, None).unwrap()
         };
         let wanted = identity(baseline, "original", &options);
         assert_eq!(
@@ -56294,6 +56469,7 @@ mod tests {
                     let candidate = Document::from_package(candidate.package)?;
                     let markers = comparison_text_box_markers(&before, &edited, &[], &options)?;
                     let accepted = resolved_package(
+                        true,
                         &candidate,
                         |d| d.accept_revision_ids(&metadata.ids.used),
                         &[],
@@ -56303,6 +56479,7 @@ mod tests {
                         None,
                     );
                     let rejected = resolved_package(
+                        true,
                         &candidate,
                         |d| d.reject_revision_ids(&metadata.ids.used),
                         &[],
@@ -56312,9 +56489,9 @@ mod tests {
                         None,
                     );
                     let wanted_accepted =
-                        normalized_package(&edited, &[], &options, &markers, None);
+                        normalized_package(true, &edited, &[], &options, &markers, None);
                     let wanted_rejected =
-                        normalized_package(&before, &[], &options, &markers, None);
+                        normalized_package(true, &before, &[], &options, &markers, None);
                     policy_diagnostic(
                         "independent_paired_vectors",
                         serde_json::json!({"representation":representation,"equal_text":equal,"new_ids":metadata.ids.used,"suppressed":metadata.projected_textbox_noop,
@@ -57371,6 +57548,7 @@ mod tests {
                                 assert!(reopened.story_revisions().unwrap().is_empty());
                                 let markers = TextBoxMarkers::default();
                                 let actual = normalized_package(
+                                    true,
                                     &reopened,
                                     &story_parts_with_options(&reopened, &options).unwrap(),
                                     &options,
@@ -57379,6 +57557,7 @@ mod tests {
                                 )
                                 .unwrap();
                                 let wanted = normalized_package(
+                                    true,
                                     if accept { &edited } else { &original_input },
                                     &story_parts_with_options(
                                         if accept { &edited } else { &original_input },
@@ -57487,6 +57666,7 @@ mod tests {
                     );
                     let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
                     let package = normalized_package(
+                        true,
                         &reopened,
                         &[],
                         &options,
@@ -57611,6 +57791,7 @@ mod tests {
                         );
                         let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
                         let package = normalized_package(
+                            true,
                             &reopened,
                             &[],
                             &options,
@@ -57679,8 +57860,8 @@ mod tests {
                     );
                     let markers = TextBoxMarkers::default();
                     assert_ne!(
-                        normalized_package(&current, &[], &options, &markers, None).unwrap(),
-                        normalized_package(&changed, &[], &options, &markers, None).unwrap(),
+                        normalized_package(true, &current, &[], &options, &markers, None).unwrap(),
+                        normalized_package(true, &changed, &[], &options, &markers, None).unwrap(),
                         "opaque property payload must remain visible: control={control}, {payload}",
                     );
                     assert!(
@@ -57741,6 +57922,7 @@ mod tests {
             let markers = TextBoxMarkers::default();
             for role in [0usize, 1] {
                 let wanted = normalized_package(
+                    true,
                     if role == 0 { &original } else { &edited },
                     &[],
                     &options,
@@ -57759,7 +57941,7 @@ mod tests {
                     2
                 );
                 let mut actual =
-                    normalized_package(&resolved, &[], &options, &markers, None).unwrap();
+                    normalized_package(true, &resolved, &[], &options, &markers, None).unwrap();
                 validate_field_conversion_role(
                     &candidate,
                     &mut actual,
@@ -57813,7 +57995,7 @@ mod tests {
                     let mut package = resolved.package.clone();
                     package.set_part(&resolved.doc_part_name, changed.into_bytes());
                     let changed = Document::from_package(package).unwrap();
-                    let result = normalized_package(&changed, &[], &options, &markers, None)
+                    let result = normalized_package(true, &changed, &[], &options, &markers, None)
                         .and_then(|mut actual| {
                             validate_field_conversion_role(
                                 &candidate,
@@ -57871,7 +58053,7 @@ mod tests {
                         _ => unreachable!(),
                     }
                     let mut actual =
-                        normalized_package(&resolved, &[], &options, &markers, None).unwrap();
+                        normalized_package(true, &resolved, &[], &options, &markers, None).unwrap();
                     assert!(
                         validate_field_conversion_role(
                             &candidate,
@@ -57887,7 +58069,7 @@ mod tests {
                     );
                 }
                 let mut unproven =
-                    normalized_package(&resolved, &[], &options, &markers, None).unwrap();
+                    normalized_package(true, &resolved, &[], &options, &markers, None).unwrap();
                 assert!(
                     validate_field_conversion_role(
                         &candidate,
@@ -58008,6 +58190,7 @@ mod tests {
                     assert_eq!(generated.len(), 2);
                     for role in [0usize, 1] {
                         let wanted = normalized_package(
+                            true,
                             if role == 0 { &original } else { &edited },
                             &[],
                             &options,
@@ -58026,6 +58209,7 @@ mod tests {
                             2
                         );
                         let mut actual = normalized_package(
+                            true,
                             &resolved,
                             &[],
                             &options,
@@ -58071,6 +58255,7 @@ mod tests {
                         package.set_part(&resolved.doc_part_name, changed.into_bytes());
                         let tampered = Document::from_package(package).unwrap();
                         let mut actual = normalized_package(
+                            true,
                             &tampered,
                             &[],
                             &options,
@@ -58207,6 +58392,7 @@ mod tests {
                 let candidate = destination_diagnostic_document(&tracked, "canonical");
                 for role in [0usize, 1] {
                     let wanted = normalized_package(
+                        true,
                         if role == 0 { &original } else { &edited },
                         &[],
                         &options,
@@ -58225,6 +58411,7 @@ mod tests {
                         4
                     );
                     let mut actual = normalized_package(
+                        true,
                         &resolved,
                         &[],
                         &options,
@@ -58252,6 +58439,7 @@ mod tests {
                         "equal payloads must not supply occurrence identity"
                     );
                     let mut actual = normalized_package(
+                        true,
                         &resolved,
                         &[],
                         &options,
@@ -58428,6 +58616,7 @@ mod tests {
                 };
                 let identity = |document: &Document| {
                     normalized_package(
+                        true,
                         document,
                         &stories,
                         &options,
@@ -58541,9 +58730,9 @@ mod tests {
                 comparison_text_box_markers(&original, &edited, &original_stories, &options)
                     .unwrap();
             let original_vector =
-                normalized_package(&original, &original_stories, &options, &markers, None);
+                normalized_package(true, &original, &original_stories, &options, &markers, None);
             let edited_vector =
-                normalized_package(&edited, &edited_stories, &options, &markers, None);
+                normalized_package(true, &edited, &edited_stories, &options, &markers, None);
             let source_fields = |document: &Document| {
                 let mut fields = Vec::new();
                 crate::document::visit_body_paragraphs(
@@ -58601,6 +58790,7 @@ mod tests {
                         let saved = resolved.to_bytes().unwrap();
                         let reopened = Document::from_bytes(&saved).unwrap();
                         let vector = normalized_package(
+                            true,
                             &reopened,
                             &story_parts_with_options(&reopened, &options).unwrap(),
                             &options,
@@ -58863,7 +59053,7 @@ mod tests {
         let identity = |inner: &str| {
             let document = issue425_guard_fixture(inner, "original");
             let markers = comparison_text_box_markers(&document, &document, &[], &options).unwrap();
-            normalized_package(&document, &[], &options, &markers, None).unwrap()
+            normalized_package(true, &document, &[], &options, &markers, None).unwrap()
         };
         let baseline = r#"<w:p xmlns:x="urn:producer"><w:r><w:t x:unknown="same">Repeated.</w:t><w:t x:unknown="same">Repeated.</w:t><w:t x:unknown="empty"/><w:t x:unknown="empty"/><w:t xml:space="preserve" x:unknown="space"> </w:t></w:r></w:p>"#;
         let expected = identity(baseline);
@@ -58899,7 +59089,7 @@ mod tests {
                 let document = issue425_guard_fixture(inner, "original");
                 let markers =
                     comparison_text_box_markers(&document, &document, &[], &options).unwrap();
-                normalized_package(&document, &[], &options, &markers, None).unwrap()
+                normalized_package(true, &document, &[], &options, &markers, None).unwrap()
             };
             let baseline = r#"<w:p xmlns:x="urn:producer"><w:r><w:t x:unknown="same">A much.</w:t><w:t x:unknown="A"/><w:t x:unknown="B"/></w:r></w:p>"#;
             let expected = identity(baseline);

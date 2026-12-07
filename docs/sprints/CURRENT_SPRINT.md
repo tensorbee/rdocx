@@ -19860,3 +19860,43 @@ Independent review found that the detached recorder's syntax comparison ignores 
 ## Q-S961-INT-3761, Bind detached archive outputs to their original physical target
 
 Independent review found that the detached archive recorder creates a new target without retaining its physical identity or rechecking the parent before reading the archived files. Record and verify the exact target identity before collecting the 22 archives. Preserve the separate compiler target and all original output checks.
+
+## Q-S961-INT-3762, Prove detached archive README edits retain exact row syntax and tracked modes
+
+Independent review found that the recorder's README comparison can remove text outside a qualified measurement row and does not check tracked modes. Admit only the exact intended row syntax and value changes while retaining all other README text and tracked file modes.
+
+## Q-S961-INT-3763, Join each measured archive README to its detached source
+
+Independent review found that the recorder verifies the measured archive roster and values without comparing the packaged README bytes to the exact selected source. Check this identity for each archive before using its measurements to update the README. Detached data remains separate from the clean final source gate.
+
+## Q-S961-INT-3764, Preserve the existing nested raw whitespace fixture during the bookmark repair
+
+Independent review found that the bookmark projection patch trims literal trailing spaces inside an existing F398 test fixture. Restore those exact fixture bytes. Keep the bookmark repair and the original F398 whitespace assertions unchanged.
+
+## Q-S961-INT-3765, Keep existing comparison test initializers on their original bookmark projection
+
+The actual Rust test build failed at five existing postcondition projection initializers after the new main-story option was added. Give each existing test the prior enabled choice. Preserve the failed compiler receipt and rerun the exact scoped tests before any CLI claim.
+
+## Q-S961-INT-3766, Authenticate the finished build receipts before reclaiming their static caches
+
+Independent review found two stale receipt digests in the new scheduled cleanup. Bind the actual completed width-only trial and Native pilot custody records. Keep the four exact cache directories, retained linked executables and project-only Docker inventory unchanged.
+
+## Q-S961-INT-3767, Locate the next issue 158 merge refusal after bookmark qualification
+
+The corrected comparison test build passed the revision and paired-bookmark cases. The exact CLI run no longer reports the acceptance equality error and again reaches the shared paragraph merge refusal. Capture the actual deciding phase and owner before adjusting any further merge admission.
+
+## Q-S961-INT-3768, Record post-comparison diagnostic outcomes without interrupting the input check
+
+Independent review found that the exact-pair observer can panic while serializing or reopening a successful comparison before checking the input files. Record comparison, serialization and reopen outcomes separately without printing their error payloads. Always verify the exact input pair after the observed result.
+
+## Q-S961-INT-3769, Preserve the direct body rejection chain in issue 158
+
+The exact paired replay passed 45 revision tests and got past the earlier content-control rejection. The deciding Reject phase then refused a four-paragraph direct body chain with both observations outside the complete chain. Reuse the guarded adjacent paragraph proof and preserve retained property bytes, overlap refusals and the table and move exclusions.
+
+## Q-S961-INT-3770, Preserve the existing empty paragraph removal before the retained issue 158 table
+
+The exact paired replay passed 46 revision tests and got past the earlier direct body chain. Deciding Reject then refused a selected paragraph immediately before a retained table even though both observers lie outside the paragraph. Use the existing empty-content validation once and preserve the table's ordinary observed rendering. Do not admit table crossing, removal or an overlapping observation.
+
+## Q-S961-INT-3771, Reconcile public author resolution on the issue 158 redline
+
+The ordinary CLI comparison and revision listing succeeded on the exact issue 158 pair. The separate public author-selected Accept and Reject commands both refused the generated redline without writing output. Check the existing selection contract and preserve atomic refusal while qualifying any supported reopened public destination.
