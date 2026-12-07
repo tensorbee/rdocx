@@ -25421,6 +25421,7 @@ _F295_ORIGINAL_ISSUE_CUSTODY = {378: {'source': [{'original_path': '/Users/atuls
 def test_f295_original_issue_source_custody_is_complete(issue):
     import ast
     import hashlib
+    import sys
     row = _F295_ORIGINAL_ISSUE_CUSTODY[issue]
     assert row["unreduced_subject"] and row["original_gate"] and row["custody"]
     assert row["existing_tracked_carriers"] and row["final_numeric_destination"]
@@ -25428,7 +25429,18 @@ def test_f295_original_issue_source_custody_is_complete(issue):
     for source in row["source"]:
         assert hashlib.sha256(source["source"].encode()).hexdigest() == source["sha256"]
         if source["kind"] == "python":
-            ast.parse(source["source"])
+            parse_source = source["source"]
+            if sys.version_info < (3, 12) and source["sha256"] == (
+                "164051552d774912ec12c0ea7958f21f1f3e304f77a25356f83a00790ef4127a"
+            ):
+                # Python 3.12 accepts backslashes inside nested f-string expressions.
+                # Keep the pinned attachment above and normalize only the parse input.
+                escaped_attribute = r'xml:space=\"preserve\"'
+                assert parse_source.count(escaped_attribute) == 1
+                parse_source = parse_source.replace(
+                    escaped_attribute, "xml:space={chr(34)}preserve{chr(34)}", 1
+                )
+            ast.parse(parse_source)
     # No original workload, timer, factory or product operation is executed here.
 
 
@@ -26666,6 +26678,8 @@ def test_fragment_selected_story_companion_maps(footer, rename, insertion):
     import posixpath
     import zipfile
     import xml.etree.ElementTree as ET
+
+    import rdocx
 
     w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
