@@ -17595,3 +17595,15 @@ S96.1 finding under F-X285. The first fixed supervisor rechecked the current con
 ### Q-S961-INT-3960, Verify the physical identity of all paired generation readbacks
 
 S96.1 finding under F-X285. The first paired proof required distinct paths. Verify the device and inode of each held regular file with its exact payload, and require all 32 identities to be distinct. Preserve the original independently reviewed old and fixed single-role results.
+
+### Q-S961-INT-3961, Bind authored column bytes to the actual terminal section
+
+S96.1 finding under F-X408. The first external-client archive checker searched the entire main part for the expected spelling of its authored page size and columns. Check the physical ranges of the actual direct leaves of the unique terminal body section and report those exact bytes. The revised standalone client compiled and ran on clean 380a3237. Its three authored packages passed independent actual review.
+
+### Q-S961-INT-3962, Read the reopened owner before another save
+
+S96.1 finding under F-X408 and F-X409. The first candidate observer serialized its reopened document before reading the current paragraph owner. Capture the immediate reopened facade and appended text first. A later serialization remains a separate package check because it can normalize the current document.
+
+### Q-S961-INT-3963, Verify the terminal body section retains its position
+
+S96.1 finding under F-X408. The first candidate observer identified a direct body section by its element type. Require the unique direct section to occupy the last body position in each original, no-edit, saved and reopened package before labeling it as the terminal section. Retain the original paragraph-owned section roles separately.

@@ -468,3 +468,9 @@ The existing nine-file source epoch remains immutable before remediation. Actual
 For Publication with a retained section-leaf overlay, select generated header and footer relationship names from the actual emitted parent bindings as overlaid by the final section root declarations. Keep the original Source and raw-leaf contexts separate. A genuinely detached writer still declares the relationship namespace it needs. A foreign parent binding is preserved and an actual relationship alias may be reused. The new borrowed frame uses the existing metered section work and failure path.
 
 The lower regression compares ordinary, detached and foreign-parent writers, including original bytes, parsed reference identities, capacity accounting and reached I/O priority. The deciding generated-sample check removes exactly four extra relationship declarations from feature_showcase and three from report. The two remaining raw hash differences are the existing F-X342 declaration removals. The other 47 entries match and the 49 baseline entries remain unchanged. The raw check exits 1 and remains recorded independently of the reviewed F-X342 accounting.
+
+## A7 downstream client checkpoint
+
+At clean `380a3237f9d43ab98aee98b9dbc16fe15be8960c`, an ordinary standalone Rust client compiled the complete public section and column literals against the normal workspace libraries. Its three actual authored packages reopened and matched the expected default, explicit unequal and updated equal column layouts. The archive checker confirmed the actual raw page-size and column bytes of each unique terminal body section. Independent actual review SHA-256 is `83f25c1005f4cccbe49e4131d5a389d5450af65d4dc2aa286d86033516d9e475`.
+
+Rebind the exact ordinary Rust dependency, workspace, toolchain, client and artifact inputs at the final source before adopting this A7 result. The separate installed original-input, range, resource and full sprint obligations remain pending.
