@@ -16889,7 +16889,19 @@ fn admit_edited_paragraph(
     let mut routes = EditedParagraphRoutes::default();
     let original = edited_paragraph_admission(original, inherited, &mut routes)?;
     let incoming = edited_paragraph_admission(incoming, inherited, &mut routes)?;
-    if original.sections != incoming.sections {
+    if original.sections.len() != incoming.sections.len()
+        || !original
+            .sections
+            .iter()
+            .zip(&incoming.sections)
+            .all(|(original, incoming)| match (original, incoming) {
+                (
+                    EditedParagraphSection::Parsed(original),
+                    EditedParagraphSection::Parsed(incoming),
+                ) => original.is_unchanged_for_paragraph_edit(incoming),
+                _ => original == incoming,
+            })
+    {
         return Err(Error::Other(
             "element XML changed or introduced paragraph-owned section properties are unsupported, use the checked section owner".into(),
         ));
@@ -41761,7 +41773,14 @@ impl Document {
         };
         #[cfg(test)]
         eprintln!("FX211_REPLACE_STAGE profiles-before");
-        if profiles(&original)? != profiles(&incoming)? {
+        let original_profiles = profiles(&original)?;
+        let incoming_profiles = profiles(&incoming)?;
+        if original_profiles.len() != incoming_profiles.len()
+            || !original_profiles
+                .iter()
+                .zip(&incoming_profiles)
+                .all(|(original, incoming)| original.is_unchanged_for_paragraph_edit(incoming))
+        {
             return Err(Error::Other("element XML changed or introduced paragraph-owned section properties are unsupported, use the checked section owner".into()));
         }
         #[cfg(test)]
@@ -47365,7 +47384,11 @@ impl Document {
             .properties
             .as_ref()
             .and_then(|properties| properties.sect_pr.clone());
-        if stored_section != incoming_section {
+        if !match (&stored_section, &incoming_section) {
+            (Some(stored), Some(incoming)) => stored.is_unchanged_for_paragraph_edit(incoming),
+            (None, None) => true,
+            _ => false,
+        } {
             return Err(Error::Other(
                 "element XML changed or introduced paragraph-owned section properties are unsupported, use the checked section owner".into(),
             ));

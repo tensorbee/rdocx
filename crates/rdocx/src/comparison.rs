@@ -37843,6 +37843,80 @@ mod tests {
         }
     }
     #[test]
+    fn q3741_width_only_page_records_keep_legacy_comparison_policy() {
+        use super::*;
+        let paragraph = |unused: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" {unused}><w:body><w:p><w:pPr><w:sectPr><w:pgSz w:w="12345"/></w:sectPr></w:pPr><w:r><w:t>same</w:t></w:r></w:p></w:body></w:document>"#
+            );
+            let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            document.body.paragraphs().next().unwrap().clone()
+        };
+        let left = paragraph("");
+        let right = paragraph(r#"xmlns:r="urn:unused""#);
+        let actual = |paragraph: &CT_P| {
+            paragraph
+                .properties
+                .as_ref()
+                .unwrap()
+                .sect_pr
+                .as_ref()
+                .unwrap()
+                .clone()
+        };
+        let left_section = actual(&left);
+        let right_section = actual(&right);
+        assert_eq!(left_section.page_height, None);
+        assert_eq!(right_section.page_height, None);
+        assert_ne!(left_section.extra_xml, right_section.extra_xml);
+        let before = (left.clone(), right.clone());
+        let options = ComparisonOptions::default();
+        for (left, right, left_section, right_section) in [
+            (&left, &right, &left_section, &right_section),
+            (&right, &left, &right_section, &left_section),
+        ] {
+            assert!(!left_section.has_same_plain_page_size_record(right_section));
+            assert!(left_section.is_unchanged_for_paragraph_edit(right_section));
+            assert!(paragraph_properties_differ(
+                left.properties.clone(),
+                right.properties.clone(),
+                [Some(left_section), Some(right_section)],
+            ));
+            let mut metadata = Metadata {
+                author: "Q3741",
+                timestamp: "2026-12-07T00:00:00Z",
+                options: &options,
+                ids: IdAllocator::new(HashSet::new()),
+                existing_revisions: false,
+                source_frames: Vec::new(),
+                projected_textbox_noop: false,
+                leaf_capture: false,
+                paired_field_story: None,
+                leaf_publications: Vec::new(),
+                field_conversions: Vec::new(),
+            };
+            let earlier = ComparisonDiagnostic {
+                location: "earlier".into(),
+                message: "must stay".into(),
+            };
+            let mut diagnostics = vec![earlier.clone()];
+            let output = section_properties_xml(
+                Some(left_section),
+                Some(right_section),
+                "width-only",
+                &mut metadata,
+                &mut diagnostics,
+            )
+            .unwrap();
+            assert!(!output.contains("sectPrChange"));
+            assert_eq!(diagnostics.len(), 2);
+            assert_eq!(diagnostics[0], earlier);
+            assert_eq!(diagnostics[1].location, "width-only");
+        }
+        assert_eq!((left, right), before);
+    }
+
+    #[test]
     fn q3340_complex_plain_section_pair_keeps_the_complete_other_properties() {
         use super::*;
         let paragraph = |payload: &str, extra: &str| {

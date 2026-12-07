@@ -11576,9 +11576,35 @@ impl CT_SectPr {
             .as_bytes()
     }
 
+    /// Compare complete section properties for an unchanged paragraph-edit guard.
+    ///
+    /// Only this guard permits an unoriented width-only plain page-size record.
+    /// All other fields and retained records stay exact. This proves no Source
+    /// permission and does not mutate either section.
+    #[doc(hidden)]
+    pub fn is_unchanged_for_paragraph_edit(&self, incoming: &Self) -> bool {
+        if self == incoming {
+            return true;
+        }
+        if !self.same_plain_page_size_record_in(incoming, true) {
+            return false;
+        }
+        // The qualifier proved only unused capture bindings can differ here.
+        let mut projected = incoming.clone();
+        projected.extra_xml.clone_from(&self.extra_xml);
+        projected
+            .extra_xml_positions
+            .clone_from(&self.extra_xml_positions);
+        self == &projected
+    }
+
     /// Compare only qualified plain page-size DATA, ignoring unused capture bindings.
     #[doc(hidden)]
     pub fn has_same_plain_page_size_record(&self, other: &Self) -> bool {
+        self.same_plain_page_size_record_in(other, false)
+    }
+
+    fn same_plain_page_size_record_in(&self, other: &Self, allow_width_only: bool) -> bool {
         let ([left], [right]) = (self.extra_xml.as_slice(), other.extra_xml.as_slice()) else {
             return false;
         };
@@ -11594,10 +11620,14 @@ impl CT_SectPr {
         }
         let mut work = SectionLeafWork::default();
         let result = (|| -> Result<bool> {
-            let Some(left) = self.qualified_plain_page_size_record(left, &mut work)? else {
+            let Some(left) =
+                self.qualified_plain_page_size_record(left, &mut work, allow_width_only)?
+            else {
                 return Ok(false);
             };
-            let Some(right) = other.qualified_plain_page_size_record(right, &mut work)? else {
+            let Some(right) =
+                other.qualified_plain_page_size_record(right, &mut work, allow_width_only)?
+            else {
                 return Ok(false);
             };
             if left.7.as_ref() == right.7.as_ref() {
@@ -11658,10 +11688,11 @@ impl CT_SectPr {
         }
         let mut work = SectionLeafWork::default();
         let result = (|| -> Result<bool> {
-            let Some(left) = self.qualified_plain_page_size_record(left, &mut work)? else {
+            let Some(left) = self.qualified_plain_page_size_record(left, &mut work, false)? else {
                 return Ok(false);
             };
-            let Some(right) = other.qualified_plain_page_size_record(right, &mut work)? else {
+            let Some(right) = other.qualified_plain_page_size_record(right, &mut work, false)?
+            else {
                 return Ok(false);
             };
             if left.9 != right.9 {
@@ -11707,10 +11738,16 @@ impl CT_SectPr {
         &self,
         raw: &'a [u8],
         work: &mut SectionLeafWork,
+        allow_width_only: bool,
     ) -> Result<Option<DecodedSectionLeaf<'a>>> {
-        let (Some(width), Some(height)) = (self.page_width, self.page_height) else {
+        let Some(width) = self.page_width else {
             return Ok(None);
         };
+        // Width-only retained input has no orientation default to normalize.
+        // All orientation-pair consumers keep their existing full-size domain.
+        if self.page_height.is_none() && (!allow_width_only || self.orientation.is_some()) {
+            return Ok(None);
+        }
         let decoded = Self::decode_section_leaf(raw, None, work, &mut None, &mut None)?;
         let (1, true, true, 4, 0, 0, bindings, payload, tokens, _) = &decoded else {
             return Ok(None);
@@ -11743,6 +11780,9 @@ impl CT_SectPr {
                 if seen[1] {
                     return Ok(None);
                 }
+                let Some(height) = self.page_height else {
+                    return Ok(None);
+                };
                 seen[1] = true;
                 height_buffer.format(height.0)
             } else if is_word_attribute(key, b"orient", &prefixes) {
@@ -11762,7 +11802,7 @@ impl CT_SectPr {
                 return Ok(None);
             }
         }
-        if seen != [true, true, self.orientation.is_some()] || work.3 {
+        if seen != [true, self.page_height.is_some(), self.orientation.is_some()] || work.3 {
             return Ok(None);
         }
         drop(external);
@@ -43372,6 +43412,51 @@ mod tests {
     }
 
     #[test]
+    fn q3727_width_only_page_records_preserve_payload_and_used_bindings() {
+        let section = |payload: &str, unused: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" {unused}><w:body><w:sectPr>{payload}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        for prefix in ["w", "q"] {
+            let payload = format!(r#"<{prefix}:pgSz {prefix}:w="12345"/>"#);
+            let original = section(&payload, "");
+            let incoming = section(&payload, r#"xmlns:r="urn:unused""#);
+            assert_eq!(original.page_width, Some(Twips(12345)));
+            assert_eq!(original.page_height, None);
+            assert_eq!(original.orientation, None);
+            assert_eq!(original.extra_xml.len(), 1);
+            assert_eq!(incoming.extra_xml.len(), 1);
+            assert_ne!(original.extra_xml, incoming.extra_xml);
+            let before = (original.clone(), incoming.clone());
+            assert!(!original.has_same_plain_page_size_record(&incoming));
+            assert!(!incoming.has_same_plain_page_size_record(&original));
+            assert!(original.is_unchanged_for_paragraph_edit(&incoming));
+            assert!(incoming.is_unchanged_for_paragraph_edit(&original));
+            assert_eq!((original.clone(), incoming.clone()), before);
+            for changed in [
+                payload.replace("12345", "12346"),
+                payload.replace("/>", &format!(r#" {prefix}:h="15840"/>"#)),
+                payload.replace("/>", &format!(r#" {prefix}:orient="portrait"/>"#)),
+                payload.replace("/>", r#" xmlns:x="urn:opaque" x:flag="keep"/>"#),
+                payload.replace(
+                    &format!("<{prefix}:pgSz"),
+                    &format!(r#"<{prefix}:pgSz xmlns:{prefix}="urn:foreign""#),
+                ),
+            ] {
+                let changed = section(&changed, "");
+                assert!(!original.is_unchanged_for_paragraph_edit(&changed));
+                assert!(!changed.is_unchanged_for_paragraph_edit(&original));
+            }
+        }
+    }
+
+    #[test]
     fn q3308_plain_page_records_ignore_only_unused_capture_bindings() {
         let section = |extra: &str, payload: &str| {
             let xml = format!(
@@ -43398,11 +43483,11 @@ mod tests {
         assert!(!edited.retains_only_canonical_page_size());
         let mut work = SectionLeafWork::default();
         let left = original
-            .qualified_plain_page_size_record(&original.extra_xml[0], &mut work)
+            .qualified_plain_page_size_record(&original.extra_xml[0], &mut work, false)
             .unwrap()
             .unwrap();
         let right = edited
-            .qualified_plain_page_size_record(&edited.extra_xml[0], &mut work)
+            .qualified_plain_page_size_record(&edited.extra_xml[0], &mut work, false)
             .unwrap()
             .unwrap();
         assert!(matches!(left.7, std::borrow::Cow::Borrowed(_)));
@@ -43486,7 +43571,7 @@ mod tests {
             assert!(!left.has_same_plain_page_size_record(&right));
             let mut work = SectionLeafWork::default();
             let qualified = left
-                .qualified_plain_page_size_record(&left.extra_xml[0], &mut work)
+                .qualified_plain_page_size_record(&left.extra_xml[0], &mut work, false)
                 .unwrap();
             assert!(qualified.is_none());
             assert!(!work.0.is_empty());

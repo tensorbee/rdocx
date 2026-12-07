@@ -18869,3 +18869,19 @@ Independent review found that pre-closing the F197 fixture removed its inherited
 ## Q-S961-INT-3741, Keep width-only section admission local to the checked replacement guards
 
 Independent review found that extending the shared section qualifier would also widen ordinary comparison retention and diagnostic behavior. Limit the width-only allowance to the three checked replacement guards. Preserve existing complete-size comparison behavior and exact retained section semantics.
+
+## Q-S961-INT-3742, Use the pinned local oracles in focused PowerPoint diagnostics
+
+The standalone installed PowerPoint diagnostic found the workstation Poppler binary rather than the pinned tool, and the headless LibreOffice child aborted under that run. The isolated follow-up used the pinned local Poppler and permitted host LibreOffice process. Both affected tests passed on each Python version. Preserve the original diagnostic and separate narrow success.
+
+## Q-S961-INT-3743, Recheck the policy corpus after a process observation timeout
+
+The actual required policy run after the XML controls commit reported one error when the host process listing exceeded its five-second deadline. Preserve the refused receipt and repeat the complete suite in the reduced-load window. Keep process ownership checks and the existing timeout intact.
+
+## Q-S961-INT-3744, Compile the exact issue 158 diagnostic records
+
+The first actual compiler run found three unsupported lower-hex array formats and one unsupported serialized Result in the test-only diagnostic. Use the existing SHA256 byte formatting and explicitly record the observed result variant. Preserve the original refused comparison, the exact paired input and the failed compile record.
+
+## Q-S961-INT-3745, Qualify the actual issue 158 rejection from its reached observation
+
+The diagnostic child passed its exact refusal reproduction and captured one complete paragraph-merge event. The outer runner required a second event from a path this operation did not reach. Preserve the original outer refusal and authenticate the actual child, exact source bytes and single reached event separately. Do not infer an unobserved receiver or a product fix.
