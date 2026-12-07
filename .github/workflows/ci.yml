@@ -39,6 +39,10 @@ on:
         type: string
         required: false
         default: ''
+      f285_benchmark:
+        description: Require the five reviewed F285 Linux benchmarks on the final sprint source
+        type: boolean
+        default: false
   schedule:
     # A dependency can become vulnerable without any change to this repo, so the
     # supply-chain job also runs on a schedule rather than only on pushes.
@@ -1559,6 +1563,232 @@ jobs:
           if-no-files-found: warn
 
 
+
+  f285-linux-release-benchmarks:
+    name: F285 Linux release benchmarks
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true &&
+      inputs.owner_compatibility == false && inputs.f283_benchmark == false &&
+      github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' &&
+      github.sha == inputs.source_sha && github.ref == inputs.source_ref &&
+      github.workflow_sha == inputs.workflow_sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        timeout-minutes: 5
+        with:
+          python-version: '3.12.13'
+          architecture: x64
+          check-latest: false
+      - name: Prepare pinned Linux build tools
+        timeout-minutes: 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/f285-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          setup="$base-setup"
+          mkdir "$setup"
+          python -I -B - "$setup" "$base-build-tools" <<'PYTHON'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          import signal
+          import subprocess
+          import sys
+          import sysconfig
+          import time
+
+          setup, venv = map(Path, sys.argv[1:])
+          expected_wheel = "4667ef609ab446c1b5e0bfe4f9fb99699ab6d8548433f8d1a684256e0b67217f"
+          toolchain = "1.97.1-x86_64-unknown-linux-gnu"
+          requirements = setup / "requirements.txt"
+          requirements.write_text(f"maturin==1.13.3 --hash=sha256:{expected_wheel}\n")
+          python = venv / "bin/python"
+          env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "CARGO_HOME", "RUSTUP_HOME") if key in os.environ}
+          records = {}
+          summary = {"schema": "f285-hosted-setup-v1", "complete": False, "stages": records}
+
+          def save(path, value):
+              with path.open("x", encoding="utf-8") as stream:
+                  json.dump(value, stream, indent=2, sort_keys=True)
+                  stream.write("\n")
+
+          def member(path):
+              with path.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+              return {"path": str(path), "sha256": digest, "bytes": path.stat().st_size}
+
+          def group_exists(pid):
+              try:
+                  os.killpg(pid, 0)
+              except ProcessLookupError:
+                  return False
+              return True
+
+          def observe(label, argv, timeout):
+              stage = setup / label
+              stage.mkdir()
+              argv = [str(value) for value in argv]
+              stdout, stderr = (stage / name for name in ("stdout", "stderr"))
+              request = stage / "REQUEST.json"
+              started = stage / "START.json"
+              terminal = stage / "RESULT.json"
+              save(request, {"argv": argv, "env": env, "cwd": os.getcwd(), "timeout_seconds": timeout})
+              result = {"exit": None, "group_drained": False, "failure": None}
+              child = None
+              try:
+                  with stdout.open("xb") as out, stderr.open("xb") as err:
+                      child = subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                                               start_new_session=True)
+                      save(started, {"pid": child.pid, "pgid": child.pid, "monotonic_ns": time.monotonic_ns()})
+                      result["exit"] = child.wait(timeout=timeout)
+                      if group_exists(child.pid):
+                          raise RuntimeError("Setup producer left a live process group")
+              except BaseException as error:
+                  result["failure"] = {"type": type(error).__name__, "message": str(error)}
+              finally:
+                  if child is not None:
+                      try:
+                          if group_exists(child.pid):
+                              try:
+                                  os.killpg(child.pid, signal.SIGKILL)
+                              except ProcessLookupError:
+                                  pass
+                          result["exit"] = child.wait(timeout=15)
+                          deadline = time.monotonic() + 5
+                          while group_exists(child.pid) and time.monotonic() < deadline:
+                              time.sleep(0.05)
+                          result["group_drained"] = not group_exists(child.pid)
+                      except Exception as error:
+                          result["drain_failure"] = {"type": type(error).__name__, "message": str(error)}
+                  result["monotonic_ns"] = time.monotonic_ns()
+                  result["members"] = [member(path) for path in (request, started, stdout, stderr) if path.is_file()]
+                  save(terminal, result)
+                  records[label] = member(terminal)
+              if result["exit"] != 0 or result["failure"] is not None or not result["group_drained"]:
+                  raise RuntimeError(f"Hosted setup stage failed: {label}")
+              return stdout.read_text(encoding="utf-8").strip()
+
+          try:
+              if sys.version_info[:3] != (3, 12, 13) or os.uname().machine != "x86_64":
+                  raise RuntimeError("Expected the exact setup-python version and Linux x86_64 guest")
+              rustup = shutil.which("rustup", path=env["PATH"])
+              if rustup is None:
+                  raise RuntimeError("Rustup executable was not available")
+              observe("rustup-install", [rustup, "toolchain", "install", toolchain, "--profile", "minimal"], 600)
+              cargo = Path(observe("cargo-path", [rustup, "which", "--toolchain", toolchain, "cargo"], 20))
+              rustc = Path(observe("rustc-path", [rustup, "which", "--toolchain", toolchain, "rustc"], 20))
+              cargo_version = observe("cargo-version", [cargo, "--version"], 20)
+              rustc_version = observe("rustc-version", [rustc, "--version", "--verbose"], 20)
+              if not cargo_version.startswith("cargo 1.97.1 ") or not rustc_version.startswith("rustc 1.97.1 "):
+                  raise RuntimeError("The observed Rust tools do not match the reviewed version")
+              if "host: x86_64-unknown-linux-gnu" not in rustc_version.splitlines():
+                  raise RuntimeError("The observed Rust host does not match the reviewed target")
+              observe("build-venv", [sys.executable, "-m", "venv", venv], 90)
+              pip = [python, "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-cache-dir"]
+              observe("maturin-download", [*pip, "download", "--only-binary=:all:", "--no-deps", "--require-hashes",
+                                           "--dest", setup, "--requirement", requirements], 240)
+              wheels = list(setup.glob("maturin-*.whl"))
+              if len(wheels) != 1 or member(wheels[0])["sha256"] != expected_wheel:
+                  raise RuntimeError("The actual Maturin package bytes differ from the reviewed wheel")
+              observe("maturin-install", [*pip, "install", "--no-index", "--no-deps", "--require-hashes",
+                                          "--find-links", setup, "--requirement", requirements], 120)
+              maturin = venv / "bin/maturin"
+              maturin_version = observe("maturin-version", [maturin, "--version"], 20)
+              if maturin_version != "maturin 1.13.3":
+                  raise RuntimeError("The installed Maturin version differs")
+              summary.update({
+                  "complete": True,
+                  "maturin": member(maturin),
+                  "maturin_wheel": member(wheels[0]),
+                  "requirements": member(requirements),
+                  "python": member(python),
+                  "python_version": sys.version,
+                  "python_abi": sysconfig.get_config_var("SOABI"),
+                  "cargo": member(cargo),
+                  "rustc": member(rustc),
+              })
+          except BaseException as error:
+              summary["failure"] = {"type": type(error).__name__, "message": str(error)}
+              raise
+          finally:
+              save(setup / "SETUP-RESULTS.json", summary)
+          PYTHON
+      - name: Build the same-source pair and run the five exact workloads
+        timeout-minutes: 313
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/f285-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          setup="$base-setup"
+          build_python="$base-build-tools/bin/python"
+          actual_commit="$(git rev-parse HEAD)"
+          actual_tree="$(git rev-parse 'HEAD^{tree}')"
+          test "$actual_commit" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          test ! -e "$base-build"
+          test ! -e "$base-results"
+          "$build_python" -I -B - "$setup/recipe.json" "$actual_commit" "$actual_tree" \
+            "$base-build" "$setup" <<'PYTHON'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          output, commit, tree, staging, setup = sys.argv[1:]
+          setup_receipt = Path(setup) / "SETUP-RESULTS.json"
+          setup_bytes = setup_receipt.read_bytes()
+          observed = json.loads(setup_bytes)
+          if observed["schema"] != "f285-hosted-setup-v1" or observed["complete"] is not True:
+              raise RuntimeError("Successful owned tool setup is required")
+          if sys.executable != observed["python"]["path"]:
+              raise RuntimeError("The actual setup Python path differs from the setup receipt")
+          recipe = {
+              "schema": "f285-hosted-recipe-v1",
+              "source_commit": commit,
+              "source_tree": tree,
+              "source_root": str(Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)),
+              "source_ref": os.environ["GITHUB_REF"],
+              "workflow_sha": os.environ["GITHUB_WORKFLOW_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "python": observed["python"]["path"],
+              "cargo": observed["cargo"]["path"],
+              "rustc": observed["rustc"]["path"],
+              "staging_root": staging,
+              "setup_root": setup,
+              "setup_receipt_sha256": hashlib.sha256(setup_bytes).hexdigest(),
+              "locked_fetch_network_authorized": True,
+          }
+          with Path(output).open("x", encoding="utf-8") as stream:
+              json.dump(recipe, stream, indent=2, sort_keys=True)
+              stream.write("\n")
+          PYTHON
+          recipe_sha="$(sha256sum "$setup/recipe.json" | cut -d ' ' -f 1)"
+          "$build_python" -I -B scripts/benchmark_f283.py --hosted-f285 \
+            --hosted-recipe "$setup/recipe.json" --hosted-recipe-sha256 "$recipe_sha" \
+            --output "$base-results" 2>&1 | tee "$setup/controller.log"
+      - name: Retain observed setup, builds, measurements and partial results
+        if: always()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: f285-linux-gates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/f285-${{ github.run_id }}-${{ github.run_attempt }}-setup
+            ${{ runner.temp }}/f285-${{ github.run_id }}-${{ github.run_attempt }}-results
+          if-no-files-found: error
+
+
   ci-gate:
     name: CI gate
     if: always()
@@ -1566,6 +1796,7 @@ jobs:
       - changes
       - owner-compatibility
       - f283-linux-release-benchmarks
+      - f285-linux-release-benchmarks
       - semver-linux
       - semver-macos
       - semver-windows
@@ -1602,6 +1833,8 @@ jobs:
           OWNER_RESULT: ${{ needs['owner-compatibility'].result }}
           F283_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f283_benchmark == true }}
           F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}
+          F285_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true }}
+          F285_RESULT: ${{ needs['f285-linux-release-benchmarks'].result }}
           NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}
           RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}
           CLIPPY_RESULT: ${{ needs['clippy'].result }}
@@ -1648,6 +1881,11 @@ jobs:
             exit 1
           fi
 
+          if [ "$F285_REQUESTED" = "true" ] && { [ "$OWNER_MODE" = "true" ] || [ "$F283_REQUESTED" = "true" ]; }; then
+            echo "F285 benchmarks require normal CI with the separate F283 job disabled" >&2
+            exit 1
+          fi
+
           if [ "$OWNER_MODE" = "true" ]; then
             changes_selected=false
             unfiltered_selected=false
@@ -1688,6 +1926,7 @@ jobs:
 
           check_result "$OWNER_MODE" "$OWNER_RESULT" owner-compatibility
           check_result "$F283_REQUESTED" "$F283_RESULT" f283-linux-release-benchmarks
+          check_result "$F285_REQUESTED" "$F285_RESULT" f285-linux-release-benchmarks
           check_result "$SEMVER_REQUIRED" "$SEMVER_LINUX" semver-linux
           check_result "$SEMVER_REQUIRED" "$SEMVER_MACOS" semver-macos
           check_result "$SEMVER_REQUIRED" "$SEMVER_WINDOWS" semver-windows

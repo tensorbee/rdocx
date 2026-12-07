@@ -1804,6 +1804,8 @@ class SprintWorkflowTests(unittest.TestCase):
                 "OWNER_RESULT": "skipped",
                 "F283_REQUESTED": "false",
                 "F283_RESULT": "skipped",
+                "F285_REQUESTED": "false",
+                "F285_RESULT": "skipped",
                 "EVENT_NAME": event_name,
                 "CHANGES_RESULT": changes_result,
                 **{f"{key}_RESULT": "success" for key in self.F332_UNFILTERED},
@@ -2065,6 +2067,7 @@ class SprintWorkflowTests(unittest.TestCase):
             with self.subTest(normal_check=key):
                 self.assertNotEqual(run(dict(env, **{key: 'failure'})), 0)
         self.assertNotEqual(run(dict(env, TEST_SELECTED='true', TEST_RESULT='failure')), 0)
+        self.assertNotEqual(run(dict(env, F285_REQUESTED='true', F285_RESULT='success')), 0)
         owner = self.ci_gate_environment(selected={}, results={}, changes_result='skipped', event_name='workflow_dispatch')
         owner.update(OWNER_MODE='true', OWNER_RESULT='success')
         for key in ('NO_DEFAULT_FEATURES', 'RELEASE_REGRESSIONS', 'CLIPPY', 'FMT', 'DOC', 'PACKAGE_OXML_LAYOUT'):
@@ -2074,6 +2077,7 @@ class SprintWorkflowTests(unittest.TestCase):
         for result in ('success', 'failure', 'cancelled', 'skipped', ''):
             with self.subTest(conflicting_modes_result=result):
                 self.assertNotEqual(run(dict(owner, F283_REQUESTED='true', F283_RESULT=result)), 0)
+                self.assertNotEqual(run(dict(owner, F285_REQUESTED='true', F285_RESULT=result)), 0)
 
     def test_f283_optional_job_is_an_unconditional_gate_dependency(self):
         ci = (workflow.REPO / '.github/workflows/ci.yml').read_text()
@@ -2358,7 +2362,7 @@ class SprintWorkflowTests(unittest.TestCase):
             "supply-chain",
             "prose",
         }
-        self.assertEqual(needs, filtered_jobs | {"changes", "owner-compatibility", "f283-linux-release-benchmarks", "no-default-features", "release-regressions", "clippy", "fmt", "doc", "package-oxml-layout", "semver-linux", "semver-macos", "semver-windows", "semver-sign"})
+        self.assertEqual(needs, filtered_jobs | {"changes", "owner-compatibility", "f283-linux-release-benchmarks", "f285-linux-release-benchmarks", "no-default-features", "release-regressions", "clippy", "fmt", "doc", "package-oxml-layout", "semver-linux", "semver-macos", "semver-windows", "semver-sign"})
         step = self.yaml_step(gate, "Validate filtered jobs")
         environment = self.yaml_block(step, "        env:")
         self.assertEqual(
@@ -10387,6 +10391,8 @@ Pedro Assumpcao and the rdocx maintainers.
         "OWNER_RESULT: ${{ needs['owner-compatibility'].result }}",
         "F283_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f283_benchmark == true }}",
         "F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}",
+        "F285_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true }}",
+        "F285_RESULT: ${{ needs['f285-linux-release-benchmarks'].result }}",
         "NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}",
         "RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}",
         "CLIPPY_RESULT: ${{ needs['clippy'].result }}",
@@ -10426,6 +10432,7 @@ Pedro Assumpcao and the rdocx maintainers.
         "changes",
         "owner-compatibility",
         "f283-linux-release-benchmarks",
+        "f285-linux-release-benchmarks",
         "semver-linux",
         "semver-macos",
         "semver-windows",
@@ -10475,11 +10482,13 @@ Pedro Assumpcao and the rdocx maintainers.
         ("semver-windows", "name: SemVer native (windows-x86_64)"),
         ("semver-sign", "name: SemVer sign (${{ matrix.target }})"),
         ("f283-linux-release-benchmarks", "name: F283 Linux release benchmarks (optional)"),
+        ("f285-linux-release-benchmarks", "name: F285 Linux release benchmarks"),
         ("ci-gate", "name: CI gate"),
     )
     F332_GATE_CHECKS = (
         ("$OWNER_MODE", "OWNER_RESULT", "owner-compatibility"),
         ("$F283_REQUESTED", "F283_RESULT", "f283-linux-release-benchmarks"),
+        ("$F285_REQUESTED", "F285_RESULT", "f285-linux-release-benchmarks"),
         ("$SEMVER_REQUIRED", "SEMVER_LINUX", "semver-linux"),
         ("$SEMVER_REQUIRED", "SEMVER_MACOS", "semver-macos"),
         ("$SEMVER_REQUIRED", "SEMVER_WINDOWS", "semver-windows"),
@@ -10520,6 +10529,10 @@ Pedro Assumpcao and the rdocx maintainers.
         "}",
         'if [ "$OWNER_MODE" = "true" ] && [ "$F283_REQUESTED" = "true" ]; then',
         '  echo "Owner-only mode cannot request F283 benchmarks" >&2',
+        "  exit 1",
+        "fi",
+        'if [ "$F285_REQUESTED" = "true" ] && { [ "$OWNER_MODE" = "true" ] || [ "$F283_REQUESTED" = "true" ]; }; then',
+        '  echo "F285 benchmarks require normal CI with the separate F283 job disabled" >&2',
         "  exit 1",
         "fi",
         'if [ "$OWNER_MODE" = "true" ]; then',
@@ -10790,6 +10803,14 @@ Pedro Assumpcao and the rdocx maintainers.
                 "F283_REQUESTED": "true",
                 "F283_RESULT": "success",
             },
+            "f285_workflow_dispatch": {
+                **self.ci_gate_environment(
+                    selected=selected, results=results, event_name="workflow_dispatch"
+                ),
+                **native,
+                "F285_REQUESTED": "true",
+                "F285_RESULT": "success",
+            },
             "owner": {
                 **self.ci_gate_environment(
                     selected={}, results={}, event_name="workflow_dispatch", changes_result="skipped"
@@ -10821,6 +10842,30 @@ Pedro Assumpcao and the rdocx maintainers.
     def test_ci_gate_requires_every_covered_job_in_every_mode(self) -> None:
         ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
         self.assert_ci_gate_requires_every_job(ci)
+        dispatch = self.yaml_block(ci, "  workflow_dispatch:")
+        f285_input = self.yaml_block(dispatch, "      f285_benchmark:")
+        self.assertEqual(
+            tuple(
+                line
+                for line in self.yaml_direct_lines(f285_input, 8)
+                if not line.startswith("description:")
+            ),
+            ("type: boolean", "default: false"),
+            "F285 dispatch input",
+        )
+        f285_job = self.yaml_block(ci, "  f285-linux-release-benchmarks:")
+        self.assertEqual(
+            self.operative_lines(self.yaml_block(f285_job, "    if: >-")),
+            (
+                "if: >-",
+                "github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true &&",
+                "inputs.owner_compatibility == false && inputs.f283_benchmark == false &&",
+                "github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' &&",
+                "github.sha == inputs.source_sha && github.ref == inputs.source_ref &&",
+                "github.workflow_sha == inputs.workflow_sha",
+            ),
+            "F285 job requires the exact normal dispatch and source identity",
+        )
         gate = self.yaml_block(ci, "  ci-gate:")
         tracked_script = self.yaml_run_script(self.yaml_steps(gate)[0])
         self.assert_ci_gate_modes(tracked_script)
