@@ -17459,3 +17459,83 @@ Adopt the method-specific existing-work diagnosis. Track scoped replacement and 
 S96.1 finding under F-X285 and Issue407. The distinct a7fe Mac campaign passed all three original primary rows. The secondary single-call gate passed four of six. Cold insert_paragraph had a median of 4.823 milliseconds and cold remove_content had a median of 4.726 milliseconds against their original 3 millisecond limits. Both cold rows also missed on the older distinct combined candidate.
 
 Adopt a no-clock phase witness for first-use authority, owner planning and the existing native splice path on the exact retained cold and warm fixture roles. Use earlier work-count records only where physical fixture, subject and field semantics match. Preserve the complete raw vectors, original warm controls and separate primary result. The two cold failures remain open and must not be replaced by timing the unchanged artifact again.
+
+### Q-S961-INT-3930, Correct Q3927 diagnostic output formatting
+
+S96.1 finding under F-X294. The actual first private build reached the rdocx-py wrapper and failed at document.rs line 18849. The compiler reported a missing comma in the counter format macro. The same statement passes projections_from_inventory before the index fields it follows in the format string. The owned compiler drained, source thaw verified and the logical claim released. No wheel or diagnostic result qualified.
+
+Adopt the targeted separator and argument-order correction in both diagnostic wrapper afterimages. Preserve current and optional M semantic paths and the original no-clock histories. A reviewed retry may retain the same physical private source tree and its own verified target after proving thaw and the exact changed bytes. No target crosses worktree boundaries. Confirm actual corrected compile and separate wheel identity before any diagnostic result.
+
+The independently reviewed retry compiled, produced the exact private wheel and preserved the failed attempt. The two current-role no-clock diagnostics then completed with matching reference outputs. Final24 timing acceptance remains open.
+
+### Q-S961-INT-3931, Correct the F-X285 direct body output check
+
+S96.1 finding under F-X285. All six exact Document.replace_text_at calls returned the expected scalar. The runner saved and reopened identical 25-paragraph packages with replacements at all three selected direct body slots. Its subsequent diagnostic traversal called find_content_index for every reopened paragraph, including non-direct paragraph handles that the existing API rejects. The original diagnostic failed and remains retained. Independent actual review SHA-256 is 3657454ff83c17f892c38566e50d271b9bffca25264f6e98f27a4d4cb57b6b65.
+
+Adopt an exact direct body projection for the selected reopened paragraph or table. Keep original call counts, fixtures, scalar and raw XML checks, and compare the saved and reopened selected locations. The shared paragraph check also applies to Paragraph.replace_text. Preserve distinct typed table geometry and picture checks. The correction changes diagnostic evidence only and grants no new timing result.
+
+### Q-S961-INT-3932, Check actual reply range markers in the F-X285 diagnostic
+
+S96.1 finding under F-X285. The six exact Document.reply_to calls returned actual reply IDs. The 25-paragraph saved package preserved the three original parent anchor triples, at direct body slots 38, 39 and 40, and each reply wrote its own range start, range end and reference at the corresponding parent slot. The runner required equality between the full old and new anchor lists, so it refused a correctly expanded reply history. Actual failed terminal SHA-256 is 6d26c04a4215a2d05cf677a4e305ddf211a7170c8bbee3872254688219425e1c.
+
+Adopt a check for exact preservation of the ordered original anchors and exact new markers matched to each actual reply and parent, retaining the original comment identities, dates and comment extension parent links. Validate the saved and reopened evidence. Keep the first diagnostic failure and distinguish the corrected no-clock result from the earlier timing miss.
+
+### Q-S961-INT-3933, Reuse a qualified direct paragraph main read
+
+S96.1 finding under F-X285. Independent source trace of seven completed count-only diagnostics shows that only the paragraph-handle replacement adds two normalized opening copies per call versus the direct replacement route. All other measured fields, outputs and saved package bytes match for those two routes. The Native direct paragraph locator first materializes and validates the full story source set, then materializes the exact same current main owner before resolving the direct slot. Independent source attribution SHA-256 is dfff092b941a65f68fdb13fb3520dab8c0bf6690dfa6d56dd99de8a0b916a280.
+
+Adopt a bounded direct-branch plan to reuse the initial prepared main XML and spans after the complete original related-source checks. Keep nested routing, the checked direct fallback and first-error ordering. Prove one fewer qualifying writer materialization with exact original results and package content. This source finding does not attribute the other normalized copy or qualify any flat timing result. Keep the remaining six methods open under Q3928 and distinguish phase ownership before selecting a shared repair.
+
+### Q-S961-INT-3934, Remove an unreachable F-X285 diagnostic validation branch
+
+S96.1 finding under F-X285. Q3931 ROOT1 admitted only five routes but retained a hyperlink result branch. Adopt the reviewed removal of the unreachable branch while preserving the seven-method immutable input census and existing completed hyperlink observations.
+
+### Q-S961-INT-3935, Disqualify a late cold-splice build interruption
+
+S96.1 finding under F-X285. Q3929 BUILD-ROOT1 checked interrupts before reading manifests and publishing its terminal. Adopt the held-terminal signal cutoff under the existing wait-only owner. The producer must always drain without interruption from the supervisor.
+
+### Q-S961-INT-3936, Persist a provisional failed cold-splice build result
+
+S96.1 finding under F-X285. Q3929 BUILD-ROOT2 could persist a positive terminal before the final signal snapshot. Adopt BUILD-ROOT3 with an explicit false provisional receipt and guarded final write. Retain the observed producer exit separately. The corrected reviewed build produced the exact private wheel and no workload result.
+
+### Q-S961-INT-3937, Hold released M output descriptors through drain
+
+S96.1 finding under F-X294. Q3927 M BUILD and ROOT initially read streams by pathname after descriptor closure. Adopt the checked start identities and complete held, drained stream captures for both actual subprocess owners. Keep the original release recipe, compiler claim and thaw.
+
+### Q-S961-INT-3938, Disqualify a released M outer receipt sync failure
+
+S96.1 finding under F-X294. Q3927 M producer2 could leave a readable positive receipt after a failed terminal sync. Adopt the reviewed producer3 pending failure receipt and guarded deciding write. Require direct observed supervisor exit joined to the physical final receipt and exact compiler evidence.
+
+### Q-S961-INT-3939, Require typed stage START PIDs during cold-wheel install
+
+S96.1 finding under F-X285. Q3929 INSTALL1 and INSTALL-ROOT1 accepted numerical equality between an actual child PID and its start record. Adopt strict positive integer START and CHILD joins in the one shared install phase validator.
+
+### Q-S961-INT-3940, Remove an impossible installer manifest self pin
+
+S96.1 finding under F-X285. Q3929 INSTALL-ROOT1 contained a placeholder membership entry for the manifest itself. Adopt the reviewed member-only manifest and keep the separate actual pin of the whole manifest in the build and install joins.
+
+### Q-S961-INT-3941, Retain a failed installer verifier handback
+
+S96.1 finding under F-X285. The Q3929 direct installer owner could propagate a borrowed RuntimeError after drain without writing a qualified failure disposition. Adopt bounded post-drain failure handling tied to the original child receipt and held streams.
+
+### Q-S961-INT-3942, Verify typed released M install process identities
+
+S96.1 finding under F-X294. Released M INSTALL1 used numerical equality alone in several actual START, audit, release and launcher PID joins. Adopt exactly typed positive integer identities across both owned process boundaries. Preserve the offline private wheel install, immutable current-only evidence and the independently observed direct build-supervisor exit. Independent original review SHA-256 is d0e30eb293b97b87699e1908041eddbdcdfa1cb03d476e9d8927bf9775b0b893.
+
+### Q-S961-INT-3943, Join the complete released M producer launch request
+
+S96.1 finding under F-X294. Released M INSTALL1 joined the exact producer request, command and working directory but omitted its environment. Adopt the full exact producer request dictionary and its reviewed environment. Use the independent actual direct wait and held raw evidence. Identity-only installation supplies no Run timing or numerical acceptance.
+
+### Q-S961-INT-3944, Bind the historical M route to its physical path
+
+S96.1 finding under F-X294. The first actual M passive route stopped before importing the product or creating a route. Its direct supervisor and owned child exited 1 and drained. The existing historical `M.route.json` reference uses a repository-relative path, while the reused route helper requires an exact physical absolute path. Preserve the failed request, terminal and stderr. Adopt the same existing vetted route file with its absolute path bound and its content digest unchanged. Use fresh reviewed passive request and result paths. No Run result qualifies from the failed preparation.
+
+### Q-S961-INT-3945, Require direct M route supervisor exit evidence
+
+S96.1 finding under F-X294. The independently reviewed initial M route owner could leave a positive inner terminal after interruption while the process failed. Adopt the separately observed direct supervisor PID, exact command, typed integer exit zero and physical wait receipt in both passive preparation admission and the eventual dense diagnostic handback. Preserve held stream provenance and the existing route and ordinary archive joins. No timing or acceptance follows from passive preparation.
+
+### Q-S961-INT-3946, Assemble cold owner records with their generation index
+
+S96.1 finding under F-X285 and Issue407. The eight independently reviewed original trial-zero cases identify a separate cold pass over all completed owners for primary generation indexing. Both original cold operations recorded 703 visits at size 100 and 7003 at size 1000 in that index pass, apart from the earlier address preparation. Warm authority reuse made no such visits. Exact independent actual review SHA-256 is 9551359513af5f67d133559f117c78f7b8bbcf931f72955082f0275e5860c27e.
+
+Adopt a bounded design to insert each primary generation when constructing its owner record, preserving the exact order and number of real inserts. Keep all prepublication allocations, address preparation, typed routes, original errors and both saved and live outcomes. Check the separate avoided owner traversal and repeat the original performance measurements only on a reviewed, changed candidate. Cold removal authority deferral and the two original timing thresholds remain open.
