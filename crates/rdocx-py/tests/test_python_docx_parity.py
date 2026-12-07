@@ -5,6 +5,8 @@ import os
 import re
 import struct
 import subprocess
+import time
+import urllib.error
 import urllib.request
 import zipfile
 import zlib
@@ -984,8 +986,16 @@ def _issue158_report(tmp_path):
     if source:
         data = Path(source).read_bytes()
     else:
-        with urllib.request.urlopen(_ISSUE158_REPORT_URL, timeout=30) as response:
-            data = response.read()
+        for attempt in range(3):
+            try:
+                with urllib.request.urlopen(_ISSUE158_REPORT_URL, timeout=30) as response:
+                    data = response.read()
+                break
+            except urllib.error.HTTPError as error:
+                if error.code != 504 or attempt == 2:
+                    raise
+                error.close()
+                time.sleep(attempt + 1)
     assert hashlib.sha256(data).hexdigest() == _ISSUE158_REPORT_SHA256
     path = tmp_path / "fixture-report.docx"
     path.write_bytes(data)
