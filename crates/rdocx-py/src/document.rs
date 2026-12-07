@@ -8567,17 +8567,16 @@ fn word_owners_with_states(
     states: &[RevisionState],
 ) -> Vec<WordOwner> {
     let mut result = Vec::with_capacity(locations.len());
-    append_word_owners_with_states(&mut result, locations, states);
+    result.extend(word_owner_records_with_states(locations, states));
     result
 }
 
-fn append_word_owners_with_states(
-    result: &mut Vec<WordOwner>,
+fn word_owner_records_with_states(
     locations: Vec<WordOwnerAddress>,
     states: &[RevisionState],
-) {
+) -> impl ExactSizeIterator<Item = WordOwner> + '_ {
     let mut offset = 0;
-    result.extend(locations.into_iter().map(|address| {
+    locations.into_iter().map(move |address| {
         note_visited_owner_record();
         let WordOwnerAddress {
             location,
@@ -8607,7 +8606,7 @@ fn append_word_owners_with_states(
             properties,
             grid,
         }
-    }));
+    })
 }
 
 fn validate_word_facts(
@@ -12735,12 +12734,16 @@ impl PyDocument {
             .map_err(revision_to_pyerr)?;
         let removal_scope = states.last().expect("removal epoch allocated").clone();
         let snapshot_scope = states[states.len() - 2].clone();
-        append_word_owners_with_states(&mut owners, locations, &states[..states.len() - 2]);
-        for (index, owner) in owners.iter().enumerate() {
-            indexes
-                .by_generation
-                .insert(owner.owner.generation(), index);
-        }
+        owners.extend(
+            word_owner_records_with_states(locations, &states[..states.len() - 2])
+                .enumerate()
+                .map(|(index, owner)| {
+                    indexes
+                        .by_generation
+                        .insert(owner.owner.generation(), index);
+                    owner
+                }),
+        );
         self.owners = owners;
         self.indexes = indexes;
         self.snapshot_scope = Some(snapshot_scope);
@@ -22244,6 +22247,220 @@ fn fx283_dormant_activation_preserves_serial_and_all_factory_ingresses() {
     .unwrap();
 }
 
+#[test]
+fn fx285_cold_owner_index_preserves_order_routes_and_scope_lineage() {
+    use RevisionScope::{Document, Grid, Owner, Text};
+    use WordOwnerLocation::{Cell, Hyperlink, Paragraph, Run, Section, Table};
+
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let paragraph = "<w:p><w:r><w:t>body</w:t></w:r></w:p>";
+        let table = "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>outer</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>inner</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p/></w:tc></w:tr></w:tbl>";
+        for (body, mixed) in [(String::new(), false), (paragraph.to_owned(), false), (format!("{paragraph}{table}"), true)] {
+            let mut native = fx283_native_xml(py, &body);
+            if mixed {
+                native.set_header("related header");
+                let relationship = native.add_hyperlink_relationship("https://example.com/ordinary");
+                native.paragraph_mut(0).unwrap().add_hyperlink("linked", &relationship);
+            }
+            let input = native.to_bytes().unwrap();
+            let mut unchanged = rdocx::Document::from_bytes(&input).unwrap();
+            let bytes = unchanged.to_bytes().unwrap();
+            let mut document = PyDocument::from_document(rdocx::Document::from_bytes(&input).unwrap(), py)?;
+            let (addresses, projections, _) = validate_word_facts(&document.inner, py)?;
+            assert!(document.owners.is_empty());
+            assert!(document.indexes.by_generation.is_empty());
+            let epoch = document.revisions.current_document_scope();
+            let initial_generation = epoch.generation();
+            drop(epoch);
+            let serial = document.revisions.current();
+            document.ensure_word_authority(py)?;
+            assert_eq!(document.owners.len(), addresses.len());
+
+            let mut expected_generation = initial_generation + 1;
+            let mut expected_index = IndexMap::default();
+            let mut kinds = [false; 6];
+            let mut expected_scopes = Vec::new();
+            for (ordinal, (address, owner)) in addresses.iter().zip(&document.owners).enumerate() {
+                assert_eq!(owner.location, address.location);
+                assert_eq!(owner.parent, address.parent);
+                assert_eq!(owner.body_slot, address.body_slot);
+                assert_eq!(owner.projection_ordinal, address.projection_ordinal);
+                assert_eq!(owner.read_facts, address.read_facts);
+                let (kind, scopes): (usize, &[RevisionScope]) = match &address.location {
+                    Paragraph(_) => (0, &[Owner, Text, Text]),
+                    Run(..) => (1, &[Owner, Text]),
+                    Table(_) => (2, &[Owner, Grid]),
+                    Cell { .. } => (3, &[Owner, Text]),
+                    Section(_) => (4, &[Owner, Text]),
+                    Hyperlink(..) => (5, &[Owner]),
+                };
+                kinds[kind] = true;
+                assert!(expected_index.insert(expected_generation, ordinal).is_none());
+                let expected = scopes.iter().map(|scope| {
+                    let row = (expected_generation, *scope);
+                    expected_generation += 1;
+                    row
+                }).collect::<Vec<_>>();
+                let actual = owner.scope_states().map(|state| (state.generation(), state.scope())).collect::<Vec<_>>();
+                assert_eq!(actual, expected);
+                expected_scopes.extend(expected);
+            }
+            if mixed {
+                assert!(kinds.into_iter().all(|present| present));
+                assert!(document.owners.iter().any(|owner| {
+                    matches!(&owner.location, Paragraph(route) if route.story().kind() == rdocx::StoryKind::Header)
+                }));
+                assert!(document.owners.iter().any(|owner| {
+                    matches!(&owner.location, Cell { table, .. } if table.story().kind() == rdocx::StoryKind::TableCell || table.index_path().len() > 1)
+                }));
+            }
+            assert_eq!(document.indexes.by_generation, expected_index);
+            assert_eq!(document.revisions.current(), serial);
+            let snapshot = document.snapshot_scope.as_ref().unwrap();
+            assert_eq!((snapshot.generation(), snapshot.scope()), (expected_generation, Text));
+            let removal = document.removal_scope.as_ref().unwrap();
+            assert_eq!((removal.generation(), removal.scope()), (expected_generation + 1, Document));
+            let expected_reindex = WordOwnerIndexes::prepare(&document.owners, projections)?;
+            assert_eq!(document.indexes.by_route, expected_reindex.by_route);
+            assert_eq!(document.indexes.direct_body_paragraphs, expected_reindex.direct_body_paragraphs);
+            assert_eq!(document.indexes.body_paragraphs, expected_reindex.body_paragraphs);
+            assert_eq!(document.indexes.body_tables, expected_reindex.body_tables);
+            assert_eq!(document.indexes.cell_paragraphs, expected_reindex.cell_paragraphs);
+            assert_eq!(document.indexes.paragraphs_by_parent, expected_reindex.paragraphs_by_parent);
+            assert_eq!(document.indexes.tables_by_parent, expected_reindex.tables_by_parent);
+            assert_eq!(document.indexes.cells_by_parent, expected_reindex.cells_by_parent);
+            assert_eq!(document.indexes.runs_by_parent, expected_reindex.runs_by_parent);
+            document.ensure_word_authority(py)?;
+            assert_eq!(document.indexes.by_generation, expected_index);
+            assert_eq!(document.inner.to_bytes().unwrap(), bytes);
+            assert_eq!(document.owners.iter().flat_map(WordOwner::scope_states).map(|state| (state.generation(), state.scope())).collect::<Vec<_>>(), expected_scopes);
+            let mut companion = PyDocument::from_document(rdocx::Document::from_bytes(&input).unwrap(), py)?;
+            companion.ensure_word_authority(py)?;
+            let paragraph = rdocx::Document::detached_text_paragraph("new first");
+            let direct = if let Some(facts) = companion.inner.direct_body_paragraph_facts(&paragraph).unwrap() {
+                companion.plan_body_splice(py, BodySplice {
+                    slot: 0,
+                    removed: 0,
+                    inserted: Some(SplicedBodyItem::Paragraph(facts.0, facts.1)),
+                })?.is_some()
+            } else {
+                false
+            };
+            if !mixed && !body.is_empty() {
+                assert!(direct, "one ordinary active insert must reach the splice planner");
+            }
+            let native = Py::new(py, document)?;
+            let result = PyDocument::insert_paragraph(native.clone_ref(py), py, 0, "new first", None)?;
+            assert_eq!(result.bind(py).getattr("text")?.extract::<String>()?, "new first");
+            let mut document = native.borrow_mut(py);
+            assert_eq!(document.revisions.current(), serial + 1);
+            let next = document.owners.iter().filter(|owner| owner.owner.generation() > expected_generation + 1).map(|owner| owner.owner.generation()).min().unwrap();
+            // Conservative publication reserves the next document epoch,
+            // every old owner scope and the old snapshot before first birth.
+            assert_eq!(next, expected_generation + expected_scopes.len() as u64 + 4);
+            for (ordinal, owner) in document.owners.iter().enumerate() {
+                assert_eq!(document.indexes.by_generation.get(&owner.owner.generation()), Some(&ordinal));
+            }
+            assert_eq!(document.indexes.by_generation.len(), document.owners.len());
+            let reopen = rdocx::Document::from_bytes(&document.inner.to_bytes().unwrap()).unwrap();
+            assert_eq!(reopen.paragraphs()[0].text(), "new first");
+        }
+        Ok(())
+    }).unwrap();
+}
+
+#[test]
+fn fx285_cold_splice_early_exits_preserve_opening_authority_contract() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        const INDEX: usize = 1_000_000;
+        let mut native = rdocx::Document::new();
+        native.add_paragraph("ordinary before");
+        let input = native.to_bytes().unwrap();
+        let mut unchanged = rdocx::Document::from_bytes(&input).unwrap();
+        let bytes = unchanged.to_bytes().unwrap();
+        let make = || PyDocument::from_document(rdocx::Document::from_bytes(&input).unwrap(), py);
+        let insert = Py::new(py, make()?)?;
+        let error =
+            PyDocument::insert_paragraph(insert.clone_ref(py), py, INDEX, "unreachable", None)
+                .unwrap_err();
+        assert!(error.is_instance_of::<PyIndexError>(py));
+        assert_eq!(
+            error.value(py).str()?.extract::<String>()?,
+            "content index out of range"
+        );
+        {
+            let mut untouched = insert.borrow_mut(py);
+            assert!(untouched.snapshot_scope.is_none());
+            assert!(untouched.removal_scope.is_none());
+            assert!(untouched.pieces.is_none());
+            assert!(untouched.owners.is_empty());
+            assert!(untouched.indexes.by_generation.is_empty());
+            assert_eq!(untouched.revisions.current(), 0);
+            assert_eq!(untouched.inner.to_bytes().unwrap(), bytes);
+        }
+        let mut held_receiver = make()?;
+        let epoch = held_receiver.revisions.current_document_scope();
+        let error = held_receiver.ensure_word_authority(py).unwrap_err();
+        assert!(error.is_instance_of::<PyValueError>(py));
+        assert_eq!(
+            error.value(py).str()?.extract::<String>()?,
+            "initial owner inventory was already initialized"
+        );
+        assert!(held_receiver.snapshot_scope.is_none());
+        assert!(held_receiver.removal_scope.is_none());
+        assert!(held_receiver.pieces.is_none());
+        assert!(held_receiver.pending_pieces.is_none());
+        assert!(held_receiver.owners.is_empty());
+        assert!(held_receiver.indexes.by_generation.is_empty());
+        assert_eq!(held_receiver.revisions.current(), 0);
+        assert!(
+            held_receiver
+                .revisions
+                .current_document_scope()
+                .same_state(&epoch)
+        );
+        assert_eq!(held_receiver.inner.to_bytes().unwrap(), bytes);
+        drop(epoch);
+        held_receiver.ensure_word_authority(py)?;
+
+        let mut remove = make()?;
+        let mut explicit = make()?;
+        assert!(!remove.remove_content(py, INDEX)?);
+        explicit.ensure_word_authority(py)?;
+        assert_eq!(remove.indexes.by_generation, explicit.indexes.by_generation);
+        assert_eq!(
+            held_receiver.indexes.by_generation,
+            explicit.indexes.by_generation
+        );
+        let generation = |state: Option<&RevisionState>| state.map(RevisionState::generation);
+        assert_eq!(
+            generation(remove.snapshot_scope.as_ref()),
+            generation(explicit.snapshot_scope.as_ref())
+        );
+        assert_eq!(
+            generation(remove.removal_scope.as_ref()),
+            generation(explicit.removal_scope.as_ref())
+        );
+        assert_eq!(
+            generation(held_receiver.snapshot_scope.as_ref()),
+            generation(explicit.snapshot_scope.as_ref())
+        );
+        assert_eq!(
+            generation(held_receiver.removal_scope.as_ref()),
+            generation(explicit.removal_scope.as_ref())
+        );
+        assert!(remove.pieces.is_some());
+        assert_eq!(remove.revisions.current(), 0);
+        assert_eq!(remove.inner.to_bytes().unwrap(), bytes);
+        assert!(!remove.remove_content(py, INDEX)?);
+        assert_eq!(remove.indexes.by_generation, explicit.indexes.by_generation);
+        assert_eq!(remove.inner.to_bytes().unwrap(), bytes);
+        Ok(())
+    })
+    .unwrap();
+}
 #[test]
 fn fx268_cold_splice_plan_state_after_ensure_and_handle_capture() {
     Python::initialize();

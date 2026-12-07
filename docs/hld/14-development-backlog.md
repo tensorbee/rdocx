@@ -17575,3 +17575,23 @@ S96.1 finding under F-X294. The first asymmetric fixture assumed a specific seri
 ### Q-S961-INT-3955, Read reopened revisions through the installed Python binding
 
 S96.1 finding under F-X294. The first private shared consumer invocation stopped while reading its reopened revision rows. Bind the report to the public Python revisions property and rerun both namespace orders under default Run, explicit Run and Word. Keep the first invocation as a setup failure.
+
+### Q-S961-INT-3956, Read the cold refusal exception through the Python string API
+
+S96.1 finding under F-X285. The first private canonical fixture could not compile its exception message assertion. Extract the actual Python string through the existing binding API. Preserve the initial build failure and require the original exception class, exact message and untouched receiver before retry.
+
+### Q-S961-INT-3957, Join the old installer supervisor to its authenticated request
+
+S96.1 finding under F-X285. The first count source accepted equal START and WAIT process IDs without joining them to the installer's own request. Require the same positive integer in all three receipts and require the installer child to have a distinct process ID. The recorded older artifact and eight-case contract remain the deciding operands.
+
+### Q-S961-INT-3958, Preserve the exact earlier cold diagnostic build engine
+
+S96.1 finding under F-X285. The first fixed build draft substituted the historical engine's directory while naming the new role. Bind the exact independently reviewed historical engine path and retain distinct fixed source, target and output paths. The stopped draft supplies no build result.
+
+### Q-S961-INT-3959, Recheck old count evidence after the fixed compiler drains
+
+S96.1 finding under F-X285. The first fixed supervisor rechecked the current consumer and grant after its child drained without replaying the old-role result. Revalidate the complete build admission and exact old handback before publishing a qualified result. Preserve the actual child and captured output on a failed final recheck.
+
+### Q-S961-INT-3960, Verify the physical identity of all paired generation readbacks
+
+S96.1 finding under F-X285. The first paired proof required distinct paths. Verify the device and inode of each held regular file with its exact payload, and require all 32 identities to be distinct. Preserve the original independently reviewed old and fixed single-role results.

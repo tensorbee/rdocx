@@ -6149,7 +6149,14 @@ replacement, activation at serial zero and later serials, every first-handle
 factory, held-epoch refusal, direct unbound hyperlink operations, image
 replacement/resize and serializer stream failure. First activation compares
 current native and reopened facts. No dormant fact or piece survives any call.
-Debug work and these local semantics do not qualify wallclock acceptance.
+Cold generation-index controls count finished-owner rereads separately from
+completed generation writes. The old cold insert and removal cases show both
+at the same positive count. The fused builder removes the reread and retains
+all real writes in order. Warm controls reuse authority without either event.
+An independent full-map check verifies each published generation and ordinal
+at first activation and after the target. Scope order, retained owners and
+refused and reopened outcomes have separate controls. Debug work and these
+local semantics do not qualify wallclock acceptance.
 
 Issue445 release qualification uses the exact 20 by 5 table at body sizes 0,
 500 and 2000, acquiring and reusing its 100 handles before sequential text,

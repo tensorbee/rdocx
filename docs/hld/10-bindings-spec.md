@@ -5965,8 +5965,10 @@ activates before index preparation. Unbound hyperlink removal activates after
 native record validation and before its physical-owner lookup.
 
 First activation always validates current native state afresh and prepares all
-storage before scope initialization. Initialization retains the current serial,
-origin and unique-current-epoch guard. A held epoch or outstanding preparation
+storage before scope initialization. After initialization, each constructed
+owner supplies its primary generation to the reserved index before that same
+record enters the owner vector. This preserves location and index order.
+Initialization retains the current serial, origin and unique-current-epoch guard. A held epoch or outstanding preparation
 refuses activation without publishing authority. Positive dormant literal
 replacement validates its candidate, prepares the Python result, then commits
 one revision and native candidate without installing owner facts. Zero counts,
