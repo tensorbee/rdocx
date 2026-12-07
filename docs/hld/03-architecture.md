@@ -3545,6 +3545,14 @@ Duplicate or declined optional metadata uses the original residual dynamic
 program. The positional gap emitter and separate kind-pairing policy remain.
 No signature, Field/source authority, retained cache or public error changes.
 
+The ordinary paired main story comparison keeps the successful body namespace
+bindings for each original and edited source through the late bookmark decision.
+Each fact comes from a complete body read through its selected close on the same
+immutable package part. Candidate staging owns a separate package. The late
+decision still checks each source lookup, UTF-8 and root in original-first order.
+An original root and body mismatch ends the decision before the edited lookup.
+Extraction-only and ignored story paths keep the late body scan.
+
 One ordinary save comparison retains four successful scalar metadata reads in
 local slots through its two complete preparations. Exact lookup spelling and
 shared source allocation join the same parser result, and each comparison still

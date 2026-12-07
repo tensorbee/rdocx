@@ -1876,6 +1876,14 @@ archive sizes are historical observations, not new absolute thresholds. Default
 run and dense/sparse throughput are the separate F-X294 contract. Original
 F268/437/445 and F276 numerical protocols remain unchanged.
 
+The retained dense Run comparison checks complete ranges and reader work for
+both earlier body reads. Both late namespace root checks still complete. A
+qualified comparison reuses the earlier body scopes and makes zero late body
+reads. Direct helper cases exercise original-first short-circuit, missing source,
+UTF-8 failure, root failure and the unqualified body fallback. The dense oracle
+preserves ordered revisions and both reopened resolution destinations. Reader
+counts do not qualify the separate dense and sparse throughput gate.
+
 The Word contribution regression gate checks caller-font PDF fallback, whole
 paragraph comparison with hyperlinks, bookmarks, and rebuilt TOCs, exporter
 visibility through block and inline controls, namespace and border retention,

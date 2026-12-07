@@ -2727,18 +2727,19 @@ impl Document {
             foreign_word_binding(original_xml)? || foreign_word_binding(edited_xml)?;
         let mut diagnostics = Vec::new();
         let mut protected_bold = Vec::new();
+        let mut main_bookmark_scopes = [None, None];
         let tracked_body = if !added_reply_ids.is_empty() {
             extract_body_inner(edited_xml)?.to_owned()
         } else if story_ignored(options, ComparisonStoryKind::Main) {
             extract_body_inner(original_xml)?.to_owned()
         } else if story_ignored(options, ComparisonStoryKind::TextBox) {
-            let original_source = std::str::from_utf8(original_xml).map_err(utf8_error)?;
-            let edited_source = std::str::from_utf8(edited_xml).map_err(utf8_error)?;
-            let (_, original_bindings) = main_body_source(original_source.as_bytes())?;
-            let (_, edited_bindings) = main_body_source(edited_source.as_bytes())?;
+            let [
+                (original_body, original_bindings),
+                (edited_body, edited_bindings),
+            ] = paired_main_body_sources(original_xml, edited_xml, true)?;
             compare_story_inner(
-                extract_body_inner(original_xml)?,
-                extract_body_inner(edited_xml)?,
+                original_body,
+                edited_body,
                 "body",
                 "w",
                 &original_bindings,
@@ -2747,12 +2748,10 @@ impl Document {
                 &mut diagnostics,
             )?
         } else {
-            let original_body = extract_body_inner(original_xml)?;
-            let edited_body = extract_body_inner(edited_xml)?;
-            let original_source = std::str::from_utf8(original_xml).map_err(utf8_error)?;
-            let edited_source = std::str::from_utf8(edited_xml).map_err(utf8_error)?;
-            let (_, original_bindings) = main_body_source(original_source.as_bytes())?;
-            let (_, edited_bindings) = main_body_source(edited_source.as_bytes())?;
+            let [
+                (original_body, original_bindings),
+                (edited_body, edited_bindings),
+            ] = paired_main_body_sources(original_xml, edited_xml, false)?;
             let original_spans = story_content_spans(original_body, &original_bindings)?;
             let edited_spans = story_content_spans(edited_body, &edited_bindings)?;
             let original_document = story_document(original_body, &original_bindings)?;
@@ -2776,7 +2775,7 @@ impl Document {
                 &edited_bindings,
                 metadata.existing_revisions,
             )?;
-            compare_body(
+            let body = compare_body(
                 [&original_document, &edited_document],
                 "body",
                 Some((original_body, &original_spans, &original_bindings)),
@@ -2786,7 +2785,12 @@ impl Document {
                 &mut metadata,
                 &mut diagnostics,
                 Some(&mut protected_bold),
-            )?
+            )?;
+            // These bindings were read through the body close from the immutable
+            // original and edited main parts above. Subsequent staging changes
+            // only the separate candidate package.
+            main_bookmark_scopes = [Some(original_bindings), Some(edited_bindings)];
+            body
         };
         let mut tracked_xml = replace_body_inner(original_xml, &tracked_body)?.into_bytes();
         // Generated fragments use the canonical Word prefix. A valid source
@@ -2983,7 +2987,8 @@ impl Document {
                 &new_ids,
             )?;
         }
-        let project_main_bookmarks = paired_main_bookmark_projection(&original, &edited)?;
+        let project_main_bookmarks =
+            paired_main_bookmark_projection(&original, &edited, main_bookmark_scopes)?;
         let mut accepted_body = resolved_package(
             project_main_bookmarks,
             &candidate,
@@ -10380,16 +10385,57 @@ fn refuse_changed_existing_revisions(
 /// on both sides of this main-story postcondition. Keep literal marker bytes
 /// when exactly one actual input root has the otherwise ineligible non-Word
 /// default, with the same named scope and no intervening body declaration.
-fn paired_main_bookmark_projection(original: &Document, edited: &Document) -> Result<bool> {
+fn paired_main_bookmark_projection(
+    original: &Document,
+    edited: &Document,
+    body_scopes: [Option<NamespaceBindings>; 2],
+) -> Result<bool> {
     let mut scopes = Vec::with_capacity(2);
-    for document in [original, edited] {
+    for ((_side, document), body_scope) in
+        [original, edited].into_iter().enumerate().zip(body_scopes)
+    {
+        #[cfg(test)]
+        fx294_bookmark_step(_side, 0, false);
         let source = document
             .package
             .get_part(&document.doc_part_name)
             .ok_or_else(|| Error::Other("missing main source for bookmark projection".into()))?;
+        #[cfg(test)]
+        {
+            fx294_bookmark_step(_side, 0, true);
+            fx294_bookmark_step(_side, 1, false);
+        }
         let source = std::str::from_utf8(source).map_err(utf8_error)?;
+        #[cfg(test)]
+        {
+            fx294_bookmark_step(_side, 1, true);
+            fx294_bookmark_step(_side, 2, false);
+        }
         let root = root_namespace_bindings(source, "document", &[])?;
-        let (_, body) = main_body_source(source.as_bytes())?;
+        #[cfg(test)]
+        fx294_bookmark_step(_side, 2, true);
+        let body = if let Some(bindings) = body_scope {
+            #[cfg(test)]
+            {
+                fx294_bookmark_step(_side, 4, false);
+                fx294_bookmark_step(_side, 4, true);
+            }
+            bindings
+        } else {
+            #[cfg(test)]
+            {
+                fx294_bookmark_step(_side, 3, false);
+            }
+            #[cfg(test)]
+            let body_before = fx294_body_counts();
+            let (_range, bindings) = main_body_source(source.as_bytes())?;
+            #[cfg(test)]
+            {
+                fx294_bookmark_step(_side, 3, true);
+                fx294_body_read(false, _side, body_before, &_range);
+            }
+            bindings
+        };
         let root = root.into_iter().collect::<BTreeMap<_, _>>();
         let body = body.into_iter().collect::<BTreeMap<_, _>>();
         if root != body {
@@ -35837,6 +35883,11 @@ fn section_property_xml(section: &rdocx_oxml::document::CT_SectPr) -> Result<Str
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, Default)]
 struct Fx294Work {
+    // Actual bookmark path, original then edited. Lookup, UTF-8, root,
+    // fallback and reuse stay separate so early refusal remains observable.
+    bookmark_steps: [[[u64; 2]; 5]; 2],
+    bookmark_body: [Fx294BodyRead; 2],
+    paired_body: [Fx294BodyRead; 2],
     // Calls, completed reader events, actual completed-reader byte advances.
     body: [u64; 3],
     // Prefix comparisons, sort comparisons, lookup comparisons, edited pairs
@@ -35851,6 +35902,47 @@ struct Fx294Work {
     attempted: u8,
     completed: u8,
     invalid: bool,
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+struct Fx294BodyRead {
+    work: [u64; 3],
+    range: [usize; 2],
+}
+
+#[cfg(test)]
+fn fx294_body_counts() -> [u64; 3] {
+    FX294_WORK.with(|state| state.get().map_or([0; 3], |work| work.body))
+}
+
+#[cfg(test)]
+fn fx294_bookmark_step(side: usize, step: usize, completed: bool) {
+    FX294_WORK.with(|state| {
+        if let Some(mut work) = state.get() {
+            work.bookmark_steps[side][step][usize::from(completed)] += 1;
+            state.set(Some(work));
+        }
+    });
+}
+
+#[cfg(test)]
+fn fx294_body_read(paired: bool, side: usize, start: [u64; 3], range: &Range<usize>) {
+    FX294_WORK.with(|state| {
+        if let Some(mut work) = state.get() {
+            let current = work.body;
+            let target = if paired {
+                &mut work.paired_body
+            } else {
+                &mut work.bookmark_body
+            };
+            target[side] = Fx294BodyRead {
+                work: std::array::from_fn(|slot| current[slot] - start[slot]),
+                range: [range.start, range.end],
+            };
+            state.set(Some(work));
+        }
+    });
 }
 
 #[cfg(test)]
@@ -36020,6 +36112,41 @@ fn replace_body_inner(document: &[u8], body: &str) -> Result<String> {
         body,
         &xml[range.end..]
     ))
+}
+
+fn paired_main_body_sources<'a>(
+    original: &'a [u8],
+    edited: &'a [u8],
+    ignore_textboxes: bool,
+) -> Result<[(&'a str, NamespaceBindings); 2]> {
+    let original_source = std::str::from_utf8(original).map_err(utf8_error)?;
+    if ignore_textboxes {
+        // This branch checks both inputs for UTF-8 before reading either body.
+        let edited_source = std::str::from_utf8(edited).map_err(utf8_error)?;
+        let (original_range, original_bindings) = main_body_source(original)?;
+        let (edited_range, edited_bindings) = main_body_source(edited)?;
+        Ok([
+            (&original_source[original_range], original_bindings),
+            (&edited_source[edited_range], edited_bindings),
+        ])
+    } else {
+        #[cfg(test)]
+        let original_before = fx294_body_counts();
+        let (original_range, original_bindings) = main_body_source(original)?;
+        #[cfg(test)]
+        fx294_body_read(true, 0, original_before, &original_range);
+        let original_body = &original_source[original_range];
+        let edited_source = std::str::from_utf8(edited).map_err(utf8_error)?;
+        #[cfg(test)]
+        let edited_before = fx294_body_counts();
+        let (edited_range, edited_bindings) = main_body_source(edited)?;
+        #[cfg(test)]
+        fx294_body_read(true, 1, edited_before, &edited_range);
+        Ok([
+            (original_body, original_bindings),
+            (&edited_source[edited_range], edited_bindings),
+        ])
+    }
 }
 
 fn extract_body_inner(document: &[u8]) -> Result<&str> {
@@ -36463,6 +36590,248 @@ fn utf8_error(error: impl std::fmt::Display) -> Error {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn fx294_late_bookmark_reader_preserves_its_first_failure_and_early_return() {
+        use super::*;
+
+        fn with_source(source: Option<&[u8]>) -> Document {
+            let mut document = Document::new();
+            match source {
+                Some(bytes) => document
+                    .package
+                    .set_part(&document.doc_part_name, bytes.to_vec()),
+                None => {
+                    assert!(
+                        document
+                            .package
+                            .remove_part(&document.doc_part_name)
+                            .is_some()
+                    );
+                }
+            }
+            document
+        }
+
+        let good = format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p/></w:body></w:document>"#);
+        let local = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body xmlns:x="urn:local"><w:p/></w:body></w:document>"#
+        );
+        let missing_body = format!(r#"<w:document xmlns:w="{W_NS}"><w:p/></w:document>"#);
+        let good = with_source(Some(good.as_bytes()));
+        let local = with_source(Some(local.as_bytes()));
+        let missing = with_source(None);
+        let invalid_utf8 = with_source(Some(&[0xff]));
+        let invalid_root = with_source(Some(b"<other/>"));
+        let missing_body = with_source(Some(missing_body.as_bytes()));
+        let skipped = [0, 0];
+        let complete = [1, 1];
+        let failed = [1, 0];
+        let full = [complete, complete, complete, complete, skipped];
+        for (original, edited, expected, steps) in [
+            (&local, &missing, Ok(true), [full, [skipped; 5]]),
+            (
+                &good,
+                &missing,
+                Err("missing main source for bookmark projection"),
+                [full, [failed, skipped, skipped, skipped, skipped]],
+            ),
+            (
+                &good,
+                &invalid_utf8,
+                Err("comparison XML is not UTF-8: invalid utf-8 sequence of 1 bytes from index 0"),
+                [full, [complete, failed, skipped, skipped, skipped]],
+            ),
+            (
+                &good,
+                &invalid_root,
+                Err("comparison namespace scope expected document root"),
+                [full, [complete, complete, failed, skipped, skipped]],
+            ),
+            (&good, &good, Ok(true), [full, full]),
+            (
+                &good,
+                &missing_body,
+                Err("comparison source has no expanded Word body"),
+                [full, [complete, complete, complete, failed, skipped]],
+            ),
+            (
+                &missing,
+                &invalid_utf8,
+                Err("missing main source for bookmark projection"),
+                [[failed, skipped, skipped, skipped, skipped], [skipped; 5]],
+            ),
+        ] {
+            let original_before = original.package.parts.clone();
+            let edited_before = edited.package.parts.clone();
+            let window = Fx294WorkWindow::begin();
+            let result = paired_main_bookmark_projection(original, edited, [None, None]);
+            let work = window.finish();
+            assert_eq!(
+                result.map_err(|error| error.to_string()),
+                expected.map_err(str::to_owned)
+            );
+            assert_eq!(work.bookmark_steps, steps);
+            assert!(!work.invalid);
+            assert_eq!(original.package.parts, original_before);
+            assert_eq!(edited.package.parts, edited_before);
+        }
+
+        // Derive original scope from exactly the unchanged receiver used below.
+        // The late original mismatch must still short-circuit invalid edited input.
+        let source = local.package.get_part(&local.doc_part_name).unwrap();
+        let (_, original_scope) = main_body_source(source).unwrap();
+        let window = Fx294WorkWindow::begin();
+        assert!(
+            paired_main_bookmark_projection(&local, &missing, [Some(original_scope), None])
+                .unwrap()
+        );
+        let work = window.finish();
+        assert_eq!(
+            work.bookmark_steps,
+            [
+                [complete, complete, complete, skipped, complete],
+                [skipped; 5]
+            ]
+        );
+        assert_eq!(work.bookmark_body, [Fx294BodyRead::default(); 2]);
+    }
+
+    #[test]
+    fn fx294_paired_main_bookmark_roles_stay_distinct() {
+        use super::*;
+
+        const MARKERS: &str = r#"<w:bookmarkStart w:id="1" w:name="kept"/><w:r><w:t>Stable</w:t></w:r><w:bookmarkEnd w:id="1"/>"#;
+        fn fixture(default: &str, text: &str) -> Document {
+            let mut document = Document::new();
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"{default}><w:body><w:p>{MARKERS}</w:p><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:body></w:document>"#
+            );
+            document
+                .package
+                .set_part(&document.doc_part_name, xml.into_bytes());
+            Document::from_package(document.package).unwrap()
+        }
+
+        let foreign = r#" xmlns="urn:original-bookmark-namespace""#;
+        for (original_default, edited_default) in [(foreign, ""), ("", foreign)] {
+            let mut original = fixture(original_default, "Before");
+            let edited = fixture(edited_default, "After");
+            let edited_parts = edited.package.parts.clone();
+            assert!(!paired_main_bookmark_projection(&original, &edited, [None, None]).unwrap());
+            let window = Fx294WorkWindow::begin();
+            let diagnostics = original
+                .compare(&edited, "Reviewer", "2026-11-09T00:00:00Z")
+                .unwrap();
+            let work = window.finish();
+            assert!(diagnostics.is_empty());
+            assert_eq!(original.revisions().len(), 2);
+            assert_eq!(edited.package.parts, edited_parts);
+            assert!(!work.invalid);
+            assert_eq!(
+                work.bookmark_steps,
+                [[[1, 1], [1, 1], [1, 1], [0, 0], [1, 1]]; 2]
+            );
+            let pending = original.to_bytes().unwrap();
+            for (resolve, expected) in [
+                (
+                    Document::accept_all as fn(&mut Document) -> Result<usize>,
+                    "After",
+                ),
+                (Document::reject_all, "Before"),
+            ] {
+                let mut settled = Document::from_bytes(&pending).unwrap();
+                assert_eq!(resolve(&mut settled).unwrap(), 2);
+                let settled = Document::from_bytes(&settled.to_bytes().unwrap()).unwrap();
+                let source = settled.package.get_part(&settled.doc_part_name).unwrap();
+                let source = std::str::from_utf8(source).unwrap();
+                assert!(source.contains(MARKERS));
+                assert_eq!(settled.paragraphs()[1].text(), expected);
+            }
+        }
+    }
+
+    #[test]
+    #[ignore = "requires the exact retained dense Issue446 input and result packages"]
+    fn fx294_dense_run_removes_only_the_qualified_late_body_reads() {
+        use super::*;
+
+        let root = std::env::var_os("RDOCX_F294_DENSE_ORACLE").expect("retained dense Run oracle");
+        let read = |name| {
+            std::fs::read(std::path::Path::new(&root).join(name))
+                .expect("exact dense oracle member")
+        };
+        let mut original = Document::from_bytes(&read("original.docx")).unwrap();
+        let edited = Document::from_bytes(&read("edited.docx")).unwrap();
+        let options = ComparisonOptions {
+            granularity: ComparisonGranularity::Run,
+            ..ComparisonOptions::default()
+        };
+        let edited_before = edited.package.parts.clone();
+        let window = Fx294WorkWindow::begin();
+        let diagnostics = original
+            .compare_with_options(&edited, "R", "2026-11-09T00:00:00Z", &options)
+            .unwrap();
+        let work = window.finish();
+        assert!(diagnostics.is_empty());
+        assert_eq!(original.revisions().len(), 800);
+        assert_eq!(edited.package.parts, edited_before);
+        assert!(!work.invalid);
+        let pending = original.to_bytes().unwrap();
+        assert_eq!(pending, read("pending.docx"), "complete pending archive");
+        let expected_pending = Document::from_bytes(&read("pending.docx")).unwrap();
+        let ordered_revisions = original.story_revisions().unwrap();
+        assert_eq!(ordered_revisions.len(), 800);
+        assert_eq!(
+            ordered_revisions,
+            expected_pending.story_revisions().unwrap()
+        );
+        assert!(ordered_revisions.iter().all(|item| item.author() == "R"));
+        for (resolve, expected) in [
+            (
+                Document::accept_all as fn(&mut Document) -> Result<usize>,
+                "accepted.docx",
+            ),
+            (Document::reject_all, "rejected.docx"),
+        ] {
+            let mut destination = Document::from_bytes(&pending).unwrap();
+            assert_eq!(resolve(&mut destination).unwrap(), 800);
+            let bytes = destination.to_bytes().unwrap();
+            assert_eq!(bytes, read(expected), "complete {expected} archive");
+            assert!(
+                Document::from_bytes(&bytes)
+                    .unwrap()
+                    .story_revisions()
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+        let complete = [1, 1];
+        let skipped = [0, 0];
+        for (side, (end, cursor)) in [(50322, 50331), (50722, 50731)].into_iter().enumerate() {
+            assert_eq!(
+                work.paired_body[side],
+                Fx294BodyRead {
+                    work: [1, 2808, cursor],
+                    range: [377, end]
+                }
+            );
+            assert_eq!(work.bookmark_steps[side][..3], [complete; 3]);
+            if work.bookmark_steps[side][3] == complete {
+                assert_eq!(work.bookmark_body[side], work.paired_body[side]);
+            }
+        }
+        eprintln!(
+            "F294_DENSE_RUN paired={:?} late={:?} steps={:?}",
+            work.paired_body, work.bookmark_body, work.bookmark_steps
+        );
+        assert_eq!(
+            work.bookmark_steps,
+            [[complete, complete, complete, skipped, complete]; 2],
+            "qualified dense Run must consume two prior scopes without re-reading either late body"
+        );
+        assert_eq!(work.bookmark_body, [Fx294BodyRead::default(); 2]);
+    }
+
+    #[test]
     fn q3759_paired_main_default_keeps_literal_bookmarks_and_other_guards() {
         use super::*;
         fn fixture(default: &str, body_scope: &str, paragraph: &str) -> Document {
@@ -36479,8 +36848,8 @@ mod tests {
         let default = r#" xmlns="urn:retained-non-Word""#;
         let original = fixture(default, "", paragraph);
         let edited = fixture("", "", paragraph);
-        assert!(!paired_main_bookmark_projection(&original, &edited).unwrap());
-        assert!(!paired_main_bookmark_projection(&edited, &original).unwrap());
+        assert!(!paired_main_bookmark_projection(&original, &edited, [None, None]).unwrap());
+        assert!(!paired_main_bookmark_projection(&edited, &original, [None, None]).unwrap());
         let options = ComparisonOptions::default();
         let markers = TextBoxMarkers::default();
         let parts = original.package.parts.clone();
@@ -36532,14 +36901,14 @@ mod tests {
         assert_eq!(original.package.parts, parts);
         // Existing safe projection and default/reset refusal contracts stay in
         // force outside the exact paired root-scope discriminator.
-        assert!(paired_main_bookmark_projection(&edited, &edited).unwrap());
-        assert!(paired_main_bookmark_projection(&original, &original).unwrap());
+        assert!(paired_main_bookmark_projection(&edited, &edited, [None, None]).unwrap());
+        assert!(paired_main_bookmark_projection(&original, &original, [None, None]).unwrap());
         let reset = fixture(default, r#" xmlns="""#, paragraph);
-        assert!(paired_main_bookmark_projection(&original, &reset).unwrap());
+        assert!(paired_main_bookmark_projection(&original, &reset, [None, None]).unwrap());
         let word_default = fixture(&format!(r#" xmlns="{W_NS}""#), "", paragraph);
-        assert!(paired_main_bookmark_projection(&word_default, &edited).unwrap());
+        assert!(paired_main_bookmark_projection(&word_default, &edited, [None, None]).unwrap());
         let different_named = fixture(default, r#" xmlns:x="urn:changed""#, paragraph);
-        assert!(paired_main_bookmark_projection(&different_named, &edited).unwrap());
+        assert!(paired_main_bookmark_projection(&different_named, &edited, [None, None]).unwrap());
     }
 
     #[test]
@@ -46019,6 +46388,103 @@ mod tests {
             assert_eq!(current.to_string(), old.to_string());
             assert_eq!(document.package.get_part(&document.doc_part_name), Some(bad));
             assert!(!work.invalid);
+        }
+    }
+
+    #[test]
+    fn fx294_paired_main_body_sources_keep_ranges_bindings_and_error_order() {
+        use super::*;
+
+        fn old_sources<'a>(
+            original: &'a [u8],
+            edited: &'a [u8],
+            ignore_textboxes: bool,
+        ) -> Result<[(&'a str, NamespaceBindings); 2]> {
+            if ignore_textboxes {
+                let original_source = std::str::from_utf8(original).map_err(utf8_error)?;
+                let edited_source = std::str::from_utf8(edited).map_err(utf8_error)?;
+                let (_, original_bindings) = main_body_source(original_source.as_bytes())?;
+                let (_, edited_bindings) = main_body_source(edited_source.as_bytes())?;
+                Ok([
+                    (extract_body_inner(original)?, original_bindings),
+                    (extract_body_inner(edited)?, edited_bindings),
+                ])
+            } else {
+                let original_body = extract_body_inner(original)?;
+                let edited_body = extract_body_inner(edited)?;
+                let original_source = std::str::from_utf8(original).map_err(utf8_error)?;
+                let edited_source = std::str::from_utf8(edited).map_err(utf8_error)?;
+                let (_, original_bindings) = main_body_source(original_source.as_bytes())?;
+                let (_, edited_bindings) = main_body_source(edited_source.as_bytes())?;
+                Ok([
+                    (original_body, original_bindings),
+                    (edited_body, edited_bindings),
+                ])
+            }
+        }
+
+        let original_body = "<!--boundary--><q:p><q:r><q:t>before</q:t></q:r></q:p>";
+        let edited_body = "<w:p><w:r><w:t>after</w:t></w:r></w:p><!--boundary-->";
+        let original = format!(
+            r#"<q:document xmlns:q="{W_NS}" xmlns:w="urn:foreign"><q:body xmlns:x="urn:local">{original_body}</q:body></q:document>"#
+        );
+        let edited =
+            format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{edited_body}</w:body></w:document>"#);
+        let missing_body = format!(r#"<w:document xmlns:w="{W_NS}"><w:p/></w:document>"#);
+        let malformed =
+            format!(r#"<w:document xmlns:w="{W_NS}"><w:body><w:p></w:body></w:document>"#);
+        let original = original.as_bytes();
+        let edited = edited.as_bytes();
+        let missing_body = missing_body.as_bytes();
+        let malformed = malformed.as_bytes();
+        let bad_utf8 = [0xff];
+
+        for ignore_textboxes in [false, true] {
+            let work = Fx294WorkWindow::begin();
+            let old = old_sources(original, edited, ignore_textboxes).unwrap();
+            let old_work = work.finish();
+            let work = Fx294WorkWindow::begin();
+            let actual = paired_main_body_sources(original, edited, ignore_textboxes).unwrap();
+            let actual_work = work.finish();
+            assert_eq!(actual, old);
+            assert_eq!(actual[0].0, original_body);
+            assert_eq!(actual[1].0, edited_body);
+            assert!(!old_work.invalid && !actual_work.invalid);
+            assert_eq!(old_work.body[0], 4);
+            assert_eq!(actual_work.body[0], 2);
+            assert!(actual_work.body[1] > 0 && actual_work.body[2] > 0);
+            assert_eq!(old_work.body, actual_work.body.map(|count| count * 2));
+            eprintln!(
+                "F294_PAIRED_BODY ignore_textboxes={ignore_textboxes} old={:?} current={:?}",
+                old_work.body, actual_work.body
+            );
+
+            for (left, right) in [
+                (missing_body, edited),
+                (original, missing_body),
+                (malformed, edited),
+                (original, malformed),
+                (&bad_utf8[..], edited),
+                (original, &bad_utf8[..]),
+                (malformed, &bad_utf8[..]),
+            ] {
+                let old = old_sources(left, right, ignore_textboxes).unwrap_err();
+                let actual = paired_main_body_sources(left, right, ignore_textboxes).unwrap_err();
+                assert_eq!(
+                    std::mem::discriminant(&actual),
+                    std::mem::discriminant(&old)
+                );
+                assert_eq!(actual.to_string(), old.to_string());
+            }
+
+            let mixed =
+                paired_main_body_sources(malformed, &bad_utf8, ignore_textboxes).unwrap_err();
+            let first = if ignore_textboxes {
+                extract_body_inner(&bad_utf8).unwrap_err()
+            } else {
+                extract_body_inner(malformed).unwrap_err()
+            };
+            assert_eq!(mixed.to_string(), first.to_string());
         }
     }
 

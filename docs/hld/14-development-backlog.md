@@ -17559,3 +17559,19 @@ S96.1 finding under F-X285. Record 25 or 100 generated rich paragraphs plus an i
 ### Q-S961-INT-3951, Supply the installed Python test module's ordinary imports
 
 S96.1 finding under F-X285. The first current candidate's isolated pytest invocation stopped during collection because the existing test module imports python-docx and Pillow. Preserve that setup failure. Verify and supply the already admitted ordinary dependency files, then assert installed product identity and run the five selected direct and shared owner tests. Do not count collection failure as a public procedure result.
+
+### Q-S961-INT-3952, Verify the complete cold generation map on both artifacts
+
+S96.1 finding under F-X285. The first private paired generation proof checked work, cardinality and persisted packages without checking every published generation key and ordinal. Require the completed map to equal an independently constructed expected map for each exact old and fixed role. Read it outside the measured window and bind the result to the matching role before accepting either work result. Independent review SHA-256 is b27bc673bc639fe4cf7944feb39420fd1c922c3f73de78f8d0c0b1e2fd33eac0.
+
+### Q-S961-INT-3953, Prove original and edited bookmark scopes reach their own roots
+
+S96.1 finding under F-X294. Dense Run has equal namespace scopes and could miss a swapped pair. Compare two ordinary sources with different effective default bindings and retained literal bookmarks, using both input orders. Require both qualified late scopes and both root checks to complete. Preserve the old bookmark projection decision and check the actual reopened resolution destinations.
+
+### Q-S961-INT-3954, Test reopened comparison text through the paragraph view
+
+S96.1 finding under F-X294. The first asymmetric fixture assumed a specific serialized opening tag for its changed text. Continue checking the literal retained bookmark bytes in the package and verify the changed text through the actual reopened paragraph. Preserve the initial fixture failure.
+
+### Q-S961-INT-3955, Read reopened revisions through the installed Python binding
+
+S96.1 finding under F-X294. The first private shared consumer invocation stopped while reading its reopened revision rows. Bind the report to the public Python revisions property and rerun both namespace orders under default Run, explicit Run and Word. Keep the first invocation as a setup failure.
