@@ -1547,10 +1547,9 @@ decode of the shipping wasm32 build remains a final gate. A new or changed face
 needs a new admitted asset, its parsed metadata and the exhaustive decode test,
 never an extended table alone.
 
-Keeping the original TTF files beside the encoded assets raises the verified
-`oxml-layout` 0.15.0 crate archive from 4,936,099 to 9,718,737 bytes, which
-leaves 767,023 bytes under the 10,485,760-byte crates.io limit. A new bundled
-face must be designed against that headroom.
+The verified `oxml-layout` 0.15.0 crate archive is 9,721,281 bytes,
+leaving 764,479 bytes under the 10,485,760-byte crates.io limit.
+Account for this headroom when adding a bundled face.
 
 The workspace keeps the ordinary `release` profile for every library, wheel,
 cdylib and WASM package, so wheels keep unwinding at the FFI boundary. Two

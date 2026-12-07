@@ -368,54 +368,57 @@ MEASUREMENT_COLUMNS = (
 )
 MEASUREMENT_DATE = "2026-09-19"
 ARCHIVE_REMEASUREMENT_DATES = {
-    "oxml-chart": "2026-11-06",
+    "oxml-chart": "2026-12-07",
     "oxml-cli-support": "2026-11-06",
-    "oxml-core": "2026-11-06",
-    "oxml-drawing": "2026-11-06",
-    "oxml-layout": "2026-11-07",
+    "oxml-core": "2026-12-07",
+    "oxml-drawing": "2026-12-07",
+    "oxml-layout": "2026-12-07",
     "oxml-media": "2026-11-06",
-    "oxml-opc": "2026-11-06",
-    "oxml-pdf": "2026-11-06",
+    "oxml-opc": "2026-12-07",
+    "oxml-pdf": "2026-12-07",
     "oxml-sml": "2026-11-06",
-    "rdocx": "2026-11-09",
-    "rdocx-cli": "2026-11-07",
-    "rdocx-html": "2026-11-06",
-    "rdocx-layout": "2026-11-09",
+    "rdocx": "2026-12-07",
+    "rdocx-cli": "2026-12-07",
+    "rdocx-html": "2026-12-07",
+    "rdocx-layout": "2026-12-07",
     "rdocx-opc": "2026-11-06",
-    "rdocx-oxml": "2026-11-09",
-    "rdocx-pdf": "2026-11-06",
-    "rpptx": "2026-11-07",
-    "rpptx-chart": "2026-11-06",
-    "rpptx-cli": "2026-11-06",
-    "rpptx-layout": "2026-11-06",
-    "rpptx-oxml": "2026-11-06",
-    "rpptx-render": "2026-11-06",
+    "rdocx-oxml": "2026-12-07",
+    "rdocx-pdf": "2026-12-07",
+    "rpptx": "2026-12-07",
+    "rpptx-chart": "2026-12-07",
+    "rpptx-cli": "2026-12-07",
+    "rpptx-layout": "2026-12-07",
+    "rpptx-oxml": "2026-12-07",
+    "rpptx-render": "2026-12-07",
 }
 MEASUREMENT_PLATFORM = "macOS 26.6.2, Apple M5 Max, arm64"
+ARCHIVE_PLATFORM_BY_MEASUREMENT_DATE = {
+    "2026-12-07": "macOS 27.2.1, arm64",
+}
 ARCHIVE_COMPRESSION_TOLERANCE_BYTES = 64
 ARCHIVE_MEASUREMENTS = {
-    "oxml-chart": (125_545, 775_575, 6),
+    "oxml-chart": (125_545, 775_583, 6),
     "oxml-cli-support": (14_739, 55_891, 6),
-    "oxml-core": (26_360, 125_085, 15),
-    "oxml-drawing": (226_625, 1_494_577, 24),
-    "oxml-layout": (4_918_395, 9_927_719, 60),
+    "oxml-core": (28_309, 132_972, 15),
+    "oxml-drawing": (228_486, 1_500_579, 24),
+    "oxml-layout": (9_721_279, 14_851_975, 92),
     "oxml-media": (13_022, 53_925, 6),
-    "oxml-opc": (119_252, 486_417, 12),
-    "oxml-pdf": (102_219, 478_926, 14),
+    "oxml-opc": (153_011, 652_397, 12),
+    "oxml-pdf": (142_115, 650_377, 14),
     "oxml-sml": (24_956, 115_575, 6),
-    "rdocx": (4_501_789, 56_396_845, 37),
-    "rdocx-cli": (126_182, 593_817, 8),
-    "rdocx-html": (29_407, 118_370, 11),
-    "rdocx-layout": (463_844, 2_543_127, 15),
+    "rdocx": (5_682_062, 63_817_345, 37),
+    "rdocx-cli": (145_631, 709_194, 8),
+    "rdocx-html": (54_211, 250_255, 11),
+    "rdocx-layout": (519_354, 2_823_540, 15),
     "rdocx-opc": (3_943, 10_694, 6),
-    "rdocx-oxml": (1_006_737, 6_177_983, 32),
-    "rdocx-pdf": (8_164, 26_941, 6),
-    "rpptx": (799_413, 4_246_845, 16),
-    "rpptx-chart": (6_887, 21_968, 6),
-    "rpptx-cli": (74_678, 345_296, 8),
-    "rpptx-layout": (105_153, 601_200, 11),
-    "rpptx-oxml": (219_481, 1_391_234, 20),
-    "rpptx-render": (88_061, 483_173, 8),
+    "rdocx-oxml": (1_294_842, 8_084_639, 32),
+    "rdocx-pdf": (8_163, 26_949, 6),
+    "rpptx": (824_963, 4_392_905, 16),
+    "rpptx-chart": (6_950, 22_207, 6),
+    "rpptx-cli": (72_733, 337_434, 8),
+    "rpptx-layout": (105_222, 601_439, 11),
+    "rpptx-oxml": (221_327, 1_400_795, 20),
+    "rpptx-render": (90_557, 494_574, 8),
 }
 # Current identities qualified by the retained archive measurement observations.
 PACKAGE_VERSIONS = {
@@ -438,16 +441,17 @@ PERFORMANCE_COMMAND = (
 
 def archive_row(package: str) -> MeasurementRow:
     compressed, members, count = ARCHIVE_MEASUREMENTS[package]
+    measured_on = ARCHIVE_REMEASUREMENT_DATES.get(package, MEASUREMENT_DATE)
     return (
         f"Crates.io archive: {package}",
         f"{compressed:,} compressed bytes, {members:,} member bytes, {count} members",
         PACKAGE_VERSIONS[package],
-        MEASUREMENT_PLATFORM,
+        ARCHIVE_PLATFORM_BY_MEASUREMENT_DATE.get(measured_on, MEASUREMENT_PLATFORM),
         "`cargo package --locked --allow-dirty --no-verify`",
         f"Tracked `{package}` package inventory",
         "`python3 scripts/readme_doctests.py --record-measurements`",
         "gzip archive bytes, tar member bytes, tar member count",
-        ARCHIVE_REMEASUREMENT_DATES.get(package, MEASUREMENT_DATE),
+        measured_on,
     )
 
 

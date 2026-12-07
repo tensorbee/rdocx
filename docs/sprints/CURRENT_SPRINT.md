@@ -17549,6 +17549,8 @@ Workspace continuation 2 advanced through chart and the next six package suites 
 
 Stage 15 exited 1 because 18 recorded archive measurements differ from the actual pinned package archives. The largest observed archive was oxml-layout at 9721288 bytes, with 764472 bytes of headroom under 10 MiB. After the source fixes settle, use the existing measurement workflow, update the measured rows, and run the ordinary README gate and final archive ceiling.
 
+The third detached measurement matched all 22 recorded archive rows under the existing tolerance and member rules. The measured oxml-layout archive was 9,721,281 bytes, leaving 764,479 bytes under the limit. The ordinary README gate remains pending on the clean integrated source.
+
 ## Q-S961-INT-3193, Resolve note comparisons after a real Word save
 
 The current F287 producer passed and generated both pending families. Word 16.115.3 opened each without recovery, saved to a distinct DOCX, and reopened both saves. Office 2019 and Office 2021 SDK validations each passed 12 documents with zero errors. The actual CLI lists revisions in each Word save, but all 12 original all, author and date resolution calls refuse with the same message, versioned custody interval is not reference-only. The current note reference and definition renumber from 2 to 1 while the encoded O remains 2. Preserve the immutable fixtures and SDK results. Trace the actual interval transformation and repair within the documented owner and refusal contract, with a reproducing Word-saved fixture and independent review.
@@ -19914,3 +19916,19 @@ Independent microscope found that the new public preparation route lacked a regr
 ## Q-S961-INT-3774, Use the detached archive recorder's actual child receipts
 
 Independent review found that the measured-row admission helper required a separate child source file that the recorder never produces. Join the actual child start and terminal receipts to the independently pinned source snapshots. Keep archive measurement admission distinct from README validation, publication and sprint acceptance.
+
+## Q-S961-INT-3775, Record the actual platform for remeasured crate archives
+
+The exact detached archive trial verified all 22 packages and identified 18 stale rows under the existing validator. The measured host used macOS 27.2.1 on arm64. Bind the actual date and platform for the remeasured archive rows, preserve historical speed measurements and use the remaining bounded passes to verify the resulting archive bytes.
+
+## Q-S961-INT-3776, Join every changed archive measurement to its package README
+
+The detached archive recorder checked the changed README files individually but could accept an updated measurement dictionary with a stale owner README omitted from the candidate. Require the recorder and all 18 admitted README paths in the reviewed diff. Preserve the existing package readback and bounded pass history.
+
+## Q-S961-INT-3777, Bind follow-up archive rows to their exact measured candidate
+
+Independent review found that the follow-up transcriber joined the selected candidate and archive readback only by their shared commit and tree. Join the actual recorder start and terminal data to the exact selection and tracked diff, then verify every admitted triple against its archive record and selected README bytes.
+
+## Q-S961-INT-3778, Preserve admission checks when proposing follow-up archive rows
+
+Independent review found that optimizing the Python interpreter could disable the transcriber's source and measurement assertions. Refuse optimized execution before reading operands. Keep the transcriber limited to proposing exact row edits in scratch.
