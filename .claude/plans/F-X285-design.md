@@ -322,3 +322,24 @@ The feature stays within the existing binding ownership architecture and F285 ch
 - Shared consumers and the existing projections. Preserve the two immediate producer consumers and every retained owner fact, key and originating state. Apply the composition controls above across native current, held, fresh and reopened state. Preserve all actual qualified fallbacks and bound the diagnostic to the original measured ordinary routes.
 
 Adopt this independently reviewed design. The review SHA-256 is `6950b700f07ccbb839504025a546d9651ee1053588e3d11b0de57fa9094d1a3c`. The existing F-X285 implementation and final acceptance workflow applies. This revision changes the design only. The source repair and all pending actual gates remain open.
+
+## Q3978 same-base ordinary relationship writer pair
+
+Adopt the independently reviewed formatted B source on base 0a1df89170ada194f7abbbc6f7c11d8f70f9a3ff and tree 95a86cc9b89c2feb43fbb10f7e06e34a2df6eee3. The only product owner is the existing Native document.rs. B carries the adopted canonical SOURCE1 and SOURCE2 intent and the current F408 guard. The original compiled B role supplies the exact same-base public receipts. Its reviewed successor formats one production call and preserves the exact verified behavior. The formatted composition with Q4013 separately compiled and passed all seven Native controls, formatting and strict Clippy. The existing-module work observers and fault seams are test-private.
+
+The first ordinary opaque query keeps its original current and masked serialization, namespace replay, validation order and authoritative whole-writer fallback. Only the actual successful adjacent drawing canonicalization pair may offer its current raw bytes and writer record to the main-story relationship query. The record must pass the existing canonical purpose check. A changed effective replay has no reusable effective record. Its distinct original raw tuple may still qualify after the opaque query completes. Template callers, retained-output shortcuts, unavailable proofs and ordinary ordered-section records keep their original paths. Drop the pair and its borrows before any relationship or identifier mutation. No public API, retained cache, serialized output or baseline delta is expected.
+
+The independently reviewed actual build verified all seven exact Native controls and three separate source inventories. The same-base public A and B roles completed the original eighteen matched 25/100 operations across Document.replace_text_at, Paragraph.replace_text and Document.add_picture. Every pair kept the same typed result, semantic observations and exact complete saved and reopened package bytes. B removed three ordinary assembled writer observations and three ordinary canonical record copy observations per actual call. Both counters describe the same qualified writer path. Every other work class remained exact. FIRST and REMAINING have distinct direct owners and actual zero wait and drain, with separately pinned independent notes. The evidence qualifies this specific source change and three methods. Reply, separate cold and linear criteria, host limits, the actual release artifact and all original Mac timing remain independently due.
+
+### Local regression and integrated acceptance
+
+Use the exact original beforeimage and adopted candidate to assess work bounds. Preserve the seven same-file selectors, their marker-positive and missing/proof-off controls, distinct raw and effective replay evidence, first writer error, retained-source return, true template no-offer and actual warm F408 ordered-purpose decline. Preserve actual original ordered IDs, independent relationship results and complete package parity. The ignored historical Native selector still requires the exact six already pinned archives. Keep the original publicly checked replacement and picture routes, prior F408 ordinary output and the wider F285 Native, binding and verification obligations. Later combined integration needs exact source-ancestor and applicability review before reusing these work receipts. Existing noninstrumented timing qualification and all 49 unchanged hash baselines remain mandatory.
+
+### HLD impact
+
+- docs/hld/04-opc-and-packaging.md records the immediate writer-only raw source boundary and exact fallbacks.
+- docs/hld/12-testing-strategy.md records the actual paired writer bound, byte preservation and distinguishing negative controls.
+
+### Risk routing
+
+Apply the existing F285 checked-writer, same-call source authority, parser-adjacent namespace, shared consumers and performance clauses. Keep real independent held, fresh, save and reopen observations. Product adoption needs a reviewed amendment, exact tested source, independent microscope and applicable scoped and integrated verification. These source and metadata changes carry zero elapsed acceptance credit.

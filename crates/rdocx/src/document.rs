@@ -8884,6 +8884,55 @@ fn block_proofs_enabled() -> bool {
     }
 }
 
+// One successful ordinary unmasked writer result, local to a read-only pair.
+type MainRelationshipWriterSnapshot = (Vec<u8>, MainPartBlocks);
+
+#[cfg(test)]
+#[derive(Default)]
+struct Q3978Observation {
+    drop_assembly_record: bool,
+    forced_assembly_declines: usize,
+    whole_writer_fallbacks: usize,
+    writer_records: Vec<bool>,
+    caller_offers: Vec<bool>,
+    retained_output_offers: Vec<bool>,
+    consumer_reused_raw_bytes: Vec<usize>,
+    consumer_fresh_acquisitions: usize,
+    effective: Vec<(Vec<u8>, Vec<u8>, bool)>,
+}
+
+#[cfg(test)]
+thread_local! {
+    static Q3978_OBSERVATION: std::cell::RefCell<Option<Q3978Observation>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn q3978_record(note: impl FnOnce(&mut Q3978Observation)) {
+    Q3978_OBSERVATION.with(|state| {
+        if let Some(observation) = state.borrow_mut().as_mut() {
+            note(observation);
+        }
+    });
+}
+
+#[cfg(test)]
+fn q3978_observe(drop_assembly_record: bool) {
+    assert!(
+        Q3978_OBSERVATION
+            .replace(Some(Q3978Observation {
+                drop_assembly_record,
+                ..Default::default()
+            }))
+            .is_none()
+    );
+}
+
+#[cfg(test)]
+fn q3978_finish_observation() -> Q3978Observation {
+    Q3978_OBSERVATION.take().unwrap()
+}
+
 fn offered_canonical_blocks(blocks: Option<&MainPartBlocks>) -> Option<&MainPartBlocks> {
     block_proofs_enabled()
         .then_some(blocks)
@@ -13311,6 +13360,22 @@ impl MainPartBlocks {
         // A real writer error still returns before this test seam.
         #[cfg(test)]
         let assembled = if reference_order.is_some() && Q3974_FORCE_MAIN_PART_WHOLE.get() {
+            None
+        } else {
+            assembled
+        };
+        #[cfg(test)]
+        let assembled = if Q3978_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if let Some(observation) = state.as_mut().filter(|o| o.drop_assembly_record)
+                && assembled.is_some()
+            {
+                observation.forced_assembly_declines += 1;
+                true
+            } else {
+                false
+            }
+        }) {
             None
         } else {
             assembled
@@ -31347,6 +31412,7 @@ impl Document {
     fn opaque_relationship_ids_from_serialized_story(
         &self,
         modeled_relationships: &[String],
+        current_writer: Option<&mut Option<MainRelationshipWriterSnapshot>>,
     ) -> Result<Vec<String>> {
         // Without modeled candidates there is nothing to mask. An unchanged
         // typed story can inventory its exact retained source, including opaque
@@ -31406,6 +31472,8 @@ impl Document {
                 matches
             }
         {
+            #[cfg(test)]
+            q3978_record(|o| o.retained_output_offers.push(current_writer.is_some()));
             return relationship_ids_by_blocks(source, self.main_part_blocks.as_ref(), &[]);
         }
         let scanned;
@@ -31472,8 +31540,14 @@ impl Document {
                           blocked: Result<(Vec<u8>, Option<MainPartBlocks>)>|
          -> Result<(Vec<u8>, Option<MainPartBlocks>, bool)> {
             match blocked {
-                Ok((xml, record)) => Ok((xml, record, false)),
+                Ok((xml, record)) => {
+                    #[cfg(test)]
+                    q3978_record(|o| o.writer_records.push(record.is_some()));
+                    Ok((xml, record, false))
+                }
                 Err(_) => {
+                    #[cfg(test)]
+                    q3978_record(|o| o.whole_writer_fallbacks += 1);
                     // Preserve the authoritative full writer and its error.
                     let xml = document.to_xml()?;
                     note_staging_work(|work| {
@@ -31483,34 +31557,73 @@ impl Document {
                 }
             }
         };
+        let replay = |xml: &[u8],
+                      record: Option<&MainPartBlocks>,
+                      full: bool,
+                      query_source: Option<&MainPartBlocks>,
+                      owners: &[NestedNamespaceOwner]|
+         -> Result<Vec<u8>> {
+            let spans = if full {
+                self.main_part_blocks
+                    .as_ref()
+                    .and_then(|blocks| blocks.proved_namespace_spans(xml))
+            } else {
+                record.and_then(|record| {
+                    query_source
+                        .and_then(|source| record.masked_query_namespace_spans(xml, source))
+                        .or_else(|| record.proved_namespace_spans(xml))
+                })
+            };
+            replay_nested_namespace_declarations_with_spans(xml, owners, spans.as_deref())
+        };
         let serialize = |xml: Vec<u8>,
                          record: Option<MainPartBlocks>,
                          full: bool,
                          query_source: Option<&MainPartBlocks>,
                          owners: &[NestedNamespaceOwner]|
          -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
-            let spans = if full {
-                self.main_part_blocks
-                    .as_ref()
-                    .and_then(|blocks| blocks.proved_namespace_spans(&xml))
-            } else {
-                record.as_ref().and_then(|record| {
-                    query_source
-                        .and_then(|source| record.masked_query_namespace_spans(&xml, source))
-                        .or_else(|| record.proved_namespace_spans(&xml))
-                })
-            };
-            let replayed =
-                replay_nested_namespace_declarations_with_spans(&xml, owners, spans.as_deref())?;
+            let replayed = replay(&xml, record.as_ref(), full, query_source, owners)?;
             Ok(relationship_xml_from_replayed(replayed, Ok((xml, record))))
         };
         let owners_empty = nested_namespace_owners.is_empty();
         if modeled_relationships.is_empty() {
             if owners_empty {
                 let (current_xml, current_blocks) = self.canonical_source()?;
-                return relationship_ids_by_blocks(&current_xml, current_blocks.as_ref(), &[]);
+                let relationships =
+                    relationship_ids_by_blocks(&current_xml, current_blocks.as_ref(), &[])?;
+                if let Some(slot) = current_writer
+                    && let Some(record) = current_blocks
+                    && offered_canonical_blocks(Some(&record)).is_some()
+                {
+                    *slot = Some((current_xml, record));
+                }
+                return Ok(relationships);
             }
             let (xml, record, full) = raw_writer(&self.document, self.canonical_source())?;
+            if current_writer.is_some()
+                && !full
+                && offered_canonical_blocks(record.as_ref()).is_some()
+            {
+                let current_xml =
+                    replay(&xml, record.as_ref(), full, None, nested_namespace_owners)?;
+                let current_blocks = if xml == current_xml {
+                    record.as_ref()
+                } else {
+                    None
+                };
+                #[cfg(test)]
+                q3978_record(|o| {
+                    o.effective
+                        .push((xml.clone(), current_xml.clone(), current_blocks.is_some()))
+                });
+                let relationships = relationship_ids_by_blocks(&current_xml, current_blocks, &[])?;
+                if let Some(slot) = current_writer
+                    && let Some(record) = record
+                {
+                    *slot = Some((xml, record));
+                }
+                return Ok(relationships);
+            }
             let (current_xml, current_blocks) =
                 serialize(xml, record, full, None, nested_namespace_owners)?;
             return relationship_ids_by_blocks(&current_xml, current_blocks.as_ref(), &[]);
@@ -31522,8 +31635,28 @@ impl Document {
         } else {
             raw_writer(&self.document, self.canonical_source())?
         };
+        let keep_raw_for_pair = !owners_empty
+            && current_writer.is_some()
+            && !current_full
+            && offered_canonical_blocks(current_record.as_ref()).is_some();
+        let mut raw_record_for_pair = None;
         let (current_xml, current_blocks) = if owners_empty {
             (current_raw.clone(), current_record)
+        } else if keep_raw_for_pair {
+            let replayed = replay(
+                &current_raw,
+                current_record.as_ref(),
+                current_full,
+                None,
+                nested_namespace_owners,
+            )?;
+            if current_raw == replayed {
+                (replayed, current_record)
+            } else {
+                // Keep raw proof separate from the changed effective query bytes.
+                raw_record_for_pair = current_record;
+                (replayed, None)
+            }
         } else {
             serialize(
                 current_raw.clone(),
@@ -31533,6 +31666,16 @@ impl Document {
                 nested_namespace_owners,
             )?
         };
+        #[cfg(test)]
+        if keep_raw_for_pair {
+            q3978_record(|o| {
+                o.effective.push((
+                    current_raw.clone(),
+                    current_xml.clone(),
+                    current_blocks.is_some(),
+                ))
+            });
+        }
         let current_relationships =
             relationship_ids_by_blocks(&current_xml, current_blocks.as_ref(), &[])?;
         let mut masked = self.document.clone();
@@ -31620,10 +31763,25 @@ impl Document {
             Some(ids) => ids,
             None => relationship_ids_by_blocks(&masked_xml, masked_blocks.as_ref(), &[])?,
         };
-        Ok(masked_relationships
+        let relationships = masked_relationships
             .into_iter()
             .filter(|id| !masked_values.contains(id) && current_relationships.contains(id))
-            .collect())
+            .collect();
+        if let Some(slot) = current_writer {
+            if owners_empty {
+                if let Some(record) = current_blocks
+                    && offered_canonical_blocks(Some(&record)).is_some()
+                {
+                    *slot = Some((current_xml, record));
+                }
+            } else if keep_raw_for_pair
+                && let Some(record) = raw_record_for_pair.or(current_blocks)
+                && offered_canonical_blocks(Some(&record)).is_some()
+            {
+                *slot = Some((current_raw, record));
+            }
+        }
+        Ok(relationships)
     }
 
     /// Keep a main-part relationship id from staging renumbering until the
@@ -31783,7 +31941,7 @@ impl Document {
                 }
             }
         });
-        self.opaque_relationship_ids_from_serialized_story(&modeled_story_relationships)?;
+        self.opaque_relationship_ids_from_serialized_story(&modeled_story_relationships, None)?;
         let (xml, blocks) = self.canonical_source()?;
         relationship_ids_by_blocks(&xml, blocks.as_ref(), &self.body_namespace_bindings)?;
         authored_drawing_slots_by_blocks(&xml, blocks.as_ref(), &[], &HashSet::new())?;
@@ -31931,12 +32089,21 @@ impl Document {
             .unwrap_or_default();
         #[cfg(test)]
         eprintln!("FX211_DRAWING_STAGE opaque-before");
-        let mut opaque_relationships =
-            self.opaque_relationship_ids_from_serialized_story(&modeled_story_relationships)?;
-        #[cfg(test)]
-        eprintln!("FX211_DRAWING_STAGE opaque-after");
-        opaque_relationships.retain(|id| !nested_relationships.contains(id));
-        let mut story_relationships = self.main_story_relationship_ids();
+        let (mut opaque_relationships, mut story_relationships) = {
+            #[cfg(test)]
+            q3978_record(|o| o.caller_offers.push(template.is_none()));
+            let mut current_writer = None;
+            let mut opaque_relationships = self.opaque_relationship_ids_from_serialized_story(
+                &modeled_story_relationships,
+                template.is_none().then_some(&mut current_writer),
+            )?;
+            #[cfg(test)]
+            eprintln!("FX211_DRAWING_STAGE opaque-after");
+            opaque_relationships.retain(|id| !nested_relationships.contains(id));
+            let story_relationships = self.main_story_relationship_ids(current_writer.as_ref());
+            // Drop writer bytes and staged record owners before pending IDs mutate.
+            (opaque_relationships, story_relationships)
+        };
         let relationships = self
             .package
             .get_part_rels(&owner)
@@ -32592,7 +32759,10 @@ impl Document {
         parts
     }
 
-    fn main_story_relationship_ids(&self) -> Vec<String> {
+    fn main_story_relationship_ids(
+        &self,
+        current_writer: Option<&MainRelationshipWriterSnapshot>,
+    ) -> Vec<String> {
         let mut modeled = Vec::new();
         collect_relationship_ids(&self.document.body.content, &mut modeled);
         if let Some(section) = &self.document.body.sect_pr {
@@ -32614,10 +32784,26 @@ impl Document {
             .cloned()
             .chain(nested.iter().cloned())
             .collect::<HashSet<_>>();
-        if let Ok((xml, blocks)) = self.canonical_source()
+        let fresh;
+        let source = match current_writer {
+            Some((xml, record)) if offered_canonical_blocks(Some(record)).is_some() => {
+                #[cfg(test)]
+                q3978_record(|o| o.consumer_reused_raw_bytes.push(xml.len()));
+                Ok((xml.as_slice(), Some(record)))
+            }
+            _ => {
+                #[cfg(test)]
+                q3978_record(|o| o.consumer_fresh_acquisitions += 1);
+                fresh = self.canonical_source();
+                fresh
+                    .as_ref()
+                    .map(|(xml, blocks)| (xml.as_slice(), blocks.as_ref()))
+            }
+        };
+        if let Ok((xml, blocks)) = source
             && let Some(ordered) = {
-                if let Some(all) = offered_canonical_blocks(blocks.as_ref())
-                    .and_then(|blocks| blocks.proved_relationship_ids(&xml, &[]))
+                if let Some(all) = offered_canonical_blocks(blocks)
+                    .and_then(|blocks| blocks.proved_relationship_ids(xml, &[]))
                 {
                     let mut seen = HashSet::new();
                     let ordered = all
@@ -32627,7 +32813,7 @@ impl Document {
                     (ordered.len() == semantic.len()).then_some(ordered)
                 } else {
                     note_staging_work(|work| work.canonicalized += xml.len());
-                    authored_relationship_ids_in_source_order(&xml, &semantic)
+                    authored_relationship_ids_in_source_order(xml, &semantic)
                 }
             }
         {
@@ -53077,12 +53263,12 @@ impl Document {
     }
 
     fn prune_unreachable_authored_section_stories(&mut self, removed: &[HdrFtrRef]) -> Result<()> {
-        let modeled_ids = self.main_story_relationship_ids();
+        let modeled_ids = self.main_story_relationship_ids(None);
         let mut active_ids = modeled_ids
             .iter()
             .map(String::as_str)
             .collect::<HashSet<_>>();
-        let opaque_ids = self.opaque_relationship_ids_from_serialized_story(&modeled_ids)?;
+        let opaque_ids = self.opaque_relationship_ids_from_serialized_story(&modeled_ids, None)?;
         active_ids.extend(opaque_ids.iter().map(String::as_str));
         // Imported producer parts stay in the package. Retire only their qualified
         // marker spans when no modeled, inherited or opaque physical use survives.
@@ -90461,6 +90647,150 @@ mod tests {
         }
     }
 
+    #[cfg(debug_assertions)]
+    #[test]
+    #[ignore = "requires the six retained F285 DOCX archives"]
+    fn f285_ordinary_relationship_writer_pair_discriminator() {
+        use sha2::{Digest, Sha256};
+
+        struct PairObservation {
+            opaque: Vec<String>,
+            story: Vec<String>,
+            snapshot_bytes: Option<usize>,
+            work: std::collections::BTreeMap<String, [usize; 2]>,
+        }
+
+        fn observe(document: &Document, offer: bool) -> PairObservation {
+            let mut modeled = Vec::new();
+            collect_relationship_ids(&document.document.body.content, &mut modeled);
+            if let Some(section) = &document.document.body.sect_pr {
+                for reference in section.header_refs.iter().chain(&section.footer_refs) {
+                    if !modeled.contains(&reference.rel_id) {
+                        modeled.push(reference.rel_id.clone());
+                    }
+                }
+            }
+            let package = document.package.clone();
+            let _ = Document::take_transaction_outputs();
+            let mut slot = None;
+            let opaque = document
+                .opaque_relationship_ids_from_serialized_story(&modeled, offer.then_some(&mut slot))
+                .unwrap();
+            let story = document.main_story_relationship_ids(slot.as_ref());
+            let snapshot_bytes = slot.as_ref().map(|(xml, _)| xml.len());
+            let work = Document::take_transaction_outputs();
+            assert!(document.package.same_package_as(&package));
+            PairObservation {
+                opaque,
+                story,
+                snapshot_bytes,
+                work,
+            }
+        }
+
+        fn pair(label: &str, bytes: &[u8], control: bool) {
+            let probe = Document::from_bytes(bytes).unwrap();
+            let raw = probe.package.get_part(&probe.doc_part_name).unwrap();
+            let owners = nested_modeled_namespace_owners(raw).unwrap();
+            let unchanged = probe.unchanged_main_part().is_some();
+
+            let offered = observe(&Document::from_bytes(bytes).unwrap(), true);
+            let separate = observe(&Document::from_bytes(bytes).unwrap(), false);
+            assert_eq!(offered.opaque, separate.opaque, "{label}");
+            assert_eq!(offered.story, separate.story, "{label}");
+            assert_eq!(separate.snapshot_bytes, None, "{label}");
+
+            let count = |observed: &PairObservation, key| {
+                observed.work.get(key).copied().unwrap_or_default()
+            };
+            let copy = "ordinary.canonical_record_copy";
+            let assembled = "ordinary.assembled_current_writer";
+            let normalized = "ordinary.normalized_opening_copy";
+            if control {
+                assert!(owners.is_empty());
+                assert!(!offered.story.is_empty());
+                let removed_bytes = offered.snapshot_bytes.expect("eligible ordinary writer");
+                let [copies, bytes] = count(&offered, copy);
+                assert_eq!(count(&separate, copy), [copies + 1, bytes + removed_bytes]);
+                let [assembled_calls, assembled_bytes] = count(&offered, assembled);
+                let [normalized_calls, normalized_bytes] = count(&offered, normalized);
+                let [separate_assembled_calls, separate_assembled_bytes] =
+                    count(&separate, assembled);
+                let [separate_normalized_calls, separate_normalized_bytes] =
+                    count(&separate, normalized);
+                assert_eq!(
+                    [
+                        separate_assembled_calls + separate_normalized_calls,
+                        separate_assembled_bytes + separate_normalized_bytes,
+                    ],
+                    [
+                        assembled_calls + normalized_calls + 1,
+                        assembled_bytes + normalized_bytes + removed_bytes,
+                    ],
+                );
+            }
+            eprintln!(
+                "F285_WRITER_PAIR label={label} owners={} unchanged={unchanged} snapshot_bytes={:?} offered={:?} separate={:?}",
+                owners.len(),
+                offered.snapshot_bytes,
+                [
+                    count(&offered, copy),
+                    count(&offered, assembled),
+                    count(&offered, normalized)
+                ],
+                [
+                    count(&separate, copy),
+                    count(&separate, assembled),
+                    count(&separate, normalized)
+                ],
+            );
+        }
+
+        let fixtures = std::path::PathBuf::from(
+            std::env::var_os("RDOCX_F285_WRITER_PAIR_FIXTURES")
+                .expect("exact retained archive seat"),
+        );
+        for (name, expected) in [
+            (
+                "25-input.docx",
+                "14cc3483bd2d45043887df51e2a27c02d97defaddaad7e7fba13fdfc08b62105",
+            ),
+            (
+                "25-saved.docx",
+                "7cc76bf44d663ddf8fb7462ac3a0c1a0a916e148711dfe0bbec7707071dc40cb",
+            ),
+            (
+                "25-reopened.docx",
+                "7cc76bf44d663ddf8fb7462ac3a0c1a0a916e148711dfe0bbec7707071dc40cb",
+            ),
+            (
+                "100-input.docx",
+                "5ac59b46f6491ce47570923e3ca8e1cccc2f9c409fe3d8c6763e6f700966e85f",
+            ),
+            (
+                "100-saved.docx",
+                "71a200d3b449dcebed393f3fa1e55cc71a2060f1343b5f3ea659983531e2dbd1",
+            ),
+            (
+                "100-reopened.docx",
+                "71a200d3b449dcebed393f3fa1e55cc71a2060f1343b5f3ea659983531e2dbd1",
+            ),
+        ] {
+            let bytes = std::fs::read(fixtures.join(name)).unwrap();
+            let digest = Sha256::digest(&bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>();
+            assert_eq!(digest, expected, "{name}");
+            pair(name, &bytes, false);
+        }
+
+        let mut control = Document::new();
+        control.add_paragraph("ordinary writer pair");
+        control.set_header("modeled header");
+        pair("eligible-control", &control.to_bytes().unwrap(), true);
+    }
+
     #[test]
     fn final_gate_masked_queries_transport_only_closed_matching_occurrences() {
         let mut document = Document::new();
@@ -90498,11 +90828,11 @@ mod tests {
             Some(xml_relationship_ids_in_order_with_bindings(&xml, &[]).unwrap())
         );
         let actual = document
-            .opaque_relationship_ids_from_serialized_story(std::slice::from_ref(&id))
+            .opaque_relationship_ids_from_serialized_story(std::slice::from_ref(&id), None)
             .unwrap();
         let off = CanonicalBlockProofOff::enter();
         let whole = document
-            .opaque_relationship_ids_from_serialized_story(std::slice::from_ref(&id))
+            .opaque_relationship_ids_from_serialized_story(std::slice::from_ref(&id), None)
             .unwrap();
         drop(off);
         assert_eq!(actual, whole);
@@ -91905,13 +92235,13 @@ mod tests {
                 #[cfg(debug_assertions)]
                 let _ = take_staging_work();
                 let actual = document
-                    .opaque_relationship_ids_from_serialized_story(&["rIdLink".to_owned()])
+                    .opaque_relationship_ids_from_serialized_story(&["rIdLink".to_owned()], None)
                     .unwrap();
                 #[cfg(debug_assertions)]
                 let work = take_staging_work();
                 let off = CanonicalBlockProofOff::enter();
                 let expected = document
-                    .opaque_relationship_ids_from_serialized_story(&["rIdLink".to_owned()])
+                    .opaque_relationship_ids_from_serialized_story(&["rIdLink".to_owned()], None)
                     .unwrap();
                 drop(off);
                 assert_eq!(actual, expected);
@@ -92561,7 +92891,7 @@ mod tests {
             xml_relationship_ids_in_order_with_bindings(&replayed, &[])
         }
         fn assert_same_opaque(label: &str, document: &Document) {
-            let fresh = document.opaque_relationship_ids_from_serialized_story(&[]);
+            let fresh = document.opaque_relationship_ids_from_serialized_story(&[], None);
             #[cfg(debug_assertions)]
             let legacy = without_staging_work(|| legacy_opaque(document));
             #[cfg(not(debug_assertions))]
@@ -92769,7 +93099,7 @@ mod tests {
             xml_relationship_ids_in_order_with_bindings(&replayed, &[])
         }
         fn assert_same(label: &str, document: &Document) {
-            let fresh = document.opaque_relationship_ids_from_serialized_story(&[]);
+            let fresh = document.opaque_relationship_ids_from_serialized_story(&[], None);
             let legacy = legacy_opaque(document);
             match (&fresh, &legacy) {
                 (Ok(fresh_ids), Ok(legacy_ids)) => assert_eq!(
@@ -101106,6 +101436,310 @@ mod tests {
         opened.main_body_scans.lock().unwrap().serialized = Some(record);
         assert!(opened.serialized_main_part_matches(&canonical).unwrap());
         assert!(!opened.serialized_main_part_matches(&ordinary).unwrap());
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn q3978_writer_pair_refuses_real_warm_ordinary_order_record() {
+        let (original, references) = q3974_section_order_archives([false, true, false, true]);
+        let mut warmed = Document::from_bytes(&original).unwrap();
+        warmed.add_paragraph("new sibling");
+        let first = warmed.to_bytes().unwrap();
+        let second = warmed.to_bytes().unwrap();
+        assert_eq!(first, second);
+        assert_eq!(
+            q3974_package_reference_order(&second, &references),
+            [0, 1, 2, 3]
+        );
+
+        let mut reopened = Document::from_bytes(&second).unwrap();
+        reopened.add_paragraph("reopened sibling");
+        let (ordinary, record, retire) = reopened
+            .serialized_main_part_with_order(None, None, true)
+            .unwrap();
+        let mut record = record.expect("actual ordered writer record");
+        assert!(!retire);
+        assert!(record.ordinary_reference_order);
+        assert_eq!(
+            q3974_nested_reference_order(&ordinary, &references),
+            [0, 1, 2, 3]
+        );
+        record.part = Some(Arc::new(ordinary.clone()));
+        let supplied = (ordinary, record);
+        assert!(offered_canonical_blocks(Some(&supplied.1)).is_none());
+
+        let canonical = reopened.serialized_main_part().unwrap().0;
+        assert_eq!(
+            q3974_nested_reference_order(&canonical, &references),
+            [0, 2, 1, 3]
+        );
+        let without_offer = reopened.clone_for_staging();
+        let with_ordered_offer = reopened.clone_for_staging();
+        let _ = Document::take_transaction_outputs();
+        let expected = without_offer.main_story_relationship_ids(None);
+        let fallback_work = Document::take_transaction_outputs();
+        assert!(fallback_work["ordinary.canonical_record_copy"][0] > 0);
+        let actual = with_ordered_offer.main_story_relationship_ids(Some(&supplied));
+        let refused_work = Document::take_transaction_outputs();
+        assert_eq!(actual, expected);
+        assert_eq!(refused_work, fallback_work);
+    }
+
+    #[test]
+    fn q3978_writer_pair_splits_real_changed_effective_and_raw_records() {
+        for modeled_header in [false, true] {
+            let (document, modeled) = q3978_replayed_control(modeled_header);
+            let package = document.package.clone();
+            let original = package.get_part(&document.doc_part_name).unwrap();
+            let owners = nested_modeled_namespace_owners(original).unwrap();
+            assert_eq!(owners.len(), 1);
+            assert!(!document.opened_main_still_serializes());
+            let (expected_raw, expected_record) = document.canonical_source().unwrap();
+            let expected_record = expected_record.expect("real raw canonical record");
+            let spans = expected_record.proved_namespace_spans(&expected_raw);
+            let expected_effective = replay_nested_namespace_declarations_with_spans(
+                &expected_raw,
+                &owners,
+                spans.as_deref(),
+            )
+            .unwrap();
+            assert_ne!(expected_raw, expected_effective);
+
+            let mut slot = None;
+            q3978_observe(false);
+            let actual = document
+                .opaque_relationship_ids_from_serialized_story(&modeled, Some(&mut slot))
+                .unwrap();
+            let read = q3978_finish_observation();
+            let supplied = slot.expect("the actual raw tuple is still eligible");
+            assert_eq!(supplied.0, expected_raw);
+            assert_eq!(supplied.1.part.as_deref(), Some(&expected_raw));
+            assert_eq!(
+                read.effective,
+                [(expected_raw, expected_effective, false)],
+                "the reached effective replay must discard the raw record"
+            );
+            assert_eq!(read.writer_records.first(), Some(&true));
+            assert_eq!(
+                read.writer_records.len(),
+                if modeled_header { 2 } else { 1 }
+            );
+
+            let (separate, separate_modeled) = q3978_replayed_control(modeled_header);
+            assert_eq!(separate_modeled, modeled);
+            let without_offer = separate
+                .opaque_relationship_ids_from_serialized_story(&modeled, None)
+                .unwrap();
+            assert_eq!(actual, without_offer);
+
+            #[cfg(debug_assertions)]
+            let _ = Document::take_transaction_outputs();
+            q3978_observe(false);
+            let offered_story = document.main_story_relationship_ids(Some(&supplied));
+            let offered_query = q3978_finish_observation();
+            assert_eq!(offered_query.consumer_reused_raw_bytes, [supplied.0.len()]);
+            assert_eq!(offered_query.consumer_fresh_acquisitions, 0);
+            #[cfg(debug_assertions)]
+            let offered_work = Document::take_transaction_outputs();
+            q3978_observe(false);
+            let separate_story = separate.main_story_relationship_ids(None);
+            let separate_query = q3978_finish_observation();
+            assert!(separate_query.consumer_reused_raw_bytes.is_empty());
+            assert_eq!(separate_query.consumer_fresh_acquisitions, 1);
+            #[cfg(debug_assertions)]
+            {
+                let separate_work = Document::take_transaction_outputs();
+                assert!(!offered_work.contains_key("ordinary.canonical_record_copy"));
+                assert_eq!(
+                    separate_work["ordinary.canonical_record_copy"],
+                    [1, supplied.0.len()]
+                );
+            }
+            assert_eq!(offered_story, separate_story);
+            assert!(document.package.same_package_as(&package));
+            assert!(separate.package.same_package_as(&package));
+        }
+    }
+
+    #[test]
+    fn q3978_writer_pair_retained_source_declines_actual_offer() {
+        let open = || {
+            issue407_document(
+                &format!(
+                    r#"<w:p xmlns:localRel="{}"><w:r><w:t>retained text</w:t><w:custom localRel:id="rId&#52;0"/></w:r></w:p>"#,
+                    drawing_ns::R,
+                ),
+                true,
+            )
+        };
+        let offered = open();
+        let separate = open();
+        let retained = offered.package.get_part(&offered.doc_part_name).unwrap();
+        assert!(offered.opened_main_still_serializes());
+        assert!(offered.kept_main_part().is_some());
+        let mut modeled = Vec::new();
+        collect_relationship_ids(&offered.document.body.content, &mut modeled);
+        assert!(modeled.is_empty());
+        assert!(
+            offered
+                .document
+                .body
+                .sect_pr
+                .as_ref()
+                .is_none_or(|section| {
+                    section.header_refs.is_empty() && section.footer_refs.is_empty()
+                })
+        );
+        let expected = xml_relationship_ids_in_order_with_bindings(retained, &[]).unwrap();
+        assert_eq!(expected, ["rId40"]);
+        let package = offered.package.clone();
+        let mut slot = None;
+        q3978_observe(false);
+        let with_offer = offered
+            .opaque_relationship_ids_from_serialized_story(&modeled, Some(&mut slot))
+            .unwrap();
+        let reached = q3978_finish_observation();
+        assert_eq!(reached.retained_output_offers, [true]);
+        assert!(reached.writer_records.is_empty());
+        assert!(reached.effective.is_empty());
+        assert!(slot.is_none());
+
+        q3978_observe(false);
+        let without_offer = separate
+            .opaque_relationship_ids_from_serialized_story(&modeled, None)
+            .unwrap();
+        let unoffered = q3978_finish_observation();
+        assert_eq!(unoffered.retained_output_offers, [false]);
+        assert!(unoffered.writer_records.is_empty());
+        assert_eq!(with_offer, expected);
+        assert_eq!(without_offer, expected);
+        assert_eq!(
+            offered.main_story_relationship_ids(slot.as_ref()),
+            separate.main_story_relationship_ids(None)
+        );
+        assert!(offered.package.same_package_as(&package));
+        assert!(separate.package.same_package_as(&package));
+    }
+
+    #[test]
+    fn q3978_writer_pair_declines_proof_off_and_actual_missing_record() {
+        for proof_off in [true, false] {
+            let (document, modeled) = q3978_replayed_control(true);
+            let package = document.package.clone();
+            let mut slot = None;
+            let guard = proof_off.then(CanonicalBlockProofOff::enter);
+            q3978_observe(!proof_off);
+            let actual = document
+                .opaque_relationship_ids_from_serialized_story(&modeled, Some(&mut slot))
+                .unwrap();
+            let read = q3978_finish_observation();
+            drop(guard);
+            assert!(slot.is_none());
+            assert!(read.effective.is_empty(), "no eligible split was entered");
+            assert_eq!(
+                read.writer_records.first(),
+                Some(&proof_off),
+                "a real record is disabled in one seat and absent in the other"
+            );
+            assert_eq!(read.forced_assembly_declines > 0, !proof_off);
+            let (separate, separate_modeled) = q3978_replayed_control(true);
+            assert_eq!(separate_modeled, modeled);
+            assert_eq!(
+                actual,
+                separate
+                    .opaque_relationship_ids_from_serialized_story(&modeled, None)
+                    .unwrap()
+            );
+            assert_eq!(
+                document.main_story_relationship_ids(slot.as_ref()),
+                separate.main_story_relationship_ids(None)
+            );
+            assert!(document.package.same_package_as(&package));
+        }
+    }
+
+    #[test]
+    fn q3978_writer_pair_preserves_full_writer_first_error() {
+        for offer in [false, true] {
+            let (mut document, modeled) = q3978_replayed_control(true);
+            let mut edge =
+                rdocx_oxml::borders::CT_BorderEdge::new(rdocx_oxml::shared::ST_Border::Single);
+            edge.source_xml = Some(b"<w:top/>".to_vec());
+            document
+                .add_paragraph("existing started border refusal")
+                .inner
+                .properties
+                .get_or_insert_with(Default::default)
+                .borders = Some(Box::new(rdocx_oxml::borders::CT_PBdr {
+                top: Some(edge),
+                ..Default::default()
+            }));
+            let expected: Error = document.document.to_xml().unwrap_err().into();
+            assert!(matches!(&expected, Error::Oxml(_)));
+            let package = document.package.clone();
+            let model = document.document.clone();
+            let mut slot = None;
+            q3978_observe(false);
+            let actual = document
+                .opaque_relationship_ids_from_serialized_story(&modeled, offer.then_some(&mut slot))
+                .unwrap_err();
+            let read = q3978_finish_observation();
+            assert_eq!(read.whole_writer_fallbacks, 1);
+            assert!(read.effective.is_empty());
+            assert!(slot.is_none());
+            assert_eq!(
+                std::mem::discriminant(&actual),
+                std::mem::discriminant(&expected)
+            );
+            assert_eq!(actual.to_string(), expected.to_string());
+            assert_eq!(document.document, model);
+            assert!(document.package.same_package_as(&package));
+        }
+    }
+
+    #[test]
+    fn q3978_writer_pair_preserves_actual_template_no_offer() {
+        q3978_observe(false);
+        super::scoped_template_drawing_reparse_keeps_text_for_actual_next_writer();
+        let read = q3978_finish_observation();
+        assert!(read.caller_offers.contains(&false));
+        assert!(read.caller_offers.iter().all(|offer| !offer));
+        assert!(read.effective.is_empty());
+    }
+
+    fn q3978_replayed_control(modeled_header: bool) -> (Document, Vec<String>) {
+        const W15: &str = "http://schemas.microsoft.com/office/word/2012/wordml";
+        let declaration = format!(r#" xmlns:w15="{W15}""#);
+        let mut document = issue407_document(
+            &format!(
+                r#"<w:sdt{declaration}><w:sdtPr><w:tag w:val="rows"/><w15:repeatingSection/></w:sdtPr><w:sdtContent><w:sdt><w:sdtPr><w15:repeatingSectionItem/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>retained owner</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>"#
+            ),
+            true,
+        );
+        let part = document.package.get_part(&document.doc_part_name).unwrap();
+        let original = std::str::from_utf8(part).unwrap();
+        let changed = original
+            .replacen(&format!("<w:sdt{declaration}>"), "<w:sdt>", 1)
+            .replacen("<w:document ", &format!("<w:document{declaration} "), 1);
+        assert_ne!(changed, original);
+        document.document =
+            DocumentModel::unproved(CT_Document::from_xml(changed.as_bytes()).unwrap());
+        document.add_paragraph("ordinary edit");
+        if modeled_header {
+            document
+                .set_header_footer_part("modeled header", true, HdrFtrType::Default)
+                .unwrap();
+        }
+        let modeled = document
+            .document
+            .body
+            .sect_pr
+            .iter()
+            .flat_map(|section| section.header_refs.iter())
+            .map(|reference| reference.rel_id.clone())
+            .collect::<Vec<_>>();
+        assert_eq!(modeled.len(), usize::from(modeled_header));
+        (document, modeled)
     }
 
     #[test]
@@ -134774,7 +135408,7 @@ fn fx397_real_allocator_avoids_original_opaque_sentinel_ids() {
     let before = format!("{:?}", document.document);
     assert_eq!(
         document
-            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()], None)
             .unwrap(),
         expected
     );
@@ -134791,7 +135425,7 @@ fn fx397_real_allocator_avoids_original_opaque_sentinel_ids() {
     }
     assert_eq!(
         document
-            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()], None)
             .unwrap(),
         expected
     );
@@ -134826,7 +135460,7 @@ fn fx397_collapsed_and_raw_only_links_follow_actual_publication() {
     let before = format!("{:?}", raw_only.document);
     assert!(
         raw_only
-            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()], None)
             .unwrap()
             .is_empty(),
         "the raw-boundary typed wrapper emits its actual current modeled ID"
@@ -135043,7 +135677,7 @@ fn fx397_public_removal_collapses_a_link_with_retained_revision() {
     );
     assert!(
         document
-            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()], None)
             .unwrap()
             .is_empty()
     );
@@ -135085,7 +135719,7 @@ fn fx397_canonical_empty_raw_link_keeps_its_unmodeled_occurrence() {
     }));
     assert_eq!(
         document
-            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()])
+            .opaque_relationship_ids_from_serialized_story(&["rIdLink".into()], None)
             .unwrap(),
         ["rIdLink"]
     );
