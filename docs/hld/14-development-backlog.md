@@ -17846,7 +17846,7 @@ S96.1 finding under F-X285. The paired reply histories only compared outputs bet
 
 ### Q-S961-INT-4023, Preserve the exact crate dry run within the authorized final CI route
 
-S96.1 finding under final package verification. Cargo 1.97.1 initializes its registry client before exact workspace publish dry-run verification and exits in offline mode. Prepare an independent design for the same package dry run in the already authorized final CI dispatch. Registry-read scope requires the pending user decision. Retain the original complete archive and compile gate.
+S96.1 finding under final package verification. Cargo 1.97.1 initializes its registry client before exact workspace publish dry-run verification and exits in offline mode. Prepare an independent design for the same package dry run in the already authorized final CI dispatch. The user approved registry reads within that isolated dry run. The job uses no publishing credentials. Retain the original complete archive and compile gate.
 
 ### Q-S961-INT-4024, Use the binding test's supported Python error extraction
 
@@ -18531,3 +18531,259 @@ S96.1 finding. The first actual evidence note gave one member count for both Rep
 ### Q-S961-INT-4194, Prove refreshed Reply owner compatibility independently of byte equality
 
 S96.1 finding. All six exact post-write and refreshed main XML byte pairs agree. The actual original selector and refreshed Body fingerprints differ on each case. Preserve the fresh fingerprint and owner checks, selected parent and reply markers and existing error order. A later candidate must prove the real refreshed identity before borrowing any buffer or claiming saved work.
+
+### Q-S961-INT-4195, Retain the actual Reply control package bytes
+
+S96.1 finding. The private Native control checked the ordinary next Reply and reopened output in memory but did not retain either complete package. Preserve the unchanged receiver and held archive evidence, and attach the actual successful next save and its reopened output under the original owned control.
+
+### Q-S961-INT-4196, Verify the typed distinct ordinary supervisor streams
+
+S96.1 finding. The new ordinary identity owner did not require typed process-group IDs, distinct original stream identities or regular held files with typed byte counts. Bind both exact physical stream receipts and the actual typed supervisor exit before installing the current ordinary wheel.
+
+### Q-S961-INT-4197, Verify the typed original projector process and streams
+
+S96.1 finding. The envelope analyser validated one process ID type and checked the original projector stream inode separately from the stream contents. Require exact typed direct process and group IDs, two distinct original stream identities and original stream bytes from the same held regular descriptors.
+
+### Q-S961-INT-4198, Bound cleanup of the original parser process
+
+S96.1 finding. The envelope syntax owner retried communicate without a deadline after signaling the original parser group. Bound the cleanup wait and preserve the exact typed adverse process receipt and unresolved group custody when it fails to drain.
+
+### Q-S961-INT-4199, Preserve the Native control source on an unresolved compiler or selector group
+
+S96.1 finding. The combined test owner can start a further child, or restore an original source file while a compiler or selector group remains unresolved. Stop new children, preserve exact held scope and reversal inputs, and restore only after the actual group is confirmed drained.
+
+### Q-S961-INT-4200, Rejoin exact Native control captures by held stream identity
+
+S96.1 finding. The combined test owner reread captured streams by path, size and hash alone even when device and inode were pinned. Preserve the distinct original typed stream identities and checked direct child PID during evidence consumption.
+
+### Q-S961-INT-4201, Format the Reply fixture through its actual run
+
+S96.1 finding. The isolated Native compile reached a method-resolution error because the new Reply fixture called a run formatting operation on a Paragraph. Use the existing run authoring API to retain the fixture's explicit bold property and original boundaries. Preserve the original failed compile and restored source.
+
+### Q-S961-INT-4202, Join the current route-only launcher by its actual name
+
+S96.1 finding. The route-only owner renamed the direct launcher to ROOT-PREPARE.py but its admission still looked for the earlier ROOT-PARITY.py manifest member. Bind the exact new launcher and preserve route-only authority.
+
+### Q-S961-INT-4203, Verify Native controls with interleaved libtest output
+
+S96.1 finding. The four instrumented Reply tests each exited zero and produced one exact successful libtest result. The outer proof validator expected the selector and its success on one physical line. With the original uncaptured output, libtest puts the test diagnostic on the selector line and its success on the following line. Verify the exact selector, its matching success, the single-test summary and typed direct wait without altering any retained log. Preserve the adverse outer result separately.
+
+### Q-S961-INT-4204, Keep the Stage06 compiler claim while an original group is held
+
+S96.1 finding. The current Stage06 controller cleared its compiler claim even when the shared child owner could not verify the original process group drained. Retain actual pending ownership and keep the exact current compiler lane until the original group is confirmed drained.
+
+### Q-S961-INT-4205, Compare the staged Paragraph byte count with the length of its raw operand
+
+S96.1 finding. The passive Native control reader compared the integer materialization count with the complete raw byte array instead of its length. Validate the exact array and compare its length with the held materialization count. Preserve the failed passive attempt and original successful product child evidence.
+
+### Q-S961-INT-4206, Retain original factory standard output and error stream identities
+
+S96.1 finding. The F-X294 factory owner did not record or reconcile the original separate stream descriptors for its controller and each factory. Record device and inode identities at start and bind the original held streams and terminal pins on release. Keep the four original factory cases and untimed scope.
+
+### Q-S961-INT-4207, Bind the exact manifest declared by the F-X294 parity review
+
+S96.1 finding. The current factory owner did not require the manifest field in the independent actual parity note. Require the one exact manifest match in addition to the already sealed parity source and outcome. Preserve the current and historical parity evidence.
+
+### Q-S961-INT-4208, Distinguish retained template metadata from executable patch owners
+
+S96.1 finding. The F-X286 composition plan listed the unchanged Native template owner as a literal patch even though the independently approved foundation records identical source and candidate digests and provides no template hunk. Record twelve literal patches, one metadata-only retained owner and two foundation transplants. Keep the complete fifteen-owner foundation and the scoped raw-positive plan.
+
+### Q-S961-INT-4209, Bind the original fixture export stream identity in the Paragraph Binding owner
+
+S96.1 finding. The Paragraph Binding owner compared exact four-field held fixture export references to an operand with no filesystem identity. Carry the original recorded identity on the configured fixture wait. Keep the strict joins to the successful original Native export and the independently reviewed passive result.
+
+### Q-S961-INT-4210, Preserve original factory streams after an adverse confirmed drain
+
+S96.1 finding. The F-X294 owner conflated physical process-group drain with successful qualification. Preserve original stream captures after a physically drained fallback hold, record the hold and adverse disposition, and deny acceptance to that outcome. Decline stream qualification while drain remains uncertain.
+
+### Q-S961-INT-4211, Require the observed Stage06 release before F-X294 timing
+
+S96.1 finding. The disabled timing owner only tested mutable compiler lane labels. Bind the exact original workspace owner and observed process-group exit, terminal and physical compiler lock release before quiet admission. Keep the original lease and final timing rules.
+
+### Q-S961-INT-4212, Retain the physical compiler lock for unresolved Paragraph diagnostic children
+
+S96.1 finding. The private Dev B builder kept the active claim on an unresolved child but returned through the physical lock context. Keep that lock and the original claim until independently observed exact process-group drain and source thaw. Preserve the adverse build and capture records. Keep the no-clock scope.
+
+### Q-S961-INT-4213, Distinguish prelaunch Paragraph transport failures from unresolved children
+
+S96.1 finding. The build observer enters its pending child loop for an original request or stream preparation failure before the engine is called. Retain immutable positive evidence of pre-execute refusal, preserve its adverse result, and release custody when no child started and prior thaw is safe. An ambiguous engine or started child still requires original custody review.
+
+### Q-S961-INT-4214, Retain all scoped Reply RED layout observations before asserting
+
+S96.1 finding. The new detached Reply work check asserted during the first old-source observation. Accumulate the ordered size and input history records after each original semantic check. Assert the full labelled set afterward so the single RED failure can establish every original old-source observation. Keep the six installed histories and their full saved and reopened archives as independent prerequisites.
+
+### Q-S961-INT-4215, Distinguish descriptor preparation from spawn-capable transport entry
+
+S96.1 finding. The Paragraph custody guard marks engine entry before preparing its original descriptor identities. A descriptor failure therefore waits for a process receipt although the original spawn-capable delegate was never called. Register the attempt first and mark the single actual delegate entry immediately before it is called. Preserve the original adverse no-spawn outcome for a proved earlier failure and keep the physical and logical claims for an ambiguous entered delegate.
+
+### Q-S961-INT-4216, Preserve the original Native companion operation count criterion
+
+S96.1 finding. The disabled fact projection design declared zero mandatory during each selected operation. The original A286-13 contract requires zero during edit setup, equality during each original operation when a checked side exists, and disclosure of a nonzero operation count. Preserve zero as the operation prediction and report a reached nonzero value under the original equality and absence rules.
+
+### Q-S961-INT-4217, Accept genuine Stage06 OS wait provenance without inventing a transport session
+
+S96.1 finding. The Reply owner requires a positive tool transport session even though the genuine original OS observer may have no recoverable transport session. Authenticate the independently reviewed normalized original observation, exact original PID, group and held outputs. Permit explicit absence only when the actual witness and adapter prove it.
+
+### Q-S961-INT-4218, Retain physical Reply compiler custody until ambiguous delegates drain
+
+S96.1 finding. The Reply native owner clears its physical lock context after an unresolved delegated child or a restore failure. Keep the original lock and claim until positive exact child drain and source restore. Guard the pre-delegate no-spawn route as separately adverse, without treating a reached or ambiguous delegate as absent.
+
+### Q-S961-INT-4219, Preserve honest immediate tool wait provenance in the F-X286 install and activation transport
+
+S96.1 finding. The transport handover allows independently reviewed original observation when a tool session was not assigned. Its passive outer validator only accepts an integer session. Preserve the genuine positive session branch and admit explicit absence only with the authenticated original direct zero and drain, exact original outputs and independent adapter review.
+
+### Q-S961-INT-4220, Preserve typed no-spawn outcomes from the actual Reply process delegate
+
+S96.1 finding. The genuine original Reply process delegate can return a drained no-spawn record with no pid after preparation reaches the spawn call. The owner requires a positive original PID for every entered transport and its recovery, which falsely holds the compiler lane. Accept only the delegate’s exact typed no-spawn outcome with no contradictory START or HOLD and retain the adverse exit disposition.
+
+### Q-S961-INT-4221, Durably synchronize Reply source restoration after a failed sync
+
+S96.1 finding. The restore retry can observe exact original bytes after a previous sync failure and skip synchronizing them. Synchronize the same physically bound original descriptor again, verify exact bytes and mode, and retain process and source custody until that release proof is complete.
+
+### Q-S961-INT-4222, Retain F-X286 Native companion facts when the first edit returns an error
+
+S96.1 finding. A first-edit error discards the observed source-build count, callback and already reached other side. Preserve the actual typed count and original error and retain evidence for every prior reached side. Keep an unreached side absent.
+
+### Q-S961-INT-4223, Compare only genuinely reached F-X286 Native companion operands
+
+S96.1 finding. The proposed companion runner creates extra staging clones for comparison and identifier inventory, including a fabricated LocalCell twin. Defer to the original reached comparator operands, keep the LocalCell checked side absent, and obtain single-model facts from the already held document with no extra staging clone.
+
+### Q-S961-INT-4224, Preserve the actual LocalCell pre-reader main-part observation
+
+S96.1 finding. The Native companion runner checks the actual LocalCell pre-reader size but drops its real main part key, digest and C2/C3 facts when no checked side exists. Keep that exact one-sided physical observation while leaving the checked and pair fields absent.
+
+### Q-S961-INT-4225, Bind the exact shared private release location and all three F-X286 phases
+
+S96.1 finding. The shared private producer helper and its sealed input still select different source roots. Its stored phase roster also stops after the original two layers. Bind one exact fresh source and target, and require foundation, raw and Core forward, inverse and repeated phase checks.
+
+### Q-S961-INT-4226, Use the same source-verification argument order for F-X286 thaw recovery
+
+S96.1 finding. The shared producer support swaps tracked and expected operands when it verifies thaw recovery. Use the original source verifier argument order in both paths and keep the exact original custody and adverse recovery status.
+
+### Q-S961-INT-4227, Recover a confirmed late drain of the original Word CLI child
+
+S96.1 finding. The disabled Word CLI owner holds the compiler lane for an unresolved Cargo child but can only reread the original adverse outcome. Add the established independently reviewed exact late drain path while holding the original lock and claim. Preserve the adverse build and original streams and grant no success to the recovered outcome.
+
+### Q-S961-INT-4228, Retain the original F-X286 producer streams in child recovery
+
+S96.1 finding. A late child drain may release the shared producer without joining the original held streams and reached request or start. Bind those original physical descriptors and exact request and start records before releasing custody. If the original record genuinely could not be written, require its separately reviewed original recovery path. Keep the recovered outcome adverse.
+
+### Q-S961-INT-4229, Reopen an already published Word CLI pending receipt after a transient read failure
+
+S96.1 finding. The late drain branch retries creation of an original pending file even when the write already succeeded. Commit the exact pending bytes atomically and reread or validate the same completed receipt across retry after transient failures. Keep the held original process custody and preserve the adverse result.
+
+### Q-S961-INT-4230, Preserve the original typed Native main-part gate in the CoreProperties driver
+
+S96.1 finding. The CoreProperties validator accepts a held Native record with matching keys and no mismatches without requiring its original typed true main-part equality observation. Require that exact reached field before classifying the original positive pair.
+
+### Q-S961-INT-4231, Preserve typed adverse reader and save outcomes in the CoreProperties driver
+
+S96.1 finding. The CoreProperties checker expects both physical archives before it can retain a genuine reader or save error. Keep each reached original typed value or error and any actually produced output in the adverse record. Leave comparison unavailable where an original operand is missing.
+
+### Q-S961-INT-4232, Publish the F-X286 producer pending receipt without replacing its intended schema
+
+S96.1 finding. A sync failure can publish a different fallback record at the original immutable pending path. The affected producer then waits forever for the intended bytes. Publish the exact intended content atomically and recheck the original completed receipt on retry. Record any separate adverse preparation proof without qualifying it as the original pending receipt.
+
+### Q-S961-INT-4233, Durably capture the original F-X286 streams after verified late drain
+
+S96.1 finding. The missing-wait branch may return before the original stream descriptors have been flushed and synchronized. Under the original compiler lock and after exact observed drain, sync the original held stream descriptors and verify byte and inode agreement before any custody release. Preserve the adverse original result.
+
+### Q-S961-INT-4234, Join the actual Rust compiler input to the F-X286 Native Dev artifact
+
+S96.1 finding. The Native Dev compiler receipt validates target metadata but not the source token passed to Rust. Require the exact single crate-root input in the actual command, resolved against its admitted working directory and joined to the Cargo artifact path. Preserve the original rlib provenance and exclude other build nodes.
+
+### Q-S961-INT-4235, Match every held F-X286 compiler snapshot to the original frozen source
+
+S96.1 finding. The shared private producer computes a fresh frozen snapshot during compiler guards but discards it. Require exact equality with the original recorded frozen snapshot before every frozen child and final in-freeze check. Keep the original per-file modes, flags, timestamps and physical identities under the active source lease.
+
+### Q-S961-INT-4236, Preserve the original ten-field normalized Stage06 receipt shape
+
+S96.1 finding. The verified original OS observation adapter adds extra keys to the normalized Stage06 receipt consumed by the exact existing Reply and Word CLI owners. Keep the original ten fields, with the unavailable tool session explicitly null, and retain full original provenance and physical release in a separate exact receipt.
+
+### Q-S961-INT-4237, Validate existing F-X286 final release receipts before clearing a replayed claim
+
+S96.1 finding. The claim recorder can clear the original active claim while replaying an exact pending journal before it checks whether a previously published final receipt differs. Verify every already-present final output against its exact intended original bytes under the same lock before changing compiler state. Keep contradictory evidence and the live claim intact.
+
+### Q-S961-INT-4238, Retain already reached Reply history results when a later operation fails
+
+S96.1 finding. The installed Reply history callable keeps actual scalar returns only in local memory until all six operations and archives complete. A genuine later exception loses the preceding reached returns. Preserve the exact original case roster, prior reached results and any produced artifacts as adverse without issuing another product call or changing the original success comparison.
+
+### Q-S961-INT-4239, Declare the exact transport source in the shared F-X286 identity review
+
+S96.1 finding. The independent Audit source note declared the transport manifest digest in the Transport field, but its owner requires the exact transport source file digest. Preserve the genuine pre-install exit and authorize only a separately reviewed successor that binds the correct exact source field.
+
+### Q-S961-INT-4240, Resume exact shared Audit release after partial publication
+
+S96.1 finding. The Audit recorder refuses replay if its wait is already durable but release publication was interrupted. Use deterministic original receipt bytes, atomic exclusive publication and directory synchronization. Reopen and validate an exact original wait or release prefix on retry, preserving any contradictory existing evidence.
+
+### Q-S961-INT-4241, Bind the Paragraph handoff to the actual Stage06 stage terminal
+
+S96.1 finding. The original Paragraph build bridge compares the normalized Stage06 review field to the outer owner terminal. The shared reviewed field names the inner workspace stage terminal. Join both exact custody records, compare the note to the exact inner stage and preserve the genuine refused pre-build observation.
+
+### Q-S961-INT-4242, Keep the historical tree on the Paragraph compiler export
+
+S96.1 finding. The original Paragraph PREP5 passed 16 Git children and failed before compilation because the inherited private producer recorded the current supervisor tree instead of the independently verified historical source tree. Bind the private module to the historical tree while preserving the separate canonical guard and the complete freeze, thaw and physical wait evidence.
+
+### Q-S961-INT-4243, Carry forward only exact retained offline Word cache inputs
+
+S96.1 finding. Three cache registry records changed in the shared ambient cache after the original selection. Reconstruct the immutable selected cache from exact surviving originals and the three exact retained copies. Verify the complete distinct physical cache and preserve both prior caches. No package installation is implied.
+
+### Q-S961-INT-4244, Join historical source and actual ledgers in the current Word skip witness
+
+S96.1 finding. The current collection source reads the original unready witness source digest from its corresponding source review. It also needs a separate physical reference to the reviewed actual witness ledger, and an explicit equality join to the original source witness ledger, before current provisioning. Preserve both independently reviewed historical declarations and the current fresh role checks.
+
+### Q-S961-INT-4245, Bind the typed F-X286 activation wait to both original starts
+
+S96.1 finding. The standalone activation observer supplies the exact successful process and original held streams, but its start field names the outer wrapper and its stream pins do not include inode identity. Publish a separately normalized wait and release that rejoin both original start records, the terminal, physical stream identities and the genuine typed exit. Preserve the original observation unchanged and require downstream joins to both forms.
+
+### Q-S961-INT-4246, Establish the Word document reader seat before Git verification
+
+S96.1 finding. The actual first F-X286 Raw child refused the fresh seat because the macOS Git launcher made xcrun_db in its temporary directory before the sterile check. Verify the original owned streams and empty seat first, then check the exact Git revision before any policy, fixture or document work. Preserve the original adverse outcome.
+
+### Q-S961-INT-4247, Bind the shipping Reply build review to its outer observed start
+
+S96.1 finding. The genuine fresh INSTALL refused before running any child because the initial build review used the inner start digest. Keep the original build and adverse install. Require a separate reviewed record naming both starts and rejoin it to the original typed result and exact B artifact before the fresh install.
+
+### Q-S961-INT-4248, Keep prepared Reply layout out of Paragraph candidate validation
+
+S96.1 finding. The independently prepared Reply candidate adds an optional existing layout to the shared owner lookup. The independent Paragraph candidate introduces another caller at that same helper. Compose the candidates with no offered layout on the Paragraph path. Keep its actual fresh candidate layout, source and owner checks and use a separately reviewable compatibility hunk.
+
+### Q-S961-INT-4249, Encode the Paragraph observer digest as byte-wise lowercase hex
+
+S96.1 finding. The first current Dev compiler refused the private RED observer because the pinned SHA-256 output array has no LowerHex implementation. Preserve the actual diagnostic, verified thaw and claim release. Encode the digest byte by byte in both observer overlays, and keep the independent shipping product patch byte-identical. The unchanged second build role did not start.
+
+### Q-S961-INT-4250, Format the assembled Reply and Paragraph source with the pinned Rust toolchain
+
+S96.1 finding. The exact isolated Reply and Paragraph source composition applied, but pinned Rust formatting reported five layout differences in the Reply changes. Apply the exact formatter output for the two reached source owners and keep the tested behavior and independent evidence. Recheck formatting on the final assembled source.
+
+### Q-S961-INT-4251, Keep native-control receipt helpers isolated from inherited compiler helpers
+
+S96.1 finding. The new exact Paragraph Native owner imports an inherited dict-returning pin under a name already used by its tuple-returning held reader. Isolate these interfaces and retain both original source contracts. The disabled initial source was not launched.
+
+### Q-S961-INT-4252, Recheck each deciding Paragraph Native stdout against its held inode
+
+S96.1 finding. The Native owner validates the original child capture and later decodes stdout through a digest-only reference. Retain the recorded physical device and inode during the exact Cargo artifact and libtest output reads. Run no original Native control until the affected owner passes independent review.
+
+### Q-S961-INT-4253, Run the paired Paragraph refusals before source adoption
+
+S96.1 finding under F-X285. The paired positive histories and focused Native checks do not exercise the intact public NUL refusal or the separate malformed-header open refusal on the two current installed subjects. Reuse the two original physical fixtures and record each current result separately. Preserve the exact public count mismatch, zero and held state from the existing scoped controls. The original shared locator controls still apply to the integrated source.
+
+### Q-S961-INT-4254, Keep the workflow policy suite aligned with the new required packaging job
+
+S96.1 finding under Q-S961-INT-4023. The candidate CI gate consumes the packaging job result and its required input. The integrated preview failed eight policy assertions because the exact job roster and test fixture environment still describe the prior gate. Preserve the failures, update the roster and required or skipped observations, and rerun all 256 workflow tests.
+
+### Q-S961-INT-4255, Limit the Paragraph count controls to the original named fixture and calls
+
+S96.1 finding under F-X285. The initial count-control owner parsed the complete test module to locate one existing test. Bind the exact committed blob and review only the original fixture, two zero calls and the count mismatch before starting the paired installed controls.
+
+### Q-S961-INT-4256, Observe the pending signal before accepting the count-control terminal
+
+S96.1 finding under F-X285. The count-control owner left its original deferred signal context after the last child without consuming a later pending signal. Recheck the same authorization and consume the pending signal before publishing a passing terminal. The initial disabled runners never ran.
+
+### Q-S961-INT-4257, Use the exact formal verdict in the count-control source review
+
+S96.1 finding under F-X285. The original count-control owner gave a typed failure and drained before any child because the review used shorthand in its formal verdict line. Retain the adverse result and use the original exact clean verdict format in a fresh independent review. The candidate cases and result criteria remain the same.
+
+### Q-S961-INT-4258, Derive the scoped Paragraph fixture digest with the pinned runtime interpreter
+
+S96.1 finding under F-X285. Passive admission caught a syntax tree digest derived with a different Python version. The exact 19-line source fixture and literal operands agree. Derive the syntax tree digest under the original pinned Python 3.12.13 runtime, and require the affected source review before execution.
