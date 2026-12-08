@@ -18043,3 +18043,23 @@ S96.1 finding under section geometry verification. Validate the full interrupted
 ### Q-S961-INT-4072, Keep the workspace Python alias check independent of output paths
 
 S96.1 finding under integrated verification. The workspace controller compared an alias-only environment against a later copy that also held F380 output paths. Retain the alias-only environment for the preflight and final repeat check and pass a separate extended copy to Cargo.
+
+### Q-S961-INT-4170, Isolate the repeatable F294 dense Run rejection and publication interval
+
+S96.1 finding. The reviewed private dense comparison completed all six original calls under Quiet4. In every matched pair the rejection, original reference and publication interval contributed the largest positive difference. The three interval differences were 21.982, 14.951 and 15.880 milliseconds. Select a single reached ordinary operation inside those boundaries and test its causal work reduction with exact old-source RED and changed-source GREEN. Preserve package, first-error and publication behavior. This diagnostic supplies no ordinary performance credit.
+
+### Q-S961-INT-4172, Verify the actual receiver of the first custody failure
+
+S96.1 finding. The Q4170 first custody check used a real malformed operand, but the preservation assertions named the separate receiver used for the later destination error. Join the actual refused receiver, held owner and original package before and after the genuine first error. Retain the earlier public preflight error where it precedes that helper.
+
+### Q-S961-INT-4173, Compare complete archives for the rejection fallback controls
+
+S96.1 finding. The Q4170 note-bearing, ignored-note and real nonempty-custody controls establish the fallback and typed notes. The required exact prior and changed pending and resolved archive comparisons are absent. Attach and compare both complete admitted outcomes without changing the ordinary fallback.
+
+### Q-S961-INT-4174, Require typed compiler child drain before releasing the Q4170 lease
+
+S96.1 finding. The Q4170 owner checked that each started child had a terminal file, but the failure path could release the lane without verifying the terminal's actual group drain. Require each actual child terminal and held launch to prove true drain. Bind the exact preceding PowerPoint terminal's released compiler claim to its original typed wait and captures.
+
+### Q-S961-INT-4175, Use the observed unchanged footnote text in the Q4170 control
+
+S96.1 finding. The dense Native RED compiled and reached all eleven existing work sites before failing its desired-zero assertion as intended. The subsequent note control stopped on a leading space in the unchanged typed footnote text. Bind the exact source-side note result and retain full typed and archive comparisons across RED and GREEN.

@@ -1884,6 +1884,8 @@ UTF-8 failure, root failure and the unqualified body fallback. The dense oracle
 preserves ordered revisions and both reopened resolution destinations. Reader
 counts do not qualify the separate dense and sparse throughput gate.
 
+The dense rejection work control checks existing fulfilled custody and staged lookup, then counts the later second clone, scoped reject, custody validation, projection and staged-left lookup. The original work case reaches each once. The qualified reuse case reaches none of those five repeated operations and retains one original-side lookup. The test joins all ordered revisions and the complete original, edited, pending, accepted and rejected archives. Independent note-bearing, ignored-note, empty-ID and first-error tests preserve old results, original receivers and paired archive bytes. The isolated Native work evidence does not substitute for the ordinary dense or sparse throughput gate.
+
 The Word contribution regression gate checks caller-font PDF fallback, whole
 paragraph comparison with hyperlinks, bookmarks, and rebuilt TOCs, exporter
 visibility through block and inline controls, namespace and border retention,

@@ -424,3 +424,17 @@ This amendment records design approval only. Product work, independent implement
 The ordinary source projection establishes the empty property result once for every original paragraph ordinal. It passes that immutable ordered result slice to the subsequent bookmark projection on the same original model and snapshots. The bookmark projection borrows the exact optional raw property payload from each ordinal when it correlates retained slots. The first collector retains every original attempted parse and the first reported error. Pointer occurrence checks, marker qualification, ordered raw slot matching and the existing lazy writes stay on their existing publication path.
 
 The scoped Native comparison completed both exact ordinary Run fixtures and all ten expected package comparisons on the held source. The beforeimage reached all four validation destinations per fixture and reported 1,600 duplicate property scans for the dense input and 4,000 for the sparse input. The candidate reached the same collector and qualifier calls with zero duplicate scans. The marker-bearing property and ordinary first malformed error cases passed on both images. All nine candidate controls, formatting and strict Clippy passed. The exact independent actual Native note has SHA-256 c705be0c0f520c26b9b8ecd00a6e013cb978a2e4fee7c2262f9bba4bc42545f9. The original final ordinary timing, hash and integrated verification remain the acceptance gates.
+
+## Q-S961-INT-4170, Reuse the staged rejection footnote absence
+
+In default Run comparison with a nonempty selected revision set, reuse one exact footnote absence result from the successfully normalized rejected output. The fact belongs to the same staged candidate after the real custody and tombstone projection checks. Consume it at the later rejection destination check. Preserve the original-side physical lookup and the ordering of the existing archive and publication checks. The normal destination check continues for note-bearing, empty selection, other policy and unqualified cases.
+
+The original dense Run case reaches the late repeated clone, scoped reject, custody validation, projection and staged lookup once. The revised case keeps the original lookup and reaches none of those five repeated operations. Keep the note-bearing, ignored-note, empty-selection and first-error controls, including actual unchanged receivers and complete package bytes. Preserve the original four ordinary release-artifact rows and A294-6 as final gates.
+
+Focused Native RED and GREEN controls joined 60 paired archives with equal complete bytes and valid ZIP CRCs. The independent actual evidence SHA-256 is `a9f33006efbbb034340c40ad47769209b497e956c6977b4e5322b4fb59e8ff49`. The no-clock work result gives no ordinary dense or sparse throughput qualification.
+
+### HLD impact
+
+- docs/hld/03-architecture.md describes the scoped rejection fact, owner and unchanged lookup order.
+- docs/hld/12-testing-strategy.md covers five repeated operations, unchanged fallback and direct paired archive evidence.
+- docs/hld/14-development-backlog.md registers the finding and its focused correction history.

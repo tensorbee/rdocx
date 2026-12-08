@@ -3006,6 +3006,7 @@ impl Document {
                     original.doc_part_name.as_str(),
                 )),
             )?
+            .0
         };
         let mut edited_package = {
             #[cfg(test)]
@@ -3038,7 +3039,8 @@ impl Document {
                 &text_box_markers,
                 Some(&new_ids),
                 None,
-            );
+            )
+            .map(|(package, _)| package);
             let diagnostic_original = normalized_package(
                 project_main_bookmarks,
                 &original,
@@ -3098,7 +3100,7 @@ impl Document {
             1,
             &new_ids,
         )?;
-        verify_footnote_destination(&candidate, &edited, &new_ids, true, options)?;
+        verify_footnote_destination(&candidate, &edited, &new_ids, true, options, None)?;
         if accepted_body != edited_package {
             return Err(comparison_postcondition_error(
                 "acceptance",
@@ -3116,7 +3118,7 @@ impl Document {
                 ));
             }
         }
-        let mut rejected_package = {
+        let (mut rejected_package, rejected_footnote_absent) = {
             #[cfg(test)]
             let _role = Q4013PropertyRole::enter(2);
             resolved_package(
@@ -3158,7 +3160,23 @@ impl Document {
             0,
             &new_ids,
         )?;
-        verify_footnote_destination(&candidate, &original, &new_ids, false, options)?;
+        let rejected_footnote_absence = (!new_ids.is_empty()
+            && rejected_footnote_absent
+            && !field_stories
+                .iter()
+                .any(|story| story.kind == ComparisonStoryKind::Footnote))
+        .then_some(RejectedFootnoteAbsence {
+            candidate: &candidate,
+            ids: &new_ids,
+        });
+        verify_footnote_destination(
+            &candidate,
+            &original,
+            &new_ids,
+            false,
+            options,
+            rejected_footnote_absence,
+        )?;
         if rejected_package != original_package {
             return Err(comparison_postcondition_error(
                 "rejection",
@@ -10077,26 +10095,88 @@ fn bind_note_reference_revisions(
     Ok(())
 }
 
+macro_rules! q4170_operation {
+    ($enabled:expr, $site:expr, $operation:expr) => {{
+        #[cfg(test)]
+        if $enabled {
+            q4170_observe($site, false, false);
+        }
+        let result = $operation;
+        #[cfg(test)]
+        if $enabled && result.is_ok() {
+            q4170_observe($site, true, false);
+        }
+        result
+    }};
+}
+
+// The completed absent probe is specific to this immutable rejected input and
+// selected ID set. The wanted side still receives its ordinary physical lookup.
+struct RejectedFootnoteAbsence<'a> {
+    candidate: &'a Document,
+    ids: &'a HashSet<i32>,
+}
+
 fn verify_footnote_destination(
     candidate: &Document,
     wanted: &Document,
     ids: &HashSet<i32>,
     accept: bool,
     options: &ComparisonOptions,
+    rejected_absence: Option<RejectedFootnoteAbsence<'_>>,
 ) -> Result<()> {
     if story_ignored(options, ComparisonStoryKind::Footnote) {
         return Ok(());
     }
-    let mut actual = candidate.clone_for_staging();
-    if accept {
-        actual.accept_revision_ids(ids)?;
+    let left = if !accept
+        && rejected_absence.is_some_and(|absence| {
+            std::ptr::eq(absence.candidate, candidate) && std::ptr::eq(absence.ids, ids)
+        }) {
+        #[cfg(test)]
+        FX294_WORK.with(|state| {
+            if let Some(mut work) = state.get() {
+                work.rejection.reused += 1;
+                state.set(Some(work));
+            }
+        });
+        None
     } else {
-        actual.reject_revision_ids(ids)?;
+        #[cfg(test)]
+        if !accept {
+            q4170_observe(5, false, false);
+        }
+        let mut actual = candidate.clone_for_staging();
+        #[cfg(test)]
+        if !accept {
+            q4170_observe(5, true, false);
+        }
+        if accept {
+            actual.accept_revision_ids(ids)?;
+        } else {
+            q4170_operation!(true, 6, actual.reject_revision_ids(ids))?;
+        }
+        let units = q4170_operation!(
+            !accept,
+            7,
+            validate_footnote_custody(candidate, &crate::revision::RevisionScope::Ids(ids))
+        )?;
+        q4170_operation!(
+            !accept,
+            8,
+            project_resolved_note_tombstones(candidate, &mut actual, &units)
+        )?;
+        let left = q4170_operation!(!accept, 9, FootnotePart::of(&actual))?;
+        #[cfg(test)]
+        if !accept && left.is_none() {
+            q4170_observe(9, true, true);
+        }
+        left
+    };
+    let right = q4170_operation!(!accept, 10, FootnotePart::of(wanted))?;
+    #[cfg(test)]
+    if !accept && right.is_none() {
+        q4170_observe(10, true, true);
     }
-    let units = validate_footnote_custody(candidate, &crate::revision::RevisionScope::Ids(ids))?;
-    project_resolved_note_tombstones(candidate, &mut actual, &units)?;
-    let left = FootnotePart::of(&actual)?;
-    let right = FootnotePart::of(wanted)?;
     match (&left, &right) {
         (None, None) => Ok(()),
         (Some(left), Some(right)) if left.name == right.name => {
@@ -10481,23 +10561,49 @@ fn resolved_package(
     text_box_markers: &TextBoxMarkers,
     custody_ids: Option<&HashSet<i32>>,
     protected: ProtectedBoldGuard<'_>,
-) -> Result<NormalizedPackage> {
-    let mut resolved = candidate.clone_for_staging();
-    let units = custody_ids
-        .map(|ids| validate_footnote_custody(candidate, &crate::revision::RevisionScope::Ids(ids)))
-        .transpose()?;
-    resolve(&mut resolved)?;
-    if let Some(units) = units {
-        project_resolved_note_tombstones(candidate, &mut resolved, &units)?;
+) -> Result<(NormalizedPackage, bool)> {
+    #[cfg(test)]
+    if Q4013_ROLE.get() == 2 {
+        q4170_observe(0, false, false);
     }
-    normalized_package(
+    let mut resolved = candidate.clone_for_staging();
+    #[cfg(test)]
+    if Q4013_ROLE.get() == 2 {
+        q4170_observe(0, true, false);
+    }
+    let units = custody_ids
+        .map(|ids| {
+            q4170_operation!(
+                Q4013_ROLE.get() == 2,
+                1,
+                validate_footnote_custody(candidate, &crate::revision::RevisionScope::Ids(ids))
+            )
+        })
+        .transpose()?;
+    q4170_operation!(Q4013_ROLE.get() == 2, 2, resolve(&mut resolved))?;
+    if let Some(units) = &units {
+        q4170_operation!(
+            Q4013_ROLE.get() == 2,
+            3,
+            project_resolved_note_tombstones(candidate, &mut resolved, units)
+        )?;
+    }
+    let (package, footnote_absent) = normalize_package_and_probe(
         project_main_bookmarks,
         &resolved,
         stories,
         options,
         text_box_markers,
         protected,
-    )
+    )?;
+    Ok((
+        package,
+        footnote_absent
+            && custody_ids.is_some_and(|ids| !ids.is_empty())
+            && units.as_ref().is_some_and(Vec::is_empty)
+            && candidate.footnotes_part_name.is_none()
+            && options == &ComparisonOptions::default(),
+    ))
 }
 
 /// Comparison guards may omit only the current fully resolved units' transient
@@ -11194,6 +11300,25 @@ fn normalized_package(
     text_box_markers: &TextBoxMarkers,
     protected: ProtectedBoldGuard<'_>,
 ) -> Result<NormalizedPackage> {
+    normalize_package_and_probe(
+        project_main_bookmarks,
+        document,
+        stories,
+        options,
+        text_box_markers,
+        protected,
+    )
+    .map(|(package, _)| package)
+}
+
+fn normalize_package_and_probe(
+    project_main_bookmarks: bool,
+    document: &Document,
+    stories: &[StoryPart],
+    options: &ComparisonOptions,
+    text_box_markers: &TextBoxMarkers,
+    protected: ProtectedBoldGuard<'_>,
+) -> Result<(NormalizedPackage, bool)> {
     let mut related = Vec::with_capacity(stories.len());
     for story in stories {
         related.push((
@@ -11212,11 +11337,20 @@ fn normalized_package(
             )?,
         ));
     }
+    let mut footnote_absent = false;
     if !story_ignored(options, ComparisonStoryKind::Footnote)
         && !stories
             .iter()
             .any(|story| story.kind == ComparisonStoryKind::Footnote)
-        && let Some(part) = FootnotePart::of(document)?
+        && let Some(part) = {
+            let part = q4170_operation!(Q4013_ROLE.get() == 2, 4, FootnotePart::of(document))?;
+            footnote_absent = part.is_none();
+            #[cfg(test)]
+            if Q4013_ROLE.get() == 2 && footnote_absent {
+                q4170_observe(4, true, true);
+            }
+            part
+        }
     {
         let groups = guard_story_owners(
             document,
@@ -11286,7 +11420,7 @@ fn normalized_package(
         Some((body_range.start, coordinates)),
         protected,
     )?;
-    Ok((main, related))
+    Ok(((main, related), footnote_absent))
 }
 
 /// Opaque owning-classifier facts, indexed by normalized content coverage.
@@ -35935,6 +36069,7 @@ struct Fx294Work {
     bookmark_body: [Fx294BodyRead; 2],
     paired_body: [Fx294BodyRead; 2],
     property: [Q4013PropertyWork; 5],
+    rejection: Q4170RejectionWork,
     // Calls, completed reader events, actual completed-reader byte advances.
     body: [u64; 3],
     // Prefix comparisons, sort comparisons, lookup comparisons, edited pairs
@@ -35949,6 +36084,41 @@ struct Fx294Work {
     attempted: u8,
     completed: u8,
     invalid: bool,
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default)]
+struct Q4170RejectionWork {
+    // The first five sites are on the first rejection, the next five on
+    // the later rejection verifier, and the last is the original lookup.
+    operations: [[u8; 2]; 11],
+    order: [u8; 11],
+    visited: usize,
+    absent: [u8; 11],
+    reused: u8,
+}
+
+#[cfg(test)]
+fn q4170_observe(site: usize, completed: bool, absent: bool) {
+    FX294_WORK.with(|state| {
+        if let Some(mut work) = state.get() {
+            let rejection = &mut work.rejection;
+            if absent {
+                rejection.absent[site] += 1;
+            } else {
+                if !completed {
+                    if let Some(next) = rejection.order.get_mut(rejection.visited) {
+                        *next = site as u8;
+                    } else {
+                        work.invalid = true;
+                    }
+                    rejection.visited += 1;
+                }
+                rejection.operations[site][usize::from(completed)] += 1;
+            }
+            state.set(Some(work));
+        }
+    });
 }
 
 #[cfg(test)]
@@ -36844,56 +37014,7 @@ mod tests {
     fn fx294_dense_run_removes_only_the_qualified_late_body_reads() {
         use super::*;
 
-        let root = std::env::var_os("RDOCX_F294_DENSE_ORACLE").expect("retained dense Run oracle");
-        let read = |name| {
-            std::fs::read(std::path::Path::new(&root).join(name))
-                .expect("exact dense oracle member")
-        };
-        let mut original = Document::from_bytes(&read("original.docx")).unwrap();
-        let edited = Document::from_bytes(&read("edited.docx")).unwrap();
-        let options = ComparisonOptions {
-            granularity: ComparisonGranularity::Run,
-            ..ComparisonOptions::default()
-        };
-        let edited_before = edited.package.parts.clone();
-        let window = Fx294WorkWindow::begin();
-        let diagnostics = original
-            .compare_with_options(&edited, "R", "2026-11-09T00:00:00Z", &options)
-            .unwrap();
-        let work = window.finish();
-        assert!(diagnostics.is_empty());
-        assert_eq!(original.revisions().len(), 800);
-        assert_eq!(edited.package.parts, edited_before);
-        assert!(!work.invalid);
-        let pending = original.to_bytes().unwrap();
-        assert_eq!(pending, read("pending.docx"), "complete pending archive");
-        let expected_pending = Document::from_bytes(&read("pending.docx")).unwrap();
-        let ordered_revisions = original.story_revisions().unwrap();
-        assert_eq!(ordered_revisions.len(), 800);
-        assert_eq!(
-            ordered_revisions,
-            expected_pending.story_revisions().unwrap()
-        );
-        assert!(ordered_revisions.iter().all(|item| item.author() == "R"));
-        for (resolve, expected) in [
-            (
-                Document::accept_all as fn(&mut Document) -> Result<usize>,
-                "accepted.docx",
-            ),
-            (Document::reject_all, "rejected.docx"),
-        ] {
-            let mut destination = Document::from_bytes(&pending).unwrap();
-            assert_eq!(resolve(&mut destination).unwrap(), 800);
-            let bytes = destination.to_bytes().unwrap();
-            assert_eq!(bytes, read(expected), "complete {expected} archive");
-            assert!(
-                Document::from_bytes(&bytes)
-                    .unwrap()
-                    .story_revisions()
-                    .unwrap()
-                    .is_empty()
-            );
-        }
+        let work = fx294_dense_run_archive_check();
         let complete = [1, 1];
         let skipped = [0, 0];
         for (side, (end, cursor)) in [(50322, 50331), (50722, 50731)].into_iter().enumerate() {
@@ -36919,6 +37040,374 @@ mod tests {
             "qualified dense Run must consume two prior scopes without re-reading either late body"
         );
         assert_eq!(work.bookmark_body, [Fx294BodyRead::default(); 2]);
+    }
+
+    fn fx294_dense_run_archive_check() -> super::Fx294Work {
+        use super::*;
+
+        let root = std::env::var_os("RDOCX_F294_DENSE_ORACLE").expect("retained dense Run oracle");
+        let read = |name| {
+            std::fs::read(std::path::Path::new(&root).join(name))
+                .expect("exact dense oracle member")
+        };
+        let original_bytes = read("original.docx");
+        let edited_bytes = read("edited.docx");
+        let mut original = Document::from_bytes(&original_bytes).unwrap();
+        let mut edited = Document::from_bytes(&edited_bytes).unwrap();
+        let held = [0, 1].map(|index| original.body_children()[index].clone());
+        let held_xml = held
+            .each_ref()
+            .map(|owner| body_content_xml(owner).unwrap());
+        let options = ComparisonOptions {
+            granularity: ComparisonGranularity::Run,
+            ..ComparisonOptions::default()
+        };
+        let edited_before = edited.package.parts.clone();
+        let window = Fx294WorkWindow::begin();
+        let diagnostics = original
+            .compare_with_options(&edited, "R", "2026-11-09T00:00:00Z", &options)
+            .unwrap();
+        let work = window.finish();
+        assert!(diagnostics.is_empty());
+        assert_eq!(original.revisions().len(), 800);
+        assert_eq!(edited.package.parts, edited_before);
+        assert_eq!(edited.to_bytes().unwrap(), edited_bytes);
+        for (index, owner) in held.iter().enumerate() {
+            assert_eq!(body_content_xml(owner).unwrap(), held_xml[index]);
+            assert!(!std::sync::Arc::ptr_eq(
+                owner,
+                &original.body_children()[index]
+            ));
+        }
+        assert!(!work.invalid);
+        let pending = original.to_bytes().unwrap();
+        assert_eq!(pending, read("pending.docx"), "complete pending archive");
+        let expected_pending = Document::from_bytes(&read("pending.docx")).unwrap();
+        let ordered_revisions = original.story_revisions().unwrap();
+        assert_eq!(ordered_revisions.len(), 800);
+        assert_eq!(
+            ordered_revisions,
+            expected_pending.story_revisions().unwrap()
+        );
+        assert!(ordered_revisions.iter().all(|item| {
+            item.author() == "R" && item.timestamp() == Some("2026-11-09T00:00:00Z")
+        }));
+        for (resolve, expected) in [
+            (
+                Document::accept_all as fn(&mut Document) -> Result<usize>,
+                "accepted.docx",
+            ),
+            (Document::reject_all, "rejected.docx"),
+        ] {
+            let mut destination = Document::from_bytes(&pending).unwrap();
+            assert_eq!(resolve(&mut destination).unwrap(), 800);
+            let bytes = destination.to_bytes().unwrap();
+            assert_eq!(bytes, read(expected), "complete {expected} archive");
+            assert!(
+                Document::from_bytes(&bytes)
+                    .unwrap()
+                    .story_revisions()
+                    .unwrap()
+                    .is_empty()
+            );
+        }
+        work
+    }
+
+    #[test]
+    #[ignore = "requires the exact retained dense Issue446 input and result packages"]
+    fn q4170_dense_run_elides_only_repeated_rejection_destination_work() {
+        let work = fx294_dense_run_archive_check().rejection;
+        assert_eq!(work.operations[..5], [[1, 1]; 5]);
+        assert_eq!(work.operations[10], [1, 1]);
+        assert_eq!(work.absent[4], 1);
+        assert_eq!(work.absent[10], 1);
+        eprintln!("Q4170_DENSE_REJECTION {work:?}");
+        if work.operations[5..10] != [[0, 0]; 5] {
+            assert_eq!(work.operations[5..10], [[1, 1]; 5]);
+            assert_eq!(work.visited, 11);
+            assert_eq!(work.order, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+            assert_eq!(work.absent[9], 1);
+            assert_eq!(work.reused, 0);
+        }
+        assert_eq!(work.operations[5..10], [[0, 0]; 5]);
+        assert_eq!(work.visited, 6);
+        assert_eq!(work.order[..work.visited], [0, 1, 2, 3, 4, 10]);
+        assert_eq!(work.absent[9], 0);
+        assert_eq!(work.reused, 1);
+    }
+
+    #[test]
+    fn q4170_rejection_retains_note_and_option_fallbacks() {
+        use super::*;
+        use std::path::Path;
+
+        let mut original = Document::new();
+        original.add_paragraph("body");
+        let note = original.add_footnote("unchanged footnote");
+        original.paragraph_mut(0).unwrap().add_footnote_ref(note);
+        let original_bytes = original.to_bytes().unwrap();
+        let mut edited = Document::from_bytes(&original_bytes).unwrap();
+        edited.add_paragraph("edited paragraph");
+        let edited_bytes = edited.to_bytes().unwrap();
+
+        for ignore_footnotes in [false, true] {
+            let mut target = Document::from_bytes(&original_bytes).unwrap();
+            let mut edited = Document::from_bytes(&edited_bytes).unwrap();
+            let expected_footnotes = target.footnotes();
+            assert_eq!(
+                expected_footnotes,
+                vec![(note, " unchanged footnote".to_owned())]
+            );
+            let options = ComparisonOptions {
+                ignored_stories: if ignore_footnotes {
+                    vec![ComparisonStoryKind::Footnote]
+                } else {
+                    Vec::new()
+                },
+                ..ComparisonOptions::default()
+            };
+            let window = Fx294WorkWindow::begin();
+            let diagnostics = target
+                .compare_with_options(&edited, "R", "2026-11-09T00:00:00Z", &options)
+                .unwrap();
+            let work = window.finish();
+            assert!(!work.invalid);
+            assert_eq!(work.rejection.reused, 0);
+            assert!(diagnostics.is_empty());
+            assert!(!target.story_revisions().unwrap().is_empty());
+            assert_eq!(edited.to_bytes().unwrap(), edited_bytes);
+            let pending = target.to_bytes().unwrap();
+            let mut destinations = Vec::new();
+            for accept in [true, false] {
+                let mut reopened = Document::from_bytes(&pending).unwrap();
+                let count = if accept {
+                    reopened.accept_all().unwrap()
+                } else {
+                    reopened.reject_all().unwrap()
+                };
+                assert!(count > 0);
+                let saved = reopened.to_bytes().unwrap();
+                let reopened = Document::from_bytes(&saved).unwrap();
+                assert_eq!(reopened.paragraph(0).unwrap().text(), "body");
+                assert_eq!(reopened.footnotes(), expected_footnotes);
+                assert_eq!(
+                    reopened.paragraphs().last().unwrap().text(),
+                    if accept { "edited paragraph" } else { "body" }
+                );
+                assert!(reopened.story_revisions().unwrap().is_empty());
+                destinations.push(saved);
+            }
+            if let Some(directory) = std::env::var_os("RDOCX_Q4170_CONTROL_ARCHIVES") {
+                use std::io::Write;
+                let role = if ignore_footnotes {
+                    "ignored"
+                } else {
+                    "ordinary"
+                };
+                for (stage, bytes) in [
+                    ("original", &original_bytes),
+                    ("edited", &edited_bytes),
+                    ("pending", &pending),
+                    ("accepted", &destinations[0]),
+                    ("rejected", &destinations[1]),
+                ] {
+                    let path = Path::new(&directory).join(format!("{role}-{stage}.docx"));
+                    std::fs::File::create_new(path)
+                        .unwrap()
+                        .write_all(bytes)
+                        .unwrap();
+                }
+            }
+            if ignore_footnotes {
+                assert_eq!(work.rejection.operations[4], [0, 0]);
+            }
+            let expected = if ignore_footnotes { [0, 0] } else { [1, 1] };
+            assert_eq!(work.rejection.operations[5..], [expected; 6]);
+        }
+    }
+
+    #[test]
+    fn q4170_rejection_preserves_first_footnote_errors() {
+        use super::*;
+
+        let options = ComparisonOptions::default();
+        let markers = TextBoxMarkers::default();
+        let mut candidate = Document::new();
+        candidate.add_paragraph("unchanged owner");
+        let bytes = candidate.to_bytes().unwrap();
+        let owner = candidate.body_children()[0].clone();
+        let owner_xml = body_content_xml(&owner).unwrap();
+        let mut malformed = Document::from_bytes(&bytes).unwrap();
+        let main = malformed.doc_part_name.clone();
+        let links = malformed.package.get_or_create_part_rels(&main);
+        for id in ["rId900", "rId901"] {
+            links.items.push(Relationship {
+                id: id.to_owned(),
+                rel_type: rel_types::FOOTNOTES.to_owned(),
+                target: "footnotes.xml".to_owned(),
+                target_mode: None,
+            });
+        }
+        let ids = HashSet::from([1]);
+        let malformed_owner = malformed.body_children()[0].clone();
+        let malformed_xml = body_content_xml(&malformed_owner).unwrap();
+        let malformed_before = malformed.package.clone();
+        let verify_malformed = |document: &Document| {
+            assert!(comparison_package_values_equal(&document.package, &malformed_before).unwrap());
+            assert!(std::sync::Arc::ptr_eq(
+                &malformed_owner,
+                &document.body_children()[0]
+            ));
+            assert_eq!(body_content_xml(&malformed_owner).unwrap(), malformed_xml);
+        };
+        let window = Fx294WorkWindow::begin();
+        let failure = {
+            let _role = Q4013PropertyRole::enter(2);
+            resolved_package(
+                false,
+                &malformed,
+                |document| document.reject_revision_ids(&ids),
+                &[],
+                &options,
+                &markers,
+                Some(&ids),
+                None,
+            )
+            .unwrap_err()
+        };
+        let work = window.finish();
+        assert!(matches!(failure, Error::Other(message)
+            if message == "footnotes require exactly one internal relationship"));
+        assert_eq!(
+            work.rejection.operations[..5],
+            [[1, 1], [1, 0], [0, 0], [0, 0], [0, 0]]
+        );
+
+        verify_malformed(&malformed);
+
+        let window = Fx294WorkWindow::begin();
+        let failure = malformed
+            .compare_with_options(&candidate, "R", "2026-11-09T00:00:00Z", &options)
+            .unwrap_err();
+        let work = window.finish();
+        assert!(matches!(failure, Error::Other(message)
+            if message == "footnotes require exactly one internal relationship"));
+        assert_eq!(work.rejection.operations, [[0, 0]; 11]);
+        assert_eq!(work.rejection.reused, 0);
+        verify_malformed(&malformed);
+
+        let window = Fx294WorkWindow::begin();
+        let failure =
+            verify_footnote_destination(&candidate, &malformed, &ids, false, &options, None)
+                .unwrap_err();
+        let work = window.finish();
+        assert!(matches!(failure, Error::Other(message)
+            if message == "footnotes require exactly one internal relationship"));
+        assert_eq!(work.rejection.operations[5..10], [[1, 1]; 5]);
+        assert_eq!(work.rejection.absent[9], 1);
+        assert_eq!(work.rejection.operations[10], [1, 0]);
+
+        let (_, absent) = resolved_package(
+            false,
+            &candidate,
+            |document| document.reject_revision_ids(&ids),
+            &[],
+            &options,
+            &markers,
+            Some(&ids),
+            None,
+        )
+        .unwrap();
+        assert!(absent);
+        let window = Fx294WorkWindow::begin();
+        let failure = verify_footnote_destination(
+            &candidate,
+            &malformed,
+            &ids,
+            false,
+            &options,
+            Some(RejectedFootnoteAbsence {
+                candidate: &candidate,
+                ids: &ids,
+            }),
+        )
+        .unwrap_err();
+        let work = window.finish();
+        assert!(matches!(failure, Error::Other(message)
+            if message == "footnotes require exactly one internal relationship"));
+        assert_eq!(work.rejection.reused, 1);
+        assert_eq!(work.rejection.operations[5..10], [[0, 0]; 5]);
+        assert_eq!(work.rejection.operations[10], [1, 0]);
+
+        assert!(std::sync::Arc::ptr_eq(
+            &owner,
+            &candidate.body_children()[0]
+        ));
+        assert_eq!(body_content_xml(&owner).unwrap(), owner_xml);
+        assert_eq!(candidate.to_bytes().unwrap(), bytes);
+    }
+
+    #[test]
+    fn q4170_empty_selected_ids_keep_noop_owners() {
+        use super::*;
+
+        let mut receiver = Document::new();
+        receiver.add_paragraph("same");
+        receiver.add_paragraph("same neighbor");
+        let original = receiver.to_bytes().unwrap();
+        let edited = Document::from_bytes(&original).unwrap();
+        let held = [0, 1].map(|index| receiver.body_children()[index].clone());
+        let held_xml = held
+            .each_ref()
+            .map(|owner| body_content_xml(owner).unwrap());
+        let options = ComparisonOptions::default();
+        let window = Fx294WorkWindow::begin();
+        assert!(
+            receiver
+                .compare_with_options(&edited, "R", "2026-11-09T00:00:00Z", &options)
+                .unwrap()
+                .is_empty()
+        );
+        let no_op = window.finish();
+        assert_eq!(no_op.rejection.operations, [[0, 0]; 11]);
+        assert_eq!(no_op.rejection.reused, 0);
+        assert!(receiver.story_revisions().unwrap().is_empty());
+        for (index, owner) in held.iter().enumerate() {
+            assert!(std::sync::Arc::ptr_eq(
+                owner,
+                &receiver.body_children()[index]
+            ));
+            assert_eq!(body_content_xml(owner).unwrap(), held_xml[index]);
+        }
+
+        let ids = HashSet::new();
+        let markers = TextBoxMarkers::default();
+        let window = Fx294WorkWindow::begin();
+        let first = {
+            let _role = Q4013PropertyRole::enter(2);
+            resolved_package(
+                false,
+                &receiver,
+                |document| document.reject_revision_ids(&ids),
+                &[],
+                &options,
+                &markers,
+                Some(&ids),
+                None,
+            )
+            .unwrap()
+        };
+        let (_, absent) = first;
+        assert!(!absent);
+        verify_footnote_destination(&receiver, &edited, &ids, false, &options, None).unwrap();
+        let reached = window.finish();
+        assert_eq!(reached.rejection.operations, [[1, 1]; 11]);
+        assert_eq!(reached.rejection.reused, 0);
+        assert_eq!(reached.rejection.absent[4], 1);
+        assert_eq!(reached.rejection.absent[9], 1);
+        assert_eq!(reached.rejection.absent[10], 1);
+        assert_eq!(receiver.to_bytes().unwrap(), original);
     }
 
     #[test]
@@ -54384,9 +54873,13 @@ mod tests {
                     let id = edited.footnotes()[0].0;
                     edited.remove_footnote(id).unwrap();
                 }
+                let window = super::Fx294WorkWindow::begin();
                 original
                     .compare(&edited, "ReviewerB", "2026-11-06T10:00:00Z")
                     .unwrap();
+                let work = window.finish().rejection;
+                assert_eq!(work.reused, 0);
+                assert_eq!(work.operations[5..], [[1, 1]; 6]);
                 let pending = original.to_bytes().unwrap();
                 let fixture_dir =
                     std::env::var_os("RDOCX_ISSUE430_SDK_FIXTURES").map(std::path::PathBuf::from);
@@ -55510,7 +56003,8 @@ mod tests {
                 None,
                 None,
             )
-            .unwrap();
+            .unwrap()
+            .0;
             let rejected = resolved_package(
                 true,
                 &candidate,
@@ -55521,7 +56015,8 @@ mod tests {
                 None,
                 None,
             )
-            .unwrap();
+            .unwrap()
+            .0;
             let wanted_accepted =
                 normalized_package(true, &edited, &[], &options, &markers, None).unwrap();
             let wanted_rejected =
@@ -57301,7 +57796,8 @@ mod tests {
                         &markers,
                         None,
                         None,
-                    );
+                    )
+                    .map(|(package, _)| package);
                     let rejected = resolved_package(
                         true,
                         &candidate,
@@ -57311,7 +57807,8 @@ mod tests {
                         &markers,
                         None,
                         None,
-                    );
+                    )
+                    .map(|(package, _)| package);
                     let wanted_accepted =
                         normalized_package(true, &edited, &[], &options, &markers, None);
                     let wanted_rejected =
