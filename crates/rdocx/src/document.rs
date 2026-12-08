@@ -40674,6 +40674,55 @@ impl Document {
         Ok((updated, location, inventory))
     }
 
+    /// Prepare a cell picture for the binding's later revision publication.
+    #[doc(hidden)]
+    #[allow(clippy::too_many_arguments)]
+    pub fn staged_cell_picture_with_inventory(
+        &self,
+        story: &StoryId,
+        image_data: &[u8],
+        image_filename: &str,
+        width: Option<Length>,
+        height: Option<Length>,
+        options: Option<PictureOptions>,
+    ) -> Result<(Self, ContentLocation, Vec<PictureOccurrence>)> {
+        let candidate = self.clone_for_staging();
+        let options = Self::checked_insertion_picture_options(
+            image_data,
+            image_filename,
+            width,
+            height,
+            options,
+        )?;
+        let mut inventory = None;
+        let (updated, location) = Self::insert_picture_candidate(
+            candidate,
+            story,
+            None,
+            image_data,
+            image_filename,
+            options,
+            Some(&mut inventory),
+        )?;
+        // The former outer staging clone supplied cold layout engines.
+        let mut normal_engine = Mutex::new(None);
+        let mut deterministic_engine = Mutex::new(None);
+        let mut bundled_engine = Mutex::new(None);
+        let updated = Self::finish_staged_candidate(
+            &self.package,
+            self.package_signatures_invalidated,
+            &mut normal_engine,
+            &mut deterministic_engine,
+            &mut bundled_engine,
+            updated,
+        );
+        let inventory = match inventory {
+            Some(inventory) => inventory,
+            None => updated.pictures()?,
+        };
+        Ok((updated, location, inventory))
+    }
+
     fn checked_insertion_picture_options(
         image_data: &[u8],
         image_filename: &str,

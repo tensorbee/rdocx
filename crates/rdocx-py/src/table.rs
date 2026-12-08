@@ -2272,11 +2272,10 @@ impl PyCell {
         } else {
             self.physical_story(py, &document.inner, &current_related, table, row, cell)?
         };
-        let candidate = document.inner.clone_for_staging();
-        let (candidate, location, pictures) = candidate
-            .insert_picture_to_story_with_options_and_inventory_owned(
+        let (candidate, location, pictures) = document
+            .inner
+            .staged_cell_picture_with_inventory(
                 &story,
-                None,
                 &data,
                 &filename,
                 width,

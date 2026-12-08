@@ -18063,3 +18063,7 @@ S96.1 finding. The Q4170 owner checked that each started child had a terminal fi
 ### Q-S961-INT-4175, Use the observed unchanged footnote text in the Q4170 control
 
 S96.1 finding. The dense Native RED compiled and reached all eleven existing work sites before failing its desired-zero assertion as intended. The subsequent note control stopped on a leading space in the unchanged typed footnote text. Bind the exact source-side note result and retain full typed and archive comparisons across RED and GREEN.
+
+### Q-S961-INT-4118, Remove the proven redundant Cell picture staging package clone
+
+S96.1 finding under F-X285. The current Cell picture binding builds a staging candidate and its owned Native bridge then clones the package again to record an origin. Check whether a borrowed Cell-only preparation can preserve the original origin and the existing cold engine, validation, inventory and publication contracts. Require the original complete package, reopened inventory and real clone counter against the existing Document picture control before choosing the production change.

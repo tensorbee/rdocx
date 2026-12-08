@@ -351,3 +351,15 @@ Use the existing Native reply preparation and dirty story flush on one detached 
 The direct Native cold-stage and warm-engine control passed. The exact binding late publication refusal ran after successful candidate staging and preserved the two distinct held paragraphs, anchor item, comment, run, owner epochs and saved bytes. Both direct waits and the restored prior physical source are joined by the independent note with SHA-256 441dcba7a97817ee30ee32ef6fd633e0cc9671707ac2ee872acef571b4814977. The change earns the strict three-host SemVer, verified workspace crate dry run and archive size gates for its additive Rust item. The original installed Reply comparison and ordinary numerical limits remain decisive.
 
 The exact installed paired observation completed all six original Reply calls in each role and both companion checks. Native staging clone counts fell from five to four on each cold call and from three to two on each later call. The existing public returns, saved and reopened archives, neighbor text, error order and all other public work observations matched. The independent actual review has SHA-256 a4e0a15a84562e8cbbf85dd33fcad27fb23f4f30a7f2dcb19c63412682b3301d. The original release timing gate remains due.
+
+## Q-S961-INT-4118, Borrow the document for Python Cell picture staging
+
+Use the existing borrowed Native origin, signature invalidation and cold staged engines through checked insertion and owner preparation. The existing private candidate and its inventory move into the Conservative owner only after successful preparation. An explicit picture inventory preparation decline takes the ordinary collector once. A collector error returns directly. The unchanged Document picture route keeps its consuming bridge.
+
+The native and installed direct and related cases retain their original selected routes, owner and neighbor state, picture bytes, relationship and reopened parts. The Cell path omits one origin copy in each matched 25 and 100 history and the separate related control. The actual Native preparation decline, collector refusal, selected late Conservative publication refusal and unchanged Document picture control passed with independent review SHA-256 `2afbe90dcae1a6cfb08c1b2afed22158638356dd794836767d0bf7f0e0211a06`. The independent installed A/B review has SHA-256 `9423b3f2bbb2c4460c21f3dc8baf27f6eb552f704fd7dd356e909b9efed0bbf3`. Original Mac timing, considered Linux cases, strict Rust SemVer and archive qualification remain pending.
+
+### HLD impact
+
+- docs/hld/03-architecture.md records the private borrowed Cell picture transaction, existing fallback and publication order.
+- docs/hld/12-testing-strategy.md records the original routes, exact direct and related package joins and actual refusal controls.
+- docs/hld/14-development-backlog.md records the reviewed Cell picture change and outstanding original numerical scope.
