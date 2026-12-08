@@ -4,7 +4,7 @@ use quick_xml::events::{BytesDecl, BytesEnd, BytesStart, Event};
 use quick_xml::{Reader, Writer, XmlVersion};
 
 use crate::borders::CT_BorderEdge;
-use crate::content_control::{CT_Sdt, SdtOwner};
+use crate::content_control::{CT_Sdt, SdtContent, SdtOwner};
 use crate::error::{OxmlError, Result};
 use crate::header_footer::{HdrFtrRef, HdrFtrType};
 use crate::namespace::{W_NS, matches_local_name};
@@ -8184,6 +8184,7 @@ impl<'a> ScopedWordOperation<'a> {
                 reads: std::sync::Arc::clone(&reads),
             }),
             Some(&mut properties),
+            None,
         )?;
         self.field_origins
             .lock()
@@ -11537,6 +11538,73 @@ struct SectionLeafReplay<'a, 'frame> {
     failure: &'a mut SectionLeafFailure,
 }
 
+/// Fixed, bounded observation of the accepted leading Empty references.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SectionReferenceOrder {
+    footer_bits: u64,
+    len: u8,
+}
+
+impl SectionReferenceOrder {
+    fn push(&mut self, footer: bool) -> bool {
+        if self.len == u64::BITS as u8 {
+            return false;
+        }
+        self.footer_bits |= u64::from(footer) << self.len;
+        self.len += 1;
+        true
+    }
+
+    fn families(self) -> impl Iterator<Item = bool> {
+        (0..self.len).map(move |index| self.footer_bits & (1 << index) != 0)
+    }
+
+    fn admits(self, section: &CT_SectPr) -> bool {
+        let footers = self.footer_bits.count_ones() as usize;
+        usize::from(self.len) - footers == section.header_refs.len()
+            && footers == section.footer_refs.len()
+            && self
+                .families()
+                .skip_while(|footer| !footer)
+                .any(|footer| !footer)
+            && section.extra_xml_positions.len() == section.extra_xml.len()
+            && !section.extra_xml_positions.iter().any(|position| {
+                matches!(
+                    position,
+                    CT_SectPrRawPosition::Header { .. }
+                        | CT_SectPrRawPosition::Footer { .. }
+                        | CT_SectPrRawPosition::Schema { slot: 0 | 1, .. }
+                )
+            })
+    }
+}
+
+thread_local! {
+    static ORDINARY_SECTION_REFERENCE_WRITE: std::cell::Cell<Option<(usize, SectionReferenceOrder)>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// The selected ordinary section is borrowed by each bridge throughout the
+/// writer call. Only its exact address is matched. It is never dereferenced
+/// from the scope and cannot designate a checked, Source or detached owner.
+struct OrdinarySectionReferenceWrite(Option<(usize, SectionReferenceOrder)>);
+
+impl OrdinarySectionReferenceWrite {
+    fn enter(section: &CT_SectPr, order: SectionReferenceOrder) -> Self {
+        Self(
+            ORDINARY_SECTION_REFERENCE_WRITE
+                .replace(Some((std::ptr::from_ref(section).addr(), order))),
+        )
+    }
+}
+
+impl Drop for OrdinarySectionReferenceWrite {
+    fn drop(&mut self) {
+        ORDINARY_SECTION_REFERENCE_WRITE.set(self.0);
+    }
+}
+
 impl CT_SectPr {
     /// Prove that section retention contains only the canonical modeled page size.
     #[doc(hidden)]
@@ -12012,8 +12080,30 @@ impl CT_SectPr {
         owner_bindings: &[(String, String)],
         root: Option<&BytesStart<'_>>,
         consumer_bindings: Option<&[(String, String)]>,
-        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        styles: Option<&mut crate::styles::StylesLayerObservation>,
     ) -> Result<Self> {
+        Self::from_xml_with_reference_order(
+            reader,
+            word_prefixes,
+            owner_bindings,
+            root,
+            consumer_bindings,
+            styles,
+            None,
+        )
+    }
+
+    pub(crate) fn from_xml_with_reference_order(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        root: Option<&BytesStart<'_>>,
+        consumer_bindings: Option<&[(String, String)]>,
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        order_output: Option<&mut Option<SectionReferenceOrder>>,
+    ) -> Result<Self> {
+        let mut reference_order = SectionReferenceOrder::default();
+        let mut reference_prefix = order_output.is_some();
         let consumer_local = root
             .map(|root| crate::text::raw_namespace_declarations(root, None))
             .transpose()?
@@ -12074,10 +12164,22 @@ impl CT_SectPr {
             let mut styles_slot = None;
             let mut styles_item = None;
             let mut styles_assigned = false;
-            match reader.read_event_into(&mut buf) {
+            let event = reader.read_event_into(&mut buf);
+            if reference_prefix
+                && !matches!(&event, Ok(Event::Empty(_)))
+                && !matches!(&event, Ok(Event::Text(text)) if text.as_ref().iter().all(u8::is_ascii_whitespace))
+            {
+                reference_prefix = false;
+            }
+            match event {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
                     let prefixes = word_prefixes_at(e, word_prefixes, None)?;
+                    let header_reference =
+                        is_word_element(name.as_ref(), b"headerReference", &prefixes);
+                    let footer_reference =
+                        is_word_element(name.as_ref(), b"footerReference", &prefixes);
+                    reference_prefix &= header_reference || footer_reference;
                     if is_word_element(name.as_ref(), b"pgSz", &prefixes) {
                         styles_assigned =
                             Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
@@ -12340,8 +12442,9 @@ impl CT_SectPr {
                             sect.push_extra_xml(raw, 8, 2);
                         }
                         raw_position = (8, 2);
-                    } else if is_word_element(name.as_ref(), b"headerReference", &prefixes) {
+                    } else if header_reference {
                         let mut hdr_type = HdrFtrType::Default;
+                        let mut simple_reference = true;
                         let mut rel_id = String::new();
                         for attr in e.attributes() {
                             let attr = attr?;
@@ -12349,6 +12452,7 @@ impl CT_SectPr {
                             let val = std::str::from_utf8(&attr.value)?;
                             if is_word_attribute(key, b"type", &prefixes) {
                                 hdr_type = HdrFtrType::from_str(val);
+                                simple_reference &= matches!(val, "default" | "first" | "even");
                             } else if attribute_in_namespace(
                                 key,
                                 b"id",
@@ -12356,6 +12460,8 @@ impl CT_SectPr {
                                 &prefixes,
                             ) {
                                 rel_id = val.to_string();
+                            } else {
+                                simple_reference = false;
                             }
                         }
                         if !rel_id.is_empty() {
@@ -12368,9 +12474,18 @@ impl CT_SectPr {
                             styles_assigned = true;
                             header_count += 1;
                         }
+                        if reference_prefix
+                            && (!simple_reference
+                                || !styles_assigned
+                                || !reference_order.push(false))
+                        {
+                            reference_order = SectionReferenceOrder::default();
+                            reference_prefix = false;
+                        }
                         raw_position = (0, header_count);
-                    } else if is_word_element(name.as_ref(), b"footerReference", &prefixes) {
+                    } else if footer_reference {
                         let mut ftr_type = HdrFtrType::Default;
+                        let mut simple_reference = true;
                         let mut rel_id = String::new();
                         for attr in e.attributes() {
                             let attr = attr?;
@@ -12378,6 +12493,7 @@ impl CT_SectPr {
                             let val = std::str::from_utf8(&attr.value)?;
                             if is_word_attribute(key, b"type", &prefixes) {
                                 ftr_type = HdrFtrType::from_str(val);
+                                simple_reference &= matches!(val, "default" | "first" | "even");
                             } else if attribute_in_namespace(
                                 key,
                                 b"id",
@@ -12385,6 +12501,8 @@ impl CT_SectPr {
                                 &prefixes,
                             ) {
                                 rel_id = val.to_string();
+                            } else {
+                                simple_reference = false;
                             }
                         }
                         if !rel_id.is_empty() {
@@ -12396,6 +12514,14 @@ impl CT_SectPr {
                             styles_item = Some(sect.footer_refs.len() - 1);
                             styles_assigned = true;
                             footer_count += 1;
+                        }
+                        if reference_prefix
+                            && (!simple_reference
+                                || !styles_assigned
+                                || !reference_order.push(true))
+                        {
+                            reference_order = SectionReferenceOrder::default();
+                            reference_prefix = false;
                         }
                         raw_position = (1, footer_count);
                     } else if is_word_element(name.as_ref(), b"titlePg", &prefixes) {
@@ -12942,6 +13068,9 @@ impl CT_SectPr {
             sect.push_section_leaf(raw, &leaf_bindings, ("pgMar", "empty", true, 5, 0, ordinal))?;
         }
         sect.bind_story_reference_positions();
+        if let Some(output) = order_output {
+            *output = (section_closed && reference_order.admits(&sect)).then_some(reference_order);
+        }
         Ok(sect)
     }
 
@@ -16948,50 +17077,62 @@ impl CT_SectPr {
                 .transpose()?;
             root.write(writer, false)?;
             let ordered_raw = self.extra_xml_positions.len() == self.extra_xml.len();
-            if ordered_raw {
-                self.write_story_reference_boundary(
-                    writer,
-                    &self.header_refs,
-                    true,
-                    0,
-                    &context,
-                    &mut SectionLeafReplay {
-                        leaves: &mut leaves,
-                        before_frame: &before_frame,
-                        before_known,
-                        root_declarations_before: &original_declarations_before,
-                        work: &mut leaf_work,
-                        failure: &mut leaf_failure,
-                    },
-                )?;
-            }
-
-            // headerReference elements
-            for (index, hdr) in self.header_refs.iter().enumerate() {
+            let ordinary_order = ORDINARY_SECTION_REFERENCE_WRITE
+                .get()
+                .filter(|(address, order)| {
+                    role == crate::text::XmlWriteRole::Publication
+                        && *address == std::ptr::from_ref(self).addr()
+                        && order.admits(self)
+                })
+                .map(|(_, order)| order);
+            let mut write_reference = |writer: &mut Writer<W>,
+                                       footer: bool,
+                                       index: usize,
+                                       reference: &HdrFtrRef|
+             -> Result<()> {
+                let name = if footer {
+                    "footerReference"
+                } else {
+                    "headerReference"
+                };
                 let styles_start = styles.as_ref().map(|observer| observer.position.get());
-                let mut e =
-                    crate::text::FieldXmlStart::word(&word_prefix, "headerReference", emission)?;
-                e.push_word(&word_prefix, "type", hdr.hdr_ftr_type.to_str())?;
+                let mut element = crate::text::FieldXmlStart::word(&word_prefix, name, emission)?;
+                element.push_word(&word_prefix, "type", reference.hdr_ftr_type.to_str())?;
                 if declare_relationship {
-                    e.push_word("xmlns", relationship_prefix, crate::namespace::R_NS)?;
+                    element.push_word("xmlns", relationship_prefix, crate::namespace::R_NS)?;
                 }
-                e.push_word(relationship_prefix, "id", hdr.rel_id.as_str())?;
-                e.write(writer, true)?;
+                element.push_word(relationship_prefix, "id", reference.rel_id.as_str())?;
+                element.write(writer, true)?;
                 if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
                     observer.layer.emitted(
                         crate::styles::StylesLayerFamily::Section,
-                        0,
+                        u8::from(footer),
                         Some(index),
                         start,
                         observer.position.get(),
                     );
                 }
+                Ok(())
+            };
+            if let Some(order) = ordinary_order {
+                let mut indices = [0, 0];
+                for footer in order.families() {
+                    let index = &mut indices[usize::from(footer)];
+                    let references = if footer {
+                        &self.footer_refs
+                    } else {
+                        &self.header_refs
+                    };
+                    write_reference(writer, footer, *index, &references[*index])?;
+                    *index += 1;
+                }
+            } else {
                 if ordered_raw {
                     self.write_story_reference_boundary(
                         writer,
                         &self.header_refs,
                         true,
-                        index + 1,
+                        0,
                         &context,
                         &mut SectionLeafReplay {
                             leaves: &mut leaves,
@@ -17003,51 +17144,34 @@ impl CT_SectPr {
                         },
                     )?;
                 }
-            }
-            if ordered_raw {
-                self.write_story_reference_boundary(
-                    writer,
-                    &self.footer_refs,
-                    false,
-                    0,
-                    &context,
-                    &mut SectionLeafReplay {
-                        leaves: &mut leaves,
-                        before_frame: &before_frame,
-                        before_known,
-                        root_declarations_before: &original_declarations_before,
-                        work: &mut leaf_work,
-                        failure: &mut leaf_failure,
-                    },
-                )?;
-            }
 
-            // footerReference elements
-            for (index, ftr) in self.footer_refs.iter().enumerate() {
-                let styles_start = styles.as_ref().map(|observer| observer.position.get());
-                let mut e =
-                    crate::text::FieldXmlStart::word(&word_prefix, "footerReference", emission)?;
-                e.push_word(&word_prefix, "type", ftr.hdr_ftr_type.to_str())?;
-                if declare_relationship {
-                    e.push_word("xmlns", relationship_prefix, crate::namespace::R_NS)?;
-                }
-                e.push_word(relationship_prefix, "id", ftr.rel_id.as_str())?;
-                e.write(writer, true)?;
-                if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
-                    observer.layer.emitted(
-                        crate::styles::StylesLayerFamily::Section,
-                        1,
-                        Some(index),
-                        start,
-                        observer.position.get(),
-                    );
+                // headerReference elements
+                for (index, hdr) in self.header_refs.iter().enumerate() {
+                    write_reference(writer, false, index, hdr)?;
+                    if ordered_raw {
+                        self.write_story_reference_boundary(
+                            writer,
+                            &self.header_refs,
+                            true,
+                            index + 1,
+                            &context,
+                            &mut SectionLeafReplay {
+                                leaves: &mut leaves,
+                                before_frame: &before_frame,
+                                before_known,
+                                root_declarations_before: &original_declarations_before,
+                                work: &mut leaf_work,
+                                failure: &mut leaf_failure,
+                            },
+                        )?;
+                    }
                 }
                 if ordered_raw {
                     self.write_story_reference_boundary(
                         writer,
                         &self.footer_refs,
                         false,
-                        index + 1,
+                        0,
                         &context,
                         &mut SectionLeafReplay {
                             leaves: &mut leaves,
@@ -17058,6 +17182,28 @@ impl CT_SectPr {
                             failure: &mut leaf_failure,
                         },
                     )?;
+                }
+
+                // footerReference elements
+                for (index, ftr) in self.footer_refs.iter().enumerate() {
+                    write_reference(writer, true, index, ftr)?;
+                    if ordered_raw {
+                        self.write_story_reference_boundary(
+                            writer,
+                            &self.footer_refs,
+                            false,
+                            index + 1,
+                            &context,
+                            &mut SectionLeafReplay {
+                                leaves: &mut leaves,
+                                before_frame: &before_frame,
+                                before_known,
+                                root_declarations_before: &original_declarations_before,
+                                work: &mut leaf_work,
+                                failure: &mut leaf_failure,
+                            },
+                        )?;
+                    }
                 }
             }
             // footnotePr and endnotePr. F-274 owns what the values do to notes.
@@ -19506,9 +19652,11 @@ impl CT_Body {
             control_facts,
             ordinary,
             None,
+            None,
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn from_xml_with_read_output(
         reader: &mut Reader<&[u8]>,
         word_prefixes: &[String],
@@ -19517,6 +19665,7 @@ impl CT_Body {
         mut control_facts: Option<&mut ControlSourceCursor<'_>>,
         mut ordinary: Option<&mut Vec<WordOrdinaryFact>>,
         mut read_output: Option<&mut ReturnedWordRead>,
+        mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
     ) -> Result<Self> {
         let mut pending_reads = Vec::new();
         if let Some(output) = &mut ordinary {
@@ -19628,14 +19777,23 @@ impl CT_Body {
                                 ..Default::default()
                             }
                         });
-                        if let Some(sdt) = CT_Sdt::from_raw_with_mapped_context_and_maps(
+                        let pending = reference_order
+                            .as_deref_mut()
+                            .filter(|order| order.is_none());
+                        let mut block_order = None;
+                        if let Some(sdt) = CT_Sdt::from_raw_with_reference_order(
                             &raw,
                             &prefixes,
                             SdtOwner::Body,
                             control_facts.as_deref_mut(),
                             captured_map,
                             maps.as_mut(),
+                            pending.as_ref().map(|_| &mut block_order),
                         ) {
+                            if let (Some(output), Some((paragraph, order))) = (pending, block_order)
+                            {
+                                *output = Some((content.len(), paragraph, order));
+                            }
                             if let Some(mut maps) = maps {
                                 pending_ordinary.append(&mut maps.ordinary);
                                 if read_output.is_some() {
@@ -19929,13 +20087,23 @@ impl CT_Document {
 
     /// Parse from XML bytes (the content of word/document.xml).
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
+        Self::from_xml_with_reference_order(xml, None)
+    }
+
+    /// Ordinary package opening only. The path coordinates identify an accepted
+    /// modeled direct body control and its immediate paragraph.
+    #[doc(hidden)]
+    pub fn from_xml_with_reference_order(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+    ) -> Result<Self> {
         #[cfg(debug_assertions)]
         let observation_row = 0;
         #[cfg(debug_assertions)]
         let observation = enter_word_part_parse(observation_row, xml.len());
         let result = (|| {
             let admitted = admit_word_source(xml, &[], None, None)?;
-            Self::from_xml_admitted(xml, admitted, None)
+            Self::from_xml_admitted_with_properties(xml, admitted, None, None, reference_order)
         })();
         #[cfg(debug_assertions)]
         leave_word_part_parse(observation_row, observation, result.is_ok());
@@ -19947,7 +20115,7 @@ impl CT_Document {
         admitted: AdmittedWordSource,
         origins: Option<ScopedDocumentInput>,
     ) -> Result<Self> {
-        Self::from_xml_admitted_with_properties(xml, admitted, origins, None)
+        Self::from_xml_admitted_with_properties(xml, admitted, origins, None, None)
     }
 
     fn from_xml_admitted_with_properties(
@@ -19955,6 +20123,7 @@ impl CT_Document {
         admitted: AdmittedWordSource,
         origins: Option<ScopedDocumentInput>,
         mut property_output: Option<&mut Vec<WordOrdinaryFact>>,
+        mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
     ) -> Result<Self> {
         #[cfg(debug_assertions)]
         let observation_row = 1;
@@ -19965,6 +20134,7 @@ impl CT_Document {
                 output.clear();
             }
             let mut pending_properties = Vec::new();
+            let mut selected_order = None;
             let mut control_facts = admitted.controls_for(xml);
             if let Some(origins) = origins.as_ref() {
                 control_facts = control_facts.with_field_origins(
@@ -20055,6 +20225,7 @@ impl CT_Document {
                                 Some(&mut control_facts),
                                 property_output.as_ref().map(|_| &mut pending_properties),
                                 reads.as_deref_mut(),
+                                reference_order.as_ref().map(|_| &mut selected_order),
                             )?);
                             if let (Some(ordinary), Some(opening)) = (&mut ordinary, opening) {
                                 ordinary.push(opening);
@@ -20146,6 +20317,9 @@ impl CT_Document {
             }
             if let Some(output) = property_output {
                 *output = pending_properties;
+            }
+            if let Some(output) = reference_order.take() {
+                *output = selected_order;
             }
             Ok(document)
         })();
@@ -20279,6 +20453,56 @@ impl CT_Document {
         let (head, tail) = self.write_part(PartWrite::Frame, None)?;
         tail.map(|tail| (head, tail))
             .ok_or_else(|| OxmlError::InvalidValue("frame tail was not written".to_owned()))
+    }
+
+    /// The exact immediate section of the accepted ordinary body control.
+    /// No matching by typed value or search under nested controls is performed.
+    #[doc(hidden)]
+    pub fn ordinary_sdt_paragraph_section(
+        item: &BodyContent,
+        paragraph: usize,
+    ) -> Option<&CT_SectPr> {
+        let BodyContent::ContentControl(control) = item else {
+            return None;
+        };
+        let SdtContent::Paragraph(paragraph) = control.content.get(paragraph)? else {
+            return None;
+        };
+        paragraph.properties.as_ref()?.sect_pr.as_ref()
+    }
+
+    /// Serialize the selected ordinary block through the same root writer.
+    #[doc(hidden)]
+    pub fn ordinary_sdt_body_item_xml(
+        &self,
+        item: &BodyContent,
+        paragraph: usize,
+        order: SectionReferenceOrder,
+    ) -> Result<Vec<u8>> {
+        let _scope = Self::ordinary_sdt_paragraph_section(item, paragraph)
+            .filter(|section| order.admits(section))
+            .map(|section| OrdinarySectionReferenceWrite::enter(section, order));
+        let mut writer = Writer::new(Vec::new());
+        self.write_body_item_in(item, &[], &mut writer, None)?;
+        Ok(writer.into_inner())
+    }
+
+    /// Serialize the complete ordinary part with the same selected section.
+    #[doc(hidden)]
+    pub fn to_xml_with_ordinary_reference_order(
+        &self,
+        body: usize,
+        paragraph: usize,
+        order: SectionReferenceOrder,
+    ) -> Result<Vec<u8>> {
+        let _scope = self
+            .body
+            .content
+            .get(body)
+            .and_then(|item| Self::ordinary_sdt_paragraph_section(item, paragraph))
+            .filter(|section| order.admits(section))
+            .map(|section| OrdinarySectionReferenceWrite::enter(section, order));
+        self.to_xml()
     }
 
     /// The canonical source bytes for `item` under this part root. A paragraph

@@ -8885,7 +8885,10 @@ fn block_proofs_enabled() -> bool {
 }
 
 fn offered_canonical_blocks(blocks: Option<&MainPartBlocks>) -> Option<&MainPartBlocks> {
-    block_proofs_enabled().then_some(blocks).flatten()
+    block_proofs_enabled()
+        .then_some(blocks)
+        .flatten()
+        .filter(|record| !record.ordinary_reference_order)
 }
 
 /// Restores the previous switch on return and on unwind.
@@ -9522,6 +9525,66 @@ impl Default for DocumentModel {
     }
 }
 
+#[derive(Clone)]
+struct OpenedSectionReferenceOrder {
+    body: usize,
+    paragraph: usize,
+    owner: Arc<BodyContent>,
+    order: rdocx_oxml::document::SectionReferenceOrder,
+}
+
+impl OpenedSectionReferenceOrder {
+    fn current(&self, content: &[Arc<BodyContent>]) -> bool {
+        let mut scanned = false;
+        let mut slots: usize = 0;
+        let mut supplier_pairs: usize = 0;
+        let current = (|| {
+            let item = content.get(self.body)?;
+            slots = 1;
+            if !Arc::ptr_eq(item, &self.owner) {
+                return None;
+            }
+            scanned = true;
+            for (index, candidate) in content.iter().enumerate() {
+                if index == self.body {
+                    continue;
+                }
+                slots = slots.checked_add(1)?;
+                if Arc::ptr_eq(candidate, &self.owner) {
+                    return None;
+                }
+            }
+            let current = CT_Document::ordinary_sdt_paragraph_section(item, self.paragraph)?;
+            let original =
+                CT_Document::ordinary_sdt_paragraph_section(&self.owner, self.paragraph)?;
+            for (current, original) in [
+                (&current.header_refs, &original.header_refs),
+                (&current.footer_refs, &original.footer_refs),
+            ] {
+                if current.len() != original.len() {
+                    return None;
+                }
+                for (current, original) in current.iter().zip(original) {
+                    supplier_pairs = supplier_pairs.checked_add(1)?;
+                    if current != original {
+                        return None;
+                    }
+                }
+            }
+            Some(())
+        })();
+        note_staging_work(|work| {
+            work.reference_owner_scans = work
+                .reference_owner_scans
+                .saturating_add(usize::from(scanned));
+            work.reference_owner_slots = work.reference_owner_slots.saturating_add(slots);
+            work.reference_supplier_pairs =
+                work.reference_supplier_pairs.saturating_add(supplier_pairs);
+        });
+        current.is_some()
+    }
+}
+
 /// A Word document (.docx file).
 ///
 /// This is the main entry point for reading, creating, and modifying
@@ -9553,6 +9616,7 @@ pub struct Document {
     /// value. Reopen keeps it only when the reopened part bytes match. It is
     /// not a chain of older documents.
     main_part_blocks: Option<MainPartBlocks>,
+    ordinary_section_reference_order: Option<OpenedSectionReferenceOrder>,
     pub(crate) styles: Arc<CT_Styles>,
     styles_part_cache: Option<StylesPartCache>,
     pub(crate) numbering: Option<Arc<CT_Numbering>>,
@@ -10327,6 +10391,18 @@ struct StagingWork {
     zip_written: usize,
     serialized_children: usize,
     children_read: usize,
+    reference_witness_bytes: usize,
+    reference_owner_scans: usize,
+    reference_owner_slots: usize,
+    reference_supplier_pairs: usize,
+    ordered_reference_children: usize,
+    ordered_reference_neighbor_reuses: usize,
+    ordered_reference_whole_writes: usize,
+}
+
+#[cfg(test)]
+thread_local! {
+    static Q3974_FORCE_MAIN_PART_WHOLE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(debug_assertions)]
@@ -10371,6 +10447,13 @@ thread_local! {
         zip_written: 0,
         serialized_children: 0,
         children_read: 0,
+        reference_witness_bytes: 0,
+        reference_owner_scans: 0,
+        reference_owner_slots: 0,
+        reference_supplier_pairs: 0,
+        ordered_reference_children: 0,
+        ordered_reference_neighbor_reuses: 0,
+        ordered_reference_whole_writes: 0,
     }) };
     static STAGING_WORK_PAUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
@@ -12169,6 +12252,7 @@ impl PreparedMainRead<'_> {
 /// This is not a second whole-body AST. A serialized child is not that shell,
 /// and a source-only parsed child does not supply writer reuse.
 struct MainPartBlocks {
+    ordinary_reference_order: bool,
     head: Vec<u8>,
     root: std::ops::Range<usize>,
     tail: Vec<u8>,
@@ -12219,6 +12303,7 @@ impl Clone for MainPartBlocks {
             let _ = namespace_frame_spans.set(value.clone());
         }
         Self {
+            ordinary_reference_order: self.ordinary_reference_order,
             head: self.head.clone(),
             root: self.root.clone(),
             tail: self.tail.clone(),
@@ -13014,6 +13099,9 @@ impl MainPartBlocks {
     /// eligibility. An explicit w14 declaration makes whole-part declaration
     /// processing inert, so unqualified frames retain the full writer.
     fn writer_bytes_match(&self, document: &CT_Document, expected: &[u8]) -> Option<bool> {
+        if self.ordinary_reference_order {
+            return None;
+        }
         #[cfg(test)]
         a9_lookup_candidate("writer_bytes_match.frame_attempt");
         let (head, tail) = document.body_frame_xml().ok()?;
@@ -13056,7 +13144,7 @@ impl MainPartBlocks {
         content: &[Arc<BodyContent>],
         kept: Option<&MainPartBlocks>,
     ) -> Result<(Vec<u8>, Self)> {
-        Self::serialize_in(frame, content, kept, None)
+        Self::serialize_in(frame, content, kept, None, None)
     }
 
     fn serialize_in(
@@ -13064,6 +13152,7 @@ impl MainPartBlocks {
         content: &[Arc<BodyContent>],
         kept: Option<&MainPartBlocks>,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
+        reference_order: Option<&OpenedSectionReferenceOrder>,
     ) -> Result<(Vec<u8>, Self)> {
         let mut previous = template.as_mut().map(|template| {
             (
@@ -13104,7 +13193,8 @@ impl MainPartBlocks {
         let mut reused = false;
         let mut all_reused = kept.is_some_and(|record| record.blocks.len() == content.len());
         for (index, (item, block)) in content.iter().zip(reusable_blocks).enumerate() {
-            let block = block.filter(|block| reusable(item, block));
+            let selected = reference_order.filter(|order| order.body == index);
+            let block = block.filter(|block| selected.is_none() && reusable(item, block));
             let mut block_source = None;
             if let (Some(block), Some(writer)) = (block, template.as_deref_mut())
                 && writer.sources.reader_source.is_none()
@@ -13128,6 +13218,9 @@ impl MainPartBlocks {
             // facts. Decline it unless the actual cached Source is available.
             if let Some(block) = block.filter(|_| template.is_none() || block_source.is_some()) {
                 reused = true;
+                if reference_order.is_some() {
+                    note_staging_work(|work| work.ordered_reference_neighbor_reuses += 1);
+                }
                 if let Some(writer) = template.as_deref_mut() {
                     writer.sources.items[index] =
                         block_source.map(|source| TemplateBodyItemSource {
@@ -13180,6 +13273,9 @@ impl MainPartBlocks {
                         publication: None,
                     });
                     xml
+                } else if let Some(order) = selected {
+                    note_staging_work(|work| work.ordered_reference_children += 1);
+                    frame.ordinary_sdt_body_item_xml(item, order.paragraph, order.order)?
                 } else {
                     frame.body_item_xml(item)?
                 };
@@ -13204,14 +13300,24 @@ impl MainPartBlocks {
             }
         }
         let kept_frame = kept.map(|kept| (kept.head.as_slice(), kept.tail.as_slice()));
-        match Self::assemble_in(
+        let assembled = Self::assemble_in(
             frame,
             blocks,
             reused.then_some(kept_root.as_slice()),
             kept_frame,
             template.as_deref_mut(),
-        )? {
+        )?;
+        // Model an unavailable assembly result after the real writer runs.
+        // A real writer error still returns before this test seam.
+        #[cfg(test)]
+        let assembled = if reference_order.is_some() && Q3974_FORCE_MAIN_PART_WHOLE.get() {
+            None
+        } else {
+            assembled
+        };
+        match assembled {
             Some(mut assembled) => {
+                assembled.1.ordinary_reference_order = reference_order.is_some();
                 // Carry the existing vector only after actual complete reuse.
                 // The normal temporary Vec and all writer checks still ran.
                 if all_reused
@@ -13227,7 +13333,7 @@ impl MainPartBlocks {
                 }
                 Ok(assembled)
             }
-            None if reused => Self::serialize_in(frame, content, None, template),
+            None if reused => Self::serialize_in(frame, content, None, template, reference_order),
             None => {
                 note_staging_work(|work| work.serialized_children += content.len());
                 let xml = if let Some(template) = &mut template {
@@ -13237,12 +13343,20 @@ impl MainPartBlocks {
                     template.sources.source = Some(Arc::new(source));
                     template.sources.blocks.clear();
                     bytes
+                } else if let Some(order) = reference_order {
+                    note_staging_work(|work| work.ordered_reference_whole_writes += 1);
+                    frame.to_xml_with_ordinary_reference_order(
+                        order.body,
+                        order.paragraph,
+                        order.order,
+                    )?
                 } else {
                     frame.to_xml()?
                 };
                 Ok((
                     xml,
                     Self {
+                        ordinary_reference_order: reference_order.is_some(),
                         head: Vec::new(),
                         root: 0..0,
                         tail: Vec::new(),
@@ -13372,6 +13486,7 @@ impl MainPartBlocks {
         Ok(Some((
             xml,
             Self {
+                ordinary_reference_order: false,
                 head,
                 root,
                 tail,
@@ -13924,7 +14039,7 @@ impl MainPartBlocks {
     /// including a section-tail owner, stay last. One ineligible piece
     /// declines the whole list.
     fn proved_namespace_spans(&self, xml: &[u8]) -> Option<Vec<ModeledOwnerSpan>> {
-        if offered_canonical_blocks(Some(self)).is_none() || !self.part_partition_matches(xml) {
+        if !block_proofs_enabled() || !self.part_partition_matches(xml) {
             return None;
         }
         let content_end = xml.len().checked_sub(self.tail.len())?;
@@ -30663,6 +30778,7 @@ impl Document {
             parsed: None,
             main_body_scans: Arc::new(Mutex::new(MainBodyScans::default())),
             main_part_blocks: None,
+            ordinary_section_reference_order: None,
         }
     }
 
@@ -30784,6 +30900,7 @@ impl Document {
                 Arc::clone(&self.main_body_scans)
             },
             main_part_blocks: self.main_part_blocks.clone(),
+            ordinary_section_reference_order: self.ordinary_section_reference_order.clone(),
             unsavable_body_edit_cache: self
                 .unsavable_body_edit_cache
                 .get()
@@ -33120,7 +33237,7 @@ impl Document {
         styles_read: Option<&StylesPartCache>,
         mut scoped_source: Option<ScopedDocumentRead<'_, '_, '_>>,
     ) -> Result<Self> {
-        let (doc_part_name, _) = validated_word_package_class(&package)?;
+        let (doc_part_name, package_class) = validated_word_package_class(&package)?;
         let package_lookup = package.try_lookup();
 
         let doc_xml = package_lookup
@@ -33143,7 +33260,11 @@ impl Document {
         // solely to certify the cached model. Qualified kept-model reuse stays.
         let hinted = scoped_source
             .is_none()
-            .then(|| blocks.and_then(|blocks| blocks.proved_document(doc_xml)))
+            .then(|| {
+                blocks
+                    .filter(|blocks| !blocks.ordinary_reference_order)
+                    .and_then(|blocks| blocks.proved_document(doc_xml))
+            })
             .flatten();
         let nested_namespace_owners = OnceLock::new();
         if let Some(kept) = kept
@@ -33171,6 +33292,7 @@ impl Document {
                 "scoped document source does not match its produced main part".into(),
             ));
         }
+        let mut reference_order = None;
         let document = if let Some(document) = hinted {
             document
         } else {
@@ -33181,11 +33303,32 @@ impl Document {
                     note_staging_work(|work| work.parsed += doc_xml.len());
                     match scoped_source.as_mut() {
                         Some(input) => input.operation.source_document(input.source)?,
-                        None => CT_Document::from_xml(doc_xml)?,
+                        None => CT_Document::from_xml_with_reference_order(
+                            doc_xml,
+                            (read_from_bytes && package_class == WordPackageClass::Document)
+                                .then_some(&mut reference_order),
+                        )?,
                     }
                 }
             }
         };
+
+        let ordinary_section_reference_order =
+            reference_order.and_then(|(body, paragraph, order)| {
+                let owner = document.body.content.get(body)?;
+                CT_Document::ordinary_sdt_paragraph_section(owner, paragraph)?;
+                note_staging_work(|work| {
+                    work.reference_witness_bytes = work
+                        .reference_witness_bytes
+                        .saturating_add(std::mem::size_of::<OpenedSectionReferenceOrder>());
+                });
+                Some(OpenedSectionReferenceOrder {
+                    body,
+                    paragraph,
+                    owner: Arc::clone(owner),
+                    order,
+                })
+            });
 
         // Resolve the part a relationship of the given type points at.
         let resolve_part = |rel_type: &str| -> Option<String> {
@@ -33562,6 +33705,7 @@ impl Document {
                 ..MainBodyScans::default()
             })),
             main_part_blocks: None,
+            ordinary_section_reference_order,
         })
     }
 
@@ -34032,7 +34176,7 @@ impl Document {
     ) -> Result<(Self, bool)> {
         self.validate_model_resource_limits()?;
         let mut candidate = self.clone_for_staging();
-        let normalized = candidate.prepare_staged_output(read_receipts)?;
+        let normalized = candidate.prepare_staged_output_in(read_receipts, true)?;
         crate::embedded::persist_invalidated_package_signature(
             &mut candidate.package,
             candidate.package_signatures_invalidated,
@@ -34201,7 +34345,7 @@ impl Document {
         &mut self,
         read_receipts: Option<&mut SavePartReadReceipts>,
     ) -> Result<bool> {
-        self.prepare_staged_package_in(None, read_receipts)
+        self.prepare_staged_package_in(None, read_receipts, false)
     }
 
     pub(crate) fn prepare_staged_template_package<'a>(
@@ -34210,7 +34354,8 @@ impl Document {
         lineage: &mut crate::template::TemplateWordLineage<'a>,
         sources: &mut TemplateMainSources,
     ) -> Result<bool> {
-        let result = self.prepare_staged_package_in(Some((operation, lineage, sources)), None);
+        let result =
+            self.prepare_staged_package_in(Some((operation, lineage, sources)), None, false);
         lineage.finish_preparation();
         result
     }
@@ -34223,6 +34368,7 @@ impl Document {
             &mut TemplateMainSources,
         )>,
         read_receipts: Option<&mut SavePartReadReceipts>,
+        ordinary_docx: bool,
     ) -> Result<bool> {
         let normalized = self.prepare_current_field_models(template.as_mut().map(
             |(operation, lineage, sources)| {
@@ -34314,9 +34460,9 @@ impl Document {
                 lineage,
                 sources,
             };
-            self.flush_to_package_in(Some(&mut writer), read_receipts)
+            self.flush_to_package_in(Some(&mut writer), read_receipts, false)
         } else {
-            self.flush_to_package(read_receipts)
+            self.flush_to_package_in(None, read_receipts, ordinary_docx)
         };
         #[cfg(test)]
         eprintln!("FX211_PREPARE_STAGE flush-after");
@@ -34332,6 +34478,14 @@ impl Document {
         &mut self,
         read_receipts: Option<&mut SavePartReadReceipts>,
     ) -> Result<bool> {
+        self.prepare_staged_output_in(read_receipts, false)
+    }
+
+    fn prepare_staged_output_in(
+        &mut self,
+        read_receipts: Option<&mut SavePartReadReceipts>,
+        ordinary_docx: bool,
+    ) -> Result<bool> {
         if let (Some(comments), Some(part_name)) = (&self.comments, &self.comments_part_name) {
             self.comments_dirty |= self
                 .package
@@ -34340,7 +34494,14 @@ impl Document {
                 .as_ref()
                 != Some(comments);
         }
-        self.prepare_staged_package(read_receipts)
+        let ordinary_docx = ordinary_docx
+            && self
+                .package
+                .content_types
+                .override_for(&self.doc_part_name)
+                .and_then(WordPackageClass::from_content_type)
+                == Some(WordPackageClass::Document);
+        self.prepare_staged_package_in(None, read_receipts, ordinary_docx)
     }
 
     /// Complete the old template preparation before proving affected retained comments.
@@ -34667,6 +34828,17 @@ impl Document {
         template: Option<&mut TemplateMainWriter<'_, '_>>,
         reusable_xml: Option<Vec<u8>>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
+        let (xml, record, _) =
+            self.serialized_main_part_with_order(template, reusable_xml, false)?;
+        Ok((xml, record))
+    }
+
+    fn serialized_main_part_with_order(
+        &self,
+        template: Option<&mut TemplateMainWriter<'_, '_>>,
+        reusable_xml: Option<Vec<u8>>,
+        ordinary_docx: bool,
+    ) -> Result<(Vec<u8>, Option<MainPartBlocks>, bool)> {
         #[cfg(test)]
         a9_lookup_candidate("writer.resource_validation");
         self.document.validate_resource_limits()?;
@@ -34674,7 +34846,20 @@ impl Document {
             .main_body_scans
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        self.serialized_main_part_with_scans(&mut scans, template, reusable_xml)
+        let offered_order = self
+            .ordinary_section_reference_order
+            .as_ref()
+            .filter(|_| ordinary_docx);
+        let reference_order =
+            offered_order.filter(|order| order.current(&self.document.body.content));
+        let retire_stale_order = offered_order.is_some() && reference_order.is_none();
+        let (xml, record) = self.serialized_main_part_with_scans(
+            &mut scans,
+            template,
+            reusable_xml,
+            reference_order,
+        )?;
+        Ok((xml, record, retire_stale_order))
     }
 
     // Ordinary reads/writes use their live cache. Callback metadata uses an isolated snapshot.
@@ -34683,8 +34868,10 @@ impl Document {
         scans: &mut MainBodyScans,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         reusable_xml: Option<Vec<u8>>,
+        reference_order: Option<&OpenedSectionReferenceOrder>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
-        if let Some(record) = offered_canonical_blocks(scans.serialized.as_ref())
+        if reference_order.is_none()
+            && let Some(record) = offered_canonical_blocks(scans.serialized.as_ref())
             && let Some(kept) = self.kept_main_part()
             && let Some(expected) = kept.serialization_proof.as_deref()
             && record.writer_bytes_match(&self.document, expected) == Some(true)
@@ -34725,6 +34912,7 @@ impl Document {
             &self.document.body.content,
             offered_canonical_blocks(scans.serialized.as_ref().or(self.main_part_blocks.as_ref())),
             template,
+            reference_order,
         )?;
         if offered_canonical_blocks(Some(&record)).is_some() {
             scans.serialized = (!record.head.is_empty()).then(|| record.clone());
@@ -34909,6 +35097,7 @@ impl Document {
         }
         current.splice(record.head.len()..record.head.len(), gap.iter().copied());
         let retained = MainPartBlocks {
+            ordinary_reference_order: false,
             head,
             root: record.root,
             tail: record.tail,
@@ -34937,6 +35126,9 @@ impl Document {
         source: &[u8],
         normal: &MainPartBlocks,
     ) -> Option<MainPartBlocks> {
+        if normal.ordinary_reference_order {
+            return None;
+        }
         let owners = scan_story_owners(source, StoryKind::Body, false, None).ok()?;
         let body = single_frame_body(&owners, None).ok()?;
         let body_start = source.get(body.full.start..)?;
@@ -35000,6 +35192,7 @@ impl Document {
             at = item.full.end;
         }
         let record = MainPartBlocks {
+            ordinary_reference_order: false,
             head,
             root,
             tail,
@@ -35258,15 +35451,31 @@ impl Document {
     /// when the frame or a child cannot be proved. A writer error is returned.
     /// It is not an empty part.
     fn main_part_xml(&mut self) -> Result<Vec<u8>> {
-        self.main_part_xml_in(None)
+        self.main_part_xml_in(None, false)
     }
 
     fn main_part_xml_in(
         &mut self,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
+        ordinary_docx: bool,
     ) -> Result<Vec<u8>> {
-        let (xml, record) = self.canonical_source_in(template)?;
-        if let Some(record) = &record {
+        let (xml, record) = if ordinary_docx {
+            let (xml, mut record, retire_stale_order) =
+                self.serialized_main_part_with_order(None, None, true)?;
+            if let Some(record) = &mut record {
+                record.part = Some(Arc::new(xml.clone()));
+                note_transaction_buffer("canonical_record_copy", xml.len());
+            }
+            if retire_stale_order {
+                self.ordinary_section_reference_order = None;
+            }
+            (xml, record)
+        } else {
+            self.canonical_source_in(template)?
+        };
+        if let Some(record) = &record
+            && !record.ordinary_reference_order
+        {
             let _ = record.proved_document_matches(&xml, &self.document);
         }
         self.main_part_blocks = record;
@@ -35274,7 +35483,7 @@ impl Document {
     }
 
     fn install_carried_blocks(&mut self, carried: Option<MainPartBlocks>) {
-        let Some(carried) = carried else {
+        let Some(carried) = carried.filter(|record| !record.ordinary_reference_order) else {
             return;
         };
         let Some(part) = carried.part.as_deref() else {
@@ -35443,6 +35652,7 @@ impl Document {
     fn flush_numbering_emission(
         &mut self,
         template: Option<&mut TemplateMainWriter<'_, '_>>,
+        ordinary_docx: bool,
     ) -> Result<(HashMap<u32, u32>, HashMap<u32, u32>)> {
         let numbering = self.numbering.clone();
         let abstract_ids = self.identifiers.abstract_numbering_ids.clone();
@@ -35465,7 +35675,7 @@ impl Document {
             self.canonicalize_numbering_ids()?
         };
         let result = (|| {
-            self.flush_document_to_package_in(template)?;
+            self.flush_document_to_package_in(template, ordinary_docx)?;
             // Serialize numbering definitions if we have any
             if let Some(numbering_xml) = self
                 .numbering
@@ -35524,16 +35734,17 @@ impl Document {
         &mut self,
         read_receipts: Option<&mut SavePartReadReceipts>,
     ) -> Result<()> {
-        self.flush_to_package_in(None, read_receipts)
+        self.flush_to_package_in(None, read_receipts, false)
     }
 
     fn flush_to_package_in(
         &mut self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
         mut read_receipts: Option<&mut SavePartReadReceipts>,
+        ordinary_docx: bool,
     ) -> Result<()> {
         let (abstract_map, instance_map) =
-            self.flush_numbering_emission(template.as_deref_mut())?;
+            self.flush_numbering_emission(template.as_deref_mut(), ordinary_docx)?;
 
         // Unchanged proved styles share their model and source bytes through staging.
         let styles_part_name = self.styles_part_name.clone();
@@ -36187,12 +36398,13 @@ impl Document {
     }
 
     fn flush_document_to_package(&mut self) -> Result<()> {
-        self.flush_document_to_package_in(None)
+        self.flush_document_to_package_in(None, false)
     }
 
     fn flush_document_to_package_in(
         &mut self,
         mut template: Option<&mut TemplateMainWriter<'_, '_>>,
+        ordinary_docx: bool,
     ) -> Result<()> {
         // A read-only save with unsafe retained namespace shadows keeps the
         // producer's complete scopes and every retained raw subtree byte for
@@ -36370,7 +36582,8 @@ impl Document {
             #[cfg(test)]
             eprintln!("FX211_FLUSH_STAGE serialize-before");
             let serialized = match template.as_deref_mut() {
-                Some(template) => self.main_part_xml_in(Some(template))?,
+                Some(template) => self.main_part_xml_in(Some(template), false)?,
+                None if ordinary_docx => self.main_part_xml_in(None, true)?,
                 None => self.main_part_xml()?,
             };
             #[cfg(test)]
@@ -50072,7 +50285,7 @@ impl Document {
     fn staged_output_package(&self) -> Result<OpcPackage> {
         self.validate_model_resource_limits()?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_output(None)?;
+        candidate.prepare_staged_output_in(None, true)?;
         crate::embedded::persist_invalidated_package_signature(
             &mut candidate.package,
             candidate.package_signatures_invalidated,
@@ -57022,7 +57235,7 @@ impl Document {
             .take()
             .ok_or_else(|| Error::Other("template callback public view was not captured".into()))?;
         self.document.validate_resource_limits()?;
-        let (main, _) = self.serialized_main_part_with_scans(&mut snapshot, None, None)?;
+        let (main, _) = self.serialized_main_part_with_scans(&mut snapshot, None, None, None)?;
         let public_main = StorySource {
             root_kind: StoryKind::Body,
             part_name: self.doc_part_name.clone(),
@@ -57322,7 +57535,7 @@ impl Document {
             lineage,
             sources,
         };
-        self.flush_to_package_in(Some(&mut writer), None)?;
+        self.flush_to_package_in(Some(&mut writer), None, false)?;
         writer.sources.original_part = None;
         let main = &writer.sources.source;
         let mut roots = Vec::new();
@@ -57636,7 +57849,7 @@ impl Document {
             lineage,
             sources,
         };
-        self.flush_to_package_in(Some(&mut context), None)?;
+        self.flush_to_package_in(Some(&mut context), None, false)?;
         let part = &program.part;
         let source = if part == &self.doc_part_name {
             match context.sources.source.take() {
@@ -100653,6 +100866,468 @@ mod tests {
         );
     }
 
+    fn q3974_section_order_archives(families: [bool; 4]) -> (Vec<u8>, [String; 4]) {
+        let mut seed = Document::new();
+        seed.set_header("authentic header");
+        seed.set_footer("authentic footer");
+        let section = seed.section_properties().unwrap();
+        let header = &section.header_refs[0].rel_id;
+        let footer = &section.footer_refs[0].rel_id;
+        let references = [
+            format!(r#"<w:headerReference w:type="default" r:id="{header}"/>"#),
+            format!(r#"<w:footerReference w:type="default" r:id="{footer}"/>"#),
+            format!(r#"<w:headerReference w:type="first" r:id="{header}"/>"#),
+            format!(r#"<w:footerReference w:type="first" r:id="{footer}"/>"#),
+        ];
+        let mut next = [0, 1];
+        let references_xml = families
+            .into_iter()
+            .map(|footer| {
+                let index = &mut next[usize::from(footer)];
+                let token = &references[*index];
+                *index += 2;
+                token.as_str()
+            })
+            .collect::<String>();
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        let xml = format!(
+            concat!(
+                r#"<w:document xmlns:w="{w}" xmlns:r="{r}"><w:body>"#,
+                r#"<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:pPr><w:sectPr>{refs}"#,
+                r#"</w:sectPr></w:pPr><w:r><w:t>nested owner</w:t></w:r></w:p></w:sdtContent></w:sdt>"#,
+                r#"<w:p><w:r><w:t>original sibling</w:t></w:r></w:p></w:body></w:document>"#,
+            ),
+            w = WORD_NAMESPACE,
+            r = rdocx_oxml::namespace::R_NS,
+            refs = references_xml,
+        );
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to_buffer(&mut output).unwrap();
+        (output.into_inner(), references)
+    }
+
+    fn q3974_nested_reference_order(xml: &[u8], references: &[String; 4]) -> Vec<usize> {
+        let xml = std::str::from_utf8(xml).unwrap();
+        let (_, nested) = xml.split_once("<w:sdtContent").unwrap();
+        let (child, _) = nested.split_once("</w:sdtContent>").unwrap();
+        let (_, section) = child.split_once("<w:sectPr").unwrap();
+        let (references_xml, _) = section.split_once("</w:sectPr>").unwrap();
+        let mut found = references
+            .iter()
+            .enumerate()
+            .map(|(index, literal)| {
+                assert_eq!(
+                    references_xml.matches(literal).count(),
+                    1,
+                    "{literal} in {section}"
+                );
+                (references_xml.find(literal).unwrap(), index)
+            })
+            .collect::<Vec<_>>();
+        found.sort_unstable();
+        found.into_iter().map(|(_, index)| index).collect()
+    }
+
+    fn q3974_package_reference_order(bytes: &[u8], references: &[String; 4]) -> Vec<usize> {
+        let package = OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+        q3974_nested_reference_order(package.get_part("/word/document.xml").unwrap(), references)
+    }
+
+    #[test]
+    fn q3974_ordinary_nested_section_reference_order_survives_append_and_reopen() {
+        let (original, references) = q3974_section_order_archives([false, true, false, true]);
+        let mut opened = Document::from_bytes(&original).unwrap();
+        let canonical = opened
+            .document
+            .body_item_xml(&opened.document.body.content[0])
+            .unwrap();
+        assert_eq!(
+            q3974_nested_reference_order(&canonical, &references),
+            [0, 2, 1, 3]
+        );
+        assert_eq!(
+            q3974_package_reference_order(&opened.to_bytes().unwrap(), &references),
+            [0, 1, 2, 3]
+        );
+
+        opened.add_paragraph("new sibling");
+        let appended = opened.to_bytes().unwrap();
+        assert_eq!(
+            q3974_package_reference_order(&appended, &references),
+            [0, 1, 2, 3]
+        );
+
+        let mut reopened = Document::from_bytes(&appended).unwrap();
+        reopened.add_paragraph("second new sibling");
+        assert_eq!(
+            q3974_package_reference_order(&reopened.to_bytes().unwrap(), &references),
+            [0, 1, 2, 3]
+        );
+    }
+
+    #[test]
+    fn q3974_ordinary_nested_reference_order_checks_original_arc_and_cold_comparison() {
+        let (original, references) = q3974_section_order_archives([false, true, false, true]);
+        let (different, _) = q3974_section_order_archives([true, false, true, false]);
+        let mut retained = Document::from_bytes(&original).unwrap();
+        let mut other_order = Document::from_bytes(&different).unwrap();
+        let mut copied = retained.clone_for_staging();
+        let item = &mut copied.document.body.content[0];
+        let replacement = Arc::new((**item).clone());
+        assert_eq!(*replacement, **item);
+        assert!(!Arc::ptr_eq(&replacement, item));
+        *item = replacement;
+        retained.add_paragraph("same append");
+        other_order.add_paragraph("same append");
+        copied.add_paragraph("same append");
+
+        let mut cold = retained.clone_for_staging();
+        cold.parsed = None;
+        cold.main_part_blocks = None;
+        assert!(retained.saves_as(&cold).unwrap());
+        assert!(!retained.saves_as(&other_order).unwrap());
+        assert!(!retained.saves_as(&copied).unwrap());
+        assert_eq!(
+            q3974_package_reference_order(&cold.to_bytes().unwrap(), &references),
+            [0, 1, 2, 3]
+        );
+        assert_eq!(
+            q3974_package_reference_order(&copied.to_bytes().unwrap(), &references),
+            [0, 2, 1, 3]
+        );
+    }
+
+    #[test]
+    fn q3974_ordinary_record_is_refused_by_canonical_proofs() {
+        let (original, references) = q3974_section_order_archives([false, true, false, true]);
+        let mut opened = Document::from_bytes(&original).unwrap();
+        let original_order = opened.ordinary_section_reference_order.clone().unwrap();
+        let item = &opened.document.body.content[0];
+        assert!(original_order.current(&opened.document.body.content));
+        let canonical_probe = opened.document.standalone_body_item_xml(item).unwrap();
+        assert_eq!(
+            q3974_nested_reference_order(&canonical_probe, &references),
+            [0, 2, 1, 3]
+        );
+        let ancestor_probe = opened
+            .document
+            .body_item_xml_with_ancestor_declarations(item, &[])
+            .unwrap();
+        assert_eq!(
+            q3974_nested_reference_order(&ancestor_probe, &references),
+            [0, 2, 1, 3]
+        );
+        let section_xml = format!(
+            "<w:sectPr xmlns:w=\"{WORD_NAMESPACE}\" xmlns:r=\"{}\">{}</w:sectPr>",
+            rdocx_oxml::namespace::R_NS,
+            references.concat(),
+        );
+        assert!(CT_SectPr::from_xml_fragment_checked(section_xml.as_bytes()).is_err());
+
+        opened.add_paragraph("new sibling");
+        let (ordinary, mut record, retire_stale_order) = opened
+            .serialized_main_part_with_order(None, None, true)
+            .unwrap();
+        assert!(!retire_stale_order);
+        let mut record = record.take().expect("affected assembled ordinary record");
+        assert!(record.ordinary_reference_order);
+        assert_eq!(
+            q3974_nested_reference_order(&ordinary, &references),
+            [0, 1, 2, 3]
+        );
+        let (canonical, _) = opened.serialized_main_part().unwrap();
+        assert_eq!(
+            q3974_nested_reference_order(&canonical, &references),
+            [0, 2, 1, 3]
+        );
+        #[cfg(debug_assertions)]
+        take_staging_work();
+        let first = opened.to_bytes().unwrap();
+        let second = opened.to_bytes().unwrap();
+        assert_eq!(first, second);
+        assert_eq!(
+            q3974_package_reference_order(&second, &references),
+            [0, 1, 2, 3]
+        );
+        assert!(
+            !opened
+                .main_body_scans
+                .lock()
+                .unwrap()
+                .serialized
+                .as_ref()
+                .unwrap()
+                .ordinary_reference_order
+        );
+        #[cfg(debug_assertions)]
+        STAGING_WORK.with(|work| {
+            let work = work.get();
+            assert_eq!(work.reference_owner_scans, 2, "one owner scan per save");
+            assert_eq!(
+                work.reference_owner_slots, 6,
+                "each of three body slots inspected once per save"
+            );
+            assert_eq!(
+                work.reference_supplier_pairs, 8,
+                "two header and two footer pairs per save"
+            );
+            assert_eq!(work.ordered_reference_children, 2);
+            assert_eq!(work.ordered_reference_whole_writes, 0);
+            assert_eq!(
+                work.ordered_reference_neighbor_reuses, 4,
+                "both neighbors reused on both warm saves"
+            );
+        });
+        let reopened = Document::from_bytes(&second).unwrap();
+        assert!(reopened.ordinary_section_reference_order.is_some());
+        assert!(
+            !reopened
+                .main_body_scans
+                .lock()
+                .unwrap()
+                .serialized
+                .as_ref()
+                .unwrap()
+                .ordinary_reference_order
+        );
+        let (reopened_canonical, _) = reopened.serialized_main_part().unwrap();
+        assert_eq!(
+            q3974_nested_reference_order(&reopened_canonical, &references),
+            [0, 2, 1, 3]
+        );
+        record.part = Some(Arc::new(ordinary.clone()));
+        assert_eq!(
+            record.writer_bytes_match(&opened.document, &canonical),
+            None
+        );
+        assert!(opened.producer_source_blocks(&canonical, &record).is_none());
+        opened.main_body_scans.lock().unwrap().serialized = Some(record);
+        assert!(opened.serialized_main_part_matches(&canonical).unwrap());
+        assert!(!opened.serialized_main_part_matches(&ordinary).unwrap());
+    }
+
+    #[test]
+    fn q3974_ordinary_changed_or_ambiguous_owner_follows_grouped_writer() {
+        let (original, references) = q3974_section_order_archives([false, true, false, true]);
+        let mut moved = Document::from_bytes(&original).unwrap();
+        moved.document.body.content.swap(0, 1);
+        moved.add_paragraph("new sibling");
+        #[cfg(debug_assertions)]
+        take_staging_work();
+        let (moved_candidate, _) = moved.staged_current_output(None).unwrap();
+        assert!(moved_candidate.ordinary_section_reference_order.is_none());
+        let moved_main = moved_candidate
+            .package
+            .get_part("/word/document.xml")
+            .unwrap();
+        assert_eq!(
+            q3974_nested_reference_order(moved_main, &references),
+            [0, 2, 1, 3]
+        );
+        #[cfg(debug_assertions)]
+        STAGING_WORK.with(|work| {
+            let work = work.get();
+            assert_eq!(work.reference_owner_scans, 0);
+            assert_eq!(work.reference_owner_slots, 1);
+            assert_eq!(work.reference_supplier_pairs, 0);
+        });
+        assert_eq!(
+            q3974_package_reference_order(&moved.to_bytes().unwrap(), &references),
+            [0, 2, 1, 3]
+        );
+
+        let mut edited = Document::from_bytes(&original).unwrap();
+        let BodyContent::ContentControl(control) =
+            Arc::make_mut(&mut edited.document.body.content[0])
+        else {
+            panic!("expected body content control");
+        };
+        let rdocx_oxml::content_control::SdtContent::Paragraph(paragraph) = &mut control.content[0]
+        else {
+            panic!("expected immediate paragraph");
+        };
+        paragraph
+            .properties
+            .as_mut()
+            .unwrap()
+            .sect_pr
+            .as_mut()
+            .unwrap()
+            .footer_refs
+            .clear();
+        let edited_xml = edited.staged_output_package().unwrap();
+        let main = std::str::from_utf8(edited_xml.get_part("/word/document.xml").unwrap()).unwrap();
+        let (_, nested) = main.split_once("<w:sdtContent").unwrap();
+        let (nested, _) = nested.split_once("</w:sdtContent>").unwrap();
+        assert!(nested.contains(&references[0]));
+        assert!(nested.contains(&references[2]));
+        assert!(!nested.contains("footerReference"));
+    }
+
+    fn q3974_rewrite_package(
+        original: &[u8],
+        class: WordPackageClass,
+        replace_main: impl FnOnce(&str) -> String,
+    ) -> Vec<u8> {
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(original)).unwrap();
+        let main = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+        let main = replace_main(main);
+        package.set_part("/word/document.xml", main.into_bytes());
+        package
+            .content_types
+            .add_override("/word/document.xml", class.content_type());
+        let mut output = std::io::Cursor::new(Vec::new());
+        package.write_to_buffer(&mut output).unwrap();
+        output.into_inner()
+    }
+
+    #[test]
+    fn q3974_ordinary_admission_checks_actual_package_class() {
+        let (original, references) = q3974_section_order_archives([false, true, false, true]);
+        for (class, expected) in [
+            (WordPackageClass::Document, [0, 1, 2, 3]),
+            (WordPackageClass::Template, [0, 2, 1, 3]),
+            (WordPackageClass::MacroEnabledDocument, [0, 2, 1, 3]),
+            (WordPackageClass::MacroEnabledTemplate, [0, 2, 1, 3]),
+        ] {
+            let input = q3974_rewrite_package(&original, class, str::to_owned);
+            let mut opened = Document::from_bytes(&input).unwrap();
+            assert_eq!(opened.package_class().unwrap(), class);
+            assert_eq!(
+                opened.ordinary_section_reference_order.is_some(),
+                class == WordPackageClass::Document,
+            );
+            let source = opened.package.get_part("/word/document.xml").unwrap();
+            assert_eq!(
+                q3974_nested_reference_order(source, &references),
+                [0, 1, 2, 3]
+            );
+            opened.add_paragraph("new sibling");
+            let package = opened.staged_output_package().unwrap();
+            let part = package.get_part("/word/document.xml").unwrap();
+            assert_eq!(q3974_nested_reference_order(part, &references), expected);
+            assert_eq!(
+                q3974_package_reference_order(&opened.to_bytes().unwrap(), &references),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn q3974_ordinary_inactive_observation_has_no_witness_or_ordered_writes() {
+        let (original, _) = q3974_section_order_archives([false, false, true, true]);
+        let input = q3974_rewrite_package(&original, WordPackageClass::Document, |main| {
+            main.replacen(
+                "<w:sdtContent>",
+                concat!(
+                    "<w:sdtContent><w:p/><w:tbl><w:tblPr/>",
+                    "<w:tblGrid><w:gridCol w:w=\"1000\"/></w:tblGrid>",
+                    "<w:tr><w:tc><w:tcPr/><w:p/></w:tc></w:tr></w:tbl>",
+                ),
+                1,
+            )
+        });
+        #[cfg(debug_assertions)]
+        take_staging_work();
+        let mut opened = Document::from_bytes(&input).unwrap();
+        assert!(opened.ordinary_section_reference_order.is_none());
+        let BodyContent::ContentControl(control) = opened.document.body.content[0].as_ref() else {
+            panic!("expected modeled body control");
+        };
+        assert!(matches!(
+            control.content.as_slice(),
+            [
+                rdocx_oxml::content_control::SdtContent::Paragraph(_),
+                rdocx_oxml::content_control::SdtContent::Table(_),
+                rdocx_oxml::content_control::SdtContent::Paragraph(_)
+            ]
+        ));
+        opened.add_paragraph("new sibling");
+        opened.to_bytes().unwrap();
+        #[cfg(debug_assertions)]
+        STAGING_WORK.with(|work| {
+            let work = work.get();
+            assert_eq!(work.reference_witness_bytes, 0);
+            assert_eq!(work.reference_owner_scans, 0);
+            assert_eq!(work.reference_owner_slots, 0);
+            assert_eq!(work.reference_supplier_pairs, 0);
+            assert_eq!(work.ordered_reference_children, 0);
+            assert_eq!(work.ordered_reference_whole_writes, 0);
+        });
+    }
+
+    #[test]
+    fn q3974_ordinary_whole_fallback_retries_real_native_assembly() {
+        let (original, references) = q3974_section_order_archives([false, true, false, true]);
+        let mut opened = Document::from_bytes(&original).unwrap();
+        opened.add_paragraph("new sibling");
+        // Prime the ordinary caller's canonical neighbor cache with the
+        // current model before forcing the first assembly result to decline.
+        opened.serialized_main_part().unwrap();
+        #[cfg(debug_assertions)]
+        take_staging_work();
+        let previous = Q3974_FORCE_MAIN_PART_WHOLE.replace(true);
+        let result = opened.to_bytes();
+        Q3974_FORCE_MAIN_PART_WHOLE.set(previous);
+        assert!(!previous);
+        assert_eq!(
+            q3974_package_reference_order(&result.unwrap(), &references),
+            [0, 1, 2, 3]
+        );
+        #[cfg(debug_assertions)]
+        STAGING_WORK.with(|work| {
+            let work = work.get();
+            assert_eq!(
+                work.reference_owner_scans, 1,
+                "only the initial caller admits the occurrence"
+            );
+            assert_eq!(work.reference_owner_slots, 3);
+            assert_eq!(work.reference_supplier_pairs, 4);
+            assert_eq!(
+                work.ordered_reference_children, 2,
+                "initial selection and no-reuse retry"
+            );
+            assert_eq!(work.ordered_reference_whole_writes, 1);
+        });
+    }
+
+    #[test]
+    fn q3974_ordinary_started_or_foreign_reference_uses_existing_writer() {
+        let (original, references) = q3974_section_order_archives([false, true, false, true]);
+        for replacement in [
+            references[1].replacen("/>", "></w:footerReference>", 1),
+            references[1].replacen(
+                "/>",
+                " xmlns:other=\"urn:q3974\"
+                other:id=\"not-a-relationship\"/>",
+                1,
+            ),
+        ] {
+            let input = q3974_rewrite_package(&original, WordPackageClass::Document, |main| {
+                main.replacen(&references[1], &replacement, 1)
+            });
+            let mut opened = Document::from_bytes(&input).unwrap();
+            assert!(opened.ordinary_section_reference_order.is_none());
+            opened.add_paragraph("new sibling");
+            let (canonical, _) = opened.serialized_main_part().unwrap();
+            let package = opened.staged_output_package().unwrap();
+            let part = package.get_part("/word/document.xml").unwrap();
+            let (source, _) = std::str::from_utf8(part)
+                .unwrap()
+                .split_once("<w:sdtContent")
+                .unwrap();
+            assert!(source.contains("<w:sdt"));
+            let body_control = |xml: &[u8]| {
+                let text = std::str::from_utf8(xml).unwrap();
+                let (_, actual) = text.split_once("<w:sdtContent").unwrap();
+                actual.split_once("</w:sdtContent>").unwrap().0.to_owned()
+            };
+            assert_eq!(body_control(part), body_control(&canonical));
+        }
+    }
+
     #[test]
     fn cross_type_header_footer_references_never_mutate_the_target_story() {
         let mut document = Document::new();
@@ -130805,6 +131480,7 @@ fn fx364_actual_partition(marked: bool, values: &[&str]) -> (Vec<u8>, MainPartBl
         })
         .collect();
     let record = MainPartBlocks {
+        ordinary_reference_order: false,
         head,
         root: root_start..root_end,
         tail,

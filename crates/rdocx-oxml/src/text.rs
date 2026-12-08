@@ -15426,6 +15426,7 @@ pub(crate) struct WordParagraphReadOutput<'a> {
     pub(crate) text_facts: Option<&'a mut WordParagraphTextFacts>,
     pub(crate) nested_maps: Option<&'a mut WordBlockSourceMaps>,
     pub(crate) ordinary: Option<&'a mut Vec<crate::document::WordOrdinaryFact>>,
+    pub(crate) reference_order: Option<&'a mut Option<crate::document::SectionReferenceOrder>>,
 }
 
 #[derive(Clone, Default)]
@@ -22073,6 +22074,7 @@ impl CT_P {
                 text_facts,
                 ordinary: None,
                 nested_maps: None,
+                reference_order: None,
             },
         )
     }
@@ -22090,6 +22092,7 @@ impl CT_P {
             text_facts,
             mut ordinary,
             mut nested_maps,
+            mut reference_order,
         } = output;
         if let Some(output) = &mut ordinary {
             output.clear();
@@ -22161,10 +22164,12 @@ impl CT_P {
                             (capture_element(reader, e)?, None)
                         };
                         let mut observed = None;
-                        properties = Some(crate::numbering::parse_scoped_ppr_with_observation(
+                        properties = Some(crate::numbering::parse_scoped_ppr_with_reference_order(
                             &raw,
                             word_prefixes,
                             mapped.as_ref().map(|_| &mut observed),
+                            None,
+                            reference_order.as_deref_mut(),
                         )?);
                         selected_property =
                             observed.and_then(|range| mapped.as_ref()?.property_observation(range));

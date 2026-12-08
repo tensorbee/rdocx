@@ -1062,8 +1062,28 @@ impl CT_PPr {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
         consumer_bindings: Option<&[(String, String)]>,
+        ordinary: Option<&mut Option<std::ops::Range<usize>>>,
+        styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<Self> {
+        Self::from_xml_with_reference_order(
+            reader,
+            word_prefixes,
+            owner_bindings,
+            consumer_bindings,
+            ordinary,
+            styles,
+            None,
+        )
+    }
+
+    pub(crate) fn from_xml_with_reference_order(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        consumer_bindings: Option<&[(String, String)]>,
         mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
         mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        mut reference_order: Option<&mut Option<crate::document::SectionReferenceOrder>>,
     ) -> Result<Self> {
         if let Some(output) = &mut ordinary {
             **output = None;
@@ -1315,13 +1335,14 @@ impl CT_PPr {
                             );
                             (paragraph_frame, section_frame)
                         });
-                        let parsed = CT_SectPr::from_xml_with_styles_observation(
+                        let parsed = CT_SectPr::from_xml_with_reference_order(
                             reader,
                             &sect_pr_prefixes,
                             &sect_pr_bindings,
                             Some(e),
                             consumer_bindings,
                             styles.as_deref_mut(),
+                            reference_order.as_deref_mut(),
                         );
                         if let (Some(observation), Some((paragraph_frame, section_frame))) =
                             (styles.as_deref_mut(), frames)

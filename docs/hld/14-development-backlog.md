@@ -17667,3 +17667,75 @@ S96.1 finding under F-X408. The first reference-order design left the nested Tay
 ### Q-S961-INT-3978, Investigate four remaining F285 Mac flatness failures
 
 S96.1 finding under F-X285. The exact ec3696 Mac candidate completed every original command and passed seventy-five of seventy-nine flat rows, all five linear rows, all 107 original nongrowing rows, and both Issue 407 protocols. The remaining flat misses are Document.reply_to, Paragraph.replace_text, Document.replace_text_at and Document.add_picture. Keep the historical and candidate evidence and investigate the exact affected work before adopting product changes.
+
+### Q-S961-INT-3979, Authenticate the original content control allocation
+
+S96.1 finding under F-X408. The second Taylor reference-order design relied on structural equality of the block to authenticate the original content control. Specify the intentional owner and replacement semantics and prove the precise admitted ordinary follow-up in the matched-equal replacement case.
+
+### Q-S961-INT-3980, Keep the ordinary save comparison on the same output path
+
+S96.1 finding under F-X408. A debug `saves_as` proof obtains reference bytes through a clone without the parsed snapshots used by the proposed ordinary witness. Keep original package writer parity on the same real dirty ordinary input and use separately qualified package bytes for fallback.
+
+### Q-S961-INT-3981, Keep ordinary ordered bytes outside the canonical comparison proof
+
+S96.1 finding under F-X408. One Native canonical equality check bypasses the proposed purpose-specific writer-cache helper. Preserve canonical comparison inputs through that direct path, including scoped replacement, stale checks and save decisions. Cover ordinary prepared bytes and the existing proof paths separately.
+
+### Q-S961-INT-3982, Use fresh fixture receipts from each instrumented artifact
+
+S96.1 finding under F-X294. The first exact paired phase diagnostic plan used the ordinary historical receipt as the operand for a fresh instrumented worker. The original recorder checks worker-specific source and runtime identities. Build each role's actual fixture receipt with its same instrumented artifact and require both physical input archives to match the exact ordinary frozen inputs. Keep the actual fresh receipt and the original public receiver lifecycle.
+
+### Q-S961-INT-3983, Verify process ownership for all four residual work observations
+
+S96.1 finding under F-X285. The first four-case residual observer waited for its direct process without proving the group drained and both held streams remained complete. Reuse the existing owned-process supervisor for each exact case and record its request, start, child wait and physical stream identities before accepting counter results.
+
+### Q-S961-INT-3984, Retain the diagnostic package bytes after the stopwatch
+
+S96.1 finding under F-X294. The existing ordinary timing recorder retains the pending package and records the settled package digests without saving all of their physical bytes. For the diagnostic, retain the already-produced byte buffers after the original stopwatch and without a new product call. The retained ordinary recorder, original parity and timing proofs keep their own scope and source identities.
+
+### Q-S961-INT-3985, Keep the existing Native template flush scope
+
+S96.1 finding under F-X408. The first reference-order source proposal did not pass the new ordinary-purpose operand through two existing Native template flushes. Keep those template callers on the existing canonical writer path, with explicit false arguments, and audit the remaining calls against the exact new signature before compiling.
+
+### Q-S961-INT-3986, Keep the checked lower caller outside the ordinary observer
+
+S96.1 finding under F-X408. The first isolated GREEN compiler stopped at the existing checked lower XML caller, which lacked the fifth original-order observer argument. Pass `None` to preserve the existing checked path. Preserve the actual E0061 compiler result and verify the retried source separately.
+
+### Q-S961-INT-3987, Keep unrelated content-control maps out of the section observer
+
+S96.1 finding under F-X408. The first original-order observer activated the general block source maps for otherwise unaffected content controls and repeated the namespace prefix read at the margin of the section event. Keep the narrow observer independent of unrelated source maps and consume the existing authoritative decoded Empty event. Verify actual reached reads and work on eligible and ordinary unaffected scopes.
+
+### Q-S961-INT-3988, Admit original section order for the Document package class
+
+S96.1 finding under F-X408. The first ordinary observer admitted any package opened through the bytes entrypoint. Require the resolved ordinary Document package class as well as eligible original source. Verify the existing behavior for every other Word class through the public output route.
+
+### Q-S961-INT-3989, Regenerate only the authenticated section owner in ordinary output
+
+S96.1 finding under F-X408. The first reference-order source proof did not demonstrate ordinary warm reuse at the actual Native output route. Select explicit regeneration only of the authenticated affected SDT and retain existing reuse of unaffected aligned blocks and the frame. Ordered physical correspondence provides no canonical writer proof. Apply the affected design review and run real warm and reopened route controls.
+
+### Q-S961-INT-3990, Prove the actual Native whole-part writer fallback
+
+S96.1 finding under F-X408. The first whole-writer control called a lower helper directly. Exercise actual Native fallback into the ordinary whole-part writer with the same authentic nested reference order, and bind the reached assembly path in the control.
+
+### Q-S961-INT-3991, Pass the original startup route binding to the child
+
+S96.1 finding under F-X294. The first diagnostic runtime confused the full retained controller route pin with the original startup binding. Revalidate the whole physical pin at the owner, then pass the original path and SHA fields to the child. Preserve the startup guard and the fresh same-role fixture identity.
+
+### Q-S961-INT-3992, Register the private phase callback at module load
+
+S96.1 finding under F-X294. Remove the first diagnostic implementation's environment activation switch. Register the private callback in the two dedicated instrumented builds. Keep the ordinary public binding and timer unchanged.
+
+### Q-S961-INT-3993, Interpret the exact owned diagnostic stream bytes
+
+S96.1 finding under F-X294. Read the timing handback from the same held standard-error buffer whose physical identity and byte digest were joined to the actual process wait. Preserve that exact captured evidence in both fixture and measured roles.
+
+### Q-S961-INT-3994, Separate the measured remainder from internal clock overhead
+
+S96.1 finding under F-X294. Label the observed outer interval remainder separately from internal clock overhead. The original controlled public stopwatch captures both existing work and new instrumentation within a diagnostic call. No calibrated timer overhead was measured.
+
+### Q-S961-INT-3995, Compare three additional writer passes in the exact residual cases
+
+S96.1 finding under F-X285. All twenty-four unclocked current operations completed, with byte-identical historical and current outcomes at the retained package seats. The two replacement APIs and document picture each reach three additional ordinary writer assemblies and three additional canonical record copies per call on the current role. The replacement APIs each reach one more scoped canonical copy, and the paragraph facade reaches one fewer normalized-opening copy. Reply output work is unchanged and its staged package-origin clone counter decreases. Compare the physically different original Native writer-pair experiment, its actual policy boundaries and the new exact source before attributing any cause or elapsed effect.
+
+### Q-S961-INT-3996, Reuse one checked ordinary reference-order admission
+
+S96.1 finding under F-X408. The third reference-order implementation revalidated the same current content-control identity and typed reference lists before and after writing. Reuse the one reached immutable admission in the same output operation and record actual checked body and supplier reads. Verify one scan when an eligible witness reaches writing and zero on an ineligible document. Preserve the existing first validation and writer order.

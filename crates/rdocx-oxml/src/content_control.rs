@@ -2519,7 +2519,27 @@ impl CT_Sdt {
         owner: SdtOwner,
         parent_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
         captured_map: Option<std::sync::Arc<crate::document::WordSourceMap>>,
+        source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+    ) -> Option<Self> {
+        Self::from_raw_with_reference_order(
+            raw,
+            inherited,
+            owner,
+            parent_facts,
+            captured_map,
+            source_maps,
+            None,
+        )
+    }
+
+    pub(crate) fn from_raw_with_reference_order(
+        raw: &[u8],
+        inherited: &[String],
+        owner: SdtOwner,
+        parent_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+        captured_map: Option<std::sync::Arc<crate::document::WordSourceMap>>,
         mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+        mut reference_order: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
     ) -> Option<Self> {
         let resource_registry = parent_facts
             .as_deref()
@@ -2573,6 +2593,7 @@ impl CT_Sdt {
                         owner,
                         child_facts.as_mut(),
                         pending.as_mut(),
+                        reference_order.as_deref_mut(),
                     )
                     .ok()?;
                     if let (Some(output), Some(pending)) = (source_maps.as_deref_mut(), pending) {
@@ -2598,7 +2619,15 @@ impl CT_Sdt {
         owner: SdtOwner,
         control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
     ) -> Result<Self> {
-        Self::from_xml_with_prefixes_and_maps(reader, start, inherited, owner, control_facts, None)
+        Self::from_xml_with_prefixes_and_maps(
+            reader,
+            start,
+            inherited,
+            owner,
+            control_facts,
+            None,
+            None,
+        )
     }
 
     fn from_xml_with_prefixes_and_maps(
@@ -2608,6 +2637,7 @@ impl CT_Sdt {
         owner: SdtOwner,
         mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
         mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+        mut reference_order: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
     ) -> Result<Self> {
         let prefixes = word_prefixes_at(start, inherited, None)?;
         let mut sdt = Self {
@@ -2652,6 +2682,7 @@ impl CT_Sdt {
                             owner,
                             control_facts.as_deref_mut(),
                             source_maps.as_deref_mut(),
+                            reference_order.as_deref_mut(),
                         )?;
                         sdt.slots.push(RootSlot::Content);
                     } else {
@@ -3239,6 +3270,7 @@ fn append_modeled_content_child(
     inline_run_sources: &mut Vec<InlineRunSource>,
     mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
     mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+    reference_order_output: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
 ) -> Result<()> {
     let prefixes = word_prefixes_at(child, inherited, None)?;
     match (child.local_name().as_ref(), empty) {
@@ -3253,6 +3285,10 @@ fn append_modeled_content_child(
                 .is_some_and(|maps| maps.collect_properties);
             let mut ordinary = Vec::new();
             let mut nested = crate::text::WordBlockSourceMaps::default();
+            let observe_order = reference_order_output
+                .as_ref()
+                .is_some_and(|order| order.is_none());
+            let mut reference_order = None;
             let paragraph = CT_P::from_xml_with_read_output(
                 reader,
                 &prefixes,
@@ -3263,6 +3299,7 @@ fn append_modeled_content_child(
                     text_facts: collect_word.then_some(&mut word_texts),
                     ordinary: collect_properties.then_some(&mut ordinary),
                     nested_maps: collect_word.then_some(&mut nested),
+                    reference_order: observe_order.then_some(&mut reference_order),
                     ..Default::default()
                 },
             )?;
@@ -3286,6 +3323,9 @@ fn append_modeled_content_child(
                     crate::text::WordBlockComponent::SdtContent(content.len()),
                     parsed,
                 );
+            }
+            if let (Some(output), Some(order)) = (reference_order_output, reference_order) {
+                *output = Some((content.len(), order));
             }
             content.push(SdtContent::Paragraph(paragraph));
         }
@@ -3681,6 +3721,7 @@ fn project_complete_inline_fields(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn parse_content(
     reader: &mut Reader<&[u8]>,
     inherited: &[String],
@@ -3689,6 +3730,7 @@ fn parse_content(
     owner: SdtOwner,
     mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
     mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+    mut reference_order: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
 ) -> Result<Vec<SdtContent>> {
     let physical_source = *reader.get_ref();
     let source_origin = reader.buffer_position() as usize;
@@ -3736,6 +3778,7 @@ fn parse_content(
                         inline_run_sources,
                         control_facts.as_deref_mut(),
                         source_maps.as_deref_mut(),
+                        reference_order.as_deref_mut(),
                     )?;
                 } else if is_word_element(child.name().as_ref(), b"sdt", &prefixes) {
                     let raw = capture_element(reader, &child)?;
@@ -3833,6 +3876,7 @@ fn parse_content(
                         inline_run_sources,
                         control_facts.as_deref_mut(),
                         source_maps.as_deref_mut(),
+                        None,
                     )?;
                 } else {
                     let raw = capture_empty_element(&child)?;

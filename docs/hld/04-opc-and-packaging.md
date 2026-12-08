@@ -2058,6 +2058,18 @@ If the inherited frame is unavailable, each external dependency must have
 one matching explicit declaration on the actual section root before the leaf
 overlay. Publication compares the complete source and destination meanings
 at the ordinary raw sibling's actual write.
+An ordinary DOCX opening can retain the leading interleaved sequence of modeled
+Empty header and footer references in an immediate paragraph section of a
+direct body content control. Ordinary save and part output use that sequence
+for the same surviving body occurrence and the original ordered per-kind
+reference values. A replaced, moved, or edited owner follows the standard
+grouped writer. The standard grouped bytes remain the authority for checked
+fragments, Source projections, and direct canonical cache comparisons.
+The ordinary writer regenerates the one selected child and may reuse the
+normal neighboring blocks and frame. An affected ordinary output record
+supplies its own output evidence during staging and carries no writer cache
+authority into the reopened package.
+
 In a Source projection with an actual destination frame, a completed retained
 columns leaf can close its conflicting external binding on its own physical
 opening. The original leaf content and descendant declarations are preserved.

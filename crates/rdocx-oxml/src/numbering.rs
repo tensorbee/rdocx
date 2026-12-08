@@ -1804,9 +1804,22 @@ pub(crate) fn parse_scoped_ppr_with_observation(
 pub(crate) fn parse_scoped_ppr_with_styles_observation(
     raw: &[u8],
     word_prefixes: &[String],
+    ordinary: Option<&mut Option<std::ops::Range<usize>>>,
+    styles: Option<&mut crate::styles::StylesLayerObservation>,
+) -> Result<CT_PPr> {
+    parse_scoped_ppr_with_reference_order(raw, word_prefixes, ordinary, styles, None)
+}
+
+pub(crate) fn parse_scoped_ppr_with_reference_order(
+    raw: &[u8],
+    word_prefixes: &[String],
     mut ordinary: Option<&mut Option<std::ops::Range<usize>>>,
     mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    mut reference_order: Option<&mut Option<crate::document::SectionReferenceOrder>>,
 ) -> Result<CT_PPr> {
+    if let Some(output) = reference_order.as_deref_mut() {
+        *output = None;
+    }
     if let Some(output) = &mut ordinary {
         **output = None;
     }
@@ -1828,13 +1841,14 @@ pub(crate) fn parse_scoped_ppr_with_styles_observation(
                         crate::document::reader_input_origin(raw, &reader),
                     )
                 });
-                let model = CT_PPr::from_xml_with_styles_observation(
+                let model = CT_PPr::from_xml_with_reference_order(
                     &mut reader,
                     &prefixes,
                     &owner_bindings,
                     Some(&inherited_word_binding),
                     ordinary.as_ref().map(|_| &mut selected),
                     styles.as_deref_mut(),
+                    reference_order.as_deref_mut(),
                 );
                 if let (Some(observation), Some(layer)) = (styles.as_deref_mut(), layer) {
                     observation.finish_layer(
