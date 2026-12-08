@@ -12289,6 +12289,71 @@ mod tests {
         );
     }
     #[test]
+    fn f408_pgmar_styles_interval_tracks_actual_retained_or_generated_bytes() {
+        let margin = "<w:pgMar w:top='11' w:right='22' w:bottom='33' w:left='44' w:header='55' w:footer='66' w:gutter='0'/>";
+        let input = format!(
+            r#"<w:styles xmlns:w="{W_NS}"><w:docDefaults><w:pPrDefault><w:pPr><w:sectPr>{margin}</w:sectPr></w:pPr></w:pPrDefault></w:docDefaults></w:styles>"#
+        );
+        let mut styles = CT_Styles::from_xml(input.as_bytes()).unwrap();
+        styles.doc_defaults.as_mut().unwrap().source_xml = None;
+        let interval = |styles: &CT_Styles| {
+            let plan = styles.full_publication_plan().unwrap();
+            assert!(plan.pending.is_none());
+            let roots = plan
+                .roots
+                .iter()
+                .filter(|root| {
+                    root.unit == 0 && root.family == StylesLayerFamily::Section && root.slot == 6
+                })
+                .collect::<Vec<_>>();
+            assert!(roots.len() <= 1);
+            roots.first().map(|root| {
+                let parent = &plan.roots[root.parent.expect("actual section owner")];
+                assert!(parent.span.start < root.span.start && root.span.end < parent.span.end);
+                std::str::from_utf8(&plan.xml[root.span.clone()])
+                    .unwrap()
+                    .to_owned()
+            })
+        };
+        assert_eq!(interval(&styles).as_deref(), Some(margin));
+        styles
+            .doc_defaults
+            .as_mut()
+            .unwrap()
+            .ppr
+            .as_mut()
+            .unwrap()
+            .sect_pr
+            .as_mut()
+            .unwrap()
+            .gutter = Some(crate::units::Twips(9));
+        assert_eq!(
+            interval(&styles).as_deref(),
+            Some(
+                r#"<w:pgMar w:top="11" w:right="22" w:bottom="33" w:left="44" w:gutter="9" w:header="55" w:footer="66"/>"#
+            )
+        );
+        let section = styles
+            .doc_defaults
+            .as_mut()
+            .unwrap()
+            .ppr
+            .as_mut()
+            .unwrap()
+            .sect_pr
+            .as_mut()
+            .unwrap();
+        section.margin_top = None;
+        section.margin_right = None;
+        section.margin_bottom = None;
+        section.margin_left = None;
+        section.header_distance = None;
+        section.footer_distance = None;
+        section.gutter = None;
+        assert_eq!(interval(&styles), None);
+    }
+
+    #[test]
     fn generated_style_properties_and_section_children_keep_real_geometry() {
         let mut styles = CT_Styles::from_xml(concat!(
             "<w:styles xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'>",

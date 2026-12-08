@@ -17607,3 +17607,63 @@ S96.1 finding under F-X408 and F-X409. The first candidate observer serialized i
 ### Q-S961-INT-3963, Verify the terminal body section retains its position
 
 S96.1 finding under F-X408. The first candidate observer identified a direct body section by its element type. Require the unique direct section to occupy the last body position in each original, no-edit, saved and reopened package before labeling it as the terminal section. Retain the original paragraph-owned section roles separately.
+
+### Q-S961-INT-3964, Preserve imported page margin spelling during unrelated appends
+
+S96.1 finding under F-X408. The exact ordinary wheel reproduced five physical margin spelling changes on both append and reopen. Across the four paragraph sections and the direct terminal section, only the position of the existing gutter attribute moved. The no-edit save and every other leaf matched. Adopt the independently reviewed complete seven-value Empty margin repair and keep the existing generated output on typed edits. The actual ordinary RED passed independent evidence review at 6352e23b7c48d76c00e88293316ddb1dd917bec8737577e7fd6ef25649b3953f.
+
+### Q-S961-INT-3965, Distinguish the last Taylor facade paragraph from a direct body child
+
+S96.1 finding under F-X408 and F-X409. The original preservation check stopped when it asked for the direct body index of a paragraph inside the final content control. The actual localization placed the last direct paragraph at slot 484, the content control at slot 487 and the terminal section at slot 488. Require independent direct and nested handle controls throughout the larger archive run.
+
+### Q-S961-INT-3966, Refresh two equivalent offline package index files
+
+S96.1 finding under F-X285. The dependency preflight found new local index identities for packaging 26.4 and pluggy 1.7.0. The approved refresh preserved the reviewed wheel payloads. The fresh private dependency environment and the separate product RECORD audit passed independent review.
+
+### Q-S961-INT-3967, Bind historical parity to its original archived source
+
+S96.1 finding under F-X294. The first ordinary binding confused the archived source with the current one. Use 7eed96ad for the retained references and ec3696bf for the candidate wheel. All four public parity rows and four independent factory rows passed on those exact operands.
+
+### Q-S961-INT-3968, Keep the old generated page margin writer on typed edits
+
+S96.1 finding under F-X408. The first proposed repair changed output for edited or cleared margins. Replay the complete retained token only when all seven typed values match. Keep exact generated output for edits and preserve the absent element when all values clear. The amended design passed independent contract review.
+
+### Q-S961-INT-3969, Read the installed terminal through its actual receipt field
+
+S96.1 finding under F-X285. The first timing template selected the wrong installer field in two joins. Use the actual end field at both boundaries. The corrected wrapper passed independent source review with the original command and threshold contract.
+
+### Q-S961-INT-3970, Preserve per-record deferred margin validation order
+
+S96.1 finding under F-X408. Malformed metadata could conceal its recognizable family from the first implementation and move a legacy output error behind the margin writer. Read eligible placement from the existing opening event and retain each record’s replay position and original error.
+
+### Q-S961-INT-3971, Exercise actual margin Source, Styles, and fallback output
+
+S96.1 finding under F-X408. The first implementation lacked several approved controls. Add the true alternate namespace, unrelated raw namespace demand, unsupported and duplicate source inputs, observed Source and Styles placement, legacy recovery and a competing earlier writer error.
+
+### Q-S961-INT-3972, Authenticate the exact wheel and source roles in the Creative replay
+
+S96.1 finding under F-X408. The first standalone observer lacked the full predecessor and repaired source join. Bind the actual reviewed ordinary compiler, release, install, interpreter and both source roles. The corrected current-role observer reproduced the exact five physical changes through the public API.
+
+### Q-S961-INT-3973, Keep self-closing margin metadata errors at the margin output seat
+
+S96.1 finding under F-X408. The second implementation recognized placement only for a Start envelope. Recover its family and ordinal from the reached Empty envelope too, preserving the existing intrinsic refusal and output before the error. Check aligned, cleared and unequal companion positions.
+
+### Q-S961-INT-3974, Preserve the original interleaved section references
+
+S96.1 finding under F-X408. In one full Taylor archive section, append and reopen group existing headers and footers by kind. The original and no-edit archive interleave default header, default footer, first header and first footer. Every token, internal relationship and target part stays exact. The same actual result shows six separate margin spelling changes and exact conditional formatting. Adopt the narrow ordinary section reference order repair after contract review. The complete independent actual diagnostic digest is 77365805a86f94e01c129d22b1693e977d23f1c78f93c1445ee49ec6b882e2e6.
+
+### Q-S961-INT-3975, Authenticate all four nested Taylor handle observations
+
+S96.1 finding under F-X408 and F-X409. The final fixture observer must require the four original successful nested facade rows and repeat the separate expected direct-index refusal. The affected observer passed independent source review. Keep the exact physical package, ordinary identity and conditional formatting checks.
+
+### Q-S961-INT-3976, Diagnose both remaining F294 Run regressions
+
+S96.1 finding under F-X294. The exact ec3696 ordinary candidate completed all twenty-four measured calls under the original quiet monitor. Dense Run median is 0.6326515 seconds against 0.5894000 for M. Sparse Run median is 0.7949398 against 0.7689924. Both Word medians improved. The independently verified numerical result still leaves both Run rows open. Diagnose the specific phase under the original Q3927 work scope and keep the uninstrumented acceptance protocol.
+
+### Q-S961-INT-3977, Admit reference order through the actual ordinary block writer
+
+S96.1 finding under F-X408. The first reference-order design left the nested Taylor content-control route and its opening normalized block reuse unspecified. Select the exact ordinary publication admission at the actual Native and lower writer boundary and preserve the existing checked and probe behavior. The original actual reordered section has the same changed projection on append and reopen.
+
+### Q-S961-INT-3978, Investigate four remaining F285 Mac flatness failures
+
+S96.1 finding under F-X285. The exact ec3696 Mac candidate completed every original command and passed seventy-five of seventy-nine flat rows, all five linear rows, all 107 original nongrowing rows, and both Issue 407 protocols. The remaining flat misses are Document.reply_to, Paragraph.replace_text, Document.replace_text_at and Document.add_picture. Keep the historical and candidate evidence and investigate the exact affected work before adopting product changes.

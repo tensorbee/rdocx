@@ -11503,6 +11503,7 @@ pub struct CT_SectPr {
 // The section replay borrows the existing ledger and rows without changing
 // their layout, ownership, allocation or error-publication frontier.
 pub(crate) type SectionLeafWork = (Vec<(usize, usize)>, usize, usize, bool);
+const SECTION_LEAF_PAGE_MARGIN: u8 = 4;
 type SectionLeafPlacement = (usize, u8, usize, usize, usize);
 type SectionLeafRow = (usize, u8, usize, usize, usize, Result<Vec<u8>>);
 type SectionLeafFailure = Option<(
@@ -12051,6 +12052,8 @@ impl CT_SectPr {
         let mut duplicate_page_numbers = Vec::<(usize, bool)>::new();
         let mut duplicate_page_number_storage_failed = false;
         let mut retained_page_or_columns = false;
+        let mut margin_token = None;
+        let mut section_closed = false;
         let mut sect = Self::empty();
         let mut change_raw_index = 0usize;
         let mut raw_position = (0usize, 0usize);
@@ -12104,6 +12107,21 @@ impl CT_SectPr {
                         if styles_assigned {
                             styles_slot = Some(6);
                         }
+                        let retained = if margin_token.is_none()
+                            && complete_page_margin_attributes(e, &prefixes)
+                        {
+                            Self::section_original_token(
+                                original_input,
+                                original_base,
+                                reader.buffer_position(),
+                                e,
+                                true,
+                            )
+                            .ok()
+                        } else {
+                            None
+                        };
+                        margin_token = Some(retained);
                         raw_position = (5, 0);
                     } else if is_word_element(name.as_ref(), b"type", &prefixes) {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
@@ -12509,6 +12527,7 @@ impl CT_SectPr {
                         }
                         raw_position = (4, 0);
                     } else if is_word_element(name.as_ref(), b"pgMar", &prefixes) {
+                        margin_token = Some(None);
                         let raw = crate::text::raw_with_external_bindings(
                             &capture_element(reader, e)?,
                             &raw_owner_bindings,
@@ -12867,6 +12886,7 @@ impl CT_SectPr {
                     }
                 }
                 Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), b"sectPr") => {
+                    section_closed = root.is_some_and(|root| root.name() == e.name());
                     break;
                 }
                 Ok(Event::Eof) => break,
@@ -12911,6 +12931,16 @@ impl CT_SectPr {
             &leaf_bindings,
             leaf_ordinal,
         )?;
+        if section_closed && let Some(Some(raw)) = margin_token {
+            let ordinal = if retained_page_or_columns {
+                leaf_ordinal
+                    .checked_add(duplicate_page_numbers.len())
+                    .ok_or_else(Self::section_leaf_overflow)?
+            } else {
+                leaf_ordinal
+            };
+            sect.push_section_leaf(raw, &leaf_bindings, ("pgMar", "empty", true, 5, 0, ordinal))?;
+        }
         sect.bind_story_reference_positions();
         Ok(sect)
     }
@@ -13091,6 +13121,47 @@ impl CT_SectPr {
         Ok(())
     }
 
+    // The reached opening token can identify a margin even if an earlier
+    // metadata field failed validation. This does not reconsider that error.
+    fn invalid_page_margin_ordinal(
+        envelope: &BytesStart<'_>,
+        work: &mut SectionLeafWork,
+    ) -> Option<usize> {
+        let mut has_margin = false;
+        let mut other_family = false;
+        let mut seen_ordinal = false;
+        let mut ordinal = None;
+        for attribute in envelope.attributes().with_checks(false) {
+            let Ok(attribute) = attribute else { break };
+            let name = attribute.key.as_ref();
+            if !matches!(name, b"family" | b"ordinal") {
+                continue;
+            }
+            let value =
+                attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, envelope.decoder());
+            if let Ok(std::borrow::Cow::Owned(value)) = &value {
+                // Overflow is sticky, but metadata placement cannot replace
+                // the original error returned by the header decoder.
+                let _ = Self::section_leaf_capacity_work(work, value.len(), value.capacity());
+            }
+            if name == b"family" {
+                if value.is_ok_and(|value| value == "pgMar") {
+                    has_margin = true;
+                } else {
+                    other_family = true;
+                }
+            } else {
+                ordinal = if seen_ordinal {
+                    None
+                } else {
+                    value.ok().and_then(|value| value.parse::<usize>().ok())
+                };
+                seen_ordinal = true;
+            }
+        }
+        (has_margin && !other_family).then_some(ordinal.unwrap_or(usize::MAX))
+    }
+
     // This is the sole retained-DATA traversal. The owned descriptors retain
     // actual lexical token cuts, not a second model or an original Source right.
     fn decode_section_leaf<'a>(
@@ -13105,19 +13176,7 @@ impl CT_SectPr {
         let before = reader.buffer_position() as usize;
         let first = reader.read_event();
         let after = reader.buffer_position() as usize;
-        let decoded_header = (|| -> Result<_> {
-            let Event::Start(envelope) = (match first {
-                Ok(event) => event,
-                Err(error) => {
-                    work.3 = true;
-                    return Err(error.into());
-                }
-            }) else {
-                return Err(invalid());
-            };
-            if envelope.name().as_ref() != b"rdocxSectionLeaf" {
-                return Err(invalid());
-            }
+        let decode_header = |envelope: &BytesStart<'_>, work: &mut SectionLeafWork| -> Result<_> {
             let mut family = None;
             let mut event = None;
             let mut projection = None;
@@ -13169,8 +13228,9 @@ impl CT_SectPr {
                             "pgSz" => 1,
                             "cols" => 2,
                             "pgNumTypeRaw" => 3,
+                            "pgMar" => SECTION_LEAF_PAGE_MARGIN,
                             _ => return Err(invalid()),
-                        })
+                        });
                     }
                     b"event" => {
                         event = Some(match value.as_ref() {
@@ -13215,6 +13275,20 @@ impl CT_SectPr {
                 || family == 2 && (slot != 7 || occurrence != 0)
                 || family == 0 && projecting
                 || family == 2 && !projecting
+                || family == SECTION_LEAF_PAGE_MARGIN
+                    && (slot != 5
+                        || occurrence != 0
+                        || !empty
+                        || !projecting
+                        || actual_position.is_some_and(|position| {
+                            !matches!(
+                                position,
+                                CT_SectPrRawPosition::Schema {
+                                    slot: 5,
+                                    occurrence: usize::MAX,
+                                }
+                            )
+                        }))
                 || family == 3
                     && (slot != 6
                         || occurrence != 1
@@ -13230,9 +13304,38 @@ impl CT_SectPr {
                 return Err(invalid());
             }
             Ok((
-                envelope, family, empty, projecting, slot, occurrence, ordinal, default,
+                family, empty, projecting, slot, occurrence, ordinal, default,
             ))
-        })();
+        };
+        let decoded_header = match first {
+            Ok(Event::Start(envelope)) if envelope.name().as_ref() == b"rdocxSectionLeaf" => {
+                let fields = decode_header(&envelope, work);
+                if fields.is_err()
+                    && let Some(ordinal) = Self::invalid_page_margin_ordinal(&envelope, work)
+                {
+                    *header = Some((SECTION_LEAF_PAGE_MARGIN, 5, 0, ordinal));
+                }
+                fields.map(
+                    |(family, empty, projecting, slot, occurrence, ordinal, default)| {
+                        (
+                            envelope, family, empty, projecting, slot, occurrence, ordinal, default,
+                        )
+                    },
+                )
+            }
+            Ok(Event::Empty(envelope)) if envelope.name().as_ref() == b"rdocxSectionLeaf" => {
+                if let Some(ordinal) = Self::invalid_page_margin_ordinal(&envelope, work) {
+                    *header = Some((SECTION_LEAF_PAGE_MARGIN, 5, 0, ordinal));
+                }
+                // The reserved envelope still requires a real enclosed payload.
+                Err(invalid())
+            }
+            Ok(_) => Err(invalid()),
+            Err(error) => {
+                work.3 = true;
+                Err(error.into())
+            }
+        };
         if let Ok((_, family, _, _, slot, occurrence, ordinal, _)) = &decoded_header {
             // The new tag proves an opaque raw seat, never a typed writer family.
             *header = Some((
@@ -13320,7 +13423,7 @@ impl CT_SectPr {
                 Event::Start(element) | Event::Empty(element) => {
                     // New duplicate records use the real decoded event, not a byte suffix.
                     // Keep the established families' event/output behavior unchanged.
-                    let is_empty = if family == 3 {
+                    let is_empty = if matches!(family, 3 | SECTION_LEAF_PAGE_MARGIN) {
                         actual_empty
                     } else {
                         raw.get(end.saturating_sub(2)..end) == Some(b"/>")
@@ -13352,6 +13455,7 @@ impl CT_SectPr {
                                     1 => b"pgSz".as_slice(),
                                     2 => b"cols".as_slice(),
                                     3 => b"pgNumType".as_slice(),
+                                    SECTION_LEAF_PAGE_MARGIN => b"pgMar".as_slice(),
                                     _ => return Err(invalid()),
                                 },
                                 &prefixes,
@@ -13362,6 +13466,10 @@ impl CT_SectPr {
                         if family == 1 {
                             page_attributes_modeled =
                                 page_size_attributes_are_modeled(&element, &prefixes)?;
+                        } else if family == SECTION_LEAF_PAGE_MARGIN
+                            && !complete_page_margin_attributes(&element, &prefixes)
+                        {
+                            return Err(invalid());
                         }
                     } else if family == 1 {
                         page_child_content = true;
@@ -13539,6 +13647,9 @@ impl CT_SectPr {
         }
         if family == 2 {
             return Some((20, 0, ordinal));
+        }
+        if family == SECTION_LEAF_PAGE_MARGIN {
+            return Some((10, 0, ordinal));
         }
         let position = self.extra_xml_positions.get(index)?;
         let (slot, occurrence) = match position {
@@ -14214,12 +14325,16 @@ impl CT_SectPr {
                 .flatten();
             let entry =
                 Self::decode_section_leaf(raw, actual_position, work, &mut header, &mut lost_read);
+            let margin_ordinal = match header {
+                Some((SECTION_LEAF_PAGE_MARGIN, _, _, ordinal)) => Some(ordinal),
+                _ => None,
+            };
             if work.3 {
                 let error = entry.err().unwrap_or_else(Self::section_leaf_overflow);
                 Self::section_leaf_failure(failure, index, header, error, lost_read, work);
                 break;
             }
-            let row = (index, entry);
+            let row = (index, entry, margin_ordinal);
             let row_size = std::mem::size_of_val(&row);
             let needed = decoded.len().checked_add(1);
             let reserved = (|| -> Result<()> {
@@ -14302,7 +14417,7 @@ impl CT_SectPr {
         let mut last_page = [None; 3];
         let mut last_cols = None;
         let mut last_projecting_page = None;
-        for (entry_index, (index, entry)) in decoded.iter_mut().enumerate() {
+        for (entry_index, (index, entry, _)) in decoded.iter_mut().enumerate() {
             if failure.as_ref().is_some_and(|(first, ..)| *index >= *first) {
                 break;
             }
@@ -14319,7 +14434,7 @@ impl CT_SectPr {
                 else {
                     return Ok(());
                 };
-                if !*projecting {
+                if !*projecting || *family == SECTION_LEAF_PAGE_MARGIN {
                     return Ok(());
                 }
                 let required_before = required.capacity();
@@ -14457,7 +14572,8 @@ impl CT_SectPr {
                 work.3 = true;
             }
         }
-        for (entry_index, (index, entry)) in decoded.into_iter().enumerate() {
+        let mut has_margin = false;
+        for (entry_index, (index, entry, margin_ordinal)) in decoded.into_iter().enumerate() {
             if failure.as_ref().is_some_and(|(first, ..)| index >= *first) {
                 break;
             }
@@ -14475,6 +14591,10 @@ impl CT_SectPr {
             ) = match entry {
                 Ok(entry) => entry,
                 Err(error) => {
+                    if let Some(ordinal) = margin_ordinal {
+                        output.push((index, SECTION_LEAF_PAGE_MARGIN, 5, 0, ordinal, Err(error)));
+                        continue;
+                    }
                     let (slot, occurrence) = match self.extra_xml_positions.get(index) {
                         Some(CT_SectPrRawPosition::Schema { slot, occurrence }) => {
                             (*slot, *occurrence)
@@ -14498,16 +14618,21 @@ impl CT_SectPr {
                     continue;
                 }
             };
-            if ordinals.contains(&ordinal) {
+            let duplicate_margin =
+                family == SECTION_LEAF_PAGE_MARGIN && std::mem::replace(&mut has_margin, true);
+            if ordinals.contains(&ordinal) || duplicate_margin {
+                let reason = if duplicate_margin {
+                    "duplicate section page-margin DATA"
+                } else {
+                    "duplicate section leaf DATA ordinal"
+                };
                 output.push((
                     index,
                     family,
                     slot,
                     occurrence,
                     ordinal,
-                    Err(OxmlError::InvalidValue(
-                        "duplicate section leaf DATA ordinal".into(),
-                    )),
+                    Err(OxmlError::InvalidValue(reason.into())),
                 ));
                 continue;
             }
@@ -14550,6 +14675,16 @@ impl CT_SectPr {
                 let external = Self::section_leaf_borrowed_bindings(&bindings, work)?;
                 let prefixes =
                     crate::numbering::property_scalar_prefixes(root, &external, Some(&mut *work))?;
+                if family == SECTION_LEAF_PAGE_MARGIN {
+                    let mut prior = Self::empty();
+                    Self::parse_page_margin_attributes(&mut prior, root, &prefixes)?;
+                    if self.page_margin_values() != prior.page_margin_values() {
+                        return Ok(Vec::new());
+                    }
+                    let mut bytes = Vec::new();
+                    Self::copy_section_leaf_bytes(&mut bytes, &payload, work)?;
+                    return Ok(bytes);
+                }
                 let fallback = crate::text::generated_word_name(&external)?.render();
                 Self::section_leaf_capacity_work(work, fallback.len(), fallback.capacity())?;
                 if family == 1 {
@@ -15015,12 +15150,16 @@ impl CT_SectPr {
                         )?;
                     }
                 }
-                bindings_used.push((index, required));
-                Self::section_leaf_capacity_work(
-                    work,
-                    std::mem::size_of::<(usize, Vec<(String, Option<String>)>)>(),
-                    0,
-                )?;
+                if family != SECTION_LEAF_PAGE_MARGIN
+                    || result.as_ref().is_ok_and(|bytes| !bytes.is_empty())
+                {
+                    bindings_used.push((index, required));
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<(usize, Vec<(String, Option<String>)>)>(),
+                        0,
+                    )?;
+                }
                 if result.is_ok() && !emitted_columns.is_empty() {
                     column_intervals.push((index, emitted_columns));
                     Self::section_leaf_capacity_work(
@@ -15288,7 +15427,7 @@ impl CT_SectPr {
         } else {
             self.extra_xml[index].as_slice()
         };
-        if !leaf.is_empty() && !data_payload {
+        if leaf.iter().any(Self::section_leaf_has_output_context) && !data_payload {
             let mut lost_read = None;
             let prior = Self::section_namespace_uses(raw, before_frame, work, None, &mut lost_read);
             let prior =
@@ -15320,6 +15459,10 @@ impl CT_SectPr {
         context.write_raw(writer, raw)
     }
 
+    fn section_leaf_has_output_context(row: &SectionLeafRow) -> bool {
+        row.1 != SECTION_LEAF_PAGE_MARGIN || row.5.as_ref().is_ok_and(|bytes| !bytes.is_empty())
+    }
+
     fn write_section_leaves<W: std::io::Write>(
         writer: &mut Writer<W>,
         family: u8,
@@ -15329,7 +15472,9 @@ impl CT_SectPr {
         mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
         failure: &mut SectionLeafFailure,
     ) -> Result<bool> {
-        let present = leaf.iter().any(|(_, candidate, ..)| *candidate == family);
+        let present = leaf
+            .iter()
+            .any(|row| row.1 == family && Self::section_leaf_has_output_context(row));
         let mut previous = None;
         loop {
             let next = leaf
@@ -15416,6 +15561,18 @@ impl CT_SectPr {
             }
         }
         Ok(assigned)
+    }
+
+    fn page_margin_values(&self) -> [Option<Twips>; 7] {
+        [
+            self.margin_top,
+            self.margin_right,
+            self.margin_bottom,
+            self.margin_left,
+            self.gutter,
+            self.header_distance,
+            self.footer_distance,
+        ]
     }
 
     fn parse_page_margin_attributes(
@@ -16252,6 +16409,10 @@ impl CT_SectPr {
             } else {
                 Vec::new()
             };
+            // Valid discarded margins still account for decoding but cannot
+            // turn on the section's output overlay or sibling checks.
+            let has_leaf = has_leaf
+                && (leaves.is_empty() || leaves.iter().any(Self::section_leaf_has_output_context));
             let snapshot_before = has_leaf.then(crate::text::emitted_bindings);
             let actual_before = snapshot_before
                 .as_ref()
@@ -16661,7 +16822,7 @@ impl CT_SectPr {
                 }
             }
 
-            let leaf_overlay = !leaves.is_empty();
+            let leaf_overlay = leaves.iter().any(Self::section_leaf_has_output_context);
             // Source composition resolves generated qualifiers from the explicit
             // original consumer frame plus this section's own retained root
             // declarations. Scoped Publication selects from its actual frame.
@@ -17117,13 +17278,15 @@ impl CT_SectPr {
                 )
             });
             // pgMar
-            if self.margin_top.is_some()
-                || self.margin_right.is_some()
-                || self.margin_bottom.is_some()
-                || self.margin_left.is_some()
-                || self.gutter.is_some()
-                || self.header_distance.is_some()
-                || self.footer_distance.is_some()
+            if !Self::write_section_leaves(
+                writer,
+                SECTION_LEAF_PAGE_MARGIN,
+                &mut leaves,
+                &context,
+                &column_intervals,
+                styles.as_deref_mut(),
+                &mut leaf_failure,
+            )? && self.page_margin_values().iter().any(Option::is_some)
             {
                 let mut e = crate::text::FieldXmlStart::word(&word_prefix, "pgMar", emission)?;
                 if let Some(t) = self.margin_top {
@@ -18684,6 +18847,39 @@ fn page_size_attributes_are_modeled(
         }
     }
     Ok(true)
+}
+
+fn complete_page_margin_attributes(element: &BytesStart<'_>, prefixes: &[String]) -> bool {
+    let mut seen = [false; 7];
+    for attribute in element.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let key = attribute.key.as_ref();
+        if namespace_declaration(key) {
+            continue;
+        }
+        let field = [
+            b"top".as_slice(),
+            b"right",
+            b"bottom",
+            b"left",
+            b"gutter",
+            b"header",
+            b"footer",
+        ]
+        .iter()
+        .position(|name| is_word_attribute(key, name, prefixes))
+        .or_else(|| is_word_attribute(key, b"end", prefixes).then_some(1))
+        .or_else(|| is_word_attribute(key, b"start", prefixes).then_some(3));
+        let Some(field) = field else {
+            return false;
+        };
+        if std::mem::replace(&mut seen[field], true) {
+            return false;
+        }
+    }
+    seen.into_iter().all(|assigned| assigned)
 }
 
 fn page_margin_attributes_are_modeled(
@@ -42863,6 +43059,328 @@ mod tests {
         assert_eq!(old_error.to_string(), current_error.to_string());
         assert_eq!(old.get_ref().position(), 0);
         assert_eq!(current.get_ref().position(), 0);
+    }
+
+    #[test]
+    fn f408_pgmar_retains_only_unchanged_complete_imported_margin() {
+        let margin = format!(
+            r#"<m:pgMar xmlns:m="{W_NS}" m:top='11' m:end='22' m:bottom='33' m:start='44' m:header='55' m:footer='66' m:gutter='0'/>"#
+        );
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}">{margin}</w:sectPr>"#);
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let bytes = |section: &CT_SectPr| {
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            String::from_utf8(writer.into_inner()).unwrap()
+        };
+        for positions in 0..3 {
+            let mut selected = section.clone();
+            match positions {
+                1 => selected.extra_xml_positions.clear(),
+                2 => selected
+                    .extra_xml_positions
+                    .push(CT_SectPrRawPosition::Schema {
+                        slot: 5,
+                        occurrence: 0,
+                    }),
+                _ => {}
+            }
+            let saved = bytes(&selected);
+            assert_eq!(saved.matches(margin.as_str()).count(), 1);
+            assert!(!saved.contains("rdocxSectionLeaf"));
+            let reopened = f408_section_in_ordinary_document(saved.as_bytes());
+            assert_eq!(reopened.margin_right, Some(Twips(22)));
+            assert_eq!(reopened.margin_left, Some(Twips(44)));
+            assert_eq!(reopened.gutter, Some(Twips(0)));
+        }
+
+        let mut generated = CT_SectPr::empty();
+        generated.margin_top = Some(Twips(11));
+        generated.margin_right = Some(Twips(22));
+        generated.margin_bottom = Some(Twips(33));
+        generated.margin_left = Some(Twips(44));
+        generated.header_distance = Some(Twips(55));
+        generated.footer_distance = Some(Twips(66));
+        generated.gutter = Some(Twips(0));
+        assert!(bytes(&generated).contains(
+            r#"<w:pgMar w:top="11" w:right="22" w:bottom="33" w:left="44" w:gutter="0" w:header="55" w:footer="66"/>"#
+        ));
+
+        let mut edited = section;
+        edited.gutter = Some(Twips(9));
+        generated.gutter = Some(Twips(9));
+        assert_eq!(bytes(&edited), bytes(&generated));
+        edited.margin_left = None;
+        generated.margin_left = None;
+        assert_eq!(bytes(&edited), bytes(&generated));
+
+        edited.margin_top = None;
+        edited.margin_right = None;
+        edited.margin_bottom = None;
+        edited.header_distance = None;
+        edited.footer_distance = None;
+        edited.gutter = None;
+        assert_eq!(bytes(&edited), bytes(&CT_SectPr::empty()));
+    }
+
+    #[test]
+    fn f408_pgmar_paragraph_owner_and_damaged_discarded_carrier() {
+        let margin = r#"<w:pgMar w:top='11' w:right='22' w:bottom='33' w:left='44' w:header='55' w:footer='66' w:gutter='0'/>"#;
+        let input = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr><w:sectPr>{margin}</w:sectPr></w:pPr></w:p></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(input.as_bytes()).unwrap();
+        let output = String::from_utf8(document.to_xml().unwrap()).unwrap();
+        assert_eq!(output.matches(margin).count(), 1);
+
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}">{margin}</w:sectPr>"#);
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        for mode in 0..3 {
+            let mut selected = section.clone();
+            let raw = selected
+                .extra_xml
+                .iter_mut()
+                .find(|raw| raw.starts_with(b"<rdocxSectionLeaf"))
+                .expect("retained margin DATA");
+            let cut = raw.windows(4).position(|bytes| bytes == b"'11'").unwrap();
+            raw[cut + 1..cut + 3].copy_from_slice(b"xx");
+            selected.gutter = Some(Twips(7));
+            match mode {
+                1 => selected.extra_xml_positions.clear(),
+                2 => selected
+                    .extra_xml_positions
+                    .push(CT_SectPrRawPosition::Schema {
+                        slot: 5,
+                        occurrence: 0,
+                    }),
+                _ => {}
+            }
+            let mut writer = Writer::new(Vec::new());
+            assert!(selected.to_xml(&mut writer).is_err());
+            let partial = String::from_utf8(writer.into_inner()).unwrap();
+            assert!(!partial.contains("pgMar"));
+            assert!(!partial.contains("rdocxSectionLeaf"));
+        }
+    }
+
+    #[test]
+    fn f408_pgmar_discarded_carrier_contributes_no_namespace() {
+        let margin = "<m:pgMar m:top='11' m:right='22' m:bottom='33' m:left='44' m:header='55' m:footer='66' m:gutter='0'/>";
+        let sibling = r#"<x:opaque xmlns:x="urn:sibling" x:value='keep'/>"#;
+        let xml = format!(
+            r#"<q:document xmlns:q="{W_NS}" xmlns:m="{W_NS}" xmlns:w="urn:foreign"><q:body><q:sectPr>{margin}{sibling}</q:sectPr></q:body></q:document>"#
+        );
+        let section = CT_Document::from_xml(xml.as_bytes())
+            .unwrap()
+            .body
+            .sect_pr
+            .unwrap();
+        let output = |section: &CT_SectPr, role, context| {
+            let mut writer = Writer::new(Vec::new());
+            section.write_xml_role(&mut writer, role, context).unwrap();
+            String::from_utf8(writer.into_inner()).unwrap()
+        };
+        let role = crate::text::XmlWriteRole::Publication;
+        let unchanged = output(&section, role, None);
+        assert_eq!(unchanged.matches(margin).count(), 1);
+        assert!(unchanged.contains(&format!(r#"xmlns:m="{W_NS}""#)));
+        assert!(unchanged.contains(sibling));
+        let context = [("q", W_NS), ("m", W_NS), ("w", "urn:foreign")];
+        let source = output(&section, crate::text::XmlWriteRole::Source, Some(&context));
+        assert_eq!(source.matches(margin).count(), 1);
+        assert!(source.contains(sibling));
+        let reopened = f408_section_in_ordinary_document(unchanged.as_bytes());
+        assert_eq!(reopened.gutter, Some(Twips(0)));
+
+        let mut edited = section;
+        edited.gutter = Some(Twips(9));
+        let generated = output(&edited, role, None);
+        assert!(!generated.contains("xmlns:m"));
+        assert!(generated.contains(r#"gutter="9""#));
+        assert!(generated.contains(sibling));
+        let index = edited
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                raw.starts_with(b"<rdocxSectionLeaf")
+                    && raw.windows(5).any(|bytes| bytes == b"pgMar")
+            })
+            .unwrap();
+        edited.extra_xml.remove(index);
+        edited.extra_xml_positions.remove(index);
+        assert_eq!(generated, output(&edited, role, None));
+    }
+
+    #[test]
+    fn f408_pgmar_ineligible_inputs_keep_the_existing_projection_and_fallback() {
+        let margin = "<w:pgMar w:top='11' w:right='22' w:bottom='33' w:left='44' w:header='55' w:footer='66' w:gutter='0'/>";
+        let started = margin.trim_end_matches("/>").to_owned() + "></w:pgMar>";
+        let alias = margin.replace("/>", " w:end='28'/>");
+        let unknown = margin.replace("/>", " x:stamp='kept'/>");
+        let incomplete = margin.replace(" w:gutter='0'", "");
+        let parse = |input: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:foreign"><w:body><w:sectPr>{input}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes()).map(|doc| doc.body.sect_pr.unwrap())
+        };
+        let serialize = |section: &CT_SectPr| {
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            String::from_utf8(writer.into_inner()).unwrap()
+        };
+        let no_margin_data = |section: &CT_SectPr| {
+            !section
+                .extra_xml
+                .iter()
+                .any(|raw| raw.starts_with(b"<rdocxSectionLeaf"))
+        };
+        for (input, expected_right) in [
+            (format!("{margin}{margin}"), Some(Twips(22))),
+            (format!("{margin}{started}"), Some(Twips(22))),
+            (started.clone(), Some(Twips(22))),
+            (alias, Some(Twips(28))),
+            (unknown.clone(), Some(Twips(22))),
+            (incomplete, Some(Twips(22))),
+        ] {
+            let section = parse(&input).unwrap();
+            assert!(no_margin_data(&section), "{input}");
+            assert_eq!(section.margin_right, expected_right, "{input}");
+            assert!(serialize(&section).contains(r#"w:top="11""#));
+        }
+        let opaque_started = unknown.trim_end_matches("/>").to_owned() + "></w:pgMar>";
+        let section = parse(&opaque_started).unwrap();
+        assert_eq!(section.margin_top, None);
+        assert!(no_margin_data(&section));
+        assert!(serialize(&section).contains("x:stamp='kept'"));
+        let foreign = parse(&format!("<x:pgMar/>{margin}")).unwrap();
+        assert!(serialize(&foreign).contains(margin));
+        assert!(serialize(&foreign).contains("x:pgMar"));
+
+        let mut incomplete_owner = Reader::from_reader(margin.as_bytes());
+        let section = CT_SectPr::from_xml(&mut incomplete_owner).unwrap();
+        assert_eq!(section.margin_top, Some(Twips(11)));
+        assert!(no_margin_data(&section));
+        let invalid_numeric = margin.replace("top='11'", "top='bad'");
+        let later_invalid_attribute = "<w:docGrid w:linePitch=/>";
+        let read_section =
+            |input: &str| CT_SectPr::from_xml(&mut Reader::from_reader(input.as_bytes()));
+        let first = read_section(&invalid_numeric).unwrap_err().to_string();
+        assert_eq!(
+            read_section(&format!("{invalid_numeric}{later_invalid_attribute}"))
+                .unwrap_err()
+                .to_string(),
+            first
+        );
+        assert!(read_section(&format!("{margin}{later_invalid_attribute}")).is_err());
+    }
+
+    #[test]
+    fn f408_pgmar_malformed_header_errors_precede_generated_output_at_the_margin_seat() {
+        let raw = |ordinal: &str, event: &str, top: &str| {
+            format!(r#"<rdocxSectionLeaf ordinal='{ordinal}' family='pgMar' event='{event}' projection='projecting' default='absent' slot='5' occurrence='0' xmlns:w="{W_NS}" xmlns=""><w:pgMar w:top='{top}' w:right='22' w:bottom='33' w:left='44' w:header='55' w:footer='66' w:gutter='0'/></rdocxSectionLeaf>"#).into_bytes()
+        };
+        let mut section = CT_SectPr::default_letter();
+        let original_page = r#"<w:pgSz w:w="12240" w:h="15840"/>"#;
+        section.extra_xml = vec![raw("9", "empty", "bad")];
+        section.extra_xml_positions = vec![CT_SectPrRawPosition::Schema {
+            slot: 5,
+            occurrence: usize::MAX,
+        }];
+        let emit_error = |section: &CT_SectPr| {
+            let mut writer = Writer::new(Vec::new());
+            let error = section.to_xml(&mut writer).unwrap_err().to_string();
+            (error, String::from_utf8(writer.into_inner()).unwrap())
+        };
+        let (numeric_error, reference_before) = emit_error(&section);
+        assert!(reference_before.contains(original_page));
+        assert!(!reference_before.contains("pgMar"));
+
+        for position_mode in 0..3 {
+            let mut reordered = section.clone();
+            reordered.extra_xml = vec![raw("broken", "empty", "11"), raw("9", "empty", "bad")];
+            reordered.extra_xml_positions.extend_from_within(..);
+            match position_mode {
+                1 => reordered.extra_xml_positions.clear(),
+                2 => {
+                    reordered.extra_xml_positions.pop();
+                }
+                _ => {}
+            }
+            assert_eq!(
+                emit_error(&reordered),
+                (numeric_error.clone(), reference_before.clone())
+            );
+            // In storage order the first header has known placement 12, the
+            // second independently has placement 2 and must win.
+            reordered.extra_xml[0] = raw("12", "bad-event", "11");
+            reordered.extra_xml[1] = raw("2", "empty", "bad");
+            assert_eq!(
+                emit_error(&reordered),
+                (numeric_error.clone(), reference_before.clone())
+            );
+            // Compare the actual preceding I/O error and partial sink bytes
+            // against the old writer with the same authored model.
+            let mut old = [0u8; 12];
+            let mut old_writer = Writer::new(std::io::Cursor::new(&mut old[..]));
+            let old_error = CT_SectPr::default_letter()
+                .to_xml(&mut old_writer)
+                .unwrap_err();
+            let old_position = old_writer.get_ref().position();
+            let mut current = [0u8; 12];
+            let mut current_writer = Writer::new(std::io::Cursor::new(&mut current[..]));
+            let current_error = reordered.to_xml(&mut current_writer).unwrap_err();
+            assert_eq!(current_writer.get_ref().position(), old_position);
+            assert_eq!(current_error.to_string(), old_error.to_string());
+            assert_eq!(current, old);
+        }
+    }
+
+    #[test]
+    fn f408_pgmar_empty_wrapper_keeps_its_original_error_at_the_margin_seat() {
+        let malformed = "<rdocxSectionLeaf family='pgMar' ordinal='2'/>";
+        let source = format!(r#"<w:sectPr xmlns:w="{W_NS}">{malformed}</w:sectPr>"#);
+        let parsed = CT_SectPr::from_xml_fragment_checked(source.as_bytes()).unwrap();
+        assert_eq!(parsed.gutter, None);
+        let mut writer = Writer::new(Vec::new());
+        parsed.to_xml(&mut writer).unwrap();
+        let output = String::from_utf8(writer.into_inner()).unwrap();
+        assert_eq!(output.matches(malformed).count(), 1);
+
+        let mut authored = CT_SectPr::default_letter();
+        authored.title_pg = Some(true);
+        let mut writer = Writer::new(Vec::new());
+        authored.to_xml(&mut writer).unwrap();
+        let ordinary = String::from_utf8(writer.into_inner()).unwrap();
+        let prefix = &ordinary[..ordinary.find("<w:pgMar").unwrap()];
+        assert!(ordinary.contains("<w:titlePg"));
+        assert!(prefix.contains("<w:pgSz"));
+        let error =
+            OxmlError::InvalidValue("invalid retained section leaf DATA".into()).to_string();
+        for mode in 0..3 {
+            let mut selected = authored.clone();
+            selected.extra_xml.push(malformed.as_bytes().to_vec());
+            let position = CT_SectPrRawPosition::Schema {
+                slot: 5,
+                occurrence: usize::MAX,
+            };
+            match mode {
+                0 => selected.extra_xml_positions.push(position),
+                1 => selected.extra_xml_positions.clear(),
+                _ => {
+                    selected.extra_xml_positions.push(position);
+                    selected
+                        .extra_xml_positions
+                        .push(CT_SectPrRawPosition::Schema {
+                            slot: 9,
+                            occurrence: 0,
+                        });
+                }
+            }
+            let mut writer = Writer::new(Vec::new());
+            assert_eq!(selected.to_xml(&mut writer).unwrap_err().to_string(), error);
+            assert_eq!(writer.into_inner(), prefix.as_bytes());
+        }
     }
 
     #[test]
