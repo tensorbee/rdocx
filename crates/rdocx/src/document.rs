@@ -33250,6 +33250,33 @@ impl Document {
         candidate
     }
 
+    /// Prepare a comment reply for the binding's later revision publication.
+    #[doc(hidden)]
+    pub fn staged_reply_with_initials(
+        &self,
+        parent_id: i32,
+        author: &str,
+        initials: Option<&str>,
+        text: &str,
+        date: Option<&str>,
+    ) -> Result<(Self, i32)> {
+        let (candidate, id) =
+            self.prepare_reply_candidate(parent_id, author, initials, text, date)?;
+        // The binding's outer staging clone previously supplied cold engines.
+        let mut normal_engine = Mutex::new(None);
+        let mut deterministic_engine = Mutex::new(None);
+        let mut bundled_engine = Mutex::new(None);
+        let candidate = Self::finish_staged_candidate(
+            &self.package,
+            self.package_signatures_invalidated,
+            &mut normal_engine,
+            &mut deterministic_engine,
+            &mut bundled_engine,
+            candidate,
+        );
+        Ok((candidate, id))
+    }
+
     pub(crate) fn commit_staged_mutation(&mut self, candidate: Self) {
         *self = Self::finish_staged_candidate(
             &self.package,
@@ -105292,6 +105319,64 @@ mod tests {
                     .is_none()
             );
         }
+    }
+
+    #[test]
+    fn fx285_reply_binding_stage_stays_cold_and_native_commit_retains_engines() {
+        let mut original = Document::new();
+        original.add_paragraph("target");
+        let parent = original
+            .add_comment_on_text("target", 0, "Ada", None, "root", None)
+            .unwrap();
+        let before = original.to_bytes().unwrap();
+        *original.normal_layout_engine.get_mut().unwrap() =
+            Some(rdocx_layout::engine::Engine::new());
+        *original.deterministic_layout_engine.get_mut().unwrap() =
+            Some(rdocx_layout::engine::Engine::new());
+        *original.bundled_fallback_layout_engine.get_mut().unwrap() =
+            Some(rdocx_layout::engine::Engine::new());
+
+        let date = Some("2026-09-29T10:45:00Z");
+        let (mut candidate, reply) = original
+            .staged_reply_with_initials(parent, "Ben", Some("BX"), "reply", date)
+            .unwrap();
+        assert!(candidate.normal_layout_engine.get_mut().unwrap().is_none());
+        assert!(
+            candidate
+                .deterministic_layout_engine
+                .get_mut()
+                .unwrap()
+                .is_none()
+        );
+        assert!(
+            candidate
+                .bundled_fallback_layout_engine
+                .get_mut()
+                .unwrap()
+                .is_none()
+        );
+        assert_eq!(original.to_bytes().unwrap(), before);
+
+        let native_reply = original
+            .reply_to_with_initials(parent, "Ben", Some("BX"), "reply", date)
+            .unwrap();
+        assert_eq!(reply, native_reply);
+        assert!(original.normal_layout_engine.get_mut().unwrap().is_some());
+        assert!(
+            original
+                .deterministic_layout_engine
+                .get_mut()
+                .unwrap()
+                .is_some()
+        );
+        assert!(
+            original
+                .bundled_fallback_layout_engine
+                .get_mut()
+                .unwrap()
+                .is_some()
+        );
+        assert_eq!(candidate.to_bytes().unwrap(), original.to_bytes().unwrap());
     }
 
     #[test]

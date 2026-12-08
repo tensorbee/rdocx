@@ -17739,3 +17739,131 @@ S96.1 finding under F-X285. All twenty-four unclocked current operations complet
 ### Q-S961-INT-3996, Reuse one checked ordinary reference-order admission
 
 S96.1 finding under F-X408. The third reference-order implementation revalidated the same current content-control identity and typed reference lists before and after writing. Reuse the one reached immutable admission in the same output operation and record actual checked body and supplier reads. Verify one scan when an eligible witness reaches writing and zero on an ineligible document. Preserve the existing first validation and writer order.
+
+### Q-S961-INT-3997, Join the standard Rust archive alias to the actual compiled client input
+
+S96.1 finding under F-X408. The exact A7 stock Rust compiler exited zero. The artifact checker then refused Cargo's reported top-level `debug/librdocx.rlib` before the external client ran. Identify its paired hashed library from the same compiler artifact row and verify identical physical length and digest. Reuse the original actual stock compile and keep the dependency crate on the existing rule.
+
+### Q-S961-INT-3998, Verify the paired release build owner before loading its controller
+
+S96.1 finding under F-X294. The first paired historical build owner loaded its controller before verifying the sealed source and independent note. Verify both first and execute only the exact held controller bytes. Give the direct child the same small checked bootstrap while retaining the exact two source roles and separate targets.
+
+### Q-S961-INT-3999, Exercise changed replay and declined canonical writer records
+
+S96.1 finding under F-X285. The first post-F408 writer-pair source proof omitted the changed-effective nested replay handoff and explicit proof-disabled or missing-record decline controls. Preserve the physical warm ordinary-record refusal and extend the approved private Native control with the actual unchanged canonical and first-error routes.
+
+### Q-S961-INT-4000, Observe the empty offered slot on retained output
+
+S96.1 finding under F-X285. The second private Native proof lacked a reached retained-output shortcut with an offered sharing slot. Exercise that actual old shortcut and require the slot to remain empty while public output and package state agree.
+
+### Q-S961-INT-4001, Measure canonical acquisition after actual changed replay
+
+S96.1 finding under F-X285. The second private proof established the distinct raw and replayed bytes but did not count the subsequent actual canonical acquisition on that changed-effective route. Require the ordered matching result and zero additional acquisition through the actual handoff consumer. Keep the owner-free historical cause separate.
+
+### Q-S961-INT-4002, Limit the historical fixture variable to its Native selector
+
+S96.1 finding under F-X285. The first exact build plan provided the historical fixture environment variable during compilation. Supply the original fixture path only to its consuming Native selector. Keep the ordinary compile profile and all other exact selectors unchanged.
+
+### Q-S961-INT-4003, Read reviewed factory prerequisites before controller load
+
+S96.1 finding under F-X294. The initial factory supervisor loaded the controller before verifying the independent review and exact grant. Verify both, the disabled template and the pinned interpreter first, then execute the exact held bytes.
+
+### Q-S961-INT-4004, Bind the factory child to the actual supervisor start
+
+S96.1 finding under F-X294. The initial factory controller could reserve the preparation seat without joining the direct supervisor and its bounded deadline. Bind the actual parent, START receipt and held streams before any output or factory work.
+
+### Q-S961-INT-4005, Check the factory deadline after the last seat
+
+S96.1 finding under F-X294. The factory controller could report a complete result after the shared deadline. Check expiry immediately before successful child publication and again after the direct wait and drain before qualified supervisor publication. Preserve actual failures and late receipts.
+
+### Q-S961-INT-4006, Require the factory wait to finish within the deadline
+
+S96.1 finding under F-X294. A durable factory wait write could cross the shared deadline after its last prepublication check. Recheck after the write and record an actual failed supervisor result when the deadline has passed.
+
+### Q-S961-INT-4007, Use the original eager module checks at the public recorder
+
+S96.1 finding under F-X294. The factory driver refused the valid released role after its ordinary import because the installer put the complete physical route census into the eager import requirements. Keep the eight admitted route files and use the original two installed identities at the reader boundary. Verify direct plain imports for both roles and preserve the failed receipt.
+
+### Q-S961-INT-4008, Load the pinned process helper for both producer consumers
+
+S96.1 finding under F-X285. The first private producer loaded the shared process helper through the producer before checking the helper's reviewed input. Load the exact helper first and require both consumers to share the exact execute callable.
+
+### Q-S961-INT-4009, Require the first work comparison before the remaining methods
+
+S96.1 finding under F-X285. The private no-clock consumer ran paragraph and picture work after only first-method output equality. Split the diagnostic stages. Require reviewed actual matching copy-work improvement and unchanged outputs from the original placement-specific replacement before admitting the other two.
+
+### Q-S961-INT-4010, Join both invoking process drains to their receipts
+
+S96.1 finding under F-X285. The private consumer matched the direct invoking PID and exit but did not require the invoking process group to drain. Require that actual result and verify the physical start and both complete stream records before continuing.
+
+### Q-S961-INT-4011, Require the pinned interpreter for all three parent modes
+
+S96.1 finding under F-X285. The revised first and remaining work commands did not use the exact base interpreter check because it still named the former work command. Apply the same version and physical executable check to each active parent mode.
+
+### Q-S961-INT-4012, Give the virtual environment and its receipt distinct paths
+
+S96.1 finding under F-X285. On the Mac filesystem the installer stage receipt directory VENV occupied the distinct spelling venv requested by the actual virtual environment tool. Use a consistently different receipt directory name. Retain the actual failed child and retry in a fresh install seat.
+
+### Q-S961-INT-4013, Reuse validated empty property results in bookmark projection
+
+S96.1 finding under F-X294. The late bookmark postcondition performs the same empty paragraph property parse after the source properties have already been checked on the same snapshot. Reuse the authenticated first results by paragraph occurrence, retain all bookmark checks, and measure the ordinary result independently. This is a confirmed duplicate operation and not yet a claim about its share of the measured delay.
+
+### Q-S961-INT-4014, Prepare one detached candidate for Python replies
+
+S96.1 finding under F-X285. The current Python reply path clones a staged document then calls the Native transactional frontdoor, which clones its already detached candidate again. Isolate both actual staging clones through the existing Native observation and prepare a single detached candidate with the original reply, flush, relationship and publication checks. Keep timing and public acceptance separate.
+
+### Q-S961-INT-4015, Retain compatibility and package checks for the reply bridge
+
+S96.1 finding under F-X285. The reply design did not explicitly list the integrated compatibility, publish dry run and archive size checks earned by the binding-only Native entry. Apply all three to the exact release candidate and retain the current Python and CLI surfaces.
+
+### Q-S961-INT-4016, Exercise the earliest malformed property through production projection
+
+S96.1 finding under F-X294. The malformed property test called only the collector and could not observe the real late projection or copy stage. Exercise the original production path and the earliest malformed property Result while preserving a later genuine bookmark and checking that projection and writes stay unreached.
+
+### Q-S961-INT-4017, Count each reached bookmark qualifier independently
+
+S96.1 finding under F-X294. The bookmark work observer recorded successful records but omitted actual qualifier calls. Count at the reached qualifier seat independently of produced records.
+
+### Q-S961-INT-4018, Format the verified ordinary writer candidate
+
+S96.1 finding under F-X285. The exact diagnosed writer pair and accompanying same-file test image fail the pinned Rust formatter. Apply only the formatter changes, preserve the independently verified behavior, and run the scoped gates on the exact formatted candidate before production integration.
+
+### Q-S961-INT-4019, Allow the scoped test to serialize its held comparison inputs
+
+S96.1 finding under F-X294. The held original and edited documents in the first scoped Native compile lacked the mutable binding required by their existing to_bytes call. Correct the two test bindings, keep exact physical comparisons, and preserve the failed compiler attempt separately from semantic RED.
+
+### Q-S961-INT-4020, Exercise paired public reply refusals and held owners
+
+S96.1 finding under F-X285. The first reply comparison only ran the successful original action in both installed roles. Add the same exact public held owner and invalid-input companion in both roles. Keep the separately reached Native publication refusal as an independent result.
+
+### Q-S961-INT-4021, Verify the original tools and build profile for both reply roles
+
+S96.1 finding under F-X285. The proposed reply build controller loaded the established compiler helpers without invoking their exact tool and profile admission. Rejoin the original reviewed role commands and authenticate the actual tool bytes on both sides of the direct build.
+
+### Q-S961-INT-4022, Compare unchanged reply neighbors to their original text
+
+S96.1 finding under F-X285. The paired reply histories only compared outputs between roles. Also compare the unchanged neighboring body, cell and header text to each actual original fixture, including the reopened output, so an identical change in both roles cannot qualify.
+
+### Q-S961-INT-4023, Preserve the exact crate dry run within the authorized final CI route
+
+S96.1 finding under final package verification. Cargo 1.97.1 initializes its registry client before exact workspace publish dry-run verification and exits in offline mode. Prepare an independent design for the same package dry run in the already authorized final CI dispatch. Registry-read scope requires the pending user decision. Retain the original complete archive and compile gate.
+
+### Q-S961-INT-4024, Use the binding test's supported Python error extraction
+
+S96.1 finding under F-X285. The first reply binding control failed to compile when it converted the actual Python error string. Preserve the passing earlier Native test and failed binding receipt, then use the supported exact error value extraction without changing the production reply path.
+
+### Q-S961-INT-4025, Keep the reply assertion compatible with the abi3-py39 profile
+
+S96.1 finding under F-X285. Adding the trait import alone does not admit to_str under the linked PyO3 abi3-py39 profile. Use the existing String extraction pattern in the same test and retain the exact checked exception message.
+
+### Q-S961-INT-4026, Keep both actual held paragraphs through the reply refusal
+
+S96.1 finding under F-X285. The corrected binding test compiled, and the exact global paragraph-owner count assertion failed during setup. Hold the target and neighboring direct paragraphs, resolve their distinct current indexed owners, and verify the exact publication refusal with both held paragraphs preserved. Retain the earlier Native pass and binding setup failure.
+
+### Q-S961-INT-4027, Describe the actual reply ownership setup failure
+
+S96.1 finding under F-X285. The integration draft inferred the number of live recipients from a failed global length assertion. Record the actual failed census assertion and select the exact distinct indexed owners through the two held facades.
+
+### Q-S961-INT-4028, Distinguish the tested writer source and its formatted successor
+
+S96.1 finding under F-X285. The adoption draft described the integrated writer as byte-identical to the first installed proof role. Preserve the exact compiled historical B receipts and describe the reviewed production formatter output plus its separately compiled Native controls.

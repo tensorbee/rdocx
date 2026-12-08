@@ -5652,6 +5652,12 @@ reopened graph. Separate held-view and output-sentinel controls preserve each
 consumer's publication policy. These local observations do not replace the
 original performance protocols or final source/native qualification.
 
+Python reply staging controls measure entered and completed Native clone calls
+on identical comment histories at both original sizes. Held comment and body
+owners and a late revision-preparation refusal distinguish a detached authored
+reply from a published one. Compare complete saved and reopened packages,
+including original parent links and physical comment anchor order.
+
 Conservative publication controls count actual route matching while retaining candidate validation and stale-handle assertions. Picture inventory controls at 250 and 1000 paragraphs count source-prefix namespace bytes and verify media and dimensions. Scope batching retains paragraph-local declarations and the original error fallback. Comment movement retains the located inventory's physical reference span and complete uniqueness check. These controls do not replace the five public linear timings or the native lookup-work rider.
 
 Masked-query controls combine a retained W15 owner and a modeled header relationship, require fixed warm child-write and namespace qualification work at 25 and 100 paragraphs, and compare complete output against the whole reference. Separate controls cover an opaque occurrence sharing a modeled relationship ID, changed head bindings, malformed tails, crossing spans and field fallback. Successful full-writer fallbacks count the body children actually written, rather than hiding that work behind a zero parse count.

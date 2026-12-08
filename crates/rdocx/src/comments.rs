@@ -2350,12 +2350,25 @@ impl Document {
         text: &str,
         date: Option<&str>,
     ) -> Result<i32> {
+        let (candidate, id) =
+            self.prepare_reply_candidate(parent_id, author, initials, text, date)?;
+        self.commit_staged_mutation(candidate);
+        Ok(id)
+    }
+
+    pub(crate) fn prepare_reply_candidate(
+        &self,
+        parent_id: i32,
+        author: &str,
+        initials: Option<&str>,
+        text: &str,
+        date: Option<&str>,
+    ) -> Result<(Self, i32)> {
         reject_non_xml_comment(author, initials, text)?;
         let mut candidate = self.clone_for_staging();
         let id = candidate.reply_to_staged(parent_id, author, initials, text, date)?;
         candidate.flush_dirty_related_story_models()?;
-        self.commit_staged_mutation(candidate);
-        Ok(id)
+        Ok((candidate, id))
     }
 
     fn reply_to_staged(

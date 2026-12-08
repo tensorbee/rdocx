@@ -343,3 +343,11 @@ Use the exact original beforeimage and adopted candidate to assess work bounds. 
 ### Risk routing
 
 Apply the existing F285 checked-writer, same-call source authority, parser-adjacent namespace, shared consumers and performance clauses. Keep real independent held, fresh, save and reopen observations. Product adoption needs a reviewed amendment, exact tested source, independent microscope and applicable scoped and integrated verification. These source and metadata changes carry zero elapsed acceptance credit.
+
+## Q-S961-INT-4014, Build one detached candidate for a Python reply
+
+Use the existing Native reply preparation and dirty story flush on one detached candidate. The binding uses the borrowed owner through the doc-hidden Rust `Document::staged_reply_with_initials` entry and installs the candidate only after the existing Conservative publication transaction commits. The standalone Native path still transfers its established warm layout engines and commits against the original Native owner. Existing Python argument and first-error behavior, held comment and anchor routes, publication generations and final placement continue through their original checks.
+
+The direct Native cold-stage and warm-engine control passed. The exact binding late publication refusal ran after successful candidate staging and preserved the two distinct held paragraphs, anchor item, comment, run, owner epochs and saved bytes. Both direct waits and the restored prior physical source are joined by the independent note with SHA-256 441dcba7a97817ee30ee32ef6fd633e0cc9671707ac2ee872acef571b4814977. The change earns the strict three-host SemVer, verified workspace crate dry run and archive size gates for its additive Rust item. The original installed Reply comparison and ordinary numerical limits remain decisive.
+
+The exact installed paired observation completed all six original Reply calls in each role and both companion checks. Native staging clone counts fell from five to four on each cold call and from three to two on each later call. The existing public returns, saved and reopened archives, neighbor text, error order and all other public work observations matched. The independent actual review has SHA-256 a4e0a15a84562e8cbbf85dd33fcad27fb23f4f30a7f2dcb19c63412682b3301d. The original release timing gate remains due.

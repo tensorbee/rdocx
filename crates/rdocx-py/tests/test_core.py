@@ -20365,6 +20365,49 @@ def test_issue446_word_text_atom_fallback_keeps_public_resolution():
     assert edited.to_bytes() == edited_before
 
 
+def test_fx285_reply_first_error_and_held_comment_state():
+    import rdocx
+
+    seed = rdocx.Document()
+    seed.add_paragraph("target")
+    seed.add_paragraph("neighbor")
+    parent = seed.add_comment_on_text("target", author="Ada", text="root")
+    document = rdocx.Document.from_bytes(seed.to_bytes())
+    held_comment = document.comments[0]
+    held_item = held_comment.anchor.start.item
+    held_paragraph = document.paragraphs[0]
+    held_run = held_paragraph.runs[0]
+    before = document.to_bytes()
+    date = "2026-09-29T10:45:00Z"
+    errors = [
+        ("A\x00", "I\x00", "bad-date", rdocx.XmlError, r"comment author holds U\+0000"),
+        ("Ben", "I\x00", "bad-date", rdocx.XmlError, r"comment initials holds U\+0000"),
+        ("Ben", "BX", "bad-date", rdocx.RdocxError, "^invalid RFC 3339 comment timestamp: bad-date$"),
+        ("Ben", "BX", date, rdocx.RdocxError, "^comment id 999 does not exist$"),
+    ]
+    for author, initials, timestamp, exception, message in errors:
+        with pytest.raises(exception, match=message):
+            document.reply_to(999, author=author, initials=initials, text="reply", date=timestamp)
+        assert document.to_bytes() == before
+        assert document.comments[0] == held_comment
+        assert held_item.text == held_paragraph.text == held_run.text == "target"
+
+    reply = document.reply_to(parent, author="Ben", initials="BX", text="reply", date=date)
+    assert reply == 1
+    for held in (held_paragraph, held_run):
+        with pytest.raises(rdocx.StaleElementError, match="Document.reply_to"):
+            _ = held.text
+    assert (held_comment.id, held_comment.author, held_comment.text) == (parent, "Ada", "root")
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    for current in (document, reopened):
+        child = current.comments[1]
+        assert (child.id, child.parent_id, child.author, child.initials, child.date) == (
+            reply, parent, "Ben", "BX", date
+        )
+        assert child.anchor_text == current.paragraphs[0].text == "target"
+        assert current.paragraphs[1].text == "neighbor"
+
+
 def test_fx285_reply_shared_source_and_held_publication():
     import xml.etree.ElementTree as ET
     from pathlib import Path

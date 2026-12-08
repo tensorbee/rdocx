@@ -17084,9 +17084,9 @@ impl PyDocument {
         initials: Option<&str>,
         py: Python<'_>,
     ) -> PyResult<i32> {
-        let mut candidate = self.inner.clone_for_staging();
-        let id = candidate
-            .reply_to_with_initials(parent_id, author, initials, text, date)
+        let (candidate, id) = self
+            .inner
+            .staged_reply_with_initials(parent_id, author, initials, text, date)
             .map_err(|error| rdocx_to_pyerr(py, error))?;
         let prepared = self.prepare_word_revision(
             py,
@@ -22242,6 +22242,91 @@ fn fx283_dormant_activation_preserves_serial_and_all_factory_ingresses() {
         assert!(document.pieces.is_none());
         drop(held);
         document.ensure_word_authority(py)?;
+        Ok(())
+    })
+    .unwrap();
+}
+
+#[test]
+fn fx285_reply_late_publication_refusal_preserves_held_owners() {
+    Python::initialize();
+    Python::attach(|py| -> PyResult<()> {
+        let mut native = rdocx::Document::new();
+        native.add_paragraph("target");
+        native.add_paragraph("neighbor");
+        let parent = native
+            .add_comment_on_text("target", 0, "Ada", None, "root", None)
+            .unwrap();
+        let document = Py::new(py, PyDocument::from_document(native, py)?)?;
+        let bound = document.bind(py);
+        let paragraphs = bound.getattr("paragraphs")?;
+        let held = paragraphs.get_item(0)?;
+        let neighbor = paragraphs.get_item(1)?;
+        let run = held.getattr("runs")?.get_item(0)?;
+        let comment = bound.getattr("comments")?.get_item(0)?;
+        let item = comment
+            .getattr("anchor")?
+            .getattr("start")?
+            .getattr("item")?;
+        let mut inner = document.borrow_mut(py);
+        let before = inner.inner.to_bytes().unwrap();
+        let previous_epoch = inner.revisions.current_document_scope();
+        let serial = inner.revisions.current();
+        let index = |ordinal| -> PyResult<usize> {
+            let location = inner
+                .paragraph_route(&ParagraphLocation::Body(ordinal), None)
+                .map_err(|error| rdocx_to_pyerr(py, error))?;
+            Ok(inner
+                .indexes
+                .find(&inner.owners, &WordOwnerLocation::Paragraph(location))
+                .expect("held direct paragraph must have an actual owner"))
+        };
+        let (first, second) = (index(0)?, index(1)?);
+        assert_ne!(first, second);
+        let duplicate = inner.owners[first].owner.clone();
+        let original = std::mem::replace(&mut inner.owners[second].owner, duplicate);
+        let error = inner
+            .reply_to(
+                parent,
+                "Ben",
+                "reply",
+                Some("2026-09-29T10:45:00Z"),
+                Some("BX"),
+                py,
+            )
+            .unwrap_err();
+        assert!(error.is_instance_of::<PyValueError>(py));
+        assert_eq!(
+            error.value(py).str()?.extract::<String>()?,
+            "scope occurs more than once in one transaction"
+        );
+        assert_eq!(inner.revisions.current(), serial);
+        assert!(
+            inner
+                .revisions
+                .current_document_scope()
+                .same_state(&previous_epoch)
+        );
+        assert!(previous_epoch.first_cause().is_none());
+        assert!(original.first_cause().is_none());
+        assert!(
+            inner
+                .owners
+                .iter()
+                .flat_map(WordOwner::scope_states)
+                .all(|state| state.first_cause().is_none())
+        );
+        assert!(inner.pending_pieces.is_none());
+        assert_eq!(inner.inner.to_bytes().unwrap(), before);
+        inner.owners[second].owner = original;
+        drop(inner);
+
+        assert_eq!(held.getattr("text")?.extract::<String>()?, "target");
+        assert_eq!(neighbor.getattr("text")?.extract::<String>()?, "neighbor");
+        assert_eq!(run.getattr("text")?.extract::<String>()?, "target");
+        assert_eq!(item.getattr("text")?.extract::<String>()?, "target");
+        assert_eq!(comment.getattr("id")?.extract::<i32>()?, parent);
+        assert_eq!(bound.getattr("comments")?.len()?, 1);
         Ok(())
     })
     .unwrap();
