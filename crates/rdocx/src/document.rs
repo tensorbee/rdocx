@@ -57027,12 +57027,18 @@ impl Document {
                     .ok_or_else(|| {
                         Error::Other(format!("cell {table}:{row}:{cell} is out of range"))
                     })?;
-                let mut found = candidate.content_index_of_table(table).and_then(|slot| {
+                let slot = selected.0;
+                let mut found = if matches!(
+                    candidate.document.body.content[slot].as_ref(),
+                    BodyContent::Table(_)
+                ) {
                     candidate
                         .direct_body_cell_story(slot, row, cell)
                         .ok()
                         .flatten()
-                });
+                } else {
+                    None
+                };
                 // Tables inside controlled content retain the legacy modeled
                 // pointer correspondence, including its failure behavior.
                 if found.is_none() {
