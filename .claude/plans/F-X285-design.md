@@ -363,3 +363,25 @@ The native and installed direct and related cases retain their original selected
 - docs/hld/03-architecture.md records the private borrowed Cell picture transaction, existing fallback and publication order.
 - docs/hld/12-testing-strategy.md records the original routes, exact direct and related package joins and actual refusal controls.
 - docs/hld/14-development-backlog.md records the reviewed Cell picture change and outstanding original numerical scope.
+
+## Post-write reply layout reuse qualification
+
+The direct main-body Reply path lends its successful owners-only layout from the refreshed source to complete story discovery and strict owner qualification. This is limited to the same direct paragraph, chosen by the original projected endpoints, in canonical main owner zero. Strict discovery still compares the current selected owner and current body fingerprint. Related owners, recursive and distinct projected endpoints, and an unavailable first layout retain their existing acquisition and refusal order.
+
+The focused Native test recorded two layout evaluations on each old 25- and 100-paragraph authored and reopened seat, and one on each patched seat. Each retained one full source discovery and one strict owner check. The same four independent endpoint, discovery, header-owner and recursion controls passed on both source images. The independent Native result is SHA-256 `36048544678c314a3d06baf21ffa54e219b65a133de34d83c52a8b6c33711116`. A naturally unavailable first layout was not demonstrated. Its existing fallback remains in place.
+
+The separately built and installed ordinary wheels returned the same six Reply IDs. All eight saved and reopened physical archives paired byte for byte, with identical comment ancestry and markers. The independent installed result is SHA-256 `260cd78fbf46feb7b11281834a8c6fc60aa5ae670df251e8072f68cc76e63894`. The strict ordinary release latency limit still requires the original final-source benchmark.
+
+## Paragraph candidate main XML transfer qualification
+
+A successful live direct Body Paragraph lookup offers its owned main XML buffer to the existing detached binding candidate. The candidate can take that allocation only after its own resource checks and normalized writer proof accept the complete bytes. The candidate keeps the original related source discovery, record spans, physical selection and publication sequence. Other callers take the existing path. The two binding-only Rust entry points are doc-hidden. The Python API is unchanged.
+
+The paired ordinary wheels reproduced the original alternating 25- and 100-paragraph histories. All six old Paragraph calls copied a complete candidate output. All six patched calls returned the original live allocation without that copy. The same allocation remained live within each observed call. The full writer proof, resource, span and related-source work matched. The separate six Document selector calls kept their original checked Item path and work. Eight corresponding saved and reopened archive pairs matched byte for byte. The independent installed history review is SHA-256 `892b32bfcb4790b681ed5e089f3d1dc074138d519e903cf64aad1f6885733db2`.
+
+Both Native variants passed the four exact controls for equal and unequal offered bytes, normal live writer reuse, reached writer decline, and related-source refusal. The independent paired Native result is SHA-256 `031ae39113c7ee495c7292d9b01499db190ee833ebd0da47b995408da15dfda5`. The original no-offer Native first-error checks remain applicable under the independent review SHA-256 `e80cd7f715174e15953f06052e690ea838163bb64725c256d72e94cd7532b239`.
+
+Both installed variants returned the original literal error after resolving physical Body paragraph zero. Both preserved the held selection and neighbor and their complete save. The separate broken linked-header archives refused during public open before handle acquisition. The independent four-case result is SHA-256 `afd1b33756bbae99c4b20708894b42f78a51bc3cb5e3d457bb9c9d62e7b7f87e`.
+
+Both installed variants returned integer zero on both original zero inputs and the original count-mismatch result on the expected two versus found one input. Every held selection, run and neighboring paragraph remained unchanged. The twelve full before and after archives matched. The independent count control review is SHA-256 cb00e60710d701325f73463c2c0f64b0de4eeaea53019a84fc0f797c78b9f383.
+
+The original full gate retains the active composed candidate's shared locator controls, ordinary release latency thresholds and unchanged artifact and package obligations.

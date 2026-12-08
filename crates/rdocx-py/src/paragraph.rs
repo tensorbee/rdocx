@@ -936,13 +936,20 @@ impl PyParagraph {
                 })
             }
             ParagraphLocation::Body(index) => {
-                let location = document
+                let (location, reusable_main) = document
                     .inner
-                    .paragraph_story_location(index)
-                    .map_err(|error| crate::rdocx_to_pyerr(py, error))?
+                    .paragraph_story_location_with_main(index)
+                    .map_err(|error| crate::rdocx_to_pyerr(py, error))?;
+                let location = location
                     .ok_or_else(|| PyIndexError::new_err("paragraph index out of range"))?;
-                document.scoped_replacement(py, "Paragraph.replace_text", |document| {
-                    document.try_replace_text_at_owned(&location, old, new, expect)
+                document.scoped_replacement(py, "Paragraph.replace_text", move |document| {
+                    document.try_replace_text_at_owned_with_main(
+                        &location,
+                        old,
+                        new,
+                        expect,
+                        reusable_main,
+                    )
                 })
             }
             ParagraphLocation::Cell {

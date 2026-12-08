@@ -5302,6 +5302,13 @@ ordered report payload.
 
 ## Python Word document operations
 
+The direct Body handle used by `Paragraph.replace_text` resolves the current
+physical occurrence under the binding's mutable document borrow. It may move
+the resulting main writer bytes into the detached candidate, whose independent
+source and owner checks still apply. Nested, Related and Cell handles keep
+their own dispatch. Expected-count, zero-count and Conservative publication
+keep their existing behavior.
+
 A paragraph obtained through `Document.story_items` uses the Related text
 setter, including physical table-cell and rich main-body paragraphs. After
 validation and current-owner refresh, this setter invokes its existing

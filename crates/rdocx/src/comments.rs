@@ -2472,25 +2472,34 @@ impl Document {
         let parent_read_phase = CommentParentReadPhase::enter();
         let read = CommentAnchorRead::from_prepared(self, Some(parent_id))?;
         let parent = read.project(parent_id)?.0.ok_or_else(no_range)?;
-        let (story, end) = read.reply_boundary(parent_id, &parent)?;
+        let (story, end, direct_runs) = read.reply_boundary(parent_id, &parent)?;
         drop(read);
         #[cfg(test)]
         drop(parent_read_phase);
         let id = Arc::make_mut(&mut self.identifiers).reserve_comment_id()?;
-        self.anchor_story_range(
-            &StoryRunRange {
-                start: parent.start,
-                end,
-            },
-            RangeAnchor::Comment(id),
-            "comment reply",
-            false,
-        )?;
+        let projected = StoryRunRange {
+            start: parent.start,
+            end,
+        };
+        self.anchor_story_range(&projected, RangeAnchor::Comment(id), "comment reply", false)?;
         #[cfg(test)]
         let reply_refresh_before = crate::document::STORY_SOURCE_BUILDS.get();
-        let (mut xml, owner) = self
-            .refreshed_story_owner_span(&story)?
-            .ok_or_else(no_range)?;
+        #[cfg(test)]
+        let refresh_layout_before = crate::document::MAIN_STORY_LAYOUT_EVALUATIONS.get();
+        #[cfg(test)]
+        let refresh_strict_before = crate::document::STRICT_STORY_OWNER_CHECKS.get();
+        let refreshed = self.refreshed_story_owner_span(&story, direct_runs.then_some(&projected));
+        #[cfg(test)]
+        crate::document::REPLY_REFRESH_LAYOUT_WORK.with(|work| {
+            if work.get().is_some() {
+                work.set(Some([
+                    crate::document::MAIN_STORY_LAYOUT_EVALUATIONS.get() - refresh_layout_before,
+                    crate::document::STORY_SOURCE_BUILDS.get() - reply_refresh_before,
+                    crate::document::STRICT_STORY_OWNER_CHECKS.get() - refresh_strict_before,
+                ]));
+            }
+        });
+        let (mut xml, owner) = refreshed?.ok_or_else(no_range)?;
         #[cfg(test)]
         crate::document::REPLY_SOURCE_READS.with(|counts| {
             if let Some(mut value) = counts.get() {
@@ -3839,7 +3848,7 @@ impl CommentAnchorRead {
         &self,
         parent_id: i32,
         parent: &StoryRunRange,
-    ) -> Result<(crate::StoryId, StoryRunPosition)> {
+    ) -> Result<(crate::StoryId, StoryRunPosition, bool)> {
         let no_range = || Error::Other(format!("comment id {parent_id} has no range to reply to"));
         let story = parent.start.location.story().clone();
         let inventory = &self.ownership.markers;
@@ -3872,6 +3881,8 @@ impl CommentAnchorRead {
             if location.story() != &story {
                 continue;
             }
+            let direct_runs =
+                paragraph.content_controls.is_empty() && paragraph.revisions.is_empty();
             let mut inspect_reference = |index: usize, run: &CT_R| -> Result<()> {
                 if !run.content.iter().any(|content| match content {
                     RunContent::CommentReference { id, .. } => *id == parent_id,
@@ -3888,13 +3899,16 @@ impl CommentAnchorRead {
                 if !reply_reference_has_only_metadata(run, parent_id)? {
                     return Err(no_range());
                 }
-                reference = Some(StoryRunPosition {
-                    location: location.clone(),
-                    run_index: index + 1,
-                });
+                reference = Some((
+                    StoryRunPosition {
+                        location: location.clone(),
+                        run_index: index + 1,
+                    },
+                    direct_runs,
+                ));
                 Ok(())
             };
-            if paragraph.content_controls.is_empty() && paragraph.revisions.is_empty() {
+            if direct_runs {
                 for (index, run) in paragraph.runs.iter().enumerate() {
                     inspect_reference(index, run)?;
                 }
@@ -3915,8 +3929,8 @@ impl CommentAnchorRead {
                 }
             }
         }
-        let end = reference.ok_or_else(no_range)?;
-        Ok((story, end))
+        let (end, direct_runs) = reference.ok_or_else(no_range)?;
+        Ok((story, end, direct_runs))
     }
 }
 
@@ -8271,6 +8285,69 @@ mod tests {
     }
 
     #[test]
+    fn fx285_reply_refresh_direct_main_reuses_one_layout_evaluation() {
+        let mut observed = Vec::new();
+        for paragraphs in [25, 100] {
+            let mut document = Document::new();
+            let target = paragraphs / 2;
+            for index in 0..paragraphs {
+                document.add_paragraph(if index == target {
+                    "ANCHOR"
+                } else {
+                    "neighbor"
+                });
+            }
+            let root = document
+                .add_comment_on_text("ANCHOR", 0, "Ada", None, "root", None)
+                .unwrap();
+            let mut reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+            for (receiver, seed) in [("authored", &mut document), ("reopened", &mut reopened)] {
+                let date = Some("2026-09-29T10:45:00Z");
+                crate::document::REPLY_REFRESH_LAYOUT_WORK.set(Some([0; 3]));
+                let reply = seed
+                    .reply_to_with_initials(root, "Ben", Some("B"), "one\ntwo", date)
+                    .unwrap();
+                let work = crate::document::REPLY_REFRESH_LAYOUT_WORK
+                    .replace(None)
+                    .unwrap();
+                assert_eq!((root, reply), (0, 1));
+                let part = seed.doc_part_name.clone();
+                assert_eq!(
+                    issue434_reply_markers(seed, &part),
+                    [(0, 0), (0, 1), (1, 0), (2, 0), (1, 1), (2, 1)]
+                );
+                let result = Document::from_bytes(&seed.to_bytes().unwrap()).unwrap();
+                let comments = result.comments();
+                assert_eq!(comments.len(), 2);
+                assert_eq!(comments[0].author(), Some("Ada"));
+                assert_eq!(comments[1].author(), Some("Ben"));
+                assert_eq!(comments[1].initials(), Some("B"));
+                assert_eq!(comments[1].date(), date);
+                assert_eq!(comments[1].parent_id(), Some(root));
+                assert_eq!(comments[1].text(), "one\ntwo");
+                assert_eq!(
+                    comments[1].anchor_text().unwrap().as_deref(),
+                    Some("ANCHOR")
+                );
+                assert_eq!(result.paragraphs().len(), paragraphs);
+                assert_eq!(result.paragraphs()[target - 1].text(), "neighbor");
+                assert_eq!(result.paragraphs()[target + 1].text(), "neighbor");
+                observed.push((paragraphs, receiver, work));
+            }
+        }
+        assert_eq!(
+            observed,
+            [
+                (25, "authored", [1, 1, 1]),
+                (25, "reopened", [1, 1, 1]),
+                (100, "authored", [1, 1, 1]),
+                (100, "reopened", [1, 1, 1]),
+            ],
+            "post-write main layout evaluations, refreshed sources and strict owner checks"
+        );
+    }
+
+    #[test]
     fn fx268_reply_distinct_endpoints_keep_both_reads_and_shared_refresh() {
         let mut document = Document::new();
         document.add_paragraph("first");
@@ -8333,7 +8410,10 @@ mod tests {
             .unwrap();
         let expected = document.story_owner_span(&body).unwrap();
         assert_eq!(
-            document.refreshed_story_owner_span(&body).unwrap().unwrap(),
+            document
+                .refreshed_story_owner_span(&body, None)
+                .unwrap()
+                .unwrap(),
             expected
         );
         let part = document
@@ -8349,7 +8429,7 @@ mod tests {
         let old = document.stories().unwrap_err().to_string();
         assert_eq!(
             document
-                .refreshed_story_owner_span(&body)
+                .refreshed_story_owner_span(&body, None)
                 .unwrap_err()
                 .to_string(),
             old

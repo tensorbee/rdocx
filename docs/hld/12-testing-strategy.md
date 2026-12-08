@@ -5559,6 +5559,14 @@ Schema and actual Word 16.115 marker retention remain separate required gates.
 
 ## Word document-operation parity controls
 
+The direct Body Paragraph test observes the separately reached candidate
+resource check and normalized writer proof on the original 25 and 100
+alternating histories. A same-call allocation witness distinguishes an owned
+transfer from a completed copy. Read back the real candidate spans and compare
+complete saved and reopened packages. Preserve the separate Document selector
+histories, nested and Related routes, and the original staged refusal order.
+A deliberately unequal offered buffer checks byte equality at the private
+writer. A natural writer refusal requires a separately reached control.
 
 Row-boundary regressions exercise actual span growth/narrowing and both Native
 omission increase/restoration directions with the same raw/control fixtures.
@@ -5658,7 +5666,11 @@ Python reply staging controls measure entered and completed Native clone calls
 on identical comment histories at both original sizes. Held comment and body
 owners and a late revision-preparation refusal distinguish a detached authored
 reply from a published one. Compare complete saved and reopened packages,
-including original parent links and physical comment anchor order.
+including original parent links and physical comment anchor order. Native
+Reply refresh controls count actual main layout entries, the complete refreshed
+source build and strict owner validation. Direct main targets use one layout
+evaluation after staged publication. Related, recursive, distinct-endpoint and
+first-error controls preserve the original route and complete archive checks.
 
 Conservative publication controls count actual route matching while retaining candidate validation and stale-handle assertions. Picture inventory controls at 250 and 1000 paragraphs count source-prefix namespace bytes and verify media and dimensions. Scope batching retains paragraph-local declarations and the original error fallback. Comment movement retains the located inventory's physical reference span and complete uniqueness check. These controls do not replace the five public linear timings or the native lookup-work rider.
 

@@ -3543,6 +3543,13 @@ Body/Cell paragraph, property and cell-text routes retain their distinct
 qualification and error prefixes. No new authority or retained history joins
 this dispatch.
 
+A direct Body Paragraph replacement can move the live locator's owned second
+writer output into its detached Item candidate. The candidate still validates
+resources and runs its own normalized writer proof, compares every offered
+byte, and derives spans from its own writer record before discovering the full
+related source set. A declined offer keeps the original current writer and
+span validation. The Document selector still uses its existing checked Item.
+
 Direct Native paragraph location validates every related story in discovery order. The second writer can reuse the prepared main XML when its original normalized writer check proves identical bytes. Its original record supplies the body spans. The direct finder runs after the writer guard and related-source borrows have ended. A declined proof follows the existing writer assembly, and a controlled paragraph uses the original ordinal lookup. The facade position maps to the selected physical body occurrence.
 
 Comparison normalization keeps its first successful body range and borrows that
@@ -4390,7 +4397,7 @@ The owned checked replacement-selector bridge resolves the complete current stor
 The Native Cell literal replacement route shares its actual initial main output between direct-body selection and physical-cell qualification only under the existing exact current writer proof. Related discovery, optional legacy fallback and postflush source admission remain unchanged. No retained binding fingerprint supplies this qualification, and ordinary writer equality grants no scoped input credit.
 
 
-Reply anchoring reuses one successfully qualified source/item for completely equal endpoints. Different endpoints remain independently qualified. After anchoring, complete fresh story discovery and selected-owner qualification share the same actual source buffers. Full unrelated-source errors precede selection. Both transaction staging boundaries and all source/resource checks remain, without an owned public reply bridge or fresh input credit.
+Reply anchoring reuses one successfully qualified source/item for completely equal endpoints. Different endpoints remain independently qualified. After anchoring, complete fresh story discovery and selected-owner qualification share the same actual source buffers. For a direct-run Reply within one direct paragraph of canonical main Body owner zero, discovery lends the successful owners-only layout to strict qualification against those same bytes and spans. The owner and current fingerprint are still checked. Related, recursive, distinct, and unavailable layout cases keep the original acquisition and fallback. Full unrelated-source errors precede selection. Both transaction staging boundaries and all source/resource checks remain, without an owned public reply bridge or fresh input credit.
 
 
 Cell.add_picture resolves an ordinary direct-body table cell through the shared current-source Native qualifier. Its doc-hidden support method is also used by Native Cell replacement. Current typed table identity, writer proof, physical source owner and complete related discovery remain authoritative. Related and nested binding routes retain their full resolver. Held formatting changes never reuse a stored cell fingerprint.

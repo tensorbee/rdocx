@@ -9954,6 +9954,9 @@ thread_local! {
     static FAIL_NEXT_STAGED_REOPEN: Cell<bool> = const { Cell::new(false) };
     static FX354_STAGED_REOPEN_COUNTDOWN: Cell<usize> = const { Cell::new(0) };
     pub(crate) static STORY_SOURCE_BUILDS: Cell<usize> = const { Cell::new(0) };
+    pub(crate) static MAIN_STORY_LAYOUT_EVALUATIONS: Cell<usize> = const { Cell::new(0) };
+    pub(crate) static STRICT_STORY_OWNER_CHECKS: Cell<usize> = const { Cell::new(0) };
+    pub(crate) static REPLY_REFRESH_LAYOUT_WORK: Cell<Option<[usize; 3]>> = const { Cell::new(None) };
     pub(crate) static REPLY_SOURCE_READS: Cell<Option<[usize; 2]>> = const { Cell::new(None) };
     pub(crate) static REPLY_FORCE_LEGACY_SOURCE_READS: Cell<bool> = const { Cell::new(false) };
     static SELECTOR_PREFLUSH_SOURCE_BUILDS: Cell<Option<usize>> = const { Cell::new(None) };
@@ -12069,7 +12072,7 @@ impl PreparedMainRead<'_> {
             .document
             .main_story_layout(&self.xml, &self.content, &self.children, false)
             .ok();
-        Document::stories_in_sources(self.sources(related), main, self.children.len())
+        Document::stories_in_sources(self.sources(related), main.as_ref(), self.children.len())
     }
 
     fn owner_and_layout<'a>(
@@ -12084,6 +12087,7 @@ impl PreparedMainRead<'_> {
             self.sources(related),
             &self.content,
             &self.children,
+            None,
         )
     }
 
@@ -37484,9 +37488,18 @@ impl Document {
     fn spanned_story_sources(
         &self,
     ) -> Result<(Vec<StorySource<'_>>, Range<usize>, Vec<Range<usize>>)> {
+        self.spanned_story_sources_with_main(None)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn spanned_story_sources_with_main(
+        &self,
+        reusable_main: Option<Vec<u8>>,
+    ) -> Result<(Vec<StorySource<'_>>, Range<usize>, Vec<Range<usize>>)> {
         #[cfg(test)]
         STORY_SOURCE_BUILDS.set(STORY_SOURCE_BUILDS.get() + 1);
-        let (main, content, children) = self.main_part_with_body_spans()?;
+        let (main, record) = self.serialized_main_part_in(None, reusable_main)?;
+        let (main, content, children) = self.body_spans_from_main_writer(main, record)?;
         let mut sources = vec![StorySource {
             root_kind: StoryKind::Body,
             part_name: self.doc_part_name.clone(),
@@ -37598,18 +37611,18 @@ impl Document {
     /// relationship order.
     pub fn stories(&self) -> Result<Vec<StoryId>> {
         let (sources, main, child_count) = self.story_sources_and_main_layout(false)?;
-        Self::stories_in_sources(sources, main, child_count)
+        Self::stories_in_sources(sources, main.as_ref(), child_count)
     }
 
     fn stories_in_sources(
         sources: Vec<StorySource<'_>>,
-        main: Option<MainStoryLayout>,
+        main: Option<&MainStoryLayout>,
         _child_count: usize,
     ) -> Result<Vec<StoryId>> {
         let mut stories = Vec::new();
         let mut seen = HashSet::new();
         for (index, source) in sources.into_iter().enumerate() {
-            let owners = match main.as_ref().filter(|_| index == 0) {
+            let owners = match main.filter(|_| index == 0) {
                 Some(layout) => layout.owners(&source.xml)?,
                 None => {
                     if index == 0 {
@@ -37807,7 +37820,7 @@ impl Document {
         items: bool,
     ) -> Result<(StorySource<'a>, StoryOwnerSpan, Option<MainStoryLayout>)> {
         let (sources, content, children) = self.spanned_story_sources()?;
-        self.story_source_owner_and_layout_in(story, items, sources, &content, &children)
+        self.story_source_owner_and_layout_in(story, items, sources, &content, &children, None)
     }
 
     fn story_source_owner_and_layout_in<'a>(
@@ -37817,6 +37830,7 @@ impl Document {
         mut sources: Vec<StorySource<'a>>,
         content: &Range<usize>,
         children: &[Range<usize>],
+        main: Option<MainStoryLayout>,
     ) -> Result<(StorySource<'a>, StoryOwnerSpan, Option<MainStoryLayout>)> {
         let source = sources.iter().position(|source| {
             source.part_name == story.part_name
@@ -37827,8 +37841,10 @@ impl Document {
             Some(index) => {
                 let source = sources.swap_remove(index);
                 let layout = if index == 0 {
-                    self.main_story_layout(&source.xml, content, children, items)
-                        .ok()
+                    main.or_else(|| {
+                        self.main_story_layout(&source.xml, content, children, items)
+                            .ok()
+                    })
                 } else {
                     None
                 };
@@ -37865,6 +37881,8 @@ impl Document {
         .ok_or_else(|| StoryError::OwnerNotFound {
             story: story.clone(),
         })?;
+        #[cfg(test)]
+        STRICT_STORY_OWNER_CHECKS.set(STRICT_STORY_OWNER_CHECKS.get() + 1);
         if story.fingerprint != owner.fingerprint {
             return Err(StoryError::Stale {
                 story: story.clone(),
@@ -37881,6 +37899,8 @@ impl Document {
         children: &[Range<usize>],
         items: bool,
     ) -> Result<MainStoryLayout> {
+        #[cfg(test)]
+        MAIN_STORY_LAYOUT_EVALUATIONS.set(MAIN_STORY_LAYOUT_EVALUATIONS.get() + 1);
         let (head, tail) = (&xml[..content.start], &xml[content.end..]);
         let mut scans = self
             .main_body_scans
@@ -39334,6 +39354,7 @@ impl Document {
     pub(crate) fn refreshed_story_owner_span(
         &self,
         previous: &StoryId,
+        direct_range: Option<&StoryRunRange>,
     ) -> Result<Option<(Vec<u8>, Range<usize>)>> {
         #[cfg(test)]
         if REPLY_FORCE_LEGACY_SOURCE_READS.get() {
@@ -39358,7 +39379,7 @@ impl Document {
                 xml: Cow::Borrowed(source.xml.as_ref()),
             })
             .collect();
-        let Some(refreshed) = Self::stories_in_sources(borrowed, main, children.len())?
+        let Some(refreshed) = Self::stories_in_sources(borrowed, main.as_ref(), children.len())?
             .into_iter()
             .find(|candidate| {
                 candidate.kind == previous.kind
@@ -39368,8 +39389,24 @@ impl Document {
         else {
             return Ok(None);
         };
-        let (source, owner, _) =
-            self.story_source_owner_and_layout_in(&refreshed, false, sources, &content, &children)?;
+        // The supplied layout belongs to these exact main bytes and body spans.
+        // All sources were still discovered above before qualifying the selected owner.
+        let reuse_main = direct_range.is_some_and(|range| {
+            let start = &range.start.location;
+            start == &range.end.location
+                && start.story == *previous
+                && start.item_kind == StoryItemKind::Paragraph
+                && start.index_path.len() == 1
+                && !start.is_end
+                && refreshed.kind == StoryKind::Body
+                && refreshed.owner_index == 0
+                && refreshed.part_name == "/word/document.xml"
+                && refreshed.part_name == sources[0].part_name
+        });
+        let main = if reuse_main { main } else { None };
+        let (source, owner, _) = self.story_source_owner_and_layout_in(
+            &refreshed, false, sources, &content, &children, main,
+        )?;
         Ok(Some((source.xml.into_owned(), owner.full)))
     }
 
@@ -40044,6 +40081,7 @@ impl Document {
             sources,
             &content,
             &children,
+            None,
         )?;
         let item = Self::story_item_span(source.xml.as_ref(), &owner, layout.as_ref(), &location)?;
         let owner =
@@ -47597,17 +47635,37 @@ impl Document {
         &self,
         paragraph_index: usize,
     ) -> Result<Option<ContentLocation>> {
+        self.resolve_paragraph_story_location(paragraph_index, false)
+            .map(|(location, _)| location)
+    }
+
+    /// Resolve the binding Paragraph and retain its direct main writer output.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)]
+    pub fn paragraph_story_location_with_main(
+        &self,
+        paragraph_index: usize,
+    ) -> Result<(Option<ContentLocation>, Option<Vec<u8>>)> {
+        self.resolve_paragraph_story_location(paragraph_index, true)
+    }
+
+    #[allow(clippy::type_complexity)]
+    fn resolve_paragraph_story_location(
+        &self,
+        paragraph_index: usize,
+        retain_main: bool,
+    ) -> Result<(Option<ContentLocation>, Option<Vec<u8>>)> {
         // A facade handle counts recursively. The checked two-segment path
         // counts only paragraphs directly owned by the outer block control.
         // The facade index selects the physical occurrence, never the
         // possibly shared payload address.
         let Some((slot, paragraph)) = self.document.body.paragraph_slots().nth(paragraph_index)
         else {
-            return Ok(None);
+            return Ok((None, None));
         };
         let Some((slot, ordinal)) = body_paragraph_route(&self.document.body, slot, paragraph)
         else {
-            return Ok(None);
+            return Ok((None, None));
         };
         let (stories, direct_source) = if ordinal.is_none() {
             let (mut sources, content, children) = self.spanned_story_sources()?;
@@ -47617,7 +47675,7 @@ impl Document {
                 .ok();
             sources[0].xml = Cow::Borrowed(xml.as_slice());
             // Collect every related story before selecting the direct owner.
-            let stories = Self::stories_in_sources(sources, layout, children.len())?;
+            let stories = Self::stories_in_sources(sources, layout.as_ref(), children.len())?;
             (stories, Some(xml))
         } else {
             (self.stories()?, None)
@@ -47631,11 +47689,15 @@ impl Document {
             // this buffer only when it would otherwise copy the same bytes.
             let (xml, record) = self.serialized_main_part_in(None, Some(xml))?;
             let (xml, content, children) = self.body_spans_from_main_writer(xml, record)?;
-            return self
-                .direct_body_item_location_in(&xml, &content, &children, slot)
-                .map(|location| {
-                    location.filter(|location| location.item_kind == StoryItemKind::Paragraph)
-                });
+            let location = self
+                .direct_body_item_location_in(&xml, &content, &children, slot)?
+                .filter(|location| location.item_kind == StoryItemKind::Paragraph);
+            let reusable_main = (retain_main
+                && location
+                    .as_ref()
+                    .is_some_and(|location| self.can_offer_direct_paragraph_main(location)))
+            .then_some(xml);
+            return Ok((location, reusable_main));
         }
         let (source, owner) = self.story_source_and_owner(&story)?;
         // The body section properties come last, so the n-th direct item is
@@ -47653,13 +47715,25 @@ impl Document {
             StoryItemKind::Paragraph
         };
         if item.kind != expected_kind {
-            return Ok(None);
+            return Ok((None, None));
         }
-        Ok(Some(ContentLocation::new(
-            story,
-            StoryItemKind::Paragraph,
-            std::iter::once(item_index).chain(ordinal).collect(),
-        )))
+        Ok((
+            Some(ContentLocation::new(
+                story,
+                StoryItemKind::Paragraph,
+                std::iter::once(item_index).chain(ordinal).collect(),
+            )),
+            None,
+        ))
+    }
+
+    fn can_offer_direct_paragraph_main(&self, location: &ContentLocation) -> bool {
+        !location.is_end
+            && location.item_kind == StoryItemKind::Paragraph
+            && location.story.kind == StoryKind::Body
+            && location.story.part_name == self.doc_part_name
+            && location.story.owner_index == 0
+            && location.index_path.len() == 1
     }
 
     /// Resolve every body paragraph at once, in [`Self::paragraphs`] order.
@@ -56679,6 +56753,7 @@ impl Document {
             replacement,
             expected,
             &literal_input,
+            None,
         )? {
             Err(mismatch) => Ok(Err(mismatch)),
             Ok(None) => Ok(Ok(0)),
@@ -56698,11 +56773,25 @@ impl Document {
         replacement: &str,
         expected: Option<usize>,
     ) -> Result<std::result::Result<Option<(Self, usize)>, ReplacementCountMismatch>> {
+        self.try_replace_text_at_owned_with_main(location, placeholder, replacement, expected, None)
+    }
+
+    /// Consume the binding's private candidate and optional live main output.
+    #[doc(hidden)]
+    pub fn try_replace_text_at_owned_with_main(
+        self,
+        location: &ContentLocation,
+        placeholder: &str,
+        replacement: &str,
+        expected: Option<usize>,
+        reusable_main: Option<Vec<u8>>,
+    ) -> Result<std::result::Result<Option<(Self, usize)>, ReplacementCountMismatch>> {
         self.replace_scoped_owned(
             ScopedReplacementTarget::Item(location),
             placeholder,
             replacement,
             expected,
+            reusable_main,
         )
     }
 
@@ -56737,7 +56826,7 @@ impl Document {
                 .collect();
             // Collect the complete discovery before selection. An unrelated
             // malformed source keeps its original precedence.
-            let story = Self::stories_in_sources(borrowed, main, children.len())?
+            let story = Self::stories_in_sources(borrowed, main.as_ref(), children.len())?
                 .into_iter()
                 .find(|story| {
                     story.kind == story_kind
@@ -56776,6 +56865,7 @@ impl Document {
                 sources,
                 &content,
                 &children,
+                None,
             )?;
             Self::story_item_span(source.xml.as_ref(), &owner, layout.as_ref(), &location)?;
             location
@@ -56787,6 +56877,7 @@ impl Document {
             placeholder,
             replacement,
             expected,
+            None,
         )
     }
 
@@ -56808,6 +56899,7 @@ impl Document {
             placeholder,
             replacement,
             expected,
+            None,
         )
     }
 
@@ -56825,6 +56917,7 @@ impl Document {
             placeholder,
             replacement,
             expected,
+            None,
         )
     }
 
@@ -56834,6 +56927,7 @@ impl Document {
         placeholder: &str,
         replacement: &str,
         expected: Option<usize>,
+        reusable_main: Option<Vec<u8>>,
     ) -> Result<std::result::Result<Option<(Self, usize)>, ReplacementCountMismatch>> {
         oxml_core::xml::reject_non_xml_characters("replacement text", replacement)?;
         let literal_input = Cell::new(false);
@@ -56845,6 +56939,7 @@ impl Document {
             replacement,
             expected,
             &literal_input,
+            reusable_main,
         )? {
             Err(mismatch) => Ok(Err(mismatch)),
             Ok(None) => Ok(Ok(None)),
@@ -56869,6 +56964,7 @@ impl Document {
         replacement: &str,
         expected: Option<usize>,
         literal_input: &Cell<bool>,
+        reusable_main: Option<Vec<u8>>,
     ) -> Result<std::result::Result<Option<(Self, usize)>, ReplacementCountMismatch>> {
         let (story, path, paragraph) = match target {
             ScopedReplacementTarget::CheckedItem(location) => {
@@ -56885,7 +56981,23 @@ impl Document {
                 {
                     return Err(Error::Other("scoped replacement requires an existing paragraph, table or content control".into()));
                 }
-                candidate.story_range_paragraph_source(location)?;
+                if let Some(reusable_main) =
+                    reusable_main.filter(|_| candidate.can_offer_direct_paragraph_main(location))
+                {
+                    let (sources, content, children) =
+                        candidate.spanned_story_sources_with_main(Some(reusable_main))?;
+                    let (source, owner, layout) = candidate.story_source_owner_and_layout_in(
+                        &location.story,
+                        true,
+                        sources,
+                        &content,
+                        &children,
+                        None,
+                    )?;
+                    Self::story_item_span(source.xml.as_ref(), &owner, layout.as_ref(), location)?;
+                } else {
+                    candidate.story_range_paragraph_source(location)?;
+                }
                 (location.story.clone(), Some(location.clone()), None)
             }
             ScopedReplacementTarget::RelatedCell(story) => {
@@ -57935,7 +58047,7 @@ impl Document {
                 xml: Cow::Owned(main),
             }];
             sources.extend(self.related_story_sources()?);
-            Self::stories_in_sources(sources, layout, child_count)?
+            Self::stories_in_sources(sources, layout.as_ref(), child_count)?
         } else {
             self.stories()?
         };
