@@ -1475,15 +1475,35 @@ fn ordered_section_mutations_preserve_independent_story_references() {
     );
     for (index, section) in reopened.sections().enumerate() {
         let source_index = [0, 2, 3][index];
-        let [page_size_source, opaque] = section.properties().extra_xml.as_slice() else {
+        let [page_size_source, opaque, margin_source] = section.properties().extra_xml.as_slice()
+        else {
             panic!(
-                "section {source_index} must retain exactly its page-size record and opaque sibling"
+                "section {source_index} must retain its page size, opaque sibling and page margin"
             );
         };
         assert!(page_size_source.starts_with(
             br#"<rdocxSectionLeaf family="pgSz" event="empty" projection="projecting""#
         ));
-        assert_eq!(section.properties().extra_xml_positions.len(), 2);
+        assert!(margin_source.starts_with(
+            br#"<rdocxSectionLeaf family="pgMar" event="empty" projection="projecting""#
+        ));
+        let margin = br#"<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:gutter="0" w:header="720" w:footer="720"/>"#;
+        assert_eq!(
+            margin_source
+                .windows(margin.len())
+                .filter(|part| *part == margin)
+                .count(),
+            1
+        );
+        let positions = &section.properties().extra_xml_positions;
+        assert_eq!(positions.len(), 3);
+        assert!(matches!(
+            positions[2],
+            rdocx_oxml::document::CT_SectPrRawPosition::Schema {
+                slot: 5,
+                occurrence: usize::MAX
+            }
+        ));
         assert_eq!(
             opaque.as_slice(),
             format!(r#"<x:section xmlns:x="urn:producer" x:id="{source_index}"/>"#).as_bytes()
@@ -19961,7 +19981,7 @@ mod f269_section_page_semantics {
         let mut document = document_from_xml(&document_with_sect_pr(sect_pr));
         assert_eq!(saved_sect_pr(&mut document), sect_pr);
 
-        // The writer retains the imported page-size and column source leaves.
+        // The writer retains the imported page-size, page-margin and column source leaves.
         let aliased = sect_pr
             .replace("<w:", "<x:")
             .replace("</w:", "</x:")
@@ -19976,7 +19996,7 @@ mod f269_section_page_semantics {
         let retained = concat!(
             "<w:sectPr xmlns:x=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">",
             "<x:pgSz x:w=\"12240\" x:h=\"15840\"/>",
-            "<w:pgMar w:top=\"1440\" w:right=\"1440\" w:bottom=\"1440\" w:left=\"1440\" w:gutter=\"0\" w:header=\"720\" w:footer=\"720\"/>",
+            "<x:pgMar x:top=\"1440\" x:right=\"1440\" x:bottom=\"1440\" x:left=\"1440\" x:gutter=\"0\" x:header=\"720\" x:footer=\"720\"/>",
             "<x:cols x:num=\"3\" x:equalWidth=\"0\" x:sep=\"1\"><x:col x:w=\"2000\" x:space=\"180\"/><x:col x:w=\"3000\" x:space=\"180\"/><x:col x:w=\"4000\"/></x:cols>",
             "</w:sectPr>",
         );
@@ -24944,15 +24964,17 @@ fn decimal_integer_measurements_round_to_the_nearest_integer() {
         assert_eq!(untouched.get_part(part), original.get_part(part), "{part}");
     }
 
-    // Re-serializing keeps unchanged source-owned border, tab and page-size leaves.
+    // Re-serializing keeps unchanged source-owned border, tab, page-size and page-margin leaves.
     document.add_paragraph("Edited");
     let edited_bytes = document.to_bytes().unwrap();
     let edited = OpcPackage::from_reader(std::io::Cursor::new(&edited_bytes)).unwrap();
     let reopened = Document::from_bytes(&edited_bytes).unwrap();
+    let reopened_section = reopened.sections().last().unwrap();
     assert_eq!(
-        reopened.sections().last().unwrap().page_size(),
+        reopened_section.page_size(),
         Some((Length::twips(12240), Length::twips(15840)))
     );
+    assert_eq!(reopened_section.margins().unwrap().0, Length::twips(1440));
     let body = std::str::from_utf8(edited.get_part("/word/document.xml").unwrap()).unwrap();
     for expected in [
         r#"<w:top w:val="single" w:sz="4.0" w:space="1.5"/>"#,
@@ -24964,10 +24986,11 @@ fn decimal_integer_measurements_round_to_the_nearest_integer() {
         r#"<w:tblW w:w="8640" w:type="dxa"/>"#,
         r#"<w:trHeight w:val="535"/>"#,
         r#"<w:pgSz w:w="12240.0" w:h="15840"/>"#,
-        r#"w:top="1440""#,
     ] {
         assert!(body.contains(expected), "{expected} in {body}");
     }
+    let retained_margin = r#"<w:pgMar w:top="1440.0" w:right="1440" w:bottom="1440" w:left="1440" w:gutter="0" w:header="720" w:footer="720"/>"#;
+    assert_eq!(body.matches(retained_margin).count(), 1);
     assert_eq!(body.matches(r#"<w:gridCol w:w="4320"/>"#).count(), 2);
     assert_eq!(
         body.matches(r#"<w:tcW w:w="4320" w:type="dxa"/>"#).count(),

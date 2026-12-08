@@ -17867,3 +17867,179 @@ S96.1 finding under F-X285. The integration draft inferred the number of live re
 ### Q-S961-INT-4028, Distinguish the tested writer source and its formatted successor
 
 S96.1 finding under F-X285. The adoption draft described the integrated writer as byte-identical to the first installed proof role. Preserve the exact compiled historical B receipts and describe the reviewed production formatter output plus its separately compiled Native controls.
+
+### Q-S961-INT-4029, Open the existing offline Python dependency cache
+
+S96.1 finding under F-X285. The first owner could not open the existing uv cache. Preserve the denial and the successful scoped retry using the same locked offline cache.
+
+### Q-S961-INT-4030, Bind the actual flat Python install manifest
+
+S96.1 finding under F-X285. The binding emitter expected a nested manifest. Select and verify the exact members of the actual flat manifest, with explicit checks for both supported forms.
+
+### Q-S961-INT-4031, Account for the five separately owned workspace cases
+
+S96.1 finding under integrated workspace verification. The ordinary unfiltered command selects five cases with separate owners. Preserve their exact selectors and verify the ordinary invocation filters precisely those five and executes none of them.
+
+### Q-S961-INT-4032, Isolate the Cell.replace_text timing miss
+
+S96.1 finding under F-X285. The current sample missed its flat threshold by 2.086 ms. Preserve the raw data and compare exact predecessor and candidate installations under the same predeclared load conditions before attributing the result to source.
+
+### Q-S961-INT-4033, Isolate the Cell.add_picture timing miss
+
+S96.1 finding under F-X285. The current sample missed its flat threshold by 0.949 ms. Preserve the raw data and compare exact predecessor and candidate installations under the same predeclared load conditions before attributing the result to source.
+
+### Q-S961-INT-4034, Isolate the Document.add_hyperlink_to_story timing miss
+
+S96.1 finding under F-X285. The current sample missed its flat threshold by 1.909 ms. Preserve the raw data and compare exact predecessor and candidate installations under the same predeclared load conditions before attributing the result to source.
+
+### Q-S961-INT-4035, Isolate the secondary cold paragraph insertion timing miss
+
+S96.1 finding under F-X285 and Issue 407. The cold insert_paragraph measurement reached 4.469 ms against a 3 ms ceiling. Preserve all seven raw pairs and use the predeclared paired diagnostic.
+
+### Q-S961-INT-4036, Isolate the secondary cold content removal timing miss
+
+S96.1 finding under F-X285 and Issue 407. The cold remove_content measurement reached 4.222 ms against a 3 ms ceiling. Preserve all seven raw pairs and use the predeclared paired diagnostic.
+
+### Q-S961-INT-4037, Compare the open compiler lock to its pinned path
+
+S96.1 finding under integrated verification. The second controller called lstat on a buffered handle before starting any stage. Compare the opened handle metadata with the path metadata. Preserve the preflight failure and the successor Clippy and workspace receipts.
+
+### Q-S961-INT-4038, Attribute remaining dense Native conversion time
+
+S96.1 finding under F-X294. The dense current Run measurement remained 5.73 percent slower than the released M role. Instrument the approved homologous Native boundaries in private paired roles and retain the original exact package controls. Run the dense control first.
+
+### Q-S961-INT-4039, Attribute remaining sparse Native conversion time
+
+S96.1 finding under F-X294. The sparse current Run measurement remained 3.69 percent slower than M. Retain the original sparse fixture and use the separate private diagnostic after the dense outcome receives independent admission.
+
+### Q-S961-INT-4040, Predeclare load comparability for paired timing
+
+S96.1 finding under F-X285. Require prospective comparability and a defined outcome if load observation fails. Retain any adverse or inconclusive actual and preserve the original numerical acceptance rule.
+
+### Q-S961-INT-4041, Pin the paired timing environment
+
+S96.1 finding under F-X285. Give both exact installed roles the same controlled child environment and retain its durable identity.
+
+### Q-S961-INT-4042, Check physical paired timing dependencies
+
+S96.1 finding under F-X285. Rehash the physical role dependencies, before and after, and bind separate fresh secondary contexts.
+
+### Q-S961-INT-4043, Preserve the actual Native body failure classification
+
+S96.1 finding under F-X286. Record a drained nonzero lint or test child with its real outcome and retained streams before deciding the body result.
+
+### Q-S961-INT-4044, Exercise the timed Native route in an untimed refusal control
+
+S96.1 finding under F-X294. Require an actual selective timestamp refusal that reaches the approved Native boundary before accepting the residual timing diagnostic.
+
+### Q-S961-INT-4045, Predeclare the dense result required before sparse timing
+
+S96.1 finding under F-X294. Define the common positive dense interval and the response to high pressure before opening the separate sparse measurement.
+
+### Q-S961-INT-4046, Use the pinned Python for the drawing generator
+
+S96.1 finding under integrated verification. Two drawing generator cases failed with system Python because it lacks strict zip. Both exact cases passed on the existing binary with the pinned Python alias. The final workspace owner still owes its full result.
+
+### Q-S961-INT-4047, Bind exact composed workspace results before private wheel activation
+
+S96.1 finding under F-X286. Require full outcome identity when accepting a narrow independently qualified substitution for a raw workspace result. The remaining ordinary workspace failures made the attempted composition ineligible.
+
+### Q-S961-INT-4048, Preserve the singleton script nominal height after reopen
+
+The exact 46e8204f workspace libtest fails the Issue 290 nominal height case before the height assertion. A real save and reopen changes deterministic script shaping because the reopened section retains a canonical page margin alongside the canonical page size. Adopt the layout-only geometry proof from the independently reviewed Q4048 and Q4049 design. Retain the original deciding height assertion and unchanged modeled geometry restrictions.
+
+### Q-S961-INT-4049, Preserve singleton script size and baseline after reopen
+
+The exact 46e8204f checked face size and baseline case reaches the same save and reopen failure. Both variants retain the same Carlito face and ordered glyphs. The reopened section falls back to 6.38 pt at 74.44470703125 pt while the fresh section uses 7.0 pt at 77.4736328125 pt. Apply the shared geometry repair and retain the original baseline and ODT checks.
+
+### Q-S961-INT-4050, Verify the same held F409 streams recorded by the owner
+
+S96.1 finding under F-X409. Verify result bytes from the same held file descriptors and pin their receipts. The independent observer qualified both exact tests and two archives for the tested stock installation.
+
+### Q-S961-INT-4051, Report separate Native and enclosing binding totals
+
+S96.1 finding under F-X294. Record the actual Native total and the enclosing Python binding total independently, with the remaining interval stated by its own subtraction.
+
+### Q-S961-INT-4052, Guard PythonAll before reading separate child operands
+
+S96.1 finding under F-X286. Check the exact child admission before reading its own bound operand files. Retain the independently reviewed corrected driver and require an actual enabled owner before credit.
+
+### Q-S961-INT-4053, Bind PythonAll to the actual public bytes and saved output
+
+S96.1 finding under F-X286. Confirm both the existing PythonAll public return bytes and the attached saved output on the actual installed private role.
+
+### Q-S961-INT-4054, Check both retained opaque-control owners
+
+The opaque page-size fixture now retains the opaque size and the complete canonical margin. Adopt the independently reviewed exact two-owner check. Preserve the original input, both refusals, the 6.38 pt fallback and the ODT disclosure.
+
+### Q-S961-INT-4055, Qualify only actual retained margin data
+
+The existing reader can discard duplicate or incomplete margins before retaining any margin record. Preserve the historical empty and size-only paths. Exercise the new geometry refusals with actual duplicate or incomplete retained records and the correct ordinal for each accepted shape.
+
+### Q-S961-INT-4056, Exercise incomplete retained margin decoding
+
+The incomplete-data test must keep all seven current modeled margins and replace only the retained margin operand. Adopt that control so absence of modeled geometry cannot bypass the decoder.
+
+### Q-S961-INT-4057, Pin the original canonical margin in the opaque control
+
+The reopened opaque control must check the original canonical seven-field margin and a single occurrence of each retained token in its own record. Adopt that assertion without changing the existing fallback size or ODT diagnostic.
+
+### Q-S961-INT-4058, Preserve the ordered ODT numbering diagnostics after reopen
+
+The actual F-X200 ODT continuation case gains one leading final-section loss on the reopened canonical default section. Its remaining 13 diagnostics are identical. Use the reviewed shared canonical geometry proof for the existing ODT projection and preserve its typed default Letter requirement and original diagnostic order.
+
+### Q-S961-INT-4059, Account for both retained default portrait records
+
+The exact current portrait roundtrip case stops at the old retained count. Require both exact canonical records, their original positions and the new shared geometry proof. Preserve the existing loss diagnostics for landscape, nondefault margins and opaque retained content.
+
+### Q-S961-INT-4060, Keep the decimal margin spelling in the rewrite test
+
+The current ordinary integration binary reads the original margin as typed 1440 twips and preserves exactly one full source token with lexical 1440.0 after an unrelated append. Adopt the F408 Q3964 contract in the original test while retaining the typed check on both opens and the surrounding measurement assertions.
+
+### Q-S961-INT-4061, Keep the aliased margin in the section-order test
+
+The two compared final sections differ only in the complete retained Word margin token. The exact direct diagnostic preserves the original x prefix and all seven attributes. Expect that token in the existing whole-section equality while preserving the schema order and typed reopen checks.
+
+### Q-S961-INT-4062, Account for the retained margin in the section-mutation test
+
+The original integration binary reaches the obsolete two-record assertion after its section count, text and orientation checks. The complete canonical margin is the third retained record after the size and opaque sibling. Require its exact token and schema position while preserving the opaque owner bytes and every existing relationship check.
+
+### Q-S961-INT-4063, Use the pinned Python for public authoring conformance
+
+The original workspace fixture starts through PATH and fails at the standard-library tomllib import with system Python. Retain that actual failure and select the pinned supported Python through the next verification owner.
+
+### Q-S961-INT-4064, Use the pinned Python for the authoring harness self-test
+
+The self-test reaches the same system Python import failure before performing its public-authoring checks. Use the same explicitly pinned Python alias as the drawing and primary authoring checks. Preserve its original workload and assertion scope.
+
+### Q-S961-INT-4065, Sequence the shared geometry and ODT proof on one build
+
+Compose the reviewed Word layout predicate and ODT projection in one isolated candidate. Run the original geometry and retention controls first. Bind ODT qualification to the independent actual geometry result and the same unmodified library test executable. No second compile or acceptance shortcut is needed.
+
+### Q-S961-INT-4066, Bind the exact approved geometry predecessor
+
+The combined ODT implementation must name and authenticate the zero-finding geometry implementation review. Preserve the separate combined microscope finding and its exact successor provenance.
+
+### Q-S961-INT-4067, Prove ODT loss for qualified nondefault geometry
+
+The actual reopened 1441-twip margin can pass the shared canonical geometry proof and still differ from the typed default Letter section. Assert both facts before the existing exact loss comparison.
+
+### Q-S961-INT-4068, Verify the original default portrait tokens
+
+Count the exact size and margin tokens in the original physical main part as well as checking their own retained descendants after reopen. Preserve the existing source identity and absence of a default-section loss.
+
+### Q-S961-INT-4069, Document the shared canonical geometry proof
+
+The rendering specification describes the same exact matching proof used by the ODT projection. Keep the ODT default Letter comparison and separate diagnostic rules explicit.
+
+### Q-S961-INT-4070, Record the exact tested repair revision in the owner
+
+S96.1 finding under section geometry verification. Use the active repair4 source revision in the initial owner claim and preserve the earlier owner packet.
+
+### Q-S961-INT-4071, Verify the complete interrupted workspace receipt
+
+S96.1 finding under section geometry verification. Validate the full interrupted floor wait, its raw child outcome and actual release before acquiring the compiler lane for the focused repair. Preserve the earlier preflight rejection separately.
+
+### Q-S961-INT-4072, Keep the workspace Python alias check independent of output paths
+
+S96.1 finding under integrated verification. The workspace controller compared an alias-only environment against a later copy that also held F380 output paths. Retain the alias-only environment for the preflight and final repeat check and pass a separate extended copy to Cargo.

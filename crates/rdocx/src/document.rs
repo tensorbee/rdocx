@@ -80376,14 +80376,46 @@ mod tests {
         let main = std::str::from_utf8(package.get_part(&source.doc_part_name).unwrap()).unwrap();
         let canonical = r#"<w:pgSz w:w="12240" w:h="15840"/>"#;
         let opaque = r#"<w:pgSz w:w="12240" w:h="15840" w:code="keep"/>"#;
+        let margin = r#"<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:gutter="0" w:header="720" w:footer="720"/>"#;
         assert_eq!(main.matches(canonical).count(), 1);
+        assert_eq!(main.matches(margin).count(), 1);
         let changed = main.replacen(canonical, opaque, 1);
         package.set_part(&source.doc_part_name, changed.into_bytes());
         let reopened = Document::from_bytes(&f378_package_bytes(&package)).unwrap();
         let section = reopened.document.body.sect_pr.as_ref().unwrap();
-        assert_eq!(section.extra_xml.len(), 1);
-        assert_eq!(section.extra_xml_positions.len(), 1);
+        let [size_record, margin_record] = section.extra_xml.as_slice() else {
+            panic!("expected the opaque page size and canonical page margin");
+        };
+        use rdocx_oxml::document::CT_SectPrRawPosition::Schema;
+        assert!(matches!(
+            section.extra_xml_positions.as_slice(),
+            [
+                Schema {
+                    slot: 4,
+                    occurrence: usize::MAX
+                },
+                Schema {
+                    slot: 5,
+                    occurrence: usize::MAX
+                }
+            ]
+        ));
+        assert_eq!(
+            size_record
+                .windows(opaque.len())
+                .filter(|part| *part == opaque.as_bytes())
+                .count(),
+            1
+        );
+        assert_eq!(
+            margin_record
+                .windows(margin.len())
+                .filter(|part| *part == margin.as_bytes())
+                .count(),
+            1
+        );
         assert!(!section.retains_only_canonical_page_size());
+        assert!(!section.retains_only_canonical_page_geometry());
         let layout = reopened.layout_deterministic().unwrap();
         let fallback = issue290_positioned_text(&layout);
         assert!(

@@ -603,7 +603,11 @@ entry first with no extra field, followed by deflated `content.xml`, image
 entries in encounter order, and deflated `META-INF/manifest.xml`. The manifest
 names exactly the root, content, and emitted images. Ordered style allocation,
 fixed namespace prefixes, fixed ZIP metadata, and bounded retained output make
-two writes of one document byte-identical.
+two writes of one document byte-identical. Final-section loss reporting proves
+that retained canonical page-size and complete page-margin records match the
+current typed geometry before comparing its projection with the default Letter
+section. The proof leaves the source records intact. Unsupported geometry and
+opaque retained section content keep their existing loss diagnostic.
 
 MHTML is MIME rather than OPC. Its private `rdocx` reader requires one bounded
 `multipart/related` entity with a unique HTML root and unique normalized

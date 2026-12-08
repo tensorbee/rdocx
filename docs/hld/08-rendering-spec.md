@@ -1095,9 +1095,12 @@ The singleton script domain requires the whole main input to contain one
 real direct no-pPr paragraph, one ordinary run and one ASCII-letter/space Text,
 with no other body, raw, control, revision, related-story, note, drawing, grid or
 background source. Geometry-only horizontal final sections and finite resolved
-ordinary spacing are admitted. The final section may retain the exact canonical
-Word page-size record when its payload matches the live typed geometry. The
-renderer proves that record in place and leaves its source bytes unchanged.
+ordinary spacing are admitted. The final section may retain an exact canonical
+Word page-size record, an exact canonical page-margin record with all seven
+modeled fields, or both. Each payload must match the live typed geometry.
+The renderer proves these records in place and leaves their source bytes
+unchanged. The ODT projection uses the same proof before its strict typed
+default Letter comparison.
 Exhaustive finite run/mark property prototypes
 allow only font slots/themes, sizes, nominal kern and the script declaration.
 The run has effective superscript and a positive explicit nominal halfpoint

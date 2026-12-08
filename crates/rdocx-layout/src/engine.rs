@@ -12354,7 +12354,7 @@ fn singleton_script_section(section: &CT_SectPr) -> bool {
         || title_pg.is_some()
         || !header_refs.is_empty()
         || !footer_refs.is_empty()
-        || !section.retains_only_canonical_page_size()
+        || !section.retains_only_canonical_page_geometry()
         || change.is_some()
     {
         return false;

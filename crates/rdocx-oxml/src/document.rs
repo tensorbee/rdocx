@@ -11609,18 +11609,23 @@ impl CT_SectPr {
     /// Prove that section retention contains only the canonical modeled page size.
     #[doc(hidden)]
     pub fn retains_only_canonical_page_size(&self) -> bool {
-        if self.extra_xml.is_empty() && self.extra_xml_positions.is_empty() {
-            return true;
-        }
-        let [raw] = self.extra_xml.as_slice() else {
-            return false;
-        };
-        if !matches!(
+        match (
+            self.extra_xml.as_slice(),
             self.extra_xml_positions.as_slice(),
-            [CT_SectPrRawPosition::Schema {
+        ) {
+            ([], []) => true,
+            ([raw], [position]) => self.retained_canonical_page_size(raw, position),
+            _ => false,
+        }
+    }
+
+    fn retained_canonical_page_size(&self, raw: &[u8], position: &CT_SectPrRawPosition) -> bool {
+        if !matches!(
+            position,
+            CT_SectPrRawPosition::Schema {
                 slot: 4,
                 occurrence: usize::MAX
-            }]
+            }
         ) {
             return false;
         }
@@ -11643,6 +11648,60 @@ impl CT_SectPr {
                 width.0, height.0
             )
             .as_bytes()
+    }
+
+    /// Prove that retained page geometry matches the current modeled size and margins.
+    #[doc(hidden)]
+    pub fn retains_only_canonical_page_geometry(&self) -> bool {
+        if self.retains_only_canonical_page_size() {
+            return true;
+        }
+        let (margin, position, ordinal) = match (
+            self.extra_xml.as_slice(),
+            self.extra_xml_positions.as_slice(),
+        ) {
+            ([margin], [position]) => (margin, position, 0),
+            ([size, margin], [size_position, margin_position])
+                if self.retained_canonical_page_size(size, size_position) =>
+            {
+                (margin, margin_position, 1)
+            }
+            _ => return false,
+        };
+        if !matches!(
+            position,
+            CT_SectPrRawPosition::Schema {
+                slot: 5,
+                occurrence: usize::MAX,
+            }
+        ) {
+            return false;
+        }
+        let [
+            Some(top),
+            Some(right),
+            Some(bottom),
+            Some(left),
+            Some(gutter),
+            Some(header),
+            Some(footer),
+        ] = self.page_margin_values()
+        else {
+            return false;
+        };
+        let mut work = SectionLeafWork::default();
+        let Ok((SECTION_LEAF_PAGE_MARGIN, true, true, 5, 0, captured_ordinal, _, payload, _, _)) =
+            Self::decode_section_leaf(margin, None, &mut work, &mut None, &mut None)
+        else {
+            return false;
+        };
+        captured_ordinal == ordinal
+            && payload.as_ref()
+                == format!(
+                    r#"<w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:gutter="{}" w:header="{}" w:footer="{}"/>"#,
+                    top.0, right.0, bottom.0, left.0, gutter.0, header.0, footer.0,
+                )
+                .as_bytes()
     }
 
     /// Compare complete section properties for an unchanged paragraph-edit guard.
@@ -43283,6 +43342,69 @@ mod tests {
         assert_eq!(old_error.to_string(), current_error.to_string());
         assert_eq!(old.get_ref().position(), 0);
         assert_eq!(current.get_ref().position(), 0);
+    }
+
+    #[test]
+    fn singleton_layout_accepts_only_matching_canonical_geometry_records() {
+        let section = |payload: &str| {
+            let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}">{payload}</w:sectPr>"#);
+            CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap()
+        };
+        let size = r#"<w:pgSz w:w="12240" w:h="15840"/>"#;
+        let margin = r#"<w:pgMar w:top="1" w:right="2" w:bottom="3" w:left="4" w:gutter="0" w:header="5" w:footer="6"/>"#;
+        for payload in ["", size] {
+            let prior = section(payload);
+            assert!(prior.retains_only_canonical_page_size());
+            assert!(prior.retains_only_canonical_page_geometry());
+        }
+        let margin_only = section(margin);
+        assert!(!margin_only.retains_only_canonical_page_size());
+        assert!(margin_only.retains_only_canonical_page_geometry());
+        let both = section(&format!("{size}{margin}"));
+        let bytes = |value: &CT_SectPr| {
+            let mut writer = Writer::new(Vec::new());
+            value.to_xml(&mut writer).unwrap();
+            writer.into_inner()
+        };
+        let retained = bytes(&both);
+        assert_eq!(both.extra_xml.len(), 2);
+        assert!(!both.retains_only_canonical_page_size());
+        assert!(both.retains_only_canonical_page_geometry());
+        assert_eq!(bytes(&both), retained);
+
+        let opaque_size = size.replace("/>", r#" w:code="keep"/>"#);
+        let opaque = section(&format!("{opaque_size}{margin}"));
+        assert!(!opaque.retains_only_canonical_page_geometry());
+        let noncanonical_margin = margin.replace(" w:top=", " w:top =");
+        let noncanonical = section(&format!("{size}{noncanonical_margin}"));
+        assert_eq!(noncanonical.extra_xml.len(), 2);
+        assert!(!noncanonical.retains_only_canonical_page_geometry());
+
+        let mut changed = both.clone();
+        changed.margin_top = Some(Twips(10));
+        assert!(!changed.retains_only_canonical_page_geometry());
+        let mut malformed = both.clone();
+        assert!(malformed.extra_xml[1].pop().is_some());
+        assert!(!malformed.retains_only_canonical_page_geometry());
+        let mut duplicate = both.clone();
+        duplicate.extra_xml.push(both.extra_xml[1].clone());
+        duplicate
+            .extra_xml_positions
+            .push(both.extra_xml_positions[1].clone());
+        assert!(!duplicate.retains_only_canonical_page_geometry());
+        let mut incomplete = both.clone();
+        assert!(incomplete.extra_xml.pop().is_some());
+        assert!(incomplete.extra_xml_positions.pop().is_some());
+        incomplete
+            .push_section_leaf(
+                br#"<w:pgMar w:top="1"/>"#,
+                &[("w".into(), W_NS.into())],
+                ("pgMar", "empty", true, 5, 0, 1),
+            )
+            .unwrap();
+        assert_eq!(incomplete.page_margin_values(), both.page_margin_values());
+        assert_eq!(incomplete.extra_xml_positions, both.extra_xml_positions);
+        assert!(!incomplete.retains_only_canonical_page_geometry());
     }
 
     #[test]

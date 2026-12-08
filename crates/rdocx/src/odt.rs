@@ -2055,7 +2055,7 @@ fn validate_font_family_projection(font: &str, path: &str) -> Result<()> {
 
 fn final_section_has_unsupported_properties(section: &rdocx_oxml::document::CT_SectPr) -> bool {
     let mut projected = section.clone();
-    if projected.retains_only_canonical_page_size() {
+    if projected.retains_only_canonical_page_geometry() {
         projected.extra_xml.clear();
         projected.extra_xml_positions.clear();
     }
@@ -7633,7 +7633,7 @@ mod tests {
     }
     #[test]
     fn odt_default_portrait_source_roundtrip_keeps_loss_diagnostics() {
-        use rdocx_oxml::document::CT_SectPr;
+        use rdocx_oxml::document::{CT_SectPr, CT_SectPrRawPosition::Schema};
         use rdocx_oxml::shared::ST_PageOrientation;
         let mut document = Document::new();
         document.add_paragraph("default portrait");
@@ -7643,8 +7643,52 @@ mod tests {
         let reopened = Document::from_bytes(&source).unwrap();
         let parsed = reopened.document.body.sect_pr.as_ref().unwrap();
         assert_eq!(parsed.orientation, None);
-        assert_eq!(parsed.extra_xml.len(), 1);
-        assert!(parsed.retains_only_canonical_page_size());
+        let [size_record, margin_record] = parsed.extra_xml.as_slice() else {
+            panic!("expected the canonical page size and page margin");
+        };
+        assert!(matches!(
+            parsed.extra_xml_positions.as_slice(),
+            [
+                Schema {
+                    slot: 4,
+                    occurrence: usize::MAX
+                },
+                Schema {
+                    slot: 5,
+                    occurrence: usize::MAX
+                }
+            ]
+        ));
+        let size = br#"<w:pgSz w:w="12240" w:h="15840"/>"#;
+        let margin = br#"<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:gutter="0" w:header="720" w:footer="720"/>"#;
+        let original_package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&source)).unwrap();
+        let original_main = original_package.get_part("/word/document.xml").unwrap();
+        for token in [size.as_slice(), margin.as_slice()] {
+            assert_eq!(
+                original_main
+                    .windows(token.len())
+                    .filter(|part| *part == token)
+                    .count(),
+                1
+            );
+        }
+        assert_eq!(
+            size_record
+                .windows(size.len())
+                .filter(|part| *part == size)
+                .count(),
+            1
+        );
+        assert_eq!(
+            margin_record
+                .windows(margin.len())
+                .filter(|part| *part == margin)
+                .count(),
+            1
+        );
+        assert!(!parsed.retains_only_canonical_page_size());
+        assert!(parsed.retains_only_canonical_page_geometry());
         let mut explicit = parsed.clone();
         explicit.extra_xml.clear();
         explicit.extra_xml_positions.clear();
@@ -7683,6 +7727,12 @@ mod tests {
             );
             assert_eq!(candidate.to_bytes().unwrap(), original);
             let reparsed = Document::from_bytes(&original).unwrap();
+            if changed == "margin" {
+                let section = reparsed.document.body.sect_pr.as_ref().unwrap();
+                assert_eq!(section.margin_left, Some(Twips(1441)));
+                assert!(section.retains_only_canonical_page_geometry());
+                assert!(final_section_has_unsupported_properties(section));
+            }
             assert_eq!(
                 reparsed.to_odt_bytes().unwrap().diagnostics,
                 written.diagnostics
