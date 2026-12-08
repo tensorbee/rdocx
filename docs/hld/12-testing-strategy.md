@@ -6482,3 +6482,11 @@ output digests are confirmed by a Base capture before any work assertion.
 Bookmark context controls distinguish origin-neutral inherited and local authored namespace declarations from deciding URI, opaque attribute, entity, quote, identity, boundary and QName changes. They retain literal default, duplicate, malformed, unknown and unsupported cases, verify original model/package and unaffected paragraph sharing, and confine internal keys to postcondition signatures. Actual Alias destinations, save/reopen, repeats and six raw refusals remain required alongside alignment and output custody.
 
 The bookmark publication no-op has real namespace-closure equality and exact original-source controls, plus text, formatting, opaque metadata, entity/quote, root/run, identity/order/boundary/QName and URI partners. Current-frame, actual run ownership, ambiguity/shared pointers, cached-result role7, leaf capture and unsupported-content negatives retain their old paths. A shared native batch covers that regression, namespace matrix and complete inventory/projection/partial consumers. Prior real Alias repeat failure supplies RED, with no old binary replay.
+
+Bookmark postcondition work controls separate the first paragraph-property
+collection from the later marker projection on accepted, edited, rejected
+and original views. The same-source work witness retains every first
+collector attempt and requires zero duplicate property queries. A qualified
+marker beside distinct property slots protects ordinal provenance. A real
+malformed property preserves the original first error before projection.
+Physical pending and separately reopened settled packages protect Run parity.

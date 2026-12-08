@@ -2989,32 +2989,40 @@ impl Document {
         }
         let project_main_bookmarks =
             paired_main_bookmark_projection(&original, &edited, main_bookmark_scopes)?;
-        let mut accepted_body = resolved_package(
-            project_main_bookmarks,
-            &candidate,
-            |document| document.accept_revision_ids(&new_ids),
-            &original_stories,
-            options,
-            &text_box_markers,
-            Some(&new_ids),
-            (!protected_bold.is_empty()).then_some((
-                protected_bold.as_slice(),
-                ProtectedBoldGuardRole::Accepted,
-                original.doc_part_name.as_str(),
-            )),
-        )?;
-        let mut edited_package = normalized_package(
-            project_main_bookmarks,
-            &edited,
-            &edited_stories,
-            options,
-            &text_box_markers,
-            (!protected_bold.is_empty()).then_some((
-                protected_bold.as_slice(),
-                ProtectedBoldGuardRole::Edited,
-                edited.doc_part_name.as_str(),
-            )),
-        )?;
+        let mut accepted_body = {
+            #[cfg(test)]
+            let _role = Q4013PropertyRole::enter(0);
+            resolved_package(
+                project_main_bookmarks,
+                &candidate,
+                |document| document.accept_revision_ids(&new_ids),
+                &original_stories,
+                options,
+                &text_box_markers,
+                Some(&new_ids),
+                (!protected_bold.is_empty()).then_some((
+                    protected_bold.as_slice(),
+                    ProtectedBoldGuardRole::Accepted,
+                    original.doc_part_name.as_str(),
+                )),
+            )?
+        };
+        let mut edited_package = {
+            #[cfg(test)]
+            let _role = Q4013PropertyRole::enter(1);
+            normalized_package(
+                project_main_bookmarks,
+                &edited,
+                &edited_stories,
+                options,
+                &text_box_markers,
+                (!protected_bold.is_empty()).then_some((
+                    protected_bold.as_slice(),
+                    ProtectedBoldGuardRole::Edited,
+                    edited.doc_part_name.as_str(),
+                )),
+            )?
+        };
         let main_ignored = story_ignored(options, ComparisonStoryKind::Main);
         if main_ignored {
             edited_package.0 = accepted_body.0.clone();
@@ -3108,28 +3116,36 @@ impl Document {
                 ));
             }
         }
-        let mut rejected_package = resolved_package(
-            project_main_bookmarks,
-            &candidate,
-            |document| document.reject_revision_ids(&new_ids),
-            &original_stories,
-            options,
-            &text_box_markers,
-            Some(&new_ids),
-            (!protected_bold.is_empty()).then_some((
-                protected_bold.as_slice(),
-                ProtectedBoldGuardRole::Rejected,
-                original.doc_part_name.as_str(),
-            )),
-        )?;
-        let mut original_package = normalized_package(
-            project_main_bookmarks,
-            &original,
-            &original_stories,
-            options,
-            &text_box_markers,
-            None,
-        )?;
+        let mut rejected_package = {
+            #[cfg(test)]
+            let _role = Q4013PropertyRole::enter(2);
+            resolved_package(
+                project_main_bookmarks,
+                &candidate,
+                |document| document.reject_revision_ids(&new_ids),
+                &original_stories,
+                options,
+                &text_box_markers,
+                Some(&new_ids),
+                (!protected_bold.is_empty()).then_some((
+                    protected_bold.as_slice(),
+                    ProtectedBoldGuardRole::Rejected,
+                    original.doc_part_name.as_str(),
+                )),
+            )?
+        };
+        let mut original_package = {
+            #[cfg(test)]
+            let _role = Q4013PropertyRole::enter(3);
+            normalized_package(
+                project_main_bookmarks,
+                &original,
+                &original_stories,
+                options,
+                &text_box_markers,
+                None,
+            )?
+        };
         if main_ignored {
             original_package.0 = rejected_package.0.clone();
         }
@@ -12920,6 +12936,36 @@ fn collect_property_source_events(xml: &str, events: &mut Vec<String>) -> Result
     }
 }
 
+fn collect_source_properties(
+    source_model: &CT_Document,
+    snapshots: &SourceSnapshots,
+) -> Result<Vec<Option<(String, String)>>> {
+    let mut source_properties = Vec::new();
+    crate::document::visit_body_paragraphs(&source_model.body.content, false, &mut |paragraph| {
+        source_properties.push(
+            snapshots
+                .paragraphs
+                .get(&(paragraph as *const CT_P as usize))
+                .map(|xml| {
+                    #[cfg(test)]
+                    q4013_observe(|work| {
+                        work.collector[0] += 1;
+                        work.collector[2] += xml.len();
+                    });
+                    let value = empty_property_source(xml);
+                    #[cfg(test)]
+                    if value.is_ok() {
+                        q4013_observe(|work| work.collector[1] += 1);
+                    }
+                    value
+                })
+                .transpose()
+                .map(Option::flatten),
+        );
+    });
+    source_properties.into_iter().collect()
+}
+
 fn project_source_body(
     source_model: &CT_Document,
     analysis_model: &CT_Document,
@@ -12940,18 +12986,7 @@ fn project_source_body(
         (source, &spans, bindings),
         &HeldRevisions::default(),
     )?;
-    let mut source_properties = Vec::new();
-    crate::document::visit_body_paragraphs(&source_model.body.content, false, &mut |paragraph| {
-        source_properties.push(
-            snapshots
-                .paragraphs
-                .get(&(paragraph as *const CT_P as usize))
-                .map(|xml| empty_property_source(xml))
-                .transpose()
-                .map(Option::flatten),
-        );
-    });
-    let source_properties = source_properties.into_iter().collect::<Result<Vec<_>>>()?;
+    let source_properties = collect_source_properties(source_model, &snapshots)?;
     let mut cleaned = analysis_model.clone();
     let mut index = 0;
     // Only a paragraph holding its empty property source record detaches.
@@ -12992,7 +13027,12 @@ fn project_source_body(
                 options
             };
             if project_bookmarks {
-                project_postcondition_bookmark_sources(source_model, &snapshots, &mut cleaned)?;
+                project_postcondition_bookmark_sources(
+                    source_model,
+                    &snapshots,
+                    &source_properties,
+                    &mut cleaned,
+                )?;
             }
             postcondition_body(&cleaned, signature_options)
         }
@@ -13236,8 +13276,11 @@ fn bookmark_source_records(
 fn project_postcondition_bookmark_sources(
     model: &CT_Document,
     snapshots: &SourceSnapshots,
+    source_properties: &[Option<(String, String)>],
     cleaned: &mut CT_Document,
 ) -> Result<()> {
+    #[cfg(test)]
+    q4013_observe(|work| work.projections += 1);
     let mut originals = Vec::new();
     crate::document::visit_body_paragraphs(&model.body.content, false, &mut |paragraph| {
         originals.push(paragraph)
@@ -13249,19 +13292,22 @@ fn project_postcondition_bookmark_sources(
             .or_insert(0usize) += 1;
     }
     let mut ledger = Vec::with_capacity(originals.len());
-    for paragraph in &originals {
-        let removed = snapshots
-            .paragraphs
-            .get(&(std::ptr::from_ref(*paragraph) as usize))
-            .map(|xml| empty_property_source(xml))
-            .transpose()?
-            .flatten()
-            .map(|(raw, _)| raw);
+    for (ordinal, paragraph) in originals.iter().enumerate() {
+        // The first collector walked this same immutable model in this order.
+        let removed = source_properties[ordinal]
+            .as_ref()
+            .map(|(raw, _)| raw.as_str());
         let records = if occurrences[&(std::ptr::from_ref(*paragraph) as usize)] == 1 {
+            #[cfg(test)]
+            q4013_observe(|work| work.qualifier_calls += 1);
             bookmark_source_records(paragraph, snapshots)?
         } else {
             None
         };
+        #[cfg(test)]
+        if records.is_some() {
+            q4013_observe(|work| work.bookmark_records += 1);
+        }
         ledger.push((records, removed));
     }
     let mut ordinal = 0;
@@ -35888,6 +35934,7 @@ struct Fx294Work {
     bookmark_steps: [[[u64; 2]; 5]; 2],
     bookmark_body: [Fx294BodyRead; 2],
     paired_body: [Fx294BodyRead; 2],
+    property: [Q4013PropertyWork; 5],
     // Calls, completed reader events, actual completed-reader byte advances.
     body: [u64; 3],
     // Prefix comparisons, sort comparisons, lookup comparisons, edited pairs
@@ -35909,6 +35956,49 @@ struct Fx294Work {
 struct Fx294BodyRead {
     work: [u64; 3],
     range: [usize; 2],
+}
+
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, Default)]
+struct Q4013PropertyWork {
+    // Actual attempts, successful returns and input bytes.
+    collector: [usize; 3],
+    duplicate: [usize; 3],
+    projections: usize,
+    qualifier_calls: usize,
+    bookmark_records: usize,
+}
+
+#[cfg(test)]
+std::thread_local! {
+    static Q4013_ROLE: std::cell::Cell<usize> = const { std::cell::Cell::new(4) };
+}
+
+#[cfg(test)]
+struct Q4013PropertyRole(usize);
+
+#[cfg(test)]
+impl Q4013PropertyRole {
+    fn enter(role: usize) -> Self {
+        Self(Q4013_ROLE.replace(role))
+    }
+}
+
+#[cfg(test)]
+impl Drop for Q4013PropertyRole {
+    fn drop(&mut self) {
+        Q4013_ROLE.set(self.0);
+    }
+}
+
+#[cfg(test)]
+fn q4013_observe(note: impl FnOnce(&mut Q4013PropertyWork)) {
+    FX294_WORK.with(|state| {
+        if let Some(mut work) = state.get() {
+            note(&mut work.property[Q4013_ROLE.get()]);
+            state.set(Some(work));
+        }
+    });
 }
 
 #[cfg(test)]
@@ -36829,6 +36919,250 @@ mod tests {
             "qualified dense Run must consume two prior scopes without re-reading either late body"
         );
         assert_eq!(work.bookmark_body, [Fx294BodyRead::default(); 2]);
+    }
+
+    #[test]
+    #[ignore = "requires the exact retained dense and sparse Issue446 package oracles"]
+    fn q4013_public_run_reuses_ordinal_property_results() {
+        use super::*;
+
+        let root = std::env::var_os("RDOCX_F294_PROPERTY_ORACLES").expect("retained Run oracles");
+        let mut duplicate_rows = Vec::new();
+        for (row, revision_count) in [("dense400-run", 800), ("sparse1000-run", 200)] {
+            let read = |name| {
+                std::fs::read(std::path::Path::new(&root).join(row).join(name))
+                    .expect("exact Run oracle member")
+            };
+            let initial = read("original.docx");
+            let mut original = Document::from_bytes(&initial).unwrap();
+            let mut candidate = Document::from_bytes(&initial).unwrap();
+            let edited_bytes = read("edited.docx");
+            let mut edited = Document::from_bytes(&edited_bytes).unwrap();
+            let options = ComparisonOptions {
+                granularity: ComparisonGranularity::Run,
+                ..ComparisonOptions::default()
+            };
+            let window = Fx294WorkWindow::begin();
+            let diagnostics = candidate
+                .compare_with_options(&edited, "R", "2026-11-09T00:00:00Z", &options)
+                .unwrap();
+            let work = window.finish();
+            assert!(diagnostics.is_empty());
+            let pending = candidate.to_bytes().unwrap();
+            assert_eq!(pending, read("pending.docx"));
+            assert_eq!(original.to_bytes().unwrap(), initial);
+            assert_eq!(edited.to_bytes().unwrap(), edited_bytes);
+            let actual = candidate.story_revisions().unwrap();
+            assert_eq!(actual.len(), revision_count);
+            assert_eq!(
+                actual,
+                Document::from_bytes(&pending)
+                    .unwrap()
+                    .story_revisions()
+                    .unwrap()
+            );
+            for (resolve, expected) in [
+                (
+                    Document::accept_all as fn(&mut Document) -> Result<usize>,
+                    "accepted.docx",
+                ),
+                (Document::reject_all, "rejected.docx"),
+            ] {
+                let mut destination = Document::from_bytes(&pending).unwrap();
+                assert_eq!(resolve(&mut destination).unwrap(), revision_count);
+                let bytes = destination.to_bytes().unwrap();
+                assert_eq!(bytes, read(expected));
+                assert!(
+                    Document::from_bytes(&bytes)
+                        .unwrap()
+                        .story_revisions()
+                        .unwrap()
+                        .is_empty()
+                );
+            }
+            for (role, measured) in work.property[..4].iter().enumerate() {
+                let [attempted, completed, bytes] = measured.collector;
+                assert!(
+                    attempted > 0 && attempted == completed && bytes > 0,
+                    "{row} {role}"
+                );
+                assert_eq!(measured.projections, 1, "{row} {role}");
+                assert_eq!(measured.qualifier_calls, attempted, "{row} {role}");
+                assert_eq!(measured.bookmark_records, 0, "{row} {role}");
+                assert!(
+                    measured.duplicate == [0; 3] || measured.duplicate == measured.collector,
+                    "{row} {role}: exact original duplicate sensitivity"
+                );
+            }
+            eprintln!("Q4013_PROPERTY row={row} work={:?}", &work.property[..4]);
+            if work.property[..4]
+                .iter()
+                .any(|role| role.duplicate != [0; 3])
+            {
+                duplicate_rows.push(row);
+            }
+        }
+        assert!(
+            duplicate_rows.is_empty(),
+            "the late bookmark projection must reuse validated ordinal properties: {duplicate_rows:?}"
+        );
+    }
+
+    #[test]
+    fn q4013_ordinary_bookmark_keeps_actual_property_ordinals() {
+        use super::*;
+
+        const MARKER: &str = "<z:bookmarkStart z:id='&#55;7' z:name='Alias' xmlns:x='urn:F390' x:proof='keep'></z:bookmarkStart>";
+        const END: &str = "<z:bookmarkEnd z:id='77'></z:bookmarkEnd>";
+        fn fixture(value: &str) -> Vec<u8> {
+            let mut seed = Document::new();
+            seed.package.set_part(
+                &seed.doc_part_name,
+                format!(
+                    "<w:document xmlns:w='{W_NS}' xmlns:v='urn:producer'><w:body><w:p><w:r><w:t>{value}</w:t></w:r></w:p><z:p xmlns:z='{W_NS}'><z:pPr v:note='selected'/>{MARKER}<z:r><z:t>Stable anchor.</z:t></z:r>{END}</z:p><w:p><w:pPr v:note='following'/><w:r><w:t>After neighbor.</w:t></w:r></w:p></w:body></w:document>"
+                ).into_bytes(),
+            );
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            seed.package.write_to(&mut bytes).unwrap();
+            bytes.into_inner()
+        }
+        let original_archive = fixture("Original anchor.");
+        let edited_archive = fixture("Edited anchor.");
+        let mut candidate = Document::from_bytes(&original_archive).unwrap();
+        let edited = Document::from_bytes(&edited_archive).unwrap();
+        let edited_parts = edited.package.parts.clone();
+        let options = ComparisonOptions {
+            granularity: ComparisonGranularity::Run,
+            ..ComparisonOptions::default()
+        };
+        let window = Fx294WorkWindow::begin();
+        let diagnostics = candidate
+            .compare_with_options(&edited, "R", "2026-11-09T00:00:00Z", &options)
+            .unwrap();
+        let work = window.finish();
+        assert!(diagnostics.is_empty());
+        assert_eq!(edited.package.parts, edited_parts);
+        assert_eq!(candidate.story_revisions().unwrap().len(), 2);
+        let pending = candidate.to_bytes().unwrap();
+        for (resolve, expected) in [
+            (
+                Document::accept_all as fn(&mut Document) -> Result<usize>,
+                "Edited anchor.",
+            ),
+            (Document::reject_all, "Original anchor."),
+        ] {
+            let mut destination = Document::from_bytes(&pending).unwrap();
+            assert_eq!(resolve(&mut destination).unwrap(), 2);
+            let reopened = Document::from_bytes(&destination.to_bytes().unwrap()).unwrap();
+            let paragraphs = reopened.paragraphs();
+            assert_eq!(paragraphs[0].text(), expected);
+            assert_eq!(paragraphs[1].text(), "Stable anchor.");
+            assert_eq!(paragraphs[2].text(), "After neighbor.");
+            assert!(reopened.story_revisions().unwrap().is_empty());
+            let xml =
+                std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap())
+                    .unwrap();
+            assert!(xml.contains(MARKER) && xml.contains(END));
+            assert!(xml.contains("v:note='selected'") && xml.contains("v:note='following'"));
+        }
+        assert!(
+            work.property[..4].iter().all(|role| role.projections == 1
+                && role.qualifier_calls == role.collector[0]
+                && role.bookmark_records > 0),
+            "{:?}",
+            &work.property[..4]
+        );
+    }
+
+    #[test]
+    fn q4013_first_malformed_property_precedes_bookmark_projection() {
+        use super::*;
+
+        const MARKER: &str = "<z:bookmarkStart z:id='&#55;7' z:name='Alias' xmlns:x='urn:F390' x:proof='keep'></z:bookmarkStart>";
+        const END: &str = "<z:bookmarkEnd z:id='77'></z:bookmarkEnd>";
+        let mut seed = Document::new();
+        let xml = format!(
+            "<w:document xmlns:w='{W_NS}'><w:body><w:p><w:r><w:t>valid</w:t></w:r></w:p><w:p><w:r><w:t>first</w:t></w:r></w:p><z:p xmlns:z='{W_NS}'>{MARKER}<z:r><z:t>later marker</z:t></z:r>{END}</z:p><w:p><w:r><w:t>last</w:t></w:r></w:p></w:body></w:document>"
+        );
+        seed.package.set_part(&seed.doc_part_name, xml.into_bytes());
+        let document = Document::from_package(seed.package).unwrap();
+        let source = document.package.get_part(&document.doc_part_name).unwrap();
+        let held = source.to_vec();
+        let (range, bindings) = main_body_source(source).unwrap();
+        let text = std::str::from_utf8(&source[range]).unwrap();
+        let model = story_document(text, &bindings).unwrap();
+        let analysis = model.clone();
+        let before = format!("{model:?}");
+        let mut snapshots = SourceSnapshots {
+            properties_only: true,
+            ..Default::default()
+        };
+        let spans = story_content_spans(text, &bindings).unwrap();
+        snapshots
+            .body(&model, (text, &spans, &bindings), &HeldRevisions::default())
+            .unwrap();
+        let BodyContent::Paragraph(marker) = model.body.content[2].as_ref() else {
+            unreachable!();
+        };
+        assert!(
+            bookmark_source_records(marker, &snapshots)
+                .unwrap()
+                .is_some()
+        );
+        let malformed = |prefix, text| {
+            format!(
+                "<w:p xmlns:w='{W_NS}'><w:pPr {prefix}:bad='opaque'/><w:r><w:t>{text}</w:t></w:r></w:p>"
+            )
+        };
+        let first = malformed("firstMissing", "first");
+        let last = malformed("lastMissing", "last");
+        let expected = empty_property_source(&first).unwrap_err().to_string();
+        assert_ne!(
+            expected,
+            empty_property_source(&last).unwrap_err().to_string()
+        );
+        let faulted = text
+            .replacen("<w:p><w:r><w:t>first</w:t></w:r></w:p>", &first, 1)
+            .replacen("<w:p><w:r><w:t>last</w:t></w:r></w:p>", &last, 1);
+        assert!(faulted.contains(&first) && faulted.contains(&last));
+        let faulted_spans = story_content_spans(&faulted, &bindings).unwrap();
+        assert_eq!(&faulted[faulted_spans[2].clone()], &text[spans[2].clone()]);
+
+        let window = Fx294WorkWindow::begin();
+        let error = project_source_body(
+            &model,
+            &analysis,
+            &faulted,
+            &bindings,
+            &ComparisonOptions::default(),
+            SourceBodyProjection::Postcondition {
+                ordinary_part: true,
+                project_bookmarks: true,
+            },
+        )
+        .unwrap_err();
+        let work = window.finish();
+        assert_eq!(error.to_string(), expected);
+        let [attempted, completed, _] = work.property[4].collector;
+        assert_eq!([attempted, completed], [4, 2]);
+        assert_eq!(work.property[4].duplicate, [0; 3]);
+        assert_eq!(work.property[4].projections, 0);
+        assert_eq!(work.property[4].qualifier_calls, 0);
+        assert_eq!(work.property[4].bookmark_records, 0);
+        assert_eq!(format!("{model:?}"), before);
+        assert_eq!(format!("{analysis:?}"), before);
+        assert!(
+            model
+                .body
+                .content
+                .iter()
+                .zip(&analysis.body.content)
+                .all(|(old, current)| std::sync::Arc::ptr_eq(old, current))
+        );
+        assert_eq!(
+            document.package.get_part(&document.doc_part_name).unwrap(),
+            held
+        );
     }
 
     #[test]
@@ -47253,8 +47587,14 @@ mod tests {
                 )
                 .unwrap();
             let mut cleaned = model.clone();
-            super::project_postcondition_bookmark_sources(&model, &snapshots, &mut cleaned)
-                .unwrap();
+            let source_properties = super::collect_source_properties(&model, &snapshots).unwrap();
+            super::project_postcondition_bookmark_sources(
+                &model,
+                &snapshots,
+                &source_properties,
+                &mut cleaned,
+            )
+            .unwrap();
             let mut key_present = false;
             crate::document::visit_body_paragraphs(
                 &cleaned.body.content,
@@ -47474,9 +47814,12 @@ mod tests {
                             &super::HeldRevisions::default(),
                         )?;
                         let mut cleaned = model.clone();
+                        let source_properties =
+                            super::collect_source_properties(model, &snapshots)?;
                         super::project_postcondition_bookmark_sources(
                             model,
                             &snapshots,
+                            &source_properties,
                             &mut cleaned,
                         )?;
                         let mut has_key = false;
@@ -47552,7 +47895,14 @@ mod tests {
                 .any(|(name, value)| name == "xmlns:context" && value == "urn:F39&#48;")
         );
         let mut cleaned = model.clone();
-        super::project_postcondition_bookmark_sources(model, &snapshots, &mut cleaned).unwrap();
+        let source_properties = super::collect_source_properties(model, &snapshots).unwrap();
+        super::project_postcondition_bookmark_sources(
+            model,
+            &snapshots,
+            &source_properties,
+            &mut cleaned,
+        )
+        .unwrap();
         let mut has_key = false;
         crate::document::visit_body_paragraphs(&cleaned.body.content, false, &mut |paragraph| {
             has_key |= paragraph
@@ -47613,8 +47963,16 @@ mod tests {
             }
             let before = format!("{model:?}");
             let mut cleaned = model.clone();
-            let observed =
-                super::project_postcondition_bookmark_sources(&model, &snapshots, &mut cleaned);
+            let observed = super::collect_source_properties(&model, &snapshots).and_then(
+                |source_properties| {
+                    super::project_postcondition_bookmark_sources(
+                        &model,
+                        &snapshots,
+                        &source_properties,
+                        &mut cleaned,
+                    )
+                },
+            );
             let mut has_key = false;
             crate::document::visit_body_paragraphs(
                 &cleaned.body.content,

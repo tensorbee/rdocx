@@ -3553,6 +3553,13 @@ decision still checks each source lookup, UTF-8 and root in original-first order
 An original root and body mismatch ends the decision before the edited lookup.
 Extraction-only and ignored story paths keep the late body scan.
 
+Each postcondition body projection keeps its validated paragraph property
+results in original paragraph order. Bookmark analysis borrows the raw
+property removal fact from that same vector and snapshot. It still verifies
+pointer uniqueness, original marker authority and the complete retained
+raw slot sequence before changing an analysis copy. The facts belong only
+to that projection and never cross comparison inputs or destinations.
+
 One ordinary save comparison retains four successful scalar metadata reads in
 local slots through its two complete preparations. Exact lookup spelling and
 shared source allocation join the same parser result, and each comparison still
