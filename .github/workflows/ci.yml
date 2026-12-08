@@ -1789,6 +1789,423 @@ jobs:
           if-no-files-found: error
 
 
+  sprint-publication-dry-run:
+    name: S96.1 workspace publication dry run
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true &&
+      inputs.owner_compatibility == false && inputs.f283_benchmark == false &&
+      github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' &&
+      github.sha == inputs.source_sha && github.ref == inputs.source_ref &&
+      github.workflow_sha == inputs.workflow_sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        timeout-minutes: 5
+        with:
+          python-version: '3.12.13'
+          architecture: x64
+          check-latest: false
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+        timeout-minutes: 10
+        with:
+          toolchain: 1.97.1
+      - name: Verify and retain the exact workspace packaging dry run
+        timeout-minutes: 75
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+          EXPECTED_REF: ${{ inputs.source_ref }}
+          EXPECTED_WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          ACTUAL_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          PACKAGING_MODE: ${{ inputs.f285_benchmark == true && inputs.owner_compatibility == false && inputs.f283_benchmark == false }}
+        run: |
+          python -I -B - <<'PYTHON'
+          from hashlib import sha256
+          from io import BytesIO
+          import json
+          import os
+          from pathlib import Path, PurePosixPath
+          import platform
+          import re
+          import signal
+          import stat
+          import subprocess
+          import tarfile
+          import time
+          import tomllib
+
+          PATCHES = (
+              ("oxml-core", "crates/oxml-core"),
+              ("oxml-drawing", "crates/oxml-drawing"),
+              ("oxml-layout", "crates/oxml-layout"),
+              ("oxml-media", "crates/oxml-media"),
+              ("oxml-opc", "crates/oxml-opc"),
+              ("oxml-pdf", "crates/oxml-pdf"),
+              ("oxml-sml", "crates/oxml-sml"),
+              ("oxml-cli-support", "crates/oxml-cli-support"),
+              ("oxml-chart", "crates/oxml-chart"),
+              ("rdocx", "crates/rdocx"),
+              ("rdocx-cli", "crates/rdocx-cli"),
+              ("rdocx-html", "crates/rdocx-html"),
+              ("rdocx-layout", "crates/rdocx-layout"),
+              ("rdocx-opc", "crates/rdocx-opc"),
+              ("rdocx-oxml", "crates/rdocx-oxml"),
+              ("rdocx-pdf", "crates/rdocx-pdf"),
+              ("rpptx", "crates/rpptx"),
+              ("rpptx-cli", "crates/rpptx-cli"),
+              ("rpptx-chart", "crates/rpptx-chart"),
+              ("rpptx-layout", "crates/rpptx-layout"),
+              ("rpptx-oxml", "crates/rpptx-oxml"),
+              ("rpptx-render", "crates/rpptx-render"),
+          )
+          LIMIT = 10 * 1024 * 1024
+          TIMEOUT = 65 * 60
+          DEPENDENCY_TABLES = ("dependencies", "build-dependencies", "dev-dependencies")
+
+
+          def need(ok, message):
+              if not ok:
+                  raise ValueError(message)
+
+
+          def digest(payload):
+              return sha256(payload).hexdigest()
+
+
+          def pin(path):
+              data = path.read_bytes()
+              return {"name": path.name, "bytes": len(data), "sha256": digest(data)}
+
+
+          def record(path, data):
+              with path.open("x", encoding="utf-8") as stream:
+                  json.dump(data, stream, indent=2, sort_keys=True, allow_nan=False)
+                  stream.write("\n")
+                  stream.flush()
+                  os.fsync(stream.fileno())
+
+
+          def same_checkout(repo, head, tree, lock, workflow):
+              def git(*args):
+                  return subprocess.check_output(["/usr/bin/git", "-C", str(repo), *args])
+
+              need(git("rev-parse", "HEAD", "HEAD^{tree}").decode().splitlines() == [head, tree]
+                   and not git("status", "--porcelain=v1", "--untracked-files=all", "-z"),
+                   "exact clean checkout required")
+              need(pin(repo / "Cargo.lock") == lock
+                   and pin(repo / ".github/workflows/ci.yml") == workflow, "checkout operands changed")
+
+
+          def owned_cargo(argv, repo, env, evidence, timeout=TIMEOUT):
+              request = evidence / "REQUEST.json"
+              start = evidence / "START.json"
+              stdout = evidence / "stdout"
+              stderr = evidence / "stderr"
+              record(request, {"argv": argv, "cwd": str(repo), "environment": env, "timeout_seconds": timeout})
+              result = {"pid": None, "start": None, "request": pin(request), "exit": None, "group_drained": False,
+                        "timeout": False, "cancelled": False, "failure": None}
+              child = None
+
+              def group_live():
+                  try:
+                      os.killpg(child.pid, 0)
+                  except ProcessLookupError:
+                      return False
+                  return True
+
+              def cancelled(signum, _frame):
+                  raise KeyboardInterrupt(f"packaging interrupted by signal {signum}")
+
+              handlers = {sig: signal.signal(sig, cancelled) for sig in (signal.SIGINT, signal.SIGTERM)}
+              try:
+                  with stdout.open("xb") as out, stderr.open("xb") as err:
+                      try:
+                          child = subprocess.Popen(argv, cwd=repo, env=env, stdin=subprocess.DEVNULL,
+                                                   stdout=out, stderr=err, start_new_session=True)
+                          result["pid"] = child.pid
+                          record(start, {"pid": child.pid, "pgid": child.pid, "request": pin(request)})
+                          result["start"] = pin(start)
+                          result["exit"] = child.wait(timeout=timeout)
+                          need(not group_live(), "dry run left a live descendant")
+                      except BaseException as error:
+                          result["failure"] = {"type": type(error).__name__, "message": str(error)}
+                          result["timeout"] = isinstance(error, subprocess.TimeoutExpired)
+                          result["cancelled"] = isinstance(error, KeyboardInterrupt)
+                      finally:
+                          if child is not None:
+                              if group_live():
+                                  try:
+                                      os.killpg(child.pid, signal.SIGKILL)
+                                  except ProcessLookupError:
+                                      pass
+                              result["exit"] = child.wait(timeout=10)
+                              deadline = time.monotonic() + 5
+                              while group_live() and time.monotonic() < deadline:
+                                  time.sleep(0.05)
+                              result["group_drained"] = not group_live()
+                          for stream in (out, err):
+                              stream.flush()
+                              os.fsync(stream.fileno())
+                          result.update(stdout=pin(stdout), stderr=pin(stderr))
+                          record(evidence / "RESULT.json", result)
+              finally:
+                  for sig, handler in handlers.items():
+                      signal.signal(sig, handler)
+              return result
+
+
+          def dep_rows(manifest):
+              for scope, data in [("", manifest), *manifest.get("target", {}).items()]:
+                  for table in DEPENDENCY_TABLES:
+                      for name, raw in data.get(table, {}).items():
+                          yield (scope, table, name), {"version": raw} if isinstance(raw, str) else raw
+
+
+          def package_spec(repo, workspace):
+              shared = workspace.get("package", {})
+              specs = {}
+              for folder in workspace["members"]:
+                  folder = Path(folder)
+                  source = (repo / folder / "Cargo.toml").read_bytes()
+                  data = tomllib.loads(source.decode())
+                  package = data["package"]
+                  publish = package.get("publish", True)
+                  if publish is False:
+                      continue
+                  need(publish is True, "unexpected package registry selection")
+                  name = package["name"]
+                  version = package["version"]
+                  if version == {"workspace": True}:
+                      version = shared["version"]
+                  need(isinstance(version, str) and name not in specs, "unique workspace package version required")
+                  specs[name] = (folder, version, package, source, data)
+              need(tuple((name, str(specs[name][0])) for name, _ in PATCHES) == PATCHES
+                   and len(specs) == len(PATCHES) == len(dict(PATCHES)) == 22,
+                   "publishable workspace roster differs from the 22 reviewed patch operands")
+              return specs
+
+
+          def archive_bytes(path, expected, head, specs, shared_deps, repo):
+              before = path.stat()
+              need(path.resolve(strict=True) == path and stat.S_ISREG(before.st_mode)
+                   and 0 < before.st_size <= LIMIT, "crate file exceeds the 10 MiB limit or is not readable")
+              raw = path.read_bytes()
+              after = path.stat()
+              need((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+                   == (after.st_dev, after.st_ino, len(raw), after.st_mtime_ns), "crate changed while read")
+              name = expected
+              folder, version, package, original, authored = specs[name]
+              prefix = f"{name}-{version}/"
+              members = {}
+              manifest_files = {}
+              with tarfile.open(fileobj=BytesIO(raw), mode="r:gz") as archive:
+                  for item in archive.getmembers():
+                      relative = item.name.removeprefix(prefix)
+                      member_path = PurePosixPath(relative)
+                      need(item.name.startswith(prefix) and item.isfile() and relative == str(member_path)
+                           and relative != "." and not member_path.is_absolute() and ".." not in member_path.parts
+                           and relative not in members, "crate member name, type or uniqueness differs")
+                      with archive.extractfile(item) as stream:
+                          data = stream.read()
+                      need(len(data) == item.size, "incomplete crate member")
+                      members[relative] = {"bytes": len(data), "sha256": digest(data)}
+                      if relative in ("Cargo.toml", "Cargo.toml.orig", "Cargo.lock", ".cargo_vcs_info.json"):
+                          manifest_files[relative] = data
+              need(set(manifest_files) == {"Cargo.toml", "Cargo.toml.orig", "Cargo.lock", ".cargo_vcs_info.json"}
+                   and manifest_files["Cargo.toml.orig"] == original, "missing or changed package source metadata")
+              vcs = json.loads(manifest_files[".cargo_vcs_info.json"])
+              need(vcs["git"]["sha1"] == head and vcs["git"].get("dirty", False) is False
+                   and vcs["path_in_vcs"] == folder.as_posix(), "crate VCS differs from exact clean checkout")
+              published = tomllib.loads(manifest_files["Cargo.toml"].decode())
+              normalized = published["package"]
+              need(normalized["name"] == name and normalized["version"] == version and "workspace" not in published
+                   and not any(isinstance(value, dict) and "workspace" in value for value in normalized.values()),
+                   "normalized package identity or workspace inheritance differs")
+              for field in ("readme", "license-file"):
+                  original_path = package.get(field)
+                  packaged_path = normalized.get(field)
+                  if isinstance(original_path, str):
+                      expected_bytes = (repo / folder / original_path).read_bytes()
+                      need(packaged_path in members and members[packaged_path]["sha256"] == digest(expected_bytes),
+                           "declared package document is missing or changed")
+              normalized_paths = [published["lib"]] if "lib" in published else []
+              for kind in ("bin", "example", "test", "bench"):
+                  normalized_paths.extend(published.get(kind, []))
+              need(bool(normalized_paths) and all(target.get("path") in members for target in normalized_paths),
+                   "declared package build target is missing")
+              if isinstance(normalized.get("build"), str):
+                  need(normalized["build"] in members, "declared build script is missing")
+
+              required = {}
+              for key, declared in dep_rows(authored):
+                  if declared.get("workspace"):
+                      base = shared_deps[key[2]]
+                      declared = ({"version": base} if isinstance(base, str) else base) | declared
+                  target = declared.get("package", key[2])
+                  if target in specs:
+                      required[key] = (target, declared["version"])
+              closure = {}
+              for key, dep in dep_rows(published):
+                  need(not {"path", "workspace", "git", "registry", "registry-index"} & dep.keys(),
+                       "packaged dependency is not normalized to the default registry")
+                  target = dep.get("package", key[2])
+                  if target in specs:
+                      need((target, dep["version"]) == required.get(key), "normalized internal dependency differs")
+                      closure[key] = (target, dep["version"])
+              need(closure == required, "normalized internal dependency inventory differs")
+              lock = tomllib.loads(manifest_files["Cargo.lock"].decode())
+              own = [row for row in lock["package"] if row["name"] == name and row["version"] == version and "source" not in row]
+              need(len(own) == 1, "generated lock does not identify its own crate")
+              evidence = {"name": path.name, "bytes": len(raw), "sha256": digest(raw), "members": members,
+                          "version": version, "workspace_path": str(folder), "vcs": vcs,
+                          "internal_dependencies": [
+                              {"target_condition": scope, "table": table, "alias": alias, "name": target, "version": value}
+                              for (scope, table, alias), (target, value) in sorted(closure.items())
+                          ]}
+              return (before.st_dev, before.st_ino), raw, evidence
+
+
+          def selected_dispatch(env):
+              head = env["EXPECTED_SHA"]
+              workflow_sha = env["EXPECTED_WORKFLOW_SHA"]
+              ref = "refs/heads/sprint/s96.1"
+              need(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_REPOSITORY"] == "tensorbee/rdocx"
+                   and env["PACKAGING_MODE"] == "true" and env["GITHUB_SHA"] == head
+                   and env["GITHUB_REF"] == env["EXPECTED_REF"] == ref
+                   and env["ACTUAL_WORKFLOW_SHA"] == workflow_sha
+                   and all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (head, workflow_sha)),
+                   "exact selected dispatch, checkout SHA, branch and workflow SHA required")
+
+              return head, workflow_sha, ref
+
+
+          def completed_dry_run(result):
+              start = result["start"]
+              return (type(result["pid"]) is int and result["pid"] > 0 and type(result["exit"]) is int
+                      and result["exit"] == 0 and isinstance(start, dict) and set(start) == {"name", "bytes", "sha256"}
+                      and start["name"] == "START.json" and type(start["bytes"]) is int and start["bytes"] > 0
+                      and result["group_drained"] is True and result["failure"] is None
+                      and result["cancelled"] is result["timeout"] is False)
+
+
+          def exact_archives(directory, expected):
+              actual = {path.name: path for path in directory.glob("*.crate")}
+              need(set(actual) == set(expected), "exact 22 raw .crate outputs required")
+              return actual
+
+
+          def main():
+              platform_id = (platform.system(), platform.machine())
+              need(platform_id == ("Linux", "x86_64"), "exact hosted Linux x86_64 required")
+              os_version = platform.freedesktop_os_release()
+              need(os_version["ID"] == "ubuntu" and os_version["VERSION_ID"] == "24.04", "exact Ubuntu guest required")
+              head, workflow_sha, ref = selected_dispatch(os.environ)
+
+              run_id, attempt = (os.environ[key] for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"))
+              need(run_id.isdecimal() and attempt.isdecimal(), "exact hosted run and attempt needed")
+              base = Path(os.environ["RUNNER_TEMP"]).resolve() / f"s961-publication-{run_id}-{attempt}"
+              base.mkdir()
+              evidence = base / "evidence"
+              evidence.mkdir()
+              for name in ("cargo", "target", "tmp"):
+                  (base / name).mkdir()
+              repo = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+              tree = subprocess.check_output(["/usr/bin/git", "-C", str(repo), "rev-parse", "HEAD^{tree}"],
+                                             text=True).strip()
+              lock = pin(repo / "Cargo.lock")
+              workflow = pin(repo / ".github/workflows/ci.yml")
+              workflow_bytes = subprocess.check_output(
+                  ["/usr/bin/git", "-C", str(repo), "show", f"{workflow_sha}:.github/workflows/ci.yml"])
+              need(digest(workflow_bytes) == workflow["sha256"], "approved workflow bytes differ")
+              same_checkout(repo, head, tree, lock, workflow)
+
+              env = {"HOME": os.environ["HOME"], "CARGO_HOME": str(base / "cargo"),
+                     "CARGO_TARGET_DIR": str(base / "target"), "TMPDIR": str(base / "tmp"),
+                     "LANG": "C", "RUST_MIN_STACK": "8388608", "CARGO_NET_RETRY": "0",
+                     "CARGO_HTTP_TIMEOUT": "30", "CARGO_TERM_COLOR": "never"}
+              rustup = Path(os.environ["HOME"]) / ".cargo/bin/rustup"
+              toolchain = "1.97.1-x86_64-unknown-linux-gnu"
+              tool_paths = {name: Path(subprocess.check_output([str(rustup), "which", "--toolchain", toolchain, name],
+                                                              text=True).strip()).resolve(strict=True)
+                            for name in ("rustc", "cargo")}
+              need(tool_paths["cargo"].parent == tool_paths["rustc"].parent, "Rust and Cargo toolchain roots differ")
+              env.update(PATH=f"{tool_paths['cargo'].parent}:/usr/bin:/bin", RUSTC=str(tool_paths["rustc"]))
+              tools = {name: {"path": str(path), **pin(path),
+                             "version": subprocess.check_output([str(path), "--version", "--verbose"], env=env,
+                                                                text=True).splitlines()}
+                       for name, path in tool_paths.items()}
+              need(all(tool["version"][0].startswith(f"{name} 1.97.1 ") and
+                       "host: x86_64-unknown-linux-gnu" in tool["version"] for name, tool in tools.items()),
+                   "exact Rust and Cargo version and host required")
+              provenance = evidence / "PROVENANCE.json"
+              record(provenance, {"head": head, "tree": tree, "ref": ref, "workflow_sha": workflow_sha,
+                                  "workflow": workflow, "lock": lock, "tools": tools, "guest": list(platform_id),
+                                  "os": {key: os_version[key] for key in ("ID", "VERSION_ID")},
+                                  "run_id": run_id, "attempt": attempt})
+              workspace = tomllib.loads((repo / "Cargo.toml").read_text())["workspace"]
+              specs = package_spec(repo, workspace)
+              args = [str(tool_paths["cargo"]), "publish", "--workspace", "--dry-run", "--locked", "--jobs", "2"]
+              for name, folder in PATCHES:
+                  args.extend(("--config", f'patch.crates-io.{name}.path="{folder}"'))
+              result = owned_cargo(args, repo, env, evidence)
+              need(completed_dry_run(result), "dry run did not exit zero and drain")
+              for name, filename in (("request", "REQUEST.json"), ("start", "START.json"),
+                                     ("stdout", "stdout"), ("stderr", "stderr")):
+                  need(pin(evidence / filename) == result[name], "owned request, start or stream changed")
+              start = json.loads((evidence / "START.json").read_bytes())
+              need(type(start["pid"]) is type(start["pgid"]) is int
+                   and start == {"pid": result["pid"], "pgid": result["pid"], "request": result["request"]},
+                   "actual Cargo process start differs")
+              same_checkout(repo, head, tree, lock, workflow)
+
+              archives = base / "target/package"
+              expected = {f"{name}-{values[1]}.crate": name for name, values in specs.items()}
+              actual = exact_archives(archives, expected)
+              observed = []
+              identities = set()
+              retained = evidence / "archives"
+              retained.mkdir()
+              for filename in sorted(expected):
+                  identity, raw, info = archive_bytes(actual[filename], expected[filename], head, specs,
+                                                      workspace["dependencies"], repo)
+                  need(identity not in identities, "raw archive files are not distinct")
+                  identities.add(identity)
+                  with (retained / filename).open("xb") as stream:
+                      stream.write(raw)
+                      stream.flush()
+                      os.fsync(stream.fileno())
+                  need(pin(retained / filename) == {key: info[key] for key in ("name", "bytes", "sha256")},
+                       "retained raw archive changed")
+                  observed.append(info)
+              same_checkout(repo, head, tree, lock, workflow)
+              record(evidence / "MANIFEST.json", {"schema": "s961-hosted-publication-dry-run-v1", "head": head,
+                     "tree": tree, "ref": ref, "workflow_sha": workflow_sha, "run_id": run_id, "attempt": attempt,
+                     "provenance": pin(provenance), "request": result["request"], "start": result["start"],
+                     "result": pin(evidence / "RESULT.json"), "stdout": result["stdout"], "stderr": result["stderr"],
+                     "dry_run_complete": True, "archives_complete": True, "published": False,
+                     "archive_limit_bytes": LIMIT, "archives": observed})
+
+
+          if __name__ == "__main__":
+              main()
+          PYTHON
+      - name: Retain Cargo process evidence and raw publication archives
+        if: always()
+        timeout-minutes: 5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: s961-publication-dry-run-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/s961-publication-${{ github.run_id }}-${{ github.run_attempt }}/evidence/
+          if-no-files-found: error
+
   ci-gate:
     name: CI gate
     if: always()
@@ -1797,6 +2214,7 @@ jobs:
       - owner-compatibility
       - f283-linux-release-benchmarks
       - f285-linux-release-benchmarks
+      - sprint-publication-dry-run
       - semver-linux
       - semver-macos
       - semver-windows
@@ -1835,6 +2253,8 @@ jobs:
           F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}
           F285_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true }}
           F285_RESULT: ${{ needs['f285-linux-release-benchmarks'].result }}
+          SPRINT_PUBLICATION_REQUIRED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true && inputs.owner_compatibility == false && inputs.f283_benchmark == false && github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' }}
+          SPRINT_PUBLICATION_RESULT: ${{ needs['sprint-publication-dry-run'].result }}
           NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}
           RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}
           CLIPPY_RESULT: ${{ needs['clippy'].result }}
@@ -1927,6 +2347,7 @@ jobs:
           check_result "$OWNER_MODE" "$OWNER_RESULT" owner-compatibility
           check_result "$F283_REQUESTED" "$F283_RESULT" f283-linux-release-benchmarks
           check_result "$F285_REQUESTED" "$F285_RESULT" f285-linux-release-benchmarks
+          check_result "$SPRINT_PUBLICATION_REQUIRED" "$SPRINT_PUBLICATION_RESULT" sprint-publication-dry-run
           check_result "$SEMVER_REQUIRED" "$SEMVER_LINUX" semver-linux
           check_result "$SEMVER_REQUIRED" "$SEMVER_MACOS" semver-macos
           check_result "$SEMVER_REQUIRED" "$SEMVER_WINDOWS" semver-windows

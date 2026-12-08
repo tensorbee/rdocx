@@ -1806,6 +1806,8 @@ class SprintWorkflowTests(unittest.TestCase):
                 "F283_RESULT": "skipped",
                 "F285_REQUESTED": "false",
                 "F285_RESULT": "skipped",
+                "SPRINT_PUBLICATION_REQUIRED": "false",
+                "SPRINT_PUBLICATION_RESULT": "skipped",
                 "EVENT_NAME": event_name,
                 "CHANGES_RESULT": changes_result,
                 **{f"{key}_RESULT": "success" for key in self.F332_UNFILTERED},
@@ -2362,7 +2364,7 @@ class SprintWorkflowTests(unittest.TestCase):
             "supply-chain",
             "prose",
         }
-        self.assertEqual(needs, filtered_jobs | {"changes", "owner-compatibility", "f283-linux-release-benchmarks", "f285-linux-release-benchmarks", "no-default-features", "release-regressions", "clippy", "fmt", "doc", "package-oxml-layout", "semver-linux", "semver-macos", "semver-windows", "semver-sign"})
+        self.assertEqual(needs, filtered_jobs | {"changes", "owner-compatibility", "f283-linux-release-benchmarks", "f285-linux-release-benchmarks", "sprint-publication-dry-run", "no-default-features", "release-regressions", "clippy", "fmt", "doc", "package-oxml-layout", "semver-linux", "semver-macos", "semver-windows", "semver-sign"})
         step = self.yaml_step(gate, "Validate filtered jobs")
         environment = self.yaml_block(step, "        env:")
         self.assertEqual(
@@ -10393,6 +10395,10 @@ Pedro Assumpcao and the rdocx maintainers.
         "F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}",
         "F285_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true }}",
         "F285_RESULT: ${{ needs['f285-linux-release-benchmarks'].result }}",
+        "SPRINT_PUBLICATION_REQUIRED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true "
+        "&& inputs.owner_compatibility == false && inputs.f283_benchmark == false "
+        "&& github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' }}",
+        "SPRINT_PUBLICATION_RESULT: ${{ needs['sprint-publication-dry-run'].result }}",
         "NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}",
         "RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}",
         "CLIPPY_RESULT: ${{ needs['clippy'].result }}",
@@ -10433,6 +10439,7 @@ Pedro Assumpcao and the rdocx maintainers.
         "owner-compatibility",
         "f283-linux-release-benchmarks",
         "f285-linux-release-benchmarks",
+        "sprint-publication-dry-run",
         "semver-linux",
         "semver-macos",
         "semver-windows",
@@ -10483,12 +10490,14 @@ Pedro Assumpcao and the rdocx maintainers.
         ("semver-sign", "name: SemVer sign (${{ matrix.target }})"),
         ("f283-linux-release-benchmarks", "name: F283 Linux release benchmarks (optional)"),
         ("f285-linux-release-benchmarks", "name: F285 Linux release benchmarks"),
+        ("sprint-publication-dry-run", "name: S96.1 workspace publication dry run"),
         ("ci-gate", "name: CI gate"),
     )
     F332_GATE_CHECKS = (
         ("$OWNER_MODE", "OWNER_RESULT", "owner-compatibility"),
         ("$F283_REQUESTED", "F283_RESULT", "f283-linux-release-benchmarks"),
         ("$F285_REQUESTED", "F285_RESULT", "f285-linux-release-benchmarks"),
+        ("$SPRINT_PUBLICATION_REQUIRED", "SPRINT_PUBLICATION_RESULT", "sprint-publication-dry-run"),
         ("$SEMVER_REQUIRED", "SEMVER_LINUX", "semver-linux"),
         ("$SEMVER_REQUIRED", "SEMVER_MACOS", "semver-macos"),
         ("$SEMVER_REQUIRED", "SEMVER_WINDOWS", "semver-windows"),
@@ -10810,6 +10819,8 @@ Pedro Assumpcao and the rdocx maintainers.
                 **native,
                 "F285_REQUESTED": "true",
                 "F285_RESULT": "success",
+                "SPRINT_PUBLICATION_REQUIRED": "true",
+                "SPRINT_PUBLICATION_RESULT": "success",
             },
             "owner": {
                 **self.ci_gate_environment(
@@ -10865,6 +10876,12 @@ Pedro Assumpcao and the rdocx maintainers.
                 "github.workflow_sha == inputs.workflow_sha",
             ),
             "F285 job requires the exact normal dispatch and source identity",
+        )
+        packaging_job = self.yaml_block(ci, "  sprint-publication-dry-run:")
+        self.assertEqual(
+            self.operative_lines(self.yaml_block(packaging_job, "    if: >-")),
+            self.operative_lines(self.yaml_block(f285_job, "    if: >-")),
+            "Q4023 publication dry run requires the exact normal dispatch and source identity",
         )
         gate = self.yaml_block(ci, "  ci-gate:")
         tracked_script = self.yaml_run_script(self.yaml_steps(gate)[0])
