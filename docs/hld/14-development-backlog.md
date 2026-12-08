@@ -18787,3 +18787,359 @@ S96.1 finding under F-X285. The original count-control owner gave a typed failur
 ### Q-S961-INT-4258, Derive the scoped Paragraph fixture digest with the pinned runtime interpreter
 
 S96.1 finding under F-X285. Passive admission caught a syntax tree digest derived with a different Python version. The exact 19-line source fixture and literal operands agree. Derive the syntax tree digest under the original pinned Python 3.12.13 runtime, and require the affected source review before execution.
+
+### Q-S961-INT-4259, Preserve the Stage06 manifest fields used by actual wait readers
+
+S96.1 finding under final verification. The source-only Stage06 renderer put the revision and tree only in its nested source record. Existing observed wait intake reads the original top-level revision and tree. Preserve those original fields and predecessor links in the new disabled manifest before launching the final workspace stage.
+
+### Q-S961-INT-4260, Match the branch on the final verification source handover
+
+S96.1 finding under final verification. The first continuation expected revision and tree alone in the final source handover identity. The canonical map includes the sprint branch as well. Match all three fields at intake while keeping the original revision and tree terminal schema.
+
+### Q-S961-INT-4261, Wait for the Stage06 owner if initial receipt publication fails
+
+S96.1 finding under final verification. The first final observer could exit when publishing its initial receipt after starting the owner. Require fresh output paths and retain the merged stream and original direct wait through an initial receipt failure. Qualify no result from that failure or from an interrupted observer.
+
+### Q-S961-INT-4262, Bind the ordinary release build to the final compiler predecessor
+
+S96.1 finding under final verification. The stock release source rebind still uses the old free-lane admission. Pin the exact final continuation and its Stage06 predecessor, recheck the actual waits and the same physical lock before entering the release build, and preserve both source roles and their independent actuals.
+
+### Q-S961-INT-4263, Keep the stock build source frozen until actual child drain
+
+S96.1 finding under final verification. The inherited stock builder can leave its build streams, source freeze and physical claim after a held child result without confirmed group drain. Keep all relevant ownership through an independently observed original group drain, and retain the original result as adverse.
+
+### Q-S961-INT-4264, Bind optional Native release link operands to the same role
+
+S96.1 finding under the retained F-X286 qualification. The proposed standalone release linker checks optional native directory and library operands by argument shape. Require the actual physical library used by the same role, with stable identity and complete digest across the link, or keep the optional arguments unavailable until that evidence exists.
+
+### Q-S961-INT-4265, Refresh the two resolver cache observations for the final Mac dependency scope
+
+S96.1 finding under F-X285. The final dependency-only preflight refused two changed physical resolver index records for packaging and pluggy. Their lengths and the original package payloads remained exact. Independently verify both refreshed observations and every original cached RECORD row before the isolated offline dependency setup.
+
+### Q-S961-INT-4266, Join the exact final stock and no-site receipts before the timing install
+
+S96.1 finding under F-X285. The first final timing install rebind named the wrong formal stock root review pass. Its source also omitted the separately required no-site actual. Use the exact accepted source note and join the actual no-site audit to the same physical release wheel before installing it in the separate timing environment.
+
+### Q-S961-INT-4267, Keep the original Font proxy lifetime in Python semantic admission
+
+S96.1 finding under the retained F-X286 qualification. The first final Python callable obtained a second Font proxy for the live getter. Retain the original proxy through the setter and getter and drop both original handles before the live receipt and save. The first source was disabled and never ran.
+
+### Q-S961-INT-4268, Revise the ordinary release calibration to compare supported common operations
+
+S96.1 finding under the retained F-X286 qualification. The former stock comparison required an independently retained staging clone in Python and prepared or forced reopen in both shipping interfaces. Those operations are unavailable on the specified shipping interfaces. The user approved matching ordinary release and private Normal on their real shared public operations, including the available Native staging clone. Keep the original complete private clone, prepared and forced reopen, omission, memory and lifetime gates and the original telemetry and fallback disclosures. Attribute stock calibration only to its measured public operations. Actual qualification is pending.
+
+### Q-S961-INT-4269, Read the exact dependency direct wait label in the passive Mac renderer
+
+S96.1 finding under F-X285. The first final passive renderer expected a different label from the exact reviewed timing install record. Use its existing Direct-wait field and the actual completed dependency wait. Preserve the issued independent note and the original receipt bytes.
+
+### Q-S961-INT-4270, Apply only the held authenticated bytes for the final Result3 afterimage proof
+
+S96.1 finding under retained F-X286. The first opaque proof helper checked patch digests and later asked Git to reopen the paths for check and apply. Capture the exact reviewed buffers from stable physical descriptors and give the same bytes to both Git operations. Verify the separately reviewed final source ledger and preserve only the two expected afterimage hashes, exact inverse and repeated apply.
+
+### Q-S961-INT-4271, Keep every resident sample bound to its original admitted child
+
+S96.1 finding under the retained F-X286 qualification. The disabled monitoring leaf accepted replacement nonzero request and launch digests across phases of the same process. Reuse the exact first successful receipt identity for all later samples. Reject a changed identity before reading either the clock or the resident counters.
+
+### Q-S961-INT-4272, Rebind final PythonAll readers through the current private activation transport
+
+S96.1 finding under the retained F-X286 qualification. The prior private transport and activation gate name the old final candidate and exact reviews. Render a separately reviewed current transport and activation from original compiler, installed wheel and policy receipt fields. Preserve the original seven permitted readers and their actual dependencies without adopting the old artifacts as current.
+
+### Q-S961-INT-4273, Join the original owner and Cargo records before emitting the workspace normalization binding
+
+S96.1 finding under final verification. The first helper could bind individually positive files without joining the selected stage terminal and Cargo output to the original owner. Verify the exact owner stage pointer, Cargo child with its actual results and captured streams, and typed original process group before creating the disabled binding. The normalizer retains its original independent checks.
+
+### Q-S961-INT-4274, Keep typed Native font-selection errors in the shared calibration
+
+S96.1 finding under the retained F-X286 qualification. The first public Native worker panics when its original paragraph or accepted run path is missing. The corresponding private bridge returns the original typed error. Preserve the matching checked error and unchanged successful setter route before enabling the revised calibration worker.
+
+### Q-S961-INT-4275, Authenticate the actual stock identity wait before final Word collection
+
+S96.1 finding under final Word verification. The first installed collection handback rehashed a supplied no-site identity wait without verifying its exact path, typed direct exit and drain, and original terminal and release. Require that actual same-wheel Identity10 observation before admitting the current installed roles.
+
+### Q-S961-INT-4276, Supply the original F380 reference expected by the final Word binding
+
+S96.1 finding under final Word verification. The new binding requires an exact retained F380 reference that its future operand template omitted. Add the actual named original reference to the template with its existing reviewed provenance, and compare it against the current full physical result.
+
+### Q-S961-INT-4277, Use the final stock identity and actual RECORD in the Word collection gate
+
+S96.1 finding under final Word verification. The new handback retained a stale historical identity and historical installed RECORD comparison in a reachable scope. Use final Identity10 and the actual current installed RECORD, and keep the original historical records as evidence for their own source.
+
+### Q-S961-INT-4278, Join the Word stock WAIT stream references to their START identities
+
+S96.1 finding under final Word verification. The Word intake expected device and inode fields in the ordinary stock WAIT stream references. The original WAIT records path, size and digest. Validate those fields on the same open descriptor whose device and inode match the original START before admitting the stock wheel. Apply the same check to the CLI6 stock release capture, which reads the same original WAIT.
+
+### Q-S961-INT-4279, Verify the original private activation START before admitting retained readers
+
+S96.1 finding under the retained F-X286 qualification. The shared private to_bytes rebind compared recorded activation START references without reopening the original outer START. Rehash that file and join its typed PID, process group and stream identities to the same held captures verified by the normalized WAIT. Require the check before rendering and before launching the original reader scopes.
+
+### Q-S961-INT-4280, Bind the stock release capture to the original compiler lock
+
+S96.1 finding under final verification. The first CLI6 stock release capture could describe a replacement lock at the expected path. Compare the live held lock device and inode with the original continuation inner START bound by the current stock terminal before recording its release epoch.
+
+### Q-S961-INT-4281, Verify the pinned interpreter for the CLI6 stock release capture
+
+S96.1 finding under final verification. The first capture checked Python flags and version without verifying the interpreter binary. Rehash the held executable against the exact pinned CLI6 renderer input before the capture reads the original compiler release.
+
+### Q-S961-INT-4282, Capture the genuine latest CLI6 release before the final F320 export
+
+S96.1 finding under final Word verification. The F320 renderer needs a current CLI6 release receipt and only supplied a disabled consumer template. Capture the original direct and Cargo waits, current compiler lock and released state epoch before a later compiler enters. Independently review that exact capture before allowing the export.
+
+### Q-S961-INT-4283, Read the third compiler lane mirror from the live state schema
+
+S96.1 finding under the retained F-X286 qualification. The first F320 predecessor adapter used the normalized receipt name for the third lane when reading live claim state. Read the original nested Rust lane and require it to agree with the two top-level free lanes and the unchanged F320 release epoch.
+
+### Q-S961-INT-4284, Read the ordinary CLI source review from the original ROOT10 request
+
+S96.1 finding under final verification. The CLI6 renderer looked for the ROOT10 source review in the outer terminal. Read the pin from the original held request referenced by that terminal and join it to the same owner authority, plan and supervisor START before rendering.
+
+### Q-S961-INT-4285, Join the observed CLI6 and F320 wait to the same inner terminal
+
+S96.1 finding under final verification. The shared observer could return success after a direct zero with missing or unrelated inner owner records. Keep the genuine direct status, and require the actual role completion, authority and same typed owner identity before the observer qualifies.
+
+### Q-S961-INT-4286, Preserve separate original CLI6 and F320 WAIT fields
+
+S96.1 finding under final verification. The first shared observer added the F320 owner start reference to the ordinary CLI6 WAIT. Preserve the nine fields used for the inherited CLI role and the tenth owner start field for the F320 role.
+
+### Q-S961-INT-4287, Check the pinned interpreter before the shared build observer starts an owner
+
+S96.1 finding under final verification. The first shared build observer checked Python version and flags without checking the executable. Rehash the held approved interpreter at its exact path before admitting either owned build.
+
+### Q-S961-INT-4288, Publish the held F320 actual review pin after validating its declarations
+
+S96.1 finding under the retained F-X286 qualification. The first disabled recorder used the return of a review validator as an artifact pin. The validator returns no value. Verify the note's original declarations and independently retain the full held path, size and digest for the ordinary Native predecessor.
+
+### Q-S961-INT-4289, Reuse the actual F320 release in the F294 timing receipt
+
+S96.1 finding under final F-X294 verification. The candidate timing renderer supplied an empty F320 receipt without a producer. Use the original reviewed F320 release, recheck its exact free epoch and absent original groups while holding the same lock, and emit the F-X294 schema only while F320 is still the latest compiler.
+
+### Q-S961-INT-4290, Bind the approved public Native calibration workers to same-role release libraries
+
+S96.1 finding under the retained F-X286 qualification. The public Native entry points need the current same-role release linker inputs, the exact reviewed monitor object and the approved private cfg for Normal. Use separate owner slots and keep the stock client on its public release surface.
+
+### Q-S961-INT-4291, Qualify prior actual evidence before private F286 measurement
+
+The independent source review of private scheduler PREP2 found that an unrelated same-source JSON with six rows could satisfy its public calibration condition. Artifact, monitor, semantic, fallback and history prerequisites were otherwise checked only by hash. PREP3 binds the original public source and actual owner, direct observation, original six seats and actual review. It separately qualifies the approved warm vector against the exact fixture and two public unclocked roles and requires independently reviewed private role and route evidence. Source review and all actual operand binders are pending.
+
+### Q-S961-INT-4292, Join effective same-surface calibration profiles and shared monitor identity
+
+S96.1 finding under the retained F-X286 qualification. Public calibration independently pinned each effective profile and monitor without verifying that the two builds on a surface shared the approved normalized settings and monitor implementation. Bind the original actual profiles and shared monitor identity for each comparable pair before the public calibration begins.
+
+### Q-S961-INT-4293, Preserve the public calibration wait and partial telemetry on capture failure
+
+S96.1 finding under the retained F-X286 qualification. The public calibration owner could lose the original direct child result when flushing, syncing or reading a held stream failed. Retain the actual wait and available captures, record the failed capture separately and prevent a positive campaign result.
+
+### Q-S961-INT-4294, Consume late deferred cancellation before qualifying public calibration
+
+S96.1 finding under the retained F-X286 qualification. The public calibration owner marked its quiet context valid before leaving the deferred signal boundary. Recheck and consume late pending cancellation after that context closes and before publishing a successful summary or terminal.
+
+### Q-S961-INT-4295, Require a typed zero for every F285 compiler predecessor
+
+S96.1 finding under F-X285 final timing. The common alternate compiler verifier accepted any integer exit with a drained group. Require the original typed zero regardless of predecessor role before entering the timing gate.
+
+### Q-S961-INT-4296, Preserve the exact compiler state epoch for F285 final timing
+
+S96.1 finding under F-X285 final timing. The latest compiler receipt kept device and inode but dropped the original state change timestamp. Include ctime in nanoseconds in the producer, review and held verification so an intervening state replacement cannot reuse prior custody.
+
+### Q-S961-INT-4297, Require integer paragraph indexes in full warm semantic evidence
+
+S96.1 finding under the retained F-X286 qualification. The unclocked reducer used ordinary JSON object equality for sampled paragraphs, which allowed a Boolean false to equal the required integer zero. Enforce the exact integer type for paragraph indexes in the original, cloned and reopened observations before semantic equality.
+
+### Q-S961-INT-4298, Set Darwin monitor artifact modes on the verified file descriptors
+
+S96.1 finding under the retained F-X286 qualification. The disabled monitor compile owner applied final output modes by pathname before verifying the actual emitted files. Set the staged source and emitted artifact modes on the corresponding verified open descriptors and then capture their final states.
+
+### Q-S961-INT-4299, Format the Native warm entry point digest as explicit bytes
+
+S96.1 finding under the retained F-X286 qualification. The unclocked Native entry point reused a digest formatter that does not compile with the locked sha2 release. Use the proven bytewise hexadecimal conversion and preserve the original held input comparison.
+
+### Q-S961-INT-4300, Match unclocked Native calibration to the actual measured library and profile
+
+S96.1 finding under the retained F-X286 qualification. The calibration intake could admit an unclocked result from a different release library with the same role label. Join the exact physical Native release library and effective profile between the distinct unclocked and monitored clients before accepting same-role semantic evidence. On the affected pass, also join each link to the actual staged entry point and included source bytes from its original job.
+
+### Q-S961-INT-4301, Check the emitted monitor callback against its declared image segments
+
+S96.1 finding under the retained F-X286 qualification. The Darwin monitor inspector's initial export check did not tie the export table and callback to their declared segments. Require the table in the emitted link-edit range and the regular callback in the image's file-backed executable text before accepting the monitor metadata.
+
+### Q-S961-INT-4302, Require explicit Boolean approval for both stock build grants
+
+S96.1 finding under final verification. Structural JSON equality in the stock grant renderer accepted numeric one for separately authorized owner and producer flags. Require each decision to be the actual Boolean true before either grant can be issued.
+
+### Q-S961-INT-4303, Require the exact independent source review before writing stock grants
+
+S96.1 finding under final verification. The first stock grant renderer described an independent review prerequisite without requiring its own reviewed manifest, members or templates at invocation. Authenticate those original inputs and the fixed review before publishing either authorized record.
+
+### Q-S961-INT-4304, Bind paired calibration to the exact unclocked warm request and outputs
+
+S96.1 finding under the retained F-X286 qualification. The paired owner did not join the original unclocked warm request and operands to the direct wait and result. Require the same actual role, fixture, schedule and runtime together with both original saved and reopened archive references before accepting semantic prerequisites.
+
+### Q-S961-INT-4305, Restore the pinned Python for subprocesses in final policy verification
+
+S96.1 finding under final verification. The policy stage launched its parent with pinned Python but omitted that interpreter from the subprocess tool search path. Reuse the reviewed Python tool alias so the existing authoring conformance subprocess uses the same qualified interpreter.
+
+### Q-S961-INT-4306, Put the published Cargo package fixture outside the checkout
+
+S96.1 finding under final verification. The policy stage created a temporary published package inside the canonical Cargo workspace. Use a fresh authorized temporary root outside that workspace so the authentic published manifest and lock keep their original standalone resolution.
+
+### Q-S961-INT-4307, Restore the pinned Bash for the final policy tag fixtures
+
+S96.1 finding under final verification. The final policy environment selected the system Bash for two malformed sprint tag assertions. Use the previously qualified pinned Bash for the fixture subprocess and preserve the original adverse outputs and unchanged workflow shell.
+
+### Q-S961-INT-4308, Qualify the stock predecessor with original and affected local check receipts
+
+S96.1 finding under final verification. The stock admission expected every continuation child to have a raw zero exit. Keep the original continuation wait and all nine reported outcomes. Independently reconcile the exact approved F-X342 hash differences and substitute only the separately observed corrected policy result in the effective local gate before admitting the stock compiler.
+
+### Q-S961-INT-4309, Resolve the sealed policy working directory before comparing it to the checkout
+
+S96.1 finding under final verification. The disabled Stage10 retest owner compared the design's relative working directory directly with the absolute canonical checkout. Resolve the original design field under the exact repository and continue to use that original checkout for the actual policy child.
+
+### Q-S961-INT-4310, Resolve the original policy alias seat before checking its provenance
+
+S96.1 finding under final verification. The disabled Stage10 retest owner compared a sealed repository-relative original alias seat with an absolute directory. Resolve the original design path against the canonical checkout, then create the equivalent exact alias files only in the fresh owner seat.
+
+### Q-S961-INT-4311, Distinguish original compiler state publication from the current file change time
+
+S96.1 finding under final verification. The Stage10 latest release capture rejected a genuine state file whose creation and data modification times fall inside the original atomic release window but whose current file change time is later. Verify the original provider and the held creation and data modification times in that window. Keep the current exact named identity, file change time and digest for replay.
+
+### Q-S961-INT-4312, Run the offline policy complement with its required local process inspection
+
+S96.1 finding under final verification. The genuine offline 255-method attempt drained but reported six errors because its execution boundary blocked the suite's existing /bin/ps subprocess. Preserve that raw outcome. Re-run the exact offline selection with approved local process inspection, no registry-reading method and no change to the tests.
+
+### Q-S961-INT-4313, Join both original offline owner and child streams before recording its release
+
+S96.1 finding under final verification. The first offline release capture checked the original waited records but did not rehash the four named files on their original START identities. Require both distinct original streams for each process before publishing the current physical release.
+
+### Q-S961-INT-4314, Validate the exact offline policy workload before projecting its positive result
+
+S96.1 finding under final verification. The first positive projection did not fully join the current methods and child request to the approved offline roster and environment. Require the exact canonical test source file, sole omitted method, two original skips, original child command and timeout, and approved PATH and temporary root changes before publishing.
+
+### Q-S961-INT-4315, Match the stock admission review fields to the sealed composite contract
+
+S96.1 finding under final verification. The affected stock admission required two original continuation declarations absent from the exact independently reviewed composite source note. Consume the declared field contract and continue to verify the original terminal and review references through the sealed base evidence.
+
+### Q-S961-INT-4316, Carry the actual ROOT14 and Identity11 lineage into the F294 route handover
+
+S96.1 finding under F-X294 final verification. The updated route renderer emitted downstream instructions naming the earlier stock and identity owners. Make its exact emitted handover name the reviewed ROOT14, PREP14 and Identity11 roles without changing route acceptance.
+
+### Q-S961-INT-4317, Correct the stock producer label in the F294 intake handover
+
+S96.1 finding under F-X294 final verification. The source handover named PREP20 where the checked input is PREP14. Keep the operator handover aligned with the exact qualified producer.
+
+### Q-S961-INT-4318, Verify mixed stock source references as exact held bytes
+
+S96.1 finding under final verification. The CLI6 stock capture tried to decode reviewed Rust runner and Markdown references as JSON alongside actual receipt manifests. Verify all selected source references as exact held bytes with their original paths and digests, while retaining structured checks for actual JSON receipts.
+
+### Q-S961-INT-4319, Use the full independently reviewed stock identity runner digest
+
+S96.1 finding under final verification. The initial Identity11 invocation supplied a shortened runner digest and exited before any work. Verify and use the complete independently approved runner digest and preserve the actual rejected invocation.
+
+### Q-S961-INT-4320, Preserve genuine stock identity tool output and status separately from shell capture files
+
+S96.1 finding under final verification. The successful Identity11 direct tool invocation did not create shell capture files. Carry its actual observed merged output and typed terminal exit through explicit projections with their original tool transcript. Keep the directly unavailable external process identifier null and verify the known owned child independently.
+
+### Q-S961-INT-4321, Preserve the CLI6 atomic release chronology through F320 admission
+
+S96.1 finding under final Word verification. The original CLI6 release capture used file change time to date the atomic claim-state publication. Apply the verified Darwin birth and data modification time bracket while carrying the current complete held state identity, digest and change time into F320. Preserve the original tested default feature and package gate.
+
+### Q-S961-INT-4322, Keep the F320 capture digest helper in scope
+
+S96.1 finding under final Word verification. The original latest CLI6 capture exited before taking the compiler lock because its prior-reference loop shadowed the digest helper. Keep the adverse direct result and use a distinct local operand. No new CLI build is needed.
+
+### Q-S961-INT-4323, Verify the original CLI6 outer and owner starts in each Word intake
+
+S96.1 finding under final Word verification. The independent CLI6 actual declares the external Start and internal Owner-start separately. The inherited scope expected Start to name the internal file. Verify both original fields against their exact distinct receipts, preserve the signed original review, and keep the original package and collection requirements.
+
+### Q-S961-INT-4324, Preserve F320 release chronology for the Native and Mac timing successors
+
+S96.1 finding under final Native and Mac timing verification. The prior-release recorder and Mac adapter still age the atomic claim-state publication by its current change time. Check the verified Darwin birth and data modification time bracket through both while retaining current held metadata for exact replay.
+
+### Q-S961-INT-4325, Bind F294 parity START to its observer-owned root process
+
+S96.1 finding under F-X294. The initial combined external observer used the F285 child START schema for F294 parity. The parity ROOT-RUN START records the original direct root process. The separate controller must agree across CHILD, RELEASE and END. Preserve both sets of physical captures and use separately admissible observers for the two distinct schemas.
+
+### Q-S961-INT-4326, Use the supported no-follow compiler lane opener in the F285 timer
+
+S96.1 finding under F-X285. The final Mac timing child exited before taking the compiler lease because pathlib Path.open does not accept an opener. Keep the original no-follow flags with the built-in open and preserve the adverse receipt. No numerical command or measurement ran.
+
+### Q-S961-INT-4327, Match the independent timing source review across both F285 processes
+
+S96.1 finding under F-X285. Independent review of the disabled opener repair found that the outer and child required different fixed source review paths. Bind both to the same new review before issuing numerical authority. Keep the numerical scopes and thresholds unchanged.
+
+### Q-S961-INT-4328, Load the exact Native release helpers under their original import names
+
+S96.1 finding under final F-X286 Native verification. The disabled ordinary post-wait claim recorder loaded the producer under an alias and did not register the owned process helper. The reviewed frozen export code imports both by their original names. Reuse the exact original Native compiler ownership inputs to register the helpers before importing the unchanged frozen export code. No release or claim mutation occurred.
+
+### Q-S961-INT-4329, Bind the final private wheel renderer to the current stock and Native receipts
+
+S96.1 finding under final F-X286 Python verification. The disabled private wheel renderer still selected retired stock and identity seats and expected a field under a different name in the Native release receipt. Adopt the reviewed current stock and no-site identity inputs. Join the original Native direct wait and release journal to the actual chronological held claim state before starting any compiler. Preserve the approved production composition and exact Python phases.
+
+### Q-S961-INT-4330, Reuse the selected body table slot for scoped cell replacement
+
+S96.1 finding under F-X285, Q3928 and Q4032. Native scoped replacement selects the modeled cell and its physical body slot through the body table axis. Its direct route then repeats the complete table-axis inventory and allocation to recover that same slot. Preserve the direct table variant guard and the existing controlled-content fallback. Demonstrate the eliminated work with a source-bound control and preserve all numerical failures and thresholds. No timing cause or improvement is inferred from the source observation.
+
+### Q-S961-INT-4331, Preserve the callable Native adapter in the private wheel renderer
+
+S96.1 finding under final F-X286 Python verification. Independent review of the disabled renderer found that a local Stage06 text binding shadowed the callable Native adapter. Keep the operands distinct and revalidate the original adapter input against the current reviewed Native release recorder. The disabled review attempt launched no compiler.
+
+### Q-S961-INT-4332, Register the original monitor custody helpers before loading frozen exports
+
+S96.1 finding under F-X286 monitor preparation. The disabled Darwin monitor owner loaded frozen exports without registering the exact two module names it imports. Register the original reviewed process and producer readers under their declared names before loading frozen exports. Preserve the compile-only scope, separate Clang and linker waits, held physical files, and positive post-wait claim release. No monitor command ran from the affected source.
+
+### Q-S961-INT-4333, Admit the exact local UV RECORD metadata for the candidate wheel
+
+S96.1 finding under F-X285. Both original offline install children exited zero. The passive controller rejected the additional UV cache metadata in the installed RECORD. Preserve that typed adverse result. The audit-only successor checked the same four installer-produced metadata entries, all fourteen wheel members and all eighteen installed RECORD entries without reinstalling. The audited wheel then passed the separately reviewed public Cell witness.
+
+### Q-S961-INT-4334, Require literal boolean values in the three-row typing grant
+
+S96.1 finding under final Word verification. The first disabled typing owner accepted values supplied as JSON integers through equality to boolean template fields. Require literal true for the three original typing rows and literal false for each restricted scope field. The reviewed successor ran all three typing children and six identity sidecars successfully on the original physical installation.
+
+### Q-S961-INT-4335, Hold the original neighboring handles across Cell refusal controls
+
+S96.1 finding under the F-X285 Q4330 installed witness. The unused first witness refreshed the neighbor and outside paragraph each time and could miss a change to the original held handles. Retain both held handles through each zero or refused edit. Check their original conservative staleness after successful publication, with fresh and reopened checks kept separately. The independently reviewed revised witness passed both original installed binding shapes.
+
+### Q-S961-INT-4336, Match the actual F407 producer note fields in Word admission
+
+S96.1 finding under the final Word same-input rows. The disabled consumer expected numbered producer child and capture labels. The immutable independent review identifies those four original references as Template and Conditional. Consume those exact fields while keeping both held typed child outcomes and physical document inputs independently bound.
+
+### Q-S961-INT-4337, Require literal false on the monitor owner's restricted request flags
+
+S96.1 finding under final monitor preparation. The disabled owner required literal true for compile-only admission, but equality to the request template accepted integer zero in the remaining boolean fields. Require literal false in each restricted field and preserve the compile-only repair and original held receipt schema.
+
+### Q-S961-INT-4338, Keep the F407 same-input receipt checks callable on Python 3.9
+
+S96.1 finding under final Word verification. The first Python 3.9 worker exited before test collection because the shared receipt check supplied the Python 3.10 strict keyword to zip. Preserve the original failed attempt, explicit roster length checks, and exact two Native receipt binds. Make the shared admission compatible with both supported local interpreters before issuing a fresh request.
+
+### Q-S961-INT-4339, Match the original nested Native streams in F285 admission
+
+S96.1 finding under F-X285. The disabled Dev producer expected held captures at the top level of its predecessor wait. The current Native observer retains both references under streams. Join that exact raw schema to the actual tool result, physical release and current claim epoch.
+
+### Q-S961-INT-4340, Keep Dev recovery note names independent of their review suffix
+
+S96.1 finding under F-X285. The affected Dev owner derived recovery note names by stripping a first-pass review suffix. The affected review has a different suffix. Use an explicit recovery basename and retain the original held child and thaw requirements.
+
+### Q-S961-INT-4341, Require literal install-only authority for both F285 Dev roles
+
+S96.1 finding under F-X285. The disabled paired install owner compared the supplied request with its boolean template. Check the actual install-only flag and all restricted fields as literal booleans before invoking any offline installer. Preserve the exact role, commands and installed payload coverage.
+
+### Q-S961-INT-4342, Identify the original recipe member in the reviewed Dev build grant
+
+S96.1 finding under F-X285. The first PREP3 source review named the recipe manifest digest in the Recipe field. The original owner requires the exact sealed recipe member digest. Preserve the typed prelaunch rejection. Correct that field and recheck the complete admission before starting either build.
+
+### Q-S961-INT-4343, Enforce the cold-insertion seat projection in the sleeve projector
+
+S96.1 finding under F-X285. The PREP1 cold-insertion sleeve declared seats 4 to 11 only as data, and its projector selected nothing. PREP2 derives the eight seats from the pinned recorder schedule and refuses any declared seat that differs.
+
+### Q-S961-INT-4344, Remove the extra blank line the cold-insertion native observer inserts
+
+S96.1 finding under F-X285. The PREP1 native observer insertion added a second blank line after the snapshot alias. PREP2 inserts the lifted observer without it. The lifted Q3929 and Q3946 text keeps its reviewed formatting and the patched diagnostic trees never enter a format gate.
+
+### Q-S961-INT-4345, Render the cold-insertion review note name as a code span
+
+S96.1 finding under F-X285. The PREP1 sleeve handover escaped the backticks around the fixed review note name. PREP2 renders it as a code span.
+
+### Q-S961-INT-4346, Accept the installer wait seats in sorted terminal order
+
+S96.1 finding under F-X285. The flat Dev counter-history owner PREP1 required the installer role waits in VENV, INSTALL, AUDIT key order, while the installer terminal is written with sorted keys. It would refuse the genuine positive install. PREP2 compares the exact wait set and checks each seat by name.
+
+### Q-S961-INT-4347, Accept the history method maps in sorted terminal order
+
+S96.1 finding under F-X285. The flat Dev counter-history observer PREP1 compared PAIRED.json and END.json method keys with the ordered method tuple, while both files are written with sorted keys. A fully positive run could never exit zero. PREP2 compares the exact method set and keeps the ordered method list from the owner.
