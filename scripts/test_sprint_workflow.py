@@ -1256,6 +1256,13 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(published).hexdigest(),
                          "50b3e43c22f44f276537eea506b1e40136945fb8f9228d64a4bf50f5d4c244f8")
 
+    def test_s961_release_notes_preserve_published_v0170_history(self) -> None:
+        # Immutable published v0.17.0 suffix at eb980e94c, including both families.
+        changelog = (workflow.REPO / "CHANGELOG.md").read_bytes()
+        published = changelog[changelog.index(b"## v0.17.0\n"):]
+        self.assertEqual(hashlib.sha256(published).hexdigest(),
+                         "ba85e5a908604fbc2a88904d097f4f52e24dc859cc0208429519717e5e9b5195")
+
     def test_s96_release_notes_keep_exact_family_contribution_inventory(self) -> None:
         changelog = (workflow.REPO / "CHANGELOG.md").read_text()
         for tag, issues, pulls, users in (
