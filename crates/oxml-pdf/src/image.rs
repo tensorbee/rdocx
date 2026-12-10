@@ -539,6 +539,8 @@ struct EmfState {
     brush: Option<tiny_skia::Color>,
     fill_rule: tiny_skia::FillRule,
     current: (f64, f64),
+    /// Raster coverage the clipping region allows, or no clipping.
+    clip: Option<tiny_skia::Mask>,
 }
 
 impl Default for EmfState {
@@ -554,6 +556,7 @@ impl Default for EmfState {
             brush: Some(tiny_skia::Color::WHITE),
             fill_rule: tiny_skia::FillRule::EvenOdd,
             current: (0.0, 0.0),
+            clip: None,
         }
     }
 }
@@ -894,9 +897,96 @@ impl EmfPlayer {
                     self.stroke(&path, state.pen, pixmap);
                 }
             }
+            67 => {
+                let path = self
+                    .closed_path
+                    .take()
+                    .or_else(|| self.path.take().and_then(tiny_skia::PathBuilder::finish))?;
+                self.clip(Some(&path), emf_u32(record, 8)?, pixmap)?;
+            }
+            29 | 30 => {
+                let (left, top) = pair(8)?;
+                let (right, bottom) = pair(16)?;
+                let mut builder = tiny_skia::PathBuilder::new();
+                self.add_polyline(
+                    &mut builder,
+                    &[(left, top), (right, top), (right, bottom), (left, bottom)],
+                    true,
+                );
+                let mode = if kind == 30 { 1 } else { 4 };
+                self.clip(builder.finish().as_ref(), mode, pixmap)?;
+            }
+            75 => {
+                let size = usize::try_from(emf_u32(record, 8)?).ok()?;
+                let mode = emf_u32(record, 12)?;
+                if size == 0 {
+                    if mode != 5 {
+                        return None;
+                    }
+                    self.state.clip = None;
+                    return Some(());
+                }
+                let region = record.get(16..16usize.checked_add(size)?)?;
+                let count = usize::try_from(emf_u32(region, 8)?).ok()?;
+                let device =
+                    |value: i32, origin: f64| ((f64::from(value) - origin) * self.scale) as f32;
+                let mut builder = tiny_skia::PathBuilder::new();
+                for index in 0..count {
+                    let at = 32usize.checked_add(index.checked_mul(16)?)?;
+                    let rect = tiny_skia::Rect::from_ltrb(
+                        device(emf_i32(region, at)?, self.origin.0),
+                        device(emf_i32(region, at + 4)?, self.origin.1),
+                        device(emf_i32(region, at + 8)?, self.origin.0),
+                        device(emf_i32(region, at + 12)?, self.origin.1),
+                    );
+                    if let Some(rect) = rect {
+                        builder.push_rect(rect);
+                    }
+                }
+                self.clip(builder.finish().as_ref(), mode, pixmap)?;
+            }
             81 => self.stretch_dib(record, pixmap)?,
             _ => {}
         }
+        Some(())
+    }
+
+    /// Combines a region with the clipping region by a GDI RGN_* mode: AND,
+    /// OR, XOR, DIFF or COPY. No path is the empty region.
+    fn clip(
+        &mut self,
+        path: Option<&tiny_skia::Path>,
+        mode: u32,
+        pixmap: &tiny_skia::Pixmap,
+    ) -> Option<()> {
+        if !(1..=5).contains(&mode) {
+            return None;
+        }
+        let mut region = tiny_skia::Mask::new(pixmap.width(), pixmap.height())?;
+        if let Some(path) = path {
+            region.fill_path(
+                path,
+                self.state.fill_rule,
+                true,
+                tiny_skia::Transform::identity(),
+            );
+        }
+        let current = self.state.clip.take();
+        if mode != 5 {
+            for (index, value) in region.data_mut().iter_mut().enumerate() {
+                let c = current
+                    .as_ref()
+                    .map_or(255, |clip| u32::from(clip.data()[index]));
+                let r = u32::from(*value);
+                *value = match mode {
+                    1 => c * r / 255,
+                    2 => c.max(r),
+                    3 => c + r - 2 * c * r / 255,
+                    _ => c * (255 - r) / 255,
+                } as u8;
+            }
+        }
+        self.state.clip = Some(region);
         Some(())
     }
 
@@ -1026,7 +1116,7 @@ impl EmfPlayer {
             &paint,
             self.state.fill_rule,
             tiny_skia::Transform::identity(),
-            None,
+            self.state.clip.as_ref(),
         );
         self.drew = true;
     }
@@ -1074,7 +1164,7 @@ impl EmfPlayer {
             &paint,
             &stroke,
             tiny_skia::Transform::identity(),
-            None,
+            self.state.clip.as_ref(),
         );
         self.drew = true;
     }
@@ -1190,6 +1280,14 @@ impl EmfPlayer {
                 if !(0.0..1.0).contains(&u) || !(0.0..1.0).contains(&v) {
                     continue;
                 }
+                let coverage = self
+                    .state
+                    .clip
+                    .as_ref()
+                    .map_or(255, |clip| clip.data()[y as usize * width + x as usize]);
+                if coverage == 0 {
+                    continue;
+                }
                 let s = if let Some(bitmap) = &bitmap {
                     let sx = (source.0 + u * span.0).floor();
                     let sy = if bottom_up {
@@ -1211,13 +1309,28 @@ impl EmfPlayer {
                     [0; 3]
                 };
                 let at = (y as usize * width + x as usize) * 4;
-                let d = pixmap.pixels()[at / 4].demultiply();
+                let premultiplied = pixmap.pixels()[at / 4];
+                let d = premultiplied.demultiply();
                 let d = [d.red(), d.green(), d.blue()];
+                let under = [
+                    premultiplied.red(),
+                    premultiplied.green(),
+                    premultiplied.blue(),
+                    premultiplied.alpha(),
+                ];
                 let pixel = &mut pixmap.data_mut()[at..at + 4];
                 for channel in 0..3 {
                     pixel[channel] = emf_rop(rop, p[channel], s[channel], d[channel]);
                 }
                 pixel[3] = 255;
+                if coverage < 255 {
+                    let coverage = u32::from(coverage);
+                    for channel in 0..4 {
+                        pixel[channel] = ((u32::from(pixel[channel]) * coverage
+                            + u32::from(under[channel]) * (255 - coverage))
+                            / 255) as u8;
+                    }
+                }
                 self.drew = true;
             }
         }
@@ -2414,6 +2527,80 @@ mod tests {
             );
         }
     }
+    #[test]
+    fn emf_clipping_limits_fills_and_bitmaps_until_reset_or_restore() {
+        let painted = |decoded: &DecodedImage, x: usize, y: usize| {
+            decoded
+                .alpha
+                .as_ref()
+                .is_none_or(|alpha| alpha[y * decoded.width as usize + x] != 0)
+        };
+        let clip_path = vec![
+            fx281_record(&[59, 8]),
+            fx281_record(&[43, 24, 5, 5, 15, 15]),
+            fx281_record(&[60, 8]),
+            fx281_record(&[67, 12, 5]),
+        ];
+        let fill = vec![
+            fx281_record(&[39, 24, 1, 0, 0x0000ff00, 0]),
+            fx281_record(&[37, 12, 1]),
+            fx281_record(&[37, 12, 0x8000_0008]),
+            fx281_record(&[43, 24, 0, 0, 20, 20]),
+        ];
+        let (info, bits) = fx281_dib(24, false);
+        let bitmap = vec![fx281_stretch(
+            &info,
+            &bits,
+            [0, 0, 2, 2],
+            [0, 0, 20, 20],
+            0x00cc0020,
+        )];
+        let region = fx281_record(&[75, 64, 48, 5, 32, 1, 1, 16, 5, 5, 15, 15, 5, 5, 15, 15]);
+        let cases = [
+            (
+                "path then fill",
+                vec![clip_path.clone(), fill.clone()],
+                false,
+            ),
+            ("path then bitmap", vec![clip_path.clone(), bitmap], false),
+            (
+                "clip rectangle",
+                vec![vec![fx281_record(&[30, 24, 5, 5, 15, 15])], fill.clone()],
+                false,
+            ),
+            ("device region", vec![vec![region], fill.clone()], false),
+            (
+                "region reset",
+                vec![
+                    clip_path.clone(),
+                    vec![fx281_record(&[75, 16, 0, 5])],
+                    fill.clone(),
+                ],
+                true,
+            ),
+            (
+                "restore",
+                vec![
+                    vec![fx281_record(&[33, 8])],
+                    clip_path,
+                    vec![fx281_record(&[34, 12, (-1i32) as u32])],
+                    fill,
+                ],
+                true,
+            ),
+        ];
+        for (name, groups, outside) in cases {
+            let decoded = decode_image(&fx281_records(groups.concat()), "image/emf")
+                .unwrap_or_else(|| panic!("{name}: must paint"));
+            assert!(painted(&decoded, 80, 80), "{name}: inside the clip");
+            assert_eq!(
+                painted(&decoded, 16, 16),
+                outside,
+                "{name}: outside the clip"
+            );
+        }
+    }
+
     #[test]
     fn fx281_source_independent_rop_omits_bitmap_but_source_dependent_rop_refuses() {
         for (rop, expected) in [
