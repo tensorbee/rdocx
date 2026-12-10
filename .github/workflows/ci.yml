@@ -1790,13 +1790,14 @@ jobs:
 
 
   sprint-publication-dry-run:
-    name: S96.1 workspace publication dry run
+    name: Workspace publication dry run
     if: >-
-      github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true &&
-      inputs.owner_compatibility == false && inputs.f283_benchmark == false &&
-      github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' &&
+      github.repository == 'tensorbee/rdocx' && (
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == false &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sprint/')) &&
       github.sha == inputs.source_sha && github.ref == inputs.source_ref &&
-      github.workflow_sha == inputs.workflow_sha
+      github.workflow_sha == inputs.workflow_sha))
     runs-on: ubuntu-24.04
     timeout-minutes: 100
     permissions:
@@ -1805,7 +1806,7 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         timeout-minutes: 5
         with:
-          ref: ${{ inputs.source_sha }}
+          ref: ${{ inputs.source_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         timeout-minutes: 5
@@ -1825,7 +1826,7 @@ jobs:
           EXPECTED_REF: ${{ inputs.source_ref }}
           EXPECTED_WORKFLOW_SHA: ${{ inputs.workflow_sha }}
           ACTUAL_WORKFLOW_SHA: ${{ github.workflow_sha }}
-          PACKAGING_MODE: ${{ inputs.f285_benchmark == true && inputs.owner_compatibility == false && inputs.f283_benchmark == false }}
+          PACKAGING_MODE: ${{ github.event_name == 'push' || inputs.owner_compatibility == false }}
         run: |
           python -I -B - <<'PYTHON'
           from hashlib import sha256
@@ -2074,15 +2075,19 @@ jobs:
 
 
           def selected_dispatch(env):
-              head = env["EXPECTED_SHA"]
-              workflow_sha = env["EXPECTED_WORKFLOW_SHA"]
-              ref = "refs/heads/sprint/s96.1"
-              need(env["GITHUB_EVENT_NAME"] == "workflow_dispatch" and env["GITHUB_REPOSITORY"] == "tensorbee/rdocx"
-                   and env["PACKAGING_MODE"] == "true" and env["GITHUB_SHA"] == head
-                   and env["GITHUB_REF"] == env["EXPECTED_REF"] == ref
-                   and env["ACTUAL_WORKFLOW_SHA"] == workflow_sha
+              head = env["GITHUB_SHA"]
+              workflow_sha = env["ACTUAL_WORKFLOW_SHA"]
+              ref = env["GITHUB_REF"]
+              if env["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+                  need((env["EXPECTED_SHA"], env["EXPECTED_REF"], env["EXPECTED_WORKFLOW_SHA"]) == (head, ref, workflow_sha)
+                       and (ref == "refs/heads/main" or re.fullmatch(r"refs/heads/sprint/[^/]+", ref)),
+                       "exact selected dispatch, checkout SHA, main or sprint branch and workflow SHA required")
+              else:
+                  need(env["GITHUB_EVENT_NAME"] == "push" and ref == "refs/heads/main",
+                       "push publication dry run runs only on main")
+              need(env["GITHUB_REPOSITORY"] == "tensorbee/rdocx" and env["PACKAGING_MODE"] == "true"
                    and all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (head, workflow_sha)),
-                   "exact selected dispatch, checkout SHA, branch and workflow SHA required")
+                   "exact repository, packaging mode, checkout SHA and workflow SHA required")
 
               return head, workflow_sha, ref
 
@@ -2096,9 +2101,16 @@ jobs:
                       and result["cancelled"] is result["timeout"] is False)
 
 
-          def exact_archives(directory, expected):
+          def exact_archives(directory, expected, evidence):
               actual = {path.name: path for path in directory.glob("*.crate")}
-              need(set(actual) == set(expected), "exact 22 raw .crate outputs required")
+              listing = sorted(str(path.relative_to(directory.parent)) for path in directory.parent.rglob("*.crate"))
+              record(evidence / "ARCHIVES.json", {"directory": str(directory), "expected": sorted(expected),
+                                                  "found": sorted(actual), "package_crate_listing": listing})
+              print(f"expected .crate outputs in {directory}: {sorted(expected)}", flush=True)
+              print(f"found .crate outputs in {directory}: {sorted(actual)}", flush=True)
+              need(set(actual) == set(expected),
+                   f"exact 22 raw .crate outputs required, missing {sorted(set(expected) - set(actual))}, "
+                   f"unexpected {sorted(set(actual) - set(expected))}")
               return actual
 
 
@@ -2166,9 +2178,11 @@ jobs:
                    "actual Cargo process start differs")
               same_checkout(repo, head, tree, lock, workflow)
 
-              archives = base / "target/package"
+              # Cargo 1.97 `publish --workspace` writes each tarball to target/package/tmp-crate and
+              # copies it into the tmp-registry overlay. Nothing is left directly in target/package.
+              archives = base / "target/package/tmp-crate"
               expected = {f"{name}-{values[1]}.crate": name for name, values in specs.items()}
-              actual = exact_archives(archives, expected)
+              actual = exact_archives(archives, expected, evidence)
               observed = []
               identities = set()
               retained = evidence / "archives"
@@ -2253,7 +2267,7 @@ jobs:
           F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}
           F285_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true }}
           F285_RESULT: ${{ needs['f285-linux-release-benchmarks'].result }}
-          SPRINT_PUBLICATION_REQUIRED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true && inputs.owner_compatibility == false && inputs.f283_benchmark == false && github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' }}
+          SPRINT_PUBLICATION_REQUIRED: ${{ github.repository == 'tensorbee/rdocx' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == false && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sprint/')))) }}
           SPRINT_PUBLICATION_RESULT: ${{ needs['sprint-publication-dry-run'].result }}
           NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}
           RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}

@@ -2502,11 +2502,33 @@ def _semver_external_work(prefix):
     return root
 
 
+def _semver_strip_windows_verbatim(value):
+    text = str(value)
+    head = text[:8].upper()
+    if head in ('\\\\?\\UNC\\', '//?/UNC/'):
+        return '\\\\' + text[8:]
+    if text.startswith('\\\\?\\') or text.startswith('//?/'):
+        return text[4:]
+    return text
+
+
 def _semver_path(value, target):
-    path = PureWindowsPath(value) if target.endswith('msvc') else PurePosixPath(value)
+    if target.endswith('msvc'):
+        path = PureWindowsPath(_semver_strip_windows_verbatim(value))
+    else:
+        path = PurePosixPath(value)
     if not path.is_absolute() or '..' in path.parts:
         raise ValueError('invalid absolute producer path binding')
     return path
+
+
+def _semver_canonical_path(value, target):
+    if target.endswith('msvc'):
+        text = _semver_strip_windows_verbatim(value)
+        if os.name == 'nt':
+            text = _semver_strip_windows_verbatim(Path(text).resolve())
+        return _semver_path(text, target)
+    return _semver_path(str(Path(value).resolve()), target)
 
 
 
@@ -2521,17 +2543,19 @@ def _semver_row_identity(kind, crate, version, baseline, view, common, extra=Non
 
 
 def _semver_generated_side(source_root, target_root, crate, version, view, common, row_directory, role, before_projects):
+    target_triple = common['target']
+    source_canonical = _semver_canonical_path(source_root, target_triple)
     source_root, target_root = Path(source_root).resolve(), Path(target_root).resolve()
     candidates = []
     for manifest in (target_root/'semver-checks').glob('*/Cargo.toml'):
         state=_semver_project_state(manifest)
-        if before_projects.get(str(manifest.resolve()))==state:
+        if before_projects.get(_semver_strip_windows_verbatim(manifest.resolve()))==state or before_projects.get(str(manifest.resolve()))==state:
             continue
         data = tomllib.loads(manifest.read_text())
         dependency = data.get('dependencies',{}).get(crate)
         if data.get('package',{}).get('name') != 'placeholder' or not isinstance(dependency,dict) or not dependency.get('path'):
             continue
-        if Path(dependency['path']).resolve() != source_root:
+        if _semver_canonical_path(dependency['path'], target_triple) != source_canonical:
             continue
         if dependency.get('default-features',True) is not True:
             continue
@@ -2557,7 +2581,7 @@ def _semver_generated_side(source_root, target_root, crate, version, view, commo
                 continue
         if _semver_hash(manifest.parent/'Cargo.lock') != before:
             raise ValueError('auxiliary generated metadata changed actual tool lock')
-        packages = [p for p in observed['packages'] if p['name']==crate and Path(p['manifest_path']).resolve()==source_root/'Cargo.toml']
+        packages = [p for p in observed['packages'] if p['name']==crate and _semver_canonical_path(p['manifest_path'], target_triple)==source_canonical/'Cargo.toml']
         if len(packages)!=1 or packages[0]['version'] != version or packages[0]['source'] is not None:
             raise ValueError('generated metadata does not bind exact source/version')
         package = packages[0]
@@ -2570,9 +2594,11 @@ def _semver_generated_side(source_root, target_root, crate, version, view, commo
         node = next(n for n in observed['resolve']['nodes'] if n['id']==package['id'])
         if not set(dependency.get('features',[])).issubset(node['features']):
             raise ValueError('explicit generated features missing from effective side')
-        target = Path(observed['target_directory']).resolve()
-        if not target.is_relative_to(manifest.parent.resolve()):
+        target_canonical = _semver_canonical_path(observed['target_directory'], target_triple)
+        project_canonical = _semver_canonical_path(manifest.parent, target_triple)
+        if not target_canonical.is_relative_to(project_canonical):
             raise ValueError('generated target is shared/outside its actual project')
+        target = Path(_semver_strip_windows_verbatim(observed['target_directory'])).resolve() if target_triple.endswith('msvc') and os.name == 'nt' else Path(observed['target_directory']).resolve()
         doc = target/common['target']/'doc'/(libraries[0]['name'].replace('-','_')+'.json')
         document = _semver_read(doc)
         if document['crate_version'] != version or document['index'][str(document['root'])]['name'] != libraries[0]['name']:
@@ -2581,13 +2607,13 @@ def _semver_generated_side(source_root, target_root, crate, version, view, commo
         local.mkdir()
         refs = {name:_semver_keep(path,row_directory,role+'/'+name) for name,path in (
             ('Cargo.toml',manifest),('Cargo.lock',manifest.parent/'Cargo.lock'),('lib.rs',manifest.parent/'lib.rs'),('subject.json',doc))}
-        qualified.append({'source_root':str(source_root),'project':str(manifest.parent.resolve()),'target':str(target),'json_path':str(doc),
+        qualified.append({'source_root':str(source_canonical),'project':str(project_canonical),'target':str(target_canonical),'json_path':str(_semver_canonical_path(doc, target_triple)),
             'manifest':refs['Cargo.toml'],'lock':refs['Cargo.lock'],'lib':refs['lib.rs'],'json':refs['subject.json'],
             'metadata':_semver_existing_ref(row_directory,role+'-metadata.stdout'),
             'metadata_process':_semver_existing_ref(row_directory,role+'-metadata.process.json'),
             'effective_features':node['features'],'available_features':sorted(declared),'requested_features':dependency.get('features',[]),
             'subject_package_id':package['id'],'library':libraries[0]['name'],'json_format':document['format_version'],
-            'generation_before':before_projects.get(str(manifest.resolve())),'generation_after':_semver_project_state(manifest),
+            'generation_before':before_projects.get(_semver_strip_windows_verbatim(manifest.resolve())) or before_projects.get(str(manifest.resolve())),'generation_after':_semver_project_state(manifest),
             'configuration_cwd':str(REPO.resolve()),'metadata_qualification':'post-tool locked/offline observation, original cwd/config and unchanged generated lock'})
     if len(qualified)!=1:
         raise ValueError('no unique fully qualified actual generated side')
@@ -3437,10 +3463,11 @@ def _semver_existing_ref(root, relative):
 def _semver_preserve_failed_generated(roots, destination, target, error):
     retained=[]
     for role,source,target_root in roots:
+        source_canonical=_semver_canonical_path(source,target)
         for manifest in (Path(target_root)/'semver-checks').glob('*/Cargo.toml'):
             data=tomllib.loads(manifest.read_text())
             dependencies=data.get('dependencies',{})
-            if data.get('package',{}).get('name')!='placeholder' or not any(isinstance(d,dict) and d.get('path') and Path(d['path']).resolve()==Path(source).resolve() for d in dependencies.values()):continue
+            if data.get('package',{}).get('name')!='placeholder' or not any(isinstance(d,dict) and d.get('path') and _semver_canonical_path(d['path'],target)==source_canonical for d in dependencies.values()):continue
             prefix='failed/'+role+'/'+manifest.parent.name+'/'
             for name in ('Cargo.toml','Cargo.lock','lib.rs'):
                 path=manifest.parent/name
@@ -3559,7 +3586,7 @@ def _semver_project_state(manifest):
 
 
 def _semver_snapshot_projects(target_root):
-    return {str(p.resolve()):_semver_project_state(p) for p in (Path(target_root)/'semver-checks').glob('*/Cargo.toml')}
+    return {_semver_strip_windows_verbatim(p.resolve()):_semver_project_state(p) for p in (Path(target_root)/'semver-checks').glob('*/Cargo.toml')}
 
 
 def _semver_resolve_role(path, roles, target):
@@ -4716,7 +4743,7 @@ def compatibility_process(argv: list[str], cwd: Path, env: dict, timeout: int, l
         try:
             raw = subprocess.check_output(
                 ["/bin/ps", "-p", str(child.pid), "-o", "pid=,ppid=,uid=,pgid=,lstart="],
-                env=dict(os.environ, LC_ALL="C"), timeout=5).decode().strip()
+                env=dict(os.environ, LC_ALL="C"), timeout=30).decode().strip()
         except subprocess.CalledProcessError as error:
             if error.returncode == 1 and not error.output and child.poll() is not None:
                 lease["identity_state"] = "exited-before-observation"
@@ -4733,7 +4760,7 @@ def compatibility_process(argv: list[str], cwd: Path, env: dict, timeout: int, l
 
     def group_is_gone():
         raw = subprocess.check_output(["/bin/ps", "-axo", "pgid="],
-                                      env=dict(os.environ, LC_ALL="C"), timeout=5).decode()
+                                      env=dict(os.environ, LC_ALL="C"), timeout=30).decode()
         groups = raw.split()
         if not all(value.isdecimal() for value in groups):
             raise ValueError("compatibility process-group observation is unavailable")

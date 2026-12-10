@@ -20613,9 +20613,17 @@ mod tests {
         }
 
         // R1 and R2, the restart owner rows. Kills a registry that never
-        // yields and one that drops the rows in its place.
+        // yields and one that drops the rows in its place on qualified targets,
+        // and proves fallback on non-qualified targets.
         let mut restart_input = fx300_restart_plain_input();
         restart_input.images = fx301_registry_input().images;
+        if restart_owner_backing_request_reservation().is_none() {
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.layout(&restart_input).unwrap();
+            assert!(engine.restart_owner_rows.is_none());
+            assert!(engine.retained_media_registry.is_some());
+            return;
+        }
         for (leg, over) in [("R1", false), ("R2", true)] {
             let mut engine = Engine::new_deterministic().unwrap();
             engine.layout(&restart_input).unwrap();
@@ -26359,58 +26367,62 @@ mod tests {
         assert_layout_results_equal(&reference_cold, &reference_warm);
         let reference_writes = reference_engine.restart_identity_memo_computations();
 
-        // Work, after every semantic result above: the old writer runs only
-        // for nonplain, changed or not-proved owners.
-        assert_eq!(
-            (
-                warm_writes,
-                edited_writes,
-                language_writes,
-                equal_new_writes,
-                retry_writes,
-                reference_writes
-            ),
-            (1, 2, 1, blocks, 2 * blocks, 2 * (blocks + 1))
-        );
+        if restart_owner_backing_request_reservation().is_none() {
+            assert!(engine.restart_owner_rows.is_none());
+        } else {
+            // Work, after every semantic result above: the old writer runs only
+            // for nonplain, changed or not-proved owners.
+            assert_eq!(
+                (
+                    warm_writes,
+                    edited_writes,
+                    language_writes,
+                    equal_new_writes,
+                    retry_writes,
+                    reference_writes
+                ),
+                (1, 2, 1, blocks, 2 * blocks, 2 * (blocks + 1))
+            );
 
-        // GREEN-only: sidecar rows, traversal counts and owner-proof states.
-        let input = fx300_restart_plain_input();
-        let mut engine = Engine::new_deterministic().unwrap();
-        engine.layout(&input).unwrap();
-        let rows = engine.restart_owner_rows.as_ref().unwrap();
-        let plain = (0..blocks).filter(|index| *index != 3).collect::<Vec<_>>();
-        assert_eq!(
-            rows.iter().map(|(ordinal, _)| *ordinal).collect::<Vec<_>>(),
-            plain
-        );
-        for (ordinal, owner) in rows {
-            let strong = owner.upgrade().unwrap();
-            assert!(Arc::ptr_eq(&strong, &input.document.body.content[*ordinal]));
+            // GREEN-only: sidecar rows, traversal counts and owner-proof states.
+            let input = fx300_restart_plain_input();
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.layout(&input).unwrap();
+            let rows = engine.restart_owner_rows.as_ref().unwrap();
+            let plain = (0..blocks).filter(|index| *index != 3).collect::<Vec<_>>();
+            assert_eq!(
+                rows.iter().map(|(ordinal, _)| *ordinal).collect::<Vec<_>>(),
+                plain
+            );
+            for (ordinal, owner) in rows {
+                let strong = owner.upgrade().unwrap();
+                assert!(Arc::ptr_eq(&strong, &input.document.body.content[*ordinal]));
+            }
+            FX300_RESTART_ROW_SEARCHES.set(0);
+            FX300_RESTART_ROW_HITS.set(0);
+            FX300_RESTART_ROW_SEARCH_COMPARISONS.set(0);
+            FX300_RESTART_ROW_SEAL_COMPARISONS.set(0);
+            engine.layout(&input).unwrap();
+            // Each search is a binary search over the 29 sealed rows, at most
+            // ceil(log2 29) + 1 comparisons, and the replacement seals once.
+            let per_search = 29usize.next_power_of_two().ilog2() as usize + 1;
+            let comparisons = FX300_RESTART_ROW_SEARCH_COMPARISONS.get();
+            // Every search compares at least once, at most ceil(log2 29) + 1 times.
+            assert!(
+                FX300_RESTART_ROW_SEARCHES.get() <= comparisons
+                    && comparisons <= FX300_RESTART_ROW_SEARCHES.get() * per_search,
+                "{comparisons} matcher comparisons"
+            );
+            assert_eq!(FX300_RESTART_ROW_SEAL_COMPARISONS.get(), 28);
+            // Block 3 searches once, then its computed slot skips the rows.
+            assert_eq!(
+                (
+                    FX300_RESTART_ROW_SEARCHES.get(),
+                    FX300_RESTART_ROW_HITS.get()
+                ),
+                (30 + 29 + 29, 29 * 3)
+            );
         }
-        FX300_RESTART_ROW_SEARCHES.set(0);
-        FX300_RESTART_ROW_HITS.set(0);
-        FX300_RESTART_ROW_SEARCH_COMPARISONS.set(0);
-        FX300_RESTART_ROW_SEAL_COMPARISONS.set(0);
-        engine.layout(&input).unwrap();
-        // Each search is a binary search over the 29 sealed rows, at most
-        // ceil(log2 29) + 1 comparisons, and the replacement seals once.
-        let per_search = 29usize.next_power_of_two().ilog2() as usize + 1;
-        let comparisons = FX300_RESTART_ROW_SEARCH_COMPARISONS.get();
-        // Every search compares at least once, at most ceil(log2 29) + 1 times.
-        assert!(
-            FX300_RESTART_ROW_SEARCHES.get() <= comparisons
-                && comparisons <= FX300_RESTART_ROW_SEARCHES.get() * per_search,
-            "{comparisons} matcher comparisons"
-        );
-        assert_eq!(FX300_RESTART_ROW_SEAL_COMPARISONS.get(), 28);
-        // Block 3 searches once, then its computed slot skips the rows.
-        assert_eq!(
-            (
-                FX300_RESTART_ROW_SEARCHES.get(),
-                FX300_RESTART_ROW_HITS.get()
-            ),
-            (30 + 29 + 29, 29 * 3)
-        );
 
         let mut paragraph = CT_P::new();
         paragraph.add_run("fx300 owner");
@@ -26659,6 +26671,13 @@ mod tests {
         let blocks = input.document.body.content.len();
         let mut engine = Engine::new_deterministic().unwrap();
         let cold = engine.layout(&input).unwrap();
+        if restart_owner_backing_request_reservation().is_none() {
+            assert!(engine.restart_owner_rows.is_none());
+            for owner in &input.document.body.content {
+                assert_eq!(Arc::weak_count(owner), 0);
+            }
+            return;
+        }
         // Borrow only: a cloned row would be an added observer Weak.
         let rows = engine.restart_owner_rows.as_ref().unwrap();
         assert_eq!(rows.len(), blocks - 1);

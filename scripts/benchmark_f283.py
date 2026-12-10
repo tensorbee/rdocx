@@ -1671,6 +1671,28 @@ def hosted_cargo_event(capture,source,target,version,ordinary_environment,outer_
     return selected
 
 
+def hosted_missing_cache(diagnostic, lock_packages, source):
+    """Admit only the two offline diagnostics that mean a locked registry input is not cached.
+
+    A cached index without the crate archive fails to download it. A runner with no cached
+    index fails earlier, at resolution, naming the registry package a workspace member needs.
+    """
+    registry = {(row['name'], row['version']) for row in lock_packages if row.get('source', '').startswith('registry+')}
+    members = {(row['name'], row['version']) for row in lock_packages if 'source' not in row}
+    archive = re.fullmatch(r"error: failed to download `([A-Za-z0-9_-]+) v([^`\r\n]+)`\n\nCaused by:\n  attempting to make an HTTP request, but --offline was specified", diagnostic)
+    if archive is not None:
+        return (archive[1], archive[2]) in registry
+    index = re.fullmatch(r"error: no matching package named `([A-Za-z0-9_-]+)` found\nlocation searched: crates\.io index\n"
+                         r"required by package `([A-Za-z0-9_-]+) v([^ `\r\n]+) \(([^`\r\n]+)\)`\n"
+                         r"note: offline mode \(via `--offline`\) can sometimes cause surprising resolution failures\n"
+                         r"help: if this error is too confusing you may wish to retry without `--offline`", diagnostic)
+    if index is None:
+        return False
+    member = Path(index[4])
+    return (any(name == index[1] for name, _ in registry) and (index[2], index[3]) in members
+            and member.is_absolute() and member.resolve().is_relative_to(Path(source).resolve()) and (member / 'Cargo.toml').is_file())
+
+
 def hosted_main():
     import time
     import tomllib
@@ -1766,10 +1788,8 @@ def hosted_main():
         require(fetch['failure'] is None and not fetch['capture_errors'] and fetch['group_drained'], 'Offline cache preflight incomplete')
         if fetch['exit'] != 0:
             diagnostic = Path(fetch['stderr']['path']).read_text().strip()
-            match = re.fullmatch(r"error: failed to download `([A-Za-z0-9_-]+) v([^`\r\n]+)`\n\nCaused by:\n  attempting to make an HTTP request, but --offline was specified", diagnostic)
             lock_packages = tomllib.loads((source / 'Cargo.lock').read_text())['package']
-            require(recipe['locked_fetch_network_authorized'] is True and match is not None
-                    and any(row['name'] == match[1] and row['version'] == match[2] and row.get('source', '').startswith('registry+') for row in lock_packages),
+            require(recipe['locked_fetch_network_authorized'] is True and hosted_missing_cache(diagnostic, lock_packages, source),
                     'Offline failure is not the literal approved locked-registry missing-cache diagnostic')
             fetch_env = dict(env); fetch_env['CARGO_NET_OFFLINE'] = 'false'
             fetched = None

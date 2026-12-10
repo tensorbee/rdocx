@@ -25813,6 +25813,16 @@ def test_fx304_late_graph_refusal_is_unchanged(tmp_path):
         print("FX304_LATE_REFUSAL", name, type(refused.value).__name__, str(refused.value))
     assert path.read_bytes() == package
 
+def _require_external_env(primary, required=None):
+    present_primary = [name for name in primary if name in os.environ]
+    if not present_primary:
+        pytest.skip(f"external fixture env vars not set: {', '.join(primary)}")
+    all_names = tuple(primary) if required is None else tuple(required)
+    missing = [name for name in all_names if not os.environ.get(name)]
+    assert not missing, f"incomplete or empty external fixture env vars: {', '.join(missing)}"
+    return {name: os.environ[name] for name in all_names}
+
+
 # F375 TESTS-ONLY BEGIN.
 @pytest.mark.parametrize("owner", ["direct", "nested", "footer"])
 def test_row_boundary_span_edits_preserve_children(owner):
@@ -25902,8 +25912,7 @@ def test_row_boundary_span_edits_preserve_children(owner):
         assert clone.to_bytes() == frozen
     if owner == "direct":
         # These are actual Native-produced outputs from the same frozen integration case.
-        fixture_dir = os.environ.get("F375_NATIVE_FIXTURE_DIR")
-        assert fixture_dir, "installed omission read/resave needs actual Native fixture artifacts"
+        fixture_dir = _require_external_env(("F375_NATIVE_FIXTURE_DIR",))["F375_NATIVE_FIXTURE_DIR"]
         for omission, expected in [
             ("leading", ["permStart", "bookmarkStart", "bookmarkEnd", "tc", "tc", "permEnd"]),
             ("trailing", ["permStart", "tc", "tc", "bookmarkStart", "bookmarkEnd", "permEnd"]),
@@ -25921,8 +25930,7 @@ def test_row_boundary_span_edits_preserve_children(owner):
             python_row = python_root.find(f".//{{{word}}}tr")
             assert etree.tostring(python_row) == etree.tostring(native_row)
     if owner == "direct":
-        fixture_dir = os.environ.get("F375_NATIVE_FIXTURE_DIR")
-        assert fixture_dir, "Q129 actual Native controlled-row artifacts required"
+        fixture_dir = _require_external_env(("F375_NATIVE_FIXTURE_DIR",))["F375_NATIVE_FIXTURE_DIR"]
 
         def controlled_facts(doc):
             with zipfile.ZipFile(io.BytesIO(doc.to_bytes())) as archive:
@@ -25992,8 +26000,7 @@ def test_row_boundary_native_fixtures_survive_python_resave(fixture_name):
     from xml.etree import ElementTree as etree
     import rdocx
 
-    fixture_dir = os.environ.get("F375_NATIVE_FIXTURE_DIR")
-    assert fixture_dir, "all15 bridge cases require actual Native GREEN11 fixtures"
+    fixture_dir = _require_external_env(("F375_NATIVE_FIXTURE_DIR",))["F375_NATIVE_FIXTURE_DIR"]
     with open(os.path.join(fixture_dir, fixture_name), "rb") as fixture:
         native_bytes = fixture.read()
     word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
@@ -26037,9 +26044,7 @@ def test_fragment_comment_namespace_lifetime(case):
     w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
     rel = "http://schemas.openxmlformats.org/package/2006/relationships"
-    directory = os.environ.get("F382_NATIVE_FIXTURE_DIR")
-    if directory is None:
-        raise RuntimeError("F382_NATIVE_FIXTURE_DIR must name the frozen qualified Native inputs")
+    directory = _require_external_env(("F382_NATIVE_FIXTURE_DIR",))["F382_NATIVE_FIXTURE_DIR"]
     frozen = (Path(directory) / f"PY-{case}.docx").read_bytes()
     source = rdocx.Document.from_bytes(frozen)
     held_source = source.paragraphs[0]
@@ -26385,8 +26390,9 @@ def test_checked_grid_context_refusal_preserves_owners():
     from xml.etree import ElementTree as ET
     import rdocx
 
-    fixtures = Path(os.environ["F379_NATIVE_FIXTURE_DIR"])
-    output = Path(os.environ["F379_PYTHON_OUTPUT_DIR"])
+    env = _require_external_env(("F379_NATIVE_FIXTURE_DIR", "F379_PYTHON_OUTPUT_DIR"))
+    fixtures = Path(env["F379_NATIVE_FIXTURE_DIR"])
+    output = Path(env["F379_PYTHON_OUTPUT_DIR"])
     output.mkdir(parents=True, exist_ok=True)
     w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
 
@@ -26472,8 +26478,9 @@ def test_checked_grid_current_context_selects_physical_owners():
 
     w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
     r = "http://schemas.openxmlformats.org/package/2006/relationships"
-    native = Path(os.environ["F379_NATIVE_FIXTURE_DIR"])
-    retained = Path(os.environ["F379_OWNER_FIXTURE_DIR"])
+    env = _require_external_env(("F379_NATIVE_FIXTURE_DIR", "F379_OWNER_FIXTURE_DIR"))
+    native = Path(env["F379_NATIVE_FIXTURE_DIR"])
+    retained = Path(env["F379_OWNER_FIXTURE_DIR"])
     retained.mkdir(parents=True, exist_ok=True)
 
     def members(data):
@@ -27076,15 +27083,27 @@ def test_fragment_selected_story_styles_and_numbering():
         ("E-LATE", "rich mail merge relationship allocation failed for /word/document.xml: relationship id range is exhausted"),
     )
     digest = lambda data: hashlib.sha256(data).hexdigest()
-    fixtures = Path(os.environ["F380_PY_FIXTURE_DIR"]).resolve(strict=True)
-    input_bytes = Path(os.environ["F380_PY_INPUT_MANIFEST"]).read_bytes()
+    f380_primary = (
+        "F380_PY_FIXTURE_DIR",
+        "F380_PY_INPUT_MANIFEST",
+        "F380_PY_EVIDENCE_DIR",
+        "F380_PY_NATIVE_OUTPUT_DIR",
+        "F380_PY_NATIVE_OUTPUT_MANIFEST",
+        "F380_PY_NATIVE_OUTPUT_MANIFEST_SHA256",
+    )
+    f380_env = _require_external_env(
+        f380_primary,
+        f380_primary + ("F380_WHEEL_PATH", "F380_WHEEL_SHA256", "F380_INSTALLED_EXTENSION_SHA256"),
+    )
+    fixtures = Path(f380_env["F380_PY_FIXTURE_DIR"]).resolve(strict=True)
+    input_bytes = Path(f380_env["F380_PY_INPUT_MANIFEST"]).read_bytes()
     assert digest(input_bytes) == input_sha
     inputs = json.loads(input_bytes)
     assert len(inputs["fixtures"]) == 70
-    output = Path(os.environ["F380_PY_EVIDENCE_DIR"]).resolve(strict=True)
-    native = Path(os.environ["F380_PY_NATIVE_OUTPUT_DIR"]).resolve(strict=True)
-    native_manifest_bytes = Path(os.environ["F380_PY_NATIVE_OUTPUT_MANIFEST"]).read_bytes()
-    assert digest(native_manifest_bytes) == os.environ["F380_PY_NATIVE_OUTPUT_MANIFEST_SHA256"]
+    output = Path(f380_env["F380_PY_EVIDENCE_DIR"]).resolve(strict=True)
+    native = Path(f380_env["F380_PY_NATIVE_OUTPUT_DIR"]).resolve(strict=True)
+    native_manifest_bytes = Path(f380_env["F380_PY_NATIVE_OUTPUT_MANIFEST"]).read_bytes()
+    assert digest(native_manifest_bytes) == f380_env["F380_PY_NATIVE_OUTPUT_MANIFEST_SHA256"]
     native_manifest = json.loads(native_manifest_bytes)
     assert native_manifest["kind"] == "F380_STRICT_NATIVE_6_3"
     assert native_manifest["expected_image_sha256"] == image_sha
@@ -27525,9 +27544,18 @@ def test_f380_numbering_derivatives_and_level_run_styles_same_input(tmp_path):
         ("PAIR-RSTYLE-DELTA-note", False, "7", "DELTA"),
     )
     digest = lambda data: hashlib.sha256(data).hexdigest()
-    root = Path(os.environ["F380_NUMBERING_PAIR_DIR"]).resolve(strict=True)
-    manifest_wire = Path(os.environ["F380_NUMBERING_PAIR_MANIFEST"]).read_bytes()
-    assert digest(manifest_wire) == os.environ["F380_NUMBERING_PAIR_MANIFEST_SHA256"]
+    pair_primary = (
+        "F380_NUMBERING_PAIR_DIR",
+        "F380_NUMBERING_PAIR_MANIFEST",
+        "F380_NUMBERING_PAIR_MANIFEST_SHA256",
+    )
+    pair_env = _require_external_env(
+        pair_primary,
+        pair_primary + ("F380_WHEEL_PATH", "F380_WHEEL_SHA256", "F380_INSTALLED_EXTENSION_SHA256"),
+    )
+    root = Path(pair_env["F380_NUMBERING_PAIR_DIR"]).resolve(strict=True)
+    manifest_wire = Path(pair_env["F380_NUMBERING_PAIR_MANIFEST"]).read_bytes()
+    assert digest(manifest_wire) == pair_env["F380_NUMBERING_PAIR_MANIFEST_SHA256"]
     manifest = json.loads(manifest_wire)
     assert manifest["kind"] == "F380_NUMBERING_DERIVATIVE_SAME_INPUT_7"
     assert manifest["roles"] == [row[0] for row in roles]
@@ -27738,9 +27766,18 @@ def test_f380_old_prefix_numeric_note_comment_owners_same_input(tmp_path):
     roles = [(f"OLDP-{owner}-{'identity' if identity else 'rename'}-{raw}", owner, raw, identity, False) for owner in ("footnote", "endnote", "comment") for raw in ("7", "07") for identity in (False, True)]
     roles += [(f"OLDP-comment-extended-{'identity' if identity else 'rename'}-07", "comment", "07", identity, True) for identity in (False, True)]
     digest = lambda wire: hashlib.sha256(wire).hexdigest()
-    root = Path(os.environ["F380_OLDP_NUMBERING_DIR"]).resolve(strict=True)
-    manifest_wire = Path(os.environ["F380_OLDP_NUMBERING_MANIFEST"]).read_bytes()
-    assert digest(manifest_wire) == os.environ["F380_OLDP_NUMBERING_MANIFEST_SHA256"]
+    oldp_primary = (
+        "F380_OLDP_NUMBERING_DIR",
+        "F380_OLDP_NUMBERING_MANIFEST",
+        "F380_OLDP_NUMBERING_MANIFEST_SHA256",
+    )
+    oldp_env = _require_external_env(
+        oldp_primary,
+        oldp_primary + ("F380_WHEEL_PATH", "F380_WHEEL_SHA256", "F380_INSTALLED_EXTENSION_SHA256"),
+    )
+    root = Path(oldp_env["F380_OLDP_NUMBERING_DIR"]).resolve(strict=True)
+    manifest_wire = Path(oldp_env["F380_OLDP_NUMBERING_MANIFEST"]).read_bytes()
+    assert digest(manifest_wire) == oldp_env["F380_OLDP_NUMBERING_MANIFEST_SHA256"]
     manifest = json.loads(manifest_wire)
     assert manifest["kind"] == "F380_OLDP_NUMBERING_SAME_INPUT_14"
     assert manifest["native_body_exit"] == 0

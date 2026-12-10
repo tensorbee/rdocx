@@ -671,6 +671,7 @@ def run_public() -> None:
         manifest = public_consumer_manifest()
         validate_public_boundary(manifest, PUBLIC_CONSUMER_SOURCE)
         (root / "Cargo.toml").write_text(manifest, encoding="utf-8")
+        (root / "Cargo.lock").write_bytes((REPO_ROOT / "Cargo.lock").read_bytes())
         (source_root / "main.rs").write_text(PUBLIC_CONSUMER_SOURCE, encoding="utf-8")
         environment = os.environ.copy()
         target = str(root / "target")
@@ -900,6 +901,7 @@ def generate_private_candidates(
             project = temporary / alias
             (project / "src").mkdir(parents=True)
             (project / "Cargo.toml").write_text(manifest, encoding="utf-8")
+            (project / "Cargo.lock").write_bytes((REPO_ROOT / "Cargo.lock").read_bytes())
             (project / "src" / "main.rs").write_text(source, encoding="utf-8")
             outputs = []
             for attempt in ("first", "second"):
@@ -1330,6 +1332,10 @@ class HarnessSelfTests(unittest.TestCase):
             validate_public_boundary(manifest, source)
             self.assertEqual(manifest, public_consumer_manifest())
             self.assertEqual(tomllib.loads(manifest)["workspace"], {})
+            self.assertEqual(
+                (root / "Cargo.lock").read_bytes(),
+                (REPO_ROOT / "Cargo.lock").read_bytes(),
+            )
             self.assertEqual(source, PUBLIC_CONSUMER_SOURCE)
             observed.append((arguments, options, manifest, source))
             return subprocess.CompletedProcess(arguments, 0, "", "")
@@ -1470,7 +1476,11 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 (generators / f"{alias}.rs").write_text(source, encoding="utf-8")
             payload = {"cases": [{"id": alias} for alias in PRIVATE_CASES]}
 
-            def write_generated_output(arguments: tuple[str, ...], **_: object):
+            def write_generated_output(arguments: tuple[str, ...], **options: object):
+                self.assertEqual(
+                    (options["cwd"] / "Cargo.lock").read_bytes(),
+                    (REPO_ROOT / "Cargo.lock").read_bytes(),
+                )
                 Path(arguments[-1]).write_bytes(b"generated-from-public-api")
                 return subprocess.CompletedProcess(arguments, 0)
 

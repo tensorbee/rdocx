@@ -2318,7 +2318,10 @@ def _fx195_prepare_inputs(directory, family=None, harfbuzz_archive=None, native_
     cli_output = run(['cargo', 'build', '--locked', '-p', family + '-cli', '--message-format=json-render-diagnostics'], 1200)
     cli_records = [json.loads(line) for line in cli_output.splitlines() if line.startswith(b'{')]
     cli = next(r['executable'] for r in cli_records if r.get('reason') == 'compiler-artifact' and r.get('executable') and r['target']['name'] == family)
-    output = run(['cargo', 'test', '--locked', '-p', 'rdocx', '--lib', '--no-run', '--message-format=json-render-diagnostics'], 1200)
+    # Build a small rdocx example target rather than `--lib --no-run` so Cargo
+    # builds the locked dev-dependency rlibs (resvg, usvg, tiny-skia) without
+    # compiling the 16 MB rdocx unit-test suite on hosted macOS runners.
+    output = run(['cargo', 'build', '--locked', '-p', 'rdocx', '--example', 'convert_html_md', '--message-format=json-render-diagnostics'], 1800)
     artifacts = [json.loads(line) for line in output.splitlines() if line.startswith(b'{')]
     versions = {'resvg': '0.48.1', 'usvg': '0.48.1', 'tiny-skia': '0.12.0'}
     lock = tomllib.loads((root / 'Cargo.lock').read_text())

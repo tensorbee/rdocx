@@ -2238,6 +2238,223 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertFalse((root / 'request.json').exists())
             self.assertFalse((root / 'request.json.partial').exists())
 
+    def test_f285_hosted_offline_admits_only_missing_locked_cache_diagnostics(self):
+        from scripts import benchmark_f283
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory).resolve()
+            (source / 'crates/oxml-core').mkdir(parents=True)
+            (source / 'crates/oxml-core/Cargo.toml').write_text('[package]\n')
+            registry = 'registry+https://github.com/rust-lang/crates.io-index'
+            lock = [{'name': 'oxml-core', 'version': '0.15.0'},
+                    {'name': 'quick-xml', 'version': '0.39.2', 'source': registry}]
+            member = source / 'crates/oxml-core'
+            cold = ('error: no matching package named `quick-xml` found\n'
+                    'location searched: crates.io index\n'
+                    f'required by package `oxml-core v0.15.0 ({member})`\n'
+                    'note: offline mode (via `--offline`) can sometimes cause surprising resolution failures\n'
+                    'help: if this error is too confusing you may wish to retry without `--offline`')
+            warm = ('error: failed to download `quick-xml v0.39.2`\n\nCaused by:\n'
+                    '  attempting to make an HTTP request, but --offline was specified')
+            admitted = {'cold runner without a cached index': cold, 'cached index without the archive': warm}
+            for label, diagnostic in admitted.items():
+                with self.subTest(admitted=label):
+                    self.assertTrue(benchmark_f283.hosted_missing_cache(diagnostic, lock, source))
+            refused = {
+                'unlocked package name': cold.replace('`quick-xml`', '`serde`'),
+                'unlocked archive version': warm.replace('v0.39.2', 'v0.39.3'),
+                'workspace member as missing package': cold.replace('`quick-xml`', '`oxml-core`'),
+                'requirer is not a locked member': cold.replace('oxml-core v0.15.0', 'oxml-core v0.14.0'),
+                'requirer outside the source': cold.replace(str(member), '/elsewhere/crates/oxml-core'),
+                'requirer without a manifest': cold.replace(str(member), str(source / 'crates/missing')),
+                'other registry searched': cold.replace('crates.io index', 'my-registry index'),
+                'extra trailing error': cold + '\nerror: could not compile',
+                'yanked selection failure': ('error: failed to select a version for the requirement `serde = "^1.0.220"`\n'
+                                             'version 1.0.229 is yanked'),
+                'network failure': 'error: failed to download from `https://static.crates.io/crates/quick-xml/0.39.2/download`',
+                'empty': '',
+            }
+            for label, diagnostic in refused.items():
+                with self.subTest(refused=label):
+                    self.assertFalse(benchmark_f283.hosted_missing_cache(diagnostic, lock, source))
+
+    def test_semver_windows_path_matcher_accepts_verbatim_and_mixed_case_forms(self):
+        target = 'x86_64-pc-windows-msvc'
+        plain = r'D:\a\rdocx\rdocx\crates\rdocx-opc'
+        verbatim = r'\\?\D:\a\rdocx\rdocx\crates\rdocx-opc'
+        mixed = 'd:/a/rdocx/rdocx/crates/rdocx-opc'
+        unc_plain = r'\\server\share\rdocx\crates\rdocx-opc'
+        unc_verbatim = r'\\?\UNC\server\share\rdocx\crates\rdocx-opc'
+        self.assertEqual(workflow._semver_path(verbatim, target), workflow._semver_path(plain, target))
+        self.assertEqual(workflow._semver_path(mixed, target), workflow._semver_path(plain, target))
+        self.assertEqual(workflow._semver_path(unc_verbatim, target), workflow._semver_path(unc_plain, target))
+        self.assertEqual(workflow._semver_canonical_path(verbatim, target), workflow._semver_canonical_path(mixed, target))
+        self.assertNotEqual(
+            workflow._semver_canonical_path(verbatim, target),
+            workflow._semver_canonical_path(r'D:\a\rdocx\rdocx\crates\oxml-opc', target),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            project = root / 'target' / 'semver-checks' / 'slug-1'
+            doc_dir = project / 'target' / target / 'doc'
+            doc_dir.mkdir(parents=True)
+            row_dir = root / 'row'
+            row_dir.mkdir()
+            (project / 'Cargo.toml').write_text(
+                '[package]\nname = "placeholder"\n[workspace]\n'
+                '[dependencies]\nrdocx-opc = { path = ' + json.dumps(verbatim) + ' }\n',
+                encoding='utf-8',
+            )
+            (project / 'Cargo.lock').write_text('[[package]]\nname = "rdocx-opc"\nversion = "0.17.0"\n', encoding='utf-8')
+            (project / 'lib.rs').write_text('pub use rdocx_opc::*;\n', encoding='utf-8')
+            (doc_dir / 'rdocx_opc.json').write_text(
+                json.dumps({'crate_version': '0.17.0', 'index': {'0': {'name': 'rdocx_opc'}}, 'root': 0, 'format_version': 55}),
+                encoding='utf-8',
+            )
+            win_project = r'D:\a\rdocx\rdocx\target\semver-checks\slug-1'
+            win_target = r'\\?\D:\a\rdocx\rdocx\target\semver-checks\slug-1\target'
+            metadata = {
+                'target_directory': str(project / 'target'),
+                'packages': [{
+                    'id': 'subject-id',
+                    'name': 'rdocx-opc',
+                    'version': '0.17.0',
+                    'source': None,
+                    'manifest_path': verbatim + r'\Cargo.toml',
+                    'targets': [{'name': 'rdocx_opc', 'kind': ['lib']}],
+                    'features': {},
+                }],
+                'resolve': {'nodes': [{'id': 'subject-id', 'features': []}]},
+            }
+            (row_dir / 'current-metadata.stdout').write_text(json.dumps(metadata), encoding='utf-8')
+            (row_dir / 'current-metadata.process.json').write_text(json.dumps({'exit': 0}), encoding='utf-8')
+            common = {'target': target, 'rust': {'cargo': {'path': 'cargo'}}, 'env': {}}
+            with patch.object(workflow, '_semver_metadata', return_value=metadata):
+                with patch.object(
+                    workflow,
+                    '_semver_canonical_path',
+                    side_effect=lambda value, tgt: workflow._semver_path(
+                        win_project if Path(str(value)) == project.resolve()
+                        else win_target if Path(str(value)) == (project / 'target').resolve()
+                        else win_target + '\\' + target + '\\doc\\rdocx_opc.json'
+                        if Path(str(value)) == (doc_dir / 'rdocx_opc.json').resolve()
+                        else value,
+                        tgt,
+                    ),
+                ):
+                    side = workflow._semver_generated_side(
+                        plain, root / 'target', 'rdocx-opc', '0.17.0', 'default', common, row_dir, 'current', {}
+                    )
+            self.assertEqual(side['library'], 'rdocx_opc')
+            self.assertEqual(side['subject_package_id'], 'subject-id')
+            self.assertEqual(workflow._semver_path(side['source_root'], target), workflow._semver_path(plain, target))
+            failed_dir = root / 'failed-row'
+            failed_dir.mkdir()
+            workflow._semver_preserve_failed_generated(
+                [('current', plain, root / 'target')],
+                failed_dir,
+                target,
+                ValueError('synthetic failure'),
+            )
+            retained = json.loads((failed_dir / 'failed-retention.json').read_text(encoding='utf-8'))
+            self.assertEqual(
+                sorted(item['path'] for item in retained['files']),
+                [
+                    'failed/current/slug-1/Cargo.lock',
+                    'failed/current/slug-1/Cargo.toml',
+                    'failed/current/slug-1/doc/rdocx_opc.json',
+                    'failed/current/slug-1/lib.rs',
+                ],
+            )
+
+    def test_publication_dry_run_checker_reads_tmp_crate_and_records_mismatch(self):
+        ci = (workflow.REPO / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        job = self.yaml_block(ci, '  sprint-publication-dry-run:')
+        step = next(s for s in self.yaml_steps(job) if 'Verify and retain the exact workspace packaging dry run' in s)
+        script = self.yaml_run_script(step)
+        self.assertIn('archives = base / "target/package/tmp-crate"', script)
+        marker = "python -I -B - <<'PYTHON'\n"
+        start = script.index(marker) + len(marker)
+        end = script.index('\nPYTHON', start)
+        code = textwrap.dedent(script[start:end])
+        namespace = {}
+        exec(compile(code, 'ci-publication-dry-run', 'exec'), namespace)
+        exact_archives = namespace['exact_archives']
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            tmp_crate = base / 'target' / 'package' / 'tmp-crate'
+            tmp_crate.mkdir(parents=True)
+            evidence = base / 'evidence'
+            evidence.mkdir()
+            (tmp_crate / 'oxml-core-0.15.0.crate').write_bytes(b'crate-a')
+            (tmp_crate / 'rdocx-0.17.0.crate').write_bytes(b'crate-b')
+            found = exact_archives(tmp_crate, {'oxml-core-0.15.0.crate': 'oxml-core', 'rdocx-0.17.0.crate': 'rdocx'}, evidence)
+            self.assertEqual(sorted(found), ['oxml-core-0.15.0.crate', 'rdocx-0.17.0.crate'])
+            recorded = json.loads((evidence / 'ARCHIVES.json').read_text(encoding='utf-8'))
+            self.assertEqual(recorded['expected'], ['oxml-core-0.15.0.crate', 'rdocx-0.17.0.crate'])
+            self.assertEqual(recorded['found'], ['oxml-core-0.15.0.crate', 'rdocx-0.17.0.crate'])
+            self.assertEqual(recorded['package_crate_listing'], ['tmp-crate/oxml-core-0.15.0.crate', 'tmp-crate/rdocx-0.17.0.crate'])
+            evidence2 = base / 'evidence2'
+            evidence2.mkdir()
+            (tmp_crate / 'rdocx-0.17.0.crate').unlink()
+            with self.assertRaisesRegex(ValueError, r"missing \['rdocx-0.17.0.crate'\].*unexpected \[\]"):
+                exact_archives(
+                    tmp_crate, {'oxml-core-0.15.0.crate': 'oxml-core', 'rdocx-0.17.0.crate': 'rdocx'}, evidence2
+                )
+            failed_record = json.loads((evidence2 / 'ARCHIVES.json').read_text(encoding='utf-8'))
+            self.assertEqual(failed_record['found'], ['oxml-core-0.15.0.crate'])
+            self.assertEqual(failed_record['expected'], ['oxml-core-0.15.0.crate', 'rdocx-0.17.0.crate'])
+
+        selected_dispatch = namespace['selected_dispatch']
+        sha = 'a' * 40
+        wsha = 'b' * 40
+        push_main = {
+            'GITHUB_EVENT_NAME': 'push',
+            'GITHUB_REPOSITORY': 'tensorbee/rdocx',
+            'PACKAGING_MODE': 'true',
+            'GITHUB_SHA': sha,
+            'GITHUB_REF': 'refs/heads/main',
+            'ACTUAL_WORKFLOW_SHA': wsha,
+            'EXPECTED_SHA': '',
+            'EXPECTED_REF': '',
+            'EXPECTED_WORKFLOW_SHA': '',
+        }
+        self.assertEqual(selected_dispatch(push_main), (sha, wsha, 'refs/heads/main'))
+        for ref in ('refs/heads/main', 'refs/heads/sprint/s96.1', 'refs/heads/sprint/s97'):
+            dispatch_env = {
+                **push_main,
+                'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                'GITHUB_REF': ref,
+                'EXPECTED_SHA': sha,
+                'EXPECTED_REF': ref,
+                'EXPECTED_WORKFLOW_SHA': wsha,
+            }
+            with self.subTest(admitted_dispatch=ref):
+                self.assertEqual(selected_dispatch(dispatch_env), (sha, wsha, ref))
+        refused_envs = {
+            'push on sprint branch': {**push_main, 'GITHUB_REF': 'refs/heads/sprint/s96.1'},
+            'pull_request event': {**push_main, 'GITHUB_EVENT_NAME': 'pull_request'},
+            'packaging mode false': {**push_main, 'PACKAGING_MODE': 'false'},
+            'malformed sha': {**push_main, 'GITHUB_SHA': 'not-a-sha'},
+            'mismatched expected sha': {
+                **push_main,
+                'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                'EXPECTED_SHA': 'c' * 40,
+                'EXPECTED_REF': 'refs/heads/main',
+                'EXPECTED_WORKFLOW_SHA': wsha,
+            },
+            'dispatch on feature branch': {
+                **push_main,
+                'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                'GITHUB_REF': 'refs/heads/feature/x',
+                'EXPECTED_SHA': sha,
+                'EXPECTED_REF': 'refs/heads/feature/x',
+                'EXPECTED_WORKFLOW_SHA': wsha,
+            },
+        }
+        for label, bad_env in refused_envs.items():
+            with self.subTest(refused_dispatch=label), self.assertRaises(ValueError):
+                selected_dispatch(bad_env)
+
     def test_f283_atomic_writer_preserves_prior_partial_and_cleans_own_temp(self):
         from scripts import benchmark_f283
         with tempfile.TemporaryDirectory() as directory:
@@ -10402,9 +10619,10 @@ Pedro Assumpcao and the rdocx maintainers.
         "F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}",
         "F285_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true }}",
         "F285_RESULT: ${{ needs['f285-linux-release-benchmarks'].result }}",
-        "SPRINT_PUBLICATION_REQUIRED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true "
-        "&& inputs.owner_compatibility == false && inputs.f283_benchmark == false "
-        "&& github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' }}",
+        "SPRINT_PUBLICATION_REQUIRED: ${{ github.repository == 'tensorbee/rdocx' && ((github.event_name == 'push' "
+        "&& github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' "
+        "&& inputs.owner_compatibility == false && (github.ref == 'refs/heads/main' "
+        "|| startsWith(github.ref, 'refs/heads/sprint/')))) }}",
         "SPRINT_PUBLICATION_RESULT: ${{ needs['sprint-publication-dry-run'].result }}",
         "NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}",
         "RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}",
@@ -10497,7 +10715,7 @@ Pedro Assumpcao and the rdocx maintainers.
         ("semver-sign", "name: SemVer sign (${{ matrix.target }})"),
         ("f283-linux-release-benchmarks", "name: F283 Linux release benchmarks (optional)"),
         ("f285-linux-release-benchmarks", "name: F285 Linux release benchmarks"),
-        ("sprint-publication-dry-run", "name: S96.1 workspace publication dry run"),
+        ("sprint-publication-dry-run", "name: Workspace publication dry run"),
         ("ci-gate", "name: CI gate"),
     )
     F332_GATE_CHECKS = (
@@ -10804,6 +11022,8 @@ Pedro Assumpcao and the rdocx maintainers.
             "push": {
                 **self.ci_gate_environment(selected=selected, results=results, event_name="push"),
                 **native,
+                "SPRINT_PUBLICATION_REQUIRED": "true",
+                "SPRINT_PUBLICATION_RESULT": "success",
             },
             "schedule": self.ci_gate_environment(
                 selected={},
@@ -10818,6 +11038,8 @@ Pedro Assumpcao and the rdocx maintainers.
                 **native,
                 "F283_REQUESTED": "true",
                 "F283_RESULT": "success",
+                "SPRINT_PUBLICATION_REQUIRED": "true",
+                "SPRINT_PUBLICATION_RESULT": "success",
             },
             "f285_workflow_dispatch": {
                 **self.ci_gate_environment(
@@ -10887,9 +11109,18 @@ Pedro Assumpcao and the rdocx maintainers.
         packaging_job = self.yaml_block(ci, "  sprint-publication-dry-run:")
         self.assertEqual(
             self.operative_lines(self.yaml_block(packaging_job, "    if: >-")),
-            self.operative_lines(self.yaml_block(f285_job, "    if: >-")),
-            "Q4023 publication dry run requires the exact normal dispatch and source identity",
+            (
+                "if: >-",
+                "github.repository == 'tensorbee/rdocx' && (",
+                "(github.event_name == 'push' && github.ref == 'refs/heads/main') ||",
+                "(github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == false &&",
+                "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sprint/')) &&",
+                "github.sha == inputs.source_sha && github.ref == inputs.source_ref &&",
+                "github.workflow_sha == inputs.workflow_sha))",
+            ),
+            "Q4023 publication dry run runs on main pushes and on exact normal main or sprint dispatches",
         )
+        self.assertNotIn("f285_benchmark", packaging_job)
         gate = self.yaml_block(ci, "  ci-gate:")
         tracked_script = self.yaml_run_script(self.yaml_steps(gate)[0])
         self.assert_ci_gate_modes(tracked_script)
