@@ -1,6 +1,6 @@
 # F-X395, Preserve hyperlinks in imported simple field results
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X337, F-X349

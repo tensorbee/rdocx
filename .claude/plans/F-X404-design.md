@@ -1,6 +1,6 @@
 # F-X404, Resolve Word paragraph moves across paired native range boundaries
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

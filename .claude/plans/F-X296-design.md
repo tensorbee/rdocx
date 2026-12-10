@@ -1,6 +1,6 @@
 # F-X296, Linearize cell paragraph location and keyed package lookups
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X284

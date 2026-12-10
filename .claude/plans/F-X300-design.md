@@ -1,6 +1,6 @@
 # F-X300, Reuse bundled fonts and index shaping and layout caches
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X284

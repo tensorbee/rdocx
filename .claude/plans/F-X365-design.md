@@ -1,6 +1,6 @@
 # F-X365, Return original qualified paragraph locations from template formatting
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X331, F-X364

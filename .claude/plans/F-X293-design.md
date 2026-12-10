@@ -1,6 +1,6 @@
 # F-X293, Align grid-span and cell-merge empty-cell handling
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X277c

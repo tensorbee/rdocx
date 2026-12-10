@@ -1,6 +1,6 @@
 # F-X402, Qualify cloned-run repeat diagnostic destinations
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

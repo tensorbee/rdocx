@@ -1,6 +1,6 @@
 # F-X359, Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X343, F-X366, F-X371

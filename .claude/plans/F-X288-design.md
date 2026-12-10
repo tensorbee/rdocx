@@ -1,6 +1,6 @@
 # F-X288, Repair seven native ordinary furniture-frame differences
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X273

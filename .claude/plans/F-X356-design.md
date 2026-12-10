@@ -1,6 +1,6 @@
 # F-X356, Make closed-stdout CLI checks wait for a pipe with no reader
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

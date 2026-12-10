@@ -1,6 +1,6 @@
 # F-X290, Repair measured legacy Word kerning and line-number edge differences
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X273

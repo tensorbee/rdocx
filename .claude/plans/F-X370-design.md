@@ -1,6 +1,6 @@
 # F-X370, Keep plain whitespace outside Markdown emphasis spans
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X337

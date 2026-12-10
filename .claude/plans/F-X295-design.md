@@ -1,6 +1,6 @@
 # F-X295, Gate per-call work budgets and scaling ratios in tracked tests
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X284

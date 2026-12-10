@@ -1,6 +1,6 @@
 # F-X284, Review performance and memory and rank optimization work
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

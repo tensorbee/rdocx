@@ -1,6 +1,6 @@
 # F-X349, Field-only special-character projection
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X337

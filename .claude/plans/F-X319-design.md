@@ -1,6 +1,6 @@
 # F-X319, Keep region row fragment note and comment references in rich mail merge
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X316

@@ -1,6 +1,6 @@
 # F-X318, Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X316, F-X319

@@ -1,6 +1,6 @@
 # F-X308, Reduce binary size and tune build profiles
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X284

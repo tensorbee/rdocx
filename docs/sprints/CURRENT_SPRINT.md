@@ -32,39 +32,39 @@ The carry reason is the approved bounded delivery split. Running implementations
 | F-ID | Title | Size | Status | Owner |
 |------|-------|------|--------|-------|
 | F-X284 | Review performance and memory and rank optimization work | M | done | - |
-| F-X285 | Complete carried numerical performance targets | L | in-progress | codex |
+| F-X285 | Complete carried numerical performance targets | L | done | - |
 | F-X286 | Qualify and reduce memory footprint and retained history | L | pending | - |
-| F-X287 | Repair note comparison after Word-save normalization | L | in-progress | claude |
-| F-X288 | Repair seven native ordinary furniture-frame differences | L | in-progress | codex |
-| F-X289 | Requalify historical native kerning and right-edge coverage | L | in-progress | codex |
-| F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | in-progress | claude |
+| F-X287 | Repair note comparison after Word-save normalization | L | done | - |
+| F-X288 | Repair seven native ordinary furniture-frame differences | L | done | - |
+| F-X289 | Requalify historical native kerning and right-edge coverage | L | done | - |
+| F-X290 | Repair measured legacy Word kerning and line-number edge differences | L | done | - |
 | F-X291 | Preserve whole-word runs in word-granularity comparison | M | done | - |
-| F-X292 | Move complete comment-thread anchors with their root | L | in-progress | claude |
-| F-X293 | Align grid-span and cell-merge empty-cell handling | M | in-progress | codex |
-| F-X294 | Repair default and sparse comparison throughput regression | L | in-progress | codex |
+| F-X292 | Move complete comment-thread anchors with their root | L | done | - |
+| F-X293 | Align grid-span and cell-merge empty-cell handling | M | done | - |
+| F-X294 | Repair default and sparse comparison throughput regression | L | done | - |
 | F-X295 | Gate per-call work budgets and scaling ratios in tracked tests | M | done | - |
-| F-X296 | Linearize cell paragraph location and keyed package lookups | M | in-progress | codex |
+| F-X296 | Linearize cell paragraph location and keyed package lookups | M | done | - |
 | F-X297 | Publish Word edits without save-twice proofs or re-parse change detection | L | done | - |
 | F-X298 | Share Word models copy-on-write and splice the owner inventory | XL | done | - |
-| F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | in-progress | codex |
+| F-X299 | Share PowerPoint package metadata copy-on-write and bound structural commits | L | done | - |
 | F-X300 | Reuse bundled fonts and index shaping and layout caches | M | done | - |
 | F-X301 | Share media and caller-font bytes through layout, export and output | L | done | - |
-| F-X302 | Prefilter and single-pass text replacement | M | in-progress | codex |
-| F-X303 | Reduce package open copies and XML capture allocations | M | in-progress | codex |
-| F-X304 | Release the GIL for open, save and structural edits | S | in-progress | claude |
-| F-X305 | Render and export pages in parallel behind a feature | M | in-progress | claude |
+| F-X302 | Prefilter and single-pass text replacement | M | done | - |
+| F-X303 | Reduce package open copies and XML capture allocations | M | done | - |
+| F-X304 | Release the GIL for open, save and structural edits | S | done | - |
+| F-X305 | Render and export pages in parallel behind a feature | M | done | - |
 | F-X306 | Dedup PDF images and renumber fonts for a reusable deterministic engine | L | done | - |
-| F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | in-progress | claude |
+| F-X307 | Store compressed media and raw-copy unchanged ZIP entries | M | done | - |
 | F-X308 | Reduce binary size and tune build profiles | L | done | - |
-| F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | in-progress | codex |
-| F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S | in-progress | claude |
+| F-X309 | Preserve UTF-8 BOM story-part parsing and physical offsets | M | done | - |
+| F-X310 | Refuse unsavable characters in body paragraph text and run appends before publication | S | done | - |
 | F-X311 | Refuse unsavable characters in hyperlink relationship targets | M | done | - |
 | F-X312 | Preserve tab, line feed and carriage return in hyperlink relationship targets | S | done | - |
 | F-X313 | Return an error instead of panicking when Python hyperlink appends exhaust relationship ids | M | done | - |
 | F-X314 | Preserve tab, line feed and carriage return in Word part attribute values | L | done | - |
 | F-X315 | Return an error instead of panicking when rich mail merge exhausts template relationship ids | S | done | - |
 | F-X316 | Keep each record's images and fragment parts in rich section mail merge | M | done | - |
-| F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | in-progress | claude |
+| F-X317 | Preserve tab, line feed and carriage return in PowerPoint theme names | S | done | - |
 | F-X318 | Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct | L | done | - |
 | F-X319 | Keep region row fragment note and comment references in rich mail merge | S | done | - |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
@@ -88,79 +88,79 @@ The carry reason is the approved bounded delivery split. Running implementations
 | F-X338 | Expand template ranges owned by a text box | S | pending | - |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S | done | - |
-| F-X341 | Render templates whose range or condition drops the only section naming a header | S | in-progress | codex |
+| F-X341 | Render templates whose range or condition drops the only section naming a header | S | done | - |
 | F-X342 | Write retained run content without redundant namespace declarations | S | done | - |
 | F-X343 | Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark | S | done | - |
 | F-X344 | Import the inline HTML emphasis that Markdown conversion writes | S | done | - |
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
-| F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | in-progress | codex |
-| F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | in-progress | codex |
+| F-X347 | Keep settings children in the Word namespace under a group that rebinds w | S | done | - |
+| F-X348 | Leave external hyperlink anchors unrenamed in template ranges and rich merge | S | done | - |
 | F-X349 | Keep no-break and soft hyphens in field result text | M | done | - |
 | F-X350 | Render templates that hold argument-free complex and simple fields | S | pending | - |
-| F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | in-progress | codex |
+| F-X351 | Import the line breaks Markdown conversion writes in headings and table cells | S | done | - |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
-| F-X354 | Write generated note items with only destination-missing namespace bindings | S | in-progress | codex |
+| F-X354 | Write generated note items with only destination-missing namespace bindings | S | done | - |
 | F-X355 | Give retained-content publication the final modeled-owner namespace scope | M | pending | - |
-| F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | in-progress | codex |
+| F-X356 | Make closed-stdout CLI checks wait for a pipe with no reader | S | done | - |
 | F-X357 | Write full styles parts without redundant generated namespace declarations | M | done | - |
 | F-X358 | Place ruby under its actual run owner and retain its imported base text | L | pending | - |
-| F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | in-progress | codex |
+| F-X359 | Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild | M | done | - |
 | F-X360 | Preserve unquoted UNC hyperlink locations during copied-reference remapping | S | done | - |
-| F-X361 | Reuse template Source buffers for byte-identical edit plans | S | in-progress | codex |
+| F-X361 | Reuse template Source buffers for byte-identical edit plans | S | done | - |
 | F-X362 | Borrow qualified template inventory Source ranges without duplicate materialization | M | pending | - |
 | F-X363 | Use physical template table-child offsets in BOM parts | S | done | - |
 | F-X364 | Use physical modeled namespace-owner spans in BOM parts | S | done | - |
 | F-X365 | Return original qualified paragraph locations from template formatting | M | done | - |
 | F-X366 | Bound staged output preparation through nested revisions | M | done | - |
 | F-X367 | Bound shared-owner reuse checks | M | done | - |
-| F-X368 | Close Markdown import error priority contract | S | in-progress | codex |
-| F-X369 | Close scoped Markdown break failure-priority contract | S | in-progress | codex |
-| F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | in-progress | codex |
+| F-X368 | Close Markdown import error priority contract | S | done | - |
+| F-X369 | Close scoped Markdown break failure-priority contract | S | done | - |
+| F-X370 | Keep plain whitespace outside Markdown emphasis spans | S | done | - |
 | F-X371 | Preserve bookmark registry membership during TOC ID permutations | S | done | - |
 | F-X372 | Align template callback aggregate expectations with original owners | S | done | - |
-| F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S | in-progress | codex |
+| F-X373 | Persist compatibility child leases before observation and qualify graceful cleanup | S | done | - |
 | F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
-| F-X375 | Preserve row boundary XML through span and omission edits | M | in-progress | codex |
+| F-X375 | Preserve row boundary XML through span and omission edits | M | done | - |
 | F-X376 | Keep semantic paragraph properties when merging table cells | M | done | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | pending | - |
 | F-X378 | Remap note and comment references in copied fragment stories | M | done | - |
-| F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | in-progress | codex |
+| F-X379 | Preserve inherited numbering when consuming grid-edit cells | M | done | - |
 | F-X380 | Keep selected fragment story styles and numbering owned | M | done | - |
-| F-X381 | Preserve selected modern comment metadata during fragment import | M | in-progress | codex |
-| F-X382 | Preserve namespace context through copied comment serialization | M | in-progress | codex |
-| F-X383 | Compare changed text leaves containing XML character references | M | in-progress | codex |
+| F-X381 | Preserve selected modern comment metadata during fragment import | M | done | - |
+| F-X382 | Preserve namespace context through copied comment serialization | M | done | - |
+| F-X383 | Compare changed text leaves containing XML character references | M | done | - |
 | F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
-| F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | in-progress | codex |
+| F-X385 | Preserve source correlation for drawing runs at complex field boundaries | M | done | - |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | M | done | - |
 | F-X387 | Track supported run formatting changes within protected owners | L | pending | - |
-| F-X388 | Compare paragraph count and alignment changes inside table cells | M | done | |
+| F-X388 | Compare paragraph count and alignment changes inside table cells | M | done | - |
 | F-X389 | Preserve final paragraph terminators through hyperlink boundary comparison | M | done | - |
-| F-X390 | Carry supported bookmarked heading boundaries during comparison | M | in-progress | codex |
+| F-X390 | Carry supported bookmarked heading boundaries during comparison | M | done | - |
 | F-X391 | Resolve ordinary tracked note owner removal with actual custody proof | L | done | - |
-| F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | in-progress | codex |
+| F-X392 | Make moved footnote reference comparisons safe under exact native identity | L | done | - |
 | F-X393 | Borrow replay Source bytes without duplicate retained buffers | M | done | - |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |
-| F-X395 | Preserve hyperlinks in imported simple field results | M | in-progress | codex |
-| F-X396 | Preserve optional hyphens during RTF import | S | in-progress | codex |
-| F-X397 | Preserve local hyperlink aliases during Native publication | M | in-progress | codex |
-| F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | in-progress | codex |
-| F-X399 | Preserve relationship namespace context in imported paragraph sections | M | in-progress | codex |
-| F-X400 | Preserve foreign element namespaces in checked section fragments | M | in-progress | codex |
-| F-X401 | Preserve inherited namespace scope in ordinary section readers | M | in-progress | codex |
-| F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | in-progress | codex |
-| F-X403 | Correct the pending-note getter oracle in Word qualification | S | in-progress | codex |
+| F-X395 | Preserve hyperlinks in imported simple field results | M | done | - |
+| F-X396 | Preserve optional hyphens during RTF import | S | done | - |
+| F-X397 | Preserve local hyperlink aliases during Native publication | M | done | - |
+| F-X398 | Preserve hyperlink namespace custody in complete Field carriage | M | done | - |
+| F-X399 | Preserve relationship namespace context in imported paragraph sections | M | done | - |
+| F-X400 | Preserve foreign element namespaces in checked section fragments | M | done | - |
+| F-X401 | Preserve inherited namespace scope in ordinary section readers | M | done | - |
+| F-X402 | Resolve cloned-run repeat comparison diagnostics mismatch | M | done | - |
+| F-X403 | Correct the pending-note getter oracle in Word qualification | S | done | - |
 | F-X404 | Resolve Word paragraph moves across paired native range boundaries | M | done | - |
 | F-X405 | Preserve current Body ownership through empty nested template results | M | pending | - |
 | F-X406 | Resolve closed ordinary note owners carried by complete paragraph moves | M | done | - |
-| F-X407 | Prevent template publication from orphaning retained comment roots | M | in-progress | codex |
+| F-X407 | Prevent template publication from orphaning retained comment roots | M | done | - |
 
-| F-X408 | Preserve imported section page size and columns XML | L | in-progress | codex |
+| F-X408 | Preserve imported section page size and columns XML | L | done | - |
 
-| F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | M | in-progress | codex |
+| F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | M | done | - |
 
-| F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S | in-progress | codex |
+| F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S | done | - |
 
 ## Sequencing note
 

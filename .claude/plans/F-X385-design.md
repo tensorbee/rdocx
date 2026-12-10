@@ -1,6 +1,6 @@
 # F-X385, Preserve source correlation for drawing runs at complex field boundaries
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

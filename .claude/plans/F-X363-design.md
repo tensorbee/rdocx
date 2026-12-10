@@ -1,6 +1,6 @@
 # F-X363, Use physical template table-child offsets in BOM parts
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331, F-X364, F-X365

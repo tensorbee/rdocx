@@ -1,6 +1,6 @@
 # F-X342, Write retained run content without redundant namespace declarations
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X320

@@ -1,6 +1,6 @@
 # F-X313, Return an error instead of panicking when Python hyperlink appends exhaust relationship ids
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X311

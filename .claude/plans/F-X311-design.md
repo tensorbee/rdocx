@@ -1,6 +1,6 @@
 # F-X311, Refuse unsavable characters in hyperlink relationship targets
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

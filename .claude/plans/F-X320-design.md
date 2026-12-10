@@ -1,6 +1,6 @@
 # F-X320, Write story editor items without redundant namespace declarations
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M (resized from S by the INT under the Q-F320-2 decision, applied at approval)
 **Depends on**: none

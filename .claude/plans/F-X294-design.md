@@ -1,6 +1,6 @@
 # F-X294, Repair default and sparse comparison throughput regression
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X284, F-X291

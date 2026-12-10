@@ -1,6 +1,6 @@
 # F-X314, Preserve tab, line feed and carriage return in Word part attribute values
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X312

@@ -1,6 +1,6 @@
 # F-X312, Preserve tab, line feed and carriage return in hyperlink relationship targets
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X311

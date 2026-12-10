@@ -1,6 +1,6 @@
 # F-X287, Repair note comparison after Word-save normalization
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X272a

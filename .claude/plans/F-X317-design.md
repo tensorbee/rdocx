@@ -1,6 +1,6 @@
 # F-X317, Preserve tab, line feed and carriage return in PowerPoint theme names
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X312, F-X314

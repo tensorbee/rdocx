@@ -1,6 +1,6 @@
 # F-X298, Share Word models copy-on-write and splice the owner inventory
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: XL
 **Depends on**: F-X284, F-X295, F-X297

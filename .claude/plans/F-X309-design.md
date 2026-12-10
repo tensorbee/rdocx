@@ -1,6 +1,6 @@
 # F-X309, Preserve UTF-8 BOM story-part parsing and physical offsets
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X284

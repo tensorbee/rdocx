@@ -1,6 +1,6 @@
 # F-X354, Write generated note items with only destination-missing namespace bindings
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X342

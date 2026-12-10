@@ -1,6 +1,6 @@
 # F-X331, Keep references from outside a template range resolving to its repeated bookmarks
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X329

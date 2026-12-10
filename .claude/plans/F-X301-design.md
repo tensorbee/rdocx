@@ -1,6 +1,6 @@
 # F-X301, Share media and caller-font bytes through layout, export and output
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X284

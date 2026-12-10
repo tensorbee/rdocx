@@ -1,6 +1,6 @@
 # F-X403, Correct the pending-note getter qualification oracle
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

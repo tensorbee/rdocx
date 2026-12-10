@@ -1,6 +1,6 @@
 # F-X373, Persist compatibility child leases before observation and qualify graceful cleanup
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

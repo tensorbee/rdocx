@@ -1,6 +1,6 @@
 # F-X378, Remap note and comment references in copied fragment stories
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

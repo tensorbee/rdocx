@@ -1,6 +1,6 @@
 # F-X389, Preserve final paragraph terminators through hyperlink comparison
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X388

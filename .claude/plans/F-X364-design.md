@@ -1,6 +1,6 @@
 # F-X364, Use physical modeled namespace-owner spans in BOM parts
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331

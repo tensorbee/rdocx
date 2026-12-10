@@ -1,6 +1,6 @@
 # F-X291, Preserve whole-word runs in word-granularity comparison
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X272, F-X279

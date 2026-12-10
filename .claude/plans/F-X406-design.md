@@ -1,6 +1,6 @@
 # F-X406, Resolve closed ordinary note owners carried by complete paragraph moves
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X404, F-X391

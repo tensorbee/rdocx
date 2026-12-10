@@ -1,6 +1,6 @@
 # F-X326, Remove the temporary directories the issue435 tests create
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

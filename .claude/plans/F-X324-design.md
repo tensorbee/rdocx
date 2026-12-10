@@ -1,6 +1,6 @@
 # F-X324, Escape story text and part names in CLI Markdown conversion
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

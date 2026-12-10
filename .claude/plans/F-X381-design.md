@@ -1,6 +1,6 @@
 # F-X381, Preserve selected modern comment metadata during fragment import
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X378

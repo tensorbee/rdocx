@@ -1,6 +1,6 @@
 # F-X410, Preserve paragraph cnfStyle scalar identity through attributed replay
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

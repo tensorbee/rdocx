@@ -1,6 +1,6 @@
 # F-X305, Render and export pages in parallel behind a feature
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X284

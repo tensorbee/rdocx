@@ -1,6 +1,6 @@
 # F-X316, Keep each record's images and fragment parts in rich section mail merge
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X315

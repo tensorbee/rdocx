@@ -1,6 +1,6 @@
 # F-X360, Preserve unquoted UNC hyperlink locations in copied references
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331

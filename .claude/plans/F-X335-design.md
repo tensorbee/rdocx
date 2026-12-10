@@ -1,6 +1,6 @@
 # F-X335, Keep bold and italic markers next to punctuation working in Markdown conversion
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X330

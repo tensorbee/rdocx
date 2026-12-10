@@ -1,6 +1,6 @@
 # F-X371, Preserve bookmark registry membership during TOC ID permutations
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X343

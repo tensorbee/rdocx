@@ -1,6 +1,6 @@
 # F-X304, Release the GIL for open, save and structural edits
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X284

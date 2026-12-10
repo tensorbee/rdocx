@@ -1,6 +1,6 @@
 # F-X393, Borrow replay Source bytes without duplicate retained buffers
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X331

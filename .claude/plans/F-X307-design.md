@@ -1,6 +1,6 @@
 # F-X307, Store compressed media and raw-copy unchanged ZIP entries
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X284

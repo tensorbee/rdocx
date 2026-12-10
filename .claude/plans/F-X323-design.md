@@ -1,6 +1,6 @@
 # F-X323, Return the current layout after an owned text replacement
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

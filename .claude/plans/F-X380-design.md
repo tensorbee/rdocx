@@ -1,6 +1,6 @@
 # F-X380, Keep selected fragment story styles and numbering owned
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X378

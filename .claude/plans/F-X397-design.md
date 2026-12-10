@@ -1,6 +1,6 @@
 # F-X397, Preserve local hyperlink aliases during Native publication
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

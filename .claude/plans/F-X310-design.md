@@ -1,6 +1,6 @@
 # F-X310, Refuse unsavable characters in body paragraph text and run appends before publication
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

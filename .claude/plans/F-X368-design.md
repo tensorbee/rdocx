@@ -1,6 +1,6 @@
 # F-X368, Close Markdown import error priority contract
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

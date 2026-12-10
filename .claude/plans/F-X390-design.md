@@ -1,6 +1,6 @@
 # F-X390, Carry supported bookmarked heading boundaries during comparison
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X389

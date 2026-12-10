@@ -1,6 +1,6 @@
 # F-X367, Bound shared-owner reuse checks
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

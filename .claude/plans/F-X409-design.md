@@ -1,6 +1,6 @@
 # F-X409, Preserve imported row and cell cnfStyle payload during typed writes
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

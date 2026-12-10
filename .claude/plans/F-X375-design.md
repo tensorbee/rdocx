@@ -1,6 +1,6 @@
 # F-X375, Preserve row boundary XML through span and omission edits
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

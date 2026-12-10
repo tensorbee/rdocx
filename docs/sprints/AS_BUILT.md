@@ -21792,3 +21792,2143 @@ Final integrated full: a3dc3b02be721b83318b9130e6623d4396082953 / accepted under
 **Hash harness.** Authenticate actual final 49 hash/7 pixel check and both labelled intentional stages 25518295 and 19cde21f. Cumulative sprint effect 24 distinct keys/all 7 samples. Later colour corrective proof does not authorize another unexplained baseline movement. Actual hash49 and pixels7 checks passed, with no additional colour-wave delta. Two labelled stages yield cumulative24 distinct hash keys and all7 golden samples.
 
 **Notes for future sessions.** This records completed release preparation using the actual accepted evidence. Publication, yank, tags and outward messages remain separately held. The publication-required completion exception does not apply to the dry-run-only gate. Keep Issues424/430/437/445 and existing Issues264/281/377/381 dispositions open as applicable. Recorded feature source tip `b7b7f7c4b8050dcfe8387fa58bda073e064974a1` and integration `final rollup/preparation record` are provenance, not the final full SHA. Preserve earlier failed/setup attempts and review counters. This entry consumes recorded observations and claims no new execution.
+
+## S96.1 completed features
+
+One final delivery record per F-ID for the 106 integrated stories of S96.1, written once at final source H `bbf190763afa3b8dc33f5474334392c205319559`. Fifty-one were integrated reviewed stories. Fifty-five completed implementation earlier at local provider-prefix checkpoints with named final debt, and this is their single final delivery record. The 21 carried stories have no entry here.
+
+### F-X284, Review performance and memory and rank optimization work
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** An authenticated opening performance and memory review of released 0.17.0 source exists at `.claude/reviews/F-X284-opening-review.md`, with no product source change. It pins the released wheels, CLI and interpreter, reruns the original timing catalogue once, records fifteen Issue 446 comparison observations and reconciles memory custody without a deciding RSS run. It ends with a ranked worklist and a disposition for each new story F-X295 to F-X308.
+
+**Non-obvious choices.** Elapsed call time, parsed and serialized work, copied payload, retained ownership and RSS are kept as separate dimensions, and only elapsed time was measured, so static clone sites are ranked as candidates rather than proved bottlenecks. Implementing before the review, ranking old symbol diagnostics as current profiling, substituting smaller reproductions for the original gates and building a standalone optimization framework were rejected.
+
+**Deviations from the design plan.** The review scope grew to include recommendations for the fourteen stories F-X295 to F-X308 registered during the review, which the approved D0 to D3 package did not name. These are recommendations only and changed no story status.
+
+**Spec sections touched.** The plan names no HLD file change. Operative plan HLD section: `.claude/plans/F-X284-design.md:117`.
+
+**Tests.** This is a read-only review, so no product regression test or artificial RED applies. On released source the ordinary baseline records 76 of 79 required flat checks, all 5 linear checks and both Issue 407 protocols passing, with the three flat misses and 39 failed versus 214 passed across the full catalogue preserved as failures. All fifteen Issue 446 observations completed with the required revision counts. `.claude/reviews/F-X284-opening-review-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x284-codex`, claim Base `3c3a89d6`, worker head `f6d4c8c9`, integration `f04357ff`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, no baseline movement is authorized. Later product changes require the mandatory harness with any intentional delta separately reviewed. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local dependency-prefix provider checkpoint, and this is its single final delivery record. Final numerical and memory qualification stays with F-X285 and F-X286, and no new latency or RSS ceiling was approved. A later commit under this ID only recorded sprint gate findings Q-S961-INT-3186 to 3192.
+
+### F-X285, Complete carried numerical performance targets
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Carried numerical performance work for the Word facade, Python binding and CLI. Reply reference qualification borrows direct runs after full source admission, and under the user's 2026-12-08 decision (Q-S961-INT-4351) `reply_to` and its siblings validate only the parent comment's own range while footnote, endnote and comments parts are still read whole. One unchanged model is admitted once per whole writer call (Q4348), equal namespace scans are shared inside one reply (Q4349), cold owners are indexed during assembly, direct paragraph lookup reuses normalized main bytes, Python reply prepares one detached candidate, Cell picture staging borrows the document and Cell replacement reuses the selected body table slot. A hosted Linux performance route measures the original five Linux cases in the normal dispatch.
+
+**Non-obvious choices.** Every original protocol stays binding: 79 flat, 5 linear and both Issue407 protocols, Issue437 A282 and Issue445 A283 rows, with original clocks, aggregation and thresholds. Q4350, a single-walk plain property check, was dropped because cold insertion at 1000 paragraphs got slower. Reply refusal outside the parent range changes only for header, footer and main body text box paragraphs, and a test-only differential oracle checks guarantees I1 to I3 over 60 shapes in eight placements.
+
+**Deviations from the design plan.** The approved package began qualification-only and was revised for R1 and then for Q-S961-INT-3924, 3933, 3946, 3978, 4014, 4118, 4330 and 4348 to 4354, each independently reviewed before source work. Q4352 re-pinned five debug counters that F-X320 and F-X342 reduced, Q4353 added the Python stage to the final floor recipe, and Q4354 records a pre-existing replace_text panic on a typed text box fault, deferred to a later sprint.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X285-design.md:95`. Approved intent was reconciled before final verification.
+
+**Tests.** Final flat timing at H passes 77 of 79 with one near result, replace_text_at at 30.167 ms against 30.026 ms. reply_to measured 30.364 ms against 23.605 ms (28.019 ms against 21.295 ms at e8da7fab6). Linear passes 5 of 5, nongrowing 107 of 107 and Issue407 primary 3 of 3. Issue407 secondary cold insert_paragraph measured 4.959 ms and remove_content 4.673 ms, each against 3 ms. These were measured under load, with a 1-minute load of 26 to 73 and a concurrent workspace cargo test. Reviews include `.claude/reviews/F-X285-reply-microscope-pass-1.md`, `.claude/reviews/F-X285-Q3933-microscope-pass-2.md` and `.claude/reviews/F-X285-Q3946-microscope-pass-1.md`, each 0 defects and 0 smells. Q4351 closed after its round 28 and 29 microscope and contract reviews found no defect. Worker `work/f-x285-codex`, claim Base `cfb65b22`, worker head `d58c7444`, integration `3f0df390`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines are never rerecorded. No intentional output change is part of this optimization story. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The user ruled on 2026-12-10 to accept near-target results under load. The three measured misses, reply_to flat and Issue407 secondary cold insert_paragraph and remove_content, are registered as Q-S961-INT-4355 and deferred to S96.2. Python opening validates every story eagerly, so Python reply_to and compare are unchanged by Q4351. Q4354 stays open for the later sprint.
+
+### F-X287, Repair note comparison after Word-save normalization
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** New Word comparison outputs carry a versioned note custody bookmark, `_rdocxCmpN1F<token>P..D..O..`, enclosing exactly the one reference-only run it tracks, so footnote ownership survives a Word save that moves or drops the note-side marker. The reader in `crates/rdocx/src/comparison.rs` binds such a pair through its physical reference site, so Accept All, Reject All and unrelated comparison succeed on Word-saved V1 outputs. Legacy markers keep their behaviour, and legacy destructive resolution without owner proof still refuses atomically.
+
+**Non-obvious choices.** The enclosed reference run, not the name, establishes ownership, and the D field records baseline definition presence the legacy payload lacked. Removing the body-inside-revision guard, inferring a lost owner from author, time or adjacency, and forcing success by editing native markers were rejected.
+
+**Deviations from the design plan.** Technical amendments added completed and root tombstone roles and the D5 opaque namespace-identity proof on 2026-11-10. Q-S961-INT-30 repaired in-place marker renames and pending tombstone projection, and Q-S961-INT-3193 and 3194 admitted an imported paragraph-level V1 pair enclosing one revision-wrapped reference run.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X287-design.md:266`. Approved intent was reconciled before final verification.
+
+**Tests.** Cases with `fx287` and `issue430` names sit in the existing comparison and revision modules, plus CLI `fx287_cli_numeric_noop_and_date_preserve_immediate_input` and installed Python carriers. Local evidence composes 44 Native, 14 installed Python and three CLI passes after recorded old-source REDs. The 3193 and 3194 repair reproduced the old refusal, then passed twelve affected cases and twelve Word-saved resolutions, with zero errors on both SDK targets. `.claude/reviews/F-X287-Q3193-Q3194-final-lint-Word-affected-codex-pass4-20261205.md` reports 0 defects and 0 smells. Worker `work/f-x287-claude`, claim Base `b92a5b12`, worker head `9b89aa09`, integration `e2618518`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected no change to the existing 49 sample keys, since no harness sample compares documents. The new versioned marker bytes are a declared intentional output change in its own labelled commit. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The two-family Word save campaign, the 37-character maximum name, SDK 3.0.1 validation and the original 45A and 14G crosswalk are due at the final gate. Under the user's Q-S961-02 answer, legacy inputs whose note marker was lost stay ownerless and refuse destructive resolution.
+
+### F-X288, Repair seven native ordinary furniture-frame differences
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The layout engine gained a bounded repair domain for ordinary horizontal header and footer frames. A private classifier beside frame_rect admits only explicit exact-height text frames without anchor lock, alignment or unsupported content. Admitted frames paint each baseline at 0.8 times the authored exact line height, an explicit-text footer frame that would overflow the page moves up to fit, and one final rectangle feeds paint, own-story wraps and body wraps. No public API changes.
+
+**Non-obvious choices.** Page containment is a named, footer-only exception to the earlier no-clamp rule, using only page height and declared frame height. A universal page clamp, a global baseline nudge, paint-only translation and font or offset tuning were rejected.
+
+**Deviations from the design plan.** The story began as fact-only. On 2026-11-10 Root adopted the finite production repair, superseding the no-clamp and own-story-ignore restrictions for that domain only, after a contract pass found an anchorLock defect.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X288-design.md:160`. Approved intent was reconciled before final verification.
+
+**Tests.** Existing carriers include `issue424_footer_wrapping_prepares_actual_bottom_anchored_flow` and `issue424_repeating_footer_state_refuses_without_mutating_source_or_cache`. Three old-source controls reached layout and then failed, and the repaired source passed 21 exact controls with strict Clippy. `.claude/reviews/F-X288-source4-affected-review-pass-4.md` reports 0 defects and 0 smells. Worker `work/f-x288-codex`, claim Base `066b2932`, worker head `fe00ac4a`, integration `4172e43f`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** No movement is assumed when frame geometry changes. Only justified affected keys may be predicted, labelled and reviewed before baseline adoption, with all unaffected keys and seven pixel inputs preserved. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** This is not a recovered Word frame origin law, and the unexplained 0.08 point residual is retained. The original seven native 0.5 point outcomes and the exact affected hash keys are due at the final gate.
+
+### F-X289, Requalify historical native kerning and right-edge coverage
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The historical 50-instance kerning debt is now a frozen source registry with a permanent disclosed gap, and the four TOC sources kept under Q-S961-04 gained product support. Document::rebuild_toc, Python Document.rebuild_toc and the CLI toc rebuild command now convert one admitted simple heading TOC field through the existing complex path. Native style publication now appends strictly, and generated TOC tab stops declare w only when the retained scope lacks it, repairing an F-X213 overlay defect.
+
+**Non-obvious choices.** Public signatures and report schema are unchanged. Arbitrary 50-case campaigns, treating current recipes as the historical 50, tolerance changes and replacing the four roster entries were rejected.
+
+**Deviations from the design plan.** Scope grew from qualification only after the user's Q-S961-04 answer on 2026-11-10 to keep the four inputs. Installed public failures then forced the append-only styles amendment and the tab-stop namespace amendment, whose A17 claim was corrected after A17 proved RED.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X289-design.md:179`. Approved intent was reconciled before final verification.
+
+**Tests.** Controls A13 to A18 run with the focused `issue289` and `styles_append` groups. On the old source A13, A15, A16 (b) and A17 failed while A18 passed, all passed after repair, and the installed original four matched all eight references. `.claude/reviews/F-X289-implementation-pass-4.md` reports 0 defects, 0 smells and 2 nitpicks. Worker `work/f-x289-codex`, claim Base `aad6114b`, worker head `5d28f11d`, integration `3839e847`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** The seven sample word/styles.xml keys are declared conditional candidates, each needing a positive append witness and a preserved-old-bytes plus suffix relation. The other 42 keys and seven pixel subjects are expected unchanged. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The 50-instance gap is permanent and must never read as 50 qualified files. Native 0.5 point qualification of the 45 selected sources and 21 independent obligations is due at the final gate.
+
+### F-X290, Repair measured legacy Word kerning and line-number edge differences
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word layout now carries document OpenType pair-kerning permission separately from the nominal kerning threshold. FontManager gains set_optional_gpos_pair_kerning_permission, Engine gains set_word_open_type_pair_permission and a permission-aware transfer guard, and Native resolves permission from settings. A finite singleton producer sizes eligible superscript and subscript runs from the face's own script metrics. LayoutInput and binding signatures are unchanged.
+
+**Non-obvious choices.** Each rule falls back to the old path under uncertainty and claims no Word law. Global legacy kerning disable, GPOS suppression inferred from one font, source size changes, baseline nudges and font substitution were rejected.
+
+**Deviations from the design plan.** Three production stages were adopted on 2026-11-10. Under Q-S961-INT-31 the user withdrew the equal-total body distribution rule on 2026-11-12 after a Word 16 measurement showed it worsened first baselines, and the Q-S961-INT-30 remediation removed it with its reflow hook and cache bit.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X290-design.md:194`. Approved intent was reconciled before final verification.
+
+**Tests.** Carriers include `run_fonts_resolve_from_the_matching_script_slot` and `issue424_columns_vertical_alignment_and_line_numbers_use_effective_band`. The old-source predecessor built and all four new semantic assertions failed, and the repaired source passed 25 local cases with strict Clippy. `.claude/reviews/F-X290-microscope-remediation-pass-1.md` reports 0 defects, 0 smells and 5 nitpicks for the withdrawal. Worker `work/f-x290-claude`, claim Base `bdcdcfd2`, worker head `e362dc0b`, integration `41403565`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** The declared delta of 20 keys and six pixel buffers came entirely from the body rule, so the withdrawal supersedes it. All 49 entries and seven buffers are expected at the pre-F-X290 baseline. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The K1 kerning failures, superscript display and A1 to A7 native outcomes are due at the final gate. The 11 point first-line residual and 0.511 point label 3 gap moved to F-X322 under Q-F322-4.
+
+### F-X291, Preserve whole-word runs in word-granularity comparison
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word-granularity comparison in `crates/rdocx/src/comparison.rs` now emits compact text. Adjacent unchanged and changed units from the same physical source run and text slot are joined into one run and one text leaf, so a one-word edit produces one whole-word deletion and one whole-word insertion instead of per-character runs (Issue 446 case 1). Character-unit alignment, source attribution and revision semantics are unchanged, and the Run and Character granularities and the control-run caller keep their exact old shape through an explicit internal `compact_word_text` flag.
+
+**Non-obvious choices.** Text is joined only when the original run owner, typed text ordinal and contiguous scalar ranges prove one physical source interval, never on equal text or properties alone. Removing Character alignment, post-processing serialized XML, cross-owner concatenation and a global `merge_unit_runs` compaction were rejected because each would lose source ownership or change other callers.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X291-design.md:161`. Approved intent was reconciled before final verification.
+
+**Tests.** New controls `issue446_word_emission_coalesces_contiguous_source_text`, `issue446_compaction_keeps_scalar_source_slots_and_protected_cuts` and the installed `test_issue446_word_compare_compact_payload_and_resolution` sit in existing carriers, with a CLI case in the existing comparison integration test. Two genuine old-source runs showed the per-character shape, and the repaired source passes eleven unique Native, eighteen installed Python and one CLI observations, including the exact 200-paragraph reproduction with 400 revisions. `.claude/reviews/F-X291-word-emission-microscope-pass-1.md` reports 0 defects and 0 smells, and a later test-only expectation update for a space-flag regression test is covered by `.claude/reviews/F-X291-pin-review-pass-1.md` with 0 defects and 0 smells. Worker `work/f-x291-codex`, claim Base `166d863e`, worker head `d245f5fc`, integration `d0420652`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** All 49 render hashes and 7 pixel controls are expected unchanged because visible text, revisions and formatting are preserved. Compact tracked-comparison run and text segmentation is a declared intentional output change carried in its own labelled behaviour commit. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local dependency-prefix provider checkpoint, and this is its single final delivery record. Default-run comparison slowdown is not fixed here, F-X294 owns it, and Issue 446 closes only with the F-X291, F-X292, F-X293 and F-X294 union. The three alternating released versus repaired timing pairs on the 200-paragraph factory are due at the final gate, and the reporter's historical timings are not budgets.
+
+### F-X292, Move complete comment-thread anchors with their root
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Moving a root comment with `move_comment`, `move_comment_to_text` or the range route now relocates the complete thread, every transitive reply found through the qualified `paraIdParent` graph, to the selected destination in one checked publication (Issue 446 case 2). Previously only the root moved and replies stayed on the old text, so removing the old paragraph deleted them. Comment definitions, IDs and metadata are untouched, only the selected thread's markers and references move, and unrelated overlapping threads stay where they were.
+
+**Non-obvious choices.** Imported reply shapes keep their marker cardinality, so markerless replies stay markerless and no range or reference is invented, while every ranged reply re-anchors to the exact caller destination. Deleting and recreating replies, moving every marker inside the root range, calling the public mover once per reply and reusing strict generic range pairing as graph proof were rejected.
+
+**Deviations from the design plan.** Design correction D292-1 replaced an impossible global marker order promise with order preserved within each destination-boundary group. Under Q-S961-INT-30 a later remediation made literal moves across a tab or break validate against the projected anchor text, as the range route does, instead of being refused.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X292-design.md:123`. Approved intent was reconciled before final verification.
+
+**Tests.** The regression `issue434_root_moves_keep_crossing_replies_and_generic_pairing_strict` was revised to the thread behaviour, with Python `test_issue446_move_root_thread_then_remove_old_source` and CLI `comment_move_outputs_reopen_with_unchanged_thread` carrying the public routes. The old source failed ten Native, three Python and two CLI semantic checks, and the fix passes eleven affected Native, fifteen installed Python and two CLI tests. `.claude/reviews/F-X292-thread-microscope-pass-1.md` reports 0 defects and 0 smells, and the literal-move remediation review `.claude/reviews/F-X292-microscope-remediation-pass-1.md` reports 0 defects, 0 smells and 3 nitpicks. Worker `work/f-x292-claude`, claim Base `fd05f75c`, worker head `99102360`, integration `b78cd1fc`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Rendering baselines are expected unchanged because comment markers are not visible text. Relocated comment XML is a declared intentional behaviour delta limited to the selected thread atoms. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Real Word save and full Open XML SDK validation of moved thread bytes are due at the final gate. Issue 446 closes only with the F-X291 to F-X294 union. The tab or break literal discriminator covers a root-only comment.
+
+### F-X293, Align grid-span and cell-merge empty-cell handling
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `Table.set_cell_grid_span` now accepts a cell whose only paragraph is empty but carries ordinary direct formatting, such as right alignment, shading, borders or tabs, which it previously refused as content (Issue 446 case 3). The merge comparison that `Cell.merge` already used is extracted into a private shared predicate in `crates/rdocx/src/table.rs`, and the grid-span admission now calls it. Leading and trailing row omissions keep their strict rule, and `Cell.merge` output is unchanged.
+
+**Non-obvious choices.** The widened admission covers a finite ordinary formatting domain checked by exhaustive destructuring of all 57 paragraph property and 59 run property fields, so semantic references, revision ownership and opaque source carriers still refuse. Catching the error, deleting paragraph properties before the call, text-only emptiness, an alignment-only special case and a global relaxation of the shared helper were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X293-design.md:221`. Approved intent was reconciled before final verification.
+
+**Tests.** New positive and refusal cases sit in the existing `table.rs` test module beside `issue432_merge_drops_only_a_lone_empty_paragraph`, with `checked_row_cell_topology_is_atomic` covering the public setter and new installed Python cases in `test_core.py` near `test_issue432_merge_removes_only_empty_cell_paragraphs`. The old source and old installed wheel each failed two cases with the exact nonempty refusal after successful setup, and the repaired source passes nine unique Native cases plus the existing integration case. The original 21-case installed run stays recorded as 19 passed and 2 failed on a raw XML equality that differed only by four redundant table-root namespace declarations, and the corrected test then passed both cases. `.claude/reviews/F-X293-grid-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x293-codex`, claim Base `c6e71aa8`, worker head `71b16cb0`, integration `c4e99df1`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 hashes and seven deterministic pixel controls. The only output change is a previously refused operation that now succeeds, which no sample exercises. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Issue 446 closes only with the F-X291, F-X292, F-X293 and F-X294 union. Imported paragraph properties beyond the qualified ordinary domain still refuse. Final schema order, installed Python 3.9 and 3.12 typing and hash checks are due at the final gate.
+
+### F-X294, Repair default and sparse comparison throughput regression
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Repaired the Issue446 default and sparse comparison throughput regression inside the existing comparison owner in `crates/rdocx/src/comparison.rs`. R1 reuses the successful immutable main body range for the later story and guard reads, and R2 computes exact delete-first alignment without the forced common prefix in the matching problem. Later amendments reuse qualified bookmark body namespace scopes from the paired body reads (Q-S961-INT-3947), reuse validated ordinal paragraph property results (Q4013) and reuse the staged rejection footnote absence in default Run comparison (Q4170).
+
+**Non-obvious choices.** No retained cache, Source or model substitution, new parser or resource credit was added. Every repair is scoped to one call and keeps the original reader order, first error and full fallback. R2 keeps the positional gap emitter and does not trim a common suffix, and the counterexample original [a,b] against edited [b,b] must keep its exact pairing.
+
+**Deviations from the design plan.** The initial package was diagnosis-only. The operative R1 and R2 amendment of 2026-11-10 and the later Q3947, Q4013 and Q4170 amendments each passed independent contract review before source work. Earlier failed launch, install and fixture attempts stay retained as failures.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X294-design.md:133`. Approved intent was reconciled before final verification.
+
+**Tests.** Three genuine old-source semantic REDs and fourteen current Native local passes cover R1 and R2. Q4013 removes 1,600 duplicate property scans for the dense input and 4,000 for the sparse input, and Q4170 joins 60 paired archives with equal complete bytes. Final24 at H covers 4 of 4 rows, with every current run faster than every M run. `.claude/reviews/F-X294-implementation-pass-1.md` and `.claude/reviews/F-X294-Q3947-microscope-pass-2.md` each report 0 defects and 0 smells. Worker `work/f-x294-codex`, claim Base `5c764352`, worker head `451a7821`, integration `30b27493`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged beyond the separately reviewed F-X291 output change. A timing optimization grants no new baseline delta. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Whole-word output from F-X291 does not by itself discharge the default-run throughput rows. The no-clock work results are not throughput qualification, which comes only from the ordinary Final24 rows.
+
+### F-X295, Gate per-call work budgets and scaling ratios in tracked tests
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Per-call work budgets are now gated by tracked tests. Debug-only observers that are inactive by default, such as begin_model_clone_observation and begin_native_work_observation, count clones, writers, parses and ZIP work at their actual sites, while take_staging_work and take_commit_work keep their meanings. A frozen manifest maps every original Word and PowerPoint timing key and the eight issue families to tracked tests, and CI refuses missing, failed or skipped lanes.
+
+**Non-obvious choices.** Budgets are source-derived per path, never the observed maximum, and an unseen site reports unobserved rather than zero. Invented zero-clone caps, release timing on debug wheels and new thresholds to accommodate failures were rejected.
+
+**Deviations from the design plan.** Design closed in stages, ending in a finite 16-definition LOCAL roster. F-X302 added a companion allocation diagnostic, and installed Python collection and bindings were fixed on 2026-12-07.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X295-design.md:93`. Approved intent was reconciled before final verification.
+
+**Tests.** The roster includes `document::tests::body_lookup_work_is_linear_at_250_and_1000` and `write_tests::commit_counters_follow_real_work`. All 31 LOCAL cases passed, 500 original timing keys were collected and seven CI policy methods passed. `.claude/reviews/F-X295-installed-command-guard-affected-pass-6.md` reports 0 defects and 0 smells. Worker `work/f-x295-codex`, claim Base `3072c288`, worker head `155c95c4`, integration `fb62fc2f`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. Test hooks may not alter shipping outputs, read schedules, resources, errors or baselines. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint and this is its single final delivery record. Whole-catalogue execution and the original growth protocols are due at the final gate.
+
+### F-X296, Linearize cell paragraph location and keyed package lookups
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The scalar Native cell_paragraph_story_location no longer rebuilds a legacy cell route for every prior and selected TableCell owner. It now runs one scalar lookup transaction that visits owners once in their old source order. oxml-opc gains a doc-hidden public PackageLookup view, returned by OpcPackage::try_lookup, with get_part, get_part_shared, contains_part and get_part_rels, built once per immutable phase so repeated keyed part and relationship lookups in Word and PowerPoint from_package_reusing stop rescanning every stored key. Relationship ID lookups in the immutable PowerPoint loops use an exact first-ID index.
+
+**Non-obvious choices.** Public mutable OpcPackage maps and Relationships vectors stay as they are (Q-S961-06), so the index is an operation-local borrowed view whose lifetime excludes mutation, not a persistent cache or generation. It keeps every alias and returns the lexical-minimum original key, and a normalization failure falls back to the old getter. An unconditional exact-key shortcut, a public-map generation assumption, a history cache and a claim that the plural API is globally linear were all rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X296-design.md:94`. Approved intent was reconciled before final verification.
+
+**Tests.** The shipped carriers are the `fx296_l_*` and `f296_*` regressions, including `fx296_l_address_preorder_preserves_duplicates_and_declines_bad_boundaries`, `f296_real_extra_key_scan_breaks_lookup_budget` and `f296_ppt_load_lookup_keeps_slide_master_order_and_errors` for PowerPoint. Old source went RED on work after all semantics held: owner and item visits grew to 484 and 245 at 240 cells, and 64 package queries visited 4096 stored keys. The current source sees 6 visits at every size, and the composed run of 33 selected cases (Native 21, OPC 11, PowerPoint 1) passed with format and strict Clippy clean. `.claude/reviews/F-X296-implementation-pass-1.md` reports 0 defects and 0 smells, and the later affected passes through `.claude/reviews/F-X296-canonical-composition-affected-pass-1.md` are also clean. Worker `work/f-x296-codex`, claim Base `1f0a14f5`, worker head `59142eb6`, integration `7745598b`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, including package bytes, lexical ties, physical identities and ordering. No baseline change. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Final ordinary timing, RSS, installed additions and setters, the original Issue 437 and Issue 445 consumers and the full union are due at the final gate. Earlier failed Field fixture, producer, check and strict lint runs are retained as failures, not relabelled. The view still borrows the package after it drops, so callers cannot mutate while a returned slice is alive.
+
+### F-X297, Publish Word edits without save-twice proofs or re-parse change detection
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word edit publication no longer calls saves_as to serialize both the current and candidate documents for every admitted local edit. Admitted local delta publishers now reuse candidate pending pieces that were actually assembled for that candidate, with per-part reuse extending the existing styles pattern only where source allocation, parse and emitted snapshot already give authority. Unsupported publishers keep the old saves_as fallback in its self-before-other order. In the Python binding, a private binding_body_lookup_location turns Body keys into story-relative internal lookup keys after all physical joins in word_piece_owner_addresses, word_owner_addresses and WordIndexProjections::of.
+
+**Non-obvious choices.** A dirty bit means recompute, never valid, and typed Eq or dirty false alone does not prove a no-op. Universal removal of saves_as, debug-only acceptance proofs, a generation-only no-op cache, model Eq as Source, Field-read removal and any F-X286 endpoint rename were rejected. Native StoryId and ContentLocation equality and the strict physical fingerprint stay unchanged, so a relative key is still refused by a strict Native reader.
+
+**Deviations from the design plan.** Root added the explicit ordinary internal Body lookup-key amendment after approval, which changes two real producers and lands in its own labelled commit. Pass 4 of the implementation review found one composition smell, which was closed in pass 5.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X297-design.md:106`. Approved intent was reconciled before final verification.
+
+**Tests.** Regression carriers include `fx297_save_receipts_preserve_real_first_errors_and_source_reads`, `fx297_owned_cell_decline_moves_actual_table_for_five_properties`, `fx297_candidate_pieces_keep_real_carry_reset_and_scope_policy` and `fx297_body_lookup_keys_cover_real_full_piece_and_projection_producers`. Six predecessor controls went RED on old source, mutant runs went RED as intended, and the composed source passed 33 of 33 Native cases, 9 of 9 binding cases, the full binding suite of 36, and format, check and strict Clippy. `.claude/reviews/F-X297-implementation-pass-5.md` reports 0 defects and 0 smells for the whole feature, with 9 nitpicks. Worker `work/f-x297-codex`, claim Base `44d5c373`, worker head `1c8f3dec`, integration `cbccc10e`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. No serialization normalization, output policy or baseline change, and fewer preparations do not establish byte identity. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, and this is its single final delivery record. The full Native lib suite on the composed bytes, workspace tests, F-X295 numerical qualification, the consolidated Issue 437 and 445 timings and F-X286 obligations are due at the final gate. The F-X286 LocalCell 302-byte and BindingPieces 28-ID failures stay failed and are not repaired here.
+
+### F-X298, Share Word models copy-on-write and splice the owner inventory
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** XL, not estimated because the tracker scale marks XL as split me, actual developer effort not recorded.
+
+**What was built.** Word models are now shared copy-on-write. CT_Body.content becomes Vec<Arc<BodyContent>> and DocumentModel holds the root behind Arc, so staging clones share the root, related part models and unchanged body slots, and the first mutation detaches only the selected slot through Arc::make_mut. In the Python binding, WordPieces and WordOwnerIndexes are re-inventoried only over a prepared affected block interval, keeping qualifying prefix and suffix records and still building the mandatory final owner index.
+
+**Non-obvious choices.** The user chose the Vec<Arc<BodyContent>> direction under Q-S961-07 over changing the four BodyContent Box payloads to Arc. It is a deliberate Rust source break, so the next compatible boundary is at least stable family 0.18.0 and incubating family 0.16.0. Pointer equality is only an ownership observation on the same immutable allocation, never Source or equivalence authority, and the full rebuild stays as the debug oracle and release fallback.
+
+**Deviations from the design plan.** INT moved the root Arc into the same stage as the body vector migration after the root alone moved slot payloads and failed 19 cell route controls. Two alias defences were recorded as not applicable, and fragment defaults walk was accepted to copy every slot (INT clarification 1). Q-S961-INT-2352 corrected the binding feature label to default, and Q-S961-INT-2353 corrected a stale picture writer count from 20 to 18 in a test-only fix.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X298-design.md:92`. Approved intent was reconciled before final verification.
+
+**Tests.** Carriers include `fx298_word_cow_keeps_real_private_and_source_identity`, `fx298_selected_mutable_routes_detach_only_their_slot`, `fx298_owner_splice_matches_real_full_inventory`, `fx298_equal_new_slot_misses_pointer_and_keeps_old_piece` and `fx298_fragment_defaults_walk_copies_every_slot`. The finite local gate first passed 33 Native and 44 of 45 binding cases, with `fx268_picture_bridge_preserves_binding_publication_and_refusal` failing on the writer count, and after the reviewed test fix all 78 cases pass with 0 ignored. `.claude/reviews/F-X298-composition-pass-3.md` reports 0 defects and 0 smells, and `.claude/reviews/F-X298-current-prefix-implementation-applicability-pass-1.md` and `.claude/reviews/F-X298-Q2353-normal-test-fix-applied-pass-1.md` are also clean. Worker `work/f-x298-claude`, claim Base `d6219d76`, worker head `ad16c56f`, integration `b6cb26d0`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. Retained, source, model, PDF and raster outputs must not move, and comparison output changes remain owned by F-X291. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, and this is its single final delivery record. A5 (F-X286 equivalence, memory, RSS and first-edit work), the installed Python suite, F-X295 numerical qualification and the README and HLD signature documentation-test debt are due at the final gate, and the LocalCell 302-byte and BindingPieces 28-ID F-X286 failures stay failed. Historical Base failures in Native, regression, integration and layout issue 424 are not disposed by this record.
+
+### F-X299, Share PowerPoint package metadata copy-on-write and bound structural commits
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Presentation.package, Presentation.media_store and Parsed.package are now immutable Arc owners with short Arc::make_mut loans at every mutation gateway, and field-ID vectors become Arc<Vec<String>> after their real scanner. OpcPackage::validate_graph skips the repeated validate_ids check for a relationship set that Relationships::is_as_read proves unchanged since a successful parse. Bulk slide import amortizes its numeric maximum through the existing SlideImportContext, and the four master geometry consumers borrow the current layout and master instead of cloning them.
+
+**Non-obvious choices.** Both Presentation-level picture stages, connector refresh, validate_owned_part and delayed publication stay, and writer-sensitive replacement keeps staged_package(false). Automatic incremental graph validation, skipping unchanged XML admission, using stable slide IDs as captured authority, guessed next ordinals and output renumbering were rejected. Themes have no nonempty production producer, so they keep their empty representation.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X299-design.md:111`. Approved intent was reconciled before final verification.
+
+**Tests.** Carriers include `ppt_metadata_cow_keeps_failed_candidate_isolated`, `ppt_changed_records_keep_replace_contract`, `fx299_existing_fallbacks_keep_refusals_and_noop_source` and `fx299_signing_keeps_graph_first_error_beside_as_read_sets`. The old algorithm baseline showed six genuine work REDs with both positive controls passing, the new controls went RED on old source and then GREEN, and the composed source passed 16 of 16 oxml-opc cases, 14 of 14 rpptx cases and the F-X296 Native controls, with format, check and strict Clippy clean. `.claude/reviews/F-X299-implementation-pass-3.md` reports 0 defects and 0 smells, with 4 nitpicks. Worker `work/f-x299-codex`, claim Base `a06cef28`, worker head `5a84d179`, integration `c9886efd`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for package, media, text, render and deterministic IDs. No dedup or renumbering delta belongs here. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Python and binding consumers, the full rpptx lib with corpus, rpptx integration tests, no-default-features, WASM, numerical growth, schema, typing and package riders are due at the final gate. The F-X295 plan row at line 332 is stale against the adapted presentation clone predicate and is recorded for final completion. Three rpptx corpus tests need the canonical corpus and were not run in the worker.
+
+### F-X300, Reuse bundled fonts and index shaping and layout caches
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** oxml-layout now builds one immutable bundled font database per process from static slices and clones only its metadata per deterministic manager, instead of copying all 32 bundled faces each time. The shaping memo and Engine paragraph cache gained budgeted fingerprint indexes over the same entries. The word-chunk splitter carries scalar offsets, the ICU call is skipped without complex-context characters, and restart identity can reuse Weak owner rows from a successful writer.
+
+**Non-obvious choices.** Index buckets are collision filters only, so full paragraph Eq and later context checks still run in old order under unchanged cache ceilings. A mutable global FontManager and a raw pointer restart proof were rejected.
+
+**Deviations from the design plan.** INT amendment 2 (2026-11-12) replaced the first index design after microscope pass 1 D1 with a budgeted build behind an old-order probe. The claim moved from codex to claude, and two L6 restart subcases were recorded as unreachable.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X300-design.md:111`. Approved intent was reconciled before final verification.
+
+**Tests.** The roster includes `font::tests::fx300_bundled_base_and_selected_owners_preserve_isolated_sources`, `font::tests::fx300_shaping_index_preserves_candidate_order_and_payload_bounds`, `engine::tests::fx300_paragraph_index_preserves_eq_order_and_lifecycle` and `document::tests::fx300_native_projection_preserves_actual_plain_owners`. All 12 local rows passed, RED before GREEN, with every listed mutant RED. `.claude/reviews/F-X300-microscope-pass-3.md` reports 0 defects, 0 smells and 3 nitpicks. Worker `work/f-x300-claude`, claim Base `6a05cd80`, worker head `71499d3c`, integration `ec008c7b`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for every layout, PDF, raster and source result. F290 rule changes keep their own prior labelled delta and F306 alone owns PDF renumbering and dedup. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint for F-X306, and this is its single final delivery record. F-X306 later moved the L8 Weak-count pin, and the timing, RSS and font union checks are due at the final gate.
+
+### F-X301, Share media and caller-font bytes through layout, export and output
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** ImageData.data, PositionedElement::Image.data and FontFile.data are now immutable Arc<[u8]> instead of Vec<u8>, so media and caller-font bytes are shared through layout, placement, export and output rather than copied. Decoded images and encoded export assets are reused within an operation or the current Engine media registry, keyed by content type, policy and Arc identity or full bytes.
+
+**Non-obvious choices.** The Arc migration is a deliberate Rust source break authorized by Q-S961-08, with callers moved through .into() and no wrapper API. MediaId alone is never a cache key, failures are never cached, and PDF dedup was left to F306.
+
+**Deviations from the design plan.** Q-S961-INT-3191 made the raster control compare decoded opaque pixels across compression backends while keeping same-build PNG bytes exact. F-X306 composition later removed the PDF decode memo as subsumed.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X301-design.md:94`. Approved intent was reconciled before final verification.
+
+**Tests.** Named tests include `fx301_repeated_image_layout`, `fx301_decoded_images_share_records_keep_occurrence_objects`, `fx301_engine_registry_hits_only_complete_current_images` and `fx301_recent_pixels_keep_each_paint_context`. The A-ID controls went RED to GREEN and mutants M1 to M16 and R1 to R7 were killed. `.claude/reviews/F-X301-microscope-pass-2.md` reports 0 defects, 0 smells and 2 nitpicks, and `.claude/reviews/S96.1-Q3191-F301-actual-formatted-microscope-pass3-20261205.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x301-claude`, claim Base `983d8b4e`, worker head `bc6db5b9`, integration `f70055f6`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, including PDF object ordering and names, raster, HTML and Markdown text and asset names. Any delta is unexplained and blocks this neutral story. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint for F-X321, F-X306 and F-X323, and this is its single final delivery record. The source break needs at least stable-family 0.18.0, and the F-X286 memory reconciliation is due at the final gate.
+
+### F-X302, Prefilter and single-pass text replacement
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Literal replacement in rdocx-oxml placeholder.rs now decides a no-hit paragraph from a borrowed text projection after the existing admission and run walk, so an admitted miss no longer clones the paragraph or builds a character map. Hits are resolved by forward byte cursors and applied left to right through the existing single-run edit, replaying the original loop on any crossing match. Native replace_batch and replace_all and the Python and CLI routes keep their ordered pair semantics.
+
+**Non-obvious choices.** Simultaneous all-pair matching was rejected because later pairs can match earlier output. The prefilter runs only after admission, so first errors are unchanged, and regex zero-width and capture paths keep the old loop.
+
+**Deviations from the design plan.** An additive debug-only `literal_rejected_stream_allocations` diagnostic was adopted after the D302-W1 contract review. The first implementation review's HLD observation-unit overclaim (D302-D1) was corrected in HLD 12.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X302-design.md:97`. Approved intent was reconciled before final verification.
+
+**Tests.** The plan's acceptance rows cover literal work after admission, ordered pairs and original occurrences, changed parts with raw and mirrored copies, no-hit refusal and unchanged scoped siblings. Four old-kernel work controls failed at the intended zero-map assertion, and 21 unique local Native, OXML, Python and CLI cases passed with equal ZIP members across consumers. `.claude/reviews/F-X302-implementation-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x302-codex`, claim Base `d4c87502`, worker head `b83c4741`, integration `cfc3b524`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** All 49 keys and 7 pixel controls are expected unchanged relative to the admitted integrated predecessor, with the F291 and F290 declared deltas separately attributed. No replacement optimization permits harness normalization. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Local evidence is debug-build functional evidence, not timing or memory qualification. The F295 work budgets, performance and memory campaigns and installed riders are due at the final gate.
+
+### F-X303, Reduce package open copies and XML capture allocations
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Opening a package in `oxml-opc` now moves each validated part buffer into its shared `Arc` once, after content-type and relationship parsing finish, instead of copying ordinary payloads while the raw entries still own their bytes. Each expanded entry gets a bounded initial capacity hint. `oxml_core::raw_xml::capture_element` now writes each borrowed quick-xml event straight to the output rather than making an owned copy first. Public signatures, errors and the existing serialization proof are unchanged.
+
+**Non-obvious choices.** The capacity hint is the smallest of the declared size, the remaining admitted expansion limit and 64 KiB, and a failed reserve is silently skipped, so a lying archive header can never trigger a large allocation or a new error. A public `get_attr` return-type change, whole-archive preload, unbounded advertised-size reserve and lazy deletion of `serialization_proof` were all rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X303-design.md:95`. Approved intent was reconciled before final verification.
+
+**Tests.** Regression controls `fx303_moves_open_payloads_after_validation`, `fx303_capacity_hint_does_not_admit_header`, `fx303_borrowed_events_keep_capture_transcript` and `fx303_attributes_remain_raw_owned_contract` were added to existing modules. On the old source four controls completed their semantic checks and then failed the intended copy predicates, and on the repaired source the five lower controls, the public Native Word, PowerPoint and CLI controls, an installed Python case and three existing source-proof controls pass. Implementation pass 1 found two test-only defects, and `.claude/reviews/F-X303-implementation-pass-2.md` reports 0 defects and 0 smells after the remediation. Worker `work/f-x303-codex`, claim Base `51ce60ce`, worker head `6457f2e3`, integration `43178760`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** All 49 hash keys and 7 pixel controls are expected unchanged. The plan additionally requires exact full inflated member bytes and capture bytes, since the harness samples only selected parts. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** No 2x peak memory reduction is claimed, the overlapping allocations removed are real but resident memory gains are unmeasured. The final integrated archive, XML, schema, source, Field, typing, WASM, semver and composed memory protocols are due at the final gate. Borrowed attribute reads stay internal to callers that do not store the value.
+
+### F-X304, Release the GIL for open, save and structural edits
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The Python bindings now release the GIL around native work on the remaining attached routes for Word Document open from path, bytes, stream or default template, Word stream save, PowerPoint Presentation construction, save and to_bytes, and Slides add_slide, add_slide_at and remove. First, all 533 production root borrow sites in both binding crates moved to fallible try_borrow and try_borrow_mut, so a conflicting access raises the existing RuntimeError instead of panicking or blocking.
+
+**Non-obvious choices.** Python callbacks, stream reads and writes and owner publication stay attached, and only native work runs detached while the root guard stays held. A core Arc<Mutex<Document>> and a blanket detach around callbacks were rejected, and no speedup is claimed.
+
+**Deviations from the design plan.** The work landed as two internal sequential stages, the borrow migration first and the detaches second, selected from two unregistered child proposals rather than registered as extra stories. No other amendment is recorded.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X304-design.md:93`. Approved intent was reconciled before final verification.
+
+**Tests.** The shipped controls include `fx304_word_native_path_open`, `fx304_ppt_native_save` and `fx304_ppt_root_guard_controls`, covering detached I/O, GIL release on open and save, checked borrows and held slide edits. All 14 per-branch Python progress cases failed on the predecessor wheels and passed on the candidate, the Rust observer went from 15 RED to 15 GREEN, and mutants M1 to M8 were killed. `.claude/reviews/F-X304-microscope-pass-2.md` reports 0 defects, 0 smells and 3 nitpicks. Worker `work/f-x304-claude`, claim Base `7f4181d8`, worker head `8dde9f74`, integration `57b0f885`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 hash keys and 7 pixel controls, plus full saved member equivalence for the named methods. Concurrent schedules must not alter serialization or deterministic rendering. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Stubtest and strict mypy for the 83 changed return types, release-profile wheels, WASM and the threaded qualification are due at the final gate. Three review nitpicks on admission wording and environment sensitivity remain open.
+
+### F-X305, Render and export pages in parallel behind a feature
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** A default-off `parallel` Cargo feature in `oxml-pdf`, propagated through `rdocx`, `rpptx` and the CLI and Python manifests, runs independent pure jobs on a bounded two-job window. The parallel stages are PDF page content and deflate, per-font subset preparation, qualified image decode and encode, and PNG or JPEG page encoding in `render_pages`. Layout, pagination and slide lowering stay sequential, and wasm32 always runs sequentially.
+
+**Non-obvious choices.** Each stage stays in its existing writer or raster owner with stable result slots, at most two active jobs and one later pending result, so object numbering, first error and bytes match the sequential path. Parallel layout, Rayon or a global pool, and reordered object allocation were rejected.
+
+**Deviations from the design plan.** An INT clarification of 2026-11-12 limited page content pairing to pages whose top-level content has no group or marked-content container, because content emission recurses and the worker stack is 2 MiB. Activation narrows and output is unchanged.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X305-design.md:96`. Approved intent was reconciled before final verification.
+
+**Tests.** Controls such as `fx305_bounded_jobs_and_pending_results` and `fx305_two_font_layout` pass on the predecessor with the feature off and are RED on its activation predicates with it on, and targeted mutants are RED. The final source is GREEN off and on with all seven dump sets byte-identical to the predecessor. `.claude/reviews/F-X305-implementation-pass-3.md` reports 0 defects and 0 smells. Worker `work/f-x305-claude`, claim Base `7d950f5a`, worker head `ac4e9f21`, integration `4dbdf46e`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged with the feature on and off, all 49 keys and 7 pixel controls byte-identical after the separately attributed F-X306 and F-X307 deltas. No baseline update is permitted for scheduling. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The pinned Poppler pdftotext test fails as an environment item (Q-S961-INT-01). Installed wheels, both CLIs, the integrated hash and pixel gates on and off, and memory and timing qualification are due at the final gate, and no speedup is claimed.
+
+### F-X306, Dedup PDF images and renumber fonts for a reusable deterministic engine
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The PDF writer names fonts densely from the layout's font order, and repeated identical images share one image XObject and at most one SMask, keyed on MIME, decode route and full encoded bytes. Each Word document retains one private deterministic layout Engine across edits, with result font IDs canonicalized at publication. Qualified 8-bit gray or RGB PNGs without alpha, palette or interlace pass their IDAT stream through with a PNG predictor.
+
+**Non-obvious choices.** Image identity uses full byte equality, with a digest only as a bucket hint and an exact linear search when the index declines, so no false miss is possible. Identity by MediaId, digest or dimensions, a fresh engine per call, and generic IDAT copying were rejected.
+
+**Deviations from the design plan.** Revision 4 of the INT composition clarification and composition note 2 of 2026-11-13 fixed composition with F-X305, F-X300 and F-X301. The identity index replaced the F-X301 decode memo, and the F-X301 engine control now expects the retained Engine to reuse its own media registry.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X306-design.md:98`. Approved intent was reconciled before final verification.
+
+**Tests.** Controls include `fx306_dense_names_bind_every_text_carrier`, `fx306_image_dedup_is_exact` and `fx306_png_passthrough_qualifies_complete_stream`, RED on the predecessor and GREEN after, with mutants M1 to M11, D1 to D7, E1 to E5 and L1 RED. `.claude/reviews/F-X306-microscope-pass-2.md` and `.claude/reviews/F-X306-composition-review-pass-1.md` each report 0 defects and 0 smells. Worker `work/f-x306-claude`, claim Base `2107127b`, worker head `4a96ae79`, integration `6736fab4`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** The plan declared a possible intentional delta limited to the 21 PDF keys, to be source-mapped and reviewed before any baseline update. Local runs observed all 49 entries matching, so no baseline was rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-13, and this is its single final delivery record. The empty Multilingual ordinal asymmetry in image collection is deliberately not repaired. Numerical, memory and performance measurements are due at the final gate.
+
+### F-X307, Store compressed media and raw-copy unchanged ZIP entries
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `OpcPackage` keeps a private cache of eligible compressed entries captured on open, capped at 32 MiB per package, and copies them raw on save when the current bytes still equal the original. Recognized compressed media such as PNG, JPEG, GIF, WebP and TIFF is saved Stored, and unknown content stays Deflated. New surface is `OpcPackage::write_to_buffer` and the doc-hidden `from_reader_with_limits_unretained` for discarded reads.
+
+**Non-obvious choices.** Raw output needs a full byte comparison with CRC checked to end of stream, because raw-copy CRC is not validation and digests are not byte equality. Whole-archive preload and an uncompressed shadow of public parts were rejected.
+
+**Deviations from the design plan.** INT decisions D-F307-1 to D-F307-3 of 2026-11-12 added a bounded scratch writer so the ZIP writer never prints, let the POWERPOINT_SHA256 container pin change only in the labelled behavior commit, and added the unretained reader so validation and template reads skip capture.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X307-design.md:100`. Approved intent was reconciled before final verification.
+
+**Tests.** Controls include `fx307_rawcopy_keeps_current_bytes`, `fx307_public_mutation_cannot_reuse_old_body`, `fx307_stored_media_and_atomic_save` and `fx307_autofit_and_notes_template_reads_capture_nothing`. Old source was RED on offered bytes, Deflated media and the Word and PowerPoint carriers, and mutants restoring capture or deleting offset checks were RED. The final source passes every fx307 control with no ZipWriter drop line. `.claude/reviews/F-X307-implementation-pass-4.md` reports 0 defects and 0 smells. Worker `work/f-x307-claude`, claim Base `f93cf5c4`, worker head `20008c7e`, integration `03701b9c`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, because the harness hashes inflated members, not full ZIPs. The intentional container byte and method delta is proven by separate full-ZIP receipts, and any changed inflated, XML, PDF or PNG key would block the story. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Opening recompresses each eligible entry once to prove canonical equality, which the final timing campaign must measure. The chart pixel test stops at the pinned Poppler check (Q-S961-INT-01).
+
+### F-X308, Reduce binary size and tune build profiles
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The 32 bundled fonts in `oxml-layout` ship as zlib-compressed `.ttf.zlib` assets with exact lengths and digests, registered from a precomputed metadata table and decoded on first face-data request. `rdocx` gains default-on `render` and `html-import` features, and `rpptx` gains `html-import` with scraper removed from `default-template`. The workspace adds opt-in `release-cli` (panic abort) and `wasm-size` (opt-level s) profiles.
+
+**Non-obvious choices.** `render` gates only PDF, PNG and raster output methods, and layout, SVG and PDF image classification stay unconditional. Eager decoding of every font per manager, forced miniz unification, and dropping ICU data on unproven evidence were rejected.
+
+**Deviations from the design plan.** INT clarifications of 2026-11-13 moved the private overlay pieces to the F-X286 overlay and recorded that the rpptx `default-template` integration test binary already failed to compile at the base. The musl mimalloc experiment and PGO were not adopted.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X308-design.md:111`. Approved intent was reconciled before final verification.
+
+**Tests.** Predecessor RED and fixed GREEN held on rows A308-1 to A308-5, with exact decoded equality and refusal for all 32 fonts and the no-default and default suites passing. Controls include `fx308_feature_consumers_have_exact_surface` and the WASM export guard mutants. `.claude/reviews/F-X308-microscope-pass-2.md` reports 0 defects and 0 smells. Worker `work/f-x308-claude`, claim Base `983d8b4e`, worker head `5bbaa44f`, integration `e7cc614b`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 keys and 7 pixel controls, with decoded font bytes, faces, glyph layout and segmentation exact. Profile, compression and allocator choices authorize no behavioral delta. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-13, and this is its single final delivery record. Crate archive sizes were re-measured on 2026-12-07, and WASM size and final artifact receipts are due at the final gate. Gating render-only tests in the rpptx `default-template` binary remains pre-existing debt.
+
+### F-X309, Preserve UTF-8 BOM story-part parsing and physical offsets
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Story parts that begin with a UTF-8 byte order mark, such as the header in GitHub issue 447, now open and edit correctly from Rust, Python and the CLI. quick-xml drops a leading BOM without advancing its position, so story scanning sliced the source three bytes early. A private `story_xml_source_displacement` in `crates/rdocx/src/document.rs` returns 3 for a BOM input, and every dependent seam converts reader positions through it.
+
+**Non-obvious choices.** Readers keep their original bytes and only coordinates are translated, so OPC parts and quick-xml configuration are untouched. Stripping BOMs, changing quick-xml globally, adding 3 everywhere and suppressing the eager Python owner checks were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X309-design.md:124`. Approved intent was reconciled before final verification.
+
+**Tests.** On the predecessor seven Native cases gave 5 coordinate REDs, two of six installed Python cases failed opening the header, and two of six CLI runs warned and omitted the header. After the repair ten Native cases, eleven installed Python cases in `test_core.py` and three corrected CLI cases passed. An earlier CLI test setup failure from a missing zip dependency was a test-carrier compile failure, repaired separately. `.claude/reviews/F-X309-bom-microscope-pass-2.md` reports 0 remaining defects and 0 smells. Worker `work/f-x309-codex`, claim Base `48ec7094`, worker head `f10936ae`, integration `8ff003d8`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** The intentional delta is admission and correct addressing of previously failing BOM stories, including CLI header inclusion. Normal rendering and XML ordering are expected unchanged, and no baseline update is licensed. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Physical BOM bytes are preserved. The CLI metadata derivative keeps raw story bytes, not the reporter ZIP's lexical identity. SDK validation, typing and archive checks are due at the final gate, and no Word compatibility claim is made.
+
+### F-X310, Refuse unsavable characters in body paragraph text and run appends before publication
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Python `Paragraph.text`, `Paragraph.add_run` and external `Paragraph.add_hyperlink` on a body paragraph, direct or one level inside a block content control, now refuse characters XML 1.0 cannot carry with `XmlError` naming the one-based position before publication. Before, the call succeeded and the next `to_bytes` failed. The check calls `oxml_core::xml::reject_non_xml_characters` in `crates/rdocx-py/src/paragraph.rs`.
+
+**Non-obvious choices.** The check runs only on the Body route, after the publication route resolves, so routes that already refuse keep their class and message. Checking inside Native `rdocx::Paragraph`, checking every route, and copying the character predicate into rdocx-py were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X310-design.md:224`. Approved intent was reconciled before final verification.
+
+**Tests.** `test_body_paragraph_text_refuses_non_xml_characters` in `crates/rdocx-py/tests/test_core.py` is RED on the installed Base wheel in the six expected legs and GREEN in all 13 legs on a fresh fixed wheel, with digests equal to Base. Two mutant wheels are RED exactly in `append_order` and `append_internal`, and eight existing controls pass. `.claude/reviews/F-X310-microscope-pass-2.md` reports 0 defects and 0 smells. Worker `work/f-x310-claude`, claim Base `90905bb6`, worker head `53de3462`, integration `7059ba6e`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The harness does not run rdocx-py, so the saved part digests in rows A2 and A8 are the byte evidence. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Cell and Related routes and the internal `#` hyperlink path are unchanged. A stale statement at `docs/hld/10-bindings-spec.md:695` is routed to `/realign-docs`.
+
+### F-X311, Refuse unsavable characters in hyperlink relationship targets
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Python `Paragraph.add_hyperlink(text, url)` with an external URL on a body paragraph now refuses a URL XML 1.0 cannot carry with `XmlError` naming the position, instead of failing at the next `to_bytes`. Native `Document` gains additive checked twins `try_add_hyperlink_relationship` and `try_append_hyperlink`, which refuse bad input and return id exhaustion before the model changes. The infallible writers keep their signatures and behavior.
+
+**Non-obvious choices.** Q-S961-INT-09 and Q-S961-INT-10 chose checked twins over a binding-only fix or breaking signatures, with each writer's body moved into a private staging helper so checked variants never panic. A check inside the shared admission was rejected because it would change routes that already refuse.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X311-design.md:283`. Approved intent was reconciled before final verification.
+
+**Tests.** `test_body_external_hyperlink_url_refuses_non_xml_characters` is RED on the Base wheel in its expected legs and GREEN on all seven legs on a fresh fixed wheel, with digests equal. The Native control `infallible_hyperlink_writers_and_story_writers_keep_their_url_contract` passes on both trees, the two `checked_` tests pass, and mutants M1, M3, M4 and N1 to N5 fail as planned. `.claude/reviews/F-X311-microscope-pass-2.md` reports 0 defects and 0 smells. Worker `work/f-x311-claude`, claim Base `882222d0`, worker head `f36876d9`, integration `a9214f07`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The harness calls no hyperlink writer and does not run rdocx-py, so the A2 digests and A9 valid-append digest, equal to the predecessor, are the byte evidence. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-12, and this is its single final delivery record. The infallible Native writers still fail only at save by design. The installed Python suite and the patched publish dry run are due at the final gate.
+
+### F-X312, Preserve tab, line feed and carriage return in hyperlink relationship targets
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Hyperlink relationship targets holding a tab, line feed or carriage return now round-trip exactly on every route in Word and PowerPoint. The shared `oxml_opc::relationship::Relationships::to_xml` writes those characters in regenerated attributes as decimal character references through a private `escape_relationship_value`, where before they were literal and reread as spaces. Body, story and opened-document hyperlinks, `add_hyperlink_to_story` and `set_hyperlink_url` no longer lose or refuse such URLs.
+
+**Non-obvious choices.** Under Q-S961-INT-13 and Q-S961-INT-14 the user chose exact round trip with no new refusal, fixed in the format-neutral writer. Refusal, dropping read normalization, a Word-only fix and escaping only `Target` were rejected. Unchanged parts keep their source bytes.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X312-design.md:259`. Approved intent was reconciled before final verification.
+
+**Tests.** `relationship_value_escaping_and_reader_normalization_are_otherwise_unchanged`, `hyperlink_targets_keep_tab_line_feed_and_carriage_return_on_every_writer`, `opened_whitespace_hyperlink_targets_survive_slide_relationship_regeneration` and the Python `test_external_hyperlink_url_whitespace_round_trips_on_every_route` were RED on the predecessor and GREEN fixed. Mutants W1 to W6 were caught. `.claude/reviews/F-X312-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x312-claude`, claim Base `43d1ab5f`, worker head `7c310c13`, integration `9232dd83`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged, because the harness hashes no relationship part. The declared delta is exactly six F-X311 relationship digests and six URL inventory rows for whitespace URLs, whose rereads become exact. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-12, and this is its single final delivery record. A regenerated part writes decimal references even where the source used hexadecimal. The `oxml-opc` release-family note and publish dry run are due at the final gate.
+
+### F-X313, Return an error instead of panicking when Python hyperlink appends exhaust relationship ids
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Python external `Paragraph.add_hyperlink` and the HTML and Markdown importers with a template now raise `RdocxError` "relationship id range is exhausted" instead of `PanicException` when relationship ids run out. The binding stages through `try_add_hyperlink_relationship`, and the importers call new crate-private helpers `stage_hyperlink_relationship`, `stage_embedded_image` and `stage_list_definition`. Templated `from_markdown_with_options`, `from_html_with_options` and `Document::insert_html_fragment` now return `Err` where they panicked.
+
+**Non-obvious choices.** The binding probes exhaustion on a discarded clone, so existing tooltip, two-level and text refusals keep their order. A public unchecked fallible writer (declined under Q-S961-INT-17), `catch_unwind`, and switching to `add_numbering_definition`, which changes list bytes, were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X313-design.md:230`. Approved intent was reconciled before final verification.
+
+**Tests.** `test_python_writers_return_id_exhaustion_instead_of_panicking` is RED with `PanicException` on the Base wheel in four legs and GREEN on all seven on a fresh fixed wheel. Native `importers_return_id_exhaustion_instead_of_panicking` and `infallible_image_and_list_writers_keep_their_exhaustion_panics` pass, and mutants P1 to P5 and H1 to H7 were caught. `.claude/reviews/F-X313-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x313-claude`, claim Base `9dddb9f1`, worker head `033acb05`, integration `c1bb5288`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The sample reaches `embed_image` through `add_background_image`, so the harness is byte evidence for the `stage_embedded_image` refactor, and rows A6 and A8 cover the other routes. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-12, and this is its single final delivery record. Infallible writers keep their panics, and the `add_list_definition` panic text now carries the inner error (Q-S961-INT-18). A host baseline mismatch also failed on pristine Base locally, so the harness result is due at the final gate.
+
+### F-X314, Preserve tab, line feed and carriage return in Word part attribute values
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Word part attribute values now round-trip as XML character data. Every attribute rdocx regenerates writes tab, line feed and carriage return as decimal character references, so comment authors, style names and run fonts keep them. Font names, style names, ids, links and references are now read through a crate-private `attribute_text` in `crates/rdocx-oxml/src/properties.rs` that decodes references, so `R&D` no longer rereads escaped and grows on every save.
+
+**Non-obvious choices.** A value the reader cannot decode keeps its raw text, so every document that opened before still opens, which the user chose under Q-S961-INT-25. Refusal, changing `escaped_source_piece`, post-processing serialized bytes and decoding without normalization were rejected.
+
+**Deviations from the design plan.** INT clarifications 1 to 4 of 2026-11-12 extended the rule to the rpptx custom property patch writer through a private `escape_attribute_value`, made the function-level `style_closure_reads_word_values_like_the_model` leg the A9 discriminator, corrected the HLD 04 reader wording, and recorded that `w:aliases` is preserved verbatim.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X314-design.md:588`. Approved intent was reconciled before final verification.
+
+**Tests.** Predecessor RED and fixed GREEN held on 75 Native `word_attribute_values_round_trip` legs, the rdocx-oxml and custom property legs, and the Python `test_word_attribute_values_round_trip_markup_and_whitespace_on_every_writer` at 20 of 20. Mutants M1 to M19 each failed. `.claude/reviews/F-X314-microscope-pass-5.md` and `.claude/reviews/F-X314-composition-pass-1.md` each report 0 defects and 0 smells. Worker `work/f-x314-claude`, claim Base `7f5f04e0`, worker head `bc6babe5`, integration `671ea8a9`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, with a static scan of every sample part finding no in-scope value and composed, canonical and Base manifests byte-identical. The declared delta is the F-X312 inventory row `tooltip_tab`, whose tab becomes a character reference. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-13, and this is its single final delivery record. Existing refusals now reach opened documents through decoding, as Q-S961-INT-25 accepted. The installed Python suite on the integrated wheel is due at the final gate.
+
+### F-X315, Return an error instead of panicking when rich mail merge exhausts template relationship ids
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `Document::mail_merge_rich` and `Document::mail_merge_sections_rich` now return `Err` with "relationship id range is exhausted" instead of panicking when an image is merged into a template whose relationship ids are exhausted. The one change in `crates/rdocx/src/field.rs` replaces the infallible `embed_image` call in `replace_rich_run` with the crate-private `stage_embedded_image` from F-X313. The defect is Native only.
+
+**Non-obvious choices.** The error is the admission error unchanged, with no field-name prefix, as the INT decided under Q-S961-INT-20. `catch_unwind`, a capacity pre-check at merge start, and a new public fallible image embedder were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X315-design.md:192`. Approved intent was reconciled before final verification.
+
+**Tests.** `rich_mail_merge_returns_relationship_exhaustion_instead_of_panicking` in the `crates/rdocx/src/document.rs` tests was RED on the predecessor on six legs with the `embed_image` panic and GREEN on the fixed source, with digests equal to the predecessor. Mutants M1 to M5 were each caught. `.claude/reviews/F-X315-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x315-claude`, claim Base `3a81fd2e`, worker head `71b0bcfd`, integration `3f8300fc`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. No sample calls a mail merge method, and row A4, equal to the predecessor, is the byte evidence. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-12, and this is its single final delivery record. Direct `embed_image` keeps its panic payload. F-X316 builds on this route.
+
+### F-X316, Keep each record's images and fragment parts in rich section mail merge
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `Document::mail_merge_sections_rich` now expands every record into one shared staging candidate instead of keeping only the first record's package. Each record's images, fragment parts and relationships get their own names and ids, so sections no longer all show record 1's image or reference missing relationships. The later-record bookmark remap now also reaches imported notes, comments and replies. Only `crates/rdocx/src/field.rs` changes.
+
+**Non-obvious choices.** One candidate reuses the fragment importer's allocation instead of teaching the combiner to copy and rename parts. Remapping each record right after expansion was rejected because it reorders errors, and a per-record reopen was declined under Q-S961-INT-28.
+
+**Deviations from the design plan.** An INT clarification of 2026-11-13, from microscope pass 1, extended the section remap to later records' note and comment entries. The HLD 04 style sentence was corrected to say an equal later style is reused.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X316-design.md:312`. Approved intent was reconciled before final verification.
+
+**Tests.** `rich_section_merge_keeps_each_record_part_and_identity` in `crates/rdocx/tests/integration_test.rs` was RED on the predecessor and GREEN fixed across 46 legs, with mutants M1 to M13 caught and the flat parity and F-X315 controls passing. `.claude/reviews/F-X316-microscope-pass-4.md` reports 0 defects and 1 smell, the header and footer route, filed as F-X318. Worker `work/f-x316-claude`, claim Base `14f006d0`, worker head `6fb0b3f2`, integration `2b1283d0`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. No sample calls a merge method, and rows A6 (a) and A8 (c), equal to the predecessor, are the byte evidence. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-13, and this is its single final delivery record. Header and footer copies went to F-X318 and region row double renaming to F-X319.
+
+### F-X317, Preserve tab, line feed and carriage return in PowerPoint theme names
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `Presentation::set_theme_name` and the Python `Theme.name` setter now write a tab, line feed or carriage return in a theme root `name` as a decimal character reference on both replace and insert paths, so the name rereads exactly. Before, the characters were literal and read back as spaces. Both call sites in `crates/rpptx/src/lib.rs` use the private `escape_attribute_value` from F-X314, so no function is added.
+
+**Non-obvious choices.** The decimal spelling follows Q-S961-INT-13, with markup escaping first so every other byte is unchanged. Refusal, reusing the hexadecimal timing escaper, a new public helper, and leaving `patch_theme_attribute` unchanged were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/06-presentationml-model.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X317-design.md:199`. Approved intent was reconciled before final verification.
+
+**Tests.** `fx317_theme_name_whitespace_round_trips_on_both_paths` was RED on the predecessor in the replace, insert and line feed legs and GREEN fixed. Python `test_fx317_theme_name_keeps_tab_line_feed_and_carriage_return` was RED on a predecessor wheel and GREEN on a fixed wheel, and mutants W1 to W6 were RED. `.claude/reviews/F-X317-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x317-claude`, claim Base `5120d47c`, worker head `20fe1cd8`, integration `f0afae2f`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The harness hashes no rpptx output, Base and fixed manifests matched 49 entries locally, and row A3 is the byte evidence. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Sibling colour and font writers and the non-XML refusal are unchanged. `CT_OfficeStyleSheet::to_xml` in `oxml-drawing` is untouched because rpptx never reaches it.
+
+### F-X318, Give rich mail merge header and footer copies fresh identities and keep imported bookmark ids distinct
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The fragment importer now gives each header and footer part it copies fresh bookmark, drawing and paragraph ids and names, and renames REF fields and anchors in them. In rich mail merge, a later record's or region row's header and footer copies follow that record's rename, so references resolve to its own bookmarks. Bookmark ids in note and comment copies stay distinct from body ids. Changes are in `crates/rdocx/src/field.rs` and one crate-private method in `document.rs`.
+
+**Non-obvious choices.** Rule 1 applies to every importer consumer (Q-F318-1), and identities are allocated per copied part, because the value-keyed body map would give a header the body's new id. Canonicalizing live header ids in every publication was rejected.
+
+**Deviations from the design plan.** The registration widened scope to header identities, and Q-F318-6 folded in the shared-id refusal. Final-gate repairs on 2026-12-06 under this F-ID preserved related stories in ordinary merge reuse, bound copied drawing edits to their occurrences and preserved comparison formatting, with findings Q-S961-INT-3651 to Q-S961-INT-3691.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X318-design.md:530`. Approved intent was reconciled before final verification.
+
+**Tests.** `rich_merge_header_and_footer_copies_follow_renamed_bookmarks` in `crates/rdocx/tests/integration_test.rs` was RED on 68 predecessor legs and GREEN on 74 fixed legs, with mutants M1 to M15 and the reviewer's X7 RED and F-X316 digests equal. `.claude/reviews/F-X318-microscope-pass-2.md` reports 0 defects and 0 smells. Worker `work/f-x318-claude`, claim Base `5dde2616`, worker head `e075e221`, integration `20a0a684`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The sample calls no merge, import or template method, and its `Document::append` bypasses the fragment importer. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-13, and this is its single final delivery record. `evaluate_fields` refusing a first-page header retyped as even was logged separately. The December repairs belong to the final gate record.
+
+### F-X319, Keep region row fragment note and comment references in rich mail merge
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** In rich mail merge, a body region row that imports a fragment now keeps its imported note and comment references valid. Before, the region branch renamed the row's bookmarks a second time and rewrote references only in the body, leaving note and comment copies pointing at names that no longer existed. `expand_rich_body` now applies the row's remap to its companions through `remap_rich_record_companions`, excluding template-shared ones found by a new `rich_shared_companions`.
+
+**Non-obvious choices.** Remapping companions keeps every body byte of every region merge. Each rename-once alternative was rejected, because it breaks bookmarks spanning a fragment field, needs new identity state, merges equal names, or renumbers fragment rows and pictures.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X319-design.md:254`. Approved intent was reconciled before final verification.
+
+**Tests.** `rich_region_row_companions_follow_renamed_bookmarks` in `crates/rdocx/tests/integration_test.rs` was RED on the predecessor in A1 to A5 and GREEN fixed, with A7 green on both. Mutants N1 to N4 were RED, and controls passed with F-X316 digests equal. `.claude/reviews/F-X319-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x319-claude`, claim Base `d1d597b7`, worker head `b431c8d3`, integration `07975428`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. No sample calls a merge method, and row A6, equal to the predecessor, is the byte evidence. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-13, and this is its single final delivery record. F-X318 extends this remap to header and footer copies.
+
+### F-X320, Write story editor items without redundant namespace declarations
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Story editors in `crates/rdocx/src/document.rs` that rewrite or add a block item no longer repeat namespace declarations the position already binds. `replace_story_content`, the other splice sites and `insert_story_fragment`, which every insert route reaches, pass fragments through a new `strip_inherited_fragment_declarations`. Missing root bindings are added in writer order, including on BOM main parts, and run-level bindings the part already supplies are not redeclared.
+
+**Non-obvious choices.** The strip compares against the parent scope, so no name resolves differently. Stripping unused declarations, changing `close_content_fragment_namespaces` with its 95 callers, per-route fixes and stripping caller raw XML were rejected.
+
+**Deviations from the design plan.** INT clarifications from microscope passes 1 and 2 on 2026-11-14 widened scope to BOM main parts, run-level bindings, paired text box and rebinding guard legs, and a linear strip. The retained-run byte exception was registered as F-X342 under Q-S961-INT-53, which removed it.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X320-design.md:336`. Approved intent was reconciled before final verification.
+
+**Tests.** `fx320_story_editor_writes_only_needed_namespace_declarations` and `fx320_writer_root_declarations_follow_the_writer_order` are new. The predecessor fails 49 of 61 legs, the fixed source is GREEN with mutants M1 to M19 RED, and integration, regression and lib outcomes equal the predecessor apart from the new tests. `.claude/reviews/F-X320-microscope-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x320-claude`, claim Base `615790ca`, worker head `1484dd76`, integration `2523a3af`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, because the sample calls no story editor publisher, and the local harness matched all 49 entries. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-14, and this is its single final delivery record. The A9c Word open in F-X322 step 10 and the F-X286 P1 retirement are due at the final gate. F-X334 owns the excluded field result publishers.
+
+### F-X323, Return the current layout after an owned text replacement
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `Document::try_replace_all_expected_owned` now drops the consumed document's `layout_cache` and `deterministic_layout_cache`, so layout after an owned replacement reflects the new text instead of a stale result. The raw re-parse sites `replace_in_xml_parts` and `replace_regex_in_xml_parts` also reset `unsavable_body_edit_cache` when they rewrite the main part. Only `crates/rdocx/src/document.rs` changes, at three sites.
+
+**Non-obvious choices.** The memo reset sits in the shared raw pass where the stale cause is, which also fixes the borrowing replace routes. Clearing caches in `take_staged_commit_origin` or `finish_staged_candidate`, and calling `invalidate_layout` on the owned route, were rejected.
+
+**Deviations from the design plan.** An INT decision of 2026-11-13 under Q-S961-INT-37 brought the memo reset into scope. Microscope pass 1 accepted four implementation deviations, including splitting A6 into a RED to GREEN layout leg and a bytes control.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X323-design.md:249`. Approved intent was reconciled before final verification.
+
+**Tests.** `fx323_owned_replacement_returns_the_current_layout` and `fx323_text_box_replacement_resets_the_unsavable_memo` were RED on the predecessor and GREEN fixed on every leg, including A8 on the owned, `replace_all` and `replace_regex` routes. Mutants M1 to M7 were RED, and the F-X301, F-X306 and memo controls passed. `.claude/reviews/F-X323-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x323-claude`, claim Base `6e2e421f`, worker head `9de7fc92`, integration `3d721d96`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The sample calls `replace_all`, never the owned bridge, and the memo affects only refusal checks. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-13, and this is its single final delivery record. `replace_regex_compiled_checked` re-parses without a memo reset, unobservable today because its only caller reopens.
+
+### F-X324, Escape story text and part names in CLI Markdown conversion
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** CLI Markdown conversion now escapes story text and part names from headers, footers, notes and text boxes exactly as the body writer escapes document text. Before, `push_markdown_stories` in `crates/rdocx-cli/src/commands.rs` wrote them raw, so a story could inject Markdown or HTML. `rdocx-html` exposes a doc-hidden `escape_markdown_text` composing `push_escaped` and `escape_block_starts`, and the CLI gains a direct `rdocx-html` dependency.
+
+**Non-obvious choices.** One composed helper reuses the body writer's rules so no second escaper drifts. A private CLI escaper, a documented public helper (declined under Q-F324-1), a facade re-export and a throwaway `Document` were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X324-design.md:168`. Approved intent was reconciled before final verification.
+
+**Tests.** `markdown_conversion_escapes_story_text_and_part_names_as_the_body_does` in `crates/rdocx-cli/tests/integration.rs` was RED on the predecessor with 127 tests passing and GREEN fixed with 128, and one expectation became `Head \\<b> & co`. Mutants N1 to N6 and the reviewer's N11 were RED. `.claude/reviews/F-X324-microscope-pass-2.md` reports 0 defects and 0 smells. Worker `work/f-x324-claude`, claim Base `477c34d3`, worker head `155e0c1a`, integration `1b57631f`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The harness never runs the CLI Markdown path, and sample stories hold no escaped character. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint of 2026-11-13, and this is its single final delivery record. Entity decoding and carriage return and table delimiter fidelity belong to F-X330 under Q-F330-4. The seven-package publish dry run is due at the final gate.
+
+### F-X325, Keep rpptx-cli lint-clean without the default template feature
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `SlideMut::add_unstyled_shape` and its builder `unstyled_preset_member` in `crates/rpptx/src/lib.rs` are now gated on `default-template`, the gate of their ODP and HTML import callers. Without it they were dead code, so `rpptx-cli` failed strict lint. `/verify` step 2 and the CI `clippy` job now also run `cargo clippy -p rpptx --no-default-features` and `cargo clippy -p rpptx-cli` with `-D warnings`.
+
+**Non-obvious choices.** A plain `default-template` gate is used, since `html-import` already implies it. `allow(dead_code)`, moving the helpers, and a Rust test that shells out to clippy were rejected.
+
+**Deviations from the design plan.** Two INT clarifications from microscope passes 1 to 3 turned the CI policy assertion from a line search into a structural check of the `clippy` job, the workflow top-level keys and env, and unique job names. Broader YAML checks moved to F-X332.
+
+**Spec sections touched.** `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X325-design.md:252`. Approved intent was reconciled before final verification.
+
+**Tests.** `test_reduced_presentation_profiles_are_linted` fails on the old gate files and passes on the fixed ones, rejecting 47 named mutations. Old source failed the reduced clippy profiles with exactly the two `dead_code` errors, the fix passes all twelve profiles, and mutants M1 to M4 behaved as planned. `.claude/reviews/F-X325-microscope-pass-5.md` reports 0 defects and 0 smells. Worker `work/f-x325-claude`, claim Base `477c34d3`, worker head `d2754122`, integration `dcb5a909`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The harness builds samples with default features, where both helpers compile as before. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X328 and F-X332, and this is its single final delivery record. Accepted residual: a quoted string spanning jobs can hide the clippy job from a lenient YAML loader. The CI clippy and wasm jobs are due at the final gate.
+
+### F-X326, Remove the temporary directories the issue435 tests create
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The issue435 fixtures in `crates/rpptx/tests/integration.rs` no longer leave `rpptx-issue435-*` directories in the temporary directory. `issue435_temp_directory` is replaced by `issue435_temp_file`, which returns an `Issue435TempFile` guard that owns one fixture file in its own fresh directory and removes that directory on drop, whether the test passes or panics. The guard dereferences to the file path, so the fixture helpers keep their call sites.
+
+**Non-obvious choices.** The guard dereferences to `Path`, as `tempfile::TempPath` does, so about 60 use sites keep their shape. Adding `tempfile`, a process-wide root removed at exit, and end-of-test removal were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X326-design.md:221`. Approved intent was reconciled before final verification.
+
+**Tests.** The new test `issue435_fixture_directories_are_removed_pass_or_fail` checks that the directory is gone after both a passing and a panicking use. In a fresh empty `TMPDIR` the old source left 62 directories after the filtered and full integration runs, and the fix left 0, with mutants M1 to M4 behaving as planned. `.claude/reviews/F-X326-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x326-claude`, claim Base `d4bf89dd`, worker head `a4c677cc`, integration `dc0f8b82`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The diff is confined to `crates/rpptx/tests/integration.rs`, which the harness does not build. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X328, and this is its single final delivery record. Accepted residual: the reviewer's surviving mutant M5, a shared-open bypass with pass-only removal, is not caught. No gate reruns the directory count.
+
+### F-X327, Evaluate fields in even headers and footers while even and odd headers are off
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `evaluate_fields`, `update_fields` and `mail_merge` now accept even headers and footers while `w:evenAndOddHeaders` is off, the shape python-docx writes by default. Before, they refused with "source inventory identified 0 of 1 paragraphs" because layout leaves the even part out. In `field.rs`, a header or footer that no laid-out story carries now gets no physical source node, as comments do, so SEQ, STYLEREF and REF with `\p` keep their stored display there while other fields evaluate normally.
+
+**Non-obvious choices.** The branch keys on whether layout carries the part, rather than on an empty owner list, which would silence the inventory guard, or on the reference type, which would unplace a part laid out through another reference. Dropping even parts from evaluation and catching the error in the wrapper were rejected.
+
+**Deviations from the design plan.** Two INT clarifications from microscope passes 1 and 2 corrected the HLD 10 wording on which REF forms keep their stored display. The code was unchanged, and the test gained REF, STYLEREF and footnote legs.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X327-design.md:202`. Approved intent was reconciled before final verification.
+
+**Tests.** `field_updates_accept_even_stories_while_even_and_odd_headers_are_off` in `crates/rdocx/tests/regression_test.rs` fails on old source on the five refusing legs and passes on the fix, with mutants M2 to M5 and M9 failing and nine named controls unchanged. `.claude/reviews/F-X327-microscope-pass-3.md` reports 0 defects and 0 smells. Worker `work/f-x327-claude`, claim Base `49e4c4ce`, worker head `f933524b`, integration `40103978`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The samples call no field evaluation route, and the change is confined to header and footer parts that layout leaves out. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X329, and this is its single final delivery record. A part referenced as both an even header and a default footer still refuses. A7, the non-gating Word 16.115 observation, stays pending.
+
+### F-X328, Compile the rpptx integration tests with only the default template feature
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `cargo test -p rpptx --no-default-features --features default-template --test integration` now compiles and runs, where it failed with 229 errors. Every top-level item in `crates/rpptx/tests/integration.rs` that this profile cannot compile, or that is dead in it, carries `#[cfg(feature = "render")]`, mixed `use` lists are split, and `mod render_deck_example` is gated. The profile is added to the gate with a test run and a clippy lint.
+
+**Non-obvious choices.** The 219 gated items were derived mechanically from compiler and lint output. A blanket `allow(dead_code)`, gating the whole file or target, and a second integration binary were rejected.
+
+**Deviations from the design plan.** Under the F-X325 structural policy clarification, the assertion also pins the `no-default-features` job's steps and keys.
+
+**Spec sections touched.** `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X328-design.md:218`. Approved intent was reconciled before final verification.
+
+**Tests.** `test_default_template_presentation_suite_runs` covers the gate, rejecting 39 named mutations. The fix runs 327 tests with the default and all-features test lists unchanged, and mutants M1 to M4 behaved as planned. `.claude/reviews/F-X328-microscope-pass-1.md` reports 0 defects and 0 smells, re-deriving the 219 items independently. Worker `work/f-x328-claude`, claim Base `5102f756`, worker head `7d001811`, integration `7f8db145`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The diff is confined to `crates/rpptx/tests/integration.rs` and the gate files, which the harness does not build. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X332, and this is its single final delivery record. The CI clippy and `no-default-features` jobs are due at the final gate.
+
+### F-X329, Give template range copies their own header pictures and references
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template `{% for %}` ranges now give each copy its own header and footer parts when they reference a renamed bookmark or hold their own relationships, so a copied picture, logo or REF resolves within its copy instead of refusing or sharing one name. `Document::template_import_repeated_blocks` keeps one `BodyIdentityState` per render, so merge names, control ids and drawing ids no longer collide. Copies and replaced template parts that no section names are removed with their relationships and unreached images.
+
+**Non-obvious choices.** A header stays shared only when it has no relationship of its own and no reference into the range. Rewriting shared references to the first copy, copying every header with any identity, and formatting a copy with its origin's execution were rejected.
+
+**Deviations from the design plan.** Microscope passes 1 to 3 widened scope by INT ruling to deep paragraphs, logo-only headers and removal of unnamed parts. Q3176 now expects the orphan-root refusal on the A2 comment leg under F-X407, and F-X395 namespace output was adopted for five A9 cases and four A19 rows.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X329-design.md:245`. Approved intent was reconciled before final verification.
+
+**Tests.** `template_range_copies_get_their_own_header_and_references` in `crates/rdocx/tests/integration_test.rs` has 70 legs. Old source failed 60, the fix passed, mutants M1 to M19 each failed, and other binary outcomes matched the predecessor. `.claude/reviews/F-X329-microscope-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x329-claude`, claim Base `87e1958c`, worker head `049434cb`, integration `615790ca`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. The harness calls no template, merge or fragment import method. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which F-X331, F-X333, F-X336, F-X339 and F-X341 build on, and this is its single final delivery record. A reviewed current run of the whole 70-leg test, the Word W1 and W2 exports, and the F-X327 and F-X320 reruns are due at the final gate.
+
+### F-X330, Keep document text literal in Markdown conversion
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The shared Markdown writer in `crates/rdocx-html/src/markdown.rs` now keeps document text literal. It finds lines at CR, CRLF and LF, escapes GFM delimiter rows, writes indentation that would open a code block as a numeric character reference, escapes an `&` that would start a CommonMark reference, and keeps headings and table cells on one line through a `one_line` helper. Body, Python, WASM and CLI output share it.
+
+**Non-obvious choices.** Escapes apply only where CommonMark would read a construct, so ordinary pipes and ampersands stay as written. Escaping every pipe or `&`, stripping CR, and stripping indentation were rejected.
+
+**Deviations from the design plan.** Scope grew by INT ruling at microscope pass 1, to indented markers, trailing heading hashes, page-break list items, chart cells and linear-time escaping, and at pass 2, to line endings inside code spans. The HLD 10 CLI item was met by F-X324's sentence.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X330-design.md:273`. Approved intent was reconciled before final verification.
+
+**Tests.** `markdown_line_endings_and_delimiter_rows_keep_document_text` in `regression_test.rs` and `markdown_story_line_endings_and_delimiter_rows_keep_document_text` in the CLI integration tests fail on old source and pass on the fix, with mutants K1 to K40 all RED. `.claude/reviews/F-X330-microscope-pass-3.md` reports 0 defects and 0 smells. Worker `work/f-x330-claude`, claim Base `e57d313a`, worker head `c2596304`, integration `3f921ab4`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The harness hashes no Markdown, and the seven sample `.md` files are byte-identical to the predecessor. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X335, and this is its single final delivery record. A `Quote` paragraph's leading tab is now written as a character reference and some ampersand text gains a harmless escape, both accepted.
+
+### F-X331, Keep references from outside a template range resolving to its repeated bookmarks
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** In a template `{% for %}` range, the first copy now keeps the bookmark names the template defines once, so references from outside the range resolve to it instead of dangling. Later copies are renamed as before, and every reference kind inside a copy, NOTEREF, `HYPERLINK \l` and GOTOBUTTON as well as REF, PAGEREF and anchors, now follows its own copy. `BodyIdentityState` gains `for_template` and `keep_first_copy_names`. No public item changes.
+
+**Non-obvious choices.** Every reference kind follows its copy by INT ruling. Renaming bare bookmark-name fields and `=` or `IF` operands was rejected, because a name cannot be told from a literal without evaluating the field.
+
+**Deviations from the design plan.** Code microscope pass 1 found 3 operand-parsing defects, Q-S961-INT-75 to Q-S961-INT-77, repaired with 28 public observations. Exactly 44 of F-X329's 70 rows were re-pinned, and nitpick Q-F331-4 went to F-X348.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X331-design.md:261`. Approved intent was reconciled before final verification.
+
+**Tests.** `template_range_first_copy_keeps_its_bookmark_names` failed on old source with 46 differences over 126 observations and passes on the fix, and `template_reference_slots_preserve_instruction_spelling` failed on 24 cases before repair and passes after. Eight required mutants and the re-pinned F-X329 test also pass. `.claude/reviews/F-X331-code-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x331-codex`, claim Base `aee98059`, worker head `eb8061e1`, integration `71b2cb7d`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. Earlier design runs matched 49 entries on older source, so the present result is due at the final gate. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint and this is its single final delivery record. Word A11 stays informative and pending, and four carried LibreOffice cases, whole binaries, Python, hosted CI and SemVer are due at the final gate.
+
+### F-X332, Make the CI gate fail when any required CI job fails
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The `ci-gate` job in `.github/workflows/ci.yml` now fails when `clippy`, `fmt`, `doc`, `no-default-features`, `release-regressions` or `package-oxml-layout` fails, is cancelled or is skipped outside owner mode. Before, it read them only in owner mode, so the single required `CI gate` check passed with them failing. The shared `yaml_block` helper in `scripts/test_sprint_workflow.py` no longer stops at a shallow comment, and the policy refuses YAML structure a line check would misread.
+
+**Non-obvious choices.** Each result is read once, after the mode branches, against a rule mirroring the job's own `if:`. YAML anchors, aliases, tags and explicit keys are refused fail-closed, because adding PyYAML would be a new dependency.
+
+**Deviations from the design plan.** Microscope pass 1 widened the story by INT ruling to refuse any operative `continue-on-error` and to pin every job's `name:` line, with plain unrepeated job keys.
+
+**Spec sections touched.** `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X332-design.md:360`. Approved intent was reconciled before final verification.
+
+**Tests.** `test_ci_gate_requires_every_covered_job_in_every_mode`, `test_policies_see_past_shallow_comment_lines` and `test_ci_workflow_scalars_close_on_their_line` fail on old source and pass on the fix. The old gate accepted 96 of 96 wrong results, and a 3791-case differential shows only intended refusals. `.claude/reviews/F-X332-microscope-pass-3.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x332-claude`, claim Base `17568435`, worker head `765ad34e`, integration `cd9f3286`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. No product source, sample or harness input changes. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint and this is its single final delivery record. The hosted push and manual dispatch, A8 and H1 to H4, are due at the final gate under Q-F332-6. Known limit: another workflow can still evade the `CI gate` name check.
+
+### F-X334, Write field results without a redundant run-level w namespace
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Field result publishers in `field.rs` and `bibliography.rs` now declare on each generated top-level element only the namespace bindings its splice position lacks, instead of a redundant `xmlns:w` everywhere. This also fixes `update_bibliography` refusing a multi-run citation with an unbound `w`, runs silently binding to a foreign `w`, and `rebuild_toc` refusing an unbound TOC paragraph. Internal helpers `bindings_missing_from` and `namespace_scopes_at` compute the scope at each offset.
+
+**Non-obvious choices.** Retained elements keep their declarations, because TOC and bibliography code promise retained bytes. Stripping every repeated declaration and changing `xml_fragment_with_namespaces`, whose parse-only callers need every binding, were rejected.
+
+**Deviations from the design plan.** Q-S961-INT-88 required particles inside a retained self-closing `pPr` or `rPr` to read the scope inside that tag, adding six A22 cases and mutant M20. Q-F334-6 resized the story to M.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X334-design.md:345`. Approved intent was reconciled before final verification.
+
+**Tests.** `field_results_declare_only_namespaces_their_position_lacks` failed on old source in 47 of 50 legs and passes on the fix for all 50 plus six A22 cases, with all 20 mutations detected. The issue289 and F-X320 controls pass. `.claude/reviews/F-X334-code-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x334-codex`, claim Base `3cbc05e4`, worker head `144ba468`, integration `8497011c`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. The harness's only field call, `insert_toc`, reaches no changed function. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X340 and F-X343, and this is its single final delivery record. Whole binaries, the hash check, Python, CLI, schema and Word riders are due at the final gate.
+
+### F-X335, Keep bold and italic markers next to punctuation working in Markdown conversion
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Bold, italic and strikethrough next to punctuation now read as emphasis in Markdown conversion at field, control, insertion and break boundaries. Before, `render_inline` in `markdown.rs` rendered each side alone, so `**&**a` rendered literally and adjacent bold merged as `**b****x****b**`. It now renders in one pass with hard boundaries, judges delimiters against what is written on the other side, and falls back from `*` to `_` and only then to HTML tags.
+
+**Non-obvious choices.** The `_` step was chosen under Q-F335-1 over HTML-only fallback, which would stop bold across fields round-tripping. Close-and-reopen across a whole boundary and per-segment neighbour passing were rejected.
+
+**Deviations from the design plan.** Microscope pass 1 found 2 defects and 1 smell, fixed here by INT clarification: characters the two readers classify differently and empty hyperlinks are now handled. Q-F335-6 moved code spans to F-X337, and Q-F335-7 relied on F-X344 for import.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X335-design.md:333`. Approved intent was reconciled before final verification.
+
+**Tests.** The extended `markdown_emphasis_reads_as_emphasis_beside_every_neighbour` has 22800 cases. Old source failed 7121 with its five controls passing, the fix passes, and mutants K16 to K18 fail. An earlier RED run with a setup error is recorded as invalid. `.claude/reviews/F-X335-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x335-codex`, claim Base `910eddaa`, worker head `515f3b28`, integration `9e1ef01a`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The harness hashes no Markdown, and the seven sample `.md` files are byte-identical. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X337, and this is its single final delivery record. The pinned cmark-gfm reader, final sweeps and Python checks are due at the final gate.
+
+### F-X337, Keep adjacent code runs as separate code spans in Markdown conversion
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Adjacent code-styled runs in Markdown conversion now stay readable code spans. Before, two equal code runs became `` `a``b` ``, one span, an empty code run wrote two literal backticks, breaks inside code were dropped, and code in a complex field result lost its styling. In `markdown.rs`, `Marks` gains `code`, code runs are joined then written once by `code_span`, an empty code run writes nothing, and breaks in code are written as one space.
+
+**Non-obvious choices.** Touching code cores share one span rather than being split by an HTML comment, which the importer drops, or a zero-width character. A no-break hyphen is written as `-` under Q-F337-2.
+
+**Deviations from the design plan.** Q-F337-1 folded in the empty code run, and an exact special-character guard with mutants M16 and M17 was added. The complex-field projection repair went to F-X349 under Q-F337-4.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X337-design.md:241`. Approved intent was reconciled before final verification.
+
+**Tests.** `markdown_adjacent_code_runs_read_as_written` failed on old source in 1546 of 4618 cases and passes on the fix, and `markdown_code_special_characters_keep_exact_written_text` has its own RED and GREEN. All thirteen body mutants and M16 and M17 fail. `.claude/reviews/F-X337-code-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x337-codex`, claim Base `6ed1d078`, worker head `af613833`, integration `33502727`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged. The harness hashes no Markdown, and the seven sample `.md` files hold no backtick and are byte-identical. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X349, and this is its single final delivery record. Sweep spaces s and r still fail only on F-X349's code-field hyphen omissions, which are not waived, and final sweeps and Word checks are due at the final gate.
+
+### F-X340, Write mail merge and bibliography source parts without redundant namespace declarations
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `set_mail_merge_package` now splices `w:mailMerge` and `w:odso` children into `settings.xml`, and writes `recipientData.xml`, with each generated element declaring only the namespaces its subtree uses that its parent's scope lacks. The bibliography source writer follows the same rule, and offsets that were 3 bytes short in a collection starting with a byte order mark are fixed. Helpers `element_inner_scope` and `close_used_namespaces` in `field.rs` extend F-X334's scope reader.
+
+**Non-obvious choices.** A binding counts as held only with the same prefix and namespace. Declaring `r` on the settings root, closing inside `splice_children`, and stripping retained producer declarations were rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X340-design.md:275`. Approved intent was reconciled before final verification.
+
+**Tests.** `mail_merge_and_source_parts_declare_only_namespaces_their_position_lacks` failed on old source in 33 of 40 leg blocks and passes on the fix, and all 11 mutants fail on their expected legs. A first RED attempt that altered inputs is recorded as invalid. `.claude/reviews/F-X340-code-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x340-codex`, claim Base `bcb5d002`, worker head `b1ca27db`, integration `2ca7ce3b`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. No sample calls a mail merge, bibliography or recipient API. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X343 and F-X347, and this is its single final delivery record. Whole binaries, the hash check, Python, CLI, schema and Word checks are due at the final gate.
+
+### F-X341, Render templates whose range or condition drops the only section naming a header
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Templates whose `{% for %}` range has zero items, or whose `{% if %}` is false, and so drop the only section naming a header or footer, now render instead of refusing with "template physical owner disappeared during staging". `template.rs` skips publishing a header or footer the inventory no longer lists and removes every unnamed tagged header or footer with its relationships and unreached images. Redundant unreferenced story relationships are also retired.
+
+**Non-obvious choices.** An unnamed part without template syntax is kept, since removing all unnamed parts (M3) changes untagged packages. Rendering unnamed tagged parts and keeping the refusal were rejected.
+
+**Deviations from the design plan.** The user-approved sprint split bounds S96.1 delivery to A1 to A9 and A12 on integrated F-X329 and F-X331. A11, composition with F-X353, F-X333 and F-X339, moved to S96.2, and four F-X329 relationship suffixes were re-pinned.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X341-design.md:224`. Approved intent was reconciled before final verification.
+
+**Tests.** `template_ranges_and_conditions_that_drop_a_header_render` showed 35 semantic RED renders on old source with six controls passing, and passes on the fix with 0 mismatches. Mutants M1 to M7 change their intended records and restore exactly. `.claude/reviews/F-X341-working-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x341-codex`, claim Base `0c686cb1`, worker head `7d08087f`, integration `bac288b9`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. Design runs reported 49 entries matching, no sample renders a template, and the baseline is never re-recorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The F-X329 whole 70-row aggregate still failed here on the Q865 namespace difference owned by F-X355, retained as a failure. Python, schema, Word and hash checks are due at the final gate.
+
+### F-X342, Write retained run content without redundant namespace declarations
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** After a model edit, the writer in `crates/rdocx-oxml/src/text.rs` and `paragraph_properties.rs` no longer repeats namespace declarations on retained content that the emitted scope already binds. Retained run content such as `w:pict`, VML and `mc:AlternateContent` no longer redeclares `v`, `o`, `w14` or `ns0` on `w:r`, and retained paragraph property children, borders and tabs included, drop a redundant `xmlns:w`. Story edits and model edits now save the same bytes.
+
+**Non-obvious choices.** The rule applies to the Publication role only, because Source fragments are placed later by F-X320's story editor. Stripping every held declaration and a post-pass over the saved part were rejected.
+
+**Deviations from the design plan.** Q-S961-INT-68 and Q-S961-INT-69 limited removal to the exact lexical span and added borders. Q-S961-INT-96 and Q-S961-INT-97 required keeping the write role on every retained path and comparing decoded URIs. Four TOC legs were re-pinned to integrated providers.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X342-design.md:175`. Approved intent was reconciled before final verification.
+
+**Tests.** `retained_content_declares_only_namespaces_its_position_lacks` covers 120 legs over 1205 parts with border, lexical and URI cases. Old source failed and the fix passes, with 68 parts changed only by deleting inherited declarations and 18 of 61 F-X320 rows re-pinned. `.claude/reviews/F-X342-code-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x342-codex`, claim Base `a76009fc`, worker head `644b3f7f`, integration `0b24731d`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Declared delta in two sample XML entries, `feature_showcase` losing redundant tabs and border declarations and `report` one border declaration, with all 49 baselines never rerecorded. The literal checker exits 1 on this delta. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint and this is its single final delivery record. Late-restored-scope debt stays with F-X355. Schema, bindings, Word, CI and SemVer checks are due at the final gate.
+
+### F-X343, Rebuild tables of contents, generated tables and the bibliography style in parts that start with a byte order mark
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Generated-content scanners now index parts starting with a UTF-8 byte order mark at physical offsets. quick-xml drops the mark from its positions, so ten scanners in `field.rs` and `document.rs`, such as `scan_dynamic_table_spans`, `toc_paragraph_insertions` and `word_txbx_paragraph_spans`, now add `story_xml_source_displacement`. TOC, generated table and bibliography style rebuilds no longer refuse or misslice such parts.
+
+**Non-obvious choices.** Positions are translated once per whole-part scanner. Stripping the mark per publisher and repairing the whole styles writer, now F-X357, were rejected.
+
+**Deviations from the design plan.** Q79 added three related-part scanners, and Q-S961-INT-85 fixed a duplicated phrase. The `modeled_owner_piece_spans` fix went to F-X364 and the SourceXml fix came from F-X340.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X343-design.md:128`. Approved intent was reconciled before final verification.
+
+**Tests.** `generated_content_in_marked_parts_keeps_physical_offsets_and_source_bytes` and seven direct guards such as `fx343_textbox_paragraph_spans_index_the_actual_whole_part` failed on old source and pass on the fix, scanning 586 parts per mode with no unexplained byte change. 13 mutants fail as attributed. `.claude/reviews/F-X343-code-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x343-codex`, claim Base `d554b1e4`, worker head `4c59a84e`, integration `b431addb`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, because no sample adds a byte order mark, and the 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X359, and this is its single final delivery record. Repeated updates still grow two T5 parts by 67 bytes, owned by F-X359 and not claimed as idempotent.
+
+### F-X344, Import the inline HTML emphasis that Markdown conversion writes
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Markdown import now reads the inline HTML emphasis the writer emits. In `crates/rdocx-html/src/html.rs`, an inline HTML event that is exactly `<strong>`, `</strong>`, `<em>`, `</em>`, `<del>` or `</del>` is paired within its container and becomes bold, italic or strikethrough instead of being dropped. `Document::from_markdown`, `open_markdown` and their variants, Python and the CLI share this path, with no new signature.
+
+**Non-obvious choices.** Only the six exact spellings are admitted, so aliases, attributes and block HTML stay diagnosed. A mismatched close never searches the stack, and matched tags count against existing limits, so deep nesting refuses with `Error::Html`.
+
+**Deviations from the design plan.** A failure-priority rule was adopted from F-X368, and the provider gate for F-X351 was approved under Q-F344-6. A writer gap went to F-X370 (Q104), repaired first, and a tests-only correction classified 420 vertical-tab rows as refused XML characters.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X344-design.md:199`. Approved intent was reconciled before final verification.
+
+**Tests.** `markdown_emphasis_reads_as_emphasis_beside_every_neighbour` now imports every case, with its A12 pin changed to correctly bold `aa`, beside 23 core cases and new `html.rs` unit tests. Old source failed semantically, the fix passes 22380 accepts and 420 exact refusals, and nine mutations fail. `.claude/reviews/F-X344-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x344-codex`, claim Base `116b688c`, worker head `8695596e`, integration `04c9697e`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, with all 49 baselines never rerecorded. The sample and hash checks are due at the final gate. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X351, and this is its single final delivery record. Line breaks are F-X351's and code projection is F-X349's. The 14-space campaign with both readers is due at the final gate.
+
+### F-X347, Keep settings children in the Word namespace under a group that rebinds w
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Settings edits now keep generated children in the Word namespace when a retained settings group rebinds `w`. In `settings.rs`, the private helper `close_settings_group_children`, called by `rewrite_group_children` and `rewrite_child_in_raw`, declares `w` on fresh document variable, compatibility and mail merge children only where the group shadows Word. Before, values set through `set_document_variable`, `set_compatibility_option` or `set_mail_merge_package` vanished on reopen.
+
+**Non-obvious choices.** The group start tag and opaque children stay untouched rather than hoisting or renaming the group. Closing whenever the source lacked `w` was rejected, because the outer writer already guarantees a Word root binding.
+
+**Deviations from the design plan.** Revision 2 dropped the assumption that a missing `w` needs child declarations, and a speculative F-X350 consumer was removed. No local provider exception was approved.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X347-design.md:122`. Approved intent was reconciled before final verification.
+
+**Tests.** Five lower tests, such as `fx347_generated_settings_groups_preserve_values_and_actual_namespaces`, and two Native tests cover 64 namespace rows, 65 options and 16 contexts. Old source failed three lower tests and the Native test, the fix passes all, and all ten mutants fail. `.claude/reviews/F-X347-code-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x347-codex`, claim Base `287e1435`, worker head `c3df1313`, integration `8e2b2cf6`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The relationship-prefix case passes through inherited F-X340 behaviour. The claim commit body carries a stray offset phrase, left in history. Python, Word, schema and hash checks are due at the final gate.
+
+### F-X348, Leave external hyperlink anchors unrenamed in template ranges and rich merge
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template range copies and rich merge records no longer rename the anchor of an external hyperlink. In `field.rs`, a private helper `local_hyperlink_anchor` treats an anchor as a local reference only when the hyperlink has no qualified relationship id, and both reference collectors use it. External anchors keep their bytes even where a same-spelled bookmark is renamed, while local hyperlinks keep F-X331 remapping.
+
+**Non-obvious choices.** The rule keys on the presence of a qualified id, scanned without decoding its value, so no new refusal appears. Resolving graph edges first, matching a literal `r:id` and skipping all anchors were rejected.
+
+**Deviations from the design plan.** Microscope pass 1 found a copied note and comment coverage gap, Q-S961-INT-115, closed by a tests-only leg. It exposed a comment namespace defect, F-X382 under Q-S961-INT-125, not fixed here.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X348-design.md:123`. Approved intent was reconciled before final verification.
+
+**Tests.** Four Native regressions, such as `template_copies_preserve_relationship_hyperlink_anchors_in_each_owner` and `relationship_hyperlink_rename_map_keeps_anchor_bytes`, failed on old source with 31 anchor-only mismatches and all pass on the fix. Mutants M1 to M4, M6 and M7 fail, and M5 is unsupported. `.claude/reviews/F-X348-microscope-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x348-codex`, claim Base `635ecaa1`, worker head `18eec8c3`, integration `5e05f870`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for the 49 entries and seven samples, never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** F-X382 stays separately owned and unfixed, and failed copied-fixture attempts are preserved as unqualified. Whole binaries, Python, schema, Word and SemVer checks are due at the final gate.
+
+### F-X349, Keep no-break and soft hyphens in field result text
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Field result text now carries no-break hyphen as U+2011, soft hyphen as U+00AD and positional tab as U+0009, which were previously lost. A private `field_result_content_text` helper in the lower text.rs feeds seven field-scoped sites, and HTML and Markdown export share a private `prepare_field_display` in emitter.rs that renders accepted typed results by source kind. Ordinary Run, RunRef and hyperlink text are unchanged.
+
+**Non-obvious choices.** A global `content_text` substitution was rejected because it changes ordinary Run APIs and the layout counter. Markdown code maps a real NoBreakHyphen to ASCII hyphen but leaves literal U+2011 alone, and failed preparation falls back to effective display segments.
+
+**Deviations from the design plan.** Q-S961-INT-926 and Q-S961-INT-927 added field property overlay and hyperlink context, and Q927 reopened at integration so Markdown prefers the enclosing link target. Q-S961-INT-929 made lint-only equivalent edits, and Q-S961-INT-894 moved RTF reader loss to F-X396.
+
+**Spec sections touched.** The plan names no HLD file change. Operative plan HLD section: `.claude/plans/F-X349-design.md:122`.
+
+**Tests.** Tests include `fx349_field_only_special_projection_keeps_source_and_ordinary_runs` and `fx349_field_specials_keep_actual_kind_in_html_and_markdown`, plus the in-repo pulldown reader over 4642 cases and 36 tab rows. The old Q927 collector failed only the outer-covered Markdown target and the fixed source passed it. Fourteen mutation families failed named assertions. `.claude/reviews/F-X349-implementation-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x349-codex`, claim Base `3b19904b`, worker head `5f7f0c44`, integration `8772dec0`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines and seven samples are never rerecorded unless an affected sample delta is declared and independently reviewed. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the LOCAL349 provider checkpoint, which unblocked F-X395, and this is its single final delivery record. The external two-reader A2 union with cmark-gfm is due at the final gate.
+
+### F-X351, Import the line breaks Markdown conversion writes in headings and table cells
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Native Markdown import now turns the exact lowercase <br> that the Word Markdown writer emits inside headings and pipe-table cells into a typed Native line break, instead of dropping it with a raw-HTML diagnostic. The change is in `project_markdown` in `crates/rdocx/src/html.rs` and reaches all four Native import routes plus the Python and CLI delegates, with no new public surface.
+
+**Non-obvious choices.** Only the byte-identical lowercase form inside a real Heading or TableCell outside image alternate text is admitted, and its original bytes and events are charged before conversion. A general raw-HTML passthrough or case-folding sanitizer was rejected.
+
+**Deviations from the design plan.** Q-S961-INT-103 added break-priority rows BRP1 to BRP6 and a dedicated cut-arbitration mutant, with the documentation closure split out as F-X369. Two checked counter assignments were added for checked-arithmetic conformance.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X351-design.md:108`. Approved intent was reconciled before final verification.
+
+**Tests.** The handoff names `f351_current_native_writer_heading_and_cell_breaks` with the A1 to A8 and BRP1 to BRP6 matrix. On the old source four semantic groups failed as expected, and the fixed source passed all seven groups with unchanged expected values. Fourteen compiled mutants were killed, and one lost M03 exit stays uncredited. `.claude/reviews/F-X351-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x351-codex`, claim Base `3d055915`, worker head `a29f4efd`, integration `f562112f`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines are never rerecorded. The declared delta is that an admitted heading or cell <br> becomes a Native Line break without a dropped-HTML diagnostic. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Both pinned break-aware readers, pulldown-cmark and cmark-gfm, and the import-reexport union are due at the final gate. The old F-X335 judge discards whitespace and needs explicit break tokens first.
+
+### F-X354, Write generated note items with only destination-missing namespace bindings
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Generated footnotes and endnotes are now appended without repeating canonical w and r namespace declarations that the actual destination notes root already binds identically. The private `generated_note_namespace_edits` in `crates/rdocx/src/document.rs` returns deletion-only ranges on the generated wrapper root, and scoped additions keep complete child Sources until one final parent-bound composition.
+
+**Non-obvious choices.** Producer notes, VML, Office, default and foreign bindings stay exact. Stripping all redundant note XML or feeding untracked bytes into scoped append was rejected because each breaks the producer or Source boundary.
+
+**Deviations from the design plan.** Q-S961-INT-879 fixed the retained-Field fixture to use the existing checked preparation path. Q-S961-INT-881 corrected the documented first failing assertion for mutant M3. A static correspondence method validates the single final composition.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`. Operative plan HLD section: `.claude/plans/F-X354-design.md:195`. Approved intent was reconciled before final verification.
+
+**Tests.** Named tests include `fx354_generated_notes_use_actual_destination_namespace_scope`, `fx354_generated_note_ordinary_and_scoped_destination_matrix` and `fx354_generic_producer_notes_keep_exact_bytes_and_next_public_creation`. On the old source the public Footnote and Endnote tests failed at the redundant w declaration, and the fixed source passed all nine functional bodies. Seven mutants were killed and M6 survived uncredited. `.claude/reviews/F-X354-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x354-codex`, claim Base `5de043a3`, worker head `bb93ff94`, integration `c705b17e`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected all 49 entries unchanged unless a generated-note sample exercises the correction, which must be declared and reviewed, and no baseline is rerecorded. The declared delta is omission of redundant generated w and r wrapper attributes. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The M6 survivor means no copy-absence or constructor-count claim. The policy gate remains unpassed with seven environment errors, and Word, schema and samples are due at the final gate.
+
+### F-X356, Make closed-stdout CLI checks wait for a pipe with no reader
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The Word and PowerPoint CLI integration tests for sign and verify with no stdout reader now create the pipe with `std::io::pipe`, drop the reader before spawning, and pass the writer as stdout. The child can no longer finish its short report before the reader closes, which had made unsigned verification intermittently return its ordinary verdict instead of an Error. No product source, public API or output changes.
+
+**Non-obvious choices.** The existing `cli_with_closed_stdout` helpers that read 64 bytes before closing are kept unchanged, because they test a reader that leaves during a large streamed report, which is a different case. Sleeping after spawn, relaxing the stderr or exit assertions, closing the reader after spawn, using `Stdio::null()` and adding OS-specific unsafe pipe code were all rejected.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** The plan names no HLD file change. Operative plan HLD section: `.claude/plans/F-X356-design.md:84`.
+
+**Tests.** The repaired tests are the Word and PowerPoint `fx240_text_and_json_io_failures_exit_one_without_panicking` and `validate_keeps_its_verdict_when_the_reader_closes_stdout`. The historical RED is the F-X337 first full CLI run at 128 passed and 1 failed, with a 40-call diagnostic showing 30 Broken pipe errors and 10 ordinary verdicts. On the claimed base the six selected tests happened to pass and are not called RED. The fixed tests passed six of six and ten sequential repeats, and a null-sink negative control failed the Error-prefix assertion in each CLI. `.claude/reviews/F-X356-code-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x356-codex`, claim Base `de1e675c`, worker head `b038a854`, integration `db5c0e19`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, there are no product or sample source changes and the 49-entry baseline is never rerecorded. Earlier F-X337 hash observations keep their own source identity and are not this story's final result. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** This is a test-precondition repair only and changes no BrokenPipe handling policy. The full integrated CLI suites, the 49-entry hash harness and three-host qualification are due at the final gate.
+
+### F-X357, Write full styles parts without redundant generated namespace declarations
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Full styles publication now drops a namespace declaration on a selected qualified style, defaults or property root when its emitted parent already binds that exact prefix to the same URI, preserving every other byte. It adds the doc-hidden `CT_Styles::full_publication_plan` returning an opaque `StylesPublicationPlan`, and makes `oxml_core::xml::validate_xml_qname` public. Native full and append styles saves use the plan after their unchanged conservative write and read proof.
+
+**Non-obvious choices.** The rule is an explicit selected-root exception that also removes redundant producer-written declarations. Inferring a generated origin was rejected because a producer can write identical bytes. Ownership comes from a private observation fed by the real parser and writer branches across all 165 property fields.
+
+**Deviations from the design plan.** The 2026-11-21 contract replaced the single consuming Result with a buffer plus separate planning Result and widened scope to the full field roster. Q-S961-INT-412 made F-X357 the sole QName export owner. Final gate findings Q-S961-INT-3214 through Q-S961-INT-3376 were repaired on 2026-12-06.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X357-design.md:197`. Approved intent was reconciled before final verification.
+
+**Tests.** On old source six behavioural bodies failed as expected, and on fixed source all seven passed with 56 public controls green. All 16 meaningful Native faults were detected and exactly restored. Q-S961-INT-1856 corrected `generated_style_properties_and_section_children_keep_real_geometry`. `.claude/reviews/F-X357-working-pass-3.md` reports 0 defects and 0 smells. Worker `work/f-x357-codex`, claim Base `69c4af79`, worker head `a18d939b`, integration `41e66da3`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Unchanged is not claimed. The 49 entries are compared leaf by leaf, with the only declared delta being exact namespace deletion ranges on eligible styles roots, reviewed independently and never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint on 2026-12-01, and this is its single final delivery record. `Document::new` still panics through the existing `expect` on a new plan failure. The QName export alone does not qualify F-X355.
+
+### F-X359, Reuse exact surviving heading-fragment bookmarks on repeated TOC rebuild
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Repeated TOC rebuild over an unchanged heading split by a TOC field boundary now reuses the existing bookmark that exactly encloses the surviving heading fragment, instead of adding another pair on every call. A private operation-local fragment index in `crates/rdocx/src/field.rs` uses the same bounds as insertion, elects the first eligible bookmarkStart in physical order and reserves its id and name before any new allocation. Public Rust, Python and CLI TOC rebuild surfaces are unchanged.
+
+**Non-obvious choices.** Only a complete, namespace-qualified current pair enclosing all fragment payload qualifies. The plan rejected relaxing the strict whole-paragraph guard, deleting accumulated bookmarks that external links may use, and selecting by text equality, _Toc prefix, minimum ID or shortest span.
+
+**Deviations from the design plan.** Q-S961-INT-402 set the local resource standard as bounded changed work with no numeric copy budget. Q-S961-INT-1140, 1143, 1144 and 1149 corrected test and controller defects, and Q-S961-INT-1150 and 1151 repaired a failed formatting gate and six strict Clippy diagnostics without semantic change.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X359-design.md:224`. Approved intent was reconciled before final verification.
+
+**Tests.** The live and reopened repeated-rebuild cases were RED on old source with live unresolved pages and reopened growth, then GREEN with twelve zero-allocation repeats and exact id, name, marker and XML equality. Controls include `fx359_direct_fragment_requires_qualified_complete_current_owner` and `fx359_b3_real_authored_retention_precedes_competing_allocation`, and all 21 current seam commands passed. `.claude/reviews/F-X359-integration-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x359-codex`, claim Base `c997be22`, worker head `90966139`, integration `6faf0f22`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines are never rerecorded. Any unexpected sample delta from fragment target reuse must be classified and reviewed before acceptance. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Whole-operation copy totals, allocator peak, timing and RSS were not measured and remain final riders, as do Word 16.115 and native parity. First rebuild may still allocate one target. Delivery custody is ~/rdocx-temp-custody-20261112/S961-F359-CODEX-DELIVERY-20261127.
+
+### F-X360, Preserve unquoted UNC hyperlink locations during copied-reference remapping
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Copied-reference remapping in `crates/rdocx/src/field.rs` no longer treats an unquoted UNC path in a HYPERLINK field as an unknown switch. A new private `hyperlink_reference_slot` applies a finite HYPERLINK option table before deciding whether a word is a filename. When any external filename is present the local l location is left untouched in every copy, while other field kinds keep their existing selector.
+
+**Non-obvious choices.** A global rule that any double-backslash word is a filename was rejected, because a UNC string used as an o tooltip or t frame operand must still allow the separate local location to be remapped. A general field parser rewrite was also rejected, and missing required operands give a conservative no-rewrite result rather than a new parse error.
+
+**Deviations from the design plan.** Revision 3 of the design was adopted under Q-S961-INT-82 after the prototype, and the callback fingerprint fault found along the way was moved to F-X365. The extended 40-case assertion still exits 101 with eight Source refusals and one entity-event wrong output owned by F-X353, and this was not converted into a pass.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X360-design.md:128`. Approved intent was reconciled before final verification.
+
+**Tests.** The role assertions extend `reference_switches_are_whole_words_and_a_hyperlink_target_is_not_followed` with 91 grammar rows plus 14 inherited and 17 role-control rows, beside a 32-call public consumer. On the original source both role assertions failed and the consumer produced 16 wrong UNC remaps beside 16 correct controls. The fixed source passes all of them, and all 15 mutation variants failed semantically. `.claude/reviews/F-X360-code-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x360-codex`, claim Base `4af5f1fc`, worker head `727d9c2e`, integration `c74fe44f`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged serialized outputs for the 49 sample entries, with no baseline write or rerecord. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint as a genuine local grammar provider, and this is its single final delivery record. The 40-case composition with F-X353, F-X336, F-X333 and F-X365 is still owed by those stories. No Word navigation behaviour is claimed.
+
+### F-X361, Reuse template Source buffers for byte-identical edit plans
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The shared and owned template Source edit adapters in `crates/rdocx/src/document.rs` now return the exact input carrier when every edit in a plan replaces bytes with identical bytes, instead of composing and charging a fresh buffer. A new private `checked_template_source_edits` stably sorts the plan by start, validates every original range first, then drops exact byte-identical entries. Mixed or real plans still go through the existing charged producer.
+
+**Non-obvious choices.** Geometry is validated before filtering, so an invalid identity plan still fails with the existing invalid-range error. Equality is exact bytes only, with no entity decoding, normalization or whole-output comparison. The borrowed producer `apply_borrowed_template_source_edits` stays unchanged because it cannot return a borrowed Source without a forbidden clone or API change.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`. Operative plan HLD section: `.claude/plans/F-X361-design.md:181`. Approved intent was reconciled before final verification.
+
+**Tests.** Seven new tests in the existing module include `scoped_template_source_identity_edits_reuse_actual_carriers`, `scoped_template_source_edit_geometry_precedes_identity_filter` and `scoped_template_source_identity_edits_do_not_renew_authority_or_work`. On the original source two passed and five failed semantically, with a no-op plan costing the same 122 iterations as a real one against a baseline of 245. After the fix all seven pass and a no-op plan keeps the full 245, and twelve negative variants each failed their intended assertion. `.claude/reviews/F-X361-code-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x361-codex`, claim Base `2753bd71`, worker head `ccb927dc`, integration `99d4e8f9`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged by this exact-byte optimization, and the 49-entry baseline is never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** A no-op plan may now transport a foreign or already-refused carrier, but any later producing use still rejects it and sticky refusal is never cleared. This does not fix the larger F-X353 refusals, and F-X362 owns the separate duplicate inventory work.
+
+### F-X363, Use physical template table-child offsets in BOM parts
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Native `template_direct_table_children` now records table keys, direct child spans and parent frame starts as physical whole-part byte offsets. It adds the leading UTF-8 BOM displacement once, so a part that starts with EF BB BF no longer reports positions three bytes short and refuses template preparation. Plain input, and input with only an interior U+FEFF, keep identical arithmetic.
+
+**Non-obvious choices.** The three-line fix translates positions inside the one helper and leaves `story_element_end` and other fragment-relative scanners alone. Stripping the BOM, adding three to every input and changing fragment readers were rejected, as were weaker kind, part and path assertions.
+
+**Deviations from the design plan.** Revision 2 of the design followed independent contract pass 1 under Q-S961-INT-93. Implementation microscope pass 1 found one smell under Q-S961-INT-98, because the exact registered 242-byte marked fixture and its 239-byte plain partner were missing, and a sixth test-only assertion was added for them.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X363-design.md:123`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests in the existing document.rs module include `fx363_template_table_children_have_physical_source_coordinates`, `fx363_marked_table_templates_preserve_actual_owners`, `fx363_related_table_templates_keep_actual_header_footer_callbacks` and a sixth exact-fixture test. The original helper failed the exact fixture semantically by reporting table 131 and row 138 instead of 134 and 141. The fixed source passes all six tests, including 48 body and 24 related public cases, and four coordinate mutants failed semantically. `.claude/reviews/F-X363-code-microscope-pass-2.md` and `.claude/reviews/F-X363-integration-microscope-pass-1.md` each report 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x363-codex`, claim Base `b343fda2`, worker head `0b937532`, integration `116c3ced`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged because displacement is zero for plain sample input, and the 49-entry baseline is never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint as a genuine local physical-coordinate provider for F-X362, and this is its single final delivery record. F-X362 must still run its own parent and range composition on this source. A correct span grants no Source authority.
+
+### F-X364, Use physical modeled namespace-owner spans in BOM parts
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Native `modeled_owner_piece_spans` in `crates/rdocx/src/document.rs` now adds the leading BOM displacement to its start and end positions, so modeled owner spans and child entry and exit checks use physical whole-part bytes. Before this, a part with a leading signature gave namespace owner discovery a truncated fragment, for example a table at 91..415 instead of 94..418, and the marker reader reported an unclosed tag.
+
+**Non-obvious choices.** Only the producer changes. Consumers such as `namespace_owner_markers` and `story_element_end` stay fragment-relative. Stripping and reinserting the BOM, adjusting only the slicing consumer, adding three to all inputs and shifting only emitted spans were rejected because child eligibility state would stay in the wrong coordinate domain.
+
+**Deviations from the design plan.** Contract pass 1 raised one nitpick on a lifecycle label, corrected under Q-S961-INT-91. Implementation pass 1 found one smell under Q-S961-INT-94 because the exact registered 772-byte render output was missing, and a fifth test with that output and its BOM-prefixed copy was added.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X364-design.md:132`. Approved intent was reconciled before final verification.
+
+**Tests.** The tests are `fx364_modeled_owner_spans_use_physical_bytes`, `fx364_child_namespace_spans_keep_physical_entry_exit`, `fx364_namespace_owner_discovery_preserves_actual_bom_fragments`, `fx364_current_frame_and_masked_namespace_spans_preserve_context` and a fifth exact 772-byte fixture test. On the original source the four tests failed semantically and the fifth failed on a truncated tag. The fixed source passes all five, six precise mutants failed semantically, and 155 affected controls passed. `.claude/reviews/F-X364-code-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x364-codex`, claim Base `f1f9cf4a`, worker head `4dd65c20`, integration `f42f75d3`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged because displacement is zero for sample input without a leading signature, and no baseline may be rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint as a genuine local dependency-prefix provider for F-X363, and this is its single final delivery record. The existing legacy oracle `modeled_namespace_scope_sharing_matches_original_policy` stays authoritative for no-BOM input and was not rerecorded.
+
+### F-X365, Return original qualified paragraph locations from template formatting
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template formatter callbacks now receive the original document's complete public paragraph location instead of the raw internal template-inventory key, which went stale for qualified (q-prefixed) paragraphs. During a formatter render, `Document::render_template_with_formatter` captures the original main-part read view once, builds an operation-local map from each internal original location to its public original location, and uses that map only for `TemplateFormatContext.location`. Copied headers, footers and notes report their original owner.
+
+**Non-obvious choices.** Internal TemplateProgram keys stay as the Source and edit coordinates, and a delivery-only projection is added rather than rewriting them. Rejected alternatives were delivering the raw key with a zeroed fingerprint, matching the first equal-looking cell, cloning the whole Document, and reading through the live public cache, which an actual mutant showed replaces a Field block input identity.
+
+**Deviations from the design plan.** The design was adopted from a private revision 3 prototype and approved after an independent contract pass, but the formal worker reimplemented it on the current Base rather than transplanting the prototype Native file. No other scope change was recorded.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X365-design.md:190`. Approved intent was reconciled before final verification.
+
+**Tests.** Regression tests include `fx365_unprimed_q_callbacks_are_checked_original_locations`, `fx365_actual_copied_header_footer_and_notes_keep_original_public_locations`, `fx365_nested_actual_header_copy_chain_keeps_checked_original_identity` and `fx365_metadata_preserves_same_and_next_operation_field_budget_and_authority`. On the unchanged old source the four public q/w controls gave two w passes and two q semantic failures on original identity and lookup, and the fixed and restored builds pass all 21 own tests, with all seven mutants failing their intended assertions. `.claude/reviews/F-X365-code-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x365-codex`, claim Base `0d1092e4`, worker head `a3eff4fe`, integration `58ba4556`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, because only delivered formatter location metadata changes and model, package and saved bytes stay the same. The 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint, and this is its single final delivery record. F-X363's strong 48 body plus 24 related run on this ancestor, current and cached Field and copied-Field composition, and new F-X339 producer paths were left as named final composition riders. Existing callback expectations that named copied parts were corrected separately by F-X372.
+
+### F-X366, Bound staged output preparation through nested revisions
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Deep nested tracked-revision content no longer makes staged output preparation effectively hang. The private paragraph comparison inside `CT_Revision::eq` in rdocx-oxml `revision.rs` now runs under one thread-local comparison scope that records each completed directional paragraph-pair result, so repeated shared paragraphs are compared once per equality root. The exact 1815-byte fixture with 31 nested accepted revisions, whose first public TOC rebuild previously did not return within 45 seconds, now rebuilds, saves and reopens.
+
+**Non-obvious choices.** Pointer identity only indexes an already evaluated result and never supplies one, false results are stored too, and metadata is dropped when the outermost scope ends. If `try_reserve` fails, the computed result is returned without caching, so there is no new error or quota. Rejected alternatives were Arc pointer success or adding Eq, a document-lifetime cache and a depth cap.
+
+**Deviations from the design plan.** Diagnosis under Q-S961-INT-101 found a second unreturned boundary in the owner-facts predicate, so that repair was split into F-X367 and F-X366 took a dependency on it. Formal implementation then moved from the old private Native tree to a normal current-Base worker.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X366-design.md:142`. Approved intent was reconciled before final verification.
+
+**Tests.** The plan and review name test groups, not individual test functions. On the original comparator all five original tests and 45 Boolean observations pass, but the work discriminator failed with 255 operand entries against 8 inventoried pairs. The fixed and restored builds pass 13 lower tests with identical Booleans and 8 comparisons for 8 pairs, plus 15 Native tests covering first rebuild, save, Native reopen and the single _Toc1 target. Eight compiled mutants each fail their semantic assertion. `.claude/reviews/F-X366-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x366-codex`, claim Base `4f1cdc1d`, worker head `7004f17d`, integration `9c4bc618`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, with no intentional XML or render delta. The 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint, and this is its single final delivery record. The 45-second supervisor bound is for supervision only and is not timing acceptance, and quiet-window timing and RSS remain final riders. Repeat-rebuild acceptance belongs to F-X359, which consumes this provider.
+
+### F-X367, Bound shared-owner reuse checks
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `BodyContent::owner_facts_reusable_by_value` no longer re-expands shared owners repeatedly when deep nested revisions share paragraphs. Inside that existing doc-hidden method, an operation-local HashSet of the existing `WordOwner::key` typed keys records owners already scheduled, so each distinct typed owner runs its original checks once. The public signature, every original false check and every original successor edge are unchanged.
+
+**Non-obvious choices.** This is a pure universal forbidden-owner predicate over a borrowed DAG, so skipping an already scheduled owner cannot hide a distinct forbidden owner, and any false still ends the call. Keys are role-tagged to avoid equal-address collisions, and a failed `try_reserve` leaves the key unrecorded and falls back to original work. F-X366's completed-comparison mechanism was explicitly not transplanted here.
+
+**Deviations from the design plan.** Registered under Q-S961-INT-101 as a split from F-X366 after diagnosis isolated this predicate. No later amendment to its own scope was recorded.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X367-design.md:96`. Approved intent was reconciled before final verification.
+
+**Tests.** The plan and review name test groups, not individual test functions. On the original source six tests and 38 Boolean rows pass, but the corrected check-count discriminator failed with 47 checks against 20. The fixed and restored builds pass 11 lower tests plus the existing control with the same Booleans, and the Native tests pass the exact 1815-byte constructor with the direct third-block predicate and the 30, 31, 32 and 33 depth neighbours. Ten compiled mutants fail their semantic assertions. `.claude/reviews/F-X367-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x367-codex`, claim Base `eb9c5b54`, worker head `aec32414`, integration `e4402085`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, with no intentional XML or render delta. The 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint, and this is its single final delivery record. A true predicate never authorizes reuse on its own, and every caller keeps its separate byte, frame, namespace, Field and Source guards. Full public rebuild, save and reopen acceptance belongs to F-X366.
+
+### F-X368, Close Markdown import error priority contract
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** A documentation-only contract closure for the Markdown import error-priority smell S1 found in the F-X344 readiness review. HLD14 now states the approved rule as a current requirement: streaming original checks with immediate diagnostics until a supported inline HTML opening needs lookahead, one bounded unresolved segment, in-order flushing of resolved diagnostics, and defined cut and end-of-file behavior. The full algorithm lives only in the F-X344 plan.
+
+**Non-obvious choices.** The rule accepts that completed tag pairs stop producing raw diagnostics and that an opener still unresolved at a resource cut may change priority, rather than scanning beyond the bound to decide. Collecting all events before diagnosing, as F-X344 revision 2 proposed, was rejected because it left priority against later resource failures unspecified.
+
+**Deviations from the design plan.** Contract pass 1 found one nitpick in three citation entries, which were corrected before approval. No scope change.
+
+**Spec sections touched.** `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X368-design.md:62`. Approved intent was reconciled before final verification.
+
+**Tests.** No product test was added, because the story changes no product source and a test that mirrors a paragraph is not earned. The workflow policy suite passed with 256 tests and 2 skipped, and prose and diff checks pass. `.claude/reviews/F-X368-contract-pass-2.md` and `.claude/reviews/F-X368-microscope-pass-1.md` each report 0 defects, 0 smells and 0 nitpicks. Canonical sprint branch work, worker head `c1db45fb`, integration `c1db45fb`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, as a documentation-only change. The 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Documentary closure supplies no product GREEN. All 15 runtime priority cases, the writer spaces, the mutants and the Native, Python, CLI, template and file obligations were owned by F-X344, which implemented the rule. This story had no provider-completion exception.
+
+### F-X369, Close scoped Markdown break failure-priority contract
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** A documentation-only contract closure for smell S1 from the independent F-X351 review, which found an uncovered boundary where an eligible raw br inside a live F-X344 segment could wrongly become a definite diagnostic at a resource cut. HLD14 now states the BRP1 to BRP6 requirements, original charges, definite-drop, cut and suffix boundaries, parser premises and a targeted mutant as current requirements. The F-X351 plan remains the sole implementation contract.
+
+**Non-obvious choices.** The disposition requires a targeted eligible-break-as-definite-drop mutant so wrong cut arbitration is distinguished from ordinary break omission, because ordinary break conversion and unchanged F-X344 priority tests could both pass despite the bug. No second implementation plan or broader grammar policy was added.
+
+**Deviations from the design plan.** Documentation microscope pass 1 found one nitpick about stale present-tense F-X351 readiness wording, which was reconciled before the clean pass 2. No scope change.
+
+**Spec sections touched.** `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X369-design.md:76`. Approved intent was reconciled before final verification.
+
+**Tests.** No product test was added, because the story changes no product source. The workflow policy suite passed with 256 tests and 2 skipped, and prose, diff and all 26 generated adapter checks pass. `.claude/reviews/F-X369-contract-pass-1.md` and `.claude/reviews/F-X369-microscope-pass-2.md` each report 0 defects, 0 smells and 0 nitpicks. Canonical sprint branch work, worker head `2c7079e8`, integration `2c7079e8`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, as a documentation-only change. The 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Documentary closure supplies no runtime proof. Every BRP runtime row, the mutant, break-aware reader checks and Native obligations are owned by F-X351. This story had no provider-completion exception.
+
+### F-X370, Keep plain whitespace outside Markdown emphasis spans
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The Native Word Markdown writer no longer places a plain whitespace gap inside neighbouring emphasis or strikethrough spans. In `render_inline` in `crates/rdocx-html/src/markdown.rs`, a nonempty gap now closes every open emphasis and strike span before its bytes are written, and the longest-lasting-mark lookahead respects the same ending. `Document::to_markdown` and `to_markdown_with_diagnostics` keep their signatures.
+
+**Non-obvious choices.** The gap is treated as a span-ending condition, not a fabricated owner boundary, so empty-gap continuation, real hard boundaries, code joins and internal core and code-span whitespace are unchanged. Output postprocessing, a zero-width marker and blanket HTML fallback were rejected.
+
+**Deviations from the design plan.** Contract pass 1 smell S1 led to an exact-form inventory: all 22800 F-X335 semantic rows stay, and only the two inventoried exact-form pins whose gap sat inside strong or del get reviewed new literals. No other scope change.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X370-design.md:100`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests are direct test functions in `markdown.rs` and the existing regression entrypoint. On the old writer all seven Native modes reach the gap assertion and fail, with the second gap imported as italic, and the fixed writer gives a plain gap in all seven modes and passes the 22800 semantic rows and 18 form pins with exactly two reviewed literal changes. Six compiled mutants fail named assertions, and the lookahead-only variant gets no kill credit. `.claude/reviews/F-X370-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x370-codex`, claim Base `fcdc609c`, worker head `801226c4`, integration `f8deb2ae`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** The plan declares no hash text, and the 49 baselines are never rerecorded. Seven sample Markdown outputs may intentionally change where an old span enclosed a gap, and each such delta must be declared and reviewed under this plain-gap behavior owner. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The legacy importer's raw-tag loss is not repaired or claimed. Full 14-space, both-reader and F-X344-composed Native mark parity stay final obligations. Markdown byte changes need a final SemVer disposition.
+
+### F-X371, Preserve bookmark registry membership during TOC ID permutations
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Repeated TOC rebuilds with permuted authored TOC bookmark IDs no longer lose bookmark registry membership. In private `Document::canonicalize_toc_bookmark_ids`, the registry update now computes the simultaneous image of each of the three role sets (bookmark_ids, preserved_bookmark_ids, authored_toc_bookmark_ids) from its unmodified original after the writer succeeds, and assigns all three only if any changed. Previously a 2-cycle swap erased an ID inserted by an earlier entry and the unchanged live rebuild refused with ambiguous duplicate bookmarks.
+
+**Non-obvious choices.** Each role maps only members it actually held, so absent roles are never promoted, and mappings are not cascaded, reversed or sorted by numeric ID. Arc::make_mut runs only when an image differs, so unchanged rebuilds keep shared identifiers. The general authored-bookmark canonicalizer and other registries are untouched.
+
+**Deviations from the design plan.** INT ruling O1 corrected the design premise: live IDs after the repeat rebuild may reflect legitimate normalization, while full saved XML, markers, names, targets and pages must stay stable. INT also changed the fixture's unrelated occupied ID from 99 to 0 so low-ID cycle and chain examples hold.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X371-design.md:114`. Approved intent was reconciled before final verification.
+
+**Tests.** Regression tests are `fx371_reverse_toc_saved_repeat`, `fx371_reverse_toc_reopen_edit_and_held`, `fx371_toc_registry_role_images` and `fx371_toc_registry_exhaustion_before_writer_is_atomic`, plus existing `fx298_noop_save_keeps_body_slots_shared` and `scoped_template_actual_toc_reparse_forwards_reader_facts_into_next_main_writer`. The old source gave five semantic failures and sixteen passing controls, and the fixed and restored builds pass the same 21 functions, with ten compiled variants failing distinct assertions. `.claude/reviews/F-X371-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x371-codex`, claim Base `77128f0b`, worker head `a32c698d`, integration `bf5da541`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged across the 49 existing deterministic baseline entries, with no recording. Any actual harness delta needs attribution and review, never an automatic repin. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint, and this is its single final delivery record. F-X359 keeps its own fragment, property, geometry and known-67 obligations. Word 16.115 checks and Native, Python, CLI and WASM runs stay final riders.
+
+### F-X372, Align template callback aggregate expectations with original owners
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** A test-only maintenance change to the two integration aggregates `template_range_first_copy_keeps_its_bookmark_names` (126 cases) and `template_range_copies_get_their_own_header_and_references` (70 cases). Ten expected rows in `crates/rdocx/tests/integration_test.rs` still expected callbacks to name newly allocated copied parts, but after F-X365 they correctly report the original part. Fifty callback part-name entries were changed to `/word/header1.xml` or `/word/footer1.xml`, and no product code changed.
+
+**Non-obvious choices.** Each new expected value was derived independently from the fixture's original default header or footer constructor and the F-X365 contract, with actual output used only as corroboration, not copied as the oracle. Copied names such as header1-merge-1.xml stay exact everywhere outside the calls vectors, and no runtime normalizer, name-stripping rule or broad regex was used.
+
+**Deviations from the design plan.** The original contract report wrongly attributed known-67 to F-X338. The reviewer removed it with no verdict change, because known-67 belongs to F-X359. No scope change.
+
+**Spec sections touched.** The plan names no HLD file change. Operative plan HLD section: `.claude/plans/F-X372-design.md:113`.
+
+**Tests.** Both full aggregates, `template_unc_hyperlink_reference_roles_follow_original_operands`, six F-X365 guards including `fx365_actual_copied_header_footer_and_notes_keep_original_public_locations` and `fx365_nested_actual_header_copy_chain_keeps_checked_original_identity`, and seven Source guards pass. The historical old-Base run failed both aggregates at full-vector equality, with all ten rows differing only in calls part names. No mutant campaign was run, because fifty literal fields have no product branch. `.claude/reviews/F-X372-microscope-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x372-codex`, claim Base `c0f1db58`, worker head `b1515833`, integration `9b950199`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged across all 49 entries, because product bytes and samples are unchanged. Never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint, and this is its single final delivery record. The first compiler run lacks a recorded deadline and process group, a preserved supervision limit. F-X338's own coordinate refusals and behavior expectation updates stay with F-X338 and are not authorized here.
+
+### F-X373, Persist compatibility child leases before observation and qualify graceful cleanup
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The existing `compatibility_process` helper in `scripts/sprint_workflow.py` now takes an exclusive lease before spawning and persists the child's actual PID, argv hash and cwd before any fallible `ps` call. It no longer blocks SIGTERM across Popen. Cleanup sends only TERM with a 20 second grace, only to a freshly qualified owned group whose child is not yet reaped, and every child reaches a final wait or an explicit unresolved state.
+
+**Non-obvious choices.** Ownership comes from freshly observed PID, PPID, UID, PGID and start time, never from the requested session group. A caller that already blocks SIGTERM is refused before launch. KILL fallback, masking TERM across spawn and a preexec callback were rejected.
+
+**Deviations from the design plan.** Microscope pass 1 findings returned as Q-S961-INT-108, honouring a TERM captured during final persistence, and Q-S961-INT-109, separating an observer TimeoutExpired from the real case timeout. The 256 test methods and the report schema are unchanged.
+
+**Spec sections touched.** `docs/hld/14-development-backlog.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X373-design.md:92`. Approved intent was reconciled before final verification.
+
+**Tests.** Bounded subcases extend the existing timeout method in `CompatibilityReportTests`, leaving 255 other test bodies byte-identical. The Base gave the intended missing-receipt RED, the pre-fix helper failed both D1 and D2, and the fixed source passes all 256 policy tests with 2 skips. `.claude/reviews/F-X373-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x373-codex`, claim Base `570b2265`, worker head `44fe28e8`, integration `22e06072`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged. No product, sample or baseline edit, and the 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Ignored TERM, identity mismatch and fault cases are mock-only controls, and there is no Windows claim. Original logs were lost in a restart, so evidence is fresh restart evidence in `.claude/scratch/F-X373-restart-1`.
+
+### F-X375, Preserve row boundary XML through span and omission edits
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Native table span and omission edits no longer lose or misplace row-level XML children. The private cell insertion and removal helpers in `crates/rdocx/src/table.rs` now rebase preserved raw row children and row content controls, including each control's raw-before ordinal. All six directions use them: span growth and narrowing, which back the public Python `set_cell_grid_span`, and leading and trailing omission increase and decrease. The lower parser and serializer are unchanged.
+
+**Non-obvious choices.** Insertion takes an explicit tie flag, so span narrowing and trailing restoration place restored cells before boundary children while other callers keep the old tie. Removal concatenates the left boundary group before the right. Flushing out-of-range children at row end, one global tie and copying the PR448 donor patch were rejected.
+
+**Deviations from the design plan.** Q-S961-INT-129 extended criterion A5 so all six setters and the saved row carry the row-control fixture. Q-S961-INT-803, Q-S961-INT-805 and Q-S961-INT-806 were prose and test-only Clippy repairs.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X375-design.md:294`. Approved intent was reconciled before final verification.
+
+**Tests.** Regressions are `row_boundary_span_edits_preserve_children`, `row_boundary_omissions_preserve_children`, `row_boundary_helpers_preserve_control_order`, `row_boundary_edits_refuse_atomically` and the Python `test_row_boundary_span_edits_preserve_children`. Old source lost controlled span payload on save and reopen. The fixed source keeps 17 Native GREEN outcomes, passes 36 installed binding tests, and kills eleven compiled mutants. `.claude/reviews/F-X375-microscope-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x375-codex`, claim Base `d3a61359`, worker head `e9e59b94`, integration `d0b7eb56`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 baseline entries, never rerecorded. The new marker fixtures sit outside those baselines. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Restoration follows the tie policy and cannot recover an erased empty cell's original side. Inherited numbering loss is owned by F-X379 and merge properties by F-X376. Python has no omission setter, and PR448 is not closed.
+
+### F-X376, Keep semantic paragraph properties when merging table cells
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** `Table::merge_cells` and Python `Cell.merge` no longer drop an empty-looking paragraph carrying tracked marks, numbering, sections or opaque properties. The private `merge_paragraph_is_discardable` predicate in table.rs allows discard only when current docDefaults, default paragraph style and table style context prove no inherited numbering or opaque state. Table, Row and Cell handles now carry private readonly `styles` and `default_table_style` borrows from every constructor.
+
+**Non-obvious choices.** The rule retains conservatively rather than computing visible numbering, and typed equality never proves source opacity absent. Rejected were a direct style and numPr guard alone, the PR448 universal classifier and caching numbered state at handle creation.
+
+**Deviations from the design plan.** Q-S961-INT-121 added the retained-source conjunct before approval. Q-S961-INT-855 updated the old F293 merge-tail expectation that erased a numId 7 paragraph, the intended delta. After integration, Q-S961-INT-3739 restored the inherited header tracked-mark control.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X376-design.md:448`. Approved intent was reconciled before final verification.
+
+**Tests.** On the old source `checked_merge_retains_semantic_empty_paragraphs`, `checked_merge_retains_section_and_opaque_paragraphs` and `checked_merge_observes_current_numbering_context` exposed 29 genuine paragraph losses, and all pass on the repaired source. `checked_merge_context_preserves_physical_owner_and_atomicity`, installed `test_checked_merge_retains_semantic_paragraphs_and_owners` on Python 3.9 and 3.12 and 12 compiled mutants pass. `.claude/reviews/F-X376-microscope-pass-3.md` reports 0 defects and 0 smells. Worker `work/f-x376-codex`, claim Base `2a09dfbb`, worker head `08ee3e9d`, integration `dc4a2766`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for the frozen 49 entries and seven sample outputs, which are never re-recorded. New targeted fixtures demonstrate the merge retention delta separately. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the 2026-11-24 provider checkpoint as the context provider for F-X379, and this is its single final delivery record. Span and strict omissions still lose inherited numbering, owned by F-X379. The post-checkpoint policy run exited 1 with seven environment errors, so policy is due at the final gate.
+
+### F-X378, Remap note and comment references in copied fragment stories
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The shared fragment importer in `crates/rdocx/src/field.rs` now remaps note and comment references in copied header and footer stories. A bounded selected-owner roster from the extended private `fragment_dependency_companions` adds notes and comments first reached from selected headers and footers to the existing closure, and their final maps reach the copied stories. General, Python, rich mail merge and template import share the repair.
+
+**Non-obvious choices.** Old preparation and publication stay unchanged as phase A, and a conditional phase B handles only newly selected owners, so old first errors and allocation order hold. Header-only styles stay with F-X380 and modern comment metadata with F-X381.
+
+**Deviations from the design plan.** Q-S961-INT-118 adopted the two-phase schedule, and a 2026-11-28 amendment added a comments source handoff in the production Bytes arm of `Document::template_import_repeated_blocks`. Later amendments added test controls and lint fixes, and Q-S961-INT-1356 removed duplicated test blocks at integration.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X378-design.md:175`. Approved intent was reconciled before final verification.
+
+**Tests.** `document::tests::f378_selected_story_companions_preserve_all_local_contracts` covers 32 named rows. On the old source 27 rows passed and five failed on genuine semantic or refusal assertions, and on fixed source all 32 pass with source-restored sensitivities. `.claude/reviews/F-X378-working-pass-3.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x378-codex`, claim Base `e1458886`, worker head `d4fb595f`, integration `0b79dc04`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 baselines, never rerecorded. The selected companion graph repair is a separately labelled reviewed behaviour delta, and any unexpected hash change blocks completion. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the Native LOCAL provider checkpoint for F-X374, F-X380 and F-X381, and this is its single final delivery record. The installed Python test `test_fragment_selected_story_companion_maps` and other final riders are due at the final gate. A public absent-program-source origin was never observed and is not waived.
+
+### F-X379, Preserve inherited numbering when consuming grid-edit cells
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Grid edits in `table.rs` that consume a cell, span growth through `set_cell_grid_span` and omission increases through `set_row_grid_omissions`, now refuse with the existing nonempty-cell error when the empty paragraph could inherit numbering. Inherited state comes from docDefaults, the default paragraph style, the table style and conditional table pPr. A private helper `ordinary_table_paragraph_context` shares F376's context proof between merge and the three consumers.
+
+**Non-obvious choices.** The old direct predicate runs first and context is computed once per operation, never cached on a handle. Rejected alternatives were checking only direct numPr, resolving the visible label and reusing merge's discard policy.
+
+**Deviations from the design plan.** Q-S961-INT-866 to Q-S961-INT-876 corrected a test import, a Python dependency and evidence receipts. Q-S961-INT-877 kept an inherited-only conditional capsule as a refusal control and added a declared positive, and Q-S961-INT-878 fixed a mutation recipe.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X379-design.md:362`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests are `checked_grid_consumption_preserves_inherited_numbering`, `checked_grid_context_policy_keeps_operation_specific_admission`, `checked_grid_context_uses_current_physical_owner` and Python `test_checked_grid_context_refusal_preserves_owners`. Old source lost the number marker in all three schedules, and fixed source refuses and preserves it, with fourteen mutations killed. `.claude/reviews/F-X379-microscope-pass-1.md` reports 0 defects and 0 smells. Worker `work/f-x379-codex`, claim Base `70488995`, worker head `f75c6822`, integration `a0bd9944`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 baselines and seven samples. New marker witness fixtures qualify the intended refusal delta without recording baselines. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** This is conservative refusal, not visible-number resolution. Restoring an omitted cell can inherit numbering, so a later consuming edit may refuse.
+
+### F-X380, Keep selected fragment story styles and numbering owned
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The shared fragment importer in `crates/rdocx/src/field.rs` now carries styles and numbering that a selected header or footer uses on its own. Before, dependencies came only from main, note and comment XML, so a header-only pStyle or numId was dropped or pointed at a conflicting definition. A suffix step after the unchanged prefix now allocates and remaps them, through public `insert_document`, its Python binding and the template Source and Bytes paths.
+
+**Non-obvious choices.** The old prefix closure runs once and its maps are reused, with suffix allocation against it and no cascading maps. The plan rejected importing every style and list, a second copier, inferring maps from final IDs, and patching a reused part in place.
+
+**Deviations from the design plan.** Q-S961-INT-1425 and 1429 admit valid internal hyperlink relationships with first-ID editing. Q-S961-INT-1451 to 1453 fixed numeric slots and numbering-level rStyle mapping, a declared narrow change to old prefix output. Q-S961-INT-2010, adopted later, makes two template rows expect the F-X407 refusal, applied through F-X405.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X380-design.md:422`. Approved intent was reconciled before final verification.
+
+**Tests.** Evidence is a 24-row Native aggregate, `fragment_import_numbering_maps_do_not_cascade_across_companions` and installed `test_fragment_selected_story_styles_and_numbering`. On old source 10 rows passed and 14 failed on missing suffix maps. Fixed source passed the Native and installed cohorts and scoped lint. `.claude/reviews/F-X380-working-pass-3.md` reports 0 defects and 0 smells. Worker `work/f-x380-codex`, claim Base `278c32c5`, worker head `ece7a430`, integration `3f68df3e`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines and seven samples are never rerecorded. The selected header and footer graph repair is a separately labelled reviewed behavioral delta. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local dependency-prefix provider checkpoint as F-X374's provider, and this is its single final delivery record. Schema, Word, rendering and the full aggregate after Q2010 are due at the final gate.
+
+### F-X381, Preserve selected modern comment metadata during fragment import
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Fragment import now carries the selected comments' commentsIds and commentsExtensible rows alongside comments and commentsExtended, instead of silently dropping them. This covers `Document::import_fragment`, Python `Document.insert_document`, `mail_merge_rich`, `mail_merge_sections_rich` and template repeated-block import. Rows are found through the main part's relationships, paragraph and durable IDs are remapped from the F-X378 allocator result, and unknown payload is preserved. The private `comment_owned_graph_at` reader gained a `require_proven_unselected` operand.
+
+**Non-obvious choices.** Dropping or globally refusing modern metadata, rebuilding paragraph maps from ordinals and locating parts by filename were rejected. An unequal opaque root envelope refuses atomically rather than being merged.
+
+**Deviations from the design plan.** The coupled F-X407 amendment, Q-S961-INT-1617, 1625 and 1634, makes destructive template repeats that would orphan root comment ownership refuse atomically at final publication. Q-S961-INT-1690 to 1692 added the proven-unselected operand across eight calls after three linkage variants failed, and 1695 and 1706 to 1708 were test and lint corrections.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X381-design.md:392`. Approved intent was reconciled before final verification.
+
+**Tests.** The carriers are the 51-case aggregate `document::tests::f381_selected_modern_comment_transport` and the plan's installed Python `test_fragment_selected_modern_comment_metadata`. On old source a public import returned Ok with modern rows missing, while the fixed source passed all 51 cases, installed Python passed 8 cases and all 14 compiled alternatives failed with named semantic causes. `.claude/reviews/F-X381-working-pass-3.md` reports 0 defects and 0 smells, and `.claude/reviews/F-X381-integration-pass-1.md` reports 0 defects. Worker `work/f-x381-codex`, claim Base `ac8f0a94`, worker head `2e8b17b6`, integration `d755883a`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 baselines and seven samples. Selected modern transport is a separately labelled reviewed behavioral delta, and an unexpected hash change blocks completion. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Comment and fragment acceptance, SDK 3.0.1 schema checks, Word 16.115, resource, F286 and installed typing riders are due at the final gate. Native insert and append stay body-only under F-X374, so no Native modern transport is claimed.
+
+### F-X382, Preserve namespace context through copied comment serialization
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Copied comments now keep their source comments part namespace context. Native `comments.rs` copies only missing root `xmlns` declarations onto each selected entry through `inherit_fragment_comment_namespace_declarations`, so the temporary reparse in `field.rs` and saved output keep the qualified relationship id. The lower writer installs the emitted comment scope in `write_comment`, and hyperlink publication plans names against that scope, keeping one start plan through the end tag.
+
+**Non-obvious choices.** Only declarations move, never semantic root attributes such as `mc:Ignorable`, and comment-local declarations win. Rejected alternatives were a blanket `xmlns:r` on comments roots, copying all root attributes and a local-name relationship id lookup.
+
+**Deviations from the design plan.** Q-S961-INT-811 replaced the late allocation case with an existing fixed-prefix publication refusal. Q810, Q814, Q819, Q820, Q823 and Q824 added fixtures and discriminators, Q829 added five external-edge public companion fixtures and Q830 a test-only type alias.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X382-design.md:340`. Approved intent was reconciled before final verification.
+
+**Tests.** Native `document::tests::f382_copied_comment_namespace_lifetime` has 24 rows, lower `comments::tests::f382_comment_namespace_publication_paths` ten, plus `test_fragment_comment_namespace_lifetime` in test_core.py. Predecessor runs failed at their namespace predicates, fixed source passes all rows and four installed nodes on Python 3.9 and 3.12, and nine mutants were killed. `.claude/reviews/F-X382-microscope-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x382-codex`, claim Base `6b0d7f23`, worker head `b2593035`, integration `8a891ef0`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** All 49 baselines and seven samples are expected unchanged and never rerecorded. Comment namespace declaration placement and previously unbound generated names are an intentional repair, requiring a separately labelled reviewed commit with exact expected output delta. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Eight early installed constructor failures remain unqualified, and failed F-X348 attempts earn no RED credit. SDK schema, Word 16.115, bindings, typing, WASM and resource checks are due at the final gate.
+
+### F-X383, Compare changed text leaves containing XML character references
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Document comparison now accepts a changed text leaf containing XML character or entity references, such as an escaped ampersand edited to a plus sign. The private helper `source_text_fragment` in `crates/rdocx/src/comparison.rs` allowed only one Text event per leaf, so a quick-xml GeneralRef event failed the shape check. It now admits Text and GeneralRef events at depth one, taking decoded text from the checked run model, so Native `compare`, Python `Document.compare` and the CLI produce exact revisions.
+
+**Non-obvious choices.** The checked run model stays the only decoder, and ranges stay Unicode scalar ranges. The plan rejected a new decoding helper, relaxing the global xml_text fallback, accepting CDATA, and adopting donor PR450 tests as authority.
+
+**Deviations from the design plan.** Q-S961-INT-799 matched the textbox test to the actual Body owned whole drawing fallback. Q-S961-INT-800 to 802, 804, 807 and 808 added missing test discriminators and fixed test-only lint, with no product change.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X383-design.md:137`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests include `comparison_reference_leaf_has_real_public_red_green`, `reference_leaf_keeps_checked_errors_and_opaque_cuts`, `reference_leaf_publication_rejects_wrong_source` and `test_comparison_reference_leaves_preserve_public_destinations`. On old source the public case failed at the shape gate. After repair five Native bodies, the CLI lifecycle and twelve installed Python cases pass, and six semantic mutants were killed. `.claude/reviews/F-X383-microscope-pass-4.md` reports 0 defects and 0 smells. Worker `work/f-x383-codex`, claim Base `4925e30e`, worker head `27b50386`, integration `b257856a`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines and seven samples are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The original Issue453 input pair was unavailable and remains evidence debt. CDATA, comments and nested children in the selected leaf are still refused.
+
+### F-X385, Preserve source correlation for drawing runs at complex field boundaries
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The private comparison helper `project_source_body` now takes a source-faithful model and a separate analysis clone. The second mandatory checked snapshot and source property lookup read the faithful model, while drawing ID and relationship normalization touch only the clone, so a drawing sharing a complex field Begin run no longer fails split-field correlation in `Document::compare`. Adopted amendments add text-box no-ops so accepted repeat comparisons do not invent revisions. Later sprint-final fixes under this F-ID cover tracked paragraph moves with drawings, terminal link refusals and the issue 158 workflow.
+
+**Non-obvious choices.** The split stays private across three production and four unit calls, with no public API, cache or arbitrary model pairing. Rejected alternatives were skipping or reusing the second read, rewriting raw IDs and weakening lower Field equality.
+
+**Deviations from the design plan.** Q-S961-INT-1198 replaced invalid PNG fixtures, Q-S961-INT-1212 added host-only projection on the analysis copy, and Q-S961-INT-1214 and Q-S961-INT-1220 adopted the text-box identity contracts. Q-S961-INT-3926 added an HTTP 504 retry to the issue 158 fixture download.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X385-design.md:211`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests include `drawing_field_guard_keeps_source_model_for_both_reads`, `related_drawing_fields_use_their_own_graphs`, `drawing_field_guard_preserves_checked_failure_order` and `drawing_field_revisions_preserve_both_destinations`. On old source all 24 direct guards failed correlation, and the fixed source passed R1, R3 to R7 and the post-projection unit, with twelve mutation sensitivities. `.claude/reviews/F-X385-working-microscope-pass-4.md` reports 0 defects and 0 smells. Worker `work/f-x385-codex`, claim Base `7ce94f4b`, worker head `c2fde6b0`, integration `696cad49`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines and seven samples are never rerecorded. The declared intended change is acceptance of source-corresponding drawing and Field input formerly refused, with genuine refusals retained. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** No fixed installed Python run was claimed, so it is due at the final gate with F286 and F294 resource checks. Mutant M07 is uncredited, and R2 is outside the final campaign.
+
+### F-X386, Keep generated empty run properties from creating false resolved revisions
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Generated rPrChange revisions now carry `{urn:rdocx:comparison:run-property-provenance:1}state`, valued prior-absent, current-absent or current-self-closing. Accept and Reject in `revision.rs` use it to restore absent, self-closing or paired-empty rPr exactly, instead of inventing an empty destination that a repeat comparison reports as a revision. This reaches `Document::compare`, all and selected resolution, Python and the CLI. A missing attribute keeps legacy behavior.
+
+**Non-obvious choices.** One attribute keeps revision kinds, counts and selection unchanged. Rejected alternatives were blanket None and empty equality, resolver-only guessing, runtime-only state and routing property changes through del and ins.
+
+**Deviations from the design plan.** Q189 replaced an unshipped absence draft with the three-state grammar, and a carrier amendment moved Python cases into `test_python_docx_parity.py`. Q-S961-INT-815 to Q-S961-INT-847 closed implementation and mutation findings.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X386-design.md:334`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests include `resolved_generated_run_properties_do_not_invent_empty_destination`, `rejected_generated_run_properties_restore_exact_presence` and `generated_property_provenance_refuses_conflicts_atomically`. Old source produced seven semantic failures, and fixed source passes 25 Native cases, 27 installed Python cases per interpreter and the CLI modes, with fifteen mutants killed. `.claude/reviews/F-X386-microscope-pass-7.md` reports 0 defects and 0 smells. Worker `work/f-x386-codex`, claim Base `8905ebad`, worker head `90f1f75a`, integration `c408eebe`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines are never rerecorded. The generated-property pair needs its own literal regression because the samples cannot establish it. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the provider checkpoint and this is its single final delivery record. Word 16.115 retention of all three states and schema placement are due at the final gate, and mutant M07 is uncredited.
+
+### F-X388, Compare paragraph count and alignment changes inside table cells
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Native `Document::compare` and `compare_with_options`, and the Python and CLI compare paths over them, now compare table cells whose paragraph count changes through insertion, deletion, merge or split, provided nested table and control anchors still pair in order. Previously `compare_cell_from_xml` refused differing child counts, and same-shape cells still take that unchanged indexed path. A doc-hidden `CT_Tc::raw_is_root_attributes` was added to rdocx-oxml, and the revision renderer gained a bounded leaf-observer transport for same-cell Accept with Ids merges in the paired textbox projection.
+
+**Non-obvious choices.** Alignment is chosen up front by an exact compatibility predicate, not by retrying after an indexed-path error, so old outputs and first errors are unchanged. Removing the revision observer guard globally was rejected because publication-root transport shares that state.
+
+**Deviations from the design plan.** Q-S961-INT-885 added a genuine deleted-arm publication for the paired consumer, and Q-S961-INT-890 required modeled source ancestry after review found the merge accepted runs under a foreign opaque owner. Other Q-S961-INT amendments from 882 to 912 corrected fixtures, evidence and four strict Clippy findings.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X388-design.md:239`. Approved intent was reconciled before final verification.
+
+**Tests.** Sixteen added `cell_alignment_*` tests include `cell_alignment_actual_delete_action_keeps_left_publication_and_both_destinations` and `cell_alignment_indexed_raw_and_late_failures_keep_source_atomicity`. Old source gave the expected cell refusals and a missing deleted publication RED, the repaired source passed the real paired L0, L01 and L02 controls, thirteen semantic mutants failed their named controls, and an old versus new indexed differential was byte-equal. `.claude/reviews/F-X388-microscope-pass-2.md` reports 0 defects and 0 smells. Worker `work/f-x388-codex`, claim Base `445824d3`, worker head `c01f109e`, integration `9d6c70db`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for the 49 immutable entries, since the new behavior concerns formerly refused inputs. No re-record or sample delta is authorized. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the LOCAL provider checkpoint on 2026-11-25, and this is its single final delivery record. Installed Python and CLI, the thirteen donor pair union with F-X389 and F-X390, Word 16.115 and schema checks are due at the final gate. Boundary changes inside a matched paragraph pair are left to F-X389 and F-X390.
+
+### F-X389, Preserve final paragraph terminators through hyperlink boundary comparison
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Comparison now succeeds when the final paragraph of a body, table cell or block content control gains or loses hyperlinks, a case that was previously refused because Reject could not remove the final mark. The private `terminal_hyperlink_pair` witness in comparison.rs admits only that qualified pair and splits it into a deleted then an inserted paragraph through the existing owner assembly, and `restore_terminal_hyperlink_shells` restores the authored hyperlink opening. Public signatures are unchanged.
+
+**Non-obvious choices.** Shared marker ranges, Field payloads and other boundary changes keep their existing refusals. The plan rejects a dummy trailing paragraph, removing the resolver's final-paragraph guards and the donor PR's broader bookmark and Field relaxations.
+
+**Deviations from the design plan.** Q-S961-INT-924 publishes the pair in its actual destination namespace scope, finalizing both roots after all mark mutations. Q-S961-INT-928 normalizes drawing docPr IDs in comparison-only signatures, and Q-S961-INT-930 keeps a mixed simple NUMPAGES paragraph as an atomic refusal.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X389-design.md:256`. Approved intent was reconciled before final verification.
+
+**Tests.** `terminal_link_baseline_gain_loss_across_physical_owners` covers 72 cases, failing semantically on the old source and passing on the repaired source, with the 18 alias cases, eight textbox lifecycles, `terminal_link_raw_marker_and_held_refusals_are_atomic` and 14 meaningful mutations. `.claude/reviews/F-X389-working-microscope-pass-2.md` and `.claude/reviews/F-X389-integration-microscope-pass-1.md` each report 0 defects and 0 smells. Worker `work/f-x389-codex`, claim Base `6f72c740`, worker head `10633ba6`, integration `0d0832db`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 existing entries, which are never re-recorded. Any unexplained existing-output delta blocks completion, and the seven samples remain mandatory final qualification. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the 2026-11-27 provider checkpoint as the provider for F-X390, and this is its single final delivery record. The thirteen-pair union with F-X388 and F-X390, installed Python and CLI parity, Word 16.115 and schema checks are due at the final gate.
+
+### F-X390, Carry supported bookmarked heading boundaries during comparison
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Comparison in `crates/rdocx/src/comparison.rs` now handles a plain paragraph that gains or loses whole-paragraph bookmarks, such as one turned into a bookmarked heading beside a hyperlink. A private `heading_boundary_pair` admission rewrites the matched pair into a whole-owner deletion plus insertion carrying exact source marker XML and bindings, refused when a full story bookmark inventory finds its ids or names elsewhere. Public compare and revision APIs are unchanged.
+
+**Non-obvious choices.** Only the bookmark-transition pair is replaced, and `FieldBalance::Uncarried` is never relaxed, so old complete-Field priority and first errors hold. Rejected alternatives were adopting the donor stack, renumbering producer bookmarks and reconstructing marker XML from decoded ids.
+
+**Deviations from the design plan.** Q-S961-INT-1138 to 1191 mostly corrected tests and lint. Product amendments were Q1162 namespace provenance normalisation in `drawing_signature`, Q1167 a DrawingML docPr-id-only no-op, Q1173 complete marker context in both bookmark scanners, Q1176 to Q1182 namespace-aware bookmark postconditions and Q1183 an ordinary-text paragraph no-op.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X390-design.md:280`. Approved intent was reconciled before final verification.
+
+**Tests.** The `heading_boundary_*` regressions include `heading_boundary_intake_pairs_preserve_neighbor_and_both_destinations` and `heading_boundary_full_inventory_and_source_grammar`. The old source preserved sixteen genuine REDs, and fixed source completes 72 of 72 cardinality cases and all eight projection combinations, with eight mutations each failing. `.claude/reviews/F-X390-working-microscope-pass-7.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x390-codex`, claim Base `7d6cb34d`, worker head `d5b6ebab`, integration `c2e221d9`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 immutable entries and no baseline is rerecorded. Any unexplained sample delta blocks completion and needs a registered finding. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Issue453 case 3 and donor D12 and D13 were reported claims, not executed REDs. Integration kept canonical F-X359 `field.rs`. Installed Python, CLI, Word 16.115, schema and resource riders are due at the final gate.
+
+### F-X391, Resolve ordinary tracked note owner removal with actual custody proof
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Resolving tracked changes can now remove an ordinary footnote owner that Word inserted or deleted whole, without comparison custody markers. The resolver in `revision.rs` and `comparison.rs` gains a closed grammar with two shapes, M with a tracked paragraph mark and N without, the shape Word 16.115 produces. The removing choice deletes a proven owner and its references instead of refusing on the final paragraph mark or leaving an empty owner.
+
+**Non-obvious choices.** Ordinary proof is operation-local and never invents created part authority, and partial selections keep their existing behavior. The plan rejected donor PR452 optional-token custody, dropping the final paragraph guard globally, and treating orphan markers or emptiness as proof.
+
+**Deviations from the design plan.** Q-S961-INT-1252 made the sixteen unsafe controls fail on any refusal. Q-S961-INT-1254 added a multi-revision selector control after a mutant survived. Q-S961-INT-1255 to 1257 were lint-only.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X391-design.md:231`. Approved intent was reconciled before final verification.
+
+**Tests.** Regressions include `ordinary_note_mixed_marked_removal_uses_one_original_coordinate_batch` and `ordinary_note_resolved_destinations_enter_real_second_comparisons_and_resolutions`, and unsafe controls live in `ordinary_note_source_grammar_near_twins_keep_existing_owners`. On old source six removing cases failed while retaining and unsafe controls passed. Fixed source passed the cohort, ten product fault sensitivities were detected and scoped lint passed. `.claude/reviews/F-X391-working-pass-4.md` reports 0 defects and 0 smells. Worker `work/f-x391-codex`, claim Base `970c4d4e`, worker head `3739f642`, integration `095db14f`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, all 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local dependency-prefix provider checkpoint for F-X406, and this is its single final delivery record. The original PR452 package, native Word deletion and installed Python and CLI checks are due at the final gate.
+
+### F-X392, Make moved footnote reference comparisons safe under exact native identity
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Comparison now refuses with `comparison cannot safely move an existing footnote reference` when it newly authors a qualified move carrying a footnote reference whose normal owner exists in both inputs. The private `refuse_new_moves_of_common_footnote_references` guard runs after all existing checks, immediately before the sole publication, so nothing is published. Native, Python and CLI compare share it with unchanged signatures.
+
+**Non-obvious choices.** This bounded refusal followed installed Word 16.115 refusing the predecessor swap output. New notes, carried moves and repeated references keep succeeding. The plan rejects refusing all movement, renumbering or cloning definitions and the alternate-anchor producer.
+
+**Deviations from the design plan.** Q-S961-INT-1578 added test-only work and storage accounting on the existing revision.rs observer, extending scope into revision.rs, and Q1584 to Q1587 closed strict lint and a failed-prefix accounting defect.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X392-design.md:141`. Approved intent was reconciled before final verification.
+
+**Tests.** On the old source the swap and moved-sentence pairs returned Ok and failed the required-error assertion, while the repaired source refuses both atomically and keeps new-before and new-after successful. `fx392_common_reference_moves_refuse_atomically`, `fx392_added_and_repeated_references_keep_destinations` and `f392_late_move_guard_observes_actual_work_and_storage` join earlier installed Python, CLI and seven meaningful mutant checks. `.claude/reviews/F-X392-complete-working-pass-3.md` reports 0 defects and 0 smells. Worker `work/f-x392-codex`, claim Base `e605fd10`, worker head `40b65b31`, integration `96cfbea2`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** The declared intentional delta is the late refusal, which narrows a formerly successful domain and creates no new output, while successful-domain writers are unchanged. All 49 baselines and seven samples are never re-recorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** This is a behavioral compatibility change needing release-note and SemVer disclosure. On December 6 installed Word 16.115.3 opened, saved and reopened the six supported pending and resolved branches without repair. Original 45A and 14G, RC3, independent Q28 and resource gates are due at the final gate.
+
+### F-X393, Borrow replay Source bytes without duplicate retained buffers
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template replay in `crates/rdocx/src/template.rs` now holds each replayed program and item as one private `TemplateReplay` enum, `Scoped` with the produced `ScopedWordSource` or `Unscoped` with legacy bytes, instead of both a raw byte vector and a retained Source. Reads borrow through `bytes()` and consuming fallbacks call `into_bytes`. The forwarding `from_source` conversion is gone, so replay no longer repeats a produced Source just to get a readable copy. No public surface changed.
+
+**Non-obvious choices.** A concrete enum was used because both storage kinds exist today, and real copies such as repeated imports and Native publication stay charged. Replacing the duplicate with an unmetered `to_vec` or raising the allowance was rejected.
+
+**Deviations from the design plan.** Q-S961-INT-414 replaced the first R1 fixture with a section-free input, and Q-S961-INT-867 and 868 added namespace first-error and nested-owner coverage after full microscope pass 1. Q-S961-INT-865 qualified a failing historical archive digest by a same-input payload differential, and later F-X395 rulings accept only enumerated paragraph namespace additions in five F-X329 archives and the A19 family.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X393-design.md:193`. Approved intent was reconciled before final verification.
+
+**Tests.** Plan tests include `replay_reads_keep_one_scoped_output`, `replay_mixed_storage_preserves_nested_bytes`, `replay_storage_preserves_failure_atomicity` and `replay_related_owner_outputs_survive_reopen`. On old source R1 passed its premises for 0, 1 and 8 items, then failed its final assertion with 1, 4 and 18 duplicate copies observed, and the fixed source passed R1, R2 and the restoration controls. Twelve mutation variants failed with qualified causes, M12 survived and four classes remain held. `.claude/reviews/F-X393-microscope-pass-2.md` reports 0 defects and 0 smells. Worker `work/f-x393-codex`, claim Base `6553701b`, worker head `7a0eb39f`, integration `f513eacb`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 entries with no re-recording. The intended difference is removal of redundant replay materialization and its resource refusal, not XML normalization. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the LOCAL provider checkpoint on 2026-12-04, and this is its single final delivery record. The Q865 historical aggregate remains failed, and F-X355, F-X362 composition, Word, schema and resource riders are due at the final gate. No allocation, RSS or timing speedup is claimed.
+
+### F-X395, Preserve hyperlinks in imported simple field results
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Hyperlinks inside an imported simple field now survive the accepted projection. `CT_P::accepted_view` and `accepted_view_with_field_owners` keep their signatures but carry each child's runs, full hyperlink descriptors and owner boundaries together, so HTML, Markdown and EPUB export emit the link instead of a bare label or image syntax. Fields in inline SDT runs, smartTag and customXml wrappers and accepted insertions expand in both modes, and joined layout keeps field values, formatting and source intervals.
+
+**Non-obvious choices.** An enclosing hyperlink keeps precedence over runs it covers, and child links fill only uncovered runs, with no nested anchors. A Markdown-only patch, escaping every exclamation mark and refreshing field caches during export were rejected.
+
+**Deviations from the design plan.** Scope grew through Q-S961-INT amendments, notably Q959 direct original-parts joined layout, Q974 inherited carrier formatting, Q936, Q940 and Q989 namespace retention, and Q1011 to Q1025 Empty toggle attribute retention. After integration, Q3400 and Q3401 separated test views and legacy paragraph frames kept their Word binding.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X395-design.md:196`. Approved intent was reconciled before final verification.
+
+**Tests.** Regressions include `fx395_simple_field_links_follow_actual_projected_runs_in_both_modes`. Old source gave semantic REDs, the fixed source passed, ten compiled mutants each earned a kill, and a twenty-command Native context run passed. `.claude/reviews/F-X395-microscope-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x395-codex`, claim Base `4a269acf`, worker head `ba2a325d`, integration `a1a82273`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged across all seven samples and 49 entries, never rerecorded. Linked-field output, projection-shape changes and recovered wrapper content are declared intentional, and any sample delta needs separate review. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Field links stay outside the `story_links` editing inventory, and outer-link precedence is a chosen policy, not a parity claim. Newly retained parsed data needs final SemVer disclosure.
+
+### F-X396, Preserve optional hyphens during RTF import
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The Native RTF reader now keeps the optional-hyphen control instead of silently dropping it. The empty minus arm in the private `Parser::control_symbol` in `crates/rdocx/src/rtf.rs` now calls the existing `append_unicode` path with U+00AD, like the neighbouring non-breaking controls. Byte and path RTF import return the soft hyphen as ordinary text, and an exported Simple Field reads back in full.
+
+**Non-obvious choices.** Reusing `append_unicode` keeps destination, ListText, Unicode fallback and diagnostic policy identical to the other mapped controls. Rejected alternatives were lowering the F-X349 field expectation, an F-X349-only workaround and a new parser state or model field.
+
+**Deviations from the design plan.** Q-S961-INT-898 corrected two receiver citations to the private Parser. Q-S961-INT-943 made the path test use `std::env::temp_dir` instead of a hardcoded /private/tmp path.
+
+**Spec sections touched.** `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X396-design.md:88`. Approved intent was reconciled before final verification.
+
+**Tests.** Three new tests in the existing rtf.rs module, including `reader_optional_hyphen_preserves_text_and_context` and `reader_optional_hyphen_keeps_fallback_and_error_policy`, plus a Simple Field export and reimport case. All three failed semantically on old source and pass on fixed source, and a wrong-character mutant failed before exact restoration passed. `.claude/reviews/F-X396-implementation-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x396-codex`, claim Base `e900baf5`, worker head `4d3e9c65`, integration `03869874`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected all 49 entries and seven samples unchanged, since writing and sample inputs are unchanged. No baseline is re-recorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The joint F-X349 and F-X396 field readback replay on final integrated source is due at the final gate. The RTF writer and Python, WASM and CLI surfaces are unchanged.
+
+### F-X397, Preserve local hyperlink aliases during Native publication
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Ordinary Native save no longer refuses a paragraph whose hyperlink uses local Word and relationship namespace aliases. `Document::to_bytes` used to fail with `cannot identify retained p nested namespace owner after mutation` on the Q-S961-INT-925 input. A private relation for qualified Word hyperlink envelopes now matches the retained source shell to its unique current counterpart, keeping the original alias spelling, attributes and declarations while current child edits publish. A lower paragraph-mark writer also keeps typed insertion and deletion markers first.
+
+**Non-obvious choices.** The relation is separate from the raw-marker matcher, so opaque custody elsewhere is unchanged and ambiguous peers refuse atomically. Rejected alternatives were dropping raw-marker equality, normalising aliases, copying the old marker whole and adding a cleanup pass or alternate save API.
+
+**Deviations from the design plan.** Q945 and Q952 fixed the paired query and hyperlink root closure. Q973 added a crate-private paragraph-mark writer in `run_properties.rs` and `paragraph_properties.rs` and superseded the natural-omission runtime witness, which was never executed or passed.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X397-design.md:217`. Approved intent was reconciled before final verification.
+
+**Tests.** The Q925 input refuses on old source and publishes on fixed source, and the F-X389 control `terminal_link_owned_alias_shells_and_final_properties` passes all eighteen comparisons unaltered. Owner, ambiguity and paragraph-mark ordering controls went red then green, and five compiled mutants failed before exact restore. `.claude/reviews/F-X397-microscope-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x397-codex`, claim Base `dc84871f`, worker head `aaf253d2`, integration `707843d7`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged on the existing 49 entries. The repair turns the named alias refusal into a preserved publication, declared in its own labelled commit, and baselines are never re-recorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Opaque Word move markers and unsupported marker payloads keep existing behaviour, and natural omitted publication is not claimed. Word session, schema and installed binding checks are due at the final gate.
+
+### F-X398, Preserve hyperlink namespace custody in complete Field carriage
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Comparing documents whose changed paragraphs carry a complete Field range with a hyperlink inside no longer fails acceptance on a spurious local Word namespace declaration. Whole paragraph staging in `comparison.rs` now keeps a private physical envelope ledger per hyperlink and restores the source envelope around exact current children, closing only bindings those children need. This fixes the Q-S961-INT-935 TOC case for live and reopened inputs across the callers of `replace_changed_paragraph_runs`.
+
+**Non-obvious choices.** Field admission and refusal policy are unchanged, so ambiguous ownership still refuses atomically. Rejected alternatives were a global namespace cleaner, a guard-signature filter, a postcondition waiver and an alternate compare API.
+
+**Deviations from the design plan.** Q957 and Q958 added the envelope ledger and dependency analyser, and Q1028 closed microscope pass 1 defect D1. Q1106 to Q1108 replaced an unqualified M07 mutant run with a strengthened test-only discriminator, and other Q amendments touched tests and the mutation controller only.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X398-design.md:253`. Approved intent was reconciled before final verification.
+
+**Tests.** Regressions include `complete_field_hyperlink_namespace_custody_live_and_reopened` with its authored scope and atomic refusal partners. Live and reopened cohorts failed on old source and pass on fixed source, seven read-only good bodies pass, and seven planned semantic mutants each earned a qualified kill, with the original M07 run kept as unqualified with zero credit. `.claude/reviews/F-X398-microscope-pass-4.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x398-codex`, claim Base `b83aab4b`, worker head `e8cd9544`, integration `498e0af9`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged across all 49 entries and seven samples. The repaired refusal is a labelled intentional behaviour delta, and baselines are never re-recorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Self-generated round trips are not native Word parity. The Word session, schema, binding, resource and SemVer checks are due at the final gate.
+
+### F-X399, Preserve relationship namespace context in imported paragraph sections
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Imported paragraph-level section properties now keep their header and footer references. The `sectPr` branch of `CT_PPr` parsing in `crates/rdocx-oxml/src/paragraph_properties.rs` handed the section reader only Word prefixes, so a relationship namespace declared above it was lost and references came back empty. It now passes a section-only prefix operand carrying every effective binding, so references survive open, save and reopen.
+
+**Non-obvious choices.** The change is confined to that branch and keeps the integrated F-X357 observed reader call. Rejected alternatives were changing the global prefix helper, hardcoding `r`, fixing only the producer test and adding a second parse.
+
+**Deviations from the design plan.** Q-S961-INT-1292 reconciled with the F-X357 six-operand reader and Q1293 confirmed an opaque attribute loss as the same defect. Q1294 to Q1298 corrected test fixtures and oracles only, and F-X400 and F-X401 source was adopted as context.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X399-design.md:104`. Approved intent was reconciled before final verification.
+
+**Tests.** Carriers are `section_relationship_scope_from_paragraph_properties`, the updated `generated_style_properties_and_section_children_keep_real_geometry` and a Native lifecycle case. Old source lost the references, and the fixed union passes 50 logical cells with 95 reference observations. Two sensitivity faults were detected, while an equivalent mutant survived with zero credit. `.claude/reviews/F-X399-working-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x399-codex`, claim Base `ff0f14a2`, worker head `e790facf`, integration `149960bf`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Affected inputs may intentionally keep extra references. The reviewed inventory found no such pattern in the seven samples behind all 49 entries, so no delta is expected and no baseline is re-recorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Original old-source byte snapshots were not archived, so no byte-complete historical custody is claimed. Hashes, Word 16.115 and schema checks and `/verify --full` are due at the final gate.
+
+### F-X400, Preserve foreign element namespaces in checked section fragments
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The checked section fragment reader now keeps namespace bindings declared on the fragment root. `CT_SectPr::from_xml_fragment_checked` in `crates/rdocx-oxml/src/document.rs` computed overrides relative to its own completed prefix map, dropping root declarations, so a foreign `w` child reopened as a false Word header reference. It now uses `namespace_bindings(&prefixes)`, so `Document::replace_section_properties_xml` and Python `Section.replace_xml` keep foreign children intact.
+
+**Non-obvious choices.** One binding line changes, with strict admission, error priority and signatures untouched. Rejected alternatives were a foreign reopen parent, removing the decoy, rewriting shared helpers and folding this into F-X399.
+
+**Deviations from the design plan.** The Native test configuration became `--no-default-features --features render,html-import` after the first configuration failed to build. Q-S961-INT-1299 replaced an ambiguous `urn:foreign` substring assertion with namespace-resolved checks.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X400-design.md:92`. Approved intent was reconciled before final verification.
+
+**Tests.** A new lower regression and the strengthened `fx211_section_xml_refuses_bad_references_and_preserves_owned_source` failed on old source and pass on fixed source at both epochs. An adapter revert reproduced the failure before restoration passed. `.claude/reviews/F-X400-working-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x400-codex`, claim Base `15725065`, worker head `8ce432e3`, integration `30618fd8`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Affected fragments may gain required namespace declarations. No baseline generator reaches this adapter, so all 49 entries are expected unchanged, with no zero-delta runtime claim and no re-record. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Native evidence does not qualify the Python wrapper, so the installed `Section.replace_xml` smoke, Word and schema checks and `/verify --full` are due at the final gate.
+
+### F-X401, Preserve inherited namespace scope in ordinary section readers
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Ordinary section reading now gives raw preservation the full inherited namespace scope. The body branch in `crates/rdocx-oxml/src/document.rs` and the PriorSectionProperties reader in `revision.rs` now build the owner operand from inherited prefixes, then explicit owner bindings, then section-local declarations. Before, a foreign `w` decoy in an ordinary body section reopened as a Word header reference, and a prior-section projection lost its opaque namespace.
+
+**Non-obvious choices.** Using `local_namespace_overrides(e, &[])` lets a redundant local declaration beat a conflicting explicit owner. Rejected alternatives were changing general body transport, fixing only the body case and declaring foreign `w` on the output parent.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X401-design.md:132`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests include `ordinary_body_sections_preserve_inherited_foreign_names_through_reopen`, `prior_section_properties_preserve_inherited_opaque_names_when_serialized` and the Native control `ordinary_imported_body_section_keeps_real_header_and_foreign_payload_on_save`. Old source failed body, prior and precedence checks, all seven lower bodies pass on fixed source, and separate reverts failed before restoration passed. `.claude/reviews/F-X401-working-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x401-codex`, claim Base `0aaa4961`, worker head `c792a729`, integration `c728e4c4`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Raw descendants can intentionally gain inherited declarations on a reachable route. The baseline inventory found no trigger, so all 49 entries are expected unchanged, with no zero-delta theorem and no re-record. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The F-X400 unreachable-adapter argument must not be reused here. Installed Python section smoke, Word and schema checks, hashes and `/verify --full` are due at the final gate.
+
+### F-X402, Resolve cloned-run repeat comparison diagnostics mismatch
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** The test `controlled_run_clones_keep_both_physical_property_sources` in `crates/rdocx/src/comparison.rs` now has a correct repeat destination for the opaque Accept case. Its old literal omitted the Word namespace declaration the publisher genuinely adds to the inserted italic child, a test oracle mismatch, not a product defect. The test also gains two negative controls proving differing namespace carriers still raise the diagnostic. No shipping code changed.
+
+**Non-obvious choices.** The destination is independently derived, not copied from output. Rejected alternatives were stripping namespace-only carriers, weakening the empty-diagnostics check, copying resolved XML and adding a declaration to every row.
+
+**Deviations from the design plan.** None.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X402-design.md:119`. Approved intent was reconciled before final verification.
+
+**Tests.** The test now completes 20 positive branches across five rows, two modes and both actions, plus two negative controls, in one passing body. The old literal failed at the first Word Accept branch, used as the approved sensitivity bridge. `.claude/reviews/F-X402-working-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x402-codex`, claim Base `8cdfa7cb`, worker head `17e81f9b`, integration `2c167fab`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, with no product or baseline edit, and the final integrated hash harness is due at sprint acceptance. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** This does not complete F-X386 or unblock F-X387. Installed, Word, schema and full checks are due at the final gate.
+
+### F-X403, Correct the pending-note getter oracle in Word qualification
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** This story adopts a corrected oracle in the F-X392 Word qualification carrier and records the rule in `docs/hld/12-testing-strategy.md`. The carrier expected inserted note text from `Document::footnotes` before resolution, but that getter joins direct runs and the pending text sits inside a paragraph insertion, so the correct pending projection is empty. No shipping code, product test or getter behaviour changed.
+
+**Non-obvious choices.** Retained qualification evidence was adopted rather than inventing a new product fixture. HLD12 now separates pending getter projection, physical retained text and resolved destinations.
+
+**Deviations from the design plan.** Contract pass 1 found one naming defect in the contract, closed in pass 2 before approval. Otherwise none.
+
+**Spec sections touched.** `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X403-design.md:87`. Approved intent was reconciled before final verification.
+
+**Tests.** The original carrier body failed on the wrong pending oracle, kept as evidence and not a product failure. The corrected carrier passed, reaching four Accept and four Reject outcomes with save and reopen, while the unexpected-error atomicity branch was not executed. `.claude/reviews/F-X403-working-pass-1.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x403-codex`, claim Base `8e7a14c5`, worker head `2c97be91`, integration `d0138bb1`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged, with no product or baseline edit, and the final immutable hash harness is due at the final gate. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** New Word outputs, donor swaps, held-object refusals and producer qualification stay with F-X392 and are due at the final gate.
+
+### F-X404, Resolve Word paragraph moves across paired native range boundaries
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Native revision resolution can now accept or reject a Word paragraph move bounded by paired move range markers. A selected MoveFrom paragraph mark used to start ordinary merging in `crates/rdocx/src/revision.rs`, meet the `moveFromRangeEnd` and fail with `paragraph mark removal requires an adjacent paragraph`. The renderer now qualifies a complete pair under a finite grammar and retires the moved paragraph whole, in body, cell, block-control and related-story containers.
+
+**Non-obvious choices.** Pairs match only by unique qualified range identity in one block container, never by text or metadata, and anything outside the grammar keeps the old behaviour. Opaque shell payload blocks removal instead of being discarded, and work follows an explicit resource bound.
+
+**Deviations from the design plan.** Q1311, Q1322, Q1323 and Q1337 refined the test carrier, resource contract and moved-earlier case. Q1344 to Q1363 corrected test oracles and setup only, and Q1368 marked four private Word fixture tests as ignored, to be run with `--ignored`.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X404-design.md:188`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests include `word_paragraph_move_resolves_native_paired_endpoints_accept` and its reject partner, `paragraph_move_requires_unique_qualified_range_ownership` and `paragraph_move_inventory_has_bounded_work`. The Word main component failed on old source and passes on fixed source with four revisions resolved, and six sensitivities failed before restoration passed. `.claude/reviews/F-X404-working-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x404-codex`, claim Base `88d5bf52`, worker head `17816163`, integration `68431352`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 entries with no re-record. The fix is a labelled behaviour change on previously failing move inputs. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the genuine renderer-only provider checkpoint, and this is its single final delivery record. Whole-donor failures remain F-X406 and F-X392 debt. Default runs skip the private Word tests, which is not evidence.
+
+### F-X406, Resolve closed ordinary note owners carried by complete paragraph moves
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Native Accept and Reject now resolve the genuine Word move donor whose source and destination arms each carry a closed ordinary footnote owner. Both actions used to admit all eight revisions and then fail with `cannot remove the final paragraph mark`. `comparison.rs` and `revision.rs` now compose the F-X404 move-pair classifier with the F-X391 closed-owner consumer, so a note whose single reference sits in a selected pair's directional content reaches whole-owner removal.
+
+**Non-obvious choices.** Ownership comes only from the actual reference, paragraph and complete selected pair, and two references to one owner decline the proof. Rejected alternatives were working inside blocked F-X392, disabling terminal protection and globally rejecting repeated references.
+
+**Deviations from the design plan.** Q-S961-INT-1391 added paired-only passive paragraph metadata handling instead of widening F-X391 grammar, and Q1405 added a direction witness. Q1377 to Q1402 corrected fixtures and literals, and Q1411 closed a strict Clippy failure.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X406-design.md:199`. Approved intent was reconciled before final verification.
+
+**Tests.** The donor carriers, including `f406_pair_note_immediate_input_and_publication` and `f406_word_donor_complete_destinations`, pass for both actions, with controls such as `ordinary_note_mixed_marked_removal_uses_one_original_coordinate_batch`. Old source failed both actions, 136 controlled cases passed, and five sensitivities failed before restoration passed. `.claude/reviews/F-X406-working-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x406-codex`, claim Base `109fa850`, worker head `0801e003`, integration `5551f541`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 entries and seven samples, with no re-record authorized. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Implementation completed at the local dependency-prefix provider checkpoint, and this is its single final delivery record. F-X392 keeps its producer contract and F-X391 original donor debt is not absorbed. Word, SDK, installed, resource and CI gates are due at the final gate.
+
+### F-X407, Prevent template publication from orphaning retained comment roots
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Template rendering can no longer publish a document in which a retained comment root has lost every range and reference. A new crate-private `Document::prepare_template_publication` runs the staged prepare and reopen, then a read-only `validate_template_comment_publication` in `comments.rs` checks the final candidate, so `render_template` and `render_template_versioned` refuse atomically instead of committing an orphan. The proof covers only comment graphs the transaction affected and never deletes anything.
+
+**Non-obvious choices.** Proof runs once on the final candidate, because copied definitions can lack anchors mid-transaction, and refusal was chosen over garbage collection. Rejected alternatives were a global validator on every save, reusing `reconcile_comment_removal` and per-import validation.
+
+**Deviations from the design plan.** Q1646, Q1660 and Q1665 reconciled test selection and existing F-X378 consumers, and Q1676 to Q1678 closed pass 1 findings. Q1690 to Q1692 with Q-S961-INT-3175 added a selected-transport amendment integrated through F-X381.
+
+**Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X407-design.md:239`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests include `f407_template_retained_comment_graph_transaction`, `f407_template_comment_scope_and_work` and Python `test_template_retained_comment_publication`. Old source produced template success then orphan-root errors, fixed native and installed cohorts pass, and four sensitivities gave supported outcomes with restoration. `.claude/reviews/F-X407-working-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x407-codex`, claim Base `4d6d9eba`, worker head `d65fe4c0`, integration `9b38dcbb`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected all 49 baselines and seven samples unchanged. The new refusal is a labelled F-X407 behaviour commit, and baselines are never re-recorded. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** The F-X381 shared-reader union is F-X381 debt and must keep this mechanism. Word, schema, installed, resource, hash and CI gates are due at the final gate.
+
+### F-X408, Preserve imported section page size and columns XML
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** L, estimated 4 to 5 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Imported section page size and columns XML now survive unrelated edits. An ordinary append used to drop unsupported `pgSz` attributes, materialise an absent `cols/@num` from `CT_Columns::default` and lose unknown column payload. `crates/rdocx-oxml/src/document.rs` now retains every `pgSz` and `cols` occurrence with original spelling and order, and Native `comparison.rs` restores paired vectors, so untouched section XML stays byte exact while real edits publish. Amendments extended this to margin attribute order, interleaved header and footer references and section geometry eligibility.
+
+**Non-obvious choices.** The old Empty and Start `pgSz` parse domains are kept and no public field is added. Rejected alternatives were re-recording baselines, defaulting to None globally, new `CT_Columns` fields and emitting raw `cols` beside modelled output.
+
+**Deviations from the design plan.** Q2454, Q2478 and Q2480 to Q2482 fixed namespace prelude, border prefixes and ownership. Q-S961-INT-3188 chose relationship names from emitted bindings, Q3964 and Q3974 added margin and reference order preservation, and Q4048 to Q4059 restored geometry eligibility and ODT behaviour.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X408-design.md:156`. Approved intent was reconciled before final verification.
+
+**Tests.** Lower regressions cover `pgSz`, column defaults and unknown payload, with Native and Python controls for both full inputs and three appends. Installed Creative margin and Taylor reference-order runs failed on old source and passed on fixed source, and an external Rust client compiled the section literals unchanged. `.claude/reviews/F-X408-Q4048-Q4059-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x408-codex`, claim Base `12145502`, worker head `f8688693`, integration `b209285a`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** All 49 entries are expected unchanged and never re-recorded. Under Q3188 the raw sample check exits 1 on two differences that are the existing F-X342 declaration removals, recorded separately. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** One policy run had seven environment errors that stay unqualified. Installed routes on final source, the A7 client rebinding, layout and resource checks and hashes are due at the final gate.
+
+### F-X409, Preserve imported row and cell cnfStyle payload during typed writes
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Row and cell `cnfStyle` elements now keep their full imported payload through edits. The readers and writers in `crates/rdocx-oxml/src/table.rs` handled only `val`, so an append stripped twelve flags from sixteen Taylor rows. Source occurrences now stay in the `extra_xml` of `CT_TrPr` and `CT_TcPr`, and a merge writes original bytes unless a setter changes `val`. The `write_cnf_style_source` helper moved into `properties.rs` for paragraph, row and cell owners.
+
+**Non-obvious choices.** The public `cnf_style` field and signatures are unchanged. Rejected alternatives were dropping equal flags, public flag fields, saved output as oracle and a second generated `cnfStyle`.
+
+**Deviations from the design plan.** The helper move landed as a separate behaviour-neutral commit. Q2417 and Q2425 added two private validation counters in `text.rs` and reused `GeneratedWordName`, Q2439 to Q2445 fixed a wrong-site edit, Clippy and a fixture, and later commits covered emitted-frame names and RTF loss reporting.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X409-design.md:117`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests include `cnf_style_row_payload_survives_dirty_append_and_real_val_setters`, `cnf_style_cell_payload_and_children_survive_dirty_write` and Python `test_cnf_style_payload_survives_public_append`. Five bodies failed on old source as intended, 23 regressions pass on fixed source, and the installed Taylor replay kept all flags through three appends and reopen. `.claude/reviews/F-X409-Q2445-fixture-source-pass8-20261204.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x409-codex`, claim Base `217356df`, worker head `22748522`, integration `abf73ceb`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** Expected unchanged for all 49 entries, never re-recorded, and any unexpected delta stops adoption. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Expanded row `cnfStyle` stays raw with no typed status. Workload layout and resource cost, hashes and full verification are due at the final gate.
+
+### F-X410, Preserve paragraph cnfStyle scalar identity through attributed replay
+
+**Sprint.** S96.1
+**Completed.** 2026-12-10
+**Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
+
+**What was built.** Paragraph `cnfStyle` with extra attributes now keeps its twelve-digit `val` through positioned replay. `write_ppr_with_positioned_raw` in `crates/rdocx-oxml/src/paragraph_properties.rs` parsed it as a Boolean toggle and wrote off. The slot now writes the String `val` directly, keeps the source occurrence when unchanged and edits only `val`, so Native edits and `set_conditional_formatting` no longer corrupt the selector.
+
+**Non-obvious choices.** Only the `cnfStyle` branch changes, using the F-X409 val-only policy. Rejected alternatives were bit strings in `ST_OnOff`, a special case for one value and dropping the attributes.
+
+**Deviations from the design plan.** Q-S961-INT-2402 used the existing setter on `Paragraph` and getter on `ParagraphRef` with no new API. Contract pass 1 found one defect, closed in pass 2.
+
+**Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X410-design.md:89`. Approved intent was reconciled before final verification.
+
+**Tests.** Tests include `cnf_style_scalar_carrier_keeps_val_after_dirty_append`, `cnf_style_scalar_branch_does_not_change_toggle_neighbors` and `cnf_style_scalar_set_and_clear_keep_nonowned_payload`. Old source gave a false scalar and erased payload, and six lower and two Native tests pass on fixed source. `.claude/reviews/F-X410-microscope-pass-2.md` reports 0 defects, 0 smells and 0 nitpicks. Worker `work/f-x410-codex`, claim Base `18f9f949`, worker head `e8ead628`, integration `ec1d95a9`. Final integrated verification at H is recorded once in the S96.1 final integrated acceptance section below.
+
+**Hash harness.** All 49 entries must remain unchanged and are never re-recorded, with integrated qualification due at the final gate. The final integrated hash harness result at H is recorded in that section.
+
+**Notes for future sessions.** Public inputs lack paragraph `cnfStyle`, so evidence uses synthetic fixtures. The installed Python case passed on a candidate wheel and must be joined to final source at the final gate.
+
+## S96.1 final integrated acceptance
+
+Final integrated source H is `bbf190763afa3b8dc33f5474334392c205319559` on `sprint/s96.1`. The 106 records above are written once at H. Under Q-S961-INT-3166 the user approved closing 106 integrated stories and carrying 21 unfinished stories to S96.2 with their source, design and evidence intact. The carried stories are F-X286, F-X321, F-X322, F-X333, F-X336, F-X338, F-X339, F-X345, F-X346, F-X350, F-X352, F-X353, F-X355, F-X358, F-X362, F-X374, F-X377, F-X384, F-X387, F-X394 and F-X405.
+
+Stage06, the full workspace test run at 694846037, whose product source equals H: `cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py --locked --offline --jobs 2 --no-fail-fast -- --exact` with the five user `--skip` selectors. Exit 0, 9210 passed, 0 failed, 83 ignored, 5 filtered. The five skipped signature and encryption tests were not run and are not claimed as passed. Clippy, the oxml-layout no-default run, the WASM check, rustdoc with denied warnings, cargo deny licenses, bans and sources, fmt, prose, the adapter sync, the README doctests after the measured archive refresh and the workflow policy suite all pass. Installed Word rows on CPython 3.9.25 and 3.12.13 pass 1623 and 1626 with 41 skips each and all three typing rows. The 56 F-X195 installed paint tests per runtime could not run because their oracle tree under /private/tmp was deleted, and they are carried by applicability: no rendering, layout, font or paint source changed between e8da7fab6f89, where they passed, and H.
+
+Hash harness at H: 47 of 49 hashes unchanged and exactly the two F-X342 deltas its plan declared, feature_showcase:word/document.xml to 30476261 and report:word/document.xml to 3400b81b. The baseline was not re-recorded. The golden pixel cases run in the hosted CI run 48580252711.
+
+F-X285 timing at H. The flat run passes 77 of 79 with one near result, `replace_text_at` at 30.167 ms against 30.026 ms. `reply_to` misses at 30.364 ms against 23.605 ms, and measured 28.019 ms against 21.295 ms at `e8da7fab6`. Linear passes 5 of 5, nongrowing 107 of 107 and Issue407 primary 3 of 3. The Issue407 secondary cold `insert_paragraph` measured 4.959 ms against 3 ms and the secondary cold `remove_content` 4.673 ms against 3 ms. The host was under load throughout, with a 1-minute load average of 26 to 73 during F285 and a concurrent workspace cargo test. The user ruled on 2026-12-10 to accept near-target results under load. The three misses are registered as Q-S961-INT-4355 and deferred to S96.2. No target or threshold changed.
+
+F-X294 Final24 at H covers 4 of 4 rows, and every current run is faster than every M run.
+
+Formal sprint review of the final tree: recorded in the run state under run-sprint section 8 after this ledger commit.
+
+Per-feature effort is unrecorded. No release tag, registry upload or publication is part of this sprint acceptance.

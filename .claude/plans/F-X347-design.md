@@ -1,6 +1,6 @@
 # F-X347, Keep settings group children in the Word namespace
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X340

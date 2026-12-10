@@ -1,6 +1,6 @@
 # F-X401, Preserve inherited namespace scope in ordinary section readers
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

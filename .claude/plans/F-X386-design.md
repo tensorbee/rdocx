@@ -1,6 +1,6 @@
 # F-X386, Preserve empty run property provenance through resolution
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

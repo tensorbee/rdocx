@@ -1,6 +1,6 @@
 # F-X340, Write mail merge and bibliography source parts without redundant namespace declarations
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X334

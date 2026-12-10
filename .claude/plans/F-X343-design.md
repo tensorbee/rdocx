@@ -1,6 +1,6 @@
 # F-X343, rebuild generated content in marked XML parts
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X334, F-X340, F-X364

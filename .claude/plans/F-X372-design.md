@@ -1,6 +1,6 @@
 # F-X372, Align template callback aggregate expectations with original owners
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X365

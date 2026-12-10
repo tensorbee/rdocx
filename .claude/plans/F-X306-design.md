@@ -1,6 +1,6 @@
 # F-X306, Dedup PDF images and renumber fonts for a reusable deterministic engine
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X284, F-X300

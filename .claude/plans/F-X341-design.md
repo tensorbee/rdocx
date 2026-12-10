@@ -1,6 +1,6 @@
 # F-X341, Render templates whose range or condition drops the only section naming a header
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X329

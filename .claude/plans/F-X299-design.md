@@ -1,6 +1,6 @@
 # F-X299, Share PowerPoint package metadata copy-on-write and bound structural commits
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X284, F-X295

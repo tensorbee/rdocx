@@ -1,6 +1,6 @@
 # F-X408, Preserve imported section page size and columns XML
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: none

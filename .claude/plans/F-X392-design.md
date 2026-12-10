@@ -1,6 +1,6 @@
 # F-X392, Make moved footnote reference comparisons safe under exact native identity
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X406

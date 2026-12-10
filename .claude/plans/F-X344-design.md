@@ -1,6 +1,6 @@
 # F-X344, Import the writer's inline emphasis
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X335

@@ -1,6 +1,6 @@
 # F-X351, Import the line breaks emitted in Markdown headings and cells
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X344

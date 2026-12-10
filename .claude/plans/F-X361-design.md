@@ -1,6 +1,6 @@
 # F-X361, Reuse template Source buffers for byte-identical edit plans
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331

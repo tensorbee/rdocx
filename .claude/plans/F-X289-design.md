@@ -1,6 +1,6 @@
 # F-X289, Requalify historical native kerning and right-edge coverage
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: F-X273

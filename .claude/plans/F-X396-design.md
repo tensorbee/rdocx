@@ -1,6 +1,6 @@
 # F-X396, Preserve optional hyphens during RTF import
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-176, F-177

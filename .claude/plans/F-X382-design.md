@@ -1,6 +1,6 @@
 # F-X382, Preserve namespace context through copied comment serialization
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

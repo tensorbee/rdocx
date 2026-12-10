@@ -1,6 +1,6 @@
 # F-X329, Give template range copies their own header pictures and references
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

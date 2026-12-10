@@ -1,6 +1,6 @@
 # F-X332, Make the CI gate fail when any required CI job fails
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X325

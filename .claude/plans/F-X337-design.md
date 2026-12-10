@@ -1,6 +1,6 @@
 # F-X337, Keep adjacent code runs as separate code spans in Markdown conversion
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X335

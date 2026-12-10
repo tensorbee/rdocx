@@ -1,6 +1,6 @@
 # F-X315, Return an error instead of panicking when rich mail merge exhausts template relationship ids
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X313

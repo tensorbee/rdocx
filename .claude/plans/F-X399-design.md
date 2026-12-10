@@ -1,6 +1,6 @@
 # F-X399, Preserve relationship namespace context in imported paragraph sections
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

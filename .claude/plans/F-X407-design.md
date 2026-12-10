@@ -1,6 +1,6 @@
 # F-X407, Prevent template publication from orphaning retained comment roots
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X378

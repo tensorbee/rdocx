@@ -1,6 +1,6 @@
 # F-X366, Bound staged output preparation through nested revisions
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X367

@@ -1,6 +1,6 @@
 # F-X398, Preserve hyperlink namespace custody in complete Field carriage
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

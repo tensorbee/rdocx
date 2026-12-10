@@ -1,6 +1,6 @@
 # F-X334, Write field results without a redundant run-level w namespace
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X320

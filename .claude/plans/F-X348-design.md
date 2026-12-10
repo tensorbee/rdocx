@@ -1,6 +1,6 @@
 # F-X348, Preserve relationship-based hyperlink anchors in copies
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X331

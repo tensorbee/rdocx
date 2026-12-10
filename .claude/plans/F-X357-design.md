@@ -1,6 +1,6 @@
 # F-X357, full styles publication in its actual destination namespace scope
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X342

@@ -1,6 +1,6 @@
 # F-X400, Preserve foreign element namespaces in checked section fragments
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

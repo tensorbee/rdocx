@@ -1,6 +1,6 @@
 # F-X302, Prefilter and single-pass text replacement
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: F-X284

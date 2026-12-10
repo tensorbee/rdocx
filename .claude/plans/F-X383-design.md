@@ -1,6 +1,6 @@
 # F-X383, Compare changed text leaves containing XML character references
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: M
 **Depends on**: none

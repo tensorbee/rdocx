@@ -1,6 +1,6 @@
 # F-X391, Resolve ordinary tracked note owner removal with actual custody proof
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: L
 **Depends on**: none

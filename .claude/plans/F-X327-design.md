@@ -1,6 +1,6 @@
 # F-X327, Evaluate fields in even headers and footers while even and odd headers are off
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: none

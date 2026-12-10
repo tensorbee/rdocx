@@ -1,6 +1,6 @@
 # F-X325, Keep rpptx-cli lint-clean without the default template feature
 
-**Status**: approved
+**Status**: completed
 **Sprint**: S96.1
 **Size**: S
 **Depends on**: F-X308
