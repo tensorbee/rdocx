@@ -20950,6 +20950,46 @@ fn added_connector_carries_the_theme_style_and_renders_its_line() {
 }
 
 #[test]
+fn zero_height_custom_geometry_shape_renders_its_line() {
+    let mut presentation = Presentation::new().expect("open bundled template");
+    presentation.add_slide(6).expect("add blank slide");
+    presentation
+        .slide_mut(0)
+        .unwrap()
+        .add_connector(
+            ConnectorType::Straight,
+            Emu::from_cm(2.0),
+            Emu::from_cm(3.0),
+            Emu::from_cm(20.0),
+            Emu::from_cm(3.0),
+        )
+        .expect("add connector");
+    let mut package = open_opc(
+        &presentation.to_bytes().expect("serialize connector deck"),
+        "zero-height shape",
+    );
+    let xml =
+        String::from_utf8(package.get_part("/ppt/slides/slide1.xml").unwrap().to_vec()).unwrap();
+    let start = xml.find("<p:cxnSp>").expect("added connector");
+    let end = start + xml[start..].find("</p:cxnSp>").unwrap() + "</p:cxnSp>".len();
+    let line = r#"<p:sp><p:nvSpPr><p:cNvPr id="2" name="Accent line"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="720000" y="1080000"/><a:ext cx="6480000" cy="0"/></a:xfrm><a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="l" t="t" r="r" b="b"/><a:pathLst><a:path w="6480000"><a:moveTo><a:pt x="0" y="0"/></a:moveTo><a:lnTo><a:pt x="6480000" y="0"/></a:lnTo></a:path></a:pathLst></a:custGeom><a:ln w="25400"><a:solidFill><a:srgbClr val="B7D433"/></a:solidFill></a:ln></p:spPr><p:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0"/><a:lstStyle/><a:p><a:endParaRPr/></a:p></p:txBody></p:sp>"#;
+    let xml = format!("{}{line}{}", &xml[..start], &xml[end..]);
+    package.set_part("/ppt/slides/slide1.xml", xml.into_bytes());
+
+    let reopened = Presentation::from_bytes(&package_bytes(package)).expect("reopen deck");
+    let png = reopened.slide_png_deterministic(0, 72.0).unwrap().unwrap();
+    let pixmap = tiny_skia::Pixmap::decode_png(&png).unwrap();
+    for x in 60..560 {
+        let pixel = pixmap.pixel(x, 85).unwrap();
+        assert_eq!(
+            (pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()),
+            (0xB7, 0xD4, 0x33, 0xFF),
+            "line pixel at x {x}"
+        );
+    }
+}
+
+#[test]
 fn theme_effect_index_zero_removes_the_added_connector_shadow() {
     let mut presentation = Presentation::new().expect("open bundled template");
     presentation.add_slide(6).expect("add blank slide");

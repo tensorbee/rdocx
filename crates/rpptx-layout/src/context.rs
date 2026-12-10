@@ -770,7 +770,9 @@ impl<'a> ResolveCtx<'a> {
         let name = child.non_visual_name().unwrap_or_default();
         let source = flattened_source_name(placement.source);
         let values = match child {
-            ShapeTreeChild::Shape(shape) => transform_values(self.effective_xfrm(shape).as_ref()),
+            ShapeTreeChild::Shape(shape) => {
+                transform_values_with_degenerate_line(self.effective_xfrm(shape).as_ref(), true)
+            }
             ShapeTreeChild::Picture(picture) => {
                 transform_values(self.effective_picture_xfrm(picture).as_ref())
             }
@@ -1395,7 +1397,7 @@ impl<'a> ResolveCtx<'a> {
         } = placement;
         let transform = self.effective_xfrm(shape);
         let Some((unscaled_bounds, rotation_deg, flip_h, flip_v)) =
-            transform_values(transform.as_ref())
+            transform_values_with_degenerate_line(transform.as_ref(), true)
         else {
             return Ok(None);
         };

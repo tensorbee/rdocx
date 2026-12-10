@@ -30479,7 +30479,7 @@ fn render_source_shape_has_bounds(context: &ResolveCtx<'_>, item: &FlattenedItem
         ShapeTreeChild::Shape(shape) => context
             .effective_xfrm(shape)
             .as_ref()
-            .is_some_and(render_transform_has_bounds),
+            .is_some_and(render_connector_transform_has_bounds),
         ShapeTreeChild::Picture(picture) => {
             !picture.hidden()
                 && context
