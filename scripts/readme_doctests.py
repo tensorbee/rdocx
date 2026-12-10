@@ -377,12 +377,12 @@ ARCHIVE_REMEASUREMENT_DATES = {
     "oxml-opc": "2026-12-07",
     "oxml-pdf": "2026-12-07",
     "oxml-sml": "2026-11-06",
-    "rdocx": "2026-12-08",
+    "rdocx": "2026-12-10",
     "rdocx-cli": "2026-12-07",
     "rdocx-html": "2026-12-07",
     "rdocx-layout": "2026-12-08",
     "rdocx-opc": "2026-11-06",
-    "rdocx-oxml": "2026-12-08",
+    "rdocx-oxml": "2026-12-10",
     "rdocx-pdf": "2026-12-07",
     "rpptx": "2026-12-07",
     "rpptx-chart": "2026-12-07",
@@ -395,6 +395,7 @@ MEASUREMENT_PLATFORM = "macOS 26.6.2, Apple M5 Max, arm64"
 ARCHIVE_PLATFORM_BY_MEASUREMENT_DATE = {
     "2026-12-07": "macOS 27.2.1, arm64",
     "2026-12-08": "macOS 27.2.1, arm64",
+    "2026-12-10": "macOS 27.2.1, arm64",
 }
 ARCHIVE_COMPRESSION_TOLERANCE_BYTES = 64
 ARCHIVE_MEASUREMENTS = {
@@ -407,12 +408,12 @@ ARCHIVE_MEASUREMENTS = {
     "oxml-opc": (153_011, 652_397, 12),
     "oxml-pdf": (142_115, 650_377, 14),
     "oxml-sml": (24_956, 115_575, 6),
-    "rdocx": (5_706_846, 63_949_401, 37),
+    "rdocx": (5_737_666, 64_098_393, 37),
     "rdocx-cli": (145_631, 709_194, 8),
     "rdocx-html": (54_211, 250_255, 11),
     "rdocx-layout": (519_354, 2_823_544, 15),
     "rdocx-opc": (3_943, 10_694, 6),
-    "rdocx-oxml": (1_302_578, 8_128_678, 32),
+    "rdocx-oxml": (1_306_114, 8_141_570, 32),
     "rdocx-pdf": (8_163, 26_949, 6),
     "rpptx": (824_963, 4_392_905, 16),
     "rpptx-chart": (6_950, 22_207, 6),
