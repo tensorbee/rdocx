@@ -803,15 +803,19 @@ impl MoveDrawingDebt {
         let [old, new] = row.get("graphs")?.as_array()?.as_slice() else {
             return None;
         };
+        let old_graph = DrawingPictureGraph::from_record(old)?;
+        let new_graph = DrawingPictureGraph::from_record(new)?;
+        if old_graph.payload_hash != new_graph.payload_hash
+            || old_graph.content_type != new_graph.content_type
+        {
+            return None;
+        }
         Some(Self {
             original_id,
             temporary_id,
             from_literal,
             to_literal,
-            graphs: [
-                DrawingPictureGraph::from_record(old)?,
-                DrawingPictureGraph::from_record(new)?,
-            ],
+            graphs: [old_graph, new_graph],
         })
     }
 
@@ -819,24 +823,38 @@ impl MoveDrawingDebt {
         &self,
         run: &str,
         scope: &NamespaceBindings,
-        side: usize,
+        side: DrawingDebtSide,
     ) -> Option<Range<usize>> {
         let (span, embed) = move_picture_publication(run, scope)?;
-        let expected = if side == 0 {
-            self.from_literal.as_str()
-        } else {
-            return (side == 1
-                && run.get(span.clone())? == self.temporary_id.to_string()
+        match side {
+            DrawingDebtSide::Old => (run.get(span.clone())? == self.from_literal.as_str()
+                && embed == self.graphs[0].embed)
+                .then_some(span),
+            DrawingDebtSide::New => (run.get(span.clone())? == self.temporary_id.to_string()
                 && embed == self.graphs[1].embed)
-                .then_some(span);
-        };
-        (run.get(span.clone())? == expected && embed == self.graphs[0].embed).then_some(span)
+                .then_some(span),
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DrawingDebtSide {
+    Old,
+    New,
+}
+
+impl DrawingDebtSide {
+    pub(crate) const fn index(self) -> usize {
+        match self {
+            Self::Old => 0,
+            Self::New => 1,
+        }
     }
 }
 
 // A reserved field alone cannot reclassify an old row. Legacy v1 accepted
 // ignored extra fields, so only the jointly exact new wire identity is v3.
-pub(crate) fn drawing_row_is_move(row: &serde_json::Value) -> bool {
+pub(crate) fn drawing_move_row(row: &serde_json::Value) -> Option<MoveDrawingDebt> {
     let fields = [
         "part",
         "role",
@@ -853,18 +871,18 @@ pub(crate) fn drawing_row_is_move(row: &serde_json::Value) -> bool {
         "move",
     ];
     if exact_drawing_fields(row, &fields).is_none() || row["role"].as_str() != Some("document") {
-        return false;
+        return None;
     }
-    let Some(moved) = MoveDrawingDebt::from_record(&row["move"]) else {
-        return false;
-    };
-    let Some(id) = row["old"]["revision"]
+    let moved = MoveDrawingDebt::from_record(&row["move"])?;
+    let id = row["old"]["revision"]
         .as_u64()
-        .and_then(|id| i32::try_from(id).ok())
-    else {
-        return false;
-    };
-    row["locator"].as_str() == Some(move_drawing_debt_locator(id, moved.temporary_id).as_str())
+        .and_then(|id| i32::try_from(id).ok())?;
+    (row["locator"].as_str() == Some(move_drawing_debt_locator(id, moved.temporary_id).as_str()))
+        .then_some(moved)
+}
+
+pub(crate) fn drawing_row_is_move(row: &serde_json::Value) -> bool {
+    drawing_move_row(row).is_some()
 }
 
 fn canonical_move_drawing_id(value: &str) -> Option<u32> {
@@ -920,7 +938,7 @@ pub(crate) fn move_picture_publication(
     const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
     const A: &str = "http://schemas.openxmlformats.org/drawingml/2006/main";
     const R: &[u8] = b"http://schemas.openxmlformats.org/officeDocument/2006/relationships";
-    let id = drawing_publication_id_span(xml, parent)?;
+    let (id, _) = drawing_publication_id_span(xml, parent)?;
     let closed = source_fragment(xml, parent).ok()?;
     let tree = crate::revision::XmlTree::parse(closed.as_bytes()).ok()?;
     let root = &tree.elements[tree.root];
@@ -960,6 +978,7 @@ pub(crate) fn move_picture_publication(
         return None;
     }
     let mut reader = NsReader::from_str(&closed);
+    let mut blip_count = 0usize;
     let mut embed = None;
     loop {
         let (namespace, event) = reader.read_resolved_event().ok()?;
@@ -968,7 +987,8 @@ pub(crate) fn move_picture_publication(
                 if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == A.as_bytes())
                     && element.local_name().as_ref() == b"blip" =>
             {
-                if embed.is_some() {
+                blip_count += 1;
+                if blip_count > 1 || embed.is_some() {
                     return None;
                 }
                 for attribute in element.attributes() {
@@ -1055,8 +1075,10 @@ fn move_publication_run(
         return None;
     }
     let range = run.start.checked_sub(offset)?..run.end.checked_sub(offset)?;
-    let context = tree
-        .source_scope(revision.children[0])
+    let context = run
+        .parent
+        .map(|parent| tree.source_scope(parent))
+        .unwrap_or_default()
         .into_iter()
         .map(|(prefix, uri)| {
             (
@@ -1562,22 +1584,26 @@ impl ExtendedDrawingDebt {
         &self,
         raw: &str,
         context: &NamespaceBindings,
-        side: usize,
+        side: DrawingDebtSide,
     ) -> Result<ExtendedDrawingPublication> {
+        let side_index = side.index();
         let physical = extended_drawing_publication(raw, context, self.role).ok_or_else(|| {
             Error::Other("drawing inverse lacks the qualified extended occurrences".into())
         })?;
-        if physical.embed.as_ref() != self.pictures.as_ref().map(|pictures| &pictures[side].embed)
+        if physical.embed.as_ref()
+            != self
+                .pictures
+                .as_ref()
+                .map(|pictures| &pictures[side_index].embed)
             || physical.ids.len() != self.ids.len()
             || physical
                 .ids
                 .iter()
                 .zip(&self.ids)
                 .any(|((span, path), entry)| {
-                    let expected = if side == 0 {
-                        entry.original
-                    } else {
-                        entry.temporary
+                    let expected = match side {
+                        DrawingDebtSide::Old => entry.original,
+                        DrawingDebtSide::New => entry.temporary,
                     };
                     path != &entry.path
                         || raw
@@ -1617,6 +1643,10 @@ pub(crate) fn drawing_debt_record(rows: &[serde_json::Value]) -> Result<Vec<u8>>
 }
 
 pub(crate) const DRAWING_DEBT_PART: &str = "/customXml/rdocxComparisonDrawingDebt.xml";
+
+pub(crate) fn is_drawing_debt_part(part: &str) -> bool {
+    part.eq_ignore_ascii_case(DRAWING_DEBT_PART)
+}
 pub(crate) const DRAWING_DEBT_NS: &str = "urn:rdocx:comparison:drawing-id-debt:1";
 pub(crate) const DRAWING_DEBT_OPEN: &str =
     "<rdocx:drawingIdDebt xmlns:rdocx=\"urn:rdocx:comparison:drawing-id-debt:1\">";
@@ -1629,12 +1659,17 @@ fn persist_generated_drawing_debts(
     if seeds.is_empty() {
         return Ok(());
     }
-    if candidate.package.get_part(DRAWING_DEBT_PART).is_some()
+    if candidate
+        .package
+        .parts
+        .keys()
+        .any(|key| is_drawing_debt_part(key))
         || candidate
             .package
             .content_types
             .overrides
-            .contains_key(DRAWING_DEBT_PART)
+            .keys()
+            .any(|key| is_drawing_debt_part(key))
         || candidate
             .package
             .part_rels
@@ -1642,8 +1677,10 @@ fn persist_generated_drawing_debts(
             .any(|(owner, relationships)| {
                 relationships.items.iter().any(|relationship| {
                     crate::document::relationship_is_internal(relationship)
-                        && OpcPackage::resolve_rel_target(owner, &relationship.target)
-                            == DRAWING_DEBT_PART
+                        && is_drawing_debt_part(&OpcPackage::resolve_rel_target(
+                            owner,
+                            &relationship.target,
+                        ))
                 })
             })
         || candidate
@@ -1653,8 +1690,10 @@ fn persist_generated_drawing_debts(
             .iter()
             .any(|relationship| {
                 crate::document::relationship_is_internal(relationship)
-                    && OpcPackage::resolve_rel_target("/", &relationship.target)
-                        == DRAWING_DEBT_PART
+                    && is_drawing_debt_part(&OpcPackage::resolve_rel_target(
+                        "/",
+                        &relationship.target,
+                    ))
             })
     {
         return Err(Error::Other(
@@ -1693,27 +1732,30 @@ fn persist_generated_drawing_debts(
             let mut sides = Vec::with_capacity(2);
             for (side, (id, kind, expected)) in [
                 (
-                    seed.deletion,
-                    if seed.move_picture.is_some() {
-                        rdocx_oxml::RevisionKind::MoveFrom
-                    } else {
-                        rdocx_oxml::RevisionKind::Deletion
-                    },
-                    seed.original_run.as_str(),
+                    DrawingDebtSide::Old,
+                    (
+                        seed.deletion,
+                        if seed.move_picture.is_some() {
+                            rdocx_oxml::RevisionKind::MoveFrom
+                        } else {
+                            rdocx_oxml::RevisionKind::Deletion
+                        },
+                        seed.original_run.as_str(),
+                    ),
                 ),
                 (
-                    seed.insertion,
-                    if seed.move_picture.is_some() {
-                        rdocx_oxml::RevisionKind::MoveTo
-                    } else {
-                        rdocx_oxml::RevisionKind::Insertion
-                    },
-                    seed.inserted_run.as_str(),
+                    DrawingDebtSide::New,
+                    (
+                        seed.insertion,
+                        if seed.move_picture.is_some() {
+                            rdocx_oxml::RevisionKind::MoveTo
+                        } else {
+                            rdocx_oxml::RevisionKind::Insertion
+                        },
+                        seed.inserted_run.as_str(),
+                    ),
                 ),
-            ]
-            .into_iter()
-            .enumerate()
-            {
+            ] {
                 let move_index = if seed.move_picture.is_some() {
                     let mut actual = tree.elements.iter().enumerate().filter(|(index, node)| {
                         tree.semantic_element(*index)
@@ -1791,10 +1833,10 @@ fn persist_generated_drawing_debts(
                         || drawing_picture_graph(
                             &candidate.package,
                             part,
-                            &moved.graphs[side].embed,
+                            &moved.graphs[side.index()].embed,
                         )
                         .as_ref()
-                            != Some(&moved.graphs[side])
+                            != Some(&moved.graphs[side.index()])
                     {
                         return Err(Error::Other(
                             "move drawing debt physical owner or graph changed".into(),
@@ -1829,7 +1871,7 @@ fn persist_generated_drawing_debts(
                                 drawing_picture_graph(&candidate.package, part, embed)
                             })
                             .as_ref()
-                            != Some(&pictures[side])
+                            != Some(&pictures[side.index()])
                     {
                         return Err(Error::Other(
                             "comparison extended drawing debt picture graph changed".into(),
@@ -1998,6 +2040,12 @@ fn mark_generated_drawing_debt_run(
         // Keep the exact authored lexical value, including entity spellings.
         *target = Some((key.to_owned(), start, end, xml[start..end].to_owned()));
     }
+    let needs_mc_decl = ignorable.is_none() || preserve.is_none();
+    let mc_prefix = if needs_mc_decl {
+        mc_prefix
+    } else {
+        String::new()
+    };
     let ignorable_key = ignorable
         .as_ref()
         .map(|row| row.0.clone())
@@ -2015,9 +2063,13 @@ fn mark_generated_drawing_debt_run(
         edits.push((*end, format!(" {pending_name}")));
     }
     let locator = drawing_debt_locator(extended.is_some(), deletion, insertion, temporary_id);
-    let mut suffix = format!(
-        " xmlns:{marker_prefix}=\"{DRAWING_DEBT_NS}\" xmlns:{mc_prefix}=\"{MC}\" {pending_name}=\"{locator}\"",
-    );
+    let mut suffix = if needs_mc_decl {
+        format!(
+            " xmlns:{marker_prefix}=\"{DRAWING_DEBT_NS}\" xmlns:{mc_prefix}=\"{MC}\" {pending_name}=\"{locator}\"",
+        )
+    } else {
+        format!(" xmlns:{marker_prefix}=\"{DRAWING_DEBT_NS}\" {pending_name}=\"{locator}\"",)
+    };
     if ignorable.is_none() {
         suffix.push_str(&format!(" {ignorable_key}=\"{marker_prefix}\""));
     }
@@ -2453,9 +2505,21 @@ fn crossing_reply_additions(
         return Ok(None);
     }
     let markers = comparison_text_box_markers(&replay, edited, &stories, options)?;
-    if normalized_package(true, &replay, &stories, options, &markers, None)?
-        != normalized_package(true, edited, &other_stories, options, &markers, None)?
-    {
+    if normalized_package(
+        BookmarkProjection::Project,
+        &replay,
+        &stories,
+        options,
+        &markers,
+        None,
+    )? != normalized_package(
+        BookmarkProjection::Project,
+        edited,
+        &other_stories,
+        options,
+        &markers,
+        None,
+    )? {
         return Ok(None);
     }
     refuse_changed_reply_held_owners(original, &replay, &stories)?;
@@ -2987,8 +3051,9 @@ impl Document {
                 &new_ids,
             )?;
         }
-        let project_main_bookmarks =
-            paired_main_bookmark_projection(&original, &edited, main_bookmark_scopes)?;
+        let project_main_bookmarks = BookmarkProjection::from_bool(
+            paired_main_bookmark_projection(&original, &edited, main_bookmark_scopes)?,
+        );
         let mut accepted_body = {
             #[cfg(test)]
             let _role = Q4013PropertyRole::enter(0);
@@ -8341,6 +8406,7 @@ fn retain_footnote_tombstones(
     was_pending: bool,
     pending: bool,
     mut publication: Option<&mut crate::revision::NotePublication>,
+    mut drawing_debt: Option<&mut crate::revision::DrawingDebtReceiver>,
 ) -> Result<()> {
     let markers = note_markers(document)?;
     let part = FootnotePart::of(document)?;
@@ -8477,7 +8543,12 @@ fn retain_footnote_tombstones(
     drop(note_tree);
     drop(part);
     if !retire.is_empty() {
-        retire_note_marker_endpoints(document, &retire, publication.as_deref_mut())?;
+        retire_note_marker_endpoints(
+            document,
+            &retire,
+            publication.as_deref_mut(),
+            drawing_debt.as_deref_mut(),
+        )?;
         for marker in retire
             .iter()
             .filter(|marker| census_notes && marker.family == 'N')
@@ -8610,8 +8681,9 @@ fn retain_footnote_tombstones(
         let endpoints = note_marker_endpoint_xml(&unit.body_source, before, token, pair_id, true)?;
         let mut pair = endpoints[0].clone();
         pair.extend_from_slice(&endpoints[1]);
+        let before_bytes = source.to_vec();
         let mut output = source.to_vec();
-        if let Some(paragraph) = paragraph {
+        let tombstone_edit = if let Some(paragraph) = paragraph {
             let index = tree
                 .elements
                 .iter()
@@ -8633,7 +8705,9 @@ fn retain_footnote_tombstones(
                 expanded.push(b'>');
                 expanded.extend_from_slice(&pair);
                 expanded.extend_from_slice(format!("</{}>", owner.name).as_bytes());
+                let expanded_len = expanded.len();
                 output.splice(owner.start..owner.end, expanded);
+                (owner.start..owner.end, expanded_len)
             } else {
                 let boundary = owner
                     .children
@@ -8669,7 +8743,9 @@ fn retain_footnote_tombstones(
                         "tombstone insertion would enter an existing custody interval".into(),
                     ));
                 }
+                let pair_len = pair.len();
                 output.splice(at..at, pair);
+                (at..at, pair_len)
             }
         } else {
             let root = &tree.elements[tree.root];
@@ -8697,8 +8773,10 @@ fn retain_footnote_tombstones(
                 .rev()
                 .find(|&at| tree.elements[at].word && tree.elements[at].local == "sectPr")
                 .map_or(body.close_start, |at| tree.elements[at].start);
+            let pair_len = pair.len();
             output.splice(at..at, pair);
-        }
+            (at..at, pair_len)
+        };
         drop(tree);
         if token != before.token
             && let Some(note) = own_note
@@ -8726,6 +8804,7 @@ fn retain_footnote_tombstones(
                 token,
                 note.pair_id,
                 publication.as_deref_mut(),
+                drawing_debt.as_deref_mut(),
             )?;
             if count == 1 {
                 note_names.remove(&old_name);
@@ -8733,6 +8812,9 @@ fn retain_footnote_tombstones(
                 note_names.insert(old_name, count - 1);
             }
             *note_names.entry(new_name).or_default() += 1;
+        }
+        if let Some(debt) = drawing_debt.as_deref_mut() {
+            debt.apply_part_edits(&part, &before_bytes, &output, &[tombstone_edit])?;
         }
         crate::document::set_story_source_xml(document, &part, output)?;
         relocated_pairs.push((part, token, pair_id));
@@ -8750,6 +8832,7 @@ pub(crate) fn settle_footnote_custody(
     was_pending: bool,
     ordinary_owner_removed: bool,
     mut publication: Option<&mut crate::revision::NotePublication>,
+    mut drawing_debt: Option<&mut crate::revision::DrawingDebtReceiver>,
 ) -> Result<()> {
     let pending = footnote_work_pending(document)?;
     retain_footnote_tombstones(
@@ -8759,6 +8842,7 @@ pub(crate) fn settle_footnote_custody(
         was_pending,
         pending,
         publication.as_deref_mut(),
+        drawing_debt.as_deref_mut(),
     )?;
     if !was_pending {
         return Ok(());
@@ -8787,11 +8871,21 @@ pub(crate) fn settle_footnote_custody(
     }
     removals.sort_by_key(|range| range.start);
     removals.dedup();
+    let before_bytes = (!removals.is_empty()).then(|| part.xml.as_bytes().to_vec());
     if let Some(trace) = publication.as_deref_mut() {
         trace.remove_ranges(&part.name, part.xml.as_bytes(), &removals)?;
     }
+    let debt_edits = removals
+        .iter()
+        .map(|range| (range.clone(), 0usize))
+        .collect::<Vec<_>>();
     for range in removals.into_iter().rev() {
         part.xml.replace_range(range, "");
+    }
+    if let Some(before) = before_bytes
+        && let Some(debt) = drawing_debt.as_deref_mut()
+    {
+        debt.apply_part_edits(&part.name, &before, part.xml.as_bytes(), &debt_edits)?;
     }
     crate::document::set_story_source_xml(document, &part.name, part.xml.into_bytes())?;
     let part = FootnotePart::of(document)?.expect("installed notes");
@@ -8803,7 +8897,7 @@ pub(crate) fn settle_footnote_custody(
         && unowned == 0
         && (units.iter().any(|unit| !unit.original) || units.iter().any(|unit| !unit.edited));
     if !pending {
-        retire_note_markers(document, units, publication)?;
+        retire_note_markers(document, units, publication, drawing_debt)?;
         if absent {
             remove_footnotes_part(document, &part.name)?;
         }
@@ -8816,19 +8910,21 @@ fn retire_note_markers(
     document: &mut Document,
     units: &[FootnoteCustody],
     publication: Option<&mut crate::revision::NotePublication>,
+    drawing_debt: Option<&mut crate::revision::DrawingDebtReceiver>,
 ) -> Result<()> {
     let tokens = units.iter().map(|unit| unit.token).collect::<HashSet<_>>();
     let markers = note_markers(document)?
         .into_iter()
         .filter(|marker| tokens.contains(&marker.token))
         .collect::<Vec<_>>();
-    retire_note_marker_endpoints(document, &markers, publication)
+    retire_note_marker_endpoints(document, &markers, publication, drawing_debt)
 }
 
 fn retire_note_marker_endpoints(
     document: &mut Document,
     markers: &[NoteMarker],
     mut publication: Option<&mut crate::revision::NotePublication>,
+    mut drawing_debt: Option<&mut crate::revision::DrawingDebtReceiver>,
 ) -> Result<()> {
     let mut by_part = BTreeMap::<String, Vec<Range<usize>>>::new();
     for marker in markers {
@@ -8843,13 +8939,21 @@ fn retire_note_marker_endpoints(
             .get_part(&part)
             .expect("marker part")
             .to_vec();
+        let before = bytes.clone();
         spans.sort_by_key(|span| span.start);
         spans.dedup();
         if let Some(trace) = publication.as_deref_mut() {
             trace.remove_ranges(&part, &bytes, &spans)?;
         }
+        let debt_edits = spans
+            .iter()
+            .map(|span| (span.clone(), 0usize))
+            .collect::<Vec<_>>();
         for span in spans.into_iter().rev() {
             bytes.drain(span);
+        }
+        if let Some(debt) = drawing_debt.as_deref_mut() {
+            debt.apply_part_edits(&part, &before, &bytes, &debt_edits)?;
         }
         crate::document::set_story_source_xml(document, &part, bytes)?;
     }
@@ -9129,6 +9233,7 @@ fn rewrite_note_marker_pair(
     token: i32,
     pair_id: i32,
     publication: Option<&mut crate::revision::NotePublication>,
+    drawing_debt: Option<&mut crate::revision::DrawingDebtReceiver>,
 ) -> Result<()> {
     let source = document
         .package
@@ -9144,9 +9249,19 @@ fn rewrite_note_marker_pair(
             .collect::<Vec<_>>();
         trace.replace_endpoint_ranges(&marker.part, source, &edits)?;
     }
+    let before = source.to_vec();
+    let debt_edits = marker
+        .endpoints
+        .iter()
+        .cloned()
+        .zip(endpoints.iter().map(Vec::len))
+        .collect::<Vec<_>>();
     let mut bytes = source.to_vec();
     for (span, value) in marker.endpoints.iter().cloned().zip(endpoints).rev() {
         bytes.splice(span, value);
+    }
+    if let Some(debt) = drawing_debt {
+        debt.apply_part_edits(&marker.part, &before, &bytes, &debt_edits)?;
     }
     crate::document::set_story_source_xml(document, &marker.part, bytes)
 }
@@ -9389,7 +9504,14 @@ fn reconcile_footnote_custody_inputs(original: &Document, edited: &mut Document)
                     // Both sides have already passed full custody validation.
                     // Do not namespace-close an unchanged endpoint in place:
                     // its exact source may belong to a protected revision.
-                    rewrite_note_marker_pair(edited, &right, other.token, left.pair_id, None)?;
+                    rewrite_note_marker_pair(
+                        edited,
+                        &right,
+                        other.token,
+                        left.pair_id,
+                        None,
+                        None,
+                    )?;
                 }
             }
         } else {
@@ -9407,7 +9529,7 @@ fn reconcile_footnote_custody_inputs(original: &Document, edited: &mut Document)
                 let token = ids.allocate_note_token()?;
                 for marker in markers {
                     let pair_id = ids.allocate()?;
-                    rewrite_note_marker_pair(edited, &marker, token, pair_id, None)?;
+                    rewrite_note_marker_pair(edited, &marker, token, pair_id, None, None)?;
                 }
             }
         }
@@ -9442,7 +9564,7 @@ fn retire_completed_footnote_inputs(original: &mut Document, edited: &mut Docume
     for document in [original, edited] {
         let units = validate_footnote_custody(document, &crate::revision::RevisionScope::All)?;
         if !footnote_work_pending(document)? {
-            retire_note_markers(document, &units, None)?;
+            retire_note_markers(document, &units, None, None)?;
         }
     }
     Ok(())
@@ -10551,9 +10673,25 @@ fn paired_main_bookmark_projection(
     Ok(!one_non_word_default)
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum BookmarkProjection {
+    Project,
+    Skip,
+}
+
+impl BookmarkProjection {
+    const fn from_bool(project: bool) -> Self {
+        if project { Self::Project } else { Self::Skip }
+    }
+
+    const fn is_project(self) -> bool {
+        matches!(self, Self::Project)
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn resolved_package(
-    project_main_bookmarks: bool,
+    project_main_bookmarks: BookmarkProjection,
     candidate: &Document,
     resolve: impl FnOnce(&mut Document) -> Result<usize>,
     stories: &[StoryPart],
@@ -10672,7 +10810,7 @@ fn project_resolved_note_tombstones(
             ));
         }
     }
-    retire_note_markers(after, &projected, None)
+    retire_note_markers(after, &projected, None, None)
 }
 
 /// Check each guard role against freshly read input occurrences and the actual
@@ -11293,7 +11431,7 @@ enum ProtectedBoldGuardRole {
 type ProtectedBoldGuard<'a> = Option<(&'a [ProtectedBoldWitness], ProtectedBoldGuardRole, &'a str)>;
 
 fn normalized_package(
-    project_main_bookmarks: bool,
+    project_main_bookmarks: BookmarkProjection,
     document: &Document,
     stories: &[StoryPart],
     options: &ComparisonOptions,
@@ -11312,7 +11450,7 @@ fn normalized_package(
 }
 
 fn normalize_package_and_probe(
-    project_main_bookmarks: bool,
+    project_main_bookmarks: BookmarkProjection,
     document: &Document,
     stories: &[StoryPart],
     options: &ComparisonOptions,
@@ -11409,7 +11547,7 @@ fn normalize_package_and_probe(
     #[cfg(not(test))]
     let guarded_body = body;
     let main = guard_source_body_at(
-        project_main_bookmarks,
+        project_main_bookmarks.is_project(),
         &main_document,
         guarded_body,
         &bindings,
@@ -12958,6 +13096,24 @@ fn normalized_story_part(
 /// paragraph raw boundary. Reconcile that container representation only after
 /// positively checking its source QName, opaque attributes and namespace scope.
 fn empty_property_source(xml: &str) -> Result<Option<(String, String)>> {
+    #[cfg(test)]
+    let outside_collector = !Q4013_IN_COLLECTOR.with(std::cell::Cell::get);
+    #[cfg(test)]
+    if outside_collector {
+        q4013_observe(|work| {
+            work.duplicate[0] += 1;
+            work.duplicate[2] += xml.len();
+        });
+    }
+    let result = empty_property_source_inner(xml);
+    #[cfg(test)]
+    if outside_collector && result.is_ok() {
+        q4013_observe(|work| work.duplicate[1] += 1);
+    }
+    result
+}
+
+fn empty_property_source_inner(xml: &str) -> Result<Option<(String, String)>> {
     let spans = direct_word_element_spans(xml, "pPr")?;
     let Some(span) = spans.first() else {
         return Ok(None);
@@ -13082,6 +13238,8 @@ fn collect_source_properties(
                 .get(&(paragraph as *const CT_P as usize))
                 .map(|xml| {
                     #[cfg(test)]
+                    let _collector = Q4013CollectorScope::enter();
+                    #[cfg(test)]
                     q4013_observe(|work| {
                         work.collector[0] += 1;
                         work.collector[2] += xml.len();
@@ -13124,8 +13282,13 @@ fn project_source_body(
     let mut cleaned = analysis_model.clone();
     let mut index = 0;
     // Only a paragraph holding its empty property source record detaches.
+    let mut property_mismatch = false;
     crate::document::visit_body_paragraphs_lazy(&mut cleaned.body.content, &mut |paragraph| {
-        if let Some((raw, _)) = &source_properties[index]
+        let Some(entry) = source_properties.get(index) else {
+            property_mismatch = true;
+            return;
+        };
+        if let Some((raw, _)) = entry
             && paragraph
                 .get()
                 .extra_xml
@@ -13139,6 +13302,11 @@ fn project_source_body(
         }
         index += 1;
     });
+    if property_mismatch || index != source_properties.len() {
+        return Err(Error::Other(
+            "source property paragraph walk diverged from analysis model".into(),
+        ));
+    }
     // Source snapshots above always use the caller's original policy. Only the
     // existing ordinary postcondition signature uses scalar text coalescing.
     let mut output = match projection {
@@ -13428,7 +13596,9 @@ fn project_postcondition_bookmark_sources(
     let mut ledger = Vec::with_capacity(originals.len());
     for (ordinal, paragraph) in originals.iter().enumerate() {
         // The first collector walked this same immutable model in this order.
-        let removed = source_properties[ordinal]
+        let removed = source_properties
+            .get(ordinal)
+            .ok_or_else(|| Error::Other("source property ledger ordinal out of bounds".into()))?
             .as_ref()
             .map(|(raw, _)| raw.as_str());
         let records = if occurrences[&(std::ptr::from_ref(*paragraph) as usize)] == 1 {
@@ -15799,32 +15969,33 @@ fn compare_body(
             if side == 0 {
                 frame.main_link_destination = Some(source.2.to_vec());
             }
-            for content in &document.body.content {
-                let BodyContent::Paragraph(paragraph) = content.as_ref() else {
-                    continue;
-                };
-                for run in &paragraph.runs {
-                    if let Some(embed) = nested_drawing_picture(run)
-                        && let Some(source_picture) =
-                            drawing_picture_graph(&graph.package, &graph.doc_part_name, embed)
-                    {
-                        let picture = if side == 0 {
-                            Some(source_picture)
-                        } else {
-                            planned_drawing_picture_graph(
-                                &source_picture,
-                                graph_documents[0],
-                                carried,
-                            )
-                        };
-                        if let Some(picture) = picture {
-                            frame
-                                .drawing_picture_graphs
-                                .insert(std::ptr::from_ref(run) as usize, picture);
+            crate::document::visit_body_paragraphs(
+                &document.body.content,
+                false,
+                &mut |paragraph| {
+                    for run in &paragraph.runs {
+                        if let Some(embed) = nested_drawing_picture(run)
+                            && let Some(source_picture) =
+                                drawing_picture_graph(&graph.package, &graph.doc_part_name, embed)
+                        {
+                            let picture = if side == 0 {
+                                Some(source_picture)
+                            } else {
+                                planned_drawing_picture_graph(
+                                    &source_picture,
+                                    graph_documents[0],
+                                    carried,
+                                )
+                            };
+                            if let Some(picture) = picture {
+                                frame
+                                    .drawing_picture_graphs
+                                    .insert(std::ptr::from_ref(run) as usize, picture);
+                            }
                         }
                     }
-                }
-            }
+                },
+            );
         }
         frame.textbox_identity = main_textbox_identity_context(
             &frame,
@@ -16083,38 +16254,38 @@ fn compare_body_impl(
                 let protected = held_original.holds(Some(left)) || held_edited.holds(Some(right));
                 let same_source = held_original.same_owner_source(left, held_edited, right);
                 let mut protected_spelling = None;
-                let equal = original_content == edited_content
-                    || !metadata.leaf_capture
-                        && if protected {
-                            coalesced_held_owner_equal(
-                                original_content,
-                                edited_content,
-                                &protected_equality_options,
-                                metadata,
-                            ) || same_source
-                                && location == "body"
-                                && original_source.is_some_and(|source| {
-                                    protected_spelling =
-                                        protected_paragraph_property_spelling_equal(
-                                            [original_content, edited_content],
-                                            [(source, left), (edited_source, right)],
-                                        )
-                                        .unwrap_or(None);
-                                    protected_spelling.is_some()
-                                })
-                        } else {
-                            match (original_content, edited_content) {
-                                (BodyContent::Paragraph(left), BodyContent::Paragraph(right)) => {
-                                    coalesced_paragraphs_equal(
-                                        left,
-                                        right,
-                                        metadata.options,
-                                        metadata,
-                                    )
-                                }
-                                _ => false,
-                            }
-                        };
+                let equal = if original_content == edited_content {
+                    true
+                } else if metadata.leaf_capture {
+                    false
+                } else if protected {
+                    if coalesced_held_owner_equal(
+                        original_content,
+                        edited_content,
+                        &protected_equality_options,
+                        metadata,
+                    ) {
+                        true
+                    } else if same_source
+                        && location == "body"
+                        && let Some(source) = original_source
+                    {
+                        protected_spelling = protected_paragraph_property_spelling_equal(
+                            [original_content, edited_content],
+                            [(source, left), (edited_source, right)],
+                        )?;
+                        protected_spelling.is_some()
+                    } else {
+                        false
+                    }
+                } else {
+                    match (original_content, edited_content) {
+                        (BodyContent::Paragraph(left), BodyContent::Paragraph(right)) => {
+                            coalesced_paragraphs_equal(left, right, metadata.options, metadata)
+                        }
+                        _ => false,
+                    }
+                };
                 let needs_field_dispatch = equal
                     && !(protected && same_source)
                     && SourceMetadata::body(
@@ -16742,9 +16913,9 @@ fn compare_body_impl(
                     };
                     restore_current_property_roots(&published, actual, bindings).map(Some)
                 })();
-                match placement {
-                    Ok(Some(placed)) => placed,
-                    Ok(None) | Err(_) => published,
+                match placement? {
+                    Some(placed) => placed,
+                    None => published,
                 }
             }
         } else {
@@ -18695,9 +18866,9 @@ fn preserve_run_source(
         raw_properties.as_deref(),
         generated_properties.as_deref(),
         &destination,
-    ) {
-        Ok(Some(placed)) => placed,
-        Ok(None) | Err(_) => current,
+    )? {
+        Some(placed) => placed,
+        None => current,
     };
     let roles = run_publication_roles(
         generated,
@@ -18953,10 +19124,8 @@ impl<'a> PropertySide<'a> {
             &metadata.ids,
             None,
         )?;
-        let xml = place_paragraph_mark_toggles(&xml, &after, original, edited, metadata)
-            .ok()
-            .flatten()
-            .unwrap_or(xml);
+        let xml =
+            place_paragraph_mark_toggles(&xml, &after, original, edited, metadata)?.unwrap_or(xml);
         accepted.xml = (!xml.is_empty()).then_some(xml);
         Ok((accepted, rejected))
     }
@@ -24840,9 +25009,7 @@ fn paragraph_properties_xml(
         // Placement may only shorten a freshly generated toggle's own closure.
         // An unavailable proof leaves the complete restored property source.
         Ok(
-            place_paragraph_mark_toggles(&restored, &generated, original, edited, metadata)
-                .ok()
-                .flatten()
+            place_paragraph_mark_toggles(&restored, &generated, original, edited, metadata)?
                 .unwrap_or(restored),
         )
     } else {
@@ -33951,7 +34118,7 @@ fn paragraph_owned_run_xml(run: &CT_R) -> Result<String> {
 pub(crate) fn drawing_publication_id_span(
     xml: &str,
     parent: &NamespaceBindings,
-) -> Option<Range<usize>> {
+) -> Option<(Range<usize>, u32)> {
     const WP: &str = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
     let closed = source_fragment(xml, parent).ok()?;
     let original_open = element_opening(xml).ok()?.0;
@@ -34006,7 +34173,7 @@ pub(crate) fn drawing_publication_id_span(
                             if id.is_some() {
                                 return None;
                             }
-                            attribute
+                            let parsed = attribute
                                 .decoded_and_normalized_value(
                                     XmlVersion::Implicit1_0,
                                     reader.decoder(),
@@ -34024,7 +34191,7 @@ pub(crate) fn drawing_publication_id_span(
                             if start >= end || start < original_open || end > xml.len() {
                                 return None;
                             }
-                            id = Some(start..end);
+                            id = Some((start..end, parsed));
                         }
                     }
                     selected = Some(id?);
@@ -34054,10 +34221,10 @@ fn projected_drawing_publications_equal(
     parent: &NamespaceBindings,
 ) -> bool {
     let [left, right] = publications;
-    let Some(a) = drawing_publication_id_span(left, parent) else {
+    let Some((a, _)) = drawing_publication_id_span(left, parent) else {
         return false;
     };
-    let Some(b) = drawing_publication_id_span(right, parent) else {
+    let Some((b, _)) = drawing_publication_id_span(right, parent) else {
         return false;
     };
     match (
@@ -34633,13 +34800,13 @@ fn extended_drawing_input(
             ranges,
             Some([a.clone(), b.clone()]),
         )
-    } else if metadata.options.ignore_formatting {
+    } else if let (Some(left_host), Some(right_host)) = (
+        compatibility_debt_host(runs[0], left, selections[0]),
+        compatibility_debt_host(runs[1], right, selections[1]),
+    ) {
         (
             ExtendedDrawingRole::Compatibility,
-            [
-                compatibility_debt_host(runs[0], left, selections[0])?,
-                compatibility_debt_host(runs[1], right, selections[1])?,
-            ],
+            [left_host, right_host],
             None,
         )
     } else {
@@ -34702,7 +34869,10 @@ impl ExtendedDrawingInput {
             return false;
         }
         if !projected {
-            return self.role == ExtendedDrawingRole::TextboxPicture;
+            return matches!(
+                self.role,
+                ExtendedDrawingRole::TextboxPicture | ExtendedDrawingRole::Compatibility
+            );
         }
         let (host_role, range) = match self.role {
             ExtendedDrawingRole::Compatibility if right.projected_raw_slots.contains(&0) => (
@@ -35084,46 +35254,32 @@ fn paired_run_replacement(
         let new_run = &inserted[new_range.clone()];
         // Both spans are from the unchanged qualified direct Drawing publisher.
         if new_run == inserted_xml
-            && let Some(old_id) = drawing_publication_id_span(old_run, &revision_parent)
-            && let Some(new_id) = drawing_publication_id_span(new_run, &revision_parent)
+            && let Some((_, old_value)) = drawing_publication_id_span(old_run, &revision_parent)
+            && let Some((new_id, new_value)) =
+                drawing_publication_id_span(new_run, &revision_parent)
+            && old_value == new_value
         {
-            let old_value = old_run[old_id]
-                .parse::<u32>()
-                .map_err(|_| Error::Other("comparison prior drawing id is invalid".into()))?;
-            let new_value = new_run[new_id.clone()]
-                .parse::<u32>()
-                .map_err(|_| Error::Other("comparison generated drawing id is invalid".into()))?;
-            if old_value == new_value {
-                let temporary = crate::document::reserve_u32(allocator, 1, "drawing")?;
-                let mut renumbered = new_run.to_owned();
-                renumbered.replace_range(new_id, &temporary.to_string());
-                let mut receipt = mark_generated_drawing_debt_run(
-                    &renumbered,
-                    &revision_parent,
-                    actual_deletion_id,
-                    insertion_id,
-                    old_value,
-                    temporary,
-                    None,
-                )?;
-                receipt.part = part;
-                receipt.original_run = old_run.to_owned();
-                inserted.replace_range(new_range, &receipt.inserted_run);
-                let count = metadata
-                    .ids
-                    .drawing_debts
-                    .len()
-                    .checked_add(1)
-                    .and_then(|n| n.checked_mul(std::mem::size_of::<DrawingDebtSeed>()))
-                    .ok_or_else(|| {
-                        Error::Other("comparison drawing receipt storage overflow".into())
-                    })?;
-                let _ = count;
-                metadata.ids.drawing_debts.try_reserve(1).map_err(|_| {
-                    Error::Other("comparison drawing receipt allocation failed".into())
-                })?;
-                metadata.ids.drawing_debts.push(receipt);
-            }
+            let temporary = crate::document::reserve_u32(allocator, 1, "drawing")?;
+            let mut renumbered = new_run.to_owned();
+            renumbered.replace_range(new_id, &temporary.to_string());
+            let mut receipt = mark_generated_drawing_debt_run(
+                &renumbered,
+                &revision_parent,
+                actual_deletion_id,
+                insertion_id,
+                old_value,
+                temporary,
+                None,
+            )?;
+            receipt.part = part;
+            receipt.original_run = old_run.to_owned();
+            inserted.replace_range(new_range, &receipt.inserted_run);
+            metadata
+                .ids
+                .drawing_debts
+                .try_reserve(1)
+                .map_err(|_| Error::Other("comparison drawing receipt allocation failed".into()))?;
+            metadata.ids.drawing_debts.push(receipt);
         }
     }
 
@@ -36142,6 +36298,24 @@ struct Q4013PropertyWork {
 #[cfg(test)]
 std::thread_local! {
     static Q4013_ROLE: std::cell::Cell<usize> = const { std::cell::Cell::new(4) };
+    static Q4013_IN_COLLECTOR: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+#[cfg(test)]
+struct Q4013CollectorScope(bool);
+
+#[cfg(test)]
+impl Q4013CollectorScope {
+    fn enter() -> Self {
+        Self(Q4013_IN_COLLECTOR.replace(true))
+    }
+}
+
+#[cfg(test)]
+impl Drop for Q4013CollectorScope {
+    fn drop(&mut self) {
+        Q4013_IN_COLLECTOR.set(self.0);
+    }
 }
 
 #[cfg(test)]
@@ -37265,7 +37439,7 @@ mod tests {
         let failure = {
             let _role = Q4013PropertyRole::enter(2);
             resolved_package(
-                false,
+                BookmarkProjection::Skip,
                 &malformed,
                 |document| document.reject_revision_ids(&ids),
                 &[],
@@ -37309,7 +37483,7 @@ mod tests {
         assert_eq!(work.rejection.operations[10], [1, 0]);
 
         let (_, absent) = resolved_package(
-            false,
+            BookmarkProjection::Skip,
             &candidate,
             |document| document.reject_revision_ids(&ids),
             &[],
@@ -37387,7 +37561,7 @@ mod tests {
         let first = {
             let _role = Q4013PropertyRole::enter(2);
             resolved_package(
-                false,
+                BookmarkProjection::Skip,
                 &receiver,
                 |document| document.reject_revision_ids(&ids),
                 &[],
@@ -37676,13 +37850,34 @@ mod tests {
         let options = ComparisonOptions::default();
         let markers = TextBoxMarkers::default();
         let parts = original.package.parts.clone();
-        let literal_original =
-            normalized_package(false, &original, &[], &options, &markers, None).unwrap();
-        let literal_edited =
-            normalized_package(false, &edited, &[], &options, &markers, None).unwrap();
+        let literal_original = normalized_package(
+            BookmarkProjection::Skip,
+            &original,
+            &[],
+            &options,
+            &markers,
+            None,
+        )
+        .unwrap();
+        let literal_edited = normalized_package(
+            BookmarkProjection::Skip,
+            &edited,
+            &[],
+            &options,
+            &markers,
+            None,
+        )
+        .unwrap();
         assert_eq!(literal_original, literal_edited);
-        let projected_edited =
-            normalized_package(true, &edited, &[], &options, &markers, None).unwrap();
+        let projected_edited = normalized_package(
+            BookmarkProjection::Project,
+            &edited,
+            &[],
+            &options,
+            &markers,
+            None,
+        )
+        .unwrap();
         assert_ne!(literal_edited.0, projected_edited.0);
         let mut projected_other_guards = projected_edited.0.clone();
         assert_eq!(literal_edited.0.len(), projected_other_guards.len());
@@ -37701,12 +37896,24 @@ mod tests {
             kind: ComparisonStoryKind::Header,
             part_name: header.into(),
         }];
-        let related_literal =
-            normalized_package(false, &related_document, &stories, &options, &markers, None)
-                .unwrap();
-        let related_projected =
-            normalized_package(true, &related_document, &stories, &options, &markers, None)
-                .unwrap();
+        let related_literal = normalized_package(
+            BookmarkProjection::Skip,
+            &related_document,
+            &stories,
+            &options,
+            &markers,
+            None,
+        )
+        .unwrap();
+        let related_projected = normalized_package(
+            BookmarkProjection::Project,
+            &related_document,
+            &stories,
+            &options,
+            &markers,
+            None,
+        )
+        .unwrap();
         assert_eq!(related_literal.1.len(), 1);
         assert_eq!(related_literal.1, related_projected.1);
         assert_ne!(related_literal.0, related_projected.0);
@@ -37717,8 +37924,15 @@ mod tests {
             paragraph.replace("<w:bookmarkEnd w:id=\"1\"/>", ""),
         ] {
             let changed = fixture("", "", &changed);
-            let actual =
-                normalized_package(false, &changed, &[], &options, &markers, None).unwrap();
+            let actual = normalized_package(
+                BookmarkProjection::Skip,
+                &changed,
+                &[],
+                &options,
+                &markers,
+                None,
+            )
+            .unwrap();
             assert_ne!(literal_original, actual);
         }
         assert_eq!(original.package.parts, parts);
@@ -38082,7 +38296,7 @@ mod tests {
                         .find(|node| node.word && node.local == "r")
                         .unwrap();
                     let parent = publication_parent_at(&paragraph, node.start).unwrap();
-                    let value =
+                    let (value, _) =
                         drawing_publication_id_span(&paragraph[node.start..node.end], &parent)
                             .unwrap();
                     paragraph
@@ -38218,7 +38432,8 @@ mod tests {
                 .find(|node| node.word && node.local == "r")
                 .unwrap();
             let context = publication_parent_at(&moved, run.start).unwrap();
-            let span = drawing_publication_id_span(&moved[run.start..run.end], &context).unwrap();
+            let (span, _) =
+                drawing_publication_id_span(&moved[run.start..run.end], &context).unwrap();
             moved.replace_range(run.start + span.start..run.start + span.end, "51");
             let stable = "<w:p><w:r><w:t>q3656 final stable text</w:t></w:r></w:p>";
             let tail = if other {
@@ -38438,7 +38653,7 @@ mod tests {
                         ),
                         "exhausted" => {
                             let context = publication_parent_at(&paragraph, run.start).unwrap();
-                            let value = drawing_publication_id_span(
+                            let (value, _) = drawing_publication_id_span(
                                 &paragraph[run.start..run.end],
                                 &context,
                             )
@@ -46872,7 +47087,7 @@ mod tests {
         assert_eq!(expected.0.len(), 2);
         let scope = Fx294WorkWindow::begin();
         let actual = normalized_package(
-            true,
+            BookmarkProjection::Project,
             &document,
             &[],
             &options,
@@ -47173,12 +47388,27 @@ mod tests {
             main_body_source(selected_source.as_bytes()).unwrap();
             let one_scan = scope.finish();
             let scope = Fx294WorkWindow::begin();
-            let actual =
-                normalized_package(true, &document, &[], &options, &markers, None).unwrap();
+            let actual = normalized_package(
+                BookmarkProjection::Project,
+                &document,
+                &[],
+                &options,
+                &markers,
+                None,
+            )
+            .unwrap();
             let current_work = scope.finish();
             let scope = Fx294WorkWindow::begin();
             FX294_LEGACY_BODY.with(|legacy| legacy.set(true));
-            let old = normalized_package(true, &document, &[], &options, &markers, None).unwrap();
+            let old = normalized_package(
+                BookmarkProjection::Project,
+                &document,
+                &[],
+                &options,
+                &markers,
+                None,
+            )
+            .unwrap();
             let old_work = scope.finish();
             assert_eq!(
                 actual, old,
@@ -47202,10 +47432,10 @@ mod tests {
         for bad in [b"not an XML Word root".as_slice(), b"<w:document xmlns:w='urn:foreign'><w:body/></w:document>", b"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body><w:p></w:body></w:document>"] {
             let mut document = Document::new();
             document.package.set_part(&document.doc_part_name, bad.to_vec());
-            let current = normalized_package(true, &document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
+            let current = normalized_package(BookmarkProjection::Project, &document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
             let scope = Fx294WorkWindow::begin();
             FX294_LEGACY_BODY.with(|legacy| legacy.set(true));
-            let old = normalized_package(true, &document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
+            let old = normalized_package(BookmarkProjection::Project, &document, &[], &ComparisonOptions::default(), &TextBoxMarkers::default(), None).unwrap_err();
             let work = scope.finish();
             assert_eq!(std::mem::discriminant(&current), std::mem::discriminant(&old));
             assert_eq!(current.to_string(), old.to_string());
@@ -47481,7 +47711,7 @@ mod tests {
                 }
                 assert_eq!(
                     normalized_package(
-                        true,
+                        BookmarkProjection::Project,
                         &reopened,
                         &[],
                         &options,
@@ -47490,7 +47720,7 @@ mod tests {
                     )
                     .unwrap(),
                     normalized_package(
-                        true,
+                        BookmarkProjection::Project,
                         &wanted,
                         &[],
                         &options,
@@ -49062,7 +49292,7 @@ mod tests {
                 })
                 .collect::<Vec<_>>();
             let text = std::str::from_utf8(&source[run.start..run.end]).unwrap();
-            let doc_pr = drawing_publication_id_span(text, &context).unwrap();
+            let (doc_pr, _) = drawing_publication_id_span(text, &context).unwrap();
             let extent = tree.elements.iter().find(|node| node.local == "extent"
                 && node.start > drawings[0].start && node.end < drawings[0].end
                 && tree.source_scope(tree.elements.iter().position(|other| std::ptr::eq(other, *node)).unwrap())
@@ -54415,8 +54645,24 @@ mod tests {
         assert_ne!(left_grouped, right_grouped);
         let markers = super::TextBoxMarkers::default();
         assert_ne!(
-            super::normalized_package(true, &left, &[], &options, &markers, None).unwrap(),
-            super::normalized_package(true, &right, &[], &options, &markers, None).unwrap()
+            super::normalized_package(
+                super::BookmarkProjection::Project,
+                &left,
+                &[],
+                &options,
+                &markers,
+                None
+            )
+            .unwrap(),
+            super::normalized_package(
+                super::BookmarkProjection::Project,
+                &right,
+                &[],
+                &options,
+                &markers,
+                None
+            )
+            .unwrap()
         );
     }
 
@@ -55994,7 +56240,7 @@ mod tests {
             let candidate = Document::from_package(candidate.package).unwrap();
             let markers = comparison_text_box_markers(&original, &edited, &[], &options).unwrap();
             let accepted = resolved_package(
-                true,
+                BookmarkProjection::Project,
                 &candidate,
                 |document| document.accept_revision_ids(&metadata.ids.used),
                 &[],
@@ -56006,7 +56252,7 @@ mod tests {
             .unwrap()
             .0;
             let rejected = resolved_package(
-                true,
+                BookmarkProjection::Project,
                 &candidate,
                 |document| document.reject_revision_ids(&metadata.ids.used),
                 &[],
@@ -56017,10 +56263,24 @@ mod tests {
             )
             .unwrap()
             .0;
-            let wanted_accepted =
-                normalized_package(true, &edited, &[], &options, &markers, None).unwrap();
-            let wanted_rejected =
-                normalized_package(true, &original, &[], &options, &markers, None).unwrap();
+            let wanted_accepted = normalized_package(
+                BookmarkProjection::Project,
+                &edited,
+                &[],
+                &options,
+                &markers,
+                None,
+            )
+            .unwrap();
+            let wanted_rejected = normalized_package(
+                BookmarkProjection::Project,
+                &original,
+                &[],
+                &options,
+                &markers,
+                None,
+            )
+            .unwrap();
             eprintln!(
                 "POLICY_SIGNATURE_DIAGNOSTIC {}",
                 serde_json::json!({
@@ -56294,7 +56554,15 @@ mod tests {
         let identity = |inner: &str, metadata: &str, options: &ComparisonOptions| {
             let document = issue425_guard_fixture(inner, metadata);
             let markers = comparison_text_box_markers(&document, &document, &[], options).unwrap();
-            normalized_package(true, &document, &[], options, &markers, None).unwrap()
+            normalized_package(
+                BookmarkProjection::Project,
+                &document,
+                &[],
+                options,
+                &markers,
+                None,
+            )
+            .unwrap()
         };
         let wanted = identity(baseline, "original", &options);
         assert_eq!(
@@ -57788,7 +58056,7 @@ mod tests {
                     let candidate = Document::from_package(candidate.package)?;
                     let markers = comparison_text_box_markers(&before, &edited, &[], &options)?;
                     let accepted = resolved_package(
-                        true,
+                        BookmarkProjection::Project,
                         &candidate,
                         |d| d.accept_revision_ids(&metadata.ids.used),
                         &[],
@@ -57799,7 +58067,7 @@ mod tests {
                     )
                     .map(|(package, _)| package);
                     let rejected = resolved_package(
-                        true,
+                        BookmarkProjection::Project,
                         &candidate,
                         |d| d.reject_revision_ids(&metadata.ids.used),
                         &[],
@@ -57809,10 +58077,22 @@ mod tests {
                         None,
                     )
                     .map(|(package, _)| package);
-                    let wanted_accepted =
-                        normalized_package(true, &edited, &[], &options, &markers, None);
-                    let wanted_rejected =
-                        normalized_package(true, &before, &[], &options, &markers, None);
+                    let wanted_accepted = normalized_package(
+                        BookmarkProjection::Project,
+                        &edited,
+                        &[],
+                        &options,
+                        &markers,
+                        None,
+                    );
+                    let wanted_rejected = normalized_package(
+                        BookmarkProjection::Project,
+                        &before,
+                        &[],
+                        &options,
+                        &markers,
+                        None,
+                    );
                     policy_diagnostic(
                         "independent_paired_vectors",
                         serde_json::json!({"representation":representation,"equal_text":equal,"new_ids":metadata.ids.used,"suppressed":metadata.projected_textbox_noop,
@@ -58869,7 +59149,7 @@ mod tests {
                                 assert!(reopened.story_revisions().unwrap().is_empty());
                                 let markers = TextBoxMarkers::default();
                                 let actual = normalized_package(
-                                    true,
+                                    BookmarkProjection::Project,
                                     &reopened,
                                     &story_parts_with_options(&reopened, &options).unwrap(),
                                     &options,
@@ -58878,7 +59158,7 @@ mod tests {
                                 )
                                 .unwrap();
                                 let wanted = normalized_package(
-                                    true,
+                                    BookmarkProjection::Project,
                                     if accept { &edited } else { &original_input },
                                     &story_parts_with_options(
                                         if accept { &edited } else { &original_input },
@@ -58987,7 +59267,7 @@ mod tests {
                     );
                     let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
                     let package = normalized_package(
-                        true,
+                        BookmarkProjection::Project,
                         &reopened,
                         &[],
                         &options,
@@ -59112,7 +59392,7 @@ mod tests {
                         );
                         let reopened = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
                         let package = normalized_package(
-                            true,
+                            BookmarkProjection::Project,
                             &reopened,
                             &[],
                             &options,
@@ -59181,8 +59461,24 @@ mod tests {
                     );
                     let markers = TextBoxMarkers::default();
                     assert_ne!(
-                        normalized_package(true, &current, &[], &options, &markers, None).unwrap(),
-                        normalized_package(true, &changed, &[], &options, &markers, None).unwrap(),
+                        normalized_package(
+                            BookmarkProjection::Project,
+                            &current,
+                            &[],
+                            &options,
+                            &markers,
+                            None
+                        )
+                        .unwrap(),
+                        normalized_package(
+                            BookmarkProjection::Project,
+                            &changed,
+                            &[],
+                            &options,
+                            &markers,
+                            None
+                        )
+                        .unwrap(),
                         "opaque property payload must remain visible: control={control}, {payload}",
                     );
                     assert!(
@@ -59243,7 +59539,7 @@ mod tests {
             let markers = TextBoxMarkers::default();
             for role in [0usize, 1] {
                 let wanted = normalized_package(
-                    true,
+                    BookmarkProjection::Project,
                     if role == 0 { &original } else { &edited },
                     &[],
                     &options,
@@ -59261,8 +59557,15 @@ mod tests {
                     .unwrap(),
                     2
                 );
-                let mut actual =
-                    normalized_package(true, &resolved, &[], &options, &markers, None).unwrap();
+                let mut actual = normalized_package(
+                    BookmarkProjection::Project,
+                    &resolved,
+                    &[],
+                    &options,
+                    &markers,
+                    None,
+                )
+                .unwrap();
                 validate_field_conversion_role(
                     &candidate,
                     &mut actual,
@@ -59316,24 +59619,29 @@ mod tests {
                     let mut package = resolved.package.clone();
                     package.set_part(&resolved.doc_part_name, changed.into_bytes());
                     let changed = Document::from_package(package).unwrap();
-                    let result = normalized_package(true, &changed, &[], &options, &markers, None)
-                        .and_then(|mut actual| {
-                            validate_field_conversion_role(
-                                &candidate,
-                                &mut actual,
-                                &wanted,
-                                &[],
-                                &metadata.field_conversions,
-                                role,
-                                &metadata.ids.used,
-                            )?;
-                            if actual != wanted {
-                                return Err(Error::Other(
-                                    "independent guard equality differs".into(),
-                                ));
-                            }
-                            Ok(())
-                        });
+                    let result = normalized_package(
+                        BookmarkProjection::Project,
+                        &changed,
+                        &[],
+                        &options,
+                        &markers,
+                        None,
+                    )
+                    .and_then(|mut actual| {
+                        validate_field_conversion_role(
+                            &candidate,
+                            &mut actual,
+                            &wanted,
+                            &[],
+                            &metadata.field_conversions,
+                            role,
+                            &metadata.ids.used,
+                        )?;
+                        if actual != wanted {
+                            return Err(Error::Other("independent guard equality differs".into()));
+                        }
+                        Ok(())
+                    });
                     assert!(
                         result.is_err(),
                         "{label} role={role} ignore_formatting={ignore_formatting}"
@@ -59373,8 +59681,15 @@ mod tests {
                         "duplicate" => witnesses.push(witnesses[0].clone()),
                         _ => unreachable!(),
                     }
-                    let mut actual =
-                        normalized_package(true, &resolved, &[], &options, &markers, None).unwrap();
+                    let mut actual = normalized_package(
+                        BookmarkProjection::Project,
+                        &resolved,
+                        &[],
+                        &options,
+                        &markers,
+                        None,
+                    )
+                    .unwrap();
                     assert!(
                         validate_field_conversion_role(
                             &candidate,
@@ -59389,8 +59704,15 @@ mod tests {
                         "{corruption} role={role}"
                     );
                 }
-                let mut unproven =
-                    normalized_package(true, &resolved, &[], &options, &markers, None).unwrap();
+                let mut unproven = normalized_package(
+                    BookmarkProjection::Project,
+                    &resolved,
+                    &[],
+                    &options,
+                    &markers,
+                    None,
+                )
+                .unwrap();
                 assert!(
                     validate_field_conversion_role(
                         &candidate,
@@ -59511,7 +59833,7 @@ mod tests {
                     assert_eq!(generated.len(), 2);
                     for role in [0usize, 1] {
                         let wanted = normalized_package(
-                            true,
+                            BookmarkProjection::Project,
                             if role == 0 { &original } else { &edited },
                             &[],
                             &options,
@@ -59530,7 +59852,7 @@ mod tests {
                             2
                         );
                         let mut actual = normalized_package(
-                            true,
+                            BookmarkProjection::Project,
                             &resolved,
                             &[],
                             &options,
@@ -59576,7 +59898,7 @@ mod tests {
                         package.set_part(&resolved.doc_part_name, changed.into_bytes());
                         let tampered = Document::from_package(package).unwrap();
                         let mut actual = normalized_package(
-                            true,
+                            BookmarkProjection::Project,
                             &tampered,
                             &[],
                             &options,
@@ -59713,7 +60035,7 @@ mod tests {
                 let candidate = destination_diagnostic_document(&tracked, "canonical");
                 for role in [0usize, 1] {
                     let wanted = normalized_package(
-                        true,
+                        BookmarkProjection::Project,
                         if role == 0 { &original } else { &edited },
                         &[],
                         &options,
@@ -59732,7 +60054,7 @@ mod tests {
                         4
                     );
                     let mut actual = normalized_package(
-                        true,
+                        BookmarkProjection::Project,
                         &resolved,
                         &[],
                         &options,
@@ -59760,7 +60082,7 @@ mod tests {
                         "equal payloads must not supply occurrence identity"
                     );
                     let mut actual = normalized_package(
-                        true,
+                        BookmarkProjection::Project,
                         &resolved,
                         &[],
                         &options,
@@ -59937,7 +60259,7 @@ mod tests {
                 };
                 let identity = |document: &Document| {
                     normalized_package(
-                        true,
+                        BookmarkProjection::Project,
                         document,
                         &stories,
                         &options,
@@ -60050,10 +60372,22 @@ mod tests {
             let markers =
                 comparison_text_box_markers(&original, &edited, &original_stories, &options)
                     .unwrap();
-            let original_vector =
-                normalized_package(true, &original, &original_stories, &options, &markers, None);
-            let edited_vector =
-                normalized_package(true, &edited, &edited_stories, &options, &markers, None);
+            let original_vector = normalized_package(
+                BookmarkProjection::Project,
+                &original,
+                &original_stories,
+                &options,
+                &markers,
+                None,
+            );
+            let edited_vector = normalized_package(
+                BookmarkProjection::Project,
+                &edited,
+                &edited_stories,
+                &options,
+                &markers,
+                None,
+            );
             let source_fields = |document: &Document| {
                 let mut fields = Vec::new();
                 crate::document::visit_body_paragraphs(
@@ -60111,7 +60445,7 @@ mod tests {
                         let saved = resolved.to_bytes().unwrap();
                         let reopened = Document::from_bytes(&saved).unwrap();
                         let vector = normalized_package(
-                            true,
+                            BookmarkProjection::Project,
                             &reopened,
                             &story_parts_with_options(&reopened, &options).unwrap(),
                             &options,
@@ -60374,7 +60708,15 @@ mod tests {
         let identity = |inner: &str| {
             let document = issue425_guard_fixture(inner, "original");
             let markers = comparison_text_box_markers(&document, &document, &[], &options).unwrap();
-            normalized_package(true, &document, &[], &options, &markers, None).unwrap()
+            normalized_package(
+                BookmarkProjection::Project,
+                &document,
+                &[],
+                &options,
+                &markers,
+                None,
+            )
+            .unwrap()
         };
         let baseline = r#"<w:p xmlns:x="urn:producer"><w:r><w:t x:unknown="same">Repeated.</w:t><w:t x:unknown="same">Repeated.</w:t><w:t x:unknown="empty"/><w:t x:unknown="empty"/><w:t xml:space="preserve" x:unknown="space"> </w:t></w:r></w:p>"#;
         let expected = identity(baseline);
@@ -60410,7 +60752,15 @@ mod tests {
                 let document = issue425_guard_fixture(inner, "original");
                 let markers =
                     comparison_text_box_markers(&document, &document, &[], &options).unwrap();
-                normalized_package(true, &document, &[], &options, &markers, None).unwrap()
+                normalized_package(
+                    BookmarkProjection::Project,
+                    &document,
+                    &[],
+                    &options,
+                    &markers,
+                    None,
+                )
+                .unwrap()
             };
             let baseline = r#"<w:p xmlns:x="urn:producer"><w:r><w:t x:unknown="same">A much.</w:t><w:t x:unknown="A"/><w:t x:unknown="B"/></w:r></w:p>"#;
             let expected = identity(baseline);
@@ -78062,6 +78412,1067 @@ mod tests {
     }
 
     // END F392 remaining approved Native controls.
+
+    #[test]
+    fn s961_batch2_c1_d1_drawing_debt_with_footnote_custody_settlement() {
+        use super::*;
+        let make = |width: i64, note_text: Option<&str>| {
+            let mut doc = q3321_drawing_document(width, 31);
+            let footnote_run = note_text.map(|text| {
+                let note_id = doc.add_footnote(text);
+                format!(
+                    r#"<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="{note_id}"/></w:r>"#
+                )
+            });
+            let part = doc.doc_part_name.clone();
+            let source = std::str::from_utf8(doc.package.get_part(&part).unwrap())
+                .unwrap()
+                .to_owned();
+            let (body_range, _) = main_body_source(source.as_bytes()).unwrap();
+            // Insert the lead paragraph strictly BEFORE the drawing paragraph so
+            // adding a footnote installs and retires 'B' custody bookmarks at byte
+            // offsets strictly smaller than both drawing runs.
+            let prefix_para = format!(
+                r#"<w:p><w:r><w:t>Lead</w:t></w:r>{}</w:p>"#,
+                footnote_run.as_deref().unwrap_or("")
+            );
+            let mut updated = String::new();
+            updated.push_str(&source[..body_range.start]);
+            updated.push_str(&prefix_para);
+            updated.push_str(&source[body_range.start..]);
+            doc.package.set_part(&part, updated.into_bytes());
+            Document::from_bytes(
+                &Document::from_package(doc.package)
+                    .unwrap()
+                    .to_bytes()
+                    .unwrap(),
+            )
+            .unwrap()
+        };
+        let mut original = make(914400, None);
+        let edited = make(924400, Some("Added note."));
+        original
+            .compare(&edited, "C1D1", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let pending = original.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending).unwrap();
+        assert!(reopened.package.get_part(DRAWING_DEBT_PART).is_some());
+        assert!(footnote_work_pending(&reopened).unwrap());
+        let (_, before_rec) = q3508_pending_record(&reopened);
+        let main_row_before = before_rec["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["part"].as_str() == Some(reopened.doc_part_name.as_str()))
+            .expect("main drawing debt row");
+        let old_start_before = main_row_before["old"]["range"][0].as_u64().unwrap();
+        let drawing_rev_ids: HashSet<i32> = [
+            main_row_before["old"]["revision"].as_i64().unwrap() as i32,
+            main_row_before["new"]["revision"].as_i64().unwrap() as i32,
+        ]
+        .into_iter()
+        .collect();
+
+        for accept in [true, false] {
+            let mut doc = Document::from_bytes(&pending).unwrap();
+            if accept {
+                doc.accept_all().unwrap();
+            } else {
+                doc.reject_all().unwrap();
+            }
+            let settled = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+            q3508_assert_consumed(&settled);
+            let counts = qualified_drawing_id_counts(
+                settled.package.get_part(&settled.doc_part_name).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(counts.get(&31), Some(&1));
+            assert!(!footnote_work_pending(&settled).unwrap());
+        }
+
+        // Partial resolution of the footnote-reference revision retires the
+        // preceding main-part custody bookmarks strictly before the drawing
+        // debt pair settles, shifting the drawing byte ranges by a non-zero offset.
+        let mut partial = Document::from_bytes(&pending).unwrap();
+        let footnote_ref_ids: HashSet<i32> = partial
+            .story_revisions()
+            .unwrap()
+            .into_iter()
+            .filter(|rev| {
+                rev.story().kind() == crate::StoryKind::Footnote
+                    || (rev.story().part_name() == partial.doc_part_name
+                        && !drawing_rev_ids.contains(&rev.id()))
+            })
+            .map(|rev| rev.id())
+            .collect();
+        assert!(!footnote_ref_ids.is_empty());
+        partial.accept_revision_ids(&footnote_ref_ids).unwrap();
+        let mid = Document::from_bytes(&partial.to_bytes().unwrap()).unwrap();
+        assert!(mid.package.get_part(DRAWING_DEBT_PART).is_some());
+        assert!(!footnote_work_pending(&mid).unwrap());
+        let (_, mid_rec) = q3508_pending_record(&mid);
+        let main_row_mid = mid_rec["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["part"].as_str() == Some(mid.doc_part_name.as_str()))
+            .expect("main drawing debt row after footnote settle");
+        let old_start_mid = main_row_mid["old"]["range"][0].as_u64().unwrap();
+        assert_ne!(
+            old_start_mid, old_start_before,
+            "preceding footnote custody retirement must shift drawing range by a non-zero offset"
+        );
+        let mut final_doc = mid;
+        final_doc.accept_all().unwrap();
+        let settled = Document::from_bytes(&final_doc.to_bytes().unwrap()).unwrap();
+        q3508_assert_consumed(&settled);
+        let counts =
+            qualified_drawing_id_counts(settled.package.get_part(&settled.doc_part_name).unwrap())
+                .unwrap();
+        assert_eq!(counts.get(&31), Some(&1));
+
+        // Exercise the unrendered-part branch of apply_part_edits: have an
+        // existing footnote whose body changes alongside an added footnote
+        // strictly before the drawing. Resolving the added footnote first
+        // leaves custody pending (because the first footnote still has pending
+        // revisions in footnotes.xml). Then resolving ONLY the footnotes.xml
+        // revisions does not render document.xml, yet retires the preceding 'B'
+        // custody bookmarks in document.xml through the !rendered_part path.
+        let make_two_notes = |width: i64, first_note: &str, second_note: Option<&str>| {
+            let mut doc = q3321_drawing_document(width, 31);
+            let n1 = doc.add_footnote(first_note);
+            let mut runs = format!(
+                r#"<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="{n1}"/></w:r>"#
+            );
+            if let Some(second) = second_note {
+                let n2 = doc.add_footnote(second);
+                runs.push_str(&format!(
+                    r#"<w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="{n2}"/></w:r>"#
+                ));
+            }
+            let part = doc.doc_part_name.clone();
+            let source = std::str::from_utf8(doc.package.get_part(&part).unwrap())
+                .unwrap()
+                .to_owned();
+            let (body_range, _) = main_body_source(source.as_bytes()).unwrap();
+            let prefix_para = format!(r#"<w:p><w:r><w:t>Lead</w:t></w:r>{runs}</w:p>"#);
+            let mut updated = String::new();
+            updated.push_str(&source[..body_range.start]);
+            updated.push_str(&prefix_para);
+            updated.push_str(&source[body_range.start..]);
+            doc.package.set_part(&part, updated.into_bytes());
+            Document::from_bytes(
+                &Document::from_package(doc.package)
+                    .unwrap()
+                    .to_bytes()
+                    .unwrap(),
+            )
+            .unwrap()
+        };
+        let mut two_orig = make_two_notes(914400, "First old.", None);
+        let two_edit = make_two_notes(924400, "First new.", Some("Second added."));
+        two_orig
+            .compare(&two_edit, "C1D1", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let two_pending = two_orig.to_bytes().unwrap();
+        let mut step1 = Document::from_bytes(&two_pending).unwrap();
+        let (_, two_rec) = q3508_pending_record(&step1);
+        let two_main_row = two_rec["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["part"].as_str() == Some(step1.doc_part_name.as_str()))
+            .expect("two-note main row");
+        let two_draw_ids: HashSet<i32> = [
+            two_main_row["old"]["revision"].as_i64().unwrap() as i32,
+            two_main_row["new"]["revision"].as_i64().unwrap() as i32,
+        ]
+        .into_iter()
+        .collect();
+        // Resolve the added footnote's main-part reference revision (and any
+        // footnote-story revision belonging to the added note) while leaving
+        // the edited first footnote's revisions in footnotes.xml pending.
+        let main_note_ids: HashSet<i32> = step1
+            .story_revisions()
+            .unwrap()
+            .into_iter()
+            .filter(|rev| {
+                rev.story().part_name() == step1.doc_part_name && !two_draw_ids.contains(&rev.id())
+            })
+            .map(|rev| rev.id())
+            .collect();
+        // Find the unit in validate_footnote_custody that contains main_note_ids.
+        let units =
+            validate_footnote_custody(&step1, &crate::revision::RevisionScope::All).unwrap();
+        let added_unit_ids: HashSet<i32> = units
+            .iter()
+            .find(|u| {
+                u.revisions
+                    .iter()
+                    .any(|rev| main_note_ids.contains(&rev.id))
+            })
+            .expect("added footnote custody unit")
+            .revisions
+            .iter()
+            .map(|rev| rev.id)
+            .collect();
+        step1.accept_revision_ids(&added_unit_ids).unwrap();
+        let after_step1 = Document::from_bytes(&step1.to_bytes().unwrap()).unwrap();
+        assert!(footnote_work_pending(&after_step1).unwrap());
+        let (_, step1_rec) = q3508_pending_record(&after_step1);
+        let step1_start = step1_rec["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["part"].as_str() == Some(after_step1.doc_part_name.as_str()))
+            .unwrap()["old"]["range"][0]
+            .as_u64()
+            .unwrap();
+        // Step 2: resolve ONLY remaining footnote-story revisions (0 revisions
+        // in document.xml -> !rendered_part path in apply_part_edits).
+        let mut step2 = after_step1;
+        let remaining_fn_ids: HashSet<i32> = step2
+            .story_revisions()
+            .unwrap()
+            .into_iter()
+            .filter(|rev| rev.story().kind() == crate::StoryKind::Footnote)
+            .map(|rev| rev.id())
+            .collect();
+        assert!(!remaining_fn_ids.is_empty());
+        step2.accept_revision_ids(&remaining_fn_ids).unwrap();
+        let after_step2 = Document::from_bytes(&step2.to_bytes().unwrap()).unwrap();
+        assert!(!footnote_work_pending(&after_step2).unwrap());
+        let (_, step2_rec) = q3508_pending_record(&after_step2);
+        let step2_start = step2_rec["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["part"].as_str() == Some(after_step2.doc_part_name.as_str()))
+            .unwrap()["old"]["range"][0]
+            .as_u64()
+            .unwrap();
+        assert_ne!(
+            step2_start, step1_start,
+            "unrendered-part custody retirement must shift drawing range by a non-zero offset"
+        );
+        let mut step3 = after_step2;
+        step3.accept_all().unwrap();
+        let settled2 = Document::from_bytes(&step3.to_bytes().unwrap()).unwrap();
+        q3508_assert_consumed(&settled2);
+        let counts2 = qualified_drawing_id_counts(
+            settled2.package.get_part(&settled2.doc_part_name).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(counts2.get(&31), Some(&1));
+    }
+
+    #[test]
+    fn s961_batch2_c1_d2_neither_side_pending_and_zero_revisions_refuse_atomically() {
+        use super::*;
+        let mut original = q3321_drawing_document(914400, 31);
+        let edited = q3321_drawing_document(924400, 31);
+        original
+            .compare(&edited, "C1D2", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let (_, mut record) = q3508_pending_record(&original);
+        let pending_bytes = original.to_bytes().unwrap();
+
+        // Case 1: crafted v1 row with neither old nor new pending must refuse.
+        record["rows"][0]["old"]["pending"] = serde_json::json!(false);
+        record["rows"][0]["new"]["pending"] = serde_json::json!(false);
+        let encoded =
+            base64::engine::general_purpose::STANDARD.encode(serde_json::to_vec(&record).unwrap());
+        let mut crafted = Document::from_bytes(&pending_bytes).unwrap();
+        crafted.package.set_part(
+            DRAWING_DEBT_PART,
+            format!("{DRAWING_DEBT_OPEN}{encoded}{DRAWING_DEBT_CLOSE}").into_bytes(),
+        );
+        let crafted_bytes = crafted.to_bytes().unwrap();
+        for accept in [true, false] {
+            let mut doc = Document::from_bytes(&crafted_bytes).unwrap();
+            let before = doc.to_bytes().unwrap();
+            let result = if accept {
+                doc.accept_all()
+            } else {
+                doc.reject_all()
+            };
+            assert!(result.is_err(), "neither-side-pending row must refuse");
+            assert_eq!(doc.to_bytes().unwrap(), before);
+        }
+
+        // Case 2: unlinked story part carrying pending drawing debt with zero
+        // revisions in the linked stories must refuse under RevisionScope::All.
+        let mut unlinked = Document::new();
+        unlinked.add_paragraph("Plain text without revisions.");
+        let base_bytes = unlinked.to_bytes().unwrap();
+        let (_, valid_record) = q3508_pending_record(&original);
+        let mut unlinked_record = valid_record.clone();
+        let main_bytes = original
+            .package
+            .get_part(&original.doc_part_name)
+            .unwrap()
+            .to_vec();
+        unlinked_record["rows"][0]["part"] = serde_json::json!("/word/header99.xml");
+        let encoded = base64::engine::general_purpose::STANDARD
+            .encode(serde_json::to_vec(&unlinked_record).unwrap());
+        let mut orphaned = Document::from_bytes(&base_bytes).unwrap();
+        orphaned.package.set_part("/word/header99.xml", main_bytes);
+        orphaned.package.set_part(
+            DRAWING_DEBT_PART,
+            format!("{DRAWING_DEBT_OPEN}{encoded}{DRAWING_DEBT_CLOSE}").into_bytes(),
+        );
+        orphaned
+            .package
+            .content_types
+            .add_override(DRAWING_DEBT_PART, "application/xml");
+        orphaned
+            .package
+            .get_or_create_part_rels(&orphaned.doc_part_name)
+            .add(
+                COMMENT_COMPARISON_REL,
+                &crate::document::relative_target(&orphaned.doc_part_name, DRAWING_DEBT_PART),
+            );
+        let orphaned_bytes = orphaned.to_bytes().unwrap();
+        for accept in [true, false] {
+            let mut doc = Document::from_bytes(&orphaned_bytes).unwrap();
+            let before = doc.to_bytes().unwrap();
+            let result = if accept {
+                doc.accept_all()
+            } else {
+                doc.reject_all()
+            };
+            assert!(
+                result.is_err(),
+                "zero-revision package with unlinked pending drawing debt must refuse"
+            );
+            assert_eq!(doc.to_bytes().unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn s961_batch2_c1_d3_entity_and_padded_drawing_id_round_trips() {
+        use super::*;
+        let wp = "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing";
+        let parent = vec![
+            ("xmlns:w".to_owned(), W_NS.to_owned()),
+            ("xmlns:wp".to_owned(), wp.to_owned()),
+        ];
+        for raw_id in ["&#55;", " 7 ", "&#x37;"] {
+            let run = format!(
+                r#"<w:r><w:drawing><wp:inline><wp:docPr id="{raw_id}" name="P"/></wp:inline></w:drawing></w:r>"#
+            );
+            let (span, parsed) = drawing_publication_id_span(&run, &parent).unwrap();
+            assert_eq!(parsed, 7, "{raw_id}");
+            assert_eq!(&run[span], raw_id);
+        }
+
+        let rewrite_id = |doc: Document, literal: &str| {
+            let part = doc.doc_part_name.clone();
+            let xml = std::str::from_utf8(doc.package.get_part(&part).unwrap())
+                .unwrap()
+                .to_owned();
+            let needle = r#"<wp:docPr id="31""#;
+            assert_eq!(xml.matches(needle).count(), 1);
+            let replaced = xml.replacen(needle, &format!(r#"<wp:docPr id="{literal}""#), 1);
+            let mut pkg = doc.package;
+            pkg.set_part(&part, replaced.into_bytes());
+            Document::from_package(pkg).unwrap()
+        };
+
+        // Matching decoded numeric IDs (`&#55;` and `&#x37;`) trigger drawing
+        // debt and settle cleanly on accept and reject.
+        let mut original = rewrite_id(q3321_drawing_document(914400, 31), "&#55;");
+        let edited = rewrite_id(q3321_drawing_document(924400, 31), "&#x37;");
+        original
+            .compare(&edited, "C1D3", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let pending = original.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending).unwrap();
+        assert!(reopened.package.get_part(DRAWING_DEBT_PART).is_some());
+        for accept in [true, false] {
+            let mut doc = Document::from_bytes(&pending).unwrap();
+            if accept {
+                doc.accept_all().unwrap();
+            } else {
+                doc.reject_all().unwrap();
+            }
+            let settled = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+            q3508_assert_consumed(&settled);
+            let counts = qualified_drawing_id_counts(
+                settled.package.get_part(&settled.doc_part_name).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(counts.get(&7), Some(&1));
+        }
+
+        // Differing decoded numeric IDs (`&#55;` vs `&#56;`) must not fail
+        // parse and must not allocate drawing debt for the main part.
+        let mut original_diff = rewrite_id(q3321_drawing_document(914400, 31), "&#55;");
+        let edited_diff = rewrite_id(q3321_drawing_document(924400, 31), "&#56;");
+        original_diff
+            .compare(&edited_diff, "C1D3", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let (_, diff_rec) = q3508_pending_record(&original_diff);
+        assert!(
+            !diff_rec["rows"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|row| row["part"].as_str() == Some(original_diff.doc_part_name.as_str())),
+            "differing decoded IDs must not emit a debt row for main part: {diff_rec}"
+        );
+        let counts = qualified_drawing_id_counts(
+            original_diff
+                .package
+                .get_part(&original_diff.doc_part_name)
+                .unwrap(),
+        )
+        .unwrap();
+        assert_eq!(counts.get(&7), Some(&1));
+        assert_eq!(counts.get(&8), Some(&1));
+    }
+
+    #[test]
+    fn s961_batch2_c1_d4_mc_choice_compatibility_drawing_debt_under_default_compare() {
+        use super::*;
+        let make = |text: &str| {
+            issue425_anchored_policy_fixture(
+                &format!("<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"),
+                true,
+            )
+        };
+        let mut old = make("Default old choice.");
+        let new = make("Default new choice.");
+        let fallback = |run: &str| {
+            let start = run.find("<mc:Fallback>").unwrap();
+            let end = run.find("</mc:Fallback>").unwrap() + "</mc:Fallback>".len();
+            run[start..end].to_owned()
+        };
+        let before = q3508_physical_drawings(&old, ExtendedDrawingRole::Compatibility);
+        let literal = fallback(&before[0].2);
+        let original_id = before[0].0[0];
+
+        // Default ComparisonOptions has ignore_formatting: false.
+        old.compare(&new, "C1D4", "2026-12-10T00:00:00Z").unwrap();
+        let pending = old.to_bytes().unwrap();
+        let actual = Document::from_bytes(&pending).unwrap();
+        let (_, record) = q3508_pending_record(&actual);
+        let rows = record["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0]["extended"]["role"], "compatibility");
+        let drawings = q3508_physical_drawings(&actual, ExtendedDrawingRole::Compatibility);
+        assert_eq!(drawings.len(), 2);
+        assert_eq!(drawings[0].0, [original_id]);
+        assert_ne!(drawings[1].0, [original_id]);
+
+        for (accept, text) in [
+            (true, "Default new choice."),
+            (false, "Default old choice."),
+        ] {
+            let mut resolved = Document::from_bytes(&pending).unwrap();
+            if accept {
+                resolved.accept_all().unwrap();
+            } else {
+                resolved.reject_all().unwrap();
+            }
+            let settled = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+            q3508_assert_consumed(&settled);
+            let drawings = q3508_physical_drawings(&settled, ExtendedDrawingRole::Compatibility);
+            assert_eq!(drawings.len(), 1);
+            assert_eq!(drawings[0].0, [original_id]);
+            assert!(drawings[0].2.contains(text));
+            assert_eq!(fallback(&drawings[0].2), literal);
+        }
+    }
+
+    #[test]
+    fn s961_batch2_c1_s1_textbox_picture_debt_in_table_and_content_control() {
+        use super::*;
+        let wrap = |doc: Document, wrapper: &str| {
+            let part = doc.doc_part_name.clone();
+            let source = std::str::from_utf8(doc.package.get_part(&part).unwrap())
+                .unwrap()
+                .to_owned();
+            let (body_range, _) = main_body_source(source.as_bytes()).unwrap();
+            let body_inner = &source[body_range.clone()];
+            let p_start = body_inner.find("<w:p").unwrap();
+            let p_end = body_inner.rfind("</w:p>").unwrap() + "</w:p>".len();
+            let para = &body_inner[p_start..p_end];
+            let wrapped = match wrapper {
+                "table" => format!("<w:tbl><w:tr><w:tc>{para}</w:tc></w:tr></w:tbl>"),
+                "sdt" => format!("<w:sdt><w:sdtContent>{para}</w:sdtContent></w:sdt>"),
+                _ => unreachable!(),
+            };
+            let mut new_body = String::new();
+            new_body.push_str(&body_inner[..p_start]);
+            new_body.push_str(&wrapped);
+            new_body.push_str(&body_inner[p_end..]);
+            let mut updated = String::new();
+            updated.push_str(&source[..body_range.start]);
+            updated.push_str(&new_body);
+            updated.push_str(&source[body_range.end..]);
+            let mut pkg = doc.package;
+            pkg.set_part(&part, updated.into_bytes());
+            Document::from_bytes(&Document::from_package(pkg).unwrap().to_bytes().unwrap()).unwrap()
+        };
+
+        for wrapper in ["table", "sdt"] {
+            let mut old = wrap(q3508_typed_input("Old nested.", false), wrapper);
+            let new = wrap(q3508_typed_input("New nested.", true), wrapper);
+            old.compare(&new, "C1S1", "2026-12-10T00:00:00Z").unwrap();
+            let pending = old.to_bytes().unwrap();
+            let reopened = Document::from_bytes(&pending).unwrap();
+            let (_, record) = q3508_pending_record(&reopened);
+            let rows = record["rows"].as_array().unwrap();
+            assert_eq!(rows.len(), 1, "{wrapper}");
+            assert_eq!(rows[0]["extended"]["role"], "textbox-picture", "{wrapper}");
+            for accept in [true, false] {
+                let mut resolved = Document::from_bytes(&pending).unwrap();
+                if accept {
+                    resolved.accept_all().unwrap();
+                } else {
+                    resolved.reject_all().unwrap();
+                }
+                let settled = Document::from_bytes(&resolved.to_bytes().unwrap()).unwrap();
+                q3508_assert_consumed(&settled);
+                let counts = qualified_drawing_id_counts(
+                    settled.package.get_part(&settled.doc_part_name).unwrap(),
+                )
+                .unwrap();
+                assert!(
+                    counts.values().all(|&count| count == 1),
+                    "{wrapper} accept={accept}: {counts:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn s961_batch2_c1_s2_case_variant_drawing_debt_part_recognized_and_cleaned() {
+        use super::*;
+        const UPPER_PART: &str = "/customXml/RDOCXCOMPARISONDrawingDebt.xml";
+
+        // Case 1: existing case-variant debt part refuses comparison atomically.
+        let mut conflict = q3321_drawing_document(914400, 31);
+        let edited = q3321_drawing_document(924400, 31);
+        conflict.package.set_part(UPPER_PART, b"<other/>".to_vec());
+        let before = conflict.to_bytes().unwrap();
+        assert!(
+            conflict
+                .compare(&edited, "C1S2", "2026-12-10T00:00:00Z")
+                .is_err()
+        );
+        assert_eq!(conflict.to_bytes().unwrap(), before);
+
+        // Case 2: resolution recognizes and cleans up a case-variant debt part.
+        let mut original = q3321_drawing_document(914400, 31);
+        original
+            .compare(&edited, "C1S2", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let debt_bytes = original
+            .package
+            .get_part(DRAWING_DEBT_PART)
+            .unwrap()
+            .to_vec();
+        let main = original.doc_part_name.clone();
+        let mut pkg = original.package;
+        pkg.remove_part(DRAWING_DEBT_PART);
+        pkg.content_types.remove_override(DRAWING_DEBT_PART);
+        pkg.set_part(UPPER_PART, debt_bytes);
+        pkg.content_types
+            .add_override(UPPER_PART, "application/xml");
+        let upper_target = crate::document::relative_target(&main, UPPER_PART);
+        for rel in &mut pkg.get_or_create_part_rels(&main).items {
+            if is_drawing_debt_part(&OpcPackage::resolve_rel_target(&main, &rel.target)) {
+                rel.target = upper_target.clone();
+            }
+        }
+        let variant_bytes = Document::from_package(pkg).unwrap().to_bytes().unwrap();
+
+        for accept in [true, false] {
+            let mut doc = Document::from_bytes(&variant_bytes).unwrap();
+            if accept {
+                doc.accept_all().unwrap();
+            } else {
+                doc.reject_all().unwrap();
+            }
+            let settled = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+            assert!(
+                !settled
+                    .package
+                    .parts
+                    .keys()
+                    .any(|key| is_drawing_debt_part(key))
+            );
+            assert!(
+                !settled
+                    .package
+                    .content_types
+                    .overrides
+                    .keys()
+                    .any(|key| is_drawing_debt_part(key))
+            );
+            let counts = qualified_drawing_id_counts(
+                settled.package.get_part(&settled.doc_part_name).unwrap(),
+            )
+            .unwrap();
+            assert_eq!(counts.get(&31), Some(&1));
+        }
+    }
+
+    #[test]
+    fn s961_batch2_c1_s5_and_c_d2_drawing_debt_tamper_malformed_and_schema_round_trip() {
+        use super::*;
+        // Round-trip all three schema versions (v1, v2, v3) through save/reopen
+        // and both accept_all and reject_all.
+        let v1_bytes = {
+            let mut doc = q3321_drawing_document(914400, 31);
+            let edited = q3321_drawing_document(924400, 31);
+            doc.compare(&edited, "CD2", "2026-12-10T00:00:00Z").unwrap();
+            let (_, rec) = q3508_pending_record(&doc);
+            assert_eq!(rec["version"], 1);
+            doc.to_bytes().unwrap()
+        };
+        let v2_bytes = {
+            let mut doc = q3508_typed_input("V2 old", false);
+            let edited = q3508_typed_input("V2 new", true);
+            doc.compare(&edited, "CD2", "2026-12-10T00:00:00Z").unwrap();
+            let (_, rec) = q3508_pending_record(&doc);
+            assert_eq!(rec["version"], 2);
+            doc.to_bytes().unwrap()
+        };
+        let v3_bytes = {
+            let (mut doc, _, _) = q3656_move_pending();
+            let (_, rec) = q3508_pending_record(&doc);
+            assert_eq!(rec["version"], 3);
+            doc.to_bytes().unwrap()
+        };
+        for (label, bytes) in [("v1", &v1_bytes), ("v2", &v2_bytes), ("v3", &v3_bytes)] {
+            for accept in [true, false] {
+                let mut doc = Document::from_bytes(bytes).unwrap();
+                if accept {
+                    doc.accept_all().unwrap();
+                } else {
+                    doc.reject_all().unwrap();
+                }
+                let settled = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+                q3508_assert_consumed(&settled);
+                assert!(
+                    settled.story_revisions().unwrap().is_empty(),
+                    "{label} accept={accept}"
+                );
+            }
+        }
+
+        // Tamper and malformed payload refusals on v1 must fail atomically.
+        let v1_doc = Document::from_bytes(&v1_bytes).unwrap();
+        let (_, v1_rec) = q3508_pending_record(&v1_doc);
+        let mut bad_version = v1_rec.clone();
+        bad_version["version"] = serde_json::json!(99);
+        let mut bad_hash = v1_rec.clone();
+        bad_hash["rows"][0]["source_hash"] = serde_json::json!(vec![0u8; 32]);
+        let mut bad_range = v1_rec.clone();
+        bad_range["rows"][0]["old"]["range"] = serde_json::json!([0, 1]);
+        let payloads: Vec<(&str, Vec<u8>)> = vec![
+            (
+                "invalid-base64",
+                format!("{DRAWING_DEBT_OPEN}!!!not-base64!!!{DRAWING_DEBT_CLOSE}").into_bytes(),
+            ),
+            (
+                "malformed-json",
+                format!(
+                    "{DRAWING_DEBT_OPEN}{}{DRAWING_DEBT_CLOSE}",
+                    base64::engine::general_purpose::STANDARD.encode(b"{not-json")
+                )
+                .into_bytes(),
+            ),
+            (
+                "unsupported-version",
+                format!(
+                    "{DRAWING_DEBT_OPEN}{}{DRAWING_DEBT_CLOSE}",
+                    base64::engine::general_purpose::STANDARD
+                        .encode(serde_json::to_vec(&bad_version).unwrap())
+                )
+                .into_bytes(),
+            ),
+            (
+                "tampered-source-hash",
+                format!(
+                    "{DRAWING_DEBT_OPEN}{}{DRAWING_DEBT_CLOSE}",
+                    base64::engine::general_purpose::STANDARD
+                        .encode(serde_json::to_vec(&bad_hash).unwrap())
+                )
+                .into_bytes(),
+            ),
+            (
+                "tampered-range",
+                format!(
+                    "{DRAWING_DEBT_OPEN}{}{DRAWING_DEBT_CLOSE}",
+                    base64::engine::general_purpose::STANDARD
+                        .encode(serde_json::to_vec(&bad_range).unwrap())
+                )
+                .into_bytes(),
+            ),
+        ];
+        for (label, payload) in payloads {
+            let mut tampered = Document::from_bytes(&v1_bytes).unwrap();
+            tampered.package.set_part(DRAWING_DEBT_PART, payload);
+            let tampered_bytes = tampered.to_bytes().unwrap();
+            let mut doc = Document::from_bytes(&tampered_bytes).unwrap();
+            assert!(doc.accept_all().is_err(), "{label} must refuse");
+            assert_eq!(doc.to_bytes().unwrap(), tampered_bytes, "{label} atomic");
+        }
+
+        // C1-S5: v3 MoveDrawingDebt::from_record rejects mismatched payload_hash
+        // or content_type between graphs[0] and graphs[1].
+        let v3_doc = Document::from_bytes(&v3_bytes).unwrap();
+        let (_, v3_rec) = q3508_pending_record(&v3_doc);
+        let move_obj = &v3_rec["rows"][0]["move"];
+        assert!(MoveDrawingDebt::from_record(move_obj).is_some());
+        let mut mismatched_hash = move_obj.clone();
+        mismatched_hash["graphs"][1]["payload_hash"][0] = serde_json::json!(
+            (mismatched_hash["graphs"][1]["payload_hash"][0]
+                .as_u64()
+                .unwrap()
+                ^ 0xff)
+        );
+        assert!(MoveDrawingDebt::from_record(&mismatched_hash).is_none());
+        let mut mismatched_type = move_obj.clone();
+        mismatched_type["graphs"][1]["content_type"] = serde_json::json!("image/jpeg");
+        assert!(MoveDrawingDebt::from_record(&mismatched_type).is_none());
+    }
+
+    #[test]
+    fn s961_batch2_b_s1_compact_q4170_rejection_reuses_destination_work() {
+        use super::*;
+        let mut original = Document::new();
+        original.add_paragraph("Alpha original paragraph.");
+        original.add_paragraph("Beta unchanged paragraph.");
+        let original_bytes = original.to_bytes().unwrap();
+        let mut edited = Document::from_bytes(&original_bytes).unwrap();
+        edited
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text("Alpha edited paragraph.")
+            .unwrap();
+        let edited_bytes = edited.to_bytes().unwrap();
+
+        let mut target = Document::from_bytes(&original_bytes).unwrap();
+        let edited = Document::from_bytes(&edited_bytes).unwrap();
+        let window = Fx294WorkWindow::begin();
+        let diagnostics = target
+            .compare(&edited, "BS1", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let work = window.finish().rejection;
+        assert!(diagnostics.is_empty());
+        assert_eq!(work.reused, 1);
+        assert_eq!(work.operations[..5], [[1, 1]; 5]);
+        assert_eq!(work.operations[5..10], [[0, 0]; 5]);
+        assert_eq!(work.operations[10], [1, 1]);
+        assert_eq!(work.visited, 6);
+        assert_eq!(work.order[..work.visited], [0, 1, 2, 3, 4, 10]);
+        assert_eq!(work.absent[4], 1);
+        assert_eq!(work.absent[9], 0);
+        assert_eq!(work.absent[10], 1);
+    }
+
+    #[test]
+    fn s961_batch2_b_s2_q4013_duplicate_counter_is_wired_and_zero_on_public_compare() {
+        use super::*;
+        let mut original = Document::new();
+        original.add_paragraph("First paragraph.");
+        original.add_paragraph("Second paragraph.");
+        let original_bytes = original.to_bytes().unwrap();
+        let mut edited = Document::from_bytes(&original_bytes).unwrap();
+        edited
+            .paragraph_mut(0)
+            .unwrap()
+            .set_text("First revised.")
+            .unwrap();
+        let edited_bytes = edited.to_bytes().unwrap();
+
+        let mut target = Document::from_bytes(&original_bytes).unwrap();
+        let edited = Document::from_bytes(&edited_bytes).unwrap();
+        let window = Fx294WorkWindow::begin();
+        let diagnostics = target
+            .compare(&edited, "BS2", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let work = window.finish();
+        assert!(diagnostics.is_empty());
+        for (role, measured) in work.property[..4].iter().enumerate() {
+            assert!(
+                measured.collector[0] > 0 && measured.collector[0] == measured.collector[1],
+                "role {role}: {measured:?}"
+            );
+            assert_eq!(measured.duplicate, [0; 3], "role {role}: {measured:?}");
+        }
+
+        // Direct sensitivity probe: calling empty_property_source outside
+        // collect_source_properties increments the duplicate counter.
+        let sample = format!(r#"<w:p xmlns:w="{W_NS}"><w:pPr/><w:r><w:t>x</w:t></w:r></w:p>"#);
+        let probe_window = Fx294WorkWindow::begin();
+        {
+            let _role = Q4013PropertyRole::enter(0);
+            let _ = empty_property_source(&sample).unwrap();
+        }
+        let probe = probe_window.finish();
+        assert_eq!(probe.property[0].duplicate, [1, 1, sample.len()]);
+        assert_eq!(probe.property[0].collector, [0; 3]);
+    }
+
+    #[test]
+    fn s961_batch2_a_s2_new_justification_passthrough_and_opaque_ppr_rejection() {
+        use super::*;
+        // Positive new_justification pass-through: adding jc on a pPr with an
+        // opaque child and w bound to W_NS emits bare <w:jc w:val="center"/>
+        // without redundant xmlns:w, and rejection preserves the opaque child once.
+        let make_ppr_doc = |inner_ppr: &str| {
+            let mut doc = Document::new();
+            let part = doc.doc_part_name.clone();
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:a-s2"><w:body><w:p><w:pPr>{inner_ppr}</w:pPr><w:r><w:t>Keep</w:t></w:r></w:p></w:body></w:document>"#
+            );
+            doc.package.set_part(&part, xml.into_bytes());
+            Document::from_bytes(
+                &Document::from_package(doc.package)
+                    .unwrap()
+                    .to_bytes()
+                    .unwrap(),
+            )
+            .unwrap()
+        };
+        let mut original = make_ppr_doc(r#"<x:ext x:k="1"/>"#);
+        let edited = make_ppr_doc(r#"<w:jc w:val="center"/>"#);
+        original
+            .compare(&edited, "AS2", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let pending_xml =
+            std::str::from_utf8(original.package.get_part(&original.doc_part_name).unwrap())
+                .unwrap()
+                .to_owned();
+        assert!(
+            pending_xml.contains(r#"<w:jc w:val="center"/>"#),
+            "{pending_xml}"
+        );
+        assert!(
+            !pending_xml.contains(&format!(r#"<w:jc w:val="center" xmlns:w="{W_NS}""#)),
+            "{pending_xml}"
+        );
+        let pending_bytes = original.to_bytes().unwrap();
+
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        rejected.reject_all().unwrap();
+        let rejected_xml =
+            std::str::from_utf8(rejected.package.get_part(&rejected.doc_part_name).unwrap())
+                .unwrap()
+                .to_owned();
+        assert_eq!(rejected_xml.matches("<x:ext").count(), 1, "{rejected_xml}");
+        assert!(!rejected_xml.contains("<w:jc"), "{rejected_xml}");
+
+        // Negative new_justification pass-through: when destination does not
+        // bind xmlns:w to W_NS, patch_property_source must not bypass source_child.
+        let ids = IdAllocator::new(HashSet::new());
+        let foreign_scope = vec![("xmlns:w".to_owned(), "urn:foreign".to_owned())];
+        let patched = patch_property_source(
+            "<w:pPr/>",
+            &format!(r#"<w:pPr xmlns:w="{W_NS}"><w:jc w:val="center"/></w:pPr>"#),
+            Some(&format!(
+                r#"<q:pPr xmlns:q="{W_NS}"><x:ext xmlns:x="urn:a-s2"/></q:pPr>"#
+            )),
+            &ids,
+            Some((rdocx_oxml::shared::ST_Jc::Center, &foreign_scope)),
+        )
+        .unwrap();
+        assert!(
+            patched.contains(&format!(r#"<w:jc w:val="center" xmlns:w="{W_NS}"/>"#)),
+            "foreign w scope must retain explicit xmlns:w binding on jc: {patched}"
+        );
+
+        // Negative prior_represents_current_opaque_children: differing opaque
+        // child or comment gap in pPr prevents dropping current opaque children.
+        for bad_ppr in [
+            r#"<w:pPr><x:ext x:k="current"/><w:jc w:val="center"/><w:pPrChange w:id="1" w:author="AS2"><w:pPr><x:ext x:k="prior"/></w:pPr></w:pPrChange></w:pPr>"#,
+            r#"<w:pPr><!--gap--><x:ext x:k="1"/><w:jc w:val="center"/><w:pPrChange w:id="1" w:author="AS2"><w:pPr><x:ext x:k="1"/></w:pPr></w:pPrChange></w:pPr>"#,
+        ] {
+            let mut doc = Document::new();
+            let part = doc.doc_part_name.clone();
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:a-s2"><w:body><w:p>{bad_ppr}<w:r><w:t>Keep</w:t></w:r></w:p></w:body></w:document>"#
+            );
+            doc.package.set_part(&part, xml.into_bytes());
+            let mut doc = Document::from_package(doc.package).unwrap();
+            doc.reject_all().unwrap();
+            let out = std::str::from_utf8(doc.package.get_part(&part).unwrap())
+                .unwrap()
+                .to_owned();
+            assert!(
+                out.matches("<x:ext").count() >= 2,
+                "unmatched or non-plain-gap opaque children must not be deduplicated: {out}"
+            );
+        }
+    }
+
+    #[test]
+    fn s961_batch2_c1_n1_empty_mc_prefix_and_relocated_valid_xmlns_xml() {
+        use super::*;
+        const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        let add_existing_mc_attrs = |doc: Document| {
+            let part = doc.doc_part_name.clone();
+            let source = std::str::from_utf8(doc.package.get_part(&part).unwrap())
+                .unwrap()
+                .to_owned();
+            let tree = crate::revision::XmlTree::parse(source.as_bytes()).unwrap();
+            let run =
+                tree.elements
+                    .iter()
+                    .find(|node| {
+                        node.word
+                            && node.local == "r"
+                            && node.children.iter().any(|&c| {
+                                tree.elements[c].word && tree.elements[c].local == "drawing"
+                            })
+                    })
+                    .expect("drawing run");
+            let mut updated = source.clone();
+            updated.insert_str(
+                run.open_end - 1,
+                &format!(
+                    r#" xmlns:mc="{MC}" xmlns:ext="urn:prior" mc:Ignorable="ext" mc:PreserveAttributes="ext:keep""#
+                ),
+            );
+            let mut pkg = doc.package;
+            pkg.set_part(&part, updated.into_bytes());
+            Document::from_bytes(&Document::from_package(pkg).unwrap().to_bytes().unwrap()).unwrap()
+        };
+
+        let mut original = add_existing_mc_attrs(q3321_drawing_document(914400, 31));
+        let edited = add_existing_mc_attrs(q3321_drawing_document(924400, 31));
+        original
+            .compare(&edited, "C1N1", "2026-12-10T00:00:00Z")
+            .unwrap();
+        let pending_bytes = original.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let (_, rec) = q3508_pending_record(&reopened);
+        let main_row = rec["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["part"].as_str() == Some(reopened.doc_part_name.as_str()))
+            .expect("main row");
+        assert_eq!(main_row["mc_prefix"], "");
+        assert_eq!(main_row["prior_ignorable"], "ext");
+        assert_eq!(main_row["prior_preserve"], "ext:keep");
+        let main_xml =
+            std::str::from_utf8(reopened.package.get_part(&reopened.doc_part_name).unwrap())
+                .unwrap();
+        assert!(!main_xml.contains("xmlns:rdocxDrawingMc"));
+
+        // Both accept and reject restore the exact original MC attributes.
+        for accept in [true, false] {
+            let mut doc = Document::from_bytes(&pending_bytes).unwrap();
+            if accept {
+                doc.accept_all().unwrap();
+            } else {
+                doc.reject_all().unwrap();
+            }
+            let settled = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+            q3508_assert_consumed(&settled);
+            let xml =
+                std::str::from_utf8(settled.package.get_part(&settled.doc_part_name).unwrap())
+                    .unwrap();
+            assert!(xml.contains(r#"mc:Ignorable="ext""#), "{xml}");
+            assert!(xml.contains(r#"mc:PreserveAttributes="ext:keep""#), "{xml}");
+            assert!(!xml.contains("rdocxDrawing"), "{xml}");
+        }
+
+        // Crafted row with mc_prefix == "" but null prior_ignorable must refuse.
+        let mut bad_mc = rec.clone();
+        for row in bad_mc["rows"].as_array_mut().unwrap() {
+            if row["part"].as_str() == Some(reopened.doc_part_name.as_str()) {
+                row["prior_ignorable"] = serde_json::Value::Null;
+            }
+        }
+        let encoded =
+            base64::engine::general_purpose::STANDARD.encode(serde_json::to_vec(&bad_mc).unwrap());
+        let mut crafted = Document::from_bytes(&pending_bytes).unwrap();
+        crafted.package.set_part(
+            DRAWING_DEBT_PART,
+            format!("{DRAWING_DEBT_OPEN}{encoded}{DRAWING_DEBT_CLOSE}").into_bytes(),
+        );
+        let crafted_bytes = crafted.to_bytes().unwrap();
+        let mut doc = Document::from_bytes(&crafted_bytes).unwrap();
+        assert!(doc.accept_all().is_err());
+        assert_eq!(doc.to_bytes().unwrap(), crafted_bytes);
+
+        // Spec-valid explicit xmlns:xml on a relocated debt part must still be
+        // detected (and refuse resolution).
+        let mut relocated = Document::new();
+        relocated.add_paragraph("Plain");
+        let main = relocated.doc_part_name.clone();
+        let xml_with_rev = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:ins w:id="1" w:author="A"><w:r><w:t>X</w:t></w:r></w:ins></w:p></w:body></w:document>"#
+        );
+        relocated.package.set_part(&main, xml_with_rev.into_bytes());
+        relocated.package.set_part(
+            "/customXml/item9.xml",
+            format!(
+                r#"<rdocx:drawingIdDebt xmlns:xml="http://www.w3.org/XML/1998/namespace" xmlns:rdocx="{DRAWING_DEBT_NS}"/>"#
+            )
+            .into_bytes(),
+        );
+        relocated
+            .package
+            .get_or_create_part_rels(&main)
+            .add_with_id("RelocXml", COMMENT_COMPARISON_REL, "../customXml/item9.xml");
+        let mut relocated = Document::from_bytes(
+            &Document::from_package(relocated.package)
+                .unwrap()
+                .to_bytes()
+                .unwrap(),
+        )
+        .unwrap();
+        assert!(relocated.accept_all().is_err());
+
+        // Duplicate case-variant content-type override (both "application/xml")
+        // and duplicate case-variant part must each refuse atomically.
+        let mut dup_override = Document::from_bytes(&pending_bytes).unwrap();
+        dup_override.package.content_types.overrides.insert(
+            "/customXml/RDOCXCOMPARISONDrawingDebt.xml".to_owned(),
+            "application/xml".to_owned(),
+        );
+        assert_eq!(
+            dup_override
+                .package
+                .content_types
+                .overrides
+                .keys()
+                .filter(|k| is_drawing_debt_part(k))
+                .count(),
+            2
+        );
+        assert!(dup_override.accept_all().is_err());
+
+        let mut dup_part = Document::from_bytes(&pending_bytes).unwrap();
+        let raw_debt = dup_part
+            .package
+            .get_part(DRAWING_DEBT_PART)
+            .unwrap()
+            .to_vec();
+        dup_part.package.parts.insert(
+            "/customXml/RDOCXCOMPARISONDrawingDebt.xml".to_owned(),
+            std::sync::Arc::new(raw_debt),
+        );
+        assert_eq!(
+            dup_part
+                .package
+                .parts
+                .keys()
+                .filter(|k| is_drawing_debt_part(k))
+                .count(),
+            2
+        );
+        assert!(dup_part.accept_all().is_err());
+    }
 }
 
 #[cfg(test)]

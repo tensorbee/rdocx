@@ -130,32 +130,9 @@ struct DrawingDebtPart {
 fn drawing_move_record(
     row: &serde_json::Value,
 ) -> Result<Option<crate::comparison::MoveDrawingDebt>> {
-    if !crate::comparison::drawing_row_is_move(row) {
+    let Some(moved) = crate::comparison::drawing_move_row(row) else {
         return Ok(None);
-    }
-    let value = &row["move"];
-    let fields = [
-        "part",
-        "role",
-        "source_hash",
-        "locator",
-        "old",
-        "new",
-        "marker_prefix",
-        "mc_prefix",
-        "ignorable_key",
-        "preserve_key",
-        "prior_ignorable",
-        "prior_preserve",
-        "move",
-    ];
-    if row.as_object().is_none_or(|object| {
-        object.len() != fields.len() || fields.iter().any(|key| !object.contains_key(*key))
-    }) {
-        return Err(Error::Other(
-            "drawing inverse move row schema is invalid".into(),
-        ));
-    }
+    };
     for side in ["old", "new"] {
         let fields = [
             "range",
@@ -184,9 +161,7 @@ fn drawing_move_record(
             "drawing inverse move metadata is not paired".into(),
         ));
     }
-    crate::comparison::MoveDrawingDebt::from_record(value)
-        .map(Some)
-        .ok_or_else(|| Error::Other("drawing inverse move record is invalid".into()))
+    Ok(Some(moved))
 }
 
 struct SettledMoveDrawing {
@@ -259,8 +234,10 @@ fn settled_move_run<'a>(
             "settled move has no actual main-body run".into(),
         ));
     }
-    let context = tree
-        .source_scope(index)
+    let context = run
+        .parent
+        .map(|parent| tree.source_scope(parent))
+        .unwrap_or_default()
         .into_iter()
         .map(|(prefix, uri)| {
             (
@@ -499,7 +476,16 @@ fn validate_drawing_debt_mc(
     let element = &tree.elements[index];
     let marker = drawing_record_string(row, "marker_prefix")?;
     let mc = drawing_record_string(row, "mc_prefix")?;
-    for (prefix, uri) in [(marker, crate::comparison::DRAWING_DEBT_NS), (mc, MC)] {
+    if mc.is_empty() && !(row["prior_ignorable"].is_string() && row["prior_preserve"].is_string()) {
+        return Err(Error::Other(
+            "drawing inverse omitted MC prefix without prior MC attributes".into(),
+        ));
+    }
+    let mut required_decls = vec![(marker, crate::comparison::DRAWING_DEBT_NS)];
+    if !mc.is_empty() {
+        required_decls.push((mc, MC));
+    }
+    for (prefix, uri) in required_decls {
         if element
             .namespace_declarations
             .iter()
@@ -599,7 +585,7 @@ fn validate_drawing_debt_mc(
 // and stripping the physical occurrence marker. The retained root establishes
 // missing inverse evidence, without granting authority to any relocated row.
 fn has_relocated_drawing_debt(document: &Document) -> bool {
-    use crate::comparison::{COMMENT_COMPARISON_REL, DRAWING_DEBT_NS, DRAWING_DEBT_PART};
+    use crate::comparison::{COMMENT_COMPARISON_REL, DRAWING_DEBT_NS, is_drawing_debt_part};
     use quick_xml::name::PrefixDeclaration;
 
     let owner = &document.doc_part_name;
@@ -614,7 +600,7 @@ fn has_relocated_drawing_debt(document: &Document) -> bool {
                 && crate::document::relationship_is_internal(relationship)
         })
         .map(|relationship| oxml_opc::OpcPackage::resolve_rel_target(owner, &relationship.target))
-        .filter(|target| target != DRAWING_DEBT_PART)
+        .filter(|target| !is_drawing_debt_part(target))
         .peekable();
     let Some(first) = targets.next() else {
         return false;
@@ -635,12 +621,14 @@ fn has_relocated_drawing_debt(document: &Document) -> bool {
             |lookup| lookup.get_part(&target),
         );
         let is_owned = raw.is_some_and(|raw| {
-            let mut reader = quick_xml::NsReader::from_reader(raw);
+            let mut reader = quick_xml::Reader::from_reader(raw);
             loop {
                 match reader.read_event() {
                     Ok(Event::Start(root) | Event::Empty(root)) => {
                         let (local, prefix) = root.name().decompose();
-                        if local.as_ref() != b"drawingIdDebt" {
+                        if local.as_ref() != b"drawingIdDebt"
+                            || prefix.is_some_and(|p| matches!(p.as_ref(), b"xml" | b"xmlns"))
+                        {
                             return false;
                         }
                         let mut owned = false;
@@ -654,16 +642,24 @@ fn has_relocated_drawing_debt(document: &Document) -> bool {
                             ) else {
                                 return false;
                             };
-                            let root_binding = match (prefix, attribute.key.as_namespace_binding())
-                            {
-                                (None, Some(PrefixDeclaration::Default)) => true,
-                                (Some(prefix), Some(PrefixDeclaration::Named(name))) => {
-                                    prefix.as_ref() == name
+                            match (prefix, attribute.key.as_namespace_binding()) {
+                                (_, Some(PrefixDeclaration::Named(b"xmlns"))) => {
+                                    return false;
                                 }
-                                _ => false,
-                            };
-                            if root_binding {
-                                owned = value == DRAWING_DEBT_NS;
+                                (_, Some(PrefixDeclaration::Named(b"xml")))
+                                    if value != "http://www.w3.org/XML/1998/namespace" =>
+                                {
+                                    return false;
+                                }
+                                (None, Some(PrefixDeclaration::Default)) => {
+                                    owned = value == DRAWING_DEBT_NS;
+                                }
+                                (Some(prefix), Some(PrefixDeclaration::Named(name)))
+                                    if prefix.as_ref() == name =>
+                                {
+                                    owned = value == DRAWING_DEBT_NS;
+                                }
+                                _ => {}
                             }
                         }
                         return owned;
@@ -684,19 +680,30 @@ fn has_relocated_drawing_debt(document: &Document) -> bool {
 impl DrawingDebtReceiver {
     fn read(document: &Document) -> Self {
         let result = (|| -> Result<Vec<serde_json::Value>> {
-            let Some(raw) = document
+            let mut debt_parts = document
                 .package
-                .get_part(crate::comparison::DRAWING_DEBT_PART)
-            else {
+                .parts
+                .iter()
+                .filter(|(part, _)| crate::comparison::is_drawing_debt_part(part));
+            let Some((_, raw)) = debt_parts.next() else {
                 return Ok(Vec::new());
             };
-            if document
+            if debt_parts.next().is_some() {
+                return Err(Error::Other(
+                    "drawing inverse package part is duplicated".into(),
+                ));
+            }
+            let mut overrides = document
                 .package
                 .content_types
                 .overrides
-                .get(crate::comparison::DRAWING_DEBT_PART)
-                .is_none_or(|content| content != "application/xml")
-            {
+                .iter()
+                .filter(|(part, _)| crate::comparison::is_drawing_debt_part(part));
+            let valid_override = overrides
+                .next()
+                .is_some_and(|(_, content)| content == "application/xml")
+                && overrides.next().is_none();
+            if !valid_override {
                 return Err(Error::Other(
                     "drawing inverse content-type override is missing".into(),
                 ));
@@ -708,8 +715,9 @@ impl DrawingDebtReceiver {
                 .iter()
                 .any(|relationship| {
                     crate::document::relationship_is_internal(relationship)
-                        && oxml_opc::OpcPackage::resolve_rel_target("/", &relationship.target)
-                            == crate::comparison::DRAWING_DEBT_PART
+                        && crate::comparison::is_drawing_debt_part(
+                            &oxml_opc::OpcPackage::resolve_rel_target("/", &relationship.target),
+                        )
                 })
             {
                 return Err(Error::Other(
@@ -727,10 +735,12 @@ impl DrawingDebtReceiver {
                             .iter()
                             .filter(move |relationship| {
                                 crate::document::relationship_is_internal(relationship)
-                                    && oxml_opc::OpcPackage::resolve_rel_target(
-                                        owner,
-                                        &relationship.target,
-                                    ) == crate::comparison::DRAWING_DEBT_PART
+                                    && crate::comparison::is_drawing_debt_part(
+                                        &oxml_opc::OpcPackage::resolve_rel_target(
+                                            owner,
+                                            &relationship.target,
+                                        ),
+                                    )
                             })
                             .map(move |relationship| (owner, relationship))
                     });
@@ -812,6 +822,13 @@ impl DrawingDebtReceiver {
                         }
                     }
                     continue;
+                }
+                if row["old"]["pending"].as_bool() != Some(true)
+                    && row["new"]["pending"].as_bool() != Some(true)
+                {
+                    return Err(Error::Other(
+                        "drawing inverse row has no pending revision side".into(),
+                    ));
                 }
                 let Some(extended) = drawing_extended_record(row)? else {
                     continue;
@@ -1136,25 +1153,28 @@ impl DrawingDebtReceiver {
                     .collect::<Vec<_>>();
                 let raw_str =
                     std::str::from_utf8(raw).map_err(|error| Error::Other(error.to_string()))?;
+                let side = if side_name == "new" {
+                    crate::comparison::DrawingDebtSide::New
+                } else {
+                    crate::comparison::DrawingDebtSide::Old
+                };
                 if let Some(moved) = &moved {
-                    if moved
-                        .checked_run(raw_str, &context, usize::from(side_name == "new"))
-                        .is_none()
-                    {
+                    if moved.checked_run(raw_str, &context, side).is_none() {
                         return Err(Error::Other(
                             "drawing inverse move physical owner changed".into(),
                         ));
                     }
                 } else if let Some(extended) = &extended {
-                    extended.checked_run(raw_str, &context, usize::from(side_name == "new"))?;
+                    extended.checked_run(raw_str, &context, side)?;
                 } else {
-                    let id = crate::comparison::drawing_publication_id_span(raw_str, &context)
-                        .ok_or_else(|| {
-                            Error::Other(
-                                "drawing inverse lacks one direct qualified drawing".into(),
-                            )
-                        })?;
-                    if raw_str[id].parse::<u32>().ok() != Some(expected_id) {
+                    let (_, actual_id) =
+                        crate::comparison::drawing_publication_id_span(raw_str, &context)
+                            .ok_or_else(|| {
+                                Error::Other(
+                                    "drawing inverse lacks one direct qualified drawing".into(),
+                                )
+                            })?;
+                    if actual_id != expected_id {
                         return Err(Error::Other("drawing inverse physical id changed".into()));
                     }
                 }
@@ -1212,7 +1232,7 @@ fn drawing_remove_marker(
     let marker = drawing_record_string(row, "marker_prefix")?;
     let mc = drawing_record_string(row, "mc_prefix")?;
     let mut edits = Vec::<(Range<usize>, Vec<u8>)>::new();
-    for (key, prior, expected) in [
+    let mut expected_attrs = vec![
         (
             format!("{marker}:pending"),
             None,
@@ -1223,11 +1243,15 @@ fn drawing_remove_marker(
             None,
             crate::comparison::DRAWING_DEBT_NS.to_owned(),
         ),
-        (
+    ];
+    if !mc.is_empty() {
+        expected_attrs.push((
             format!("xmlns:{mc}"),
             None,
             "http://schemas.openxmlformats.org/markup-compatibility/2006".to_owned(),
-        ),
+        ));
+    }
+    expected_attrs.extend([
         (
             drawing_record_string(row, "ignorable_key")?.to_owned(),
             row["prior_ignorable"].as_str(),
@@ -1243,7 +1267,8 @@ fn drawing_remove_marker(
                 |prior| format!("{prior} {marker}:pending"),
             ),
         ),
-    ] {
+    ]);
+    for (key, prior, expected) in expected_attrs {
         let (name, start, end) =
             crate::field::attribute_source_span(&run[..opening], key.as_bytes()).ok_or_else(
                 || Error::Other("drawing inverse owned output attribute is missing".into()),
@@ -1268,23 +1293,23 @@ fn drawing_remove_marker(
     let extended = drawing_extended_record(row)?;
     if let Some(moved) = &moved {
         let span = moved
-            .checked_run(text, context, 1)
+            .checked_run(text, context, crate::comparison::DrawingDebtSide::New)
             .ok_or_else(|| Error::Other("drawing inverse move output changed".into()))?;
         if restore {
             edits.push((span, moved.to_literal.as_bytes().to_vec()));
         }
     } else if let Some(extended) = &extended {
-        let physical = extended.checked_run(text, context, 1)?;
+        let physical =
+            extended.checked_run(text, context, crate::comparison::DrawingDebtSide::New)?;
         if restore {
             for ((span, _), entry) in physical.ids.into_iter().zip(&extended.ids) {
                 edits.push((span, entry.insertion_literal.as_bytes().to_vec()));
             }
         }
     } else if restore {
-        let span = crate::comparison::drawing_publication_id_span(text, context)
+        let (span, actual_id) = crate::comparison::drawing_publication_id_span(text, context)
             .ok_or_else(|| Error::Other("drawing inverse output lost its actual drawing".into()))?;
-        if text[span.clone()].parse::<u32>().ok() != Some(drawing_record_u32(row, "temporary_id")?)
-        {
+        if actual_id != drawing_record_u32(row, "temporary_id")? {
             return Err(Error::Other(
                 "drawing inverse output temporary id changed".into(),
             ));
@@ -1312,19 +1337,19 @@ fn drawing_remove_marker(
 }
 
 // Transport untouched pending roots through this exact actual splice recipe.
-fn drawing_range_after_edits(
+fn drawing_range_after_edit_lens(
     range: Range<usize>,
-    edits: &[(Range<usize>, Vec<u8>)],
+    edits: &[(Range<usize>, usize)],
 ) -> Result<Range<usize>> {
     let mut removed = 0usize;
     let mut inserted = 0usize;
-    for (edit, bytes) in edits {
+    for (edit, inserted_len) in edits {
         if edit.end <= range.start {
             removed = removed
                 .checked_add(edit.len())
                 .ok_or_else(|| Error::Other("drawing inverse recipe removal overflow".into()))?;
             inserted = inserted
-                .checked_add(bytes.len())
+                .checked_add(*inserted_len)
                 .ok_or_else(|| Error::Other("drawing inverse recipe insertion overflow".into()))?;
         } else if edit.start < range.end {
             return Err(Error::Other(
@@ -1346,7 +1371,104 @@ fn drawing_range_after_edits(
     }
 }
 
+fn drawing_range_after_edits(
+    range: Range<usize>,
+    edits: &[(Range<usize>, Vec<u8>)],
+) -> Result<Range<usize>> {
+    let lens = edits
+        .iter()
+        .map(|(edit, bytes)| (edit.clone(), bytes.len()))
+        .collect::<Vec<_>>();
+    drawing_range_after_edit_lens(range, &lens)
+}
+
 impl DrawingDebtReceiver {
+    pub(crate) fn apply_part_edits(
+        &mut self,
+        part: &str,
+        before_bytes: &[u8],
+        after_bytes: &[u8],
+        edits: &[(Range<usize>, usize)],
+    ) -> Result<()> {
+        if self.pending.is_some() || self.rows.is_empty() || edits.is_empty() {
+            return Ok(());
+        }
+        let before_hash = Sha256::digest(before_bytes).to_vec();
+        let after_hash = Sha256::digest(after_bytes).to_vec();
+        let mut rendered_part = false;
+        for trace in &mut self.prepared {
+            if !trace.part.eq_ignore_ascii_case(part) {
+                continue;
+            }
+            if let Some((mapped, observed_hash)) = &mut trace.rendered {
+                rendered_part = true;
+                if observed_hash.as_slice() != before_hash.as_slice() {
+                    return Err(Error::Other(
+                        "drawing inverse rendered source changed before commit".into(),
+                    ));
+                }
+                for slot in mapped.iter_mut() {
+                    if let Some(range) = slot.take() {
+                        let shifted = drawing_range_after_edit_lens(range.clone(), edits)?;
+                        let before_slice = before_bytes.get(range).ok_or_else(|| {
+                            Error::Other(
+                                "drawing inverse rendered owner exceeds prior source".into(),
+                            )
+                        })?;
+                        let after_slice = after_bytes.get(shifted.clone()).ok_or_else(|| {
+                            Error::Other(
+                                "drawing inverse custody-shifted rendered owner exceeds output"
+                                    .into(),
+                            )
+                        })?;
+                        if before_slice != after_slice {
+                            return Err(Error::Other(
+                                "drawing inverse custody-shifted rendered owner bytes changed"
+                                    .into(),
+                            ));
+                        }
+                        *slot = Some(shifted);
+                    }
+                }
+                *observed_hash = after_hash.clone();
+            }
+        }
+        if !rendered_part {
+            let hash_json = serde_json::json!(after_hash);
+            for row in &mut self.rows {
+                if !row["part"]
+                    .as_str()
+                    .is_some_and(|row_part| row_part.eq_ignore_ascii_case(part))
+                {
+                    continue;
+                }
+                if !drawing_record_hash_matches(&row["source_hash"], before_bytes) {
+                    return Err(Error::Other(
+                        "drawing inverse story source changed before custody settlement".into(),
+                    ));
+                }
+                for side in ["old", "new"] {
+                    if let Some(range) = drawing_record_range(&row[side])? {
+                        let range = drawing_range_after_edit_lens(range, edits)?;
+                        let raw = after_bytes.get(range.clone()).ok_or_else(|| {
+                            Error::Other(
+                                "drawing inverse custody-shifted owner exceeds output".into(),
+                            )
+                        })?;
+                        if !drawing_record_hash_matches(&row[side]["hash"], raw) {
+                            return Err(Error::Other(
+                                "drawing inverse custody-shifted owner bytes changed".into(),
+                            ));
+                        }
+                        row[side]["range"] = serde_json::json!([range.start, range.end]);
+                    }
+                }
+                row["source_hash"] = hash_json.clone();
+            }
+        }
+        Ok(())
+    }
+
     fn finish(
         &mut self,
         candidate: &mut Document,
@@ -1597,10 +1719,17 @@ impl DrawingDebtReceiver {
                 candidate
                     .package
                     .remove_part(crate::comparison::DRAWING_DEBT_PART);
-                candidate
+                let override_keys: Vec<String> = candidate
                     .package
                     .content_types
-                    .remove_override(crate::comparison::DRAWING_DEBT_PART);
+                    .overrides
+                    .keys()
+                    .filter(|key| crate::comparison::is_drawing_debt_part(key))
+                    .cloned()
+                    .collect();
+                for key in override_keys {
+                    candidate.package.content_types.remove_override(&key);
+                }
                 if let Some(relationships) = candidate
                     .package
                     .get_part_rels_mut(&candidate.doc_part_name)
@@ -1608,10 +1737,12 @@ impl DrawingDebtReceiver {
                     relationships.items.retain(|relationship| {
                         relationship.rel_type != crate::comparison::COMMENT_COMPARISON_REL
                             || !crate::document::relationship_is_internal(relationship)
-                            || oxml_opc::OpcPackage::resolve_rel_target(
-                                &candidate.doc_part_name,
-                                &relationship.target,
-                            ) != crate::comparison::DRAWING_DEBT_PART
+                            || !crate::comparison::is_drawing_debt_part(
+                                &oxml_opc::OpcPackage::resolve_rel_target(
+                                    &candidate.doc_part_name,
+                                    &relationship.target,
+                                ),
+                            )
                     });
                 }
             }
@@ -2791,10 +2922,15 @@ impl Document {
                 .ok_or_else(|| Error::Other("resolved revision count overflowed".to_owned()))?;
         }
         if resolved == 0 {
-            if (matches!(scope, RevisionScope::All) || drawing_debt.selected_locator)
-                && let Some(error) = drawing_debt.pending.take()
-            {
-                return Err(error);
+            if matches!(scope, RevisionScope::All) || drawing_debt.selected_locator {
+                if let Some(error) = drawing_debt.pending.take() {
+                    return Err(error);
+                }
+                if matches!(scope, RevisionScope::All) && !drawing_debt.rows.is_empty() {
+                    return Err(Error::Other(
+                        "drawing inverse story was not actually visited".into(),
+                    ));
+                }
             }
             return Ok(0);
         }
@@ -2810,6 +2946,7 @@ impl Document {
             footnote_was_pending,
             ordinary_owner_removed,
             publication.as_deref_mut(),
+            Some(&mut drawing_debt),
         )?;
         candidate.reconcile_comment_removal(self)?;
         drawing_debt.finish(&mut candidate, resolution, &scope)?;
@@ -4962,6 +5099,10 @@ impl<'a> XmlTree<'a> {
 
     // Completeness comes from the actual parsed owners in this story.
     // Drawing preparation and exterior observer checks remain separate.
+    // RevisionScope::All stays on the normal full-document resolution routes
+    // because partial-author exterior admission was scoped strictly to
+    // single-author selection over prepared drawing rows without altering
+    // full-document accept_all or reject_all semantics.
     fn has_complete_author_selection(&self, scope: &RevisionScope<'_>) -> bool {
         if !matches!(scope, RevisionScope::Author(_)) {
             return false;
@@ -7271,7 +7412,9 @@ impl<'a> XmlTree<'a> {
         let body_index = control.parent?;
         let body = self.elements.get(body_index)?;
         let document = self.elements.get(body.parent?)?;
-        if !body.word
+        if body.parent != Some(self.root)
+            || !self.semantic_element(self.root)
+            || !body.word
             || body.local != "body"
             || !body.modeled
             || !self.semantic_element(body_index)
@@ -7440,8 +7583,9 @@ impl<'a> XmlTree<'a> {
             if properties.len() != 1 || paragraph.children.first() != properties.first() {
                 return None;
             }
-            // The merge discards every earlier shell and pPr. Admit only the
-            // actual finite property grammar, with no opaque attributes/gaps.
+            // The merge keeps the first paragraph's shell and discards every
+            // later paragraph's shell and pPr. Admit only the actual finite
+            // property grammar, with no opaque attributes or gaps.
             let retained = !self.paragraph_mark_removes(index, state);
             let retained_root_reject =
                 root_body && retained && matches!(state.resolution, Resolution::Reject);
@@ -16631,4 +16775,147 @@ fn q3771_complete_author_selection_requires_every_parsed_revision() {
     let no_revisions = source(r#"<w:r><w:t>Plain</w:t></w:r>"#);
     let tree = XmlTree::parse(no_revisions.as_bytes()).unwrap();
     assert!(!tree.has_complete_author_selection(&RevisionScope::Author("Reviewer")));
+}
+
+#[cfg(test)]
+#[test]
+fn s961_batch2_d_s3_author_scope_accept_reject_with_drawing_debt_and_exterior_merge() {
+    // Compare two documents with a direct drawing change plus an adjacent
+    // paragraph edit under author "Alice", then verify complete author-scope
+    // accept and reject both consume drawing debt and settle cleanly, while
+    // adding a second author "Bob" causes partial author-scope resolution of
+    // an exterior paragraph merge / drawing pair to stay bounded.
+    let mut base = Document::new();
+    base.add_paragraph("Lead paragraph.");
+    let png = [
+        0x89u8, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00,
+        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    base.add_picture(
+        &png,
+        "pic.png",
+        crate::Length::inches(1.0),
+        crate::Length::inches(1.0),
+    );
+    let base_bytes = base.to_bytes().unwrap();
+
+    let mut edited = Document::from_bytes(&base_bytes).unwrap();
+    edited
+        .paragraph_mut(0)
+        .unwrap()
+        .set_text("Lead revised.")
+        .unwrap();
+    let edited_part = edited.doc_part_name.clone();
+    let edited_xml = std::str::from_utf8(edited.package.get_part(&edited_part).unwrap())
+        .unwrap()
+        .replacen(r#"cx="914400""#, r#"cx="924400""#, 1);
+    edited
+        .package
+        .set_part(&edited_part, edited_xml.into_bytes());
+    let edited = Document::from_bytes(
+        &Document::from_package(edited.package)
+            .unwrap()
+            .to_bytes()
+            .unwrap(),
+    )
+    .unwrap();
+
+    let mut compared = Document::from_bytes(&base_bytes).unwrap();
+    compared
+        .compare(&edited, "Alice", "2026-12-10T00:00:00Z")
+        .unwrap();
+    let pending_bytes = compared.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&pending_bytes).unwrap();
+    assert!(
+        reopened
+            .package
+            .get_part(crate::comparison::DRAWING_DEBT_PART)
+            .is_some()
+    );
+
+    // Complete author-scope accept and reject for "Alice" resolve every
+    // revision and consume the drawing debt cleanly.
+    for accept in [true, false] {
+        let mut doc = Document::from_bytes(&pending_bytes).unwrap();
+        let count = if accept {
+            doc.accept_revisions_by_author("Alice").unwrap()
+        } else {
+            doc.reject_revisions_by_author("Alice").unwrap()
+        };
+        assert!(count >= 2);
+        let settled = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+        assert!(
+            settled
+                .package
+                .get_part(crate::comparison::DRAWING_DEBT_PART)
+                .is_none()
+        );
+        assert!(settled.story_revisions().unwrap().is_empty());
+    }
+
+    // Complete author-scope on an exterior paragraph merge followed by a
+    // second author's revision verifies complete vs partial selection and
+    // RevisionScope::All exclusion on has_complete_author_selection.
+    let merge_complete = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:pPr><w:rPr><w:del w:id="10" w:author="Alice"/></w:rPr></w:pPr><w:r><w:t>A</w:t></w:r></w:p><w:p><w:r><w:t>B</w:t></w:r></w:p></w:body></w:document>"#
+    );
+    let tree_complete = XmlTree::parse(merge_complete.as_bytes()).unwrap();
+    assert!(tree_complete.has_complete_author_selection(&RevisionScope::Author("Alice")));
+    assert!(!tree_complete.has_complete_author_selection(&RevisionScope::All));
+
+    let make_doc = |xml: &str| {
+        let mut doc = Document::new();
+        let part = doc.doc_part_name.clone();
+        doc.package.set_part(&part, xml.as_bytes().to_vec());
+        Document::from_bytes(
+            &Document::from_package(doc.package)
+                .unwrap()
+                .to_bytes()
+                .unwrap(),
+        )
+        .unwrap()
+    };
+    let mut accepted_merge = make_doc(&merge_complete);
+    assert_eq!(
+        accepted_merge.accept_revisions_by_author("Alice").unwrap(),
+        1
+    );
+    assert_eq!(accepted_merge.paragraphs().len(), 1);
+    assert_eq!(accepted_merge.paragraphs()[0].text(), "AB");
+
+    let mut rejected_merge = make_doc(&merge_complete);
+    assert_eq!(
+        rejected_merge.reject_revisions_by_author("Alice").unwrap(),
+        1
+    );
+    assert_eq!(rejected_merge.paragraphs().len(), 2);
+
+    // Partial author-scope: adding Bob's revision makes Alice's selection
+    // incomplete for has_complete_author_selection, and resolving Alice leaves
+    // Bob's revision untouched.
+    let merge_partial = format!(
+        r#"<w:document xmlns:w="{WORD_NS}"><w:body><w:p><w:pPr><w:rPr><w:del w:id="10" w:author="Alice"/></w:rPr></w:pPr><w:r><w:t>A</w:t></w:r></w:p><w:p><w:ins w:id="11" w:author="Bob"><w:r><w:t>B</w:t></w:r></w:ins></w:p></w:body></w:document>"#
+    );
+    let tree_partial = XmlTree::parse(merge_partial.as_bytes()).unwrap();
+    assert!(!tree_partial.has_complete_author_selection(&RevisionScope::Author("Alice")));
+    let mut partial_accept = make_doc(&merge_partial);
+    assert_eq!(
+        partial_accept.accept_revisions_by_author("Alice").unwrap(),
+        1
+    );
+    let remaining = partial_accept.story_revisions().unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].author(), "Bob");
+
+    let mut partial_reject = make_doc(&merge_partial);
+    assert_eq!(
+        partial_reject.reject_revisions_by_author("Alice").unwrap(),
+        1
+    );
+    let remaining = partial_reject.story_revisions().unwrap();
+    assert_eq!(remaining.len(), 1);
+    assert_eq!(remaining[0].author(), "Bob");
 }

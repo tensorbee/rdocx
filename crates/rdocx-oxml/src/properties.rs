@@ -477,19 +477,9 @@ pub(crate) fn toggle_has_unsupported_attributes(
 ) -> Result<bool> {
     for attribute in element.attributes() {
         let attribute = attribute?;
-        let key = attribute.key.as_ref();
-        if is_word_attribute(key, b"val", word_prefixes) {
-            continue;
+        if !is_word_attribute(attribute.key.as_ref(), b"val", word_prefixes) {
+            return Ok(true);
         }
-        if (key == b"xmlns" || key.strip_prefix(b"xmlns:").is_some_and(|p| !p.is_empty()))
-            && attribute
-                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?
-                .as_ref()
-                == crate::namespace::W_NS
-        {
-            continue;
-        }
-        return Ok(true);
     }
     Ok(false)
 }
@@ -2408,10 +2398,20 @@ mod tests {
         let mc = crate::namespace::MC_NS;
         let prefixes = vec!["w".to_owned()];
 
-        // Pure Word declaration is supported, malformed `xmlns:` stays unsupported.
+        // Both authored xmlns:q and malformed `xmlns:` stay captured as raw
+        // carriers so unmodeled-attribute diffs still see them, while
+        // modeled_toggle_attributes drops only unused pure-Word declarations.
         let valid_xml = format!(r#"w:b xmlns:q="{word}""#);
         let valid = BytesStart::from_content(valid_xml.as_str(), 3);
-        assert!(!toggle_has_unsupported_attributes(&valid, &prefixes).unwrap());
+        assert!(toggle_has_unsupported_attributes(&valid, &prefixes).unwrap());
+        let unused_word_raw = vec![format!(r#"<w:b xmlns:q="{word}"/>"#).into_bytes()];
+        let positions = vec![(1, modeled_attribute_carrier_occurrence(0))];
+        assert!(
+            modeled_toggle_attributes(&unused_word_raw, &positions, 1)
+                .unwrap()
+                .is_empty(),
+            "unused pure-Word xmlns:q must be dropped by modeled_toggle_attributes"
+        );
 
         let malformed_xml = format!(r#"w:b xmlns:="{word}""#);
         let malformed = BytesStart::from_content(malformed_xml.as_str(), 3);
@@ -2421,7 +2421,6 @@ mod tests {
         let ignorable_raw =
             format!(r#"<w:b xmlns:mc="{mc}" xmlns:q="{word}" mc:Ignorable="q"/>"#).into_bytes();
         let raw_xml = vec![ignorable_raw];
-        let positions = vec![(1, modeled_attribute_carrier_occurrence(0))];
         let retained = modeled_toggle_attributes(&raw_xml, &positions, 1).unwrap();
         assert!(
             retained
@@ -2440,16 +2439,24 @@ mod tests {
             "malformed xmlns: must stay retained: {retained_malformed:?}"
         );
 
-        // CT_PPr::equal_with_redundant_justification_carrier agrees with
-        // toggle_has_unsupported_attributes for pure-Word xmlns on w:jc.
+        // CT_PPr::equal_with_redundant_justification_carrier aligns with
+        // toggle_has_unsupported_attributes for both pure-Word and non-Word
+        // redundant xmlns declarations on w:jc against a plain w:jc.
+        let doc_plain_jc = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:v="urn:producer"><w:body><w:p><w:pPr><w:jc w:val="left"/></w:pPr></w:p></w:body></w:document>"#
+        );
         let doc_word_jc = format!(
             r#"<w:document xmlns:w="{word}" xmlns:v="urn:producer"><w:body><w:p><w:pPr><w:jc xmlns:w="{word}" w:val="left"/></w:pPr></w:p></w:body></w:document>"#
         );
         let doc_foreign_jc = format!(
             r#"<w:document xmlns:w="{word}" xmlns:v="urn:producer"><w:body><w:p><w:pPr><w:jc xmlns:v="urn:producer" w:val="left"/></w:pPr></w:p></w:body></w:document>"#
         );
+        let dp = crate::document::CT_Document::from_xml(doc_plain_jc.as_bytes()).unwrap();
         let d1 = crate::document::CT_Document::from_xml(doc_word_jc.as_bytes()).unwrap();
         let d2 = crate::document::CT_Document::from_xml(doc_foreign_jc.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(pp) = dp.body.content[0].as_ref() else {
+            panic!("plain paragraph");
+        };
         let crate::document::BodyContent::Paragraph(p1) = d1.body.content[0].as_ref() else {
             panic!("paragraph 1");
         };
@@ -2461,16 +2468,29 @@ mod tests {
             ("xmlns:v".to_owned(), "urn:producer".to_owned()),
         ];
         assert!(
-            p1.properties
+            pp.properties
+                .as_ref()
+                .unwrap()
+                .equal_with_redundant_justification_carrier(
+                    p1.properties.as_ref().unwrap(),
+                    [
+                        (r#"<w:jc w:val="left"/>"#, &bindings),
+                        (
+                            &format!(r#"<w:jc xmlns:w="{word}" w:val="left"/>"#),
+                            &bindings
+                        ),
+                    ],
+                )
+                .unwrap()
+        );
+        assert!(
+            pp.properties
                 .as_ref()
                 .unwrap()
                 .equal_with_redundant_justification_carrier(
                     p2.properties.as_ref().unwrap(),
                     [
-                        (
-                            &format!(r#"<w:jc xmlns:w="{word}" w:val="left"/>"#),
-                            &bindings
-                        ),
+                        (r#"<w:jc w:val="left"/>"#, &bindings),
                         (r#"<w:jc xmlns:v="urn:producer" w:val="left"/>"#, &bindings),
                     ],
                 )

@@ -3605,7 +3605,6 @@ impl CT_PPr {
 
         let mut has_value = false;
         let mut has_declaration = false;
-        let mut has_non_word_declaration = false;
         for attribute in element.attributes() {
             let attribute = attribute?;
             match attribute.key.as_ref() {
@@ -3616,13 +3615,6 @@ impl CT_PPr {
                     && !has_declaration =>
                 {
                     has_declaration = true;
-                    let uri = attribute.decoded_and_normalized_value(
-                        quick_xml::XmlVersion::Implicit1_0,
-                        element.decoder(),
-                    )?;
-                    if uri.as_ref() != W_NS {
-                        has_non_word_declaration = true;
-                    }
                 }
                 _ => return Ok(None),
             }
@@ -3641,8 +3633,7 @@ impl CT_PPr {
         }
         let prefixes = crate::numbering::property_scalar_prefixes(&element, &owner, None)?;
         let retained = empty_justification_retention_preflight(&element, &prefixes, &owner)?;
-        if retained.assignment != Some(Some(value))
-            || has_non_word_declaration != retained.carrier_required
+        if retained.assignment != Some(Some(value)) || has_declaration != retained.carrier_required
         {
             return Ok(None);
         }
@@ -3652,23 +3643,21 @@ impl CT_PPr {
             .iter()
             .enumerate()
             .filter(|(_, (slot, _))| *slot == PPR_JUSTIFICATION_SLOT);
-        Ok(
-            match (stored.next(), stored.next(), has_non_word_declaration) {
-                (None, None, false) => Some(Plain),
-                (Some((index, (_, occurrence))), None, true)
-                    if *occurrence == modeled_attribute_carrier_occurrence(0)
-                        && self.revision_xml[index]
-                            == crate::text::materialize_empty_property_retention(
-                                &element,
-                                &owner,
-                                &retained.closure,
-                            ) =>
-                {
-                    Some(RedundantCarrier(index))
-                }
-                _ => None,
-            },
-        )
+        Ok(match (stored.next(), stored.next(), has_declaration) {
+            (None, None, false) => Some(Plain),
+            (Some((index, (_, occurrence))), None, true)
+                if *occurrence == modeled_attribute_carrier_occurrence(0)
+                    && self.revision_xml[index]
+                        == crate::text::materialize_empty_property_retention(
+                            &element,
+                            &owner,
+                            &retained.closure,
+                        ) =>
+            {
+                Some(RedundantCarrier(index))
+            }
+            _ => None,
+        })
     }
 }
 
