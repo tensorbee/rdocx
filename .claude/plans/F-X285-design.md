@@ -364,7 +364,7 @@ The native and installed direct and related cases retain their original selected
 - docs/hld/12-testing-strategy.md records the original routes, exact direct and related package joins and actual refusal controls.
 - docs/hld/14-development-backlog.md records the reviewed Cell picture change and outstanding original numerical scope.
 
-## Post-write reply layout reuse qualification
+## Q-S961-INT-3978, Post-write reply layout reuse qualification
 
 The direct main-body Reply path lends its successful owners-only layout from the refreshed source to complete story discovery and strict owner qualification. This is limited to the same direct paragraph, chosen by the original projected endpoints, in canonical main owner zero. Strict discovery still compares the current selected owner and current body fingerprint. Related owners, recursive and distinct projected endpoints, and an unavailable first layout retain their existing acquisition and refusal order.
 
@@ -372,7 +372,7 @@ The focused Native test recorded two layout evaluations on each old 25- and 100-
 
 The separately built and installed ordinary wheels returned the same six Reply IDs. All eight saved and reopened physical archives paired byte for byte, with identical comment ancestry and markers. The independent installed result is SHA-256 `260cd78fbf46feb7b11281834a8c6fc60aa5ae670df251e8072f68cc76e63894`. The strict ordinary release latency limit still requires the original final-source benchmark.
 
-## Paragraph candidate main XML transfer qualification
+## Q-S961-INT-3978, Paragraph candidate main XML transfer qualification
 
 A successful live direct Body Paragraph lookup offers its owned main XML buffer to the existing detached binding candidate. The candidate can take that allocation only after its own resource checks and normalized writer proof accept the complete bytes. The candidate keeps the original related source discovery, record spans, physical selection and publication sequence. Other callers take the existing path. The two binding-only Rust entry points are doc-hidden. The Python API is unchanged.
 

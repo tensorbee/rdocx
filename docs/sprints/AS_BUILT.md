@@ -21827,7 +21827,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** Every original protocol stays binding: 79 flat, 5 linear and both Issue407 protocols, Issue437 A282 and Issue445 A283 rows, with original clocks, aggregation and thresholds. Q4350, a single-walk plain property check, was dropped because cold insertion at 1000 paragraphs got slower. Reply refusal outside the parent range changes only for header, footer and main body text box paragraphs, and a test-only differential oracle checks guarantees I1 to I3 over 60 shapes in eight placements.
 
-**Deviations from the design plan.** The approved package began qualification-only and was revised for R1 and then for Q-S961-INT-3924, 3933, 3946, 3978, 4014, 4118, 4330 and 4348 to 4354, each independently reviewed before source work. Q4352 re-pinned five debug counters that F-X320 and F-X342 reduced, Q4353 added the Python stage to the final floor recipe, and Q4354 records a pre-existing replace_text panic on a typed text box fault, deferred to a later sprint.
+**Deviations from the design plan.** The approved package began qualification-only and was revised for R1 and then for Q-S961-INT-3924, 3933, 3946, 3978, 4014, 4118, 4330 and 4348 to 4354, each independently reviewed before source work. Commit `02ad4ec95` (Q-S961-INT-4023, filed under F-X285 without a prior F-X285 plan revision or pre-source review) added the sprint packaging gate to `.github/workflows/ci.yml`, later repaired in `7a6525d39` (Q-S961-INT-4358). Q4352 re-pinned five debug counters that F-X320 and F-X342 reduced, Q4353 added the Python stage to the final floor recipe, and Q4354 records a pre-existing replace_text panic on a typed text box fault, deferred to a later sprint.
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/12-testing-strategy.md`. Operative plan HLD section: `.claude/plans/F-X285-design.md:95`. Approved intent was reconciled before final verification.
 
@@ -22007,7 +22007,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** Budgets are source-derived per path, never the observed maximum, and an unseen site reports unobserved rather than zero. Invented zero-clone caps, release timing on debug wheels and new thresholds to accommodate failures were rejected.
 
-**Deviations from the design plan.** Design closed in stages, ending in a finite 16-definition LOCAL roster. F-X302 added a companion allocation diagnostic, and installed Python collection and bindings were fixed on 2026-12-07.
+**Deviations from the design plan.** Design closed in stages, ending in a finite 16-definition LOCAL roster. F-X302 added a companion allocation diagnostic, and installed Python collection and bindings were fixed on 2026-12-07 in `68b91c456` (Q-S961-INT-1574, Q-S961-INT-3732, Q-S961-INT-3735).
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X295-design.md:93`. Approved intent was reconciled before final verification.
 
@@ -22247,7 +22247,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** Raw output needs a full byte comparison with CRC checked to end of stream, because raw-copy CRC is not validation and digests are not byte equality. Whole-archive preload and an uncompressed shadow of public parts were rejected.
 
-**Deviations from the design plan.** INT decisions D-F307-1 to D-F307-3 of 2026-11-12 added a bounded scratch writer so the ZIP writer never prints, let the POWERPOINT_SHA256 container pin change only in the labelled behavior commit, and added the unretained reader so validation and template reads skip capture.
+**Deviations from the design plan.** INT decisions D-F307-1 to D-F307-3 of 2026-11-12 added a bounded scratch writer so the ZIP writer never prints, let the POWERPOINT_SHA256 container pin change only in the labelled behavior commit, and added the unretained reader so validation and template reads skip capture. Final-gate commit `4623b8d96` (D-F307-2, Q-S961-INT-3294) aligned SmartArt media archive checks.
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X307-design.md:100`. Approved intent was reconciled before final verification.
 
@@ -22267,7 +22267,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** `render` gates only PDF, PNG and raster output methods, and layout, SVG and PDF image classification stay unconditional. Eager decoding of every font per manager, forced miniz unification, and dropping ICU data on unproven evidence were rejected.
 
-**Deviations from the design plan.** INT clarifications of 2026-11-13 moved the private overlay pieces to the F-X286 overlay and recorded that the rpptx `default-template` integration test binary already failed to compile at the base. The musl mimalloc experiment and PGO were not adopted.
+**Deviations from the design plan.** INT clarifications of 2026-11-13 moved the private overlay pieces to the F-X286 overlay and recorded that the rpptx `default-template` integration test binary already failed to compile at the base. The musl mimalloc experiment and PGO were not adopted. Final-gate commits `0b9d6b165` (Q-S961-INT-3292, 3295, 3296) and `7eed96adc` (Q-S961-INT-3775 to 3778) updated Native rendering defaults and refreshed measured crate archive sizes.
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/15-build-and-toolchain.md`. Operative plan HLD section: `.claude/plans/F-X308-design.md:111`. Approved intent was reconciled before final verification.
 
@@ -22467,7 +22467,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** Rule 1 applies to every importer consumer (Q-F318-1), and identities are allocated per copied part, because the value-keyed body map would give a header the body's new id. Canonicalizing live header ids in every publication was rejected.
 
-**Deviations from the design plan.** The registration widened scope to header identities, and Q-F318-6 folded in the shared-id refusal. Final-gate repairs on 2026-12-06 under this F-ID preserved related stories in ordinary merge reuse, bound copied drawing edits to their occurrences and preserved comparison formatting, with findings Q-S961-INT-3651 to Q-S961-INT-3691.
+**Deviations from the design plan.** The registration widened scope to header identities, and Q-F318-6 folded in the shared-id refusal. Final-gate repairs on 2026-12-06 under this F-ID include `8ce585f06` (Q-S961-INT-3229), `d8e36feb9` (Q-S961-INT-3230, 3235, 3237, 3239, 3240, 3249, 3250, 3265) and `978f039e6` (clippy) preserving related stories in ordinary merge reuse, plus three comparison-formatting commits misfiled under F-X318 (`445fd25d9` Q3248, `c426dd431` Q3259 and Q3313, `d39fae73e` Q3260, Q3660, Q3663, Q3671 and Q3673, issue 425 unmodelled XML comparison tracked in the final-gate ownership ledger under Q-S961-INT-4356).
 
 **Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X318-design.md:530`. Approved intent was reconciled before final verification.
 
@@ -22507,7 +22507,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** The strip compares against the parent scope, so no name resolves differently. Stripping unused declarations, changing `close_content_fragment_namespaces` with its 95 callers, per-route fixes and stripping caller raw XML were rejected.
 
-**Deviations from the design plan.** INT clarifications from microscope passes 1 and 2 on 2026-11-14 widened scope to BOM main parts, run-level bindings, paired text box and rebinding guard legs, and a linear strip. The retained-run byte exception was registered as F-X342 under Q-S961-INT-53, which removed it.
+**Deviations from the design plan.** INT clarifications from microscope passes 1 and 2 on 2026-11-14 widened scope to BOM main parts, run-level bindings, paired text box and rebinding guard legs, and a linear strip. The retained-run byte exception was registered as F-X342 under Q-S961-INT-53, which removed it. Final-gate commit `3c48f005f` (A9c, Q-F320-6, Q-S961-INT-34) recorded the observed Word 16.115.3 build for the comment gate.
 
 **Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X320-design.md:336`. Approved intent was reconciled before final verification.
 
@@ -22727,7 +22727,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** Retained elements keep their declarations, because TOC and bibliography code promise retained bytes. Stripping every repeated declaration and changing `xml_fragment_with_namespaces`, whose parse-only callers need every binding, were rejected.
 
-**Deviations from the design plan.** Q-S961-INT-88 required particles inside a retained self-closing `pPr` or `rPr` to read the scope inside that tag, adding six A22 cases and mutant M20. Q-F334-6 resized the story to M.
+**Deviations from the design plan.** Q-S961-INT-88 required particles inside a retained self-closing `pPr` or `rPr` to read the scope inside that tag, adding six A22 cases and mutant M20. Q-F334-6 resized the story to M. Final-gate commit `8cd53352e` (Q-S961-INT-3320, Q-S961-INT-3251) reused generated paragraph Word bindings and folded in F-X343 and F-X359 catch-ups (Q-S961-INT-3252, 3256, 3257).
 
 **Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X334-design.md:345`. Approved intent was reconciled before final verification.
 
@@ -22815,7 +22815,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Hash harness.** Expected unchanged. Design runs reported 49 entries matching, no sample renders a template, and the baseline is never re-recorded. The final integrated hash harness result at H is recorded in that section.
 
-**Notes for future sessions.** The F-X329 whole 70-row aggregate still failed here on the Q865 namespace difference owned by F-X355, retained as a failure. Python, schema, Word and hash checks are due at the final gate.
+**Notes for future sessions.** `template_range_copies_get_their_own_header_and_references` (the F-X329 whole 70-row aggregate) passed in stage06 at H after the reviewed Q865 re-pin, while the underlying Q865 namespace difference remains owned by carried F-X355. Python, schema, Word and hash checks are due at the final gate.
 
 ### F-X342, Write retained run content without redundant namespace declarations
 
@@ -22827,7 +22827,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** The rule applies to the Publication role only, because Source fragments are placed later by F-X320's story editor. Stripping every held declaration and a post-pass over the saved part were rejected.
 
-**Deviations from the design plan.** Q-S961-INT-68 and Q-S961-INT-69 limited removal to the exact lexical span and added borders. Q-S961-INT-96 and Q-S961-INT-97 required keeping the write role on every retained path and comparing decoded URIs. Four TOC legs were re-pinned to integrated providers.
+**Deviations from the design plan.** Q-S961-INT-68 and Q-S961-INT-69 limited removal to the exact lexical span and added borders. Q-S961-INT-96 and Q-S961-INT-97 required keeping the write role on every retained path and comparing decoded URIs. Four TOC legs were re-pinned to integrated providers. Final-gate commits `fba6645fb` (Q-S961-INT-3269, 3297), `180b286c1` (Q3270), `99a0872db` (Q3253, 3254, 3650) and `2166a500a` (Q3281, 3649) were reconciled in `d03bba56a` (Q-S961-INT-4357, C-D1) so saved output never gains redundant in-scope namespace declarations.
 
 **Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X342-design.md:175`. Approved intent was reconciled before final verification.
 
@@ -22855,7 +22855,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Hash harness.** Expected unchanged, because no sample adds a byte order mark, and the 49 baselines are never rerecorded. The final integrated hash harness result at H is recorded in that section.
 
-**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X359, and this is its single final delivery record. Repeated updates still grow two T5 parts by 67 bytes, owned by F-X359 and not claimed as idempotent.
+**Notes for future sessions.** Implementation completed at the local provider checkpoint, which served F-X359, and this is its single final delivery record. The two T5 67-byte growth parts were repaired by integrated F-X359 and pinned empty in `8cd53352e` (Q-S961-INT-3257).
 
 ### F-X344, Import the inline HTML emphasis that Markdown conversion writes
 
@@ -22887,7 +22887,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** The group start tag and opaque children stay untouched rather than hoisting or renaming the group. Closing whenever the source lacked `w` was rejected, because the outer writer already guarantees a Word root binding.
 
-**Deviations from the design plan.** Revision 2 dropped the assumption that a missing `w` needs child declarations, and a speculative F-X350 consumer was removed. No local provider exception was approved.
+**Deviations from the design plan.** Revision 2 dropped the assumption that a missing `w` needs child declarations, and a speculative F-X350 consumer was removed. No local provider exception was approved. Final-gate commit `a2c7a483d` (Q-S961-INT-3226) aligned the settings namespace integration evidence.
 
 **Spec sections touched.** `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X347-design.md:122`. Approved intent was reconciled before final verification.
 
@@ -22927,7 +22927,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** A global `content_text` substitution was rejected because it changes ordinary Run APIs and the layout counter. Markdown code maps a real NoBreakHyphen to ASCII hyphen but leaves literal U+2011 alone, and failed preparation falls back to effective display segments.
 
-**Deviations from the design plan.** Q-S961-INT-926 and Q-S961-INT-927 added field property overlay and hyperlink context, and Q927 reopened at integration so Markdown prefers the enclosing link target. Q-S961-INT-929 made lint-only equivalent edits, and Q-S961-INT-894 moved RTF reader loss to F-X396.
+**Deviations from the design plan.** Q-S961-INT-926 and Q-S961-INT-927 added field property overlay and hyperlink context, and Q927 reopened at integration so Markdown prefers the enclosing link target. Q-S961-INT-929 made lint-only equivalent edits, and Q-S961-INT-894 moved RTF reader loss to F-X396. Final-gate commits `44f883f61` (Q-S961-INT-3271) and `e0423a988` (Q-S961-INT-3276, originally filed under F-X203) preserved form-feed and vertical-tab breaks in admitted simple field results, with wrapped `fldSimple` containers and `CHANGELOG.md` Unreleased disclosure completed in `ffbd21310` (Q-S961-INT-4357, E-S1).
 
 **Spec sections touched.** The plan names no HLD file change. Operative plan HLD section: `.claude/plans/F-X349-design.md:122`.
 
@@ -23007,7 +23007,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** The rule is an explicit selected-root exception that also removes redundant producer-written declarations. Inferring a generated origin was rejected because a producer can write identical bytes. Ownership comes from a private observation fed by the real parser and writer branches across all 165 property fields.
 
-**Deviations from the design plan.** The 2026-11-21 contract replaced the single consuming Result with a buffer plus separate planning Result and widened scope to the full field roster. Q-S961-INT-412 made F-X357 the sole QName export owner. Final gate findings Q-S961-INT-3214 through Q-S961-INT-3376 were repaired on 2026-12-06.
+**Deviations from the design plan.** The 2026-11-21 contract replaced the single consuming Result with a buffer plus separate planning Result and widened scope to the full field roster. Q-S961-INT-412 made F-X357 the sole QName export owner. Final gate findings Q-S961-INT-3214 through Q-S961-INT-3376 were repaired on 2026-12-06 in `354ea0b53` (Q3220, 3287, 3288, 3298, 3300, 3301, 3324, 3333, 3355, 3365), `6defc53f9` (Q3286) and `01ceb5acc` (Q3289).
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X357-design.md:197`. Approved intent was reconciled before final verification.
 
@@ -23043,11 +23043,11 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 **Completed.** 2026-12-10
 **Size.** S, estimated 1 day by the tracker scale, actual developer effort not recorded.
 
-**What was built.** Copied-reference remapping in `crates/rdocx/src/field.rs` no longer treats an unquoted UNC path in a HYPERLINK field as an unknown switch. A new private `hyperlink_reference_slot` applies a finite HYPERLINK option table before deciding whether a word is a filename. When any external filename is present the local l location is left untouched in every copy, while other field kinds keep their existing selector.
+**What was built.** Copied-reference remapping in `crates/rdocx/src/field.rs` no longer treats an unquoted UNC path in a HYPERLINK field as an unknown switch. A new private `hyperlink_reference_slot` applies a finite HYPERLINK option table before deciding whether a word is a filename. When any external filename is present the local l location is left untouched in every copy, while other field kinds keep their existing selector. Final-gate commits `eef930636` and `22e1607ae` added shared main and related template replay publication backing (`ScopedWordBytes::Published`, `ScopedStoryPublication::ShareRelated`, `TemplateProgramPublication`, `TemplateProgramReplay`) to stay within Field template allocation budgets, and `ffbd21310` added a local `ShareRelated` refusal for comments, footnotes and glossary parts.
 
 **Non-obvious choices.** A global rule that any double-backslash word is a filename was rejected, because a UNC string used as an o tooltip or t frame operand must still allow the separate local location to be remapped. A general field parser rewrite was also rejected, and missing required operands give a conservative no-rewrite result rather than a new parse error.
 
-**Deviations from the design plan.** Revision 3 of the design was adopted under Q-S961-INT-82 after the prototype, and the callback fingerprint fault found along the way was moved to F-X365. The extended 40-case assertion still exits 101 with eight Source refusals and one entity-event wrong output owned by F-X353, and this was not converted into a pass.
+**Deviations from the design plan.** Revision 3 of the design was adopted under Q-S961-INT-82 after the prototype, and the callback fingerprint fault found along the way was moved to F-X365. Final-gate amendment E-S2 (`eef930636` Q3434 and Q3446, `22e1607ae` Q3462, Q3465, Q3474, Q3475, Q3478 and Q3479, and `ffbd21310` Q4357) added shared main and related template publication backing and is recorded in `.claude/plans/F-X360-design.md`. The extended 40-case assertion still exits 101 with eight Source refusals and one entity-event wrong output owned by F-X353, and this was not converted into a pass.
 
 **Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X360-design.md:128`. Approved intent was reconciled before final verification.
 
@@ -23327,7 +23327,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** The rule retains conservatively rather than computing visible numbering, and typed equality never proves source opacity absent. Rejected were a direct style and numPr guard alone, the PR448 universal classifier and caching numbered state at handle creation.
 
-**Deviations from the design plan.** Q-S961-INT-121 added the retained-source conjunct before approval. Q-S961-INT-855 updated the old F293 merge-tail expectation that erased a numId 7 paragraph, the intended delta. After integration, Q-S961-INT-3739 restored the inherited header tracked-mark control.
+**Deviations from the design plan.** Q-S961-INT-121 added the retained-source conjunct before approval. Q-S961-INT-855 updated the old F293 merge-tail expectation that erased a numId 7 paragraph, the intended delta. After integration, `ad3ff8cb3` (Q-S961-INT-3216, Q-S961-INT-3302) and `29ee04f85` (Q-S961-INT-3728, 3731, 3739, 3740 for merge controls, plus Q-S961-INT-3733 colour fixture owned by F-X197) restored installed XML controls, with D-S1 namespace reconciliation completed in `d03bba56a`.
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X376-design.md:448`. Approved intent was reconciled before final verification.
 
@@ -23355,7 +23355,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Hash harness.** Expected unchanged for all 49 baselines, never rerecorded. The selected companion graph repair is a separately labelled reviewed behaviour delta, and any unexpected hash change blocks completion. The final integrated hash harness result at H is recorded in that section.
 
-**Notes for future sessions.** Implementation completed at the Native LOCAL provider checkpoint for F-X374, F-X380 and F-X381, and this is its single final delivery record. The installed Python test `test_fragment_selected_story_companion_maps` and other final riders are due at the final gate. A public absent-program-source origin was never observed and is not waived.
+**Notes for future sessions.** Implementation completed at the Native LOCAL provider checkpoint for F-X374, F-X380 and F-X381, and this is its single final delivery record. The final riders from `.claude/plans/F-X378-design.md:108-118, 171, 582` are: installed Python `test_fragment_selected_story_companion_maps` and exact same-package Native qualification, General/Python/rich/template composition with F-X316, F-X318 and F-X319, installed Python typing, Open XML SDK 3.0.1 schema validation and Word 16.115 verification, Source/resource/F-X286 checks, immutable 49-entry hash harness, packaging/WASM/CLI checks, hosted CI, three-host SemVer, full `/verify` and sprint review. A public absent-program-source origin was never observed and is not waived.
 
 ### F-X379, Preserve inherited numbering when consuming grid-edit cells
 
@@ -23395,7 +23395,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Hash harness.** Expected unchanged, all 49 baselines and seven samples are never rerecorded. The selected header and footer graph repair is a separately labelled reviewed behavioral delta. The final integrated hash harness result at H is recorded in that section.
 
-**Notes for future sessions.** Implementation completed at the local dependency-prefix provider checkpoint as F-X374's provider, and this is its single final delivery record. Schema, Word, rendering and the full aggregate after Q2010 are due at the final gate.
+**Notes for future sessions.** Implementation completed at the local dependency-prefix provider checkpoint as F-X374's provider, and this is its single final delivery record. `f380_selected_story_style_numbering_closure` (the full aggregate after Q2010) passed in stage06 at H with the F380 fixtures bound. Schema, Word and rendering checks are due at the final gate.
 
 ### F-X381, Preserve selected modern comment metadata during fragment import
 
@@ -23423,11 +23423,11 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 **Completed.** 2026-12-10
 **Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
 
-**What was built.** Copied comments now keep their source comments part namespace context. Native `comments.rs` copies only missing root `xmlns` declarations onto each selected entry through `inherit_fragment_comment_namespace_declarations`, so the temporary reparse in `field.rs` and saved output keep the qualified relationship id. The lower writer installs the emitted comment scope in `write_comment`, and hyperlink publication plans names against that scope, keeping one start plan through the end tag.
+**What was built.** Copied comments now keep their source comments part namespace context. Native `comments.rs` copies only missing root `xmlns` declarations onto each selected entry through `inherit_fragment_comment_namespace_declarations`, so the temporary reparse in `field.rs` and saved output keep the qualified relationship id. The lower writer installs the emitted comment scope in `write_comment`, and hyperlink publication plans names against that scope, keeping one start plan through the end tag. Final-gate commit `e0072ad89` (Q-S961-INT-3210, 3307, 3312) aligned F-X382 template replay fixtures with F-X407 and added the template-only admission of a single `[1, 1, 0]` partial comment pair inside a top-level body `{% for %}` loop when its original `[0, 0, 1]` `commentReference` survives outside the loop in an unchanged direct body paragraph.
 
 **Non-obvious choices.** Only declarations move, never semantic root attributes such as `mc:Ignorable`, and comment-local declarations win. Rejected alternatives were a blanket `xmlns:r` on comments roots, copying all root attributes and a local-name relationship id lookup.
 
-**Deviations from the design plan.** Q-S961-INT-811 replaced the late allocation case with an existing fixed-prefix publication refusal. Q810, Q814, Q819, Q820, Q823 and Q824 added fixtures and discriminators, Q829 added five external-edge public companion fixtures and Q830 a test-only type alias.
+**Deviations from the design plan.** Q-S961-INT-811 replaced the late allocation case with an existing fixed-prefix publication refusal. Q810, Q814, Q819, Q820, Q823 and Q824 added fixtures and discriminators, Q829 added five external-edge public companion fixtures and Q830 a test-only type alias. Final-gate amendment `e0072ad89` (Q3210, Q3307, Q3312, C1-S3) and `ffbd21310` (C1-S4) are recorded in `.claude/plans/F-X382-design.md`, HLD03, HLD04 and HLD10.
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X382-design.md:340`. Approved intent was reconciled before final verification.
 
@@ -23463,11 +23463,11 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 **Completed.** 2026-12-10
 **Size.** M, estimated 2 to 3 days by the tracker scale, actual developer effort not recorded.
 
-**What was built.** The private comparison helper `project_source_body` now takes a source-faithful model and a separate analysis clone. The second mandatory checked snapshot and source property lookup read the faithful model, while drawing ID and relationship normalization touch only the clone, so a drawing sharing a complex field Begin run no longer fails split-field correlation in `Document::compare`. Adopted amendments add text-box no-ops so accepted repeat comparisons do not invent revisions. Later sprint-final fixes under this F-ID cover tracked paragraph moves with drawings, terminal link refusals and the issue 158 workflow.
+**What was built.** The private comparison helper `project_source_body` now takes a source-faithful model and a separate analysis clone. The second mandatory checked snapshot and source property lookup read the faithful model, while drawing ID and relationship normalization touch only the clone, so a drawing sharing a complex field Begin run no longer fails split-field correlation in `Document::compare`. Adopted amendments add text-box no-ops so accepted repeat comparisons do not invent revisions.
 
 **Non-obvious choices.** The split stays private across three production and four unit calls, with no public API, cache or arbitrary model pairing. Rejected alternatives were skipping or reusing the second read, rewriting raw IDs and weakening lower Field equality.
 
-**Deviations from the design plan.** Q-S961-INT-1198 replaced invalid PNG fixtures, Q-S961-INT-1212 added host-only projection on the analysis copy, and Q-S961-INT-1214 and Q-S961-INT-1220 adopted the text-box identity contracts. Q-S961-INT-3926 added an HTTP 504 retry to the issue 158 fixture download.
+**Deviations from the design plan.** Q-S961-INT-1198 replaced invalid PNG fixtures, Q-S961-INT-1212 added host-only projection on the analysis copy, and Q-S961-INT-1214 and Q-S961-INT-1220 adopted the text-box identity contracts. Commit `c51b63360` (Q-S961-INT-3926) added an HTTP 504 retry to the issue 158 fixture download (tested in `ffbd21310`, D-N5). Four sprint-final commits misfiled under F-X385 are reattributed under Q-S961-INT-4356: `06ed90083` (Q3656, Q3661 to Q3702, tracked paragraph moves with v3 drawing debt, owned by F-X404), `0c515fb4e` (Q3703 to Q3706, terminal link and move refusal boundaries, owned by F-X389 and F-X404), and `92beb0fbd` / `68a117768` (Q3734, Q3759, Q3764 to Q3773, issue 158 comparison workflow and author selection, tracked in the final-gate ownership ledger).
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X385-design.md:211`. Approved intent was reconciled before final verification.
 
@@ -23475,7 +23475,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Hash harness.** Expected unchanged, all 49 baselines and seven samples are never rerecorded. The declared intended change is acceptance of source-corresponding drawing and Field input formerly refused, with genuine refusals retained. The final integrated hash harness result at H is recorded in that section.
 
-**Notes for future sessions.** No fixed installed Python run was claimed, so it is due at the final gate with F286 and F294 resource checks. Mutant M07 is uncredited, and R2 is outside the final campaign.
+**Notes for future sessions.** No fixed installed Python run was claimed, so it is due at the final gate with F286 and F294 resource checks. R2 (`field_boundary_drawings_keep_physical_grammar`) passed in stage06 at H. Mutant M07 remains uncredited.
 
 ### F-X386, Keep generated empty run properties from creating false resolved revisions
 
@@ -23527,7 +23527,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** Shared marker ranges, Field payloads and other boundary changes keep their existing refusals. The plan rejects a dummy trailing paragraph, removing the resolver's final-paragraph guards and the donor PR's broader bookmark and Field relaxations.
 
-**Deviations from the design plan.** Q-S961-INT-924 publishes the pair in its actual destination namespace scope, finalizing both roots after all mark mutations. Q-S961-INT-928 normalizes drawing docPr IDs in comparison-only signatures, and Q-S961-INT-930 keeps a mixed simple NUMPAGES paragraph as an atomic refusal.
+**Deviations from the design plan.** Q-S961-INT-924 publishes the pair in its actual destination namespace scope, finalizing both roots after all mark mutations. Q-S961-INT-928 normalizes drawing docPr IDs in comparison-only signatures, and Q-S961-INT-930 keeps a mixed simple NUMPAGES paragraph as an atomic refusal. Final-gate commits `7c93dc441` (Q3311, 3315, 3321, 3388, 3389, drawing-debt v1/v2 and ID-only equality oracle), `d7eff9d9d` (Q3505, 3507, 3508, 3518, 3519, 3529, drawing revisions) and `0c515fb4e` (Q3703 to 3706, terminal link refusal boundaries, originally filed under F-X385) are attributed under Q-S961-INT-4356 and hardened in `5ad6d9a8f` (Q-S961-INT-4357).
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X389-design.md:256`. Approved intent was reconciled before final verification.
 
@@ -23627,7 +23627,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** An enclosing hyperlink keeps precedence over runs it covers, and child links fill only uncovered runs, with no nested anchors. A Markdown-only patch, escaping every exclamation mark and refreshing field caches during export were rejected.
 
-**Deviations from the design plan.** Scope grew through Q-S961-INT amendments, notably Q959 direct original-parts joined layout, Q974 inherited carrier formatting, Q936, Q940 and Q989 namespace retention, and Q1011 to Q1025 Empty toggle attribute retention. After integration, Q3400 and Q3401 separated test views and legacy paragraph frames kept their Word binding.
+**Deviations from the design plan.** Scope grew through Q-S961-INT amendments, notably Q959 direct original-parts joined layout, Q974 inherited carrier formatting, Q936, Q940 and Q989 namespace retention, and Q1011 to Q1025 Empty toggle attribute retention. After integration, `268d23e2e` (Q-S961-INT-3284) verified canonical outline authored namespaces and `3cd359820` (Q-S961-INT-3278, 3279, 3400, 3401) separated test views and preserved effective Word binding in legacy paragraph frames.
 
 **Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/08-rendering-spec.md`, `docs/hld/10-bindings-spec.md`. Operative plan HLD section: `.claude/plans/F-X395-design.md:196`. Approved intent was reconciled before final verification.
 
@@ -23807,7 +23807,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** Pairs match only by unique qualified range identity in one block container, never by text or metadata, and anything outside the grammar keeps the old behaviour. Opaque shell payload blocks removal instead of being discarded, and work follows an explicit resource bound.
 
-**Deviations from the design plan.** Q1311, Q1322, Q1323 and Q1337 refined the test carrier, resource contract and moved-earlier case. Q1344 to Q1363 corrected test oracles and setup only, and Q1368 marked four private Word fixture tests as ignored, to be run with `--ignored`.
+**Deviations from the design plan.** Q1311, Q1322, Q1323 and Q1337 refined the test carrier, resource contract and moved-earlier case. Q1344 to Q1363 corrected test oracles and setup only, and Q1368 marked four private Word fixture tests as ignored, to be run with `--ignored`. Final-gate commits `06ed90083` (Q3656, Q3661 to Q3702, tracked paragraph moves with v3 drawing debt) and `0c515fb4e` (Q3703 to Q3706, move refusal boundaries), originally filed under F-X385, belong to F-X404 under Q-S961-INT-4356 and were hardened in `5ad6d9a8f` (Q-S961-INT-4357).
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X404-design.md:188`. Approved intent was reconciled before final verification.
 
@@ -23847,7 +23847,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** Proof runs once on the final candidate, because copied definitions can lack anchors mid-transaction, and refusal was chosen over garbage collection. Rejected alternatives were a global validator on every save, reusing `reconcile_comment_removal` and per-import validation.
 
-**Deviations from the design plan.** Q1646, Q1660 and Q1665 reconciled test selection and existing F-X378 consumers, and Q1676 to Q1678 closed pass 1 findings. Q1690 to Q1692 with Q-S961-INT-3175 added a selected-transport amendment integrated through F-X381.
+**Deviations from the design plan.** Q1646, Q1660 and Q1665 reconciled test selection and existing F-X378 consumers, and Q1676 to Q1678 closed pass 1 findings. Q1690 to Q1692 with Q-S961-INT-3175 added a selected-transport amendment integrated through F-X381. Final-gate commit `e0072ad89` (Q3210, Q3307, Q3312) aligned F-X382 template replay fixtures with F-X407, and `ffbd21310` (Q-S961-INT-4357, C-S1) restored positive outside-comment retention coverage alongside the F-X407 refusal in `d7eff9d9d`.
 
 **Spec sections touched.** `docs/hld/03-architecture.md`, `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/12-testing-strategy.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X407-design.md:239`. Approved intent was reconciled before final verification.
 
@@ -23867,7 +23867,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** The old Empty and Start `pgSz` parse domains are kept and no public field is added. Rejected alternatives were re-recording baselines, defaulting to None globally, new `CT_Columns` fields and emitting raw `cols` beside modelled output.
 
-**Deviations from the design plan.** Q2454, Q2478 and Q2480 to Q2482 fixed namespace prelude, border prefixes and ownership. Q-S961-INT-3188 chose relationship names from emitted bindings, Q3964 and Q3974 added margin and reference order preservation, and Q4048 to Q4059 restored geometry eligibility and ODT behaviour.
+**Deviations from the design plan.** Q2454, Q2478 and Q2480 to Q2482 fixed namespace prelude, border prefixes and ownership. Q-S961-INT-3188 chose relationship names from emitted bindings, Q3964 and Q3974 added margin and reference order preservation, and Q4048 to Q4059 restored geometry eligibility and ODT behaviour. Eight additional final-gate amendments are recorded in `.claude/plans/F-X408-design.md` (A-S1, A-S2, Q-S961-INT-4359): `37ebc4a66` (Q3211, Q3215), `cbe2153df` (Q3243, Q3308, Q3317, Q3318, Q3326, Q3337, Q3338, Q3340, Q3359), `dc3031c31` (Q3327, Q3336, Q3344 to Q3350, Q3353, paragraph `new_justification` pass-through and `pPrChange` opaque-child reject suppression, tested in `5ad6d9a8f`), `1c966cfe6` (Q3352, Q3358, Q3361, Q3363, Q3364, Q3366), `675e6010c` (Q3224), `119cf6a0f` (Q3219), `fd8934c5b` (Q3222, Q3223, Q3228) and `170893a36` (Q3727, Q3741), alongside `ac1256214` (Q3335, Q3342, written namespace frame for page numbering, originally filed under F-X274).
 
 **Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X408-design.md:156`. Approved intent was reconciled before final verification.
 
@@ -23887,7 +23887,7 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 **Non-obvious choices.** The public `cnf_style` field and signatures are unchanged. Rejected alternatives were dropping equal flags, public flag fields, saved output as oracle and a second generated `cnfStyle`.
 
-**Deviations from the design plan.** The helper move landed as a separate behaviour-neutral commit. Q2417 and Q2425 added two private validation counters in `text.rs` and reused `GeneratedWordName`, Q2439 to Q2445 fixed a wrong-site edit, Clippy and a fixture, and later commits covered emitted-frame names and RTF loss reporting.
+**Deviations from the design plan.** The helper move landed as a separate behaviour-neutral commit. Q2417 and Q2425 added two private validation counters in `text.rs` and reused `GeneratedWordName`, Q2439 to Q2445 fixed a wrong-site edit, Clippy and a fixture, and final-gate commits `d063dc22e` (Q-S961-INT-3221) and `6b16e1fdc` (Q-S961-INT-3231, Q-S961-INT-3304) covered emitted-frame names and RTF loss reporting.
 
 **Spec sections touched.** `docs/hld/04-opc-and-packaging.md`, `docs/hld/10-bindings-spec.md`, `docs/hld/14-development-backlog.md`. Operative plan HLD section: `.claude/plans/F-X409-design.md:117`. Approved intent was reconciled before final verification.
 
@@ -23921,7 +23921,23 @@ One final delivery record per F-ID for the 106 integrated stories of S96.1, writ
 
 Final integrated source H is `bbf190763afa3b8dc33f5474334392c205319559` on `sprint/s96.1`. The 106 records above are written once at H. Under Q-S961-INT-3166 the user approved closing 106 integrated stories and carrying 21 unfinished stories to S96.2 with their source, design and evidence intact. The carried stories are F-X286, F-X321, F-X322, F-X333, F-X336, F-X338, F-X339, F-X345, F-X346, F-X350, F-X352, F-X353, F-X355, F-X358, F-X362, F-X374, F-X377, F-X384, F-X387, F-X394 and F-X405.
 
-Stage06, the full workspace test run at 694846037, whose product source equals H: `cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py --locked --offline --jobs 2 --no-fail-fast -- --exact` with the five user `--skip` selectors. Exit 0, 9210 passed, 0 failed, 83 ignored, 5 filtered. The five skipped signature and encryption tests were not run and are not claimed as passed. Clippy, the oxml-layout no-default run, the WASM check, rustdoc with denied warnings, cargo deny licenses, bans and sources, fmt, prose, the adapter sync, the README doctests after the measured archive refresh and the workflow policy suite all pass. Installed Word rows on CPython 3.9.25 and 3.12.13 pass 1623 and 1626 with 41 skips each and all three typing rows. The 56 F-X195 installed paint tests per runtime could not run because their oracle tree under /private/tmp was deleted, and they are carried by applicability: no rendering, layout, font or paint source changed between e8da7fab6f89, where they passed, and H.
+Stage06, the full workspace test run at 694846037, whose product source equals H: `cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py --locked --offline --jobs 2 --no-fail-fast -- --exact` with the five user `--skip` selectors. Exit 0, 9210 passed, 0 failed, 83 ignored, 5 filtered. The five skipped signature and encryption tests were not run and are not claimed as passed. Clippy, the oxml-layout no-default run, the WASM check, rustdoc with denied warnings, fmt, prose, the adapter sync, the README doctests after the measured archive refresh and the workflow policy suite all pass. The initial local `cargo deny` run at 694846037 checked `licenses, bans, sources` only (advisories were skipped), after which `f2fe5b27e` (Q-S961-INT-4358) updated `Cargo.lock` offline for `zip`, `serde_json`, `serde` and `pin-project-lite` so full `cargo deny --offline --locked check` (including advisories) passes. Installed Word rows on CPython 3.9.25 and 3.12.13 pass 1623 and 1626 with 41 skips each and all three typing rows. The 56 F-X195 installed paint tests per runtime could not run at 694846037 because their oracle tree under `/private/tmp` was deleted. As noted in `word/F195-APPLICABILITY.md`, those tests reach the changed model admission and writer path on every `to_bytes()`, so carrying them from `e8da7fab6f89` is an applicability judgement rather than a proof, and restoring and rerunning the F-X195 oracle tree is tracked as S96.2 debt unless rerun at final head H.
+
+Final-gate commit ownership ledger (Q-S961-INT-4356, closing sprint review pass 1 B1): every Group C foreign-ID commit and misfiled S96.1 commit landed during final-gate hardening now has an explicit S96.1 owner:
+- `833e45ab4` (Q3672, filed as F-X135) and `ae94b9143` (Q3654, Q3655, filed as F-X135): owned by F-X397 and F-X398 (hyperlink shell preservation through paragraph tracking).
+- `180b286c1` (Q3270, F-X211), `99a0872db` (Q3253, Q3254, Q3650, F-X201) and `2166a500a` (Q3281, Q3649, F-X211): owned by F-X342 and F-X401 (raw closure, reconciled in `d03bba56a` C-D1).
+- `98e41c01f` (Q3648, F-X126): formatting-only follow-up under Q-S961-INT-4356.
+- `536fdac83` (Q3291, F-X211): isolated `CT_R::to_xml` closure under F-X342 and Q-S961-INT-4356.
+- `e0423a988` (Q3276, F-X203): owned by F-X349 (literal Markdown field break ownership).
+- `754a59bae` (Q3542, F-241): conformance fixture workspace isolation under Q-S961-INT-4356 (locked in `7a6525d39`).
+- `b410d71d8` (nearest Q3530, Q3532, Q3534, F-X126), `7c93dc441` (Q3311, Q3315, Q3321, Q3388, Q3389, F-X126) and `d7eff9d9d` (Q3505, Q3507, Q3508, Q3518, Q3519, Q3529, F-X126): comparison `customXml` drawing-debt v1/v2 receipts and ID-only equality oracle owned by F-X389 (with F-X407 template oracle restoration in `ffbd21310` C-S1 and tamper/malformed/schema hardening in `5ad6d9a8f` C-D2).
+- `eec0b1893` (Q3290, Q3412, F-X272), `f37ae1ba4` (Q3285, F-X272) and `17c71c542` (Q3313, F-X272): Source-role namespace closure, revision buffer accounting and issue 425 comparison formatting under Q-S961-INT-4356.
+- `ac1256214` (Q3335, Q3342, F-X274): owned by F-X408 (written namespace frame for page numbering).
+- `089ce662d` (Q3232, F-X138): generated range-marker namespace binding inside content controls under Q-S961-INT-4356.
+- `adbf2c2be` (Q3263, Q3319, Q3322, F-283): joined paragraph navigation display under Q-S961-INT-4356.
+- Misfiled S96.1 commits: `445fd25d9`, `c426dd431`, `d39fae73e` (filed as F-X318, issue 425 comparison formatting under Q-S961-INT-4356), `06ed90083` (filed as F-X385, owned by F-X404), `0c515fb4e` (filed as F-X385, owned by F-X389 and F-X404), `92beb0fbd` and `68a117768` (filed as F-X385, issue 158 comparison workflow and author selection under Q-S961-INT-4356), `29ee04f85` (F-X376 merge controls plus F-X197 colour fixture Q3733), `02ad4ec95` (F-X285, Q-S961-INT-4023 CI packaging gate), and `dc3031c31` (F-X408 amendment A-S2).
+
+Post-review remediation commits (Q-S961-INT-4357, Q-S961-INT-4358, Q-S961-INT-4359): W2 CI, portability, advisory and policy fixes (`f2fe5b27e`, `7a6525d39`, with the C1-C2 line-by-line supplement and W2 microscope pass 2 review in `679543edd`), W1 product fixes across three microscoped commits (`d03bba56a`, `5ad6d9a8f`, `ffbd21310`), and W3 documentation, HLD, plan, `SPRINT_PLAN.md` S96.2 intake (`Q-S961-INT-4360`) and `AS_BUILT.md` reconciliation. The final-gate rider ledger is tracked at `.claude/reviews/S96.1-final-gate-rider-ledger.md` and updated with the new final-head H execution outcomes after the final gate completes.
 
 Hash harness at H: 47 of 49 hashes unchanged and exactly the two F-X342 deltas its plan declared, feature_showcase:word/document.xml to 30476261 and report:word/document.xml to 3400b81b. The baseline was not re-recorded. The golden pixel cases run in the hosted CI run 48580252711.
 

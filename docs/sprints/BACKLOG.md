@@ -40,8 +40,8 @@ regenerated, never hand-edited.
 | M22, Word depth | 12 | 12 | 0 | 0 |
 | M23, From-scratch business documents | 24 | 24 | 0 | 0 |
 | M24, Modern DOCX authoring completeness | 54 | 32 | 0 | 22 |
-| X, Cross-cutting | 435 | 404 | 0 | 27 |
-| **Total** | 766 | 686 | 0 | 76 |
+| X, Cross-cutting | 441 | 404 | 0 | 33 |
+| **Total** | 772 | 686 | 0 | 82 |
 <!-- AUTOGEN:backlog-summary END -->
 
 ## All F-IDs
@@ -1015,6 +1015,12 @@ HLD14 contract before adopting contributor changes.
 | F-X409 | Preserve imported row and cell cnfStyle payload during typed writes | S96.1 | M | done |
 
 | F-X410 | Preserve paragraph cnfStyle scalar identity through attributed replay | S96.1 | S | done |
+| F-X411 | Render zero-height and zero-width shapes as degenerate lines in PowerPoint | S96.2 | S | pending |
+| F-X412 | Support EMF clipping paths and regions in the oxml-pdf EMF player | S96.2 | M | pending |
+| F-X413 | Triage neurotic_docx_bench 2026-12 conversion failures and memory-guard hits | S96.2 | M | pending |
+| F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | pending |
+| F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | pending |
+| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | pending |
 
 <!-- AUTOGEN:backlog-MX END -->
 

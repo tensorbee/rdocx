@@ -17436,6 +17436,78 @@ Repair the distinct source-derived attributed paragraph cnfStyle route that pass
 
 Intake Q-S961-INT-2391. Independent design approval, exclusive source leases and the ordinary lifecycle remain required. F-X394 remains performance-only. No source, runtime, acceptance or release authority follows registration.
 
+### F-X411, Render zero-height and zero-width shapes as degenerate lines in PowerPoint
+
+**Sprint**: S96.2
+**Size**: S
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 05-drawingml-model.md, Shape transform bounds. 08-rendering-spec.md, Presentation shape rendering. 12-testing-strategy.md, The hash harness.
+
+Allow `p:sp` shapes whose extent has exactly one zero side (`cx = 0` or `cy = 0`, not both zero or negative) to render their outline via the existing degenerate-line path in `rpptx-layout` (`ResolveCtx::resolve_ordinary_shape` and `unresolved_shape_fallback`) and `rpptx` (`render_source_shape_has_bounds`), matching connector handling. Keep pictures, graphic frames, charts and both-zero or negative extent rejection unchanged. Add horizontal (`cy = 0`), vertical (`cx = 0`), and both-zero/negative refusal tests while keeping all 49 hash baselines unchanged.
+
+Intake Q-S961-INT-4360 (from PR #458, `hameddavodi`, head `4318e0915ed73a7905e990bf37f327ed6db93aec`). Pending, undesigned and unclaimed. Normal design, review and verification remain required before implementation or acceptance.
+
+### F-X412, Support EMF clipping paths and regions in the oxml-pdf EMF player
+
+**Sprint**: S96.2
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 08-rendering-spec.md, Vector and metafile rendering. 12-testing-strategy.md, The hash harness.
+
+Add `Option<tiny_skia::Mask>` clipping state to `EmfState` in `crates/oxml-pdf/src/image.rs` so `SAVEDC` and `RESTOREDC` save and restore clipping alongside other device-context state. Implement `EMR_SELECTCLIPPATH` (67), `EMR_EXTSELECTCLIPRGN` (75, including `RGN_COPY` reset when region data is empty), `EMR_INTERSECTCLIPRECT` (30) and `EMR_EXCLUDECLIPRECT` (29), applying the mask to fills, strokes and `STRETCHDIBITS` while keeping unclipped full-coverage pixel writes byte-identical. Enforce bounded allocation and malformed-input checks on region rectangle counts and mask dimensions, and keep all 49 hash baselines unchanged.
+
+Intake Q-S961-INT-4360 (from PR #459, `hameddavodi`, head `a69568583e08a3a753b47d319d4e651309c2e83d`). Pending, undesigned and unclaimed. Normal design, review and verification remain required before implementation or acceptance.
+
+### F-X413, Triage neurotic_docx_bench 2026-12 conversion failures and memory-guard hits
+
+**Sprint**: S96.2
+**Size**: M
+**Depends on**: none
+**Test gate**: regression
+**Spec reference**: 04-opc-and-packaging.md, Package read limits. 08-rendering-spec.md, Word rendering. 12-testing-strategy.md, External render oracles.
+
+Reproduce the 11 failed or missing DOCX-to-PDF documents (989 of 1000 scored, mean 48.75 default and 55.08 tracked) and the 8 memory-guard hits (hostile-input track score 74.2, 0 crashes, 0 timeouts, 0 OOMs) from the public `neurotic_docx_bench` 2026-12 dataset against current `rdocx-cli`. Classify each failure or guard hit into concrete follow-up repairs or verified intentional bounded refusals, and confirm whether to adopt the optional benchmark badge in `README.md`.
+
+Intake Q-S961-INT-4360 (from Issue #456, `arthrod`). Pending, undesigned and unclaimed. Normal design, review and verification remain required.
+
+### F-X414, Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement
+
+**Sprint**: S96.2
+**Size**: M
+**Depends on**: none
+**Test gate**: integration
+**Spec reference**: 05-drawingml-model.md, Chart model and serialization. 10-bindings-spec.md, Chart authoring API. 12-testing-strategy.md, The hash harness.
+
+Expose the additive chart authoring controls reported in Issue #457 items 1 to 5: `x_log_base` and `y_log_base` on `ChartData` (removing the hard error in native geometry), `crosses_x_axis` (`Crosses::Min`, claiming `c:crosses` on parse so round-tripping does not duplicate it), `<c:roundedCorners val="0"/>` in authored `chartSpace`, `ChartFont` (`axis_title_font`, `tick_label_font`, `legend_font`) wired into `CT_Title`, `axis.tx_pr` and legend `txPr`, and `legend_position` emitting `<c:legendPos>` plus `<c:layout/><c:overlay val="0"/>`. Keep strict OOXML `xsd:sequence` child order and expose consistent support across `oxml-chart`, `rdocx`, `rpptx` and Python bindings.
+
+Intake Q-S961-INT-4360 (from Issue #457 items 1 to 5, `rscarson`). Pending, undesigned and unclaimed. Lands ahead of `F-X415` and `F-X321`.
+
+### F-X415, Add typed per-series chart styling, markers and native trendlines
+
+**Sprint**: S96.2
+**Size**: L
+**Depends on**: F-X414
+**Test gate**: integration
+**Spec reference**: 05-drawingml-model.md, Chart model and serialization. 10-bindings-spec.md, Chart authoring API. 15-build-and-toolchain.md, SemVer and release process.
+
+Add typed per-series chart styling and native trendlines from Issue #457 items 6 to 7: `ChartSeries` (`name`, `values`, `SeriesStyle { color, line_width_pt, line_dash, marker }`, `MarkerStyle` distinguishing `MarkerSymbol::None` from absent marker) and per-series `Trendline::{Linear, Polynomial(order)}` emitted in strict OOXML `xsd:sequence` order (`spPr`, `marker`, `trendline`) across `oxml-chart`, `rdocx`, `rpptx` and Python bindings. Settle breaking vs additive API evolution in design before `F-X321` bumps to 0.18.0 and 0.16.0.
+
+Intake Q-S961-INT-4360 (from Issue #457 items 6 to 7, `rscarson`). Pending, undesigned and unclaimed. Lands after `F-X414` and ahead of `F-X321`.
+
+### F-X416, Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade
+
+**Sprint**: S96.2
+**Size**: M
+**Depends on**: none
+**Test gate**: integration
+**Spec reference**: 04-opc-and-packaging.md, WordprocessingML parts and headers/footers. 10-bindings-spec.md, Word facade API. 12-testing-strategy.md, The hash harness.
+
+Expose the Word facade authoring additions from Issue #457 items 8 to 10 and theming notes: rich `CT_P`-backed header and footer setters (default and first-page variants), facade `Paragraph` methods for bookmark start/end and field-char runs, and `Paragraph::border_left`. Address or document the noted theming ergonomics (`set_style` vs `add_style` for built-in styles, `docDefaults` setters, non-Letter `section_landscape` and hyperlink character style) while keeping strict schema child order and the 49-entry hash harness unchanged.
+
+Intake Q-S961-INT-4360 (from Issue #457 items 8 to 10, `rscarson`). Pending, undesigned and unclaimed. Lands ahead of `F-X321`.
+
 ### Q-S961-INT-3926, Retry the Issue 158 fixture download after HTTP 504
 
 S96.1 finding under the existing F-X385 story. Main CI at `eb980e94` recorded two ordinary Python Word test failures during retrieval of the same pinned Issue 158 fixture. The saved `MAIN_CI_FAILED.log` at lines 1741 and 1742 reports HTTP 504. The single attempt remained in `crates/rdocx-py/tests/test_python_docx_parity.py` at the current source anchor.
@@ -18218,15 +18290,15 @@ S96.1 finding under integrated Word installed verification. The stock admission 
 
 ### Q-S961-INT-4110, Update the measured archive receipt in the rdocx README
 
-S96.1 finding under F-X408 and integrated README verification. The current local archive measures 5701054 compressed bytes, 63920823 source bytes and 37 entries. The README holds the prior tuple. Verify and update the exact measurement row and rerun the affected README verification.
+S96.1 finding under F-X408 and integrated README verification. The local archive was remeasured and db96fdfe2 records 5706846 compressed bytes, 63949401 source bytes and 37 entries. The README held the prior tuple. 7f176167d later refreshed this row again. Verify and update the exact measurement row and rerun the affected README verification.
 
 ### Q-S961-INT-4111, Update the measured archive receipt in the rdocx-layout README
 
-S96.1 finding under F-X408 and integrated README verification. The current local archive measures 519344 compressed bytes, 2823544 source bytes and 15 entries. The README holds the prior tuple. Verify and update the exact measurement row and rerun the affected README verification.
+S96.1 finding under F-X408 and integrated README verification. The local archive was remeasured and db96fdfe2 records 519354 compressed bytes, 2823544 source bytes and 15 entries. The README held the prior tuple. Verify and update the exact measurement row and rerun the affected README verification.
 
 ### Q-S961-INT-4112, Update the measured archive receipt in the rdocx-oxml README
 
-S96.1 finding under F-X408 and integrated README verification. The current local archive measures 1302574 compressed bytes, 8128678 source bytes and 32 entries. The README holds the prior tuple. Verify and update the exact measurement row and rerun the affected README verification.
+S96.1 finding under F-X408 and integrated README verification. The local archive was remeasured and db96fdfe2 records 1302578 compressed bytes, 8128678 source bytes and 32 entries. The README held the prior tuple. 7f176167d later refreshed this row again. Verify and update the exact measurement row and rerun the affected README verification.
 
 ### Q-S961-INT-4113, Consume the observed F285 dependency tool wait directly
 
@@ -19175,3 +19247,29 @@ S96.1 finding under F-X285, found by the round 14 contract review. Deferred to a
 ### Q-S961-INT-4355, Three F285 timing misses under load, deferred to S96.2
 
 S96.1 finding under F-X285, from the final timing at bbf190763. Deferred to S96.2, not fixed in S96.1. The flat run passes 77 of 79, with one near result, replace_text_at at 30.167 ms against 30.026 ms. Three measured results miss their targets. reply_to measured 30.364 ms against 23.605 ms, and 28.019 ms against 21.295 ms at e8da7fab6. The Issue407 secondary cold insert_paragraph measured 4.959 ms against 3 ms, and the secondary cold remove_content measured 4.673 ms against 3 ms. Linear passes 5 of 5, nongrowing 107 of 107 and Issue407 primary 3 of 3. The host was under load throughout the F285 measurement, with a 1-minute load average of 26 to 73 and a concurrent workspace cargo test. The user ruled on 2026-12-10 to accept near-target results under load. Every target and threshold stays unchanged, and the failed observations stay recorded as measured. S96.2 remeasures the three cases on a quiet host against the same original protocols and repairs any confirmed miss.
+
+### Q-S961-INT-4356, Final-gate commit ownership attribution for foreign-ID and misfiled commits
+
+S96.1 finding under sprint review pass 1 (B1) and final-gate microscope groups A through E. Assigns explicit S96.1 story owners and `AS_BUILT.md` ledger lines for all 18 Group C foreign-ID commits (`833e45ab4`, `ae94b9143`, `180b286c1`, `99a0872db`, `2166a500a`, `98e41c01f`, `536fdac83`, `e0423a988`, `754a59bae`, `b410d71d8`, `d7eff9d9d`, `eec0b1893`, `7c93dc441`, `f37ae1ba4`, `ac1256214`, `089ce662d`, `adbf2c2be`, `17c71c542`), misfiled S96.1 commits (`445fd25d9`, `c426dd431`, `d39fae73e`, `06ed90083`, `0c515fb4e`, `92beb0fbd`, `68a117768`, `29ee04f85`, `02ad4ec95`, `dc3031c31`), and Group D and E untracked Q-IDs.
+
+### Q-S961-INT-4357, Final-gate W1 product remediation across crates
+
+S96.1 finding under the 2026-12-10 user ruling ("fix everything now") covering the W1 crate and product findings from the five final-gate microscope reports, sprint review pass 1 N1 and the line-by-line supplement (`S96.1-final-gate-microscope-C1-C2-line-by-line-pass-1.md`). Closed in three reviewed commits (`d03bba56a`, `5ad6d9a8f`, `ffbd21310`): redundant publication namespace closure restoration (C-D1, D-S1, E-N2, E-N3, A-N1, A-N2), compare `customXml` drawing-debt tamper, malformed, multi-footnote, `RevisionScope::All`, nested-picture, case-insensitive OPC and v1/v2/v3 fixes (C-D2, C1-D1..D4, C1-S1, C1-S2, C1-S5), wrapped `fldSimple` story-item text and `CHANGELOG.md` Unreleased disclosure (E-S1), `ShareRelated` part-type refusal (E-S2), positive outside-comment coverage and comment-ID marker filtering (C-S1, C1-S4), page-break vs column-break HTML fixture (C-S2), Q4170 offline test (B-S1), Q4013 duplicate counter wiring (B-S2), in-tree staged cell picture and paragraph transfer tests (B-S5, B-S6, B-N3), custom `doc_part_name` reply refresh reuse (B-N5), `cfg(all(test, debug_assertions))` observation gating (sprint review pass 1 N1), author-scope accept/reject tests (D-S3), `pPr` opaque child and `w:jc` tests (A-S2), and crate nitpicks (`D-N3`, `D-N5`, shared `is_xmlns_attribute`).
+
+### Q-S961-INT-4358, Final-gate W2 CI, portability, advisory and policy-test remediation
+
+S96.1 finding under sprint review pass 1 (B2, S2) and final-gate microscope group B. Closed in `f2fe5b27e` and `7a6525d39` (with the C1-C2 line-by-line supplement and W2 microscope pass 2 review recorded in `679543edd`): offline `Cargo.lock` advisory updates (`zip`, `serde_json`, `serde`, `pin-project-lite`) making full `cargo deny check` pass, `ci.yml` publish dry-run directory and logging fixes (B-D2, B-S3, B-S4), F285 cold runner message acceptance (B-D1), conformance consumer lock, Windows SemVer path matcher and `/bin/ps` observation timeout increase (5s to 30s) in `scripts/sprint_workflow.py` with new unit tests and CI gate contract assertions in `scripts/test_sprint_workflow.py`, env-var test skips (`test_core.py` 25 cases, `document.rs` 2 F380 cases), platform-gated `fx300`/`fx301`/`fx306` tests in `crates/rdocx-layout/src/engine.rs` and `crates/rdocx/src/document.rs`, and `_fx195_prepare_inputs` example build timeout (1800s) in `crates/rdocx-py/tests/test_rendering_threads.py`.
+
+### Q-S961-INT-4359, Final-gate W3 records, HLD and plan reconciliation
+
+S96.1 finding under sprint review pass 1 (B1, B3, S1, N3, N4) and final-gate microscope groups A through E and C1-C2. Closes F-X408 eight amendments (A-S1), F-X360 allocation-sharing amendment (E-S2), HLD04 drawing-debt contract (C-D2, C1-S6), HLD03/04/10 and F-X382 Q3312 `[1, 1, 0]` partial-comment policy (C1-S3), F-X285 plan Q-IDs (B-N9), stale 0.17.0/0.15.0 wording and F-X321 release blocker (S1), HLD14 Q4110 to Q4112 tuples (A-N5), HLD15 `9,721,279` and TTF growth note (E-N1), `CLAUDE.md` Domain conventions aliased-prefix exception (starting at line 145), `AS_BUILT.md` stale notes (N3), F-X195 applicability caveat (N4), F-X378 enumerated riders (R49.2), and final-gate rider ledger attachment.
+
+### Q-S961-INT-4360, December 2026 GitHub intake routed to S96.2 (F-X411 through F-X416)
+
+Read-only GitHub intake snapshot on 2026-12-10 found zero new issue or PR comments since 2026-11-20 and four new items, all routed to Sprint S96.2 in `docs/sprints/SPRINT_PLAN.md` and `docs/sprints/BACKLOG.md` (pending, undesigned and unclaimed, and no contributor PR is merged or accepted without normal design, review and verification):
+- **F-X411** (S, S96.2) from PR #458 (`hameddavodi`, head `4318e0915ed73a7905e990bf37f327ed6db93aec`): render zero-height and zero-width `p:sp` shapes as degenerate lines in `rpptx-layout` and `rpptx` while rejecting both-zero and negative extents.
+- **F-X412** (M, S96.2) from PR #459 (`hameddavodi`, head `a69568583e08a3a753b47d319d4e651309c2e83d`): support `EMR_SELECTCLIPPATH`, `EMR_EXTSELECTCLIPRGN`, `EMR_INTERSECTCLIPRECT` and `EMR_EXCLUDECLIPRECT` with `SAVEDC`/`RESTOREDC` mask state across fills, strokes and `STRETCHDIBITS` in `crates/oxml-pdf/src/image.rs`, keeping unclipped writes byte-identical and bounding malformed region allocations.
+- **F-X413** (M, S96.2) from Issue #456 (`arthrod`): reproduce and triage the 11 failed DOCX-to-PDF documents and 8 memory-guard hits from the public `neurotic_docx_bench` 2026-12 edition against current `rdocx-cli`, and confirm whether to adopt the optional benchmark badge in `README.md`.
+- **F-X414** (M, S96.2) from Issue #457 items 1 to 5 (`rscarson`): expose `x_log_base`/`y_log_base`, `crosses_x_axis` (claiming `c:crosses` on parse), `<c:roundedCorners val="0"/>`, `ChartFont` (`axis_title_font`, `tick_label_font`, `legend_font`), and `legend_position` with `<c:layout/><c:overlay val="0"/>`.
+- **F-X415** (L, S96.2) from Issue #457 items 6 to 7 (`rscarson`, after `F-X414` and before `F-X321`): add typed per-series `ChartSeries` (`SeriesStyle`, `MarkerStyle`, `MarkerSymbol::None` vs absent) and native `Trendline::{Linear, Polynomial(order)}` in strict OOXML `xsd:sequence` order across `oxml-chart`, `rdocx`, `rpptx` and Python bindings.
+- **F-X416** (M, S96.2) from Issue #457 items 8 to 10 and theming notes (`rscarson`): expose rich `CT_P`-backed header/footer setters, facade `Paragraph` bookmark start/end and field-char run helpers, `Paragraph::border_left`, and address or document the noted theming ergonomics (`set_style` vs `add_style`, `docDefaults`, non-Letter `section_landscape`, hyperlink character style).

@@ -4648,15 +4648,19 @@ flag, system codec, subprocess, or binary asset.
 Python package signatures are unchanged. Debug `_inventory_work` and
 `_commit_work` exist only on debug builds and are not stable exports.
 
-Current source prepares the exact seven-package Word Rust family, `rdocx`
-Python distribution, `rdocx-wasm` and inherited support carriers at0.17.0.
-The exact fifteen-package shared OOXML and PowerPoint family plus `rpptx-py`
-and its Python distribution are prepared at0.15.0. The separate unpublished
-`rpptx-wasm` npm carrier remains0.12.1. Word's current dependency pins require
-shared0.15.0, so the shared family precedes Word publication. Preparation is
-local metadata and artifact verification, without registry publication or tag
-authority. The previous unified v0.16.4 and rpptx-v0.14.4 releases remain
-immutable at reviewed main24af95d3d94c25e95f61a75e7e21f18fa95b6363.
+Both `v0.17.0` (the exact seven-package Word Rust family, `rdocx` Python
+distribution, `rdocx-wasm` and inherited support carriers) and `rpptx-v0.15.0`
+(the exact fifteen-package shared OOXML and PowerPoint family plus `rpptx-py`
+and its Python distribution) are already published at reviewed main
+`eb980e94c`. Workspace manifests remain at `0.17.0` and `0.15.0` during S96.1
+because `F-X321` (the `0.18.0` stable and `0.16.0` incubating version bump) is
+carried to S96.2, and `F-X321` must land before any `/release`. The separate
+unpublished `rpptx-wasm` npm carrier remains `0.12.1`. Word's current
+dependency pins require shared `0.15.0`, so the shared family precedes Word
+publication. Preparation is local metadata and artifact verification, without
+registry publication or tag authority. Earlier unified `v0.16.4` and
+`rpptx-v0.14.4` releases remain immutable at reviewed main
+`24af95d3d94c25e95f61a75e7e21f18fa95b6363`.
 
 The existing release workflow consumes authenticated native compatibility and
 completed final-source CI before publication. Rust registry membership derives
@@ -5662,7 +5666,10 @@ legacy, versioned and formatter calls and the actual Source/Bytes copy helper.
 Original comment definitions and reply parentage remain intact. Copies cannot
 supply an original root's missing anchor, and main and glossary owners remain
 independent. A conditional that retains an original reference outside the
-removed range remains supported. A later unchanged call follows the ordinary
+removed range remains supported, and a top-level body `{% for %}` loop may carry
+a single `[1, 1, 0]` partial comment pair whose original `[0, 0, 1]`
+`commentReference` survives outside the loop cut in an unchanged direct body
+paragraph. A later unchanged call follows the ordinary
 no-change path. Rust returns the existing template error form and Python raises
 ValueError. Earlier callback, import, writer and reopen errors keep priority.
 Refusal preserves receiver bytes, held state and unpublished identifiers.

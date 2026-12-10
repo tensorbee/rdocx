@@ -723,10 +723,13 @@ that inherit `[workspace.package].version`, including the unpublished
 `rdocx-wasm`, `rdocx-py`, and `oxml-py-support` packages, use cargo-release's
 effective `workspace` shared-version group and the `v{{version}}` tag template.
 That shared-version group, the `rdocx` Python project, and rdocx WASM
-contract literals are prepared at0.17.0, together with the exact seven-package
-stable family and its `v0.17.0` release notes. The prepared stable packages
-require shared OOXML0.15.0. The previous complete unified stable release is
-immutable `v0.16.4` at24af95d3d94c25e95f61a75e7e21f18fa95b6363. The historical
+contract literals remain at `0.17.0` during S96.1 after `v0.17.0` and
+`rpptx-v0.15.0` were published at reviewed main `eb980e94c`. Carried `F-X321`
+(bumping the stable family to `0.18.0` and the shared and PowerPoint family to
+`0.16.0`) moves to S96.2 and must land before any `/release`. The current
+`0.17.0` manifests require shared OOXML `0.15.0`. Earlier complete unified
+stable releases, including immutable `v0.16.4` at
+`24af95d3d94c25e95f61a75e7e21f18fa95b6363`, remain available. The historical
 S73 family retains its immutable annotated `v0.14.0` tag at reviewed SHA
 `58ca5a279277f7cd8de0b8f250fb4650de14371b`. Its published archives
 require shared 0.12.1. The unpublished 0.13.2 crates.io train is superseded
@@ -744,11 +747,14 @@ immutable registry releases, including the complete 0.12.0 family, remain
 available. No binding, WASM, Python, npm, or
 incubating package gained publication authority from the stable release.
 The 15 publishable `oxml-*` and `rpptx*` package manifests and the unpublished
-`rpptx-py` binding crate use explicit version0.15.0, the named `incubating`
-group, and the `rpptx-v{{version}}` template. The unpublished `rpptx-wasm`
+`rpptx-py` binding crate currently remain at explicit version `0.15.0` (already
+published as `rpptx-v0.15.0` at `eb980e94c`), using the named `incubating`
+group and the `rpptx-v{{version}}` template until carried `F-X321` bumps them
+to `0.16.0` before any `/release`. The unpublished `rpptx-wasm`
 crate remains at 0.12.1 with its separate npm boundary. The crates.io
-allowlist remains exactly15 packages. The previous complete unified family is
-immutable `rpptx-v0.14.4` at24af95d3d94c25e95f61a75e7e21f18fa95b6363. The
+allowlist remains exactly 15 packages. Earlier complete unified releases,
+including immutable `rpptx-v0.14.4` at `24af95d3d94c25e95f61a75e7e21f18fa95b6363`,
+remain available. The
 historical S73 family retains the immutable `rpptx-v0.12.1` release at reviewed SHA
 `58ca5a279277f7cd8de0b8f250fb4650de14371b`, and earlier registry releases
 remain available. The stable 0.10.1 historical graph proof authenticates the
@@ -769,8 +775,10 @@ and source distributions for both families run clean Python3.9/3.12 runtime and
 Python3.12 typing checks. Both WASM bindings and current npm carrier contracts
 retain their existing separate authority. Final integrated full verification,
 sprint review and SHA-bound hosted build-only rehearsal remain mandatory before
-close. The shared0.15.0 family publishes before Word0.17.0 where the verified
-internal pins require it, each with its own approval at reviewed main.
+close. Before any future `/release`, carried `F-X321` must bump the shared
+family to `0.16.0` and the Word family to `0.18.0`, and the shared family
+publishes before Word where the verified internal pins require it, each with
+its own approval at reviewed main.
 External release actions remain owned by `/release`.
 
 Strict SemVer runs in three fixed native jobs on Linux x86_64, Mac arm64 and
@@ -1547,9 +1555,11 @@ decode of the shipping wasm32 build remains a final gate. A new or changed face
 needs a new admitted asset, its parsed metadata and the exhaustive decode test,
 never an extended table alone.
 
-The verified `oxml-layout` 0.15.0 crate archive is 9,721,281 bytes,
-leaving 764,479 bytes under the 10,485,760-byte crates.io limit.
-Account for this headroom when adding a bundled face.
+The verified `oxml-layout` 0.15.0 crate archive is 9,721,279 bytes,
+leaving 764,481 bytes under the 10,485,760-byte crates.io limit.
+The roughly 4.8 MB archive growth over the prior release comes from retaining
+the original TTF files beside the encoded `.ttf.zlib` assets in the published
+crate tarball for custody. Account for this headroom when adding a bundled face.
 
 The workspace keeps the ordinary `release` profile for every library, wheel,
 cdylib and WASM package, so wheels keep unwinding at the FFI boundary. Two

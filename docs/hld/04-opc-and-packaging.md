@@ -2674,7 +2674,20 @@ namespace scopes, graphs and side-specific literal IDs. Version 3 remains only
 while a move receipt survives. Removing its last row downgrades to the original
 version 2 or version 1 envelope according to the remaining receipt kinds.
 Version 1 and version 2 records keep their existing admission and byte format.
-A move selection must resolve both halves, with one actual renderer range
+Persisted receipts live in the private part `/customXml/rdocxComparisonDrawingDebt.xml`
+linked by a `customXml` relationship from the main document part, paired with
+foreign `pending` marker attributes and `mc:Ignorable` / `mc:PreserveAttributes`
+tokens on the generated `w:r` elements. The part carries versioned envelopes
+(`urn:rdocx:comparison:drawing-id-debt:1` for direct singleton v1 receipts, v2
+extended receipts, and v3 move receipts). Exact field sets, checked numeric
+conversions, case-insensitive OPC part matching, unique customXml receipt
+ownership, and matching `payload_hash` and `content_type` across move graphs are
+enforced before any edit publishes. Under v3 move admission,
+`observed_move_drawing_merge` admits only a single two-paragraph move pair and
+exterior paragraph routes require `move_drawing_elements` to be empty, so
+swapping two picture paragraphs, moving two adjacent picture paragraphs, or
+combining a v3 move with an unrelated body paragraph merge refuses atomically
+without data loss. A move selection must resolve both halves, with one actual renderer range
 surviving and the counterpart absent. Settlement removes only its owned marker
 and restores the selected side's exact admitted ID spelling. A separate
 operation-local witness retains the final part hash, survivor range and hash,
@@ -2687,10 +2700,15 @@ gone and keeps the temporary identities when both runs survive. The existing
 authored duplicate rules and physical relationship ownership remain in
 effect. Resolution removes only the metadata of the settled occurrence. Missing or changed proof refuses atomically when the
 scope selects the occurrence, requires full resolution or changes another
-revision. An unmatched selective operation that resolves zero revisions keeps
+revision, including `RevisionScope::All` with zero resolved revisions when any
+receipt row names an unvisited or unlinked part or leaves an orphaned receipt.
+An unmatched selective operation that resolves zero revisions keeps
 the original package and still reports any earlier writer error. A related
 custom XML part with the owned drawing record root and a relocated target
-establishes incomplete inverse proof. Full resolution and actual mutations
+establishes incomplete inverse proof. As accepted product contract,
+Microsoft Word opens and resaves these packages cleanly, may relocate the
+customXml receipt and drop `mc:Ignorable` markers, and matched resolution then
+refuses atomically rather than guessing ownership. Full resolution and actual mutations
 refuse before publishing a changed package.
 
 Current section placement can remove introduced root declarations only after
@@ -3897,9 +3915,14 @@ sources or shared definition and companion targets cannot lend ownership
 between owners. A decrease affecting an originally defined comment selects its
 original/final connected parent and descendant component. Retained definitions
 must keep their parentage and valid marker multiplicity. Every retained root
-needs an anchor, including a legitimate reference-only anchor. Losing its last
-anchor refuses before publication with the original receiver and held package
-unchanged. Earlier preparation and reopen errors retain priority.
+needs an anchor, including a legitimate reference-only anchor. Template replay
+also admits a single `[1, 1, 0]` partial comment range pair (`commentRangeStart`
+and `commentRangeEnd`, zero `commentReference`) inside a top-level body
+`{% for %}` loop when its original `[0, 0, 1]` `commentReference` survives
+outside the loop cut in an unchanged direct body paragraph, filtering unrelated
+co-located markers on that outside paragraph by comment ID.
+Losing its last anchor refuses before publication with the original receiver
+and held package unchanged. Earlier preparation and reopen errors retain priority.
 
 The common logical reader's selected mode preserves raw declaring context and
 selected definition bytes through the existing typed parser. Selected paragraph,

@@ -13,9 +13,11 @@ A Rust workspace for Office Open XML. Three families of crates:
   DrawingML, image handling, layout primitives, the PDF backend.
 - **`rdocx-*`**, WordprocessingML. A shipped port of `python-docx`, prepared at
   0.17.0 across the exact seven-package stable family and Python distribution.
-  The previous complete family release was 0.16.4. The immutable v0.11.0
-  attempt published only `rdocx-opc` and `rdocx-oxml`. Historical releases
-  remain available.
+  Both `v0.17.0` and `rpptx-v0.15.0` are already published at `eb980e94c`, and
+  manifests remain at 0.17.0 and 0.15.0 while carried F-X321 (the 0.18.0 and
+  0.16.0 bump) waits for S96.2. F-X321 must land before any `/release`. The
+  immutable v0.11.0 attempt published only `rdocx-opc` and `rdocx-oxml`.
+  Historical releases remain available.
 - **`rpptx-*`**, PresentationML. A port of `python-pptx`, under construction.
 
 The repository is named `rdocx` for historical reasons and keeps that name
@@ -140,7 +142,10 @@ trips a complexity lint needs *more* structure, not less.
   `#![allow(non_camel_case_types)]`.
 - Root parts get `from_xml(&[u8])` and `to_xml(&self)`. Nested elements take a
   `&mut Reader` and a `&mut Writer`.
-- **Prefix-tolerant on read, fixed prefix on write.**
+- **Prefix-tolerant on read, fixed prefix on write.** Exception: unchanged
+  imported section leaves (`pgSz`, `pgMar`, `cols` and positioned duplicate
+  `pgNumType`) retain their original aliased prefix spelling and namespace
+  bindings under F-X408, as specified in `docs/hld/04-opc-and-packaging.md`.
 - **Unmodelled subtrees are preserved verbatim** through
   `oxml_core::raw_xml::capture_element`. Parse only what you render, preserve
   the rest. This is the scope control for PresentationML.

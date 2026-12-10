@@ -379,3 +379,11 @@ Source727d9c2e/prepared2b869eaa integrates c74fe44fad49bc625a4f4268c307162cbc0e1
 The approved genuine LOCAL grammar implementation gate is satisfied, actual source ancestor required in consumer claims. Source edits do not change current342/364Native/lower providers and HLD intent composes without conflict. Dependency state may complete with active owner cleared, while this plan staysapproved. Literal EXT40whole failure, named F353/F336/F333/F365provider composition and every final Source/resource/binding/native/Word/hash49/CI/three-hostSemVer/RSS/timing/risk/full verification/review/delivery gate remain pending. No failed acceptance is relabelled GREEN or discarded. Completedpolicy is separately recorded and final ledgers wait for actual final acceptance.
 
 Actual LOCAL completed-state policy passes256tests with2skipped, exit0 in71.741s, following reviewed-state256/2policy0 in74.233s. All358compile inputs remain unchanged. These elapsed values are orchestration provenance only. Planapproved and all named final/EXT40provider debt remains.
+
+## Final-gate template publication allocation-sharing amendment (E-S2, Q-S961-INT-3434 to Q-S961-INT-3479)
+
+Two integrated final-gate commits under F-X360 (`eef930636` covering Q-S961-INT-3434 and 3446, and `22e1607ae` covering Q-S961-INT-3462, 3465, 3474, 3475, 3478 and 3479) resolved Field template budget exhaustion by sharing verified main and related template replay publication bytes instead of duplicating byte buffers across replay stages:
+
+- Main-part sharing introduces `ScopedWordBytes::Published`, `share_template_publication` and `compose_childless_template_item` to borrow verified main publication backing directly without extra allocations.
+- Related-story sharing introduces `PendingRelatedTemplateParagraph`, `PendingRelatedTemplateOwner`, `TemplateProgramPublication`, `TemplateProgramReplay` and `ScopedStoryPublication::ShareRelated` for header and footer replay publication.
+- In `ffbd21310` (Q-S961-INT-4357, E-S2), `set_story_source_xml_in` enforces an explicit local refusal when `ShareRelated` is passed for comments, footnotes or glossary parts, preserving full package atomicity.

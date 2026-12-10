@@ -584,3 +584,16 @@ This amendment supersedes only the repeat ordered-block reuse requirement in app
 When the current DOCX publication has an authentic live order witness, regenerate the selected SDT child in the existing block assembly. Reuse the ordinary writer's current canonical neighbors and frame under their established owner, field, namespace and byte checks. Keep the affected ordinary record for exact output namespace and read correspondence during staging. It supplies no canonical comparison result and no repeat ordinary writer cache. Reopening reconstructs ordinary authority from the accepted actual DOCX wire and binds the exact new body occurrence. The canonical opening record remains available for its usual proof.
 
 The repeat test warms the canonical model, does two actual ordinary saves, observes both exact public outputs and requires one selected regeneration per call and existing neighbor hits. It then physically reopens the saved bytes and checks a fresh witness and independent grouped canonical bytes. The real transient ordinary record is independently offered to the direct canonical comparator and scoped producer entry, and both decline it. A cfg(test) assembly-decline seam after real assembly tests the actual ordered Native retry and complete writer. Real errors return before that test seam.
+
+## Final-gate S96.1 amendments (A-S1, A-S2, Q-S961-INT-4359)
+
+The following eight integrated commits extend or reconcile F-X408 and are recorded here as part of the final-gate plan contract:
+
+1. `37ebc4a66` (Q-S961-INT-3211, Q-S961-INT-3215): canonical page-size eligibility for singleton layout and ODT output.
+2. `cbe2153df` (Q-S961-INT-3243, 3308, 3317, 3318, 3326, 3337, 3338, 3340, 3359): absent vs explicit portrait equivalence and tracked orientation pairs in comparison.
+3. `dc3031c31` (Q-S961-INT-3327, 3336, 3344 to 3350, 3353): paragraph `new_justification` pass-through in `comparison.rs` and `pPrChange` opaque-child reject suppression in `revision.rs`, retained under F-X408 ownership (A-S2) and covered by discriminating tests added in `5ad6d9a8f`.
+4. `1c966cfe6` (Q-S961-INT-3352, 3358, 3361, 3363, 3364, 3366): `pgNumTypeRaw` duplicate page-number envelope at aligned slot 6 occurrence 1.
+5. `675e6010c` (Q-S961-INT-3224): root-frame sibling coverage for retained section leaves.
+6. `119cf6a0f` (Q-S961-INT-3219): Source columns row closure in the actual destination frame.
+7. `fd8934c5b` (Q-S961-INT-3222, 3223, 3228): retained section leaf spelling and owners.
+8. `170893a36` (Q-S961-INT-3727, 3741): width-only admission in three Native replacement guards.
