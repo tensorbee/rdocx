@@ -1547,7 +1547,7 @@ fn raw_matches_conditional_style(raw: &[u8], value: &str) -> bool {
         if key == b"xmlns:w" && inherited_word {
             return false;
         }
-        if key == b"xmlns" || key.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(key) {
             continue;
         }
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
@@ -4846,5 +4846,43 @@ mod tests {
         let reopened = Document::from_bytes(&saved).unwrap();
         assert_eq!(reopened.paragraph(0).unwrap().text(), actual);
         assert_eq!(actual, "A\u{2011}\u{00ad}\tB");
+    }
+
+    #[test]
+    fn s961_batch3_d_n3_cnf_style_matcher_agrees_with_oxml_bindings() {
+        use super::raw_matches_conditional_style;
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        // Canonical inherited w prefix matches.
+        assert!(raw_matches_conditional_style(
+            br#"<w:cnfStyle w:val="100000000000"/>"#,
+            "100000000000"
+        ));
+        assert!(!raw_matches_conditional_style(
+            br#"<w:cnfStyle w:val="100000000000"/>"#,
+            "000000000001"
+        ));
+        // Explicitly bound canonical w prefix matches.
+        let explicit_w = format!(r#"<w:cnfStyle xmlns:w="{W}" w:val="100000000000"/>"#);
+        assert!(raw_matches_conditional_style(
+            explicit_w.as_bytes(),
+            "100000000000"
+        ));
+        // Aliased Word prefix matches.
+        let aliased = format!(r#"<q:cnfStyle xmlns:q="{W}" q:val="100000000000"/>"#);
+        assert!(raw_matches_conditional_style(
+            aliased.as_bytes(),
+            "100000000000"
+        ));
+        // Foreign namespace bound to w or q must NOT match.
+        let foreign_w = r#"<w:cnfStyle xmlns:w="urn:foreign" w:val="100000000000"/>"#;
+        assert!(!raw_matches_conditional_style(
+            foreign_w.as_bytes(),
+            "100000000000"
+        ));
+        let unbound_q = r#"<q:cnfStyle q:val="100000000000"/>"#;
+        assert!(!raw_matches_conditional_style(
+            unbound_q.as_bytes(),
+            "100000000000"
+        ));
     }
 }

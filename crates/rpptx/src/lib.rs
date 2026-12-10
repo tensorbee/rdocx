@@ -1226,11 +1226,11 @@ pub struct ThemeFonts {
     pub complex_script: String,
 }
 
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 std::thread_local! {
     static PRESENTATION_CLONE_OBSERVATION: std::cell::RefCell<(bool, [u64; 2], bool)> = const { std::cell::RefCell::new((false, [0; 2], false)) };
 }
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 fn note_presentation_clone(completed: bool) {
     PRESENTATION_CLONE_OBSERVATION.with(|state| {
         let mut state = state.borrow_mut();
@@ -1248,7 +1248,7 @@ fn note_presentation_clone(completed: bool) {
 
 /// An opened PresentationML package and its ordered slide read model.
 #[derive(Debug)]
-#[cfg_attr(not(debug_assertions), derive(Clone))]
+#[cfg_attr(not(all(test, debug_assertions)), derive(Clone))]
 pub struct Presentation {
     // Package and media metadata are shared between clones and copied on
     // the first write through Arc::make_mut, so a candidate copy costs two
@@ -1285,7 +1285,7 @@ pub struct Presentation {
     parsed: Option<Arc<Parsed>>,
 }
 
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 impl Clone for Presentation {
     fn clone(&self) -> Self {
         note_presentation_clone(false);
@@ -4163,9 +4163,8 @@ fn stored_content_type_issues(package: &OpcPackage) -> Vec<ValidationIssue> {
 
 impl Presentation {
     /// Start an inactive actual Clone callee observation. Nested begin preserves it.
-    #[cfg(debug_assertions)]
-    #[doc(hidden)]
-    pub fn begin_clone_work_observation() -> bool {
+    #[cfg(all(test, debug_assertions))]
+    pub(crate) fn begin_clone_work_observation() -> bool {
         PRESENTATION_CLONE_OBSERVATION.with(|state| {
             let mut state = state.borrow_mut();
             if state.0 {
@@ -4176,9 +4175,8 @@ impl Presentation {
         })
     }
     /// End before inspection. Unfinished or overflowed Clone work is invalid.
-    #[cfg(debug_assertions)]
-    #[doc(hidden)]
-    pub fn end_clone_work_observation() -> Option<([u64; 2], bool)> {
+    #[cfg(all(test, debug_assertions))]
+    pub(crate) fn end_clone_work_observation() -> Option<([u64; 2], bool)> {
         PRESENTATION_CLONE_OBSERVATION.with(|state| {
             let mut state = state.borrow_mut();
             if !state.0 {

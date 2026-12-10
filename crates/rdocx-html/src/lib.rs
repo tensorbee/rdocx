@@ -2028,6 +2028,7 @@ mod tests {
             (r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> \t </w:t></w:r></w:p>"#.replace("\\t", "\t"), " \t \n\n"),
             (r#"<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>left</w:t></w:r><w:sdt><w:sdtContent><w:r><w:rPr><w:b/></w:rPr><w:t>control</w:t></w:r></w:sdtContent></w:sdt><w:ins w:id="1"><w:r><w:rPr><w:b/></w:rPr><w:t>inserted</w:t></w:r></w:ins><w:r><w:rPr><w:b/></w:rPr><w:t>right</w:t></w:r></w:p>"#.into(), "**left**__control__**inserted**__right__\n\n"),
             (r#"<w:p><w:fldSimple w:instr=" AUTHOR "><w:r><w:rPr><w:b/></w:rPr><w:t>before</w:t><w:br/><w:t>after</w:t><w:br w:type="column"/><w:t>end</w:t></w:r></w:fldSimple></w:p>"#.into(), "**before**  \n**after**  \n**end**\n\n"),
+            (r#"<w:p><w:fldSimple w:instr=" AUTHOR "><w:r><w:rPr><w:b/></w:rPr><w:t>before</w:t><w:br/><w:t>after</w:t><w:br w:type="page"/><w:t>end</w:t></w:r></w:fldSimple></w:p>"#.into(), "**before**  \n**after**\n\n---\n\n**end**\n\n"),
             (r#"<w:p><w:sdt><w:sdtContent><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r><w:sdt><w:sdtContent><w:r><w:rPr><w:b/></w:rPr><w:t>B</w:t></w:r></w:sdtContent></w:sdt><w:ins w:id="2" w:author="Ada"><w:r><w:rPr><w:b/></w:rPr><w:t>C</w:t></w:r></w:ins><w:r><w:rPr><w:b/></w:rPr><w:t>D</w:t></w:r></w:sdtContent></w:sdt></w:p>"#.into(), "**A**__B__**C**__D__\n\n"),
         ];
         for (body, expected) in cases {
@@ -2055,10 +2056,19 @@ mod tests {
                 let (accepted, boundaries) = paragraph.accepted_view_with_field_owners();
                 assert!(!boundaries.is_empty());
                 assert!(boundaries.iter().all(|at| *at <= accepted.runs.len()));
-                if body.contains(r#"<w:br w:type="column"/>"#) {
-                    // Field display preserves typed column breaks. Ordinary run
-                    // text extraction deliberately reads every break as a newline.
-                    assert_eq!(paragraph.accepted_text(), "before\nafter\u{b}end");
+                if body.contains(r#"<w:br w:type="column"/>"#)
+                    || body.contains(r#"<w:br w:type="page"/>"#)
+                {
+                    let (expected_field_text, expected_break) =
+                        if body.contains(r#"<w:br w:type="column"/>"#) {
+                            ("before\nafter\u{b}end", rdocx_oxml::text::BreakType::Column)
+                        } else {
+                            ("before\nafter\u{c}end", rdocx_oxml::text::BreakType::Page)
+                        };
+                    // `paragraph.accepted_text()` uses Field display, which preserves
+                    // typed page (\u{c}) and column (\u{b}) breaks. Flattened
+                    // `accepted.accepted_text()` maps every run break to `\n`.
+                    assert_eq!(paragraph.accepted_text(), expected_field_text);
                     assert_eq!(accepted.accepted_text(), "before\nafter\nend");
                     let content = accepted
                         .runs
@@ -2078,7 +2088,7 @@ mod tests {
                     );
                     assert!(matches!(
                         content[3],
-                        rdocx_oxml::text::RunContent::Break(rdocx_oxml::text::BreakType::Column)
+                        rdocx_oxml::text::RunContent::Break(kind) if *kind == expected_break
                     ));
                     assert!(
                         matches!(content[4], rdocx_oxml::text::RunContent::Text(text) if text.text == "end")

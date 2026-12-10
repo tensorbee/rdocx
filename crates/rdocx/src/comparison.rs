@@ -1111,9 +1111,7 @@ fn moved_picture_run_matches(
             let mut result = Vec::new();
             for attribute in root.attributes() {
                 let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-                if attribute.key.as_ref() == b"xmlns"
-                    || attribute.key.as_ref().starts_with(b"xmlns:")
-                {
+                if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                     result.push((
                         std::str::from_utf8(attribute.key.as_ref())
                             .map_err(utf8_error)?
@@ -5189,7 +5187,7 @@ fn drawing_signature(drawing: &rdocx_oxml::drawing::CT_Drawing) -> rdocx_oxml::d
                             for attribute in element.attributes() {
                                 let attribute = attribute.ok()?;
                                 let name = attribute.key.as_ref();
-                                if name == b"xmlns" || name.starts_with(b"xmlns:") {
+                                if crate::is_xmlns_attribute(name) {
                                     let (start, _, end) =
                                         crate::field::attribute_source_span(opening, name)?;
                                     spans.push(before + start..before + end + 1);
@@ -5669,7 +5667,7 @@ fn record_required_bindings(
     );
     for attribute in element.attributes().filter_map(|attribute| attribute.ok()) {
         let name = attribute.key.as_ref();
-        if name == b"xmlns" || name.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(name) {
             continue;
         }
         if let Some(prefix) = qualified_prefix(name) {
@@ -5945,7 +5943,7 @@ fn root_namespace_bindings(
                         Error::Other(format!("comparison namespace attribute failed: {error}"))
                     })?;
                     let key = attribute.key.as_ref();
-                    if key != b"xmlns" && !key.starts_with(b"xmlns:") {
+                    if !crate::is_xmlns_attribute(key) {
                         continue;
                     }
                     let name = std::str::from_utf8(key).map_err(utf8_error)?.to_owned();
@@ -6153,7 +6151,7 @@ fn canonical_owned_story(xml: &str, owner_local: &str) -> Result<(Vec<String>, V
         for attribute in element.attributes() {
             let attribute = attribute.map_err(|error| scan_error(&error))?;
             let key = attribute.key.as_ref();
-            if key == b"xmlns" || key.starts_with(b"xmlns:") {
+            if crate::is_xmlns_attribute(key) {
                 continue;
             }
             let (attribute_namespace, attribute_local) = resolver.resolve_attribute(attribute.key);
@@ -11797,10 +11795,7 @@ fn source_without_run_root_attributes(xml: &str) -> Result<String> {
                     .collect::<Result<Vec<_>>>()?;
                 let namespaces = attributes
                     .iter()
-                    .filter(|attribute| {
-                        attribute.key.as_ref() == b"xmlns"
-                            || attribute.key.as_ref().starts_with(b"xmlns:")
-                    })
+                    .filter(|attribute| crate::is_xmlns_attribute(attribute.key.as_ref()))
                     .map(|attribute| {
                         (
                             attribute.key.as_ref().to_vec(),
@@ -13131,7 +13126,7 @@ fn empty_property_source_inner(xml: &str) -> Result<Option<(String, String)>> {
     let mut attributes = Vec::new();
     for attribute in root.attributes() {
         let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-        if attribute.key.as_ref() == b"xmlns" || attribute.key.as_ref().starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(attribute.key.as_ref()) {
             continue;
         }
         let (namespace, _) = reader.resolver().resolve_attribute(attribute.key);
@@ -13184,8 +13179,7 @@ fn empty_property_source_inner(xml: &str) -> Result<Option<(String, String)>> {
         };
         for attribute in element.attributes() {
             let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-            if attribute.key.as_ref() != b"xmlns" && !attribute.key.as_ref().starts_with(b"xmlns:")
-            {
+            if !crate::is_xmlns_attribute(attribute.key.as_ref()) {
                 return Ok(None);
             }
         }
@@ -13440,9 +13434,7 @@ fn bookmark_source_records(
                 let mut expanded_attributes = HashSet::new();
                 for attribute in start.attributes() {
                     let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-                    if attribute.key.as_ref() == b"xmlns"
-                        || attribute.key.as_ref().starts_with(b"xmlns:")
-                    {
+                    if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                         continue;
                     }
                     let (namespace, local) =
@@ -13857,7 +13849,7 @@ fn raw_occurrence_representation(
     for attribute in root.attributes() {
         let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
         let key = attribute.key.as_ref();
-        if key != b"xmlns" && !key.starts_with(b"xmlns:") {
+        if !crate::is_xmlns_attribute(key) {
             continue;
         }
         let start = key.as_ptr() as usize - scoped.as_ptr() as usize;
@@ -14951,15 +14943,10 @@ impl SourceSnapshots {
         let namespaces = root
             .attributes()
             .filter_map(|attribute| match attribute {
-                Ok(attribute)
-                    if attribute.key.as_ref() == b"xmlns"
-                        || attribute.key.as_ref().starts_with(b"xmlns:") =>
-                {
-                    Some(Ok((
-                        attribute.key.as_ref().to_vec(),
-                        attribute.value.as_ref().to_vec(),
-                    )))
-                }
+                Ok(attribute) if crate::is_xmlns_attribute(attribute.key.as_ref()) => Some(Ok((
+                    attribute.key.as_ref().to_vec(),
+                    attribute.value.as_ref().to_vec(),
+                ))),
                 Ok(_) => None,
                 Err(error) => Some(Err(Error::Other(error.to_string()))),
             })
@@ -17370,8 +17357,7 @@ fn direct_property(xml: &str, local: &str) -> Result<Option<String>> {
                     .map_err(|error| Error::Other(error.to_string()))?
                     && root.attributes().all(|attribute| {
                         attribute.is_ok_and(|attribute| {
-                            attribute.key.as_ref() == b"xmlns"
-                                || attribute.key.as_ref().starts_with(b"xmlns:")
+                            crate::is_xmlns_attribute(attribute.key.as_ref())
                         })
                     })
                 {
@@ -17670,7 +17656,7 @@ fn compose_run_property_source(
                 for attribute in start.attributes() {
                     let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
                     let key = attribute.key.as_ref();
-                    if !(key == b"xmlns" || key.starts_with(b"xmlns:")) {
+                    if !crate::is_xmlns_attribute(key) {
                         return Err(Error::Other(
                             "absent run properties conflict with retained attributes".into(),
                         ));
@@ -18838,7 +18824,7 @@ fn preserve_run_source(
                 for attribute in start.attributes() {
                     let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
                     let key = attribute.key.as_ref();
-                    if !(key == b"xmlns" || key.starts_with(b"xmlns:"))
+                    if !crate::is_xmlns_attribute(key)
                         || attribute
                             .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
                             .map_err(|error| Error::Other(error.to_string()))?
@@ -30071,7 +30057,7 @@ fn compared_run_xml_impl(
                             let attribute =
                                 attribute.map_err(|error| Error::Other(error.to_string()))?;
                             let key = attribute.key.as_ref();
-                            if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                            if crate::is_xmlns_attribute(key) {
                                 change_parent.push((
                                     std::str::from_utf8(key).map_err(utf8_error)?.to_owned(),
                                     attribute
@@ -30457,7 +30443,7 @@ fn conversion_source_inventory(
         let mut attributes = BTreeMap::new();
         for attribute in root.attributes() {
             let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-            if attribute.key.as_ref() == b"xmlns" || attribute.key.as_ref().starts_with(b"xmlns:") {
+            if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                 continue;
             }
             let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
@@ -30702,7 +30688,7 @@ fn clean_simple_complex_source(
     let mut flags = Vec::new();
     for attribute in root.attributes() {
         let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-        if attribute.key.as_ref() == b"xmlns" || attribute.key.as_ref().starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(attribute.key.as_ref()) {
             continue;
         }
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
@@ -70372,9 +70358,7 @@ mod tests {
                             let mut attributes = BTreeMap::new();
                             for attribute in root.attributes() {
                                 let attribute = attribute.unwrap();
-                                if attribute.key.as_ref() == b"xmlns"
-                                    || attribute.key.as_ref().starts_with(b"xmlns:")
-                                {
+                                if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                                     continue;
                                 }
                                 let (namespace, local) =

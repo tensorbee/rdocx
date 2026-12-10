@@ -6000,6 +6000,8 @@ impl Document {
                     }
                     if crate::document::relationship_is_internal(old_edge) {
                         let target = OpcPackage::resolve_rel_target(part, &old_edge.target);
+                        #[cfg(debug_assertions)]
+                        crate::document::note_template_comment_strings(&[&target]);
                         let (Some(before_target), Some(after_target)) = (
                             self.package.get_part(&target),
                             fragment.package.get_part(&target),

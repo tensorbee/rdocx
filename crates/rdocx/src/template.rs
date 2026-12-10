@@ -10039,7 +10039,7 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
     use rdocx_oxml::namespace::W_NS;
     use std::io::Cursor;
 
-    use crate::field::{Q3312_LATE_FAULT, Q3312LateFault};
+    use crate::field::{Q3312_LATE_FAULT, Q3312LateFault, Q3312LateFaultGuard};
 
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
     enum Case {
@@ -10284,9 +10284,10 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
             true,
         )
         .unwrap();
-        if let Case::Late(fault) = case {
-            Q3312_LATE_FAULT.set(Some(fault));
-        }
+        let _late_fault_guard = match case {
+            Case::Late(fault) => Some(Q3312LateFaultGuard::arm(fault)),
+            _ => None,
+        };
         #[cfg(debug_assertions)]
         let _ = crate::document::take_template_comment_work();
         let mut allocations = Vec::new();
@@ -10414,4 +10415,52 @@ fn q3312_selected_comment_pair_replays_through_actual_source_and_bytes_factories
             package.get_part(comments)
         );
     }
+}
+
+#[cfg(test)]
+#[test]
+fn s961_batch3_c1_s4_unrelated_comment_on_outside_reference_paragraph_succeeds() {
+    use oxml_opc::OpcPackage;
+    use std::io::Cursor;
+    const W_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    // An unrelated complete comment (id=2) sharing the outside reference
+    // paragraph with a Q3312 [1, 1, 0] loop comment (id=1) must not cause
+    // prove_template_fragment_comment_pair to reject the valid template.
+    let mut seed = Document::new();
+    let mut package = OpcPackage::from_reader(Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let main = "/word/document.xml";
+    let comments_part = "/word/comments.xml";
+    let body = format!(
+        r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:r><w:t>{{% for item in items %}}</w:t></w:r></w:p><w:p><w:commentRangeStart w:id="1"/><w:r><w:t>Row {{{{ item }}}}</w:t></w:r><w:commentRangeEnd w:id="1"/></w:p><w:p><w:r><w:t>{{% endfor %}}</w:t></w:r></w:p><w:p><w:commentRangeStart w:id="2"/><w:r><w:t>Outside</w:t></w:r><w:commentRangeEnd w:id="2"/><w:r><w:commentReference w:id="2"/></w:r><w:r><w:commentReference w:id="1"/></w:r></w:p><w:sectPr/></w:body></w:document>"#
+    );
+    let comments_xml = format!(
+        r#"<w:comments xmlns:w="{W_NS}"><w:comment w:id="1" w:author="Alice"><w:p><w:r><w:t>Loop range note</w:t></w:r></w:p></w:comment><w:comment w:id="2" w:author="Bob"><w:p><w:r><w:t>Unrelated outside note</w:t></w:r></w:p></w:comment></w:comments>"#
+    );
+    package.set_part(main, body.into_bytes());
+    package.set_part(comments_part, comments_xml.into_bytes());
+    package.content_types.add_override(
+        comments_part,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    );
+    package
+        .get_or_create_part_rels(main)
+        .add(oxml_opc::relationship::rel_types::COMMENTS, "comments.xml");
+    let mut doc = Document::from_package(package).unwrap();
+    let data = serde_json::json!({ "items": ["One", "Two"] });
+    let replaced = doc.render_template_versioned(&data, 1).unwrap();
+    assert!(replaced >= 2);
+    let reopened = Document::from_bytes(&doc.to_bytes().unwrap()).unwrap();
+    reopened.validate_comment_ownership().unwrap();
+    assert!(
+        reopened
+            .comments()
+            .iter()
+            .any(|c| c.text().contains("Unrelated outside note"))
+    );
+    assert!(
+        reopened
+            .comments()
+            .iter()
+            .any(|c| c.text().contains("Loop range note"))
+    );
 }

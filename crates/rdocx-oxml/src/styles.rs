@@ -4945,244 +4945,86 @@ impl CT_Style {
             styles.as_deref_mut(),
         )?;
         write_style_extras(writer, &extras, &mut extra_index, 20)?;
-        let mut ppr_layer = styles.as_ref().map(|observer| {
-            let mut local = StylesLayerObservation::new();
-            local.pending = observer.layer.pending;
-            local.vetoed = observer.layer.vetoed;
-            local
-        });
-        let ppr_frame = if self.ppr.is_some() {
-            ppr_layer.as_mut().map(|layer| {
-                layer.begin_property(StylesLayerFamily::StyleProperty, 20, 0, 0..1, true)
-            })
-        } else {
-            None
-        };
-        let property_result = (|| -> Result<(Vec<u8>, Option<usize>)> {
-            let generated_ppr = if let Some(layer) = ppr_layer.as_mut() {
-                let position = std::cell::Cell::new(0);
-                let mut generated = Writer::new(StylesWriteOutput {
-                    bytes: Vec::new(),
-                    position: &position,
-                });
-                let mut local = StylesWriterObservation {
-                    position: &position,
-                    layer,
-                };
-                if let Some(properties) = &self.ppr {
-                    properties.write_xml_role_core(
-                        &mut generated,
-                        crate::text::XmlWriteRole::Publication,
-                        None,
-                        None,
-                        true,
-                        Some(&mut local),
-                    )?;
-                }
-                generated.into_inner().bytes
-            } else {
-                let mut generated = Writer::new(Vec::new());
-                if let Some(properties) = &self.ppr {
-                    properties.to_xml(&mut generated)?;
-                }
-                generated.into_inner()
-            };
-            let ppr = self.ppr.as_ref().map(|_| {
-                if generated_ppr.is_empty() {
-                    b"<w:pPr/>".as_slice()
+        self.write_observed_style_property(
+            writer,
+            &mut styles,
+            20,
+            b"pPr",
+            b"<w:pPr/>",
+            self.ppr.is_some(),
+            |layer| {
+                if let Some(layer) = layer {
+                    let position = std::cell::Cell::new(0);
+                    let mut generated = Writer::new(StylesWriteOutput {
+                        bytes: Vec::new(),
+                        position: &position,
+                    });
+                    let mut local = StylesWriterObservation {
+                        position: &position,
+                        layer,
+                    };
+                    if let Some(properties) = &self.ppr {
+                        properties.write_xml_role_core(
+                            &mut generated,
+                            crate::text::XmlWriteRole::Publication,
+                            None,
+                            None,
+                            true,
+                            Some(&mut local),
+                        )?;
+                    }
+                    Ok(generated.into_inner().bytes)
                 } else {
-                    generated_ppr.as_slice()
+                    let mut generated = Writer::new(Vec::new());
+                    if let Some(properties) = &self.ppr {
+                        properties.to_xml(&mut generated)?;
+                    }
+                    Ok(generated.into_inner())
                 }
-            });
-
-            let start = styles.as_ref().map(|observer| observer.position.get());
-            let property = if let Some(layer) = ppr_layer.as_mut() {
-                let position = std::cell::Cell::new(0);
-                let mut local = StylesWriterObservation {
-                    position: &position,
-                    layer,
-                };
-                self.style_property_bytes(20, b"pPr", ppr, Some(&mut local))
-            } else {
-                self.style_property_bytes(20, b"pPr", ppr, None)
-            }?;
-            Ok((property, start))
-        })();
-        let (property, start) = match property_result {
-            Ok(prepared) => prepared,
-            Err(error) => {
-                if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), ppr_layer.take()) {
-                    observer.layer.finish_local_style_property(layer, None);
-                }
-                return Err(error);
-            }
-        };
-        if let Err(error) = writer.get_mut().write_all(&property) {
-            if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), ppr_layer.take()) {
-                observer.layer.finish_local_style_property(layer, None);
-            }
-            return Err(error.into());
-        }
-        if let (Some(observer), Some(mut layer), Some(start)) =
-            (styles.as_deref_mut(), ppr_layer.take(), start)
-        {
-            layer.complete_copied_bytes(0, property.len(), property.len());
-            if let Some(frame) = ppr_frame {
-                layer.finish_style_property_copy(frame);
-            }
-            observer.layer.finish_local_style_property(
-                layer,
-                Some((start, property.len(), observer.position.get())),
-            );
-        }
-        #[cfg(test)]
-        if let Some(observer) = styles.as_ref() {
-            eprintln!(
-                "F357_Q1249_PATH phase=outer_copy_complete rank=20 completed=true vetoed={} pending={} rows={} selected={} copied={} published={}",
-                observer.layer.vetoed,
-                observer.layer.pending.is_some(),
-                observer.layer.rows.len(),
-                observer
-                    .layer
-                    .rows
-                    .iter()
-                    .filter(|row| row.selection == StylesSelection::Selected)
-                    .count(),
-                observer
-                    .layer
-                    .rows
-                    .iter()
-                    .filter(|row| row.copied.is_some())
-                    .count(),
-                observer
-                    .layer
-                    .rows
-                    .iter()
-                    .filter(|row| row.published.is_some())
-                    .count(),
-            );
-        }
+            },
+        )?;
         write_style_extras(writer, &extras, &mut extra_index, 21)?;
-        let mut rpr_layer = styles.as_ref().map(|observer| {
-            let mut local = StylesLayerObservation::new();
-            local.pending = observer.layer.pending;
-            local.vetoed = observer.layer.vetoed;
-            local
-        });
-        let rpr_frame = if self.rpr.is_some() {
-            rpr_layer.as_mut().map(|layer| {
-                layer.begin_property(StylesLayerFamily::StyleProperty, 21, 0, 0..1, true)
-            })
-        } else {
-            None
-        };
-        let property_result = (|| -> Result<(Vec<u8>, Option<usize>)> {
-            let generated_rpr = if let Some(layer) = rpr_layer.as_mut() {
-                let position = std::cell::Cell::new(0);
-                let mut generated = Writer::new(StylesWriteOutput {
-                    bytes: Vec::new(),
-                    position: &position,
-                });
-                let mut local = StylesWriterObservation {
-                    position: &position,
-                    layer,
-                };
-                if let Some(properties) = &self.rpr {
-                    properties.write_xml_role_core(
-                        &mut generated,
-                        &crate::text::PropertyReplayContext {
-                            role: crate::text::XmlWriteRole::Publication,
-                            original: None,
-                            foreign_word_namespace: None,
-                            emission: None,
-                        },
-                        crate::run_properties::RPrWriteMode::Run,
-                        Some(&mut local),
-                    )?;
-                }
-                generated.into_inner().bytes
-            } else {
-                let mut generated = Writer::new(Vec::new());
-                if let Some(properties) = &self.rpr {
-                    properties.to_xml(&mut generated)?;
-                }
-                generated.into_inner()
-            };
-            let rpr = self.rpr.as_ref().map(|_| {
-                if generated_rpr.is_empty() {
-                    b"<w:rPr/>".as_slice()
+        self.write_observed_style_property(
+            writer,
+            &mut styles,
+            21,
+            b"rPr",
+            b"<w:rPr/>",
+            self.rpr.is_some(),
+            |layer| {
+                if let Some(layer) = layer {
+                    let position = std::cell::Cell::new(0);
+                    let mut generated = Writer::new(StylesWriteOutput {
+                        bytes: Vec::new(),
+                        position: &position,
+                    });
+                    let mut local = StylesWriterObservation {
+                        position: &position,
+                        layer,
+                    };
+                    if let Some(properties) = &self.rpr {
+                        properties.write_xml_role_core(
+                            &mut generated,
+                            &crate::text::PropertyReplayContext {
+                                role: crate::text::XmlWriteRole::Publication,
+                                original: None,
+                                foreign_word_namespace: None,
+                                emission: None,
+                            },
+                            crate::run_properties::RPrWriteMode::Run,
+                            Some(&mut local),
+                        )?;
+                    }
+                    Ok(generated.into_inner().bytes)
                 } else {
-                    generated_rpr.as_slice()
+                    let mut generated = Writer::new(Vec::new());
+                    if let Some(properties) = &self.rpr {
+                        properties.to_xml(&mut generated)?;
+                    }
+                    Ok(generated.into_inner())
                 }
-            });
-
-            let start = styles.as_ref().map(|observer| observer.position.get());
-            let property = if let Some(layer) = rpr_layer.as_mut() {
-                let position = std::cell::Cell::new(0);
-                let mut local = StylesWriterObservation {
-                    position: &position,
-                    layer,
-                };
-                self.style_property_bytes(21, b"rPr", rpr, Some(&mut local))
-            } else {
-                self.style_property_bytes(21, b"rPr", rpr, None)
-            }?;
-            Ok((property, start))
-        })();
-        let (property, start) = match property_result {
-            Ok(prepared) => prepared,
-            Err(error) => {
-                if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), rpr_layer.take()) {
-                    observer.layer.finish_local_style_property(layer, None);
-                }
-                return Err(error);
-            }
-        };
-        if let Err(error) = writer.get_mut().write_all(&property) {
-            if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), rpr_layer.take()) {
-                observer.layer.finish_local_style_property(layer, None);
-            }
-            return Err(error.into());
-        }
-        if let (Some(observer), Some(mut layer), Some(start)) =
-            (styles.as_deref_mut(), rpr_layer.take(), start)
-        {
-            layer.complete_copied_bytes(0, property.len(), property.len());
-            if let Some(frame) = rpr_frame {
-                layer.finish_style_property_copy(frame);
-            }
-            observer.layer.finish_local_style_property(
-                layer,
-                Some((start, property.len(), observer.position.get())),
-            );
-        }
-        #[cfg(test)]
-        if let Some(observer) = styles.as_ref() {
-            eprintln!(
-                "F357_Q1249_PATH phase=outer_copy_complete rank=21 completed=true vetoed={} pending={} rows={} selected={} copied={} published={}",
-                observer.layer.vetoed,
-                observer.layer.pending.is_some(),
-                observer.layer.rows.len(),
-                observer
-                    .layer
-                    .rows
-                    .iter()
-                    .filter(|row| row.selection == StylesSelection::Selected)
-                    .count(),
-                observer
-                    .layer
-                    .rows
-                    .iter()
-                    .filter(|row| row.copied.is_some())
-                    .count(),
-                observer
-                    .layer
-                    .rows
-                    .iter()
-                    .filter(|row| row.published.is_some())
-                    .count(),
-            );
-        }
+            },
+        )?;
         write_style_extras(writer, &extras, &mut extra_index, 22)?;
         if let Some(ref properties) = self.table_properties {
             let preserved_matches = self.table_properties_original.as_ref() == Some(properties);
@@ -5261,6 +5103,107 @@ impl CT_Style {
         write_style_extras(writer, &extras, &mut extra_index, u8::MAX)?;
 
         writer.write_event(Event::End(BytesEnd::new("w:style")))?;
+        Ok(())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn write_observed_style_property<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        styles: &mut Option<&mut StylesWriterObservation<'_>>,
+        rank: u8,
+        tag: &[u8],
+        empty_fallback: &[u8],
+        has_property: bool,
+        generate: impl FnOnce(Option<&mut StylesLayerObservation>) -> Result<Vec<u8>>,
+    ) -> Result<()> {
+        let mut local_layer = styles.as_ref().map(|observer| {
+            let mut local = StylesLayerObservation::new();
+            local.pending = observer.layer.pending;
+            local.vetoed = observer.layer.vetoed;
+            local
+        });
+        let frame = if has_property {
+            local_layer.as_mut().map(|layer| {
+                layer.begin_property(StylesLayerFamily::StyleProperty, rank, 0, 0..1, true)
+            })
+        } else {
+            None
+        };
+        let property_result = (|| -> Result<(Vec<u8>, Option<usize>)> {
+            let generated = generate(local_layer.as_mut())?;
+            let bytes = has_property.then_some(if generated.is_empty() {
+                empty_fallback
+            } else {
+                generated.as_slice()
+            });
+            let start = styles.as_ref().map(|observer| observer.position.get());
+            let property = if let Some(layer) = local_layer.as_mut() {
+                let position = std::cell::Cell::new(0);
+                let mut local = StylesWriterObservation {
+                    position: &position,
+                    layer,
+                };
+                self.style_property_bytes(rank, tag, bytes, Some(&mut local))
+            } else {
+                self.style_property_bytes(rank, tag, bytes, None)
+            }?;
+            Ok((property, start))
+        })();
+        let (property, start) = match property_result {
+            Ok(prepared) => prepared,
+            Err(error) => {
+                if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), local_layer.take()) {
+                    observer.layer.finish_local_style_property(layer, None);
+                }
+                return Err(error);
+            }
+        };
+        if let Err(error) = writer.get_mut().write_all(&property) {
+            if let (Some(observer), Some(layer)) = (styles.as_deref_mut(), local_layer.take()) {
+                observer.layer.finish_local_style_property(layer, None);
+            }
+            return Err(error.into());
+        }
+        if let (Some(observer), Some(mut layer), Some(start)) =
+            (styles.as_deref_mut(), local_layer.take(), start)
+        {
+            layer.complete_copied_bytes(0, property.len(), property.len());
+            if let Some(frame) = frame {
+                layer.finish_style_property_copy(frame);
+            }
+            observer.layer.finish_local_style_property(
+                layer,
+                Some((start, property.len(), observer.position.get())),
+            );
+        }
+        #[cfg(test)]
+        if let Some(observer) = styles.as_ref() {
+            eprintln!(
+                "F357_Q1249_PATH phase=outer_copy_complete rank={rank} completed=true vetoed={} pending={} rows={} selected={} copied={} published={}",
+                observer.layer.vetoed,
+                observer.layer.pending.is_some(),
+                observer.layer.rows.len(),
+                observer
+                    .layer
+                    .rows
+                    .iter()
+                    .filter(|row| row.selection == StylesSelection::Selected)
+                    .count(),
+                observer
+                    .layer
+                    .rows
+                    .iter()
+                    .filter(|row| row.copied.is_some())
+                    .count(),
+                observer
+                    .layer
+                    .rows
+                    .iter()
+                    .filter(|row| row.published.is_some())
+                    .count(),
+            );
+        }
         Ok(())
     }
 }

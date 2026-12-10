@@ -1002,6 +1002,87 @@ def _issue158_report(tmp_path):
     return path
 
 
+def test_issue_158_report_retries_http_504(tmp_path, monkeypatch):
+    import sys
+    import unittest.mock as mock
+
+    payload = b"mock-issue158-report-bytes"
+    digest = hashlib.sha256(payload).hexdigest()
+    monkeypatch.delenv("RDOCX_ISSUE158_REPORT", raising=False)
+    monkeypatch.setattr(
+        sys.modules[__name__], "_ISSUE158_REPORT_SHA256", digest
+    )
+
+    # Retry succeeds on the third attempt after two HTTP 504 responses.
+    sleeps = []
+    monkeypatch.setattr(time, "sleep", sleeps.append)
+    attempts = {"count": 0}
+
+    class _FakeResponse:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self):
+            return payload
+
+    def _flaky_urlopen(url, timeout=30):
+        attempts["count"] += 1
+        if attempts["count"] < 3:
+            raise urllib.error.HTTPError(
+                url, 504, "Gateway Timeout", {}, io.BytesIO(b"")
+            )
+        return _FakeResponse()
+
+    with mock.patch("urllib.request.urlopen", side_effect=_flaky_urlopen):
+        path = _issue158_report(tmp_path)
+    assert path.read_bytes() == payload
+    assert attempts["count"] == 3
+    assert sleeps == [1, 2]
+
+    # Three consecutive HTTP 504 responses re-raise after two backoffs.
+    sleeps.clear()
+    with mock.patch(
+        "urllib.request.urlopen",
+        side_effect=lambda url, timeout=30: (_ for _ in ()).throw(
+            urllib.error.HTTPError(url, 504, "Gateway Timeout", {}, io.BytesIO(b""))
+        ),
+    ):
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            _issue158_report(tmp_path)
+    assert exc.value.code == 504
+    assert sleeps == [1, 2]
+
+    # Non-504 HTTP errors fail immediately without sleeping or retrying.
+    sleeps.clear()
+    calls = {"count": 0}
+
+    def _not_found(url, timeout=30):
+        calls["count"] += 1
+        raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b""))
+
+    with mock.patch("urllib.request.urlopen", side_effect=_not_found):
+        with pytest.raises(urllib.error.HTTPError) as exc:
+            _issue158_report(tmp_path)
+    assert exc.value.code == 404
+    assert calls["count"] == 1
+    assert sleeps == []
+
+    # Setting RDOCX_ISSUE158_REPORT reads locally and never calls urlopen.
+    local_file = tmp_path / "local-source.docx"
+    local_file.write_bytes(payload)
+    monkeypatch.setenv("RDOCX_ISSUE158_REPORT", str(local_file))
+    env_dir = tmp_path / "env"
+    env_dir.mkdir()
+    with mock.patch(
+        "urllib.request.urlopen", side_effect=AssertionError("unexpected network call")
+    ):
+        out = _issue158_report(env_dir)
+    assert out.read_bytes() == payload
+
+
 def test_issue_158_word_fixture_acceptance(tmp_path):
     _assert_oracle_version()
     import rdocx

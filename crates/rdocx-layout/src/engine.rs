@@ -2891,6 +2891,10 @@ fn projected_paragraph_text(para: &CT_P, view: RevisionView) -> Result<String> {
     Ok(text)
 }
 
+fn is_generated_field_name(name: &str) -> bool {
+    matches!(name, "TOC" | "INDEX" | "TOA" | "BIBLIOGRAPHY")
+}
+
 fn append_projected_navigation_run_text(
     text: &mut String,
     run: &CT_R,
@@ -2900,10 +2904,7 @@ fn append_projected_navigation_run_text(
     for content in &run.content {
         if let RunContent::Field(field) = content {
             if exclude_generated
-                && matches!(
-                    field.effective_instruction().name.as_str(),
-                    "TOC" | "INDEX" | "TOA" | "BIBLIOGRAPHY"
-                )
+                && is_generated_field_name(field.effective_instruction().name.as_str())
             {
                 continue;
             }
@@ -12699,7 +12700,7 @@ fn layout_paragraph_with_source_and_table(
         .map(|(_, projected)| {
             let mut run = projected.run.clone();
             if exclusions.is_some() {
-                run.content.retain(|content| !matches!(content, RunContent::Field(field) if matches!(field.effective_instruction().name.as_str(), "TOC" | "INDEX" | "TOA" | "BIBLIOGRAPHY")));
+                run.content.retain(|content| !matches!(content, RunContent::Field(field) if is_generated_field_name(field.effective_instruction().name.as_str())));
             }
             run.text()
         }).collect::<String>();

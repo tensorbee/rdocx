@@ -408507,31 +408507,61 @@ mod story_text_reads_run_tabs_and_breaks {
 
     #[test]
     fn admitted_simple_field_breaks_match_all_public_story_text_routes() {
-        for (between, cache, typed_field) in [
+        for (between, cache, fields_per_story) in [
             (
                 r#"<w:fldSimple w:instr="PAGE"><w:r><w:t>S</w:t><w:tab/><w:br/><w:br w:type="page"/><w:br w:type="column"/><w:cr/><w:t>T</w:t></w:r></w:fldSimple>"#,
                 "S\t\n\u{000c}\u{000b}\nT",
-                true,
+                1usize,
             ),
             (
                 r#"<q:fldSimple xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:instr="PAGE"><q:r><q:t>S</q:t><q:tab/><q:br/><q:br q:type="page"/><q:br q:type="column"/><q:cr/><q:t>T</q:t></q:r></q:fldSimple>"#,
                 "S\t\n\u{000c}\u{000b}\nT",
-                true,
+                1,
+            ),
+            (
+                r#"<w:fldSimple w:instr="PAGE"><w:hyperlink w:anchor="x"><w:r><w:t>S</w:t><w:br w:type="page"/><w:br w:type="column"/><w:t>T</w:t></w:r></w:hyperlink></w:fldSimple>"#,
+                "S\u{000c}\u{000b}T",
+                1,
+            ),
+            (
+                r#"<w:fldSimple w:instr="PAGE"><w:ins w:id="1" w:author="E"><w:r><w:t>S</w:t><w:br w:type="page"/><w:br w:type="column"/><w:t>T</w:t></w:r></w:ins></w:fldSimple>"#,
+                "S\u{000c}\u{000b}T",
+                1,
+            ),
+            (
+                r#"<w:fldSimple w:instr="PAGE"><w:del w:id="2" w:author="E"><w:r><w:delText>gone</w:delText></w:r></w:del><w:ins w:id="3" w:author="E"><w:r><w:t>kept</w:t></w:r></w:ins></w:fldSimple>"#,
+                "kept",
+                1,
+            ),
+            (
+                r#"<w:fldSimple w:instr="PAGE"><w:moveFrom w:id="4" w:author="E"><w:r><w:delText>moved-out</w:delText></w:r></w:moveFrom><w:moveTo w:id="5" w:author="E"><w:r><w:t>moved</w:t><w:br w:type="page"/><w:br w:type="column"/><w:t>in</w:t></w:r></w:moveTo></w:fldSimple>"#,
+                "moved\u{000c}\u{000b}in",
+                1,
+            ),
+            (
+                r#"<w:fldSimple w:instr="PAGE"><w:sdt><w:sdtContent><w:r><w:t>S</w:t><w:br w:type="page"/><w:br w:type="column"/><w:t>T</w:t></w:r></w:sdtContent></w:sdt></w:fldSimple>"#,
+                "S\u{000c}\u{000b}T",
+                1,
+            ),
+            (
+                r#"<w:fldSimple w:instr="PAGE"><w:fldSimple w:instr="NUMPAGES"><w:r><w:t>N</w:t><w:br w:type="page"/><w:br w:type="column"/><w:t>P</w:t></w:r></w:fldSimple></w:fldSimple>"#,
+                "N\u{000c}\u{000b}P",
+                2,
             ),
             (
                 r#"<f:fldSimple xmlns:f="urn:q3271-foreign" f:instr="PAGE"><w:r><w:t>hidden</w:t><w:br w:type="page"/><w:br w:type="column"/></w:r></f:fldSimple>"#,
                 "",
-                false,
+                0,
             ),
             (
                 r#"<w:fldSimple xmlns:w="urn:q3271-shadow" xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" w:instr="PAGE"><q:r><q:t>hidden</q:t><q:br q:type="page"/><q:br q:type="column"/></q:r></w:fldSimple>"#,
                 "",
-                false,
+                0,
             ),
             (
                 r#"<w:r><w:tab/><w:br/><w:br w:type="page"/><w:br w:type="column"/><w:cr/></w:r>"#,
                 "\t\n\n\n\n",
-                false,
+                0,
             ),
         ] {
             let mut document = document_with_runs(between);
@@ -408557,7 +408587,7 @@ mod story_text_reads_run_tabs_and_breaks {
                         paragraphs += 1;
                     } else if item.kind() == StoryItemKind::Field {
                         assert!(
-                            typed_field,
+                            fields_per_story > 0,
                             "opaque/ordinary input cannot acquire a Field owner"
                         );
                         assert_eq!(item.text().unwrap().as_deref(), Some(cache), "{story:?}");
@@ -408566,7 +408596,7 @@ mod story_text_reads_run_tabs_and_breaks {
                 }
                 assert_eq!(paragraphs, 1);
             }
-            assert_eq!(fields, if typed_field { 3 } else { 0 });
+            assert_eq!(fields, fields_per_story * 3);
             assert_eq!(
                 document.to_bytes().unwrap(),
                 before,

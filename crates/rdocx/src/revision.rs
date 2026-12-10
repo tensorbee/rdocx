@@ -6484,7 +6484,7 @@ impl<'a> XmlTree<'a> {
             for attribute in start.attributes() {
                 let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
                 let key = attribute.key.as_ref();
-                if !(key == b"xmlns" || key.starts_with(b"xmlns:"))
+                if !crate::is_xmlns_attribute(key)
                     || attribute
                         .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
                         .map_err(xml_error)?
@@ -6741,7 +6741,7 @@ impl<'a> XmlTree<'a> {
                         let attribute =
                             attribute.map_err(|error| Error::Other(error.to_string()))?;
                         let key = attribute.key.as_ref();
-                        if !(key == b"xmlns" || key.starts_with(b"xmlns:"))
+                        if !crate::is_xmlns_attribute(key)
                             || attribute
                                 .decoded_and_normalized_value(
                                     XmlVersion::Implicit1_0,
@@ -8037,7 +8037,7 @@ impl<'a> XmlTree<'a> {
             for attribute in start.attributes() {
                 let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
                 let key = attribute.key.as_ref();
-                if !(key == b"xmlns" || key.starts_with(b"xmlns:"))
+                if !crate::is_xmlns_attribute(key)
                     || attribute
                         .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
                         .map_err(xml_error)?

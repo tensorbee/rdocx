@@ -5974,6 +5974,23 @@ thread_local! {
     pub(crate) static Q3312_LATE_FAULT: std::cell::Cell<Option<Q3312LateFault>> = const { std::cell::Cell::new(None) };
 }
 
+#[cfg(test)]
+pub(crate) struct Q3312LateFaultGuard(Option<Q3312LateFault>);
+
+#[cfg(test)]
+impl Q3312LateFaultGuard {
+    pub(crate) fn arm(fault: Q3312LateFault) -> Self {
+        Self(Q3312_LATE_FAULT.replace(Some(fault)))
+    }
+}
+
+#[cfg(test)]
+impl Drop for Q3312LateFaultGuard {
+    fn drop(&mut self) {
+        Q3312_LATE_FAULT.set(self.0);
+    }
+}
+
 fn retain_fragment_original_inputs(
     fragment: &Document,
     sources: Option<&crate::document::TemplateMainSources>,
@@ -11001,7 +11018,7 @@ fn fragment_modern_container(
                         let attribute =
                             attribute.map_err(|error| Error::Other(error.to_string()))?;
                         let key = attribute.key.as_ref();
-                        if key != b"xmlns" && !key.starts_with(b"xmlns:") {
+                        if !crate::is_xmlns_attribute(key) {
                             namespace_only = false;
                         }
                     }
@@ -11132,9 +11149,7 @@ fn fragment_modern_envelope_events(xml: &[u8]) -> Result<(Vec<(u8, Vec<Vec<u8>>)
                 let mut attributes = BTreeMap::new();
                 for attribute in element.attributes() {
                     let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-                    if attribute.key.as_ref() == b"xmlns"
-                        || attribute.key.as_ref().starts_with(b"xmlns:")
-                    {
+                    if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                         continue;
                     }
                     let (resolved, key) = reader.resolver().resolve_attribute(attribute.key);
@@ -15560,7 +15575,7 @@ pub(crate) fn close_used_namespaces(
                 Error::Other(format!("invalid generated part attribute: {error}"))
             })?;
             let key = attribute.key.as_ref();
-            if key != b"xmlns" && !key.starts_with(b"xmlns:") {
+            if !crate::is_xmlns_attribute(key) {
                 record(key);
             }
         }
@@ -16470,7 +16485,7 @@ fn simple_heading_toc_attributes(
             return false;
         };
         let key = attribute.key.as_ref();
-        if key == b"xmlns" || key.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(key) {
             let valid = if key == b"xmlns:xml" {
                 value == "http://www.w3.org/XML/1998/namespace"
             } else {
@@ -20589,8 +20604,7 @@ fn toc_paragraph_insertions(xml: &[u8]) -> Result<Vec<TocParagraphInsertion>> {
                         namespaces: namespace_bindings.clone(),
                         has_non_namespace_attributes: element.attributes().any(|attribute| {
                             attribute.is_ok_and(|attribute| {
-                                attribute.key.as_ref() != b"xmlns"
-                                    && !attribute.key.as_ref().starts_with(b"xmlns:")
+                                !crate::is_xmlns_attribute(attribute.key.as_ref())
                             })
                         }),
                         start_tag_end: after,
@@ -21319,7 +21333,7 @@ fn toc_fragment_scan(
                             Error::Other(format!("invalid TOC property attribute: {error}"))
                         })?;
                         let key = attribute.key.as_ref();
-                        let declaration = key == b"xmlns" || key.starts_with(b"xmlns:");
+                        let declaration = crate::is_xmlns_attribute(key);
                         // Namespace closure on a generated Word fact is not an
                         // opaque producer declaration. Its exact binding is
                         // already required by the qualified owner itself.
@@ -23344,12 +23358,23 @@ fn prove_template_fragment_comment_pair(
         .start
         .checked_sub(old_reference.range.start)?
         ..reference.span.end.checked_sub(old_reference.range.start)?;
-    if !matches!(current_markers.as_slice(), [marker]
-        if marker.id == id && marker.family == 2 && marker.span == relative)
+    let mut matching = current_markers.iter().filter(|marker| {
+        #[cfg(debug_assertions)]
+        crate::document::note_template_comment_work(crate::document::TemplateCommentWork {
+            lookups: 1,
+            ..Default::default()
+        });
+        marker.id == id
+    });
+    let (Some(marker), None) = (matching.next(), matching.next()) else {
+        return None;
+    };
+    if marker.family != 2
+        || marker.span != relative
         || !Document::template_comment_markers_in_direct_paragraphs(
             &current_reference.raw,
             Some(&current_reference.scope),
-            &[current_markers.first()?],
+            &[marker],
             None,
         )
         .ok()?
@@ -27837,7 +27862,7 @@ fn apply_namespace_declarations(
         let attribute = attribute
             .map_err(|error| Error::Other(format!("invalid namespace declaration: {error}")))?;
         let key = attribute.key.as_ref();
-        if key == b"xmlns" || key.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(key) {
             bindings.insert(
                 String::from_utf8_lossy(key).into_owned(),
                 attribute.value.as_ref().to_vec(),
@@ -30298,7 +30323,7 @@ fn reject_recipient_attributes(
             Error::Other(format!("invalid mail-merge recipient attribute: {error}"))
         })?;
         let raw = attribute.key.as_ref();
-        if raw == b"xmlns" || raw.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(raw) {
             continue;
         }
         if allow_value {
@@ -31161,7 +31186,7 @@ fn source_reference_is_unsafe(
             Error::Other(format!("invalid mail-merge source reference: {error}"))
         })?;
         let raw = attribute.key.as_ref();
-        if raw == b"xmlns" || raw.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(raw) {
             continue;
         }
         let (namespace, local) = resolver.resolve_attribute(attribute.key);
@@ -31185,7 +31210,7 @@ fn field_element_is_unsafe(
             Error::Other(format!("invalid mail-merge field map attribute: {error}"))
         })?;
         let raw = attribute.key.as_ref();
-        if raw == b"xmlns" || raw.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(raw) {
             continue;
         }
         if allow_value {
@@ -31212,7 +31237,7 @@ fn single_relationship_id(
             Error::Other(format!("invalid mail-merge {role} reference: {error}"))
         })?;
         let raw = attribute.key.as_ref();
-        if raw == b"xmlns" || raw.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(raw) {
             continue;
         }
         let (namespace, local) = resolver.resolve_attribute(attribute.key);
@@ -32445,7 +32470,7 @@ fn merge_attribute_name(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) -> R
         let attribute = attribute
             .map_err(|error| merge_table_error(format!("invalid mail-merge attribute: {error}")))?;
         let key = attribute.key.as_ref();
-        if key == b"xmlns" || key.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(key) {
             continue;
         }
         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
@@ -32670,7 +32695,7 @@ fn reject_merge_xmlns_only(reader: &NsReader<&[u8]>, element: &BytesStart<'_>) -
         let attribute = attribute
             .map_err(|error| merge_table_error(format!("invalid mail-merge attribute: {error}")))?;
         let key = attribute.key.as_ref();
-        if key == b"xmlns" || key.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(key) {
             continue;
         }
         let _ = reader.resolver().resolve_attribute(attribute.key);
@@ -46614,9 +46639,7 @@ fn generated_normalize_simple_tables(
                 let attribute = attribute.map_err(|error| {
                     Error::Other(format!("invalid simple generated attribute: {error}"))
                 })?;
-                if attribute.key.as_ref() == b"xmlns"
-                    || attribute.key.as_ref().starts_with(b"xmlns:")
-                {
+                if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                     let prefix = attribute
                         .key
                         .as_ref()
@@ -47191,9 +47214,7 @@ fn preserve_bibliography_div_group(
                                         Error::Other("invalid bibliography divId value".into())
                                     })?,
                             );
-                        } else if attribute.key.as_ref() != b"xmlns"
-                            && !attribute.key.as_ref().starts_with(b"xmlns:")
-                        {
+                        } else if !crate::is_xmlns_attribute(attribute.key.as_ref()) {
                             return Err(Error::Other("unmodeled bibliography divId attributes have no proven group association".into()));
                         }
                     }

@@ -2387,7 +2387,7 @@ fn typed_numbering_leaf_has_unmodeled(raw: &[u8], word_prefixes: &[String]) -> b
                         return true;
                     };
                     let name = attribute.key.as_ref();
-                    if name == b"xmlns" || name.starts_with(b"xmlns:") {
+                    if crate::is_xmlns_attribute(name) {
                         continue;
                     }
                     let Some(separator) = name.iter().position(|byte| *byte == b':') else {
@@ -3370,7 +3370,7 @@ fn apply_namespace_declarations(
     for attribute in element.attributes() {
         let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
         let name = attribute.key.as_ref();
-        if name != b"xmlns" && !name.starts_with(b"xmlns:") {
+        if !crate::is_xmlns_attribute(name) {
             continue;
         }
         let name = std::str::from_utf8(name)
@@ -3797,7 +3797,7 @@ fn shared_namespace_bindings(
     for attribute in element.attributes() {
         let attribute = attribute.map_err(rdocx_oxml::OxmlError::from)?;
         let name = attribute.key.as_ref();
-        if name == b"xmlns" || name.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(name) {
             note_modeled_namespace_scope_copy(inherited);
             let mut bindings = inherited.as_ref().clone();
             apply_namespace_declarations(element, &mut bindings)?;
@@ -4132,9 +4132,7 @@ fn logical_owner_snapshot_with_hyperlinks(
                     let attribute = attribute.map_err(|error| {
                         Error::Other(format!("invalid logical owner attribute: {error}"))
                     })?;
-                    if attribute.key.as_ref() == b"xmlns"
-                        || attribute.key.as_ref().starts_with(b"xmlns:")
-                    {
+                    if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                         continue;
                     }
                     let attribute_name =
@@ -4839,7 +4837,7 @@ fn namespace_marker_without_owner_declarations(
                     qualified &= element.attributes().all(|attribute| {
                         attribute.is_ok_and(|attribute| {
                             let key = attribute.key.as_ref();
-                            key == b"xmlns" || key.starts_with(b"xmlns:")
+                            crate::is_xmlns_attribute(key)
                         })
                     });
                 } else if depth == 1 {
@@ -9434,7 +9432,7 @@ std::thread_local! {
     static OPENED_VALUE_EQ_CALLS: std::cell::Cell<[usize; 2]> = const { std::cell::Cell::new([0; 2]) };
 }
 
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 #[derive(Default)]
 struct NativeWorkObservation {
     active: bool,
@@ -9443,11 +9441,11 @@ struct NativeWorkObservation {
     totals: [u64; 4],
     invalid: bool,
 }
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 std::thread_local! {
     static NATIVE_WORK_OBSERVATION: std::cell::RefCell<NativeWorkObservation> = std::cell::RefCell::new(NativeWorkObservation::default());
 }
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 fn enter_native_work(row: usize) -> Option<u64> {
     NATIVE_WORK_OBSERVATION.with(|state| {
         let mut state = state.borrow_mut();
@@ -9464,7 +9462,7 @@ fn enter_native_work(row: usize) -> Option<u64> {
         Some(state.generation)
     })
 }
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 fn leave_native_work(row: usize, generation: Option<u64>, ok: bool) {
     NATIVE_WORK_OBSERVATION.with(|state| {
         let mut state = state.borrow_mut();
@@ -9488,7 +9486,7 @@ fn leave_native_work(row: usize, generation: Option<u64>, ok: bool) {
         }
     });
 }
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 fn native_work_extent(slot: usize, amount: usize) {
     NATIVE_WORK_OBSERVATION.with(|state| {
         let mut state = state.borrow_mut();
@@ -9506,11 +9504,10 @@ fn native_work_extent(slot: usize, amount: usize) {
     });
 }
 
-#[cfg(debug_assertions)]
+#[cfg(all(test, debug_assertions))]
 impl Document {
     /// Start actual Native work observation, retaining old metric protocols.
-    #[doc(hidden)]
-    pub fn begin_native_work_observation() -> bool {
+    pub(crate) fn begin_native_work_observation() -> bool {
         NATIVE_WORK_OBSERVATION.with(|state| {
             let mut state = state.borrow_mut();
             if state.active {
@@ -9528,8 +9525,7 @@ impl Document {
         })
     }
     /// End before correctness inspection. Unfinished rows invalidate a window.
-    #[doc(hidden)]
-    pub fn end_native_work_observation() -> Option<([[u64; 4]; 7], [u64; 4], bool)> {
+    pub(crate) fn end_native_work_observation() -> Option<([[u64; 4]; 7], [u64; 4], bool)> {
         NATIVE_WORK_OBSERVATION.with(|state| {
             let mut state = state.borrow_mut();
             if !state.active {
@@ -9558,6 +9554,7 @@ pub(crate) struct DocumentModel {
 #[cfg(debug_assertions)]
 impl Clone for DocumentModel {
     fn clone(&self) -> Self {
+        #[cfg(test)]
         let observation = enter_native_work(0);
         note_template_comment_work(TemplateCommentWork {
             staging_model_arc_copies: 1 + usize::from(self.opening_clone.is_some()),
@@ -9567,6 +9564,7 @@ impl Clone for DocumentModel {
             value: Arc::clone(&self.value),
             opening_clone: self.opening_clone.clone(),
         };
+        #[cfg(test)]
         leave_native_work(0, observation, true);
         cloned
     }
@@ -11557,8 +11555,7 @@ fn story_source_needs_complete_read(xml: &[u8]) -> bool {
                     Ok(Event::Start(element) | Event::Empty(element)) => {
                         if element.attributes().flatten().any(|attribute| {
                             let key = attribute.key.as_ref();
-                            (key == b"xmlns" || key.starts_with(b"xmlns:"))
-                                && attribute.value.contains(&b'&')
+                            crate::is_xmlns_attribute(key) && attribute.value.contains(&b'&')
                         }) {
                             break true;
                         }
@@ -15838,10 +15835,7 @@ pub(crate) fn comment_namespace_source_boundaries(
                     element
                         .attributes()
                         .filter_map(|attribute| match attribute {
-                            Ok(attribute)
-                                if attribute.key.as_ref() == b"xmlns"
-                                    || attribute.key.as_ref().starts_with(b"xmlns:") =>
-                            {
+                            Ok(attribute) if crate::is_xmlns_attribute(attribute.key.as_ref()) => {
                                 None
                             }
                             Ok(attribute) => Some(Ok((
@@ -15858,10 +15852,7 @@ pub(crate) fn comment_namespace_source_boundaries(
                     == right.resolver().resolve_element(b.name()).0
                     && a.attributes()
                         .filter_map(|attribute| attribute.ok())
-                        .filter(|attribute| {
-                            attribute.key.as_ref() != b"xmlns"
-                                && !attribute.key.as_ref().starts_with(b"xmlns:")
-                        })
+                        .filter(|attribute| !crate::is_xmlns_attribute(attribute.key.as_ref()))
                         .all(|attribute| {
                             left.resolver().resolve_attribute(attribute.key).0
                                 == right.resolver().resolve_attribute(attribute.key).0
@@ -16235,7 +16226,10 @@ fn modeled_word_child(parent: &[u8], child: &[u8]) -> bool {
             child,
             b"r" | b"sdt" | b"hyperlink" | b"ins" | b"del" | b"moveFrom" | b"moveTo"
         ),
-        b"fldSimple" => child == b"r",
+        b"fldSimple" => matches!(
+            child,
+            b"r" | b"hyperlink" | b"ins" | b"del" | b"moveFrom" | b"moveTo" | b"sdt" | b"fldSimple"
+        ),
         _ => false,
     }
 }
@@ -16802,10 +16796,7 @@ fn pure_empty_google_comment_control(xml: &[u8], scope: &BTreeMap<String, String
                 }
                 for attr in element.attributes() {
                     let attr = attr.map_err(|error| Error::Other(error.to_string()))?;
-                    if stack.is_empty()
-                        && (attr.key.as_ref() == b"xmlns"
-                            || attr.key.as_ref().starts_with(b"xmlns:"))
-                    {
+                    if stack.is_empty() && crate::is_xmlns_attribute(attr.key.as_ref()) {
                         continue;
                     }
                     let (ns, local) = reader.resolver().resolve_attribute(attr.key);
@@ -16892,7 +16883,7 @@ fn changed_story_namespace_scope(
             Error::Other(format!("story namespace scope attribute failed: {error}"))
         })?;
         let name = attribute.key.as_ref();
-        if name == b"xmlns" || name.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(name) {
             #[cfg(test)]
             FX237_NAMESPACE_FRAME_COPIES.set(FX237_NAMESPACE_FRAME_COPIES.get() + 1);
             let mut scope = inherited.clone();
@@ -17018,7 +17009,7 @@ impl EditedParagraphContext {
         update_story_namespace_scope(&mut self.namespaces, element)?;
         for attribute in element.attributes() {
             let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-            if attribute.key.as_ref() == b"xmlns" || attribute.key.as_ref().starts_with(b"xmlns:") {
+            if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                 continue;
             }
             let (uri, local) = self.expanded_name(attribute.key.as_ref(), true)?;
@@ -17138,7 +17129,7 @@ fn edited_paragraph_complex_mc(
     }
     for attribute in element.attributes() {
         let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-        if attribute.key.as_ref() == b"xmlns" || attribute.key.as_ref().starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(attribute.key.as_ref()) {
             continue;
         }
         let (uri, local) = context.expanded_name(attribute.key.as_ref(), true)?;
@@ -17178,9 +17169,7 @@ fn edited_paragraph_island_meaning(
                 complex |= edited_paragraph_complex_mc(element, context)?;
                 for attribute in element.attributes() {
                     let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-                    if attribute.key.as_ref() == b"xmlns"
-                        || attribute.key.as_ref().starts_with(b"xmlns:")
-                    {
+                    if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                         continue;
                     }
                     let (uri, local) = context.expanded_name(attribute.key.as_ref(), true)?;
@@ -17353,9 +17342,7 @@ fn edited_paragraph_admission(
                 }
                 for attribute in element.attributes() {
                     let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
-                    if attribute.key.as_ref() == b"xmlns"
-                        || attribute.key.as_ref().starts_with(b"xmlns:")
-                    {
+                    if crate::is_xmlns_attribute(attribute.key.as_ref()) {
                         continue;
                     }
                     let (attribute_uri, attribute_local) =
@@ -18312,19 +18299,18 @@ fn direct_story_content_items_in(
     owner: &StoryOwnerSpan,
     story_items: &[StoryItemSpan],
 ) -> Result<Vec<StoryItemSpan>> {
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     let observation = enter_native_work(3);
     let mut items = Vec::new();
     let result: Result<()> = (|| {
         for item in story_items {
+            #[cfg(all(test, debug_assertions))]
+            native_work_extent(2, 1);
             #[cfg(debug_assertions)]
-            {
-                native_work_extent(2, 1);
-                note_template_comment_work(TemplateCommentWork {
-                    lookups: 1,
-                    ..Default::default()
-                });
-            }
+            note_template_comment_work(TemplateCommentWork {
+                lookups: 1,
+                ..Default::default()
+            });
             if !item.direct_owner_child {
                 continue;
             }
@@ -18338,11 +18324,10 @@ fn direct_story_content_items_in(
         }
         Ok(())
     })();
+    #[cfg(all(test, debug_assertions))]
+    leave_native_work(3, observation, result.is_ok());
     #[cfg(debug_assertions)]
-    {
-        leave_native_work(3, observation, result.is_ok());
-        note_template_comment_scan(0, &[template_comment_capacity(&items)]);
-    }
+    note_template_comment_scan(0, &[template_comment_capacity(&items)]);
     result?;
     Ok(items)
 }
@@ -20394,6 +20379,14 @@ fn set_story_source_xml_in(
             !blocked,
         );
     } else if document.comments_part_name.as_deref() == Some(part_name) {
+        if matches!(
+            &scoped,
+            Some((_, _, ScopedStoryPublication::ShareRelated(_)))
+        ) {
+            return Err(Error::Other(
+                "shared related publication cannot target comments part".into(),
+            ));
+        }
         let mut comments = if let Some((writer, source, _)) = scoped.as_mut() {
             #[cfg(test)]
             crate::field::F378_IMPORT_OBSERVATIONS.with(|rows| {
@@ -20433,6 +20426,14 @@ fn set_story_source_xml_in(
         // Existing ordinary/scoped model writer emits the generated attributes.
         document.comments_dirty = changed;
     } else if document.footnotes_part_name.as_deref() == Some(part_name) {
+        if matches!(
+            &scoped,
+            Some((_, _, ScopedStoryPublication::ShareRelated(_)))
+        ) {
+            return Err(Error::Other(
+                "shared related publication cannot target footnotes part".into(),
+            ));
+        }
         document.footnotes = Arc::new(if let Some((template, source, _)) = scoped.as_mut() {
             #[cfg(test)]
             crate::field::note_f380_suffix_work(|work| {
@@ -20451,6 +20452,14 @@ fn set_story_source_xml_in(
         document.package.set_part(part_name, xml);
         document.footnotes_dirty = false;
     } else if document.glossary_part_name.as_deref() == Some(part_name) {
+        if matches!(
+            &scoped,
+            Some((_, _, ScopedStoryPublication::ShareRelated(_)))
+        ) {
+            return Err(Error::Other(
+                "shared related publication cannot target glossary part".into(),
+            ));
+        }
         document.glossary = Some(Arc::new(
             rdocx_oxml::glossary::CT_GlossaryDocument::from_xml(&xml)?,
         ));
@@ -23254,7 +23263,7 @@ pub(crate) fn scan_story_owners(
     include_special: bool,
     typed_dispatch: Option<&Cell<bool>>,
 ) -> Result<Vec<StoryOwnerSpan>> {
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     let observation = enter_native_work(2);
     let mut reader = NsReader::from_reader(xml);
     let mut stack: Vec<XmlElementFrame> = Vec::new();
@@ -23288,15 +23297,6 @@ pub(crate) fn scan_story_owners(
                         }
                         a9_lookup_read("scan_story_owners_with_special.events", before, after);
                     }
-                    #[cfg(all(debug_assertions, not(test)))]
-                    NATIVE_WORK_OBSERVATION.with(|state| {
-                        // No existing failed-prefix position is available here.
-                        // Preserve the returned error, and expose unknown extent.
-                        let mut state = state.borrow_mut();
-                        if state.active {
-                            state.invalid = true;
-                        }
-                    });
                     return Err(Error::Other(format!("story XML scan failed: {error}")));
                 }
             };
@@ -23304,7 +23304,7 @@ pub(crate) fn scan_story_owners(
             let is_word_namespace = namespace_kind == StoryNamespace::Word;
             drop(namespace);
             let after = source_displacement + reader.buffer_position() as usize;
-            #[cfg(debug_assertions)]
+            #[cfg(all(test, debug_assertions))]
             if let Some(advanced) = after.checked_sub(before) {
                 native_work_extent(0, advanced);
             } else {
@@ -23402,7 +23402,7 @@ pub(crate) fn scan_story_owners(
                             full: before..after,
                             fingerprint: structural_fingerprint(&xml[before..after])?,
                         });
-                        #[cfg(debug_assertions)]
+                        #[cfg(all(test, debug_assertions))]
                         native_work_extent(1, 1);
                     }
                 }
@@ -23419,7 +23419,7 @@ pub(crate) fn scan_story_owners(
                             full: frame.full_start..after,
                             fingerprint: structural_fingerprint(&xml[frame.full_start..after])?,
                         });
-                        #[cfg(debug_assertions)]
+                        #[cfg(all(test, debug_assertions))]
                         native_work_extent(1, 1);
                     }
                 }
@@ -23437,18 +23437,17 @@ pub(crate) fn scan_story_owners(
         }
         Ok(())
     })();
+    #[cfg(all(test, debug_assertions))]
+    leave_native_work(2, observation, result.is_ok());
     #[cfg(debug_assertions)]
-    {
-        leave_native_work(2, observation, result.is_ok());
-        note_template_comment_scan(
-            source_displacement + reader.buffer_position() as usize,
-            &[
-                template_comment_capacity(&owners),
-                template_comment_capacity(&stack),
-                Some(buffer.capacity()),
-            ],
-        );
-    }
+    note_template_comment_scan(
+        source_displacement + reader.buffer_position() as usize,
+        &[
+            template_comment_capacity(&owners),
+            template_comment_capacity(&stack),
+            Some(buffer.capacity()),
+        ],
+    );
     result?;
     Ok(owners)
 }
@@ -25168,7 +25167,7 @@ fn unwrap_story_hyperlink(
                     Error::Other(format!("story hyperlink attribute scan failed: {error}"))
                 })?;
                 let key = attribute.key.as_ref();
-                if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                if crate::is_xmlns_attribute(key) {
                     declarations.push((key.to_vec(), attribute.value.into_owned()));
                 }
             }
@@ -26068,13 +26067,22 @@ fn story_run_character(
         _ => return Ok(None),
     };
     // A non-opaque fldSimple frame has already passed the actual existing
-    // story_simple_field_is_typed admission. Its direct run is cached result,
-    // not an ordinary flattened run. Read only these two existing stack seats.
-    let simple_field_result = stack.iter().rev().nth(1).is_some_and(|parent| {
-        !parent.opaque
-            && parent.namespace == StoryNamespace::Word
-            && parent.local_name.as_ref() == b"fldSimple"
-    });
+    // story_simple_field_is_typed admission. Runs inside it (direct or wrapped
+    // in hyperlink, revision or inline control containers) are cached result,
+    // stopping at paragraph or nested story boundaries.
+    let simple_field_result = stack
+        .iter()
+        .rev()
+        .skip(1)
+        .take_while(|ancestor| {
+            !(ancestor.namespace == StoryNamespace::Word
+                && matches!(ancestor.local_name.as_ref(), b"p" | b"tc" | b"txbxContent"))
+        })
+        .any(|ancestor| {
+            !ancestor.opaque
+                && ancestor.namespace == StoryNamespace::Word
+                && ancestor.local_name.as_ref() == b"fldSimple"
+        });
     let plain = if item.complex_field || simple_field_result {
         in_result
     } else {
@@ -26640,7 +26648,7 @@ fn story_text_markup_tags(
         let attribute = attribute
             .map_err(|error| Error::Other(format!("story text attribute scan failed: {error}")))?;
         let key = attribute.key.as_ref();
-        if key == b"xmlns" || key.starts_with(b"xmlns:") {
+        if crate::is_xmlns_attribute(key) {
             declarations.push(' ');
             declarations.push_str(&String::from_utf8_lossy(key));
             declarations.push_str("=\"");
@@ -27450,7 +27458,7 @@ fn modeled_main_cell_route(
     typed_dispatch: Option<&Cell<bool>>,
     retained: Option<&mut Option<(Vec<StoryOwnerSpan>, Vec<StoryItemSpan>)>>,
 ) -> Result<(usize, usize)> {
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     let observation = enter_native_work(4);
     let result = (|| {
         #[cfg(test)]
@@ -27524,7 +27532,7 @@ fn modeled_main_cell_route(
         }
         Ok((content_index, cell_index))
     })();
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     leave_native_work(4, observation, result.is_ok());
     result
 }
@@ -28204,10 +28212,10 @@ fn nth_cell_in_row<'a>(row: &'a mut CT_Row, index: &mut usize) -> Option<&'a mut
 }
 
 fn take_cell<'a>(cell: &'a mut CT_Tc, index: &mut usize) -> Option<&'a mut CT_Tc> {
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     let observation = enter_native_work(6);
     let result = (|| {
-        #[cfg(debug_assertions)]
+        #[cfg(all(test, debug_assertions))]
         native_work_extent(3, 1);
         #[cfg(test)]
         FX237_LEGACY_CELL_STEPS.set(FX237_LEGACY_CELL_STEPS.get() + 1);
@@ -28228,7 +28236,7 @@ fn take_cell<'a>(cell: &'a mut CT_Tc, index: &mut usize) -> Option<&'a mut CT_Tc
             None
         }
     })();
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     leave_native_work(6, observation, result.is_some());
     result
 }
@@ -28337,10 +28345,10 @@ fn nth_cell_in_row_ref<'a>(row: &'a CT_Row, index: &mut usize) -> Option<&'a CT_
 }
 
 fn take_cell_ref<'a>(cell: &'a CT_Tc, index: &mut usize) -> Option<&'a CT_Tc> {
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     let observation = enter_native_work(6);
     let result = (|| {
-        #[cfg(debug_assertions)]
+        #[cfg(all(test, debug_assertions))]
         native_work_extent(3, 1);
         #[cfg(test)]
         FX237_LEGACY_CELL_STEPS.set(FX237_LEGACY_CELL_STEPS.get() + 1);
@@ -28361,7 +28369,7 @@ fn take_cell_ref<'a>(cell: &'a CT_Tc, index: &mut usize) -> Option<&'a CT_Tc> {
             None
         }
     })();
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     leave_native_work(6, observation, result.is_some());
     result
 }
@@ -28735,10 +28743,10 @@ fn cell_count_in_row(row: &CT_Row) -> usize {
 }
 
 fn cell_count_in_cell(cell: &CT_Tc) -> usize {
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     let observation = enter_native_work(5);
     let result = {
-        #[cfg(debug_assertions)]
+        #[cfg(all(test, debug_assertions))]
         native_work_extent(3, 1);
         #[cfg(test)]
         FX237_LEGACY_CELL_STEPS.set(FX237_LEGACY_CELL_STEPS.get() + 1);
@@ -28751,7 +28759,7 @@ fn cell_count_in_cell(cell: &CT_Tc) -> usize {
             })
             .sum()
     };
-    #[cfg(debug_assertions)]
+    #[cfg(all(test, debug_assertions))]
     leave_native_work(5, observation, true);
     result
 }
@@ -31329,7 +31337,7 @@ impl Document {
 
     /// Clone all package and typed state while discarding derived layout caches.
     pub fn clone_for_staging(&self) -> Self {
-        #[cfg(debug_assertions)]
+        #[cfg(all(test, debug_assertions))]
         let observation = enter_native_work(1);
         let result = Self {
             package: self.package.clone(),
@@ -31492,7 +31500,7 @@ impl Document {
             deterministic_layout_engine: Mutex::new(None),
             bundled_fallback_layout_engine: Mutex::new(None),
         };
-        #[cfg(debug_assertions)]
+        #[cfg(all(test, debug_assertions))]
         leave_native_work(1, observation, true);
         result
     }
@@ -39861,7 +39869,7 @@ impl Document {
                 && !start.is_end
                 && refreshed.kind == StoryKind::Body
                 && refreshed.owner_index == 0
-                && refreshed.part_name == "/word/document.xml"
+                && refreshed.part_name == self.doc_part_name
                 && refreshed.part_name == sources[0].part_name
         });
         let main = if reuse_main { main } else { None };
@@ -96529,7 +96537,7 @@ mod tests {
                         for attribute in element.attributes() {
                             let attribute = attribute.unwrap();
                             let key = attribute.key.as_ref();
-                            if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                            if crate::is_xmlns_attribute(key) {
                                 continue;
                             }
                             let (namespace, local) =
@@ -96760,7 +96768,7 @@ mod tests {
                             for attribute in element.attributes() {
                                 let attribute = attribute.unwrap();
                                 let key = attribute.key.as_ref();
-                                if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                                if crate::is_xmlns_attribute(key) {
                                     continue;
                                 }
                                 let (namespace, local) =
@@ -112056,6 +112064,97 @@ mod tests {
         let reopened = Document::from_bytes(&bytes).unwrap();
         assert!(reopened.comments().is_empty());
         assert_eq!(reopened.bookmarks().len(), 2);
+
+        // Positive comment retention alongside F407 refusal (C-S1): an outside
+        // comment on an unrepeated paragraph survives template rendering intact
+        // alongside the repeated note, bookmark, hyperlink and media closure.
+        let mut with_outside_comment = Document::new();
+        let outside_note = with_outside_comment.add_footnote("CONSTANT NOTE");
+        with_outside_comment.add_paragraph("HEADER OUTSIDE");
+        with_outside_comment.add_paragraph("{% for item in items %}");
+        with_outside_comment.add_paragraph("START {{item}}");
+        let outside_hyperlink =
+            with_outside_comment.add_hyperlink_relationship("https://example.com/f284");
+        with_outside_comment
+            .paragraph_mut(2)
+            .unwrap()
+            .add_hyperlink("LINK", &outside_hyperlink);
+        with_outside_comment.add_picture(
+            super::watermark_tests::PNG,
+            "f284.png",
+            Length::pt(12.0),
+            Length::pt(12.0),
+        );
+        with_outside_comment
+            .add_paragraph("END {{item}}")
+            .add_footnote_ref(outside_note);
+        with_outside_comment.add_paragraph("{% endfor %}");
+        let outside_loop_range = crate::comments::RunRange {
+            start: crate::comments::RunPosition {
+                body_index: 2,
+                run_index: 0,
+            },
+            end: crate::comments::RunPosition {
+                body_index: 4,
+                run_index: 1,
+            },
+        };
+        with_outside_comment
+            .add_bookmark("F284Range", outside_loop_range)
+            .unwrap();
+        let outside_range = crate::comments::RunRange {
+            start: crate::comments::RunPosition {
+                body_index: 0,
+                run_index: 0,
+            },
+            end: crate::comments::RunPosition {
+                body_index: 0,
+                run_index: 0,
+            },
+        };
+        with_outside_comment
+            .add_comment(
+                outside_range,
+                "F284",
+                None,
+                "OPAQUE {{comment}} {% if never %}",
+            )
+            .unwrap();
+        assert_eq!(
+            with_outside_comment
+                .render_template_versioned(&data, 1)
+                .unwrap(),
+            4
+        );
+        let reopened_commented =
+            Document::from_bytes(&with_outside_comment.to_bytes().unwrap()).unwrap();
+        reopened_commented.validate_comment_ownership().unwrap();
+        assert_eq!(reopened_commented.comments().len(), 1);
+        assert_eq!(
+            reopened_commented.comments()[0].text(),
+            "OPAQUE {{comment}} {% if never %}"
+        );
+        assert_eq!(reopened_commented.bookmarks().len(), 2);
+        assert_eq!(
+            reopened_commented
+                .stories()
+                .unwrap()
+                .iter()
+                .filter(|story| story.kind() == StoryKind::Footnote)
+                .count(),
+            3
+        );
+        let commented_main = String::from_utf8_lossy(
+            reopened_commented
+                .package
+                .get_part(&reopened_commented.doc_part_name)
+                .unwrap(),
+        );
+        assert_eq!(commented_main.matches("START A").count(), 1);
+        assert_eq!(commented_main.matches("START B").count(), 1);
+        assert_eq!(commented_main.matches("footnoteReference").count(), 2);
+        assert_eq!(commented_main.matches("<w:drawing>").count(), 2);
+        assert_eq!(commented_main.matches("<w:hyperlink ").count(), 2);
         assert_eq!(
             reopened
                 .stories()
@@ -137553,4 +137652,294 @@ fn q3312_ingress_paragraph_slots_require_actual_parent_and_clone() {
             .all(|item| item.body_slot.is_none() && item.original_body_slot.is_none()),
         "another actual Source with equal bytes is not this constructor receipt"
     );
+}
+
+#[cfg(test)]
+#[test]
+fn s961_batch3_e_s2_share_related_refused_for_comments_footnotes_and_glossary() {
+    let mut doc = Document::new();
+    doc.add_paragraph("Body text");
+    let _note = doc.add_footnote("Note text");
+    let range = crate::comments::RunRange {
+        start: crate::comments::RunPosition {
+            body_index: 0,
+            run_index: 0,
+        },
+        end: crate::comments::RunPosition {
+            body_index: 0,
+            run_index: 0,
+        },
+    };
+    doc.add_comment(range, "ES2", None, "Comment text").unwrap();
+    let glossary_part = "/word/glossary/document.xml".to_owned();
+    let glossary_xml =
+        format!(r#"<w:glossaryDocument xmlns:w="{W_NS}"><w:docParts/></w:glossaryDocument>"#);
+    doc.package
+        .set_part(&glossary_part, glossary_xml.as_bytes().to_vec());
+    doc.glossary_part_name = Some(glossary_part.clone());
+    doc.glossary = Some(Arc::new(
+        rdocx_oxml::glossary::CT_GlossaryDocument::from_xml(glossary_xml.as_bytes()).unwrap(),
+    ));
+
+    let comments_part = doc.comments_part_name.clone().expect("comments part");
+    let footnotes_part = doc.footnotes_part_name.clone().expect("footnotes part");
+    for (label, part) in [
+        ("comments", comments_part),
+        ("footnotes", footnotes_part),
+        ("glossary", glossary_part),
+    ] {
+        let before = doc.package.get_part(&part).unwrap().to_vec();
+        let snapshot = doc.clone_for_staging();
+        let mut operation = rdocx_oxml::document::ScopedWordOperation::with_inputs(
+            vec![(part.as_str(), before.as_slice())],
+            Vec::new(),
+        )
+        .unwrap();
+        let (_, lineage) = crate::template::TemplateWordLineage::clone_for_staging(&snapshot);
+        let mut sources = TemplateMainSources::default();
+        let mut template = TemplateMainWriter {
+            operation: &mut operation,
+            lineage: &lineage,
+            sources: &mut sources,
+        };
+        let source = template
+            .operation
+            .source_part(&part, 0..before.len(), &Default::default())
+            .unwrap();
+        let shared = Arc::new(before.clone());
+        let result = set_story_source_xml_in(
+            &mut doc,
+            &part,
+            Vec::new(),
+            Some((
+                &mut template,
+                source,
+                ScopedStoryPublication::ShareRelated(shared),
+            )),
+        );
+        assert!(result.is_err(), "{label} must refuse ShareRelated locally");
+        assert_eq!(
+            doc.package.get_part(&part).unwrap(),
+            before.as_slice(),
+            "{label} bytes must stay unchanged on ShareRelated refusal"
+        );
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn s961_batch3_b_s5_staged_cell_picture_with_inventory_tracks_copies_and_refuses_bad_image() {
+    let mut doc = Document::new();
+    let mut table = doc.add_table(1, 1);
+    table.cell(0, 0).unwrap().set_text("Cell text");
+    let bytes = doc.to_bytes().unwrap();
+    let doc = Document::from_bytes(&bytes).unwrap();
+    let cell_story = doc
+        .stories()
+        .unwrap()
+        .into_iter()
+        .find(|story| story.kind() == StoryKind::TableCell)
+        .expect("cell story");
+
+    let png = [
+        0x89u8, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1F,
+        0x15, 0xC4, 0x89, 0x00, 0x00, 0x00, 0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00,
+        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+    ];
+    #[cfg(debug_assertions)]
+    assert!(oxml_opc::OpcPackage::begin_clone_work_observation());
+    let (mut updated, location, inventory) = doc
+        .staged_cell_picture_with_inventory(
+            &cell_story,
+            &png,
+            "cell.png",
+            Some(Length::inches(1.0)),
+            Some(Length::inches(1.0)),
+            None,
+        )
+        .unwrap();
+    #[cfg(debug_assertions)]
+    let staged_clones = {
+        let (clone_work, invalid) = oxml_opc::OpcPackage::end_clone_work_observation().unwrap();
+        assert!(!invalid);
+        clone_work[0]
+    };
+    #[cfg(debug_assertions)]
+    {
+        assert!(oxml_opc::OpcPackage::begin_clone_work_observation());
+        let (_, _, legacy_inventory) = doc
+            .clone_for_staging()
+            .insert_picture_to_story_with_options_and_inventory_owned(
+                &cell_story,
+                None,
+                &png,
+                "cell.png",
+                Some(Length::inches(1.0)),
+                Some(Length::inches(1.0)),
+                None,
+            )
+            .unwrap();
+        let (legacy_work, legacy_invalid) =
+            oxml_opc::OpcPackage::end_clone_work_observation().unwrap();
+        assert!(!legacy_invalid);
+        assert_eq!(legacy_inventory.len(), inventory.len());
+        assert!(
+            staged_clones < legacy_work[0],
+            "staged_cell_picture_with_inventory must avoid the extra origin clone: staged={staged_clones}, legacy={}",
+            legacy_work[0]
+        );
+    }
+    assert_eq!(location.story.kind(), StoryKind::TableCell);
+    assert_eq!(inventory.len(), 1);
+    let reopened = Document::from_bytes(&updated.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.pictures().unwrap().len(), 1);
+    assert!(doc.pictures().unwrap().is_empty());
+
+    // Invalid image bytes refuse cleanly without mutating the source document.
+    assert!(
+        doc.staged_cell_picture_with_inventory(
+            &cell_story,
+            b"not-an-image",
+            "bad.png",
+            Some(Length::inches(1.0)),
+            Some(Length::inches(1.0)),
+            None,
+        )
+        .is_err()
+    );
+    assert!(doc.pictures().unwrap().is_empty());
+}
+
+#[cfg(test)]
+#[test]
+fn s961_batch3_b_s6_and_b_n3_paragraph_main_transfer_and_table_slot_replacement() {
+    let mut doc = Document::new();
+    doc.add_paragraph("Direct ALPHA text");
+    let mut table = doc.add_table(1, 2);
+    table.cell(0, 0).unwrap().set_text("Cell BETA");
+    table.cell(0, 1).unwrap().set_text("Cell GAMMA");
+    let bytes = doc.to_bytes().unwrap();
+
+    // Direct body paragraph returns reusable_main = Some(...) and consumes it
+    // cleanly through try_replace_text_at_owned_with_main.
+    let doc = Document::from_bytes(&bytes).unwrap();
+    let (location, reusable_main) = doc.paragraph_story_location_with_main(0).unwrap();
+    let location = location.expect("direct body paragraph location");
+    let offered = reusable_main.expect("direct body paragraph offers reusable main bytes");
+    let (mut updated, count) = doc
+        .clone_for_staging()
+        .try_replace_text_at_owned_with_main(&location, "ALPHA", "OMEGA", Some(1), Some(offered))
+        .unwrap()
+        .unwrap()
+        .expect("direct replacement changed");
+    assert_eq!(count, 1);
+    assert_eq!(updated.paragraph(0).unwrap().text(), "Direct OMEGA text");
+    let reopened = Document::from_bytes(&updated.to_bytes().unwrap()).unwrap();
+    assert_eq!(reopened.paragraph(0).unwrap().text(), "Direct OMEGA text");
+
+    // Stale/unequal offered main bytes are rejected safely (falls back to
+    // fresh serialization and produces identical output).
+    let (fallback_doc, fallback_count) = doc
+        .clone_for_staging()
+        .try_replace_text_at_owned_with_main(
+            &location,
+            "ALPHA",
+            "OMEGA",
+            Some(1),
+            Some(b"<w:stale/>".to_vec()),
+        )
+        .unwrap()
+        .unwrap()
+        .expect("fallback replacement changed");
+    assert_eq!(fallback_count, 1);
+    assert_eq!(
+        fallback_doc.paragraph(0).unwrap().text(),
+        "Direct OMEGA text"
+    );
+
+    // Table cell replacement (B-N3 Q4330 table-axis slot) resolves and replaces
+    // the exact cell without affecting sibling cells.
+    let cell_story = doc
+        .stories()
+        .unwrap()
+        .into_iter()
+        .find(|story| story.kind() == StoryKind::TableCell && story.owner_index == 0)
+        .expect("first cell story");
+    let (mut cell_updated, cell_count) = doc
+        .clone_for_staging()
+        .try_replace_text_in_story_cell_owned(&cell_story, "BETA", "DELTA", Some(1))
+        .unwrap()
+        .unwrap()
+        .expect("cell replacement changed");
+    assert_eq!(cell_count, 1);
+    let cell_reopened = Document::from_bytes(&cell_updated.to_bytes().unwrap()).unwrap();
+    let tables = cell_reopened.tables();
+    assert_eq!(tables[0].cell(0, 0).unwrap().text(), "Cell DELTA");
+    assert_eq!(tables[0].cell(0, 1).unwrap().text(), "Cell GAMMA");
+}
+
+#[cfg(test)]
+#[test]
+fn s961_batch3_b_n5_custom_main_part_name_reply_refresh_reuses_main_layout() {
+    // Rename /word/document.xml to /word/customMain.xml in a package and verify
+    // refreshed_story_owner_span matches self.doc_part_name cleanly.
+    let mut doc = Document::new();
+    doc.add_paragraph("Custom main part body");
+    let bytes = doc.to_bytes().unwrap();
+    let mut pkg = OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let main_bytes = pkg.get_part("/word/document.xml").unwrap().to_vec();
+    let main_ct = pkg
+        .content_types
+        .content_type_for("/word/document.xml")
+        .unwrap()
+        .to_owned();
+    let main_rels = pkg.get_part_rels("/word/document.xml").cloned();
+    pkg.remove_part("/word/document.xml");
+    pkg.remove_part_rels("/word/document.xml");
+    pkg.content_types.remove_override("/word/document.xml");
+    pkg.set_part("/word/customMain.xml", main_bytes);
+    pkg.content_types
+        .add_override("/word/customMain.xml", &main_ct);
+    if let Some(rels) = main_rels {
+        *pkg.get_or_create_part_rels("/word/customMain.xml") = rels;
+    }
+    for rel in &mut pkg.package_rels.items {
+        if rel.rel_type == rel_types::DOCUMENT {
+            rel.target = "word/customMain.xml".to_owned();
+        }
+    }
+    let custom = Document::from_package(pkg).unwrap();
+    assert_eq!(custom.doc_part_name, "/word/customMain.xml");
+    let body_story = custom
+        .stories()
+        .unwrap()
+        .into_iter()
+        .find(|story| story.kind() == StoryKind::Body)
+        .expect("custom body story");
+    assert_eq!(body_story.part_name(), "/word/customMain.xml");
+    let location = custom.direct_body_item_location(0).unwrap().unwrap();
+    let range = crate::document::StoryRunRange {
+        start: crate::document::StoryRunPosition {
+            location: location.clone(),
+            run_index: 0,
+        },
+        end: crate::document::StoryRunPosition {
+            location,
+            run_index: 0,
+        },
+    };
+    let layout_before = MAIN_STORY_LAYOUT_EVALUATIONS.get();
+    let refreshed = custom
+        .refreshed_story_owner_span(&body_story, Some(&range))
+        .unwrap()
+        .expect("refreshed custom main story owner");
+    assert_eq!(
+        MAIN_STORY_LAYOUT_EVALUATIONS.get() - layout_before,
+        1,
+        "custom main part name must reuse the single main-story layout evaluation"
+    );
+    assert!(!refreshed.0.is_empty());
+    assert!(refreshed.1.start < refreshed.1.end);
 }
