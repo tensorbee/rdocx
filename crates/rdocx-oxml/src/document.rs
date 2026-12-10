@@ -13202,7 +13202,9 @@ impl CT_SectPr {
                     occurrence: 1
                 })
             ) {
-                return Err(Self::section_leaf_overflow());
+                return Err(OxmlError::InvalidValue(
+                    "retained duplicate page-number seat mismatch".into(),
+                ));
             }
             let raw = std::mem::take(
                 self.extra_xml
@@ -14022,7 +14024,9 @@ impl CT_SectPr {
             Self::section_leaf_capacity_work(work, 0, capacity)?;
             let mut declarations = Vec::new();
             for (index, (prefix, uri)) in required.iter().enumerate() {
-                let uri = uri.as_deref().expect("validated positive URI");
+                let Some(uri) = uri.as_deref() else {
+                    return Ok(false);
+                };
                 let conflict = if let Some((_, current)) =
                     frames.0.iter().find(|(known, _)| known == prefix)
                 {
@@ -23196,11 +23200,41 @@ mod tests {
         assert_eq!(count, 1);
         assert!(delivered.get());
         assert!(positive.field_work.original_input_state_for_test().2 > 0);
-        assert!(!String::from_utf8_lossy(&selected).contains("TOKEN"));
-        assert_eq!(
-            String::from_utf8_lossy(&selected).matches("chosen").count(),
-            1
-        );
+        let selected_str = String::from_utf8_lossy(&selected);
+        assert!(!selected_str.contains("TOKEN"));
+        assert!(!selected_str.contains("rdocxProducer"), "{selected_str}");
+        assert_eq!(selected_str.matches("chosen").count(), 1);
+        // Verify replacement run and text both sit in the Word namespace, not foreign `w`.
+        let mut ns_reader = quick_xml::NsReader::from_str(&selected_str);
+        let mut word_r_depth = 0usize;
+        let mut in_word_t = false;
+        let mut word_chosen = 0usize;
+        loop {
+            let (ns, event) = ns_reader.read_resolved_event().unwrap();
+            let is_word = matches!(ns, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == word.as_bytes());
+            match event {
+                Event::Start(e) if is_word && e.local_name().as_ref() == b"r" => {
+                    word_r_depth += 1;
+                }
+                Event::Start(e)
+                    if word_r_depth > 0 && is_word && e.local_name().as_ref() == b"t" =>
+                {
+                    in_word_t = true;
+                }
+                Event::Text(text) if in_word_t && text.as_ref() == b"chosen" => {
+                    word_chosen += 1;
+                }
+                Event::End(e) if is_word && e.local_name().as_ref() == b"t" => {
+                    in_word_t = false;
+                }
+                Event::End(e) if is_word && e.local_name().as_ref() == b"r" => {
+                    word_r_depth = word_r_depth.saturating_sub(1);
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(word_chosen, 1, "{selected_str}");
 
         let foreign = format!(
             "<w:tc xmlns:w='{word}' xmlns:q='urn:foreign'><w:p><q:smartTag><q:fldSimple q:instr='PAGE'><q:r><q:t>TOKEN</q:t></q:r></q:fldSimple></q:smartTag></w:p></w:tc>"
@@ -31627,9 +31661,18 @@ mod tests {
                 &mut None,
             )
             .unwrap();
-            let expected = row.7.into_owned();
+            let expected = if duplicate.starts_with("<q:") {
+                duplicate.as_bytes()
+            } else {
+                row.7.as_ref()
+            };
             let output = document.to_xml().unwrap();
-            assert!(output.windows(expected.len()).any(|raw| raw == expected));
+            assert!(
+                output.windows(expected.len()).any(|raw| raw == expected),
+                "expected duplicate {} in {}",
+                String::from_utf8_lossy(expected),
+                String::from_utf8_lossy(&output)
+            );
             let reopened = CT_Document::from_xml(&output).unwrap();
             assert_eq!(
                 reopened
@@ -31762,7 +31805,16 @@ mod tests {
                     .any(|raw| raw.starts_with(b"<rdocxSectionLeaf"))
             );
             let before = document.to_xml().unwrap();
-            assert!(before.windows(expected.len()).any(|raw| raw == expected));
+            assert!(
+                before.windows(captured.len()).any(|raw| raw == captured),
+                "expected verbatim duplicate without redundant xmlns:x in {}",
+                String::from_utf8_lossy(&before)
+            );
+            assert!(
+                !before.windows(expected.len()).any(|raw| raw == expected),
+                "unexpected redundant xmlns:x in {}",
+                String::from_utf8_lossy(&before)
+            );
             let mut inactive = section.clone();
             let mut failed_slots = Vec::<(usize, bool)>::new();
             let failed = failed_slots.try_reserve(usize::MAX).is_err();

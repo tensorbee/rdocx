@@ -5489,6 +5489,26 @@ fn plain_local_edit_facts(
     }
 }
 
+fn nested_owner_protected_prefixes(owners: &[NestedNamespaceOwner]) -> Vec<String> {
+    let mut prefixes = Vec::new();
+    for owner in owners {
+        for (name, _) in &owner.declarations {
+            let prefix = namespace_prefix(name);
+            if !prefix.is_empty() && prefix != "w" && !prefixes.iter().any(|p| p == &prefix) {
+                prefixes.push(prefix);
+            }
+        }
+    }
+    prefixes
+}
+
+fn protect_nested_namespace_prefixes(
+    owners: &[NestedNamespaceOwner],
+) -> Option<rdocx_oxml::text::ProtectedNonWordNamespaceScope> {
+    let prefixes = nested_owner_protected_prefixes(owners);
+    (!prefixes.is_empty()).then(|| rdocx_oxml::text::protect_non_word_namespace_prefixes(prefixes))
+}
+
 fn replay_unsavable_body_edit(document_xml: &[u8], document: &CT_Document) -> Option<String> {
     let owners = match nested_modeled_namespace_owners(document_xml) {
         Ok(owners) if !owners.is_empty() => owners,
@@ -5497,6 +5517,7 @@ fn replay_unsavable_body_edit(document_xml: &[u8], document: &CT_Document) -> Op
     if let Some(prefix) = unsafe_nested_namespace_prefix(&owners) {
         return Some(shadowed_namespace_diagnostic(&prefix));
     }
+    let _protected = protect_nested_namespace_prefixes(&owners);
     document
         .to_xml()
         .map_err(Error::from)
@@ -31906,6 +31927,7 @@ impl Document {
                 }
             }
         };
+        let _protected = protect_nested_namespace_prefixes(nested_namespace_owners);
         let raw_writer = |document: &CT_Document,
                           blocked: Result<(Vec<u8>, Option<MainPartBlocks>)>|
          -> Result<(Vec<u8>, Option<MainPartBlocks>, bool)> {
@@ -34164,6 +34186,20 @@ impl Document {
             staged.map(|(identifiers, _)| identifiers),
             identifier_hint.as_ref(),
         )?;
+        let _protected = if let Some(Some(owners)) = nested_namespace_owners.get() {
+            protect_nested_namespace_prefixes(owners)
+        } else if blocks
+            .is_none_or(|blocks| blocks.blocks.iter().any(|block| block.declares_namespace))
+            && bytes_declare_namespace(doc_xml)
+        {
+            let owners = nested_namespace_owners
+                .get_or_init(|| nested_modeled_namespace_owners(doc_xml).ok())
+                .as_deref()
+                .unwrap_or(&[]);
+            protect_nested_namespace_prefixes(owners)
+        } else {
+            None
+        };
         let serialized = document.validate_resource_limits().ok().and_then(|()| {
             MainPartBlocks::serialize(
                 &document,
@@ -35448,6 +35484,32 @@ impl Document {
         Ok((xml, record, retire_stale_order))
     }
 
+    fn protect_main_nested_namespace_prefixes(
+        &self,
+    ) -> Option<rdocx_oxml::text::ProtectedNonWordNamespaceScope> {
+        if let Some(kept) = self.kept_main_part()
+            && let Some(owners) = kept.nested_namespace_owners()
+        {
+            return protect_nested_namespace_prefixes(owners);
+        }
+        if let Some(blocks) = &self.main_part_blocks {
+            if !blocks.blocks.iter().any(|block| block.declares_namespace) {
+                return None;
+            }
+            if let Some(xml) = self.package.get_part(&self.doc_part_name)
+                && let Some(owners) = blocks.retained_nested_owners(xml)
+            {
+                return protect_nested_namespace_prefixes(&owners);
+            }
+        }
+        let xml = self.package.get_part(&self.doc_part_name)?;
+        if !bytes_declare_namespace(xml) {
+            return None;
+        }
+        let owners = nested_modeled_namespace_owners(xml).ok()?;
+        protect_nested_namespace_prefixes(&owners)
+    }
+
     // Ordinary reads/writes use their live cache. Callback metadata uses an isolated snapshot.
     fn serialized_main_part_with_scans(
         &self,
@@ -35456,6 +35518,7 @@ impl Document {
         reusable_xml: Option<Vec<u8>>,
         reference_order: Option<&OpenedSectionReferenceOrder>,
     ) -> Result<(Vec<u8>, Option<MainPartBlocks>)> {
+        let _protected = self.protect_main_nested_namespace_prefixes();
         if reference_order.is_none()
             && let Some(record) = offered_canonical_blocks(scans.serialized.as_ref())
             && let Some(kept) = self.kept_main_part()
@@ -35580,6 +35643,7 @@ impl Document {
         xml: Vec<u8>,
         record: Option<MainPartBlocks>,
     ) -> Result<(Vec<u8>, Range<usize>, Vec<Range<usize>>)> {
+        let _protected = self.protect_main_nested_namespace_prefixes();
         if let Some(record) = record {
             let (content, children) = record.body_spans()?;
             let start = content.start;
@@ -37167,6 +37231,7 @@ impl Document {
             }
             #[cfg(test)]
             eprintln!("FX211_FLUSH_STAGE serialize-before");
+            let _protected = protect_nested_namespace_prefixes(nested_namespace_owners);
             let serialized = match template.as_deref_mut() {
                 Some(template) => self.main_part_xml_in(Some(template), false)?,
                 None if ordinary_docx => self.main_part_xml_in(None, true)?,
@@ -40080,6 +40145,7 @@ impl Document {
     // existing namespace replay. Only this unpublished candidate's document part
     // is flushed, leaving pending comment models and identifier state untouched.
     pub(crate) fn comment_literal_range_text(&mut self, id: i32) -> Result<Option<String>> {
+        let _protected = self.protect_main_nested_namespace_prefixes();
         let xml = self.comment_move_source_with_namespaces(
             &self.doc_part_name,
             self.document.to_xml()?,
@@ -40259,7 +40325,10 @@ impl Document {
             .flatten();
         let canonical = match public {
             Some(public) => public,
-            None => self.document.to_xml()?,
+            None => {
+                let _protected = self.protect_main_nested_namespace_prefixes();
+                self.document.to_xml()?
+            }
         };
         let (restored, authority) =
             self.namespace_restored_main_source_from(main, parent.is_some())?;
@@ -46996,6 +47065,7 @@ impl Document {
                 .get_part(&part_name)
                 .ok_or_else(|| Error::Other(format!("missing revision story part {part_name}")))?;
             let reported = if part_name == self.doc_part_name {
+                let _protected = self.protect_main_nested_namespace_prefixes();
                 Some(Cow::Owned(self.document.to_xml()?))
             } else {
                 self.package.get_part(&part_name).map(Cow::Borrowed)
@@ -47681,6 +47751,7 @@ impl Document {
         if let Some(prefix) = unsafe_nested_namespace_prefix(&owners) {
             return Some(Some(shadowed_namespace_diagnostic(&prefix)));
         }
+        let _protected = protect_nested_namespace_prefixes(&owners);
         let (xml, record) = self.canonical_source().ok()?;
         let record = record?;
         let spans = record.proved_namespace_spans(&xml)?;

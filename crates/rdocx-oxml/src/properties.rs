@@ -477,9 +477,19 @@ pub(crate) fn toggle_has_unsupported_attributes(
 ) -> Result<bool> {
     for attribute in element.attributes() {
         let attribute = attribute?;
-        if !is_word_attribute(attribute.key.as_ref(), b"val", word_prefixes) {
-            return Ok(true);
+        let key = attribute.key.as_ref();
+        if is_word_attribute(key, b"val", word_prefixes) {
+            continue;
         }
+        if (key == b"xmlns" || key.strip_prefix(b"xmlns:").is_some_and(|p| !p.is_empty()))
+            && attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?
+                .as_ref()
+                == crate::namespace::W_NS
+        {
+            continue;
+        }
+        return Ok(true);
     }
     Ok(false)
 }
@@ -501,6 +511,7 @@ pub(crate) fn modeled_toggle_attributes<'a>(
             _ => continue,
         };
         let prefixes = word_prefixes_at(&source, &["w".to_owned()])?.into_owned();
+        let mut entry = Vec::new();
         // Actual reader positions select the borrowed physical header. The
         // UTF8 probe selects borrowing only, it never refuses a legacy input.
         let end = reader.buffer_position() as usize - close;
@@ -516,7 +527,7 @@ pub(crate) fn modeled_toggle_attributes<'a>(
                 let name = std::str::from_utf8(attribute.key.0)?;
                 let value = attribute
                     .decoded_and_normalized_value(XmlVersion::Implicit1_0, source.decoder())?;
-                preserved.push((std::borrow::Cow::Borrowed(name), value));
+                entry.push((std::borrow::Cow::Borrowed(name), value));
             }
         } else {
             // An invalid outer QName was not decoded by the legacy helper.
@@ -530,10 +541,61 @@ pub(crate) fn modeled_toggle_attributes<'a>(
                 let value = attribute
                     .decoded_and_normalized_value(XmlVersion::Implicit1_0, source.decoder())?
                     .into_owned();
-                preserved.push((
+                entry.push((
                     std::borrow::Cow::Owned(name),
                     std::borrow::Cow::Owned(value),
                 ));
+            }
+        }
+        // Drop pure-Word namespace declarations when no retained attribute name
+        // or namespace-valued attribute value on this toggle uses that prefix.
+        let decl_map: Vec<(&str, &str)> = entry
+            .iter()
+            .filter_map(|(name, value)| {
+                if name.as_ref() == "xmlns" {
+                    Some(("", value.as_ref()))
+                } else {
+                    name.strip_prefix("xmlns:")
+                        .filter(|prefix| !prefix.is_empty())
+                        .map(|prefix| (prefix, value.as_ref()))
+                }
+            })
+            .collect();
+        let mut used_prefixes: Vec<String> = Vec::new();
+        for (name, value) in &entry {
+            if name.as_ref() == "xmlns" || name.starts_with("xmlns:") {
+                continue;
+            }
+            if let Some((prefix, local)) = name.split_once(':') {
+                if !used_prefixes.iter().any(|used| used == prefix) {
+                    used_prefixes.push(prefix.to_owned());
+                }
+                let namespace = if prefix == "xml" {
+                    Some("http://www.w3.org/XML/1998/namespace")
+                } else {
+                    decl_map
+                        .iter()
+                        .rev()
+                        .find(|(bound, _)| *bound == prefix)
+                        .map(|(_, uri)| *uri)
+                };
+                for value_prefix in
+                    crate::text::root_attribute_value_prefixes(namespace, local.as_bytes(), value)
+                {
+                    if !used_prefixes.iter().any(|used| used == value_prefix) {
+                        used_prefixes.push(value_prefix.to_owned());
+                    }
+                }
+            }
+        }
+        for (name, value) in entry {
+            let unused_word_decl = value.as_ref() == crate::namespace::W_NS
+                && ((name.as_ref() == "xmlns" && !used_prefixes.iter().any(String::is_empty))
+                    || name.strip_prefix("xmlns:").is_some_and(|prefix| {
+                        !prefix.is_empty() && !used_prefixes.iter().any(|used| used == prefix)
+                    }));
+            if !unused_word_decl {
+                preserved.push((name, value));
             }
         }
     }
@@ -2338,5 +2400,99 @@ mod tests {
         assert!(raw_is_ordinary_word_jc(positions[0]));
         assert!(!replay_modeled_toggle_raw(positions[1], false));
         assert!(replay_modeled_toggle_raw(positions[0], false));
+    }
+
+    #[test]
+    fn toggle_attributes_preserve_value_prefixes_reject_malformed_xmlns_and_align_jc_equality() {
+        let word = crate::namespace::W_NS;
+        let mc = crate::namespace::MC_NS;
+        let prefixes = vec!["w".to_owned()];
+
+        // Pure Word declaration is supported, malformed `xmlns:` stays unsupported.
+        let valid_xml = format!(r#"w:b xmlns:q="{word}""#);
+        let valid = BytesStart::from_content(valid_xml.as_str(), 3);
+        assert!(!toggle_has_unsupported_attributes(&valid, &prefixes).unwrap());
+
+        let malformed_xml = format!(r#"w:b xmlns:="{word}""#);
+        let malformed = BytesStart::from_content(malformed_xml.as_str(), 3);
+        assert!(toggle_has_unsupported_attributes(&malformed, &prefixes).unwrap());
+
+        // Value-referenced prefix in mc:Ignorable must keep its xmlns:q declaration.
+        let ignorable_raw =
+            format!(r#"<w:b xmlns:mc="{mc}" xmlns:q="{word}" mc:Ignorable="q"/>"#).into_bytes();
+        let raw_xml = vec![ignorable_raw];
+        let positions = vec![(1, modeled_attribute_carrier_occurrence(0))];
+        let retained = modeled_toggle_attributes(&raw_xml, &positions, 1).unwrap();
+        assert!(
+            retained
+                .iter()
+                .any(|(k, v)| k.as_ref() == "xmlns:q" && v.as_ref() == word),
+            "mc:Ignorable prefix declaration must be preserved: {retained:?}"
+        );
+
+        // Malformed `xmlns:` is never dropped by modeled_toggle_attributes.
+        let malformed_raw = vec![format!(r#"<w:b xmlns:="{word}"/>"#).into_bytes()];
+        let retained_malformed = modeled_toggle_attributes(&malformed_raw, &positions, 1).unwrap();
+        assert!(
+            retained_malformed
+                .iter()
+                .any(|(k, _)| k.as_ref() == "xmlns:"),
+            "malformed xmlns: must stay retained: {retained_malformed:?}"
+        );
+
+        // CT_PPr::equal_with_redundant_justification_carrier agrees with
+        // toggle_has_unsupported_attributes for pure-Word xmlns on w:jc.
+        let doc_word_jc = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:v="urn:producer"><w:body><w:p><w:pPr><w:jc xmlns:w="{word}" w:val="left"/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let doc_foreign_jc = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:v="urn:producer"><w:body><w:p><w:pPr><w:jc xmlns:v="urn:producer" w:val="left"/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let d1 = crate::document::CT_Document::from_xml(doc_word_jc.as_bytes()).unwrap();
+        let d2 = crate::document::CT_Document::from_xml(doc_foreign_jc.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(p1) = d1.body.content[0].as_ref() else {
+            panic!("paragraph 1");
+        };
+        let crate::document::BodyContent::Paragraph(p2) = d2.body.content[0].as_ref() else {
+            panic!("paragraph 2");
+        };
+        let bindings = vec![
+            ("xmlns:w".to_owned(), word.to_owned()),
+            ("xmlns:v".to_owned(), "urn:producer".to_owned()),
+        ];
+        assert!(
+            p1.properties
+                .as_ref()
+                .unwrap()
+                .equal_with_redundant_justification_carrier(
+                    p2.properties.as_ref().unwrap(),
+                    [
+                        (
+                            &format!(r#"<w:jc xmlns:w="{word}" w:val="left"/>"#),
+                            &bindings
+                        ),
+                        (r#"<w:jc xmlns:v="urn:producer" w:val="left"/>"#, &bindings),
+                    ],
+                )
+                .unwrap()
+        );
+
+        // Derived PartialEq on CT_PPr does not diverge between root-declared and
+        // locally declared identical opaque children.
+        let doc_root_x = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:x="urn:producer"><w:body><w:p><w:pPr><x:custom/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let doc_local_x = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:x="urn:producer"><w:body><w:p><w:pPr><x:custom xmlns:x="urn:producer"/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let dr = crate::document::CT_Document::from_xml(doc_root_x.as_bytes()).unwrap();
+        let dl = crate::document::CT_Document::from_xml(doc_local_x.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(pr) = dr.body.content[0].as_ref() else {
+            panic!("root paragraph");
+        };
+        let crate::document::BodyContent::Paragraph(pl) = dl.body.content[0].as_ref() else {
+            panic!("local paragraph");
+        };
+        assert_eq!(pr.properties, pl.properties);
     }
 }

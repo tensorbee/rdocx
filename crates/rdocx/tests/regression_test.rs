@@ -5670,11 +5670,14 @@ fn assert_section_opaque_fragment_witness(
     qname: &[u8],
     token: Option<(&[u8], &[u8])>,
 ) {
-    let mut expected = opaque.to_owned();
-    expected.insert_str(opaque.find('>').unwrap(), declaration);
-    assert_eq!(expected.matches(declaration).count(), 1);
-    assert_eq!(expected.replacen(declaration, "", 1), opaque);
-    assert_eq!(xml.matches(&expected).count(), 1);
+    let mut redundant = opaque.to_owned();
+    redundant.insert_str(opaque.find('>').unwrap(), declaration);
+    assert_eq!(xml.matches(opaque).count(), 1, "{xml}");
+    assert_eq!(
+        xml.matches(&redundant).count(),
+        0,
+        "unexpected redundant declaration {declaration} in {xml}"
+    );
     let colon = qname.iter().position(|byte| *byte == b':').unwrap();
     let prefix = &qname[..colon];
     let local = &qname[colon + 1..];
@@ -5707,16 +5710,15 @@ fn assert_section_opaque_fragment_witness(
                         .attributes()
                         .map(|attribute| attribute.unwrap())
                         .collect::<Vec<_>>();
-                    assert_eq!(attributes.len(), 1 + usize::from(token.is_some()));
+                    assert_eq!(attributes.len(), usize::from(token.is_some()));
                     assert_eq!(
                         attributes
                             .iter()
                             .filter(|attribute| {
                                 attribute.key.as_ref() == declaration_name.as_slice()
-                                    && attribute.value.as_ref() == uri
                             })
                             .count(),
-                        1,
+                        0,
                     );
                     if let Some((name, value)) = token {
                         let attribute = attributes
@@ -5747,7 +5749,7 @@ fn assert_section_opaque_fragment_witness(
                 {
                     assert_eq!(namespace.as_deref(), Some(uri));
                     assert_eq!(element.name().as_ref(), qname);
-                    assert_eq!(&xml[begin..reader.buffer_position() as usize], expected);
+                    assert_eq!(&xml[begin..reader.buffer_position() as usize], opaque);
                     selected = None;
                 }
                 path.pop().unwrap();
@@ -21397,25 +21399,24 @@ fn run_mutations_keep_raw_children_at_live_boundaries() {
         .unwrap()
         .set_bold(true);
     let formatted_xml = document_xml(&mut formatted);
-    let closed_style = concat!(
+    let verbatim_style = "<w:rStyle><w:opaque/></w:rStyle>";
+    let redundant_style = concat!(
         r#"<w:rStyle xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">"#,
         "<w:opaque/></w:rStyle>",
     );
     assert_eq!(
-        formatted_xml.matches(closed_style).count(),
+        formatted_xml.matches(verbatim_style).count(),
         1,
         "{formatted_xml}"
     );
     assert_eq!(
-        closed_style.replace(
-            r#" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main""#,
-            "",
-        ),
-        "<w:rStyle><w:opaque/></w:rStyle>",
+        formatted_xml.matches(redundant_style).count(),
+        0,
+        "unexpected redundant xmlns:w in {formatted_xml}"
     );
     let formatted_positions = [
         formatted_xml.find("<w:rPr>").unwrap(),
-        formatted_xml.find(closed_style).unwrap(),
+        formatted_xml.find(verbatim_style).unwrap(),
         formatted_xml.find("<w:b/>").unwrap(),
         formatted_xml.find("<w:t>A</w:t>").unwrap(),
     ];
@@ -420148,7 +420149,7 @@ LEG V7-paragraph-rebinds-property-restores | add_paragraph | reopens
   PART /docProps/app.xml 306 3714c2e2 redundant=0 [] unresolved=[] foreign=0
   PART /docProps/core.xml 365 d622962c redundant=0 [] unresolved=[] foreign=0
   PART /word/_rels/document.xml.rels 884 90d68f4a redundant=0 [] unresolved=[] foreign=0
-  PART /word/document.xml 907 b368832f redundant=1 ["x:mark xmlns:x"] unresolved=[] foreign=0
+  PART /word/document.xml 879 590644b2 redundant=0 [] unresolved=[] foreign=0
   PART /word/fontTable.xml 205 1a1747a8 redundant=0 [] unresolved=[] foreign=0
   PART /word/settings.xml 277 c5433ebf redundant=0 [] unresolved=[] foreign=0
   PART /word/styles.xml 6466 49687b10 redundant=0 [] unresolved=[] foreign=0
@@ -426325,4 +426326,130 @@ fn fx354_custom_and_special_note_publications_keep_generated_policy_and_lifecycl
             );
         }
     }
+}
+
+#[test]
+fn post_writer_parent_rebinding_preserves_restored_non_word_namespaces_across_owners() {
+    use quick_xml::NsReader;
+    use quick_xml::events::Event as XmlEvent;
+    use quick_xml::name::ResolveResult;
+
+    let xml = format!(
+        r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:a"><w:body>
+<w:p xmlns:x="urn:b"><w:pPr xmlns:x="urn:a"><x:fromPpr/></w:pPr><w:r><x:other/><w:t>p1</w:t></w:r></w:p>
+<w:p xmlns:x="urn:b"><w:pPr><w:sectPr><x:fromSect xmlns:x="urn:a"/></w:sectPr></w:pPr><w:r><x:other/><w:t>p2</w:t></w:r></w:p>
+<w:tbl xmlns:x="urn:b"><w:tblPr><x:fromTbl xmlns:x="urn:a"/></w:tblPr><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:r><x:other/><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+<w:sectPr/>
+</w:body></w:document>"#
+    );
+    let mut document = document_with_content_controls(&xml);
+    document.add_paragraph("tail");
+    let bytes = document.to_bytes().unwrap();
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    let saved = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+
+    let mut reader = NsReader::from_str(saved);
+    let mut resolved = std::collections::BTreeMap::<String, Vec<String>>::new();
+    loop {
+        let (ns, event) = reader.read_resolved_event().unwrap();
+        match event {
+            XmlEvent::Start(e) | XmlEvent::Empty(e) => {
+                let local = std::str::from_utf8(e.local_name().as_ref())
+                    .unwrap()
+                    .to_owned();
+                if matches!(local.as_str(), "fromPpr" | "fromSect" | "fromTbl" | "other") {
+                    let uri = match ns {
+                        ResolveResult::Bound(uri) => {
+                            std::str::from_utf8(uri.as_ref()).unwrap().to_owned()
+                        }
+                        ResolveResult::Unbound | ResolveResult::Unknown(_) => String::new(),
+                    };
+                    resolved.entry(local).or_default().push(uri);
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    assert_eq!(
+        resolved.get("fromPpr"),
+        Some(&vec!["urn:a".to_owned()]),
+        "{saved}"
+    );
+    assert_eq!(
+        resolved.get("fromSect"),
+        Some(&vec!["urn:a".to_owned()]),
+        "{saved}"
+    );
+    assert_eq!(
+        resolved.get("fromTbl"),
+        Some(&vec!["urn:a".to_owned()]),
+        "{saved}"
+    );
+    assert_eq!(
+        resolved.get("other"),
+        Some(&vec![
+            "urn:b".to_owned(),
+            "urn:b".to_owned(),
+            "urn:b".to_owned()
+        ]),
+        "{saved}"
+    );
+
+    // Adding a comment on a sibling paragraph and querying story_revisions() on the
+    // same rebinding fixture must keep Body StoryId fingerprints consistent and
+    // preserve restored x -> urn:a through comment_literal_range_text.
+    let mut rev_doc = document_with_content_controls(&format!(
+        r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:a"><w:body>
+<w:p xmlns:x="urn:b"><w:pPr xmlns:x="urn:a"><x:fromPpr/></w:pPr><w:r><x:other/><w:t>p1</w:t></w:r><w:ins w:id="1" w:author="A"><w:r><w:t>added</w:t></w:r></w:ins></w:p>
+<w:p><w:r><w:t>commented</w:t></w:r></w:p>
+<w:sectPr/>
+</w:body></w:document>"#
+    ));
+    let body_story = rev_doc
+        .stories()
+        .unwrap()
+        .into_iter()
+        .find(|story| story.kind() == rdocx::StoryKind::Body)
+        .unwrap();
+    let revisions = rev_doc.story_revisions().unwrap();
+    assert_eq!(revisions.len(), 1);
+    assert_eq!(revisions[0].story(), &body_story);
+    rev_doc
+        .add_comment(
+            rdocx::RunRange {
+                start: rdocx::RunPosition {
+                    body_index: 1,
+                    run_index: 0,
+                },
+                end: rdocx::RunPosition {
+                    body_index: 1,
+                    run_index: 0,
+                },
+            },
+            "Reviewer",
+            None,
+            "note",
+        )
+        .unwrap();
+    let commented_bytes = rev_doc.to_bytes().unwrap();
+    let commented_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&commented_bytes)).unwrap();
+    let commented_xml =
+        std::str::from_utf8(commented_pkg.get_part("/word/document.xml").unwrap()).unwrap();
+    let mut comment_reader = NsReader::from_str(commented_xml);
+    let mut from_ppr_uri = None;
+    loop {
+        let (ns, event) = comment_reader.read_resolved_event().unwrap();
+        match event {
+            XmlEvent::Start(e) | XmlEvent::Empty(e) if e.local_name().as_ref() == b"fromPpr" => {
+                if let ResolveResult::Bound(uri) = ns {
+                    from_ppr_uri = Some(std::str::from_utf8(uri.as_ref()).unwrap().to_owned());
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    assert_eq!(from_ppr_uri.as_deref(), Some("urn:a"), "{commented_xml}");
 }

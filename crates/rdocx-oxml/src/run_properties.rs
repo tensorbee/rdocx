@@ -3669,7 +3669,10 @@ fn write_rpr_with_positioned_raw<W: std::io::Write>(
             Event::Start(element) if !inside => {
                 styles_root_start = styles.as_ref().map(|observer| observer.position.get());
                 inside = true;
-                if context.scoped_publication() {
+                if context.scoped_publication()
+                    || (context.role == crate::text::XmlWriteRole::Publication
+                        && crate::text::emitted_bindings().is_active())
+                {
                     root_scope = Some(crate::text::emitted_binding_scope(&element, false, false)?);
                 }
                 let snapshot = crate::text::emitted_bindings();
@@ -4618,8 +4621,11 @@ mod tests {
         let mut output = Vec::new();
         rpr.to_xml(&mut Writer::new(&mut output)).unwrap();
         let output = String::from_utf8(output).unwrap();
-        let expected_outline = format!(r#"<w:outline xmlns:q="{W_NS}"/>"#);
-        assert_eq!(output.matches(&expected_outline).count(), 1, "{output}");
+        assert_eq!(output.matches("<w:outline/>").count(), 1, "{output}");
+        assert!(
+            !output.contains(&format!(r#"<w:outline xmlns:q="{W_NS}"/>"#)),
+            "{output}"
+        );
         let mut reader = Reader::from_str(&output);
         let mut outlines = 0;
         loop {

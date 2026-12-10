@@ -26313,6 +26313,10 @@ def test_checked_merge_retains_semantic_paragraphs_and_owners():
             assert len(expected) == 2 and expected[0][0] == "" and expected[1][0] == "Total"
             if name in ("tracked-mark", "inherited-tracked-mark"):
                 assert "F376" in expected[0][1]
+            if name == "tracked-mark" and route == "header":
+                text, xml = expected[0]
+                assert xml.count(closed_mark) == 1
+                expected[0] = text, xml.replace(closed_mark, inherited_mark, 1)
             if inherited_header:
                 with zipfile.ZipFile(io.BytesIO(before)) as archive:
                     header_xml = archive.read(owner)
@@ -26320,7 +26324,6 @@ def test_checked_merge_retains_semantic_paragraphs_and_owners():
                 assert closed_mark.encode() not in header_xml
                 text, xml = expected[0]
                 assert xml.count(inherited_mark) == 1 and closed_mark not in xml
-                expected[0] = text, xml.replace(inherited_mark, closed_mark, 1)
             if name.endswith("sourced-default"):
                 assert first.paragraphs[0].alignment is None
                 with zipfile.ZipFile(io.BytesIO(before)) as archive:

@@ -3220,8 +3220,7 @@ impl CT_PPr {
                 emission,
             };
             for raw in &self.revision_xml {
-                let produced = crate::text::without_publication_word_declaration(raw, role)?;
-                context.write_raw(writer, &produced)?;
+                context.write_ppr_raw(writer, raw)?;
             }
         }
         if let Some(change) = &self.change {
@@ -3606,14 +3605,24 @@ impl CT_PPr {
 
         let mut has_value = false;
         let mut has_declaration = false;
+        let mut has_non_word_declaration = false;
         for attribute in element.attributes() {
             let attribute = attribute?;
             match attribute.key.as_ref() {
                 b"w:val" if attribute.value.as_ref() == value.to_str().as_bytes() => {
                     has_value = true;
                 }
-                name if name.starts_with(b"xmlns:") && !has_declaration => {
+                name if name.strip_prefix(b"xmlns:").is_some_and(|p| !p.is_empty())
+                    && !has_declaration =>
+                {
                     has_declaration = true;
+                    let uri = attribute.decoded_and_normalized_value(
+                        quick_xml::XmlVersion::Implicit1_0,
+                        element.decoder(),
+                    )?;
+                    if uri.as_ref() != W_NS {
+                        has_non_word_declaration = true;
+                    }
                 }
                 _ => return Ok(None),
             }
@@ -3632,7 +3641,8 @@ impl CT_PPr {
         }
         let prefixes = crate::numbering::property_scalar_prefixes(&element, &owner, None)?;
         let retained = empty_justification_retention_preflight(&element, &prefixes, &owner)?;
-        if retained.assignment != Some(Some(value)) || has_declaration != retained.carrier_required
+        if retained.assignment != Some(Some(value))
+            || has_non_word_declaration != retained.carrier_required
         {
             return Ok(None);
         }
@@ -3642,21 +3652,23 @@ impl CT_PPr {
             .iter()
             .enumerate()
             .filter(|(_, (slot, _))| *slot == PPR_JUSTIFICATION_SLOT);
-        Ok(match (stored.next(), stored.next(), has_declaration) {
-            (None, None, false) => Some(Plain),
-            (Some((index, (_, occurrence))), None, true)
-                if *occurrence == modeled_attribute_carrier_occurrence(0)
-                    && self.revision_xml[index]
-                        == crate::text::materialize_empty_property_retention(
-                            &element,
-                            &owner,
-                            &retained.closure,
-                        ) =>
-            {
-                Some(RedundantCarrier(index))
-            }
-            _ => None,
-        })
+        Ok(
+            match (stored.next(), stored.next(), has_non_word_declaration) {
+                (None, None, false) => Some(Plain),
+                (Some((index, (_, occurrence))), None, true)
+                    if *occurrence == modeled_attribute_carrier_occurrence(0)
+                        && self.revision_xml[index]
+                            == crate::text::materialize_empty_property_retention(
+                                &element,
+                                &owner,
+                                &retained.closure,
+                            ) =>
+                {
+                    Some(RedundantCarrier(index))
+                }
+                _ => None,
+            },
+        )
     }
 }
 
@@ -3762,7 +3774,10 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
             Event::Start(element) if !inside => {
                 styles_root_start = styles.as_ref().map(|observer| observer.position.get());
                 inside = true;
-                if context.scoped_publication() {
+                if context.scoped_publication()
+                    || (context.role == crate::text::XmlWriteRole::Publication
+                        && crate::text::emitted_bindings().is_active())
+                {
                     root_scope = Some(crate::text::emitted_binding_scope(&element, false, false)?);
                 }
                 let snapshot = crate::text::emitted_bindings();
@@ -3920,11 +3935,7 @@ fn write_ppr_with_positioned_raw<W: std::io::Write>(
                     styles.as_deref_mut(),
                 )?;
                 while let Some(index) = raw_order.get(raw_index).copied() {
-                    let raw = crate::text::without_publication_word_declaration(
-                        &ppr.revision_xml[index],
-                        context.role,
-                    )?;
-                    context.write_raw(writer, &raw)?;
+                    context.write_ppr_raw(writer, &ppr.revision_xml[index])?;
                     raw_index += 1;
                 }
                 if let Some(emission) = emission {
@@ -4040,8 +4051,8 @@ fn write_ppr_raw_before<W: std::io::Write>(
                     emission,
                     selected_styles.as_deref_mut(),
                 )?;
+                context.check_raw(&merged)?;
                 let raw = crate::text::without_publication_word_declaration(&merged, role)?;
-                context.check_raw(&raw)?;
                 let _transport = emission
                     .map(|emission| emission.prepaid_xml_transport(&raw))
                     .transpose()?;
@@ -4084,8 +4095,8 @@ fn write_ppr_raw_before<W: std::io::Write>(
                         None
                     },
                 )?;
+                context.check_raw(&merged)?;
                 let raw = crate::text::without_publication_word_declaration(&merged, role)?;
-                context.check_raw(&raw)?;
                 let _transport = emission
                     .map(|emission| emission.prepaid_xml_transport(&raw))
                     .transpose()?;
@@ -4103,16 +4114,10 @@ fn write_ppr_raw_before<W: std::io::Write>(
                     );
                 }
             } else {
-                let raw = crate::text::without_publication_word_declaration(
-                    &ppr.revision_xml[index],
-                    role,
-                )?;
-                context.write_raw(writer, &raw)?;
+                context.write_ppr_raw(writer, &ppr.revision_xml[index])?;
             }
         } else {
-            let raw =
-                crate::text::without_publication_word_declaration(&ppr.revision_xml[index], role)?;
-            context.write_raw(writer, &raw)?;
+            context.write_ppr_raw(writer, &ppr.revision_xml[index])?;
         }
         *raw_index += 1;
     }
@@ -5203,7 +5208,8 @@ mod tests {
             let output = document.to_xml().unwrap();
             let text = std::str::from_utf8(&output).unwrap();
             assert!(text.contains(opaque), "{epoch}: {text}");
-            assert!(text.contains(&closed_change), "{epoch}: {text}");
+            assert!(text.contains(change), "{epoch}: {text}");
+            assert!(!text.contains(&closed_change), "{epoch}: {text}");
             assert!(text.contains("a&amp;b"), "{epoch}: {text}");
             const RELATIONSHIPS: &[u8] =
                 b"http://schemas.openxmlformats.org/officeDocument/2006/relationships";

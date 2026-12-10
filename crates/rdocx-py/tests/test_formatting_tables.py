@@ -1309,7 +1309,7 @@ def test_word_theme_colour_view_retains_cached_rgb_modifiers_and_opaque_source()
     assert reopened.paragraphs[0].runs[0].font.color.theme_color == "accent2"
     with ZipFile(BytesIO(reopened.to_bytes())) as package:
         xml = package.read("word/document.xml")
-        assert xml.count(closed_opaque) == 1 and inherited_opaque not in xml
+        assert xml.count(inherited_opaque) == 1 and closed_opaque not in xml
         root = ET.fromstring(xml)
         ns = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
         node = root.find(".//" + ns + "color")

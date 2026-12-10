@@ -377,8 +377,44 @@ pub(crate) const ROOT_WP_BINDING: u8 = 4;
 thread_local! {
     static ROOT_BINDINGS: Cell<u8> = const { Cell::new(0) };
     static EMITTED_BINDINGS: RefCell<Option<Rc<EmittedBindings>>> = const { RefCell::new(None) };
+    static PROTECTED_NON_WORD_PREFIXES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     #[cfg(test)]
     static RUN_METADATA_VISITS: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Guard keeping non-Word namespace prefixes that a post-writer will rebind on
+/// an enclosing modeled owner protected from redundant-declaration omission.
+#[doc(hidden)]
+pub struct ProtectedNonWordNamespaceScope(Vec<String>);
+
+impl Drop for ProtectedNonWordNamespaceScope {
+    fn drop(&mut self) {
+        let previous = std::mem::take(&mut self.0);
+        PROTECTED_NON_WORD_PREFIXES.with(|slot| *slot.borrow_mut() = previous);
+    }
+}
+
+/// Protect non-Word prefixes from redundant-declaration omission for the scope
+/// of this guard (merged with any active outer guard and restored on drop).
+#[doc(hidden)]
+pub fn protect_non_word_namespace_prefixes(
+    prefixes: Vec<String>,
+) -> ProtectedNonWordNamespaceScope {
+    PROTECTED_NON_WORD_PREFIXES.with(|slot| {
+        let mut active = slot.borrow_mut();
+        let previous = active.clone();
+        for prefix in prefixes {
+            if !prefix.is_empty() && prefix != "w" && !active.iter().any(|known| known == &prefix) {
+                active.push(prefix);
+            }
+        }
+        ProtectedNonWordNamespaceScope(previous)
+    })
+}
+
+fn is_protected_non_word_prefix(prefix: &str) -> bool {
+    prefix != "w"
+        && PROTECTED_NON_WORD_PREFIXES.with(|slot| slot.borrow().iter().any(|p| p == prefix))
 }
 
 /// Keep part-root guarantees in scope only while that part is serialized.
@@ -519,6 +555,10 @@ pub(crate) fn emitted_bindings() -> EmittedBindingSnapshot {
 }
 
 impl EmittedBindingSnapshot {
+    pub(crate) fn is_active(&self) -> bool {
+        self.0.is_some()
+    }
+
     pub(crate) fn publication_word_name(&self) -> Result<GeneratedWordName<'_>> {
         if self.paragraph_frame().is_some() {
             generated_word_name_in_actual_frame(&self.genuine_bindings_for(&[]))
@@ -756,15 +796,38 @@ impl PropertyReplayContext<'_> {
         writer: &mut Writer<W>,
         raw: &[u8],
     ) -> Result<()> {
+        self.write_raw_in(writer, raw, false)
+    }
+
+    pub(crate) fn write_ppr_raw<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        raw: &[u8],
+    ) -> Result<()> {
+        self.write_raw_in(writer, raw, true)
+    }
+
+    fn write_raw_in<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        raw: &[u8],
+        strip_mid_tag_word: bool,
+    ) -> Result<()> {
         let (produced, prepaid) =
             prepare_raw_with_word_override_in(raw, self.foreign_word_namespace, self.emission)?;
         self.check_raw(&produced)?;
+        let word_stripped = if strip_mid_tag_word && self.foreign_word_namespace.is_none() {
+            without_publication_word_declaration(&produced, self.role)?
+        } else {
+            Cow::Borrowed(produced.as_ref())
+        };
+        let stripped = without_publication_redundant_declarations(&word_stripped, self.role)?;
         let _transport = self
             .emission
             .filter(|_| prepaid)
-            .map(|emission| emission.prepaid_xml_transport(&produced))
+            .map(|emission| emission.prepaid_xml_transport(&stripped))
             .transpose()?;
-        writer.get_mut().write_all(&produced)?;
+        writer.get_mut().write_all(&stripped)?;
         Ok(())
     }
 }
@@ -1764,8 +1827,24 @@ fn merge_root_attributes(
             }
         }
     }
+    let mut used_root_prefixes = HashSet::<String>::new();
+    if !foreign_bindings.is_empty() {
+        for attribute in input.attributes() {
+            let attribute = attribute?;
+            let lexical_name = std::str::from_utf8(attribute.name())?;
+            if lexical_name == "xmlns" || lexical_name.starts_with("xmlns:") {
+                continue;
+            }
+            if let Some((prefix, _)) = lexical_name.split_once(':') {
+                used_root_prefixes.insert(prefix.to_owned());
+            }
+        }
+    }
     let mut producer_prefixes = Vec::new();
-    for (foreign, namespace) in foreign_bindings {
+    for (foreign, namespace) in &foreign_bindings {
+        if !used_root_prefixes.contains(foreign.as_str()) {
+            continue;
+        }
         let mut suffix = 0usize;
         let prefix = loop {
             let prefix = if suffix == 0 {
@@ -1781,7 +1860,7 @@ fn merge_root_attributes(
             })?;
         };
         if let Some(emission) = emission {
-            let escaped = escaped_source_len(&namespace)?;
+            let escaped = escaped_source_len(namespace)?;
             let length = 6usize
                 .checked_add(prefix.len())
                 .and_then(|n| n.checked_add(4))
@@ -1792,14 +1871,14 @@ fn merge_root_attributes(
             emission.reserve_inner_xml(length)?;
         }
         target.push_attribute((format!("xmlns:{prefix}").as_str(), namespace.as_str()));
-        producer_prefixes.push((foreign, prefix));
+        producer_prefixes.push((foreign.clone(), prefix));
     }
     for attribute in input.attributes() {
         let attribute = attribute?;
         let name = attribute.name();
         let lexical_name = std::str::from_utf8(name)?;
         if lexical_name.strip_prefix("xmlns:").is_some_and(|prefix| {
-            producer_prefixes
+            foreign_bindings
                 .iter()
                 .any(|(foreign, _)| foreign == prefix)
         }) {
@@ -31960,11 +32039,114 @@ fn external_namespace_uses(
     Ok(required)
 }
 
-/// `raw` without an `xmlns:w` of WordprocessingML on its root start tag, when
-/// the writer emits it under a Publication `w:` parent. That parent's own
-/// name already binds `w` there, so the retained child's parse-time closure
-/// repeats it. Any other declaration may be the child's own, under a parent
-/// whose source declarations are restored after the writer, so it stays.
+/// Strips trailing redundant named `xmlns:<prefix>="..."` declarations appended
+/// by parse-time closure onto the root tag of `raw` during `XmlWriteRole::Publication`
+/// whenever the actually emitted enclosing scope already binds that exact
+/// `(prefix, uri)` pair. Isolated writers without emitted enclosing bindings,
+/// scoped paragraph frames, post-writer rebound non-Word prefixes, and mid-tag
+/// authored declarations stay intact.
+pub(crate) fn without_publication_redundant_declarations<'a>(
+    raw: &'a [u8],
+    role: XmlWriteRole,
+) -> Result<Cow<'a, [u8]>> {
+    if role != XmlWriteRole::Publication {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let emitted = emitted_bindings();
+    if !emitted.is_active() || emitted.paragraph_frame().is_some() {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let active = emitted.genuine_bindings_for(raw);
+    if active.is_empty() {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut reader = Reader::from_reader(raw);
+    let (start, begin) = loop {
+        let begin = reader.buffer_position() as usize;
+        match reader.read_event()? {
+            Event::Start(start) | Event::Empty(start) => break (start, begin),
+            Event::Eof => return Ok(Cow::Borrowed(raw)),
+            _ => {}
+        }
+    };
+    let end = reader.buffer_position() as usize;
+    let tag = &raw[begin..end];
+    let close_len = if tag.ends_with(b"/>") {
+        2
+    } else if tag.ends_with(b">") {
+        1
+    } else {
+        return Ok(Cow::Borrowed(raw));
+    };
+    let mut attrs: Vec<(Vec<u8>, bool)> = Vec::new();
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        let key = attribute.key.as_ref();
+        let is_redundant = key
+            .strip_prefix(b"xmlns:")
+            .filter(|prefix| !prefix.is_empty())
+            .and_then(|prefix| std::str::from_utf8(prefix).ok())
+            .filter(|prefix| !is_protected_non_word_prefix(prefix))
+            .is_some_and(|prefix| {
+                attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                    .ok()
+                    .is_some_and(|value| {
+                        active.iter().any(|(bound_prefix, bound_uri)| {
+                            *bound_prefix == prefix && *bound_uri == value.as_ref()
+                        })
+                    })
+            });
+        attrs.push((key.to_vec(), is_redundant));
+    }
+    // Strip only trailing parse-time closures immediately preceding `>` or `/>`
+    // so mid-tag authored declarations remain verbatim.
+    let mut cut = tag.len() - close_len;
+    let mut changed = false;
+    for (key, is_redundant) in attrs.iter().rev() {
+        if !is_redundant {
+            break;
+        }
+        let Some(value) = lexical_attribute_value_range(&tag[..cut], key) else {
+            break;
+        };
+        if value.end + 1 != cut {
+            break;
+        }
+        let mut key_end = value.start - 1;
+        while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
+            key_end -= 1;
+        }
+        if key_end == 0 || tag[key_end - 1] != b'=' {
+            break;
+        }
+        key_end -= 1;
+        while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
+            key_end -= 1;
+        }
+        let Some(key_start) = key_end.checked_sub(key.len()) else {
+            break;
+        };
+        if key_start == 0
+            || &tag[key_start..key_end] != key.as_slice()
+            || !tag[key_start - 1].is_ascii_whitespace()
+        {
+            break;
+        }
+        cut = key_start - 1;
+        changed = true;
+    }
+    if !changed {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut output = Vec::with_capacity(raw.len());
+    output.extend_from_slice(&raw[..begin + cut]);
+    output.extend_from_slice(&raw[end - close_len..]);
+    Ok(Cow::Owned(output))
+}
+
+/// Strips a redundant `xmlns:w` declaration on a `w:` element during
+/// `XmlWriteRole::Publication` when the enclosing emitted scope binds `w`.
 pub(crate) fn without_publication_word_declaration(
     raw: &[u8],
     role: XmlWriteRole,
@@ -31973,13 +32155,9 @@ pub(crate) fn without_publication_word_declaration(
     // Source paragraphs install their own emitted frames too. Only the actual
     // Publication role may remove a retained child's parse-time closure.
     if role != XmlWriteRole::Publication
-        || emitted.0.is_none()
+        || !emitted.is_active()
         || emitted.has_foreign_word_binding()
-    {
-        return Ok(Cow::Borrowed(raw));
-    }
-    if emitted.paragraph_frame().is_some()
-        && !emitted
+        || !emitted
             .genuine_bindings_for(raw)
             .contains(&("w", crate::namespace::W_NS))
     {
@@ -32017,8 +32195,6 @@ pub(crate) fn without_publication_word_declaration(
     let value = lexical_attribute_value_range(tag, b"xmlns:w").ok_or_else(|| {
         OxmlError::InvalidValue("retained Word declaration bounds are missing".into())
     })?;
-    // Locate only this attribute's key, equals sign, delimiters and one
-    // separating whitespace byte. Leave every other producer byte intact.
     let mut key_end = value.start - 1;
     while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
         key_end -= 1;
@@ -56734,5 +56910,137 @@ mod tests {
             );
             assert_eq!(paragraph, before);
         }
+    }
+
+    #[test]
+    fn publication_redundant_declarations_respect_emitted_scope_protection_and_isolation() {
+        let word = crate::namespace::W_NS;
+        let raw_w = format!(r#"<w:rStyle xmlns:w="{word}"><w:opaque/></w:rStyle>"#);
+        let raw_x = r#"<x:keep x:a="1" xmlns:x="urn:producer"/>"#;
+        let mid_tag = r#"<x:keep xmlns:x="urn:producer" x:a="1"/>"#;
+
+        // Without an emitted enclosing scope, isolated writers keep closures intact.
+        assert_eq!(
+            without_publication_redundant_declarations(raw_w.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            raw_w.as_bytes()
+        );
+        assert_eq!(
+            without_publication_redundant_declarations(raw_x.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            raw_x.as_bytes()
+        );
+
+        // Under an active emitted root binding `w` and `x`, trailing closures drop,
+        // mid-tag authored declarations stay, and protected non-Word prefixes stay.
+        let root_content = format!(r#"w:document xmlns:w="{word}" xmlns:x="urn:producer""#);
+        let root = BytesStart::from_content(root_content.as_str(), "w:document".len());
+        let _root_scope = emitted_root_binding_scope(&root, 0, false).unwrap();
+        assert_eq!(
+            without_publication_redundant_declarations(raw_w.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            b"<w:rStyle><w:opaque/></w:rStyle>"
+        );
+        assert_eq!(
+            without_publication_redundant_declarations(raw_x.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            br#"<x:keep x:a="1"/>"#
+        );
+        assert_eq!(
+            without_publication_redundant_declarations(
+                mid_tag.as_bytes(),
+                XmlWriteRole::Publication
+            )
+            .unwrap()
+            .as_ref(),
+            mid_tag.as_bytes()
+        );
+        {
+            let _protected = protect_non_word_namespace_prefixes(vec!["x".to_owned()]);
+            assert_eq!(
+                without_publication_redundant_declarations(
+                    raw_x.as_bytes(),
+                    XmlWriteRole::Publication
+                )
+                .unwrap()
+                .as_ref(),
+                raw_x.as_bytes()
+            );
+            // Word declarations still strip while non-Word `x` is protected.
+            assert_eq!(
+                without_publication_redundant_declarations(
+                    raw_w.as_bytes(),
+                    XmlWriteRole::Publication
+                )
+                .unwrap()
+                .as_ref(),
+                b"<w:rStyle><w:opaque/></w:rStyle>"
+            );
+        }
+        assert_eq!(
+            without_publication_redundant_declarations(raw_x.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            br#"<x:keep x:a="1"/>"#
+        );
+        drop(_root_scope);
+
+        // Isolated CT_R::to_xml keeps required xmlns:w even when a w:* child
+        // also declares a non-Word namespace.
+        let run_xml = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r><w:rPr><w:rStyle xmlns:x="urn:producer"><x:tag/></w:rStyle></w:rPr><w:t>a</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let parsed = crate::document::CT_Document::from_xml(run_xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(paragraph) = parsed.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        let mut isolated_run = Writer::new(Vec::new());
+        paragraph.runs[0].to_xml(&mut isolated_run).unwrap();
+        let isolated_run_str = String::from_utf8(isolated_run.into_inner()).unwrap();
+        assert!(
+            isolated_run_str.contains(&format!(r#"xmlns:w="{word}""#)),
+            "isolated CT_R::to_xml must keep xmlns:w: {isolated_run_str}"
+        );
+
+        // CT_Revision::write_xml_with_role_override with foreign_word_namespace = Some
+        // keeps its restored xmlns:w under both isolated and foreign-w parents.
+        let rev_raw = format!(r#"<w:ins w:id="1" w:author="A" xmlns:w="{word}"/>"#);
+        let rev = crate::revision::CT_Revision::from_raw(rev_raw.into_bytes(), &["w".to_owned()])
+            .unwrap();
+        let mut isolated_rev = Writer::new(Vec::new());
+        rev.write_xml_with_role_override(
+            &mut isolated_rev,
+            Some("urn:foreign"),
+            XmlWriteRole::Publication,
+            None,
+            None,
+        )
+        .unwrap();
+        let isolated_rev_str = String::from_utf8(isolated_rev.into_inner()).unwrap();
+        assert!(
+            isolated_rev_str.contains(&format!(r#"xmlns:w="{word}""#)),
+            "isolated revision with foreign override must keep xmlns:w: {isolated_rev_str}"
+        );
+        let foreign_root = BytesStart::from_content(r#"q:p xmlns:w="urn:foreign""#, 3);
+        let _foreign_scope = emitted_root_binding_scope(&foreign_root, 0, false).unwrap();
+        let mut foreign_rev = Writer::new(Vec::new());
+        rev.write_xml_with_role_override(
+            &mut foreign_rev,
+            Some("urn:foreign"),
+            XmlWriteRole::Publication,
+            None,
+            None,
+        )
+        .unwrap();
+        let foreign_rev_str = String::from_utf8(foreign_rev.into_inner()).unwrap();
+        assert!(
+            foreign_rev_str.contains(&format!(r#"xmlns:w="{word}""#)),
+            "revision under foreign-w scope must keep xmlns:w: {foreign_rev_str}"
+        );
     }
 }
