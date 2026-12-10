@@ -1765,6 +1765,40 @@ pub(crate) fn word_model_maxima(root: WordOwner<'_>) -> Result<(usize, usize)> {
     word_model_children_maxima(&[root], 0)
 }
 
+/// A multiply-rotate hasher for the guard memo. Each word is mixed by a left
+/// rotation by 5, an exclusive or and a multiplication by 0x517cc1b727220a95,
+/// and finish rotates the state left by 26 so the table's low bits see the
+/// mixed high bits. Its keys are owner kinds and the addresses of owners
+/// borrowed for the whole walk, so they need no keyed hash. The memo is only
+/// looked up and never iterated.
+#[derive(Default)]
+struct OwnerKeyHasher(u64);
+
+impl std::hash::Hasher for OwnerKeyHasher {
+    fn finish(&self) -> u64 {
+        // The table indexes by the low bits. Bring the mixed high bits down.
+        self.0.rotate_left(26)
+    }
+
+    // The memo key writes only a `u8` and a `usize`. Other bytes take the same
+    // path one at a time.
+    fn write(&mut self, bytes: &[u8]) {
+        bytes.iter().for_each(|byte| self.write_u8(*byte));
+    }
+
+    fn write_u8(&mut self, value: u8) {
+        self.write_u64(u64::from(value));
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    fn write_usize(&mut self, value: usize) {
+        self.write_u64(value as u64);
+    }
+}
+
 /// Guard actual prospective children under their real not-yet-built parent.
 /// The memo is shared across every alternative, not renewed for each child.
 pub(crate) fn word_model_children_maxima(
@@ -1774,7 +1808,11 @@ pub(crate) fn word_model_children_maxima(
     word_owner_cost(0, parent_cost)?;
     // None means an actually entered active node. Merely queued siblings are
     // not marked active, so shared siblings cannot masquerade as back edges.
-    let mut summaries = std::collections::HashMap::<(u8, usize), Option<(usize, usize)>>::new();
+    let mut summaries = std::collections::HashMap::<
+        (u8, usize),
+        Option<(usize, usize)>,
+        std::hash::BuildHasherDefault<OwnerKeyHasher>,
+    >::default();
     let mut pending = roots
         .iter()
         .copied()
@@ -1816,12 +1854,18 @@ pub(crate) fn word_model_children_maxima(
                                 .set(ORDERED_DIAGNOSTIC_FIELD_GUARD_VISITS.get() + 1);
                         }
                     }
-                    summaries.insert(key, None);
                 }
                 let children = owner.resource_children();
                 if completed.is_none() && children.is_empty() {
-                    pending.push(ModelAdmissionStep::Finish(key, local, children));
+                    // The Finish of a leaf would be popped next and would
+                    // summarize no children. Record that summary at once.
+                    let summary = (
+                        word_owner_cost(local.0, 0)?,
+                        checked_model_table_depth(local.1, 0)?,
+                    );
+                    summaries.insert(key, Some(summary));
                 } else if completed.is_none() {
+                    summaries.insert(key, None);
                     let finish = pending.len();
                     pending.push(ModelAdmissionStep::Finish(key, local, Vec::new()));
                     pending.extend(
@@ -19972,9 +20016,21 @@ impl CT_Body {
         writer: &mut Writer<W>,
         mode: PartWrite,
         mark: &mut dyn FnMut(&Writer<W>),
-        mut work: Option<&mut crate::text::WordOperationWork>,
+        work: Option<&mut crate::text::WordOperationWork>,
     ) -> Result<()> {
         admit_word_model(WordOwner::Body(self))?;
+        self.write_marked_admitted(writer, mode, mark, work)
+    }
+
+    /// [`Self::write_marked`] for a caller that admitted this same unchanged
+    /// body earlier in its own call, before any fallible step.
+    fn write_marked_admitted<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        mode: PartWrite,
+        mark: &mut dyn FnMut(&Writer<W>),
+        mut work: Option<&mut crate::text::WordOperationWork>,
+    ) -> Result<()> {
         writer.write_event(Event::Start(BytesStart::new("w:body")))?;
         mark(writer);
 
@@ -20494,7 +20550,8 @@ impl CT_Document {
             for raw in &self.background_extra_xml {
                 writer.get_mut().write_all(raw)?;
             }
-            self.body.write_marked(writer, mode, mark, work)?;
+            // `validate_resource_limits` admitted this body above.
+            self.body.write_marked_admitted(writer, mode, mark, work)?;
             writer.write_event(Event::End(BytesEnd::new("w:document")))?;
             Ok(())
         })();

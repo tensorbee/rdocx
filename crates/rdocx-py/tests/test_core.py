@@ -17991,7 +17991,7 @@ def test_fx268_complete_splice_packet_preserves_all_consumers(edit):
     assert work[6] > 0 and work[7] == 0, f'{edit} missed mandatory indexing or used general publication: {work}'
 
 
-def test_fx268_scoped_production_fallback_reports_actual_outputs():
+def test_fx268_scoped_proof_avoids_production_fallback_outputs():
     import rdocx
     from rdocx import _rdocx
 
@@ -18014,17 +18014,26 @@ def test_fx268_scoped_production_fallback_reports_actual_outputs():
         outputs_counter()
     assert paragraph.replace_text('alpha', 'omega', expect=1) == 1
     native, _ = counter()
-    # This assertion actually fails on the authenticated pre-remediation module.
-    assert native[1] >= 3, f'production full-proof current writers disappeared: {native}'
+    # Q4352: since F-X342 (0b24731dd) the model writer emits the retained
+    # tabs without a redundant declaration, so the child block proof holds
+    # and the production fallback no longer runs for this input. Its two
+    # scoped outputs remain, and the whole proof runs once as the debug
+    # reference, which is counted as ordinary. The Rust test
+    # scoped_production_fallback_outputs_are_classified_and_not_paused
+    # still forces and pins the production fallback, and is now the only
+    # test of how its outputs are classified.
+    assert native[1] == 2, f'scoped block proof outputs changed: {native}'
     outputs = _rdocx._word_transaction_outputs()
     for name in ('namespace_current_writer', 'proof_current_writer',
                  'normalized_retained_writer', 'normalized_current_writer',
                  'normalized_restored_writer', 'retained_probe_copy',
                  'masked_checked_rewrite', 'masked_retained_rewrite',
                  'normalized_masked_checked_writer', 'normalized_masked_retained_writer'):
-        assert outputs['scoped.' + name][0] == 1, outputs
-        assert outputs['scoped.' + name][1] > 0, outputs
-    assert outputs['scoped.masked_occurrence_writer'][0] == 2, outputs
+        assert 'scoped.' + name not in outputs, outputs
+        assert outputs['ordinary.' + name][0] == 1, outputs
+        assert outputs['ordinary.' + name][1] > 0, outputs
+    assert 'scoped.masked_occurrence_writer' not in outputs, outputs
+    assert outputs['ordinary.masked_occurrence_writer'][0] == 2, outputs
     assert rdocx.Document.from_bytes(document.to_bytes()).paragraphs[0].text == 'omega'
 
 
@@ -18181,7 +18190,37 @@ def test_fx268_reply_shares_undeclared_namespace_scopes(paragraphs, tmp_path):
     assert saved.anchor_text == current.anchor_text
     # Namespace-declaring nodes still copy their inherited scope. Increasing
     # the plain body must not add a copy for each element or modeled owner.
-    assert observed['allphase.modeled_namespace_scope_copies'] == [8, 572], observed
+    # F-X320 (2523a3af5) took the old [8, 572] to [5, 0] by writing story
+    # editor items without redundant namespace declarations.
+    # Q4349: the reply reuses the parent read's main writer bytes and owner
+    # spans, so one modeled owner span pass and its scope copy are gone.
+    # Q4351's reply sharing: the comment move reuses the parent read's owners
+    # and spans of the unchanged main part, so one more pass and copy are gone.
+    assert observed['allphase.modeled_namespace_scope_copies'] == [3, 0], observed
+
+
+def test_q4351_python_open_refuses_typed_malformed_unrelated_header():
+    import rdocx
+
+    # Q4351 lets a Rust reply succeed beside a typed malformed unrelated
+    # header paragraph, which the Rust open admits. The Python open still
+    # refuses that package, so the Python reply never sees it.
+    seed = rdocx.Document()
+    seed.add_paragraph('anchor text')
+    seed.set_header('header text')
+    seed.add_comment_on_text('anchor text', author='Ada', text='root')
+    bad = b'<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>bad</w:t></w:r></w:p></w:hdr>'
+    package = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as source:
+        with zipfile.ZipFile(package, 'w') as result:
+            for info in source.infolist():
+                data = source.read(info.filename)
+                if info.filename.startswith('word/header'):
+                    data = data.replace(b'</w:hdr>', bad, 1)
+                    assert b'w:val="x"' in data
+                result.writestr(info, data)
+    with pytest.raises(rdocx.XmlError, match='w:sz/@w:val "x" is not an integer measurement'):
+        rdocx.Document.from_bytes(package.getvalue())
 
 
 @pytest.mark.parametrize('alias', [False, True])
@@ -18352,8 +18391,11 @@ def test_fx268_cell_picture_shares_current_source_after_live_edits(target_kind, 
     if target_kind != 'body':
         assert cell.paragraphs[0].runs[0].bold
     (tmp_path / 'picture.docx').write_bytes(package)
+    # Q4352: since F-X320 (2523a3af5) the cell run edit publishes its item
+    # without redundant namespace declarations, and the picture then needs
+    # two fewer assembled writers, 18 rather than 20, for either cell kind.
     assert measured['ordinary.assembled_current_writer'][0] == (
-        17 if target_kind == 'body' else 20
+        17 if target_kind == 'body' else 18
     ), measured
 
 

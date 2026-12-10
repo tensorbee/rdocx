@@ -10,7 +10,7 @@ Native current and opening model values share a private clone-equality witness o
 
 After the finite opening query qualifies a paragraph, it constructs its text directly from stored Text values in run/content order with a checked exact byte-capacity request. It keeps the ordinary accepted-run paths and retains the original text materializer as a conservative unavailable-size/variant fallback. This changes temporary materialization, not model loans, source authority or retained cache state.
 
-The iterative modeled-resource guard retains each newly enumerated borrowed child vector in its existing Finish step. Nonempty children stay local while standard iterator extension queues the same Enter values above a temporary empty Finish, then one checked installation moves the original vector into that logical slot before any step is processed. Empty children move directly into Finish. Actual enumeration, LIFO traversal, memo and first-refusal order stay unchanged. Original spare child capacity remains live until Finish or refusal, and no summary survives the call.
+The iterative modeled-resource guard retains each newly enumerated borrowed child vector in its existing Finish step. Nonempty children stay local while standard iterator extension queues the same Enter values above a temporary empty Finish, then one checked installation moves the original vector into that logical slot before any step is processed. A newly entered owner with no children records its summary at once, the summary its Finish would compute, without a Finish step (Q4348). Actual enumeration, LIFO traversal, memo and first-refusal order stay unchanged. Original spare child capacity remains live until Finish or refusal, and no summary survives the call.
 
 A proved standalone paragraph hit lends the existing immutable model root and checked paragraph selector through one ephemeral value owner. Literal misses retain their actual parsed paragraph inline. The immutable comment read drops these owners before reply publication, and snapshot reads keep their source alive through projection. Table loans retain the whole existing table root until the last loan drops, without copying it or storing a second AST.
 
@@ -3308,27 +3308,98 @@ whole map. Document-wide inventory and ownership failures still fail both
 calls. A known
 orphan returns no range or text, and a reference-only point returns no paired
 range with empty text. Imported replies without anchors retain that shape.
-Reply preparation shares one complete successful comment ownership and
-all-paragraph read between accepted anchor projection and reference-run
-qualification. It preserves unrelated malformed-source admission and every
-physical marker, story, revision and reference-payload guard. The read belongs
-to the already flushed private candidate and is dropped before identifier
-allocation or mutation. Public snapshots retain their private clone and flush.
-This adds no retained cache, Source input or resource allowance, and leaves
-outer staged transactions and later anchor publication unchanged.
-Authored replies require a projectable parent start/end/reference in one story.
-Their start immediately follows the selected parent start, and their end and
-separate reference follow its reference run, preserving crossing order.
-Multi-paragraph ranges keep their actual endpoint owners. Missing or ambiguous
-parent anchors refuse atomically rather than fabricating a range.
-Unknown identities and malformed, ambiguous or unprojectable selected sources
-return errors. Listing validates all owned definitions and companions, while
-raw marker ids proven absent from qualified definitions do not invent records
-or block established comparison reads. Strict deletion and CLI ownership
-validation still reject those undefined markers, and reads preserve their XML. Source-order temporary projections reuse the existing paragraph
-parser and accepted run axis without changing source XML. An interval around
-only a raw wrapper can display text while having zero accepted runs. Such an
-interval is explicitly unsupported when re-anchoring those coordinates cannot
+Reply preparation shares one complete successful comment ownership read, the
+owner and marker scans of every story part, and typed values for the parent's
+range, between accepted anchor projection and reference-run qualification
+(Q4351). The user decided that a reply validates only the parent comment. So
+header, footer and main document body text box paragraphs outside the parent's
+range, including a VML text box and one inside mc:AlternateContent, are not
+validated by the typed read, and a paragraph there that a complete read would
+refuse, for any reason, no longer stops the reply. The parent's range is every
+paragraph of each flow from the first to the last paragraph holding a parent
+marker, every paragraph that starts between its first and last marker, as one
+after a block or row level start does, and every flow whose holder starts inside
+one of those paragraphs, such as a text box with its table cells, listed and
+read whole in one pass. When the parent sits in a text box, the holder paragraph
+holds its markers, so the whole text box flow is read. Footnote, endnote and
+comments parts are always listed and read whole, since a save refuses a typed
+fault in a footnote part, and so that comment content, including a text box
+inside a comment that native opening does not validate, refuses as before.
+Paragraphs are listed only for the owners overlapping the range of the parent's
+markers and closed only inside its bounds. The structural item scan of other
+owners and the namespace closing of paragraphs outside the range are skipped
+too. A part whose marker scan fails lists and closes every paragraph of that
+part. The read keeps three guarantees. I1, everything that refers to the parent
+or lies inside its range refuses exactly as the complete read does, with the
+same first error when no paragraph outside the range also fails, and every
+physical marker, story, revision and reference-payload guard and the whole part
+owner and element scans still refuse what they detect. I2, the raw marker scan
+finds exactly the parent markers the typed read finds. The reply makes the
+complete read of every paragraph value, as a comment anchor read makes it, when
+a story part holds a namespace declaration whose raw value, prefixed or default,
+holds a reference or a literal TAB, LF or CR, which attribute value
+normalization would rewrite, or fails the shared admission check,
+admit_story_xml in rdocx-oxml text.rs. That check's one tokenizer pass over
+every story part also finds the TAB, LF or CR, and a second pass, run only on a
+part holding `&`, finds the reference. That check refuses a part that is not
+valid UTF-8, a tokenizer or namespace binding error, and a document
+type or entity declaration, and per attribute of every element a
+malformed attribute, including a duplicate key or namespace declaration, a value
+that does not decode, an unbound prefix and a second attribute with the same
+expanded name. It compares namespaces by raw declaration value. The typed read
+compares them by normalized value, which differs only in those bytes, so
+together they refuse every duplicate the typed read refuses. The typed read
+applies the same event and attribute rules, admit_story_event and
+admit_element_attributes, to paragraph and run roots. The duplicate expanded
+name check scans linearly below 16 attributes and hashes above, so it stays
+linear in the attribute count. The read also falls back when the
+namespace-restored main bytes differ from the public canonical bytes. The
+listing closes every paragraph inside its bounds, so a paragraph there without a
+source is an internal error, asserted in debug builds and refused in release
+builds. I3, a successful reply always saves, the saved package reopens natively,
+and paragraphs the reply did not read keep their bytes verbatim. A test-only
+differential oracle checks the three over the 60 shapes it lists in eight
+placements, two of them text boxes in the comments part, and requires the reply
+through the parent read to save the same bytes as the reply through the complete
+read whenever both reads succeed. The same read serves reply_to_with_date,
+reply_to_with_initials, staged_reply_with_initials and prepare_reply_candidate,
+which Python reply_to calls, the CLI comment reply and the reply replay of
+document comparison. So a comparison that replays an added reply beside such a
+paragraph succeeds where it refused with a comment graph error when
+ignored_stories names the story that holds the paragraph, Header or Footer, or
+TextBox for a text box both documents hold. Otherwise it still refuses, and the
+first error changes in two cases. A main body text box fault now gives that
+paragraph's own error instead of the comment graph error, except that a fault
+only the original holds keeps the nested text box host shell error with TextBox
+ignored. A header or footer text box fault only the original holds now gives
+that paragraph's own error instead of the nested text box host shell error,
+under default options and under any ignore option that names neither the holding
+story nor Main, Comment or TextBox, such as Footnote or Endnote. Ignoring Main
+or Comment changes no outcome. A header or footer fault both documents hold
+already gave its own error, and a fault only the edited document holds keeps its
+outcome. Python opening validates every story eagerly and refuses these files,
+so Python reply_to and Python compare are unchanged. The read belongs to the
+already flushed private candidate and is dropped before identifier allocation,
+except for the main part's namespace owners and owner spans. Those stay for the
+reply's own comment move, which uses them only while the package holds the
+identical main part allocation, checked by pointer equality on the part the read
+holds. They are dropped when the reply's anchor edit ends. Public snapshots
+retain their private clone and flush. This adds no cache that outlives the call,
+no Source input and no resource allowance, and leaves outer staged transactions
+and later anchor publication unchanged. Authored replies require a projectable
+parent start/end/reference in one story. Their start immediately follows the
+selected parent start, and their end and separate reference follow its reference
+run, preserving crossing order. Multi-paragraph ranges keep their actual
+endpoint owners. Missing or ambiguous parent anchors refuse atomically rather
+than fabricating a range. Unknown identities and malformed, ambiguous or
+unprojectable selected sources return errors. Listing validates all owned
+definitions and companions, while raw marker ids proven absent from qualified
+definitions do not invent records or block established comparison reads. Strict
+deletion and CLI ownership validation still reject those undefined markers, and
+reads preserve their XML. Source-order temporary projections reuse the existing
+paragraph parser and accepted run axis without changing source XML. An interval
+around only a raw wrapper can display text while having zero accepted runs. Such
+an interval is explicitly unsupported when re-anchoring those coordinates cannot
 represent it faithfully. Supported controls, revisions and ordinary field
 caches retain accepted-view semantics. Multi-paragraph insertion qualifies both
 source endpoints before publishing either, retaining stale-owner checks.
@@ -3618,13 +3689,18 @@ ended-window getter. Those three scalars retain no source or model and grant no
 publication authority. The original work and retained-capacity arrays keep their
 existing units.
 
-Reply reference qualification retains the complete source, comment graph and
-paragraph read. A paragraph with no typed controls or revisions exposes its
-actual run vector in the same accepted ordinal order, so this scan borrows
-those runs directly. Any nonempty control or revision vector retains recursive
-accepted-path traversal. Both branches use the same reference cardinality,
-position and metadata checks. No raw marker index selects paragraphs or grants
-source authority. The read expires before identifier reservation and mutation.
+Reply reference qualification retains the complete source and comment graph,
+and the paragraph read of the parent's bounds (Q4351). A paragraph with no
+typed controls or revisions exposes its actual run vector in the same accepted
+ordinal order, so this scan borrows those runs directly. Any nonempty control
+or revision vector retains recursive accepted-path traversal. Both branches use
+the same reference cardinality, position and metadata checks. Outside a reply,
+no raw marker index selects paragraphs or grants source authority. A reply uses
+the source marker scan only to bound which paragraphs it lists and reads
+(Q4351), and grants it no source authority. The read expires before identifier
+reservation and mutation, except for the main part's namespace owners and owner
+spans, which the reply's comment move uses only for the identical main part
+allocation and drops when its anchor edit ends.
 
 Word source admission owns operation-local constructor occurrences alongside
 capture and weighted-owner facts. Complete-input readers derive their initial

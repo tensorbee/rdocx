@@ -38,6 +38,8 @@ thread_local! {
     static COMMENT_PARENT_READ_COUNTS: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
     // Actual completed accepted_run_paths calls, classified by the input vectors.
     static COMMENT_REPLY_PATH_BUILDERS: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
+    // Set by the differential oracle to reply through the complete read.
+    static COMMENT_REPLY_COMPLETE_READ: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 #[cfg(test)]
@@ -783,6 +785,7 @@ impl Document {
             RangeAnchor::Bookmark { id, name },
             "bookmark",
             false,
+            None,
         )?;
         candidate.identifiers = identifiers;
         candidate.story_ranges()?;
@@ -827,6 +830,7 @@ impl Document {
             RangeAnchor::Permission { id, editor, group },
             "permission",
             false,
+            None,
         )?;
         candidate.story_ranges()?;
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -843,7 +847,13 @@ impl Document {
         }
         self.story_ranges()?;
         let mut candidate = self.clone_for_staging();
-        candidate.anchor_story_range(&range, RangeAnchor::Proofing { kind }, "proofing", false)?;
+        candidate.anchor_story_range(
+            &range,
+            RangeAnchor::Proofing { kind },
+            "proofing",
+            false,
+            None,
+        )?;
         candidate.story_ranges()?;
         let reopened = candidate.prepare_and_reopen_staged()?;
         self.commit_staged_mutation(reopened);
@@ -910,7 +920,7 @@ impl Document {
         id: i32,
         selected: &StoryRangeRef,
     ) -> Result<CommentThreadMove> {
-        let read = CommentAnchorRead::from_prepared(self, Some(id))?;
+        let read = CommentAnchorRead::from_prepared(self, AnchorReadScope::Complete(Some(id)))?;
         let ids = read.ownership.descendants(id);
         // Root first preserves its existing projection errors. Every selected
         // descendant is then checked against this same immutable prepared read.
@@ -953,6 +963,11 @@ impl Document {
         // Scan every actual accepted run, including marker-negative paragraphs.
         // This also retains typed namespace/reference mismatch refusals.
         for (location, paragraph, _, _, _, offset) in &read.paragraphs {
+            // A complete read fills every paragraph value, so this error is an
+            // internal invariant that a thread move cannot reach.
+            let paragraph = paragraph.as_ref().ok_or_else(|| {
+                Error::Other("a complete comment read has no paragraph value".into())
+            })?;
             #[cfg(test)]
             crate::document::a9_lookup_candidate("move_comment_story_range.candidate.2");
             for (index, path) in paragraph.accepted_run_paths().iter().enumerate() {
@@ -1097,7 +1112,7 @@ impl Document {
             StoryRangeKind::Proofing { kind } => RangeAnchor::Proofing { kind },
         };
         let mut placement_check = self.clone_for_staging();
-        placement_check.anchor_story_range(&range, anchor, "story", false)?;
+        placement_check.anchor_story_range(&range, anchor, "story", false, None)?;
         let refreshed = candidate.stories()?;
         let rebase = |position: &StoryRunPosition| -> Result<StoryRunPosition> {
             let source = position.location.story();
@@ -1124,7 +1139,7 @@ impl Document {
             start: rebase(&range.start)?,
             end: rebase(&range.end)?,
         };
-        candidate.anchor_story_range(&range, anchor, "story", false)?;
+        candidate.anchor_story_range(&range, anchor, "story", false, None)?;
         candidate.story_ranges()?;
         let reopened = candidate.prepare_and_reopen_staged()?;
         self.commit_staged_mutation(reopened);
@@ -1950,7 +1965,7 @@ impl Document {
         {
             let mut identifiers = self.identifiers.clone();
             let id = Arc::make_mut(&mut identifiers).reserve_comment_id()?;
-            self.anchor_story_range(&range, RangeAnchor::Comment(id), "comment", false)?;
+            self.anchor_story_range(&range, RangeAnchor::Comment(id), "comment", false, None)?;
             self.ensure_comment_models()?;
             self.ensure_comment_relationships()?;
             self.push_comment_definition(id, author, initials, text, date)?;
@@ -2470,9 +2485,19 @@ impl Document {
         self.flush_to_package(None)?;
         #[cfg(test)]
         let parent_read_phase = CommentParentReadPhase::enter();
-        let read = CommentAnchorRead::from_prepared(self, Some(parent_id))?;
+        let scope = AnchorReadScope::Parent(parent_id);
+        #[cfg(test)]
+        let scope = if COMMENT_REPLY_COMPLETE_READ.with(std::cell::Cell::get) {
+            AnchorReadScope::Complete(Some(parent_id))
+        } else {
+            scope
+        };
+        let mut read = CommentAnchorRead::from_prepared(self, scope)?;
         let parent = read.project(parent_id)?.0.ok_or_else(no_range)?;
         let (story, end, direct_runs) = read.reply_boundary(parent_id, &parent)?;
+        // Only the main part's namespace facts outlive the read. The rest of
+        // it drops here, before reservation.
+        let namespace = read.namespace.take();
         drop(read);
         #[cfg(test)]
         drop(parent_read_phase);
@@ -2481,7 +2506,14 @@ impl Document {
             start: parent.start,
             end,
         };
-        self.anchor_story_range(&projected, RangeAnchor::Comment(id), "comment reply", false)?;
+        self.anchor_story_range(
+            &projected,
+            RangeAnchor::Comment(id),
+            "comment reply",
+            false,
+            namespace.as_ref(),
+        )?;
+        drop(namespace);
         #[cfg(test)]
         let reply_refresh_before = crate::document::STORY_SOURCE_BUILDS.get();
         #[cfg(test)]
@@ -3685,14 +3717,29 @@ impl CommentThreadMove {
     }
 }
 
+/// Which comment a prepared read selects. A complete read reads every
+/// paragraph value. A parent read, for a reply, reads only the values inside
+/// that comment's bounds.
+#[derive(Clone, Copy)]
+enum AnchorReadScope {
+    Complete(Option<i32>),
+    Parent(i32),
+}
+
 // One actual prepared-source read shared by anchor projection and reply checks.
 #[allow(clippy::type_complexity)] // Preserve the existing physical paragraph read tuple.
 struct CommentAnchorRead {
     ownership: CommentOwnership,
     counts: BTreeMap<i32, [usize; 3]>,
+    // A parent-only read holds a value only for the paragraphs the listing
+    // closed: the parent's marker paragraphs, the paragraphs of each flow
+    // between them, the paragraphs of other flows that start between its
+    // first and last marker, every flow nested in those paragraphs, read
+    // whole, and every footnote, endnote and comments part paragraph. Every
+    // other paragraph holds no value.
     paragraphs: Vec<(
         ContentLocation,
-        CommentParagraphValue,
+        Option<CommentParagraphValue>,
         HashSet<i32>,
         Vec<u8>,
         (usize, usize),
@@ -3700,10 +3747,39 @@ struct CommentAnchorRead {
     )>,
     marker_paragraphs: HashMap<i32, Vec<usize>>,
     flow_paragraphs: HashMap<(usize, usize), Vec<usize>>,
+    // A reply read's main part namespace owners and spans.
+    namespace: Option<crate::document::MainNamespaceAuthority>,
 }
 
 impl CommentAnchorRead {
-    fn from_prepared(source: &Document, selected: Option<i32>) -> Result<Self> {
+    /// A parent read, for a reply, reads the typed paragraph values of
+    /// header, footer and main body sources only for the parent's range and
+    /// reference, outside the full-read fallbacks below. Footnote, endnote
+    /// and comments parts are always listed, closed and read whole. Every
+    /// story owner is still located and every story part marker scanned. In
+    /// the other parts paragraphs are listed for the owners overlapping the
+    /// parent's marker range and closed inside its bounds, with every nested
+    /// flow whose holder starts in a closed paragraph, such as a text box,
+    /// closed whole. A part whose marker scan fails lists and closes every
+    /// paragraph of that part. Every closed paragraph is read.
+    /// The read is the complete read instead when any story part fails the
+    /// shared admission check `rdocx_oxml::text::admit_story_xml` or holds a
+    /// namespace declaration, prefixed or default, whose raw value holds an
+    /// entity or character reference or a literal TAB, LF or CR, as
+    /// `story_source_needs_complete_read` decides, and when the
+    /// namespace-restored main bytes differ from the canonical bytes. The
+    /// listing closes every paragraph inside its bounds. A paragraph inside
+    /// them without a source is an internal error, asserted in debug builds
+    /// and refused in release builds. When the marker scan of a closed
+    /// paragraph fails, the closed paragraphs before it are read in physical
+    /// order and its marker error is raised, unless one of them refuses
+    /// first. Listed paragraphs that were not closed are passed without a
+    /// value either way.
+    fn from_prepared(source: &Document, scope: AnchorReadScope) -> Result<Self> {
+        let (selected, parent) = match scope {
+            AnchorReadScope::Complete(selected) => (selected, None),
+            AnchorReadScope::Parent(id) => (Some(id), Some(id)),
+        };
         let ownership =
             source.comment_owned_graph_at(&source.doc_part_name, None, None, None, false)?;
         if let Some(id) = selected
@@ -3714,18 +3790,51 @@ impl CommentAnchorRead {
         let counts = CommentOwnership::marker_counts(&ownership.markers);
         #[cfg(test)]
         let mut parent_read_pass = CommentParentReadPass(false);
-        let located = source.comment_story_range_paragraphs()?;
+        let (located, namespace, parent_bounds) = source.comment_story_range_paragraphs(parent)?;
         let mut values = source.comment_paragraph_read();
-        let paragraphs = located
-            .into_iter()
-            .map(|(flow, offset, location, xml)| {
-                let ids = comment_source_markers(&xml)?
+        // Each failure is raised in physical order below, before that
+        // paragraph's value read, as one pass would raise it.
+        let marker_ids = located
+            .iter()
+            .map(|(_, _, _, xml)| {
+                Ok(comment_source_markers(xml)?
                     .into_iter()
                     .map(|marker| marker.id)
-                    .collect::<HashSet<_>>();
-                #[cfg(test)]
-                parent_read_pass.paragraph();
-                let paragraph = values.read(&location, &xml)?;
+                    .collect::<HashSet<_>>())
+            })
+            .collect::<Vec<Result<_>>>();
+        // The listing closes every paragraph for which in_parent_bounds
+        // holds on the bounds it returns, so this restates the listing's own
+        // condition. It does not check which parent markers the raw scan
+        // finds. A paragraph inside the bounds without a source is a listing
+        // defect, never an input the read could fall back on.
+        let unclosed = parent_bounds.as_ref().is_some_and(|bounds| {
+            located.iter().any(|(flow, offset, _, xml)| {
+                xml.is_empty() && crate::document::in_parent_bounds(bounds, *flow, *offset)
+            })
+        });
+        const UNCLOSED: &str = "comment parent read left a paragraph inside its bounds unclosed";
+        debug_assert!(!unclosed, "{UNCLOSED}");
+        if unclosed {
+            return Err(Error::Other(UNCLOSED.into()));
+        }
+        let paragraphs = located
+            .into_iter()
+            .zip(marker_ids)
+            .map(|((flow, offset, location, xml), ids)| {
+                let ids = ids?;
+                // A paragraph the parent read did not close has no source.
+                // The listing decides which are closed, including the nested
+                // flows it closes whole.
+                let read = !xml.is_empty();
+                let paragraph = if read {
+                    #[cfg(test)]
+                    parent_read_pass.paragraph();
+                    Some(values.read(&location, &xml)?)
+                } else {
+                    values.select(&location);
+                    None
+                };
                 Ok((location, paragraph, ids, xml, flow, offset))
             })
             .collect::<Result<Vec<_>>>()?;
@@ -3753,6 +3862,7 @@ impl CommentAnchorRead {
             paragraphs,
             marker_paragraphs,
             flow_paragraphs,
+            namespace,
         })
     }
 
@@ -3795,8 +3905,12 @@ impl CommentAnchorRead {
             let was_open = open;
             let (contribution, next_open, first, last) = if ids.contains(&id) {
                 CT_P::accepted_comment_source_projection(xml, id, open)?
-            } else {
+            } else if let Some(paragraph) = paragraph {
                 (paragraph.accepted_text(), open, None, None)
+            } else {
+                // Past the parent's last marker paragraph. No start or end
+                // follows, and the refusal below discards the text.
+                break;
             };
             if let Some(index) = first {
                 if start.is_some() {
@@ -3878,6 +3992,10 @@ impl CommentAnchorRead {
         }
         let mut reference = None;
         for (location, paragraph, _, _, _, _) in &self.paragraphs {
+            // A parent-only read holds every paragraph with a parent marker.
+            let Some(paragraph) = paragraph else {
+                continue;
+            };
             if location.story() != &story {
                 continue;
             }
@@ -4501,7 +4619,7 @@ impl Document {
     ) -> Result<BTreeMap<i32, Result<(Option<StoryRunRange>, Option<String>)>>> {
         let mut source = self.clone_for_staging();
         source.flush_to_package(None)?;
-        let read = CommentAnchorRead::from_prepared(&source, selected)?;
+        let read = CommentAnchorRead::from_prepared(&source, AnchorReadScope::Complete(selected))?;
         Ok(read
             .ownership
             .parents
@@ -8460,7 +8578,10 @@ mod tests {
             Some("ANCHOR")
         );
         assert_eq!(reopened.comments().len(), 2);
-        assert!(work[1] >= 3, "actual whole parent paragraph read: {work:?}");
+        // Q4351: only the parent's paragraph value is read, not its neighbours,
+        // with the root comment's own paragraph, since the comments part is
+        // read whole.
+        assert_eq!(work[1], 2, "actual parent paragraph value reads: {work:?}");
         assert_eq!(
             work[0], 1,
             "actual pre-ID all-paragraph factory passes: {work:?}"
@@ -8550,8 +8671,14 @@ mod tests {
                 document.package.parts, old_source.package.parts,
                 "mode={mode}"
             );
-            let current = CommentAnchorRead::from_prepared(&document, Some(root)).unwrap();
-            let old = CommentAnchorRead::from_prepared(&old_source, Some(root)).unwrap();
+            // The reply's parent-only read projects as the complete read does.
+            let current =
+                CommentAnchorRead::from_prepared(&document, AnchorReadScope::Parent(root)).unwrap();
+            let old = CommentAnchorRead::from_prepared(
+                &old_source,
+                AnchorReadScope::Complete(Some(root)),
+            )
+            .unwrap();
             let current_anchor = current.project(root).unwrap();
             let old_anchor = old.project(root).unwrap();
             assert_eq!(current_anchor, old_anchor, "mode={mode}");
@@ -8584,12 +8711,39 @@ mod tests {
     }
 
     #[test]
-    fn fx268_reply_unrelated_malformed_header_and_unknown_parent_remain_atomic() {
+    fn fx285_reply_skips_unrelated_malformed_paragraph_in_the_parent_owner() {
+        // The parent's header owner overlaps its markers, so all its paragraphs
+        // are listed, but only the parent's paragraph bounds are closed and
+        // read. Paragraphs before and after the parent in the same owner and
+        // flow, one of them typed malformed, are neither closed nor read and do
+        // not refuse the reply. A typed malformed paragraph between the
+        // parent's start and end paragraphs is read and still refuses.
         let mut document = Document::new();
-        document.add_paragraph("ANCHOR");
-        document.set_header("header");
+        document.add_paragraph("body");
+        document.set_header("header anchor");
+        let location = document
+            .story_range_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+            .unwrap()
+            .0;
         let root = document
-            .add_comment_on_text("ANCHOR", 0, "Ada", None, "root", None)
+            .add_story_comment(
+                StoryRunRange {
+                    start: StoryRunPosition {
+                        location: location.clone(),
+                        run_index: 0,
+                    },
+                    end: StoryRunPosition {
+                        location,
+                        run_index: 1,
+                    },
+                },
+                "Ada",
+                None,
+                "root",
+            )
             .unwrap();
         document.flush_to_package(None).unwrap();
         let header = document
@@ -8599,67 +8753,2057 @@ mod tests {
             .find(|name| name.contains("header") && name.ends_with(".xml"))
             .unwrap()
             .clone();
-        document.package.set_part(
-            &header,
-            format!(
-                r#"<w:hdr xmlns:w="{}"><w:p><w:r><w:t>bad</w:t></w:r></w:q></w:hdr>"#,
-                rdocx_oxml::namespace::W_NS
-            )
-            .into_bytes(),
+        let raw = String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
+        let end = raw.rfind("</w:p>").unwrap() + "</w:p>".len();
+        let bad = r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>bad</w:t></w:r></w:p>"#;
+        let mut source = raw.clone();
+        source.insert_str(
+            end,
+            &format!("<w:p><w:r><w:t>between</w:t></w:r></w:p>{bad}"),
         );
-        let parts = document.package.parts.clone();
-        let body = document.document.clone();
-        let comments = document.comments.clone();
-        let styles = std::sync::Arc::clone(&document.styles);
-        let main_source = std::sync::Arc::clone(
-            document
-                .package
-                .get_part_shared(&document.doc_part_name)
-                .unwrap(),
-        );
-        let header_source =
-            std::sync::Arc::clone(document.package.get_part_shared(&header).unwrap());
-        let next = Arc::make_mut(&mut document.identifiers)
-            .clone()
-            .reserve_comment_id()
+        let first = ["<w:p>", "<w:p "]
+            .iter()
+            .filter_map(|tag| source.find(tag))
+            .min()
             .unwrap();
-        // Unknown parent is rejected before unrelated source admission.
+        source.insert_str(first, "<w:p><w:r><w:t>before</w:t></w:r></w:p>");
+        // The parent split over three paragraphs around the malformed one.
+        let mut spanning = raw.clone();
+        let range_end = spanning.find("<w:commentRangeEnd").unwrap();
+        spanning.insert_str(range_end, &format!("</w:p>{bad}<w:p>"));
+        let mut split = document.clone_for_staging();
+        split.package.set_part(&header, spanning.into_bytes());
+        let anchor_error = split.comment_anchor(root).unwrap_err().to_string();
         assert_eq!(
-            document
-                .reply_to(9999, "Ben", "reply")
+            anchor_error,
+            "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement"
+        );
+        let before = split.to_bytes().unwrap();
+        assert_eq!(
+            split
+                .reply_to(root, "Ben", "reply")
                 .unwrap_err()
                 .to_string(),
-            "comment id 9999 does not exist"
+            anchor_error
         );
-        let old_error = document.comment_anchor(root).unwrap_err().to_string();
-        let error = document
-            .reply_to(root, "Ben", "reply")
-            .unwrap_err()
-            .to_string();
-        assert_eq!(error, old_error);
-        assert_eq!(document.package.parts, parts);
-        assert_eq!(document.document, body);
-        assert_eq!(document.comments, comments);
-        assert!(std::sync::Arc::ptr_eq(&document.styles, &styles));
-        assert!(std::sync::Arc::ptr_eq(
+        assert_eq!(split.to_bytes().unwrap(), before);
+        document
+            .package
+            .set_part(&header, source.clone().into_bytes());
+        let read =
+            CommentAnchorRead::from_prepared(&document, AnchorReadScope::Parent(root)).unwrap();
+        let header_paragraphs = read
+            .paragraphs
+            .iter()
+            .filter(|paragraph| paragraph.0.story().kind() == crate::StoryKind::Header)
+            .map(|paragraph| (paragraph.1.is_some(), !paragraph.3.is_empty()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            header_paragraphs,
+            [(false, false), (true, true), (false, false), (false, false)]
+        );
+        drop(read);
+        assert_eq!(
+            document.comment_anchor(root).unwrap_err().to_string(),
+            "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement"
+        );
+        let reply = document.reply_to(root, "Ben", "reply").unwrap();
+        document.flush_to_package(None).unwrap();
+        let saved =
+            String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
+        assert!(saved.contains(r#"<w:sz w:val="x"/>"#));
+        // Open accepts the malformed value, so the saved reply reopens.
+        let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+        let saved_reply = reopened
+            .comments()
+            .into_iter()
+            .find(|comment| comment.id() == reply)
+            .unwrap();
+        assert_eq!(saved_reply.parent_id(), Some(root));
+        // Only the parent's own markers bound the read. A typed malformed
+        // paragraph inside another comment's header range lies outside the
+        // range of a body parent, so it does not refuse a reply to that parent.
+        let mut other = Document::new();
+        other.add_paragraph("body");
+        other.set_header("header anchor");
+        let location = other
+            .story_range_paragraphs()
+            .unwrap()
+            .into_iter()
+            .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+            .unwrap()
+            .0;
+        let header_comment = other
+            .add_story_comment(
+                StoryRunRange {
+                    start: StoryRunPosition {
+                        location: location.clone(),
+                        run_index: 0,
+                    },
+                    end: StoryRunPosition {
+                        location,
+                        run_index: 1,
+                    },
+                },
+                "Ada",
+                None,
+                "other",
+            )
+            .unwrap();
+        let body_root = other
+            .add_comment_on_text("body", 0, "Ada", None, "root", None)
+            .unwrap();
+        other.flush_to_package(None).unwrap();
+        let header = other
+            .package
+            .parts
+            .keys()
+            .find(|name| name.contains("header") && name.ends_with(".xml"))
+            .unwrap()
+            .clone();
+        let mut raw = String::from_utf8(other.package.get_part(&header).unwrap().to_vec()).unwrap();
+        let range_end = raw.find("<w:commentRangeEnd").unwrap();
+        raw.insert_str(range_end, &format!("</w:p>{bad}<w:p>"));
+        other.package.set_part(&header, raw.into_bytes());
+        assert_eq!(
+            other
+                .comment_anchor(header_comment)
+                .unwrap_err()
+                .to_string(),
+            "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement"
+        );
+        let reply = other.reply_to(body_root, "Ben", "reply").unwrap();
+        other.flush_to_package(None).unwrap();
+        let saved = String::from_utf8(other.package.get_part(&header).unwrap().to_vec()).unwrap();
+        assert!(saved.contains(r#"<w:sz w:val="x"/>"#));
+        let reopened = Document::from_bytes(&other.to_bytes().unwrap()).unwrap();
+        let saved_reply = reopened
+            .comments()
+            .into_iter()
+            .find(|comment| comment.id() == reply)
+            .unwrap();
+        assert_eq!(saved_reply.parent_id(), Some(body_root));
+    }
+
+    #[test]
+    fn fx285_reply_parent_read_keeps_model_hints_past_unread_paragraphs() {
+        // The parent read leaves the paragraph before the parent's range
+        // unread, but still advances the model hint past it, so each
+        // paragraph in the range keeps its own hint. A second read then
+        // reuses the value the first proved for the plain middle paragraph,
+        // one hit, where a misaligned hint would miss.
+        let mut document = Document::new();
+        for text in ["before", "start", "middle", "end"] {
+            document.add_paragraph(text);
+        }
+        let root = document
+            .add_comment_on_text("start", 0, "Ada", None, "root", None)
+            .unwrap();
+        document.flush_to_package(None).unwrap();
+        let main = String::from_utf8(
             document
                 .package
-                .get_part_shared(&document.doc_part_name)
-                .unwrap(),
-            &main_source
-        ));
-        assert!(std::sync::Arc::ptr_eq(
-            document.package.get_part_shared(&header).unwrap(),
-            &header_source
-        ));
+                .get_part(&document.doc_part_name)
+                .unwrap()
+                .to_vec(),
+        )
+        .unwrap();
+        let end = format!(
+            r#"<w:commentRangeEnd w:id="{root}"/><w:r><w:commentReference w:id="{root}"/></w:r>"#
+        );
+        assert_eq!(main.matches(&end).count(), 1);
+        let main = main.replace(&end, "").replace(
+            "<w:t>end</w:t></w:r></w:p>",
+            &format!("<w:t>end</w:t></w:r>{end}</w:p>"),
+        );
+        let part = document.doc_part_name.clone();
+        document.package.set_part(&part, main.into_bytes());
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        document.package.write_to(&mut bytes).unwrap();
+        let document = Document::from_bytes(bytes.get_ref()).unwrap();
+        let read = || {
+            let read =
+                CommentAnchorRead::from_prepared(&document, AnchorReadScope::Parent(root)).unwrap();
+            read.paragraphs
+                .iter()
+                .filter(|paragraph| paragraph.0.story().kind() == crate::StoryKind::Body)
+                .map(|paragraph| paragraph.1.is_some())
+                .collect::<Vec<_>>()
+        };
+        let work = || crate::document::STANDALONE_VALUE_WORK.with(std::cell::Cell::get);
+        crate::document::STANDALONE_VALUE_WORK.with(|work| work.set([0; 5]));
+        assert_eq!(read(), [false, true, true, true]);
+        let first = work();
+        assert_eq!(read(), [false, true, true, true]);
+        let second = work();
+        assert_eq!(first[1], 0);
+        assert_eq!(second[1], 1, "{first:?} then {second:?}");
+    }
+
+    #[test]
+    fn fx285_reply_encoded_alias_reference_after_the_parent_still_refuses() {
+        // A header declares an alias whose Word URI is character encoded. The
+        // raw marker scan does not resolve it, so a second reference to the
+        // parent through that alias lies outside the marker bounds. The
+        // decoded closing sees it, and the complete read refuses. A tokenizer
+        // pass sends the parent read to the complete read whenever a namespace
+        // declaration value holds a reference. The decoys put `xmlns"` in an
+        // attribute value, text, a comment, CDATA or a processing instruction
+        // ahead of the declaration, where a byte search for declarations would
+        // pair the wrong quotes. The default namespace case declares the URI
+        // as `xmlns` on the reference itself.
+        let build = |encoded: bool, decoy: &str| {
+            let mut document = Document::new();
+            document.add_paragraph("body");
+            document.set_header("header anchor");
+            let location = document
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                .unwrap()
+                .0;
+            let root = document
+                .add_story_comment(
+                    StoryRunRange {
+                        start: StoryRunPosition {
+                            location: location.clone(),
+                            run_index: 0,
+                        },
+                        end: StoryRunPosition {
+                            location,
+                            run_index: 1,
+                        },
+                    },
+                    "Ada",
+                    None,
+                    "root",
+                )
+                .unwrap();
+            document.flush_to_package(None).unwrap();
+            let header = document
+                .package
+                .parts
+                .keys()
+                .find(|name| name.contains("header") && name.ends_with(".xml"))
+                .unwrap()
+                .clone();
+            let raw =
+                String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
+            let uri = if encoded {
+                rdocx_oxml::namespace::W_NS.replace("2006", "200&#54;")
+            } else {
+                rdocx_oxml::namespace::W_NS.to_string()
+            };
+            let reference = format!(r#"<w:r><q:commentReference q:id="{root}"/></w:r>"#);
+            let declared = format!(r#"<w:p xmlns:q="{uri}">{reference}</w:p>"#);
+            let mut source = raw.clone();
+            let added = match decoy {
+                "root" => {
+                    let root_end = source.find("<w:hdr").unwrap() + "<w:hdr".len();
+                    source.insert_str(root_end, &format!(r#" xmlns:q="{uri}""#));
+                    format!("<w:p>{reference}</w:p>")
+                }
+                "attribute value" => format!(
+                    r#"<w:p xmlns:x="urn:x" x:note="xmlns" xmlns:q="{uri}">{reference}</w:p>"#
+                ),
+                "text" => format!(r#"<w:p><w:r><w:t>xmlns"</w:t></w:r></w:p>{declared}"#),
+                "comment" => {
+                    format!(r#"<w:p><!--xmlns"--><w:r><w:t>c</w:t></w:r></w:p>{declared}"#)
+                }
+                "CDATA" => {
+                    format!(r#"<w:p><w:r><w:t><![CDATA[xmlns"]]></w:t></w:r></w:p>{declared}"#)
+                }
+                "default namespace" => format!(
+                    r#"<w:p><w:r><commentReference xmlns="{uri}" w:id="{root}"/></w:r></w:p>"#
+                ),
+                _ => format!(r#"<w:p><?x xmlns"?><w:r><w:t>c</w:t></w:r></w:p>{declared}"#),
+            };
+            let end = source.rfind("</w:p>").unwrap() + "</w:p>".len();
+            source.insert_str(end, &added);
+            document.package.set_part(&header, source.into_bytes());
+            (document, root)
+        };
+        for decoy in [
+            "root",
+            "attribute value",
+            "text",
+            "comment",
+            "CDATA",
+            "processing instruction",
+            "default namespace",
+        ] {
+            for encoded in [false, true] {
+                let (mut document, root) = build(encoded, decoy);
+                let before = document.package.parts.clone();
+                let error = document
+                    .reply_to(root, "Ben", "reply")
+                    .unwrap_err()
+                    .to_string();
+                // Unencoded, the raw scan sees the second reference itself.
+                let expected = if encoded {
+                    format!("comment id {root} has no range to reply to")
+                } else {
+                    format!("comment {root} has duplicate or unmatched source markers")
+                };
+                assert_eq!(error, expected, "{decoy} {encoded}");
+                assert_eq!(document.package.parts, before, "{decoy} {encoded}");
+            }
+        }
+    }
+
+    #[test]
+    fn fx285_reply_typed_fault_in_a_nested_flow_inside_the_parent_paragraph_still_refuses() {
+        // A text box is its own flow, so the per flow bounds alone never
+        // close it. A flow whose holder starts inside a closed paragraph is
+        // closed whole, at any depth, so a typed fault in a text box inside
+        // the parent's range, in a table cell of that text box, or in a text
+        // box after the reference in the parent's paragraph refuses as the
+        // base does, with unchanged bytes. A text box in a separate paragraph
+        // after the parent's lies outside the bounds and is accepted, and a
+        // well formed text box in the range keeps the reply working. A well
+        // formed text box in the range ends before a faulty one after the
+        // reference in the same paragraph, so only the furthest end among the
+        // paragraphs before the faulty box, the parent's own, shows it is
+        // nested, and a check of the last of them alone would accept the
+        // reply. A header text box that holds the parent's whole paragraph
+        // after a faulty paragraph overlaps the reach, so only the whole flow
+        // rule for owners inside the reach closes the faulty paragraph before
+        // the first marker. When the range ends a paragraph after its start,
+        // the paragraph holding the first marker starts before it, so only
+        // the first marker, not the last, shows the marker check that the
+        // faulty run in that paragraph is in range.
+        let bad = r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>tb</w:t></w:r></w:p>"#;
+        let fine = "<w:p><w:r><w:t>fine</w:t></w:r></w:p>";
+        let text_box = |inner: &str| {
+            format!(
+                r#"<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent>{inner}</w:txbxContent></v:textbox></v:shape></w:pict></w:r>"#
+            )
+        };
+        let refusal =
+            "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement";
+        let cases = [
+            ("in range", text_box(bad), Some(refusal)),
+            (
+                "in range, table cell",
+                text_box(&format!(
+                    "<w:tbl><w:tr><w:tc>{bad}</w:tc></w:tr></w:tbl><w:p/>"
+                )),
+                Some(refusal),
+            ),
+            ("after the reference", text_box(bad), Some(refusal)),
+            (
+                "in range, well formed, and after the reference",
+                text_box(bad),
+                Some(refusal),
+            ),
+            (
+                "next paragraph",
+                format!("<w:p>{}</w:p>", text_box(bad)),
+                None,
+            ),
+            ("in range, well formed", text_box(fine), None),
+            (
+                "a two paragraph range, the fault in its start paragraph",
+                r#"<w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>f</w:t></w:r></w:p><w:p>"#.to_string(),
+                Some(refusal),
+            ),
+            (
+                "the parent's own text box, before its paragraph",
+                String::new(),
+                Some(refusal),
+            ),
+        ];
+        for (placement, added, expected) in cases {
+            let mut document = Document::new();
+            document.add_paragraph("body");
+            document.set_header("header anchor");
+            let location = document
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                .unwrap()
+                .0;
+            let root = document
+                .add_story_comment(
+                    StoryRunRange {
+                        start: StoryRunPosition {
+                            location: location.clone(),
+                            run_index: 0,
+                        },
+                        end: StoryRunPosition {
+                            location,
+                            run_index: 1,
+                        },
+                    },
+                    "Ada",
+                    None,
+                    "root",
+                )
+                .unwrap();
+            document.flush_to_package(None).unwrap();
+            let header = document
+                .package
+                .parts
+                .keys()
+                .find(|name| name.contains("header") && name.ends_with(".xml"))
+                .unwrap()
+                .clone();
+            let mut source =
+                String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
+            let at = match placement {
+                "after the reference" | "in range, well formed, and after the reference" => {
+                    source.rfind("</w:p>").unwrap()
+                }
+                "next paragraph" => source.rfind("</w:p>").unwrap() + "</w:p>".len(),
+                _ => {
+                    let start = source.find("<w:commentRangeStart").unwrap();
+                    start + source[start..].find("/>").unwrap() + "/>".len()
+                }
+            };
+            if placement == "the parent's own text box, before its paragraph" {
+                // The parent's paragraph moves into a text box after the
+                // faulty paragraph, inside a new paragraph of the header.
+                let start = source
+                    .find("<w:p>")
+                    .or_else(|| source.find("<w:p "))
+                    .unwrap();
+                let end = source.rfind("</w:p>").unwrap() + "</w:p>".len();
+                let inner = format!("{bad}{}", &source[start..end]);
+                source = format!(
+                    "{}<w:p>{}</w:p>{}",
+                    &source[..start],
+                    text_box(&inner),
+                    &source[end..]
+                );
+            } else {
+                source.insert_str(at, &added);
+            }
+            if placement == "in range, well formed, and after the reference" {
+                let start = source.find("<w:commentRangeStart").unwrap();
+                let at = start + source[start..].find("/>").unwrap() + "/>".len();
+                source.insert_str(at, &text_box(fine));
+            }
+            document.package.set_part(&header, source.into_bytes());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            document.package.write_to(&mut bytes).unwrap();
+            let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
+            let before = opened.to_bytes().unwrap();
+            let result = opened.reply_to(root, "Ben", "reply");
+            match expected {
+                Some(message) => {
+                    assert_eq!(result.unwrap_err().to_string(), message, "{placement}");
+                    assert_eq!(opened.to_bytes().unwrap(), before, "{placement}");
+                }
+                None => {
+                    let reply = result.unwrap();
+                    let reopened = Document::from_bytes(&opened.to_bytes().unwrap()).unwrap();
+                    assert_eq!(
+                        reopened
+                            .comments()
+                            .into_iter()
+                            .find(|comment| comment.id() == reply)
+                            .unwrap()
+                            .parent_id(),
+                        Some(root),
+                        "{placement}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fx285_reply_typed_fault_in_a_footnote_or_endnote_still_refuses() {
+        // A save re-reads the footnote part through its typed model, so a
+        // typed fault there is not kept verbatim, and a reply that skipped it
+        // would succeed on a document it cannot save. Endnote parts are read
+        // whole as a precaution. Every paragraph of a footnote or endnote part
+        // is read, so the reply refuses as the base does, with the package
+        // unchanged, whether the note is referenced from the parent's
+        // paragraph or from another one.
+        let bad = r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>z</w:t></w:r></w:p>"#;
+        for endnote in [false, true] {
+            for referenced_from_parent in [true, false] {
+                let mut document = Document::new();
+                document.add_paragraph("anchor text");
+                document.add_paragraph("other text");
+                let root = document
+                    .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
+                    .unwrap();
+                let needle = if referenced_from_parent {
+                    "anchor"
+                } else {
+                    "other"
+                };
+                let location = document
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .find(|(location, xml)| {
+                        location.story().kind() == crate::StoryKind::Body
+                            && String::from_utf8_lossy(xml).contains(needle)
+                    })
+                    .unwrap()
+                    .0;
+                if endnote {
+                    document.create_endnote(&location, "NOTETEXT").unwrap();
+                } else {
+                    document.create_footnote(&location, "NOTETEXT").unwrap();
+                }
+                document.flush_to_package(None).unwrap();
+                let part = if endnote {
+                    "/word/endnotes.xml"
+                } else {
+                    "/word/footnotes.xml"
+                };
+                let mut raw =
+                    String::from_utf8(document.package.get_part(part).unwrap().to_vec()).unwrap();
+                let at = raw.find("NOTETEXT").unwrap();
+                let end = at + raw[at..].find("</w:p>").unwrap() + "</w:p>".len();
+                raw.insert_str(end, bad);
+                document.package.set_part(part, raw.into_bytes());
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                document.package.write_to(&mut bytes).unwrap();
+                let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
+                let before = opened.package.parts.clone();
+                let error = opened
+                    .reply_to(root, "Ben", "reply")
+                    .unwrap_err()
+                    .to_string();
+                assert_eq!(
+                    error,
+                    "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement",
+                    "{part} {referenced_from_parent}"
+                );
+                assert_eq!(
+                    opened.package.parts, before,
+                    "{part} {referenced_from_parent}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx285_reply_parent_range_from_a_block_or_row_level_start_reads_every_paragraph_inside() {
+        // A commentRangeStart at owner or row level sits outside every
+        // paragraph, so the first marker paragraph is the end's. A paragraph
+        // that starts between the first and last marker is in bounds too, so a
+        // typed fault there gives the base's first error instead of the
+        // projection error, with unchanged bytes.
+        let bad = r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>bad</w:t></w:r></w:p>"#;
+        let typed =
+            "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement";
+        for (shape, body, expected) in [
+            (
+                "block",
+                format!(r#"[S]<w:p><w:r><w:t>a</w:t></w:r></w:p>{bad}<w:p><w:r><w:t>b</w:t></w:r>[E][R]</w:p>"#),
+                typed.to_string(),
+            ),
+            (
+                "row",
+                format!(r#"<w:tbl><w:tr>[S]<w:tc>{bad}</w:tc><w:tc><w:p><w:r><w:t>b</w:t></w:r>[E][R]</w:p></w:tc></w:tr></w:tbl><w:p/>"#),
+                typed.to_string(),
+            ),
+            (
+                "block, no fault",
+                r#"[S]<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:r><w:t>b</w:t></w:r>[E][R]</w:p>"#.to_string(),
+                "OXML parsing error: invalid value: comment ROOT: unmatched or reversed selected end".to_string(),
+            ),
+        ] {
+            let mut document = Document::new();
+            document.add_paragraph("body");
+            document.set_header("header anchor");
+            let location = document
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                .unwrap()
+                .0;
+            let root = document
+                .add_story_comment(
+                    StoryRunRange {
+                        start: StoryRunPosition {
+                            location: location.clone(),
+                            run_index: 0,
+                        },
+                        end: StoryRunPosition {
+                            location,
+                            run_index: 1,
+                        },
+                    },
+                    "Ada",
+                    None,
+                    "root",
+                )
+                .unwrap();
+            document.flush_to_package(None).unwrap();
+            let header = document
+                .package
+                .parts
+                .keys()
+                .find(|name| name.contains("header") && name.ends_with(".xml"))
+                .unwrap()
+                .clone();
+            let raw =
+                String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
+            let open_end = raw.find("<w:hdr").unwrap() + raw[raw.find("<w:hdr").unwrap()..].find('>').unwrap() + 1;
+            let close = raw.rfind("</w:hdr>").unwrap();
+            let content = body
+                .replace("[S]", &format!(r#"<w:commentRangeStart w:id="{root}"/>"#))
+                .replace("[E]", &format!(r#"<w:commentRangeEnd w:id="{root}"/>"#))
+                .replace(
+                    "[R]",
+                    &format!(r#"<w:r><w:commentReference w:id="{root}"/></w:r>"#),
+                );
+            let source = format!("{}{content}{}", &raw[..open_end], &raw[close..]);
+            document.package.set_part(&header, source.into_bytes());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            document.package.write_to(&mut bytes).unwrap();
+            let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
+            let before = opened.to_bytes().unwrap();
+            let error = opened
+                .reply_to(root, "Ben", "reply")
+                .unwrap_err()
+                .to_string();
+            assert_eq!(error, expected.replace("ROOT", &root.to_string()), "{shape}");
+            assert_eq!(opened.to_bytes().unwrap(), before, "{shape}");
+        }
+    }
+
+    #[test]
+    fn fx285_reply_siblings_share_the_relaxed_parent_read() {
+        // reply_to_with_date and reply_to_with_initials take the same parent
+        // read as reply_to, and the CLI comment reply calls
+        // reply_to_with_initials. Beside an unrelated header paragraph with a
+        // typed fault, all three reply, where the base refused with the typed
+        // error.
+        for method in ["reply_to", "reply_to_with_date", "reply_to_with_initials"] {
+            let mut document = Document::new();
+            document.add_paragraph("anchor text");
+            document.set_header("header text");
+            let root = document
+                .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
+                .unwrap();
+            document.flush_to_package(None).unwrap();
+            let header = document
+                .package
+                .parts
+                .keys()
+                .find(|name| name.contains("header") && name.ends_with(".xml"))
+                .unwrap()
+                .clone();
+            let mut raw =
+                String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
+            let end = raw.rfind("</w:p>").unwrap() + "</w:p>".len();
+            raw.insert_str(
+                end,
+                r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>x</w:t></w:r></w:p>"#,
+            );
+            document.package.set_part(&header, raw.into_bytes());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            document.package.write_to(&mut bytes).unwrap();
+            let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
+            let reply = match method {
+                "reply_to" => opened.reply_to(root, "Ben", "reply"),
+                "reply_to_with_date" => {
+                    opened.reply_to_with_date(root, "Ben", "reply", Some("2026-12-09T12:00:00Z"))
+                }
+                _ => opened.reply_to_with_initials(
+                    root,
+                    "Ben",
+                    Some("BN"),
+                    "reply",
+                    Some("2026-12-09T12:00:00Z"),
+                ),
+            }
+            .unwrap();
+            let reopened = Document::from_bytes(&opened.to_bytes().unwrap()).unwrap();
+            assert_eq!(
+                reopened
+                    .comments()
+                    .into_iter()
+                    .find(|comment| comment.id() == reply)
+                    .unwrap()
+                    .parent_id(),
+                Some(root),
+                "{method}"
+            );
+        }
+    }
+
+    #[test]
+    fn fx285_reply_attribute_and_text_decode_faults_refuse_as_before() {
+        // An attribute value that does not decode, or text, CDATA or deleted
+        // text that is not UTF-8, is not a typed value fault. The tokenizer
+        // pass sends the reply to the complete read, so it refuses with the
+        // base's first error, the one comment_anchor gives, with unchanged
+        // parts, both in an unrelated header and later in the parent's own
+        // header owner.
+        let entity = "OXML parsing error: XML error: at 1..6: unrecognized entity `bogus`";
+        let utf8 = |index: usize| {
+            format!(
+                "field instruction decode failed: cannot decode input using UTF-8: invalid utf-8 sequence of 1 bytes from index {index}"
+            )
+        };
+        let cases: [(&str, &[u8], String); 8] = [
+            (
+                "hyperlink anchor entity",
+                b"<w:p><w:hyperlink w:anchor=\"&bogus;\"><w:r><w:t>z</w:t></w:r></w:hyperlink></w:p>",
+                entity.to_string(),
+            ),
+            (
+                "unknown attribute entity",
+                b"<w:p w:rsidR=\"&bogus;\"><w:r><w:t>z</w:t></w:r></w:p>",
+                entity.to_string(),
+            ),
+            (
+                "hyperlink relationship entity",
+                b"<w:p><w:hyperlink r:id=\"&bogus;\"><w:r><w:t>z</w:t></w:r></w:hyperlink></w:p>",
+                entity.to_string(),
+            ),
+            (
+                "attribute invalid UTF-8",
+                b"<w:p><w:pPr><w:pStyle w:val=\"a\xff\"/></w:pPr><w:r><w:t>z</w:t></w:r></w:p>",
+                "OXML parsing error: UTF-8 error: invalid utf-8 sequence of 1 bytes from index 1"
+                    .to_string(),
+            ),
+            (
+                "text invalid UTF-8",
+                b"<w:p><w:r><w:t>a\xff\xfeb</w:t></w:r></w:p>",
+                utf8(1),
+            ),
+            (
+                "instrText invalid UTF-8",
+                b"<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE \xff</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>",
+                utf8(6),
+            ),
+            (
+                "instrText CDATA invalid UTF-8",
+                b"<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText><![CDATA[ PAGE \xff]]></w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>",
+                "field instruction CDATA decode failed: cannot decode input using UTF-8: invalid utf-8 sequence of 1 bytes from index 6".to_string(),
+            ),
+            (
+                "delText invalid UTF-8",
+                b"<w:p><w:del w:id=\"9\" w:author=\"a\"><w:r><w:delText>\xff</w:delText></w:r></w:del></w:p>",
+                utf8(0),
+            ),
+        ];
+        for parent_in_header in [false, true] {
+            for (name, fault, expected) in &cases {
+                let mut document = Document::new();
+                document.add_paragraph("anchor text");
+                document.set_header("header text");
+                let root = if parent_in_header {
+                    let location = document
+                        .story_range_paragraphs()
+                        .unwrap()
+                        .into_iter()
+                        .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                        .unwrap()
+                        .0;
+                    document
+                        .add_story_comment(
+                            StoryRunRange {
+                                start: StoryRunPosition {
+                                    location: location.clone(),
+                                    run_index: 0,
+                                },
+                                end: StoryRunPosition {
+                                    location,
+                                    run_index: 1,
+                                },
+                            },
+                            "Ada",
+                            None,
+                            "root",
+                        )
+                        .unwrap()
+                } else {
+                    document
+                        .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
+                        .unwrap()
+                };
+                document.flush_to_package(None).unwrap();
+                let header = document
+                    .package
+                    .parts
+                    .keys()
+                    .find(|name| name.contains("header") && name.ends_with(".xml"))
+                    .unwrap()
+                    .clone();
+                let mut raw = document.package.get_part(&header).unwrap().to_vec();
+                let close = raw
+                    .windows(8)
+                    .rposition(|window| window == b"</w:hdr>")
+                    .unwrap();
+                raw.splice(close..close, fault.iter().copied());
+                document.package.set_part(&header, raw);
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                document.package.write_to(&mut bytes).unwrap();
+                let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
+                let label = format!("{name}, parent in header {parent_in_header}");
+                assert_eq!(
+                    opened.comment_anchor(root).unwrap_err().to_string(),
+                    *expected,
+                    "{label}"
+                );
+                let before = opened.package.parts.clone();
+                let error = opened
+                    .reply_to(root, "Ben", "reply")
+                    .unwrap_err()
+                    .to_string();
+                assert_eq!(error, *expected, "{label}");
+                assert_eq!(opened.package.parts, before, "{label}");
+            }
+        }
+    }
+
+    #[test]
+    fn fx285_compare_reply_replay_shares_the_relaxed_parent_read() {
+        // Document::compare replays a reply the edited document adds through
+        // reply_to_with_initials. Beside an unrelated typed fault in a header,
+        // a footer or a main body text box, the comparison now succeeds when
+        // that story is ignored and keeps the fault on save, where the base
+        // refused with "cannot remove part of comment 0". Otherwise it still
+        // refuses. A main body text box fault now gives the typed error first
+        // instead of that comment graph error, and a header or footer fault
+        // both documents hold already did. A header or footer text box fault
+        // only the original holds now gives the typed error instead of the
+        // nested text box host shell error.
+        let mut seed = Document::new();
+        seed.add_paragraph("anchor text");
+        seed.add_paragraph("other text");
+        seed.set_header("header text");
+        seed.set_footer("footer text");
+        let root = seed
+            .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
+            .unwrap();
+        let original = seed.to_bytes().unwrap();
+        let mut edited = Document::from_bytes(&original).unwrap();
+        edited
+            .reply_to_with_initials(
+                root,
+                "Ben",
+                Some("BN"),
+                "reply",
+                Some("2026-12-01T00:00:00Z"),
+            )
+            .unwrap();
+        let edited = edited.to_bytes().unwrap();
+        let bad = r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>bad</w:t></w:r></w:p>"#;
+        let text_box = format!(
+            r#"<w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml"><v:textbox><w:txbxContent>{bad}</w:txbxContent></v:textbox></v:shape></w:pict></w:r>"#
+        );
+        let fault = |bytes: &[u8], story: &str| {
+            let mut document = Document::from_bytes(bytes).unwrap();
+            let (part, at) = match story {
+                "header text box" => {
+                    let name = document
+                        .package
+                        .parts
+                        .keys()
+                        .find(|name| name.contains("header") && name.ends_with(".xml"))
+                        .unwrap()
+                        .clone();
+                    (name, "header text".to_string())
+                }
+                "header" | "footer" => {
+                    let name = document
+                        .package
+                        .parts
+                        .keys()
+                        .find(|name| name.contains(story) && name.ends_with(".xml"))
+                        .unwrap()
+                        .clone();
+                    let close = if story == "header" {
+                        "</w:hdr>"
+                    } else {
+                        "</w:ftr>"
+                    };
+                    (name, close.to_string())
+                }
+                _ => (document.doc_part_name.clone(), "other text".to_string()),
+            };
+            let mut raw =
+                String::from_utf8(document.package.get_part(&part).unwrap().to_vec()).unwrap();
+            if !story.ends_with("text box") {
+                let close = raw.rfind(&at).unwrap();
+                raw.insert_str(close, bad);
+            } else {
+                let text = raw.find(&at).unwrap();
+                let end = text + raw[text..].find("</w:p>").unwrap();
+                raw.insert_str(end, &text_box);
+            }
+            document.package.set_part(&part, raw.into_bytes());
+            let mut out = std::io::Cursor::new(Vec::new());
+            document.package.write_to(&mut out).unwrap();
+            out.into_inner()
+        };
+        let typed =
+            "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement";
+        use crate::comparison::ComparisonStoryKind::{Footer, Footnote, Header, TextBox};
+        // Rows ending in "original only" put the fault in the original
+        // document and not in the edited one.
+        for (story, ignored, expected) in [
+            ("header", vec![Header], None),
+            ("footer", vec![Footer], None),
+            ("text box", vec![TextBox], None),
+            ("header", Vec::new(), Some(typed)),
+            ("footer", Vec::new(), Some(typed)),
+            ("text box", Vec::new(), Some(typed)),
+            // Success needs the story that holds the fault to be ignored. With
+            // another story ignored a main body text box fault refuses with
+            // the typed error, where the base gave the comment graph error,
+            // and a header or footer fault keeps the typed error it gave on
+            // the base.
+            ("text box", vec![Header], Some(typed)),
+            ("text box", vec![Footer], Some(typed)),
+            ("header", vec![Footer], Some(typed)),
+            ("footer", vec![Header], Some(typed)),
+            // A header text box fault only the original holds gives the
+            // typed error, where the base refused with the nested text box
+            // host shell error, under default options and with the footer
+            // or a note story ignored. With the header ignored it succeeds,
+            // where the base gave the comment graph error.
+            ("header text box, original only", Vec::new(), Some(typed)),
+            ("header text box, original only", vec![Footer], Some(typed)),
+            (
+                "header text box, original only",
+                vec![Footnote],
+                Some(typed),
+            ),
+            ("header text box, original only", vec![Header], None),
+            ("header text box", vec![TextBox], None),
+        ] {
+            let label = format!("{story}, ignored {ignored:?}");
+            let (story, one_sided) = match story.strip_suffix(", original only") {
+                Some(story) => (story, true),
+                None => (story, false),
+            };
+            let mut old = Document::from_bytes(&fault(&original, story)).unwrap();
+            let new = if one_sided {
+                Document::from_bytes(&edited).unwrap()
+            } else {
+                Document::from_bytes(&fault(&edited, story)).unwrap()
+            };
+            let options = crate::comparison::ComparisonOptions {
+                ignored_stories: ignored,
+                ..Default::default()
+            };
+            let result = old.compare_with_options(&new, "Rev", "2026-12-09T00:00:00Z", &options);
+            match expected {
+                Some(error) => assert_eq!(result.unwrap_err().to_string(), error, "{label}"),
+                None => {
+                    result.unwrap();
+                    let saved = old.to_bytes().unwrap();
+                    let reopened = Document::from_bytes(&saved).unwrap();
+                    assert!(
+                        reopened
+                            .package
+                            .parts
+                            .values()
+                            .any(|part| part.windows(9).any(|w| w == br#"w:val="x""#)),
+                        "{label}"
+                    );
+                    assert!(
+                        reopened
+                            .comments()
+                            .into_iter()
+                            .any(|comment| comment.parent_id() == Some(root)),
+                        "{label}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fx285_reply_parent_read_matches_the_complete_read_on_mutated_paragraphs() {
+        // Differential oracle for the Q4351 guarantees, over the listed
+        // shapes. Each is placed outside the parent's bounds, in an unrelated
+        // header, later in the parent's own header owner, in a footer and in a
+        // main body text box, inside them, between the parent's marker
+        // paragraphs and in a text box nested in its marker paragraph, and in
+        // the comments part, in a VML and an mc:AlternateContent text box of
+        // an unrelated comment, which is read whole. The parent read and the
+        // complete read run on the same prepared document.
+        // I1: inside the bounds, in the comments part, and for every shape
+        // that refers to the parent, the outcomes are equal, the same error
+        // or the same success.
+        // I2: guard shapes, which can change namespace resolution or marker
+        // visibility, have equal outcomes everywhere. A successful parent read
+        // projects the parent's range, lists its marker paragraphs and finds
+        // its reply boundary as the complete read of the same document does,
+        // or, when that refuses, as the complete read of the fault free
+        // control does, with story fingerprints left out.
+        // I3: outside the bounds the parent read either equals the complete
+        // read or succeeds where it refused, and then the public reply
+        // succeeds, saves, reopens natively and keeps the faulty bytes.
+        // When both reads succeed, the public reply through each, the complete
+        // one selected by COMMENT_REPLY_COMPLETE_READ, saves the same bytes,
+        // and for each matched save the paragraph value reads show the hook
+        // selected it, unless the parent read fell back to the complete read.
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        const M: &str = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+        let mut shapes: Vec<(&str, Vec<u8>)> = Vec::new();
+        let mut add = |class, bytes: &[u8]| shapes.push((class, bytes.to_vec()));
+        // Typed values.
+        add(
+            "other",
+            b"<w:p><w:r><w:rPr><w:sz w:val=\"x\"/></w:rPr><w:t>z</w:t></w:r></w:p>",
+        );
+        add("other", b"<w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"x\"/></w:tabs></w:pPr><w:r><w:t>z</w:t></w:r></w:p>");
+        // Decode faults in names, keys, values and text.
+        add("other", b"<w:p w:x\xff=\"1\"><w:r><w:t>z</w:t></w:r></w:p>");
+        add("other", b"<w:p><w:r><\xff:e/></w:r></w:p>");
+        add("other", b"<w:p><w:r><w:e\xff/></w:r></w:p>");
+        add(
+            "other",
+            b"<w:p><w:hyperlink w:anchor=\"&bogus;\"><w:r><w:t>z</w:t></w:r></w:hyperlink></w:p>",
+        );
+        add(
+            "other",
+            b"<w:p w:rsidR=\"&bogus;\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "other",
+            b"<w:p><w:hyperlink r:id=\"&bogus;\"><w:r><w:t>z</w:t></w:r></w:hyperlink></w:p>",
+        );
+        add(
+            "other",
+            b"<w:p><w:pPr><w:pStyle w:val=\"a\xff\"/></w:pPr><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "other",
+            b"<w:p w:rsidR=\"&#0;\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "other",
+            b"<w:p w:rsidR=\"&#xD800;\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add("other", b"<w:p><w:r><w:t>a\xff\xfeb</w:t></w:r></w:p>");
+        add("other", b"<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE \xff</w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>");
+        add("other", b"<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText><![CDATA[ PAGE \xff]]></w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"end\"/></w:r></w:p>");
+        add("other", b"<w:p><w:del w:id=\"9\" w:author=\"a\"><w:r><w:delText>\xff</w:delText></w:r></w:del></w:p>");
+        add("other", b"<w:p><w:r><w:t>&#1;&bogus;</w:t></w:r></w:p>");
+        add(
+            "other",
+            b"<w:p><w:r><w:t>z</w:t></w:r><!-- \xff --><?pi \xff?></w:p>",
+        );
+        // Unbound prefixes.
+        add("other", b"<w:p zz:a=\"1\"><w:r><w:t>z</w:t></w:r></w:p>");
+        add("other", b"<w:p zz:a=\"1\"/>");
+        add("other", b"<w:p><w:r zz:a=\"1\"><w:t>z</w:t></w:r></w:p>");
+        add("other", b"<w:p><w:r><w:t zz:a=\"1\">z</w:t></w:r></w:p>");
+        add("other", b"<p xmlns=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" foo:bar=\"1\"><r><t>z</t></r></p>");
+        add("other", b"<w:p><w:r><zz:e/><w:t>z</w:t></w:r></w:p>");
+        // Duplicate expanded attributes and duplicate keys.
+        add("other", b"<w:p xmlns:a=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" a:rsidR=\"00\" w:rsidR=\"00\"><w:r><w:t>z</w:t></w:r></w:p>");
+        add("other", b"<w:p xmlns:a=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" a:rsidR=\"00\" w:rsidR=\"00\"/>");
+        add("other", b"<w:p><w:r xmlns:a=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" a:rsidR=\"00\" w:rsidR=\"00\"><w:t>z</w:t></w:r></w:p>");
+        add(
+            "guard",
+            b"<w:p w:rsidR=\"1\" w:rsidR=\"2\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "guard",
+            b"<w:p xmlns:q=\"urn:q\" xmlns:q=\"urn:q\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        // Document type declarations inside a fragment.
+        add("guard", b"<w:p><!DOCTYPE x><w:r><w:t>z</w:t></w:r></w:p>");
+        add(
+            "guard",
+            b"<w:p><w:r><!DOCTYPE x [<!ENTITY e \"v\">]><w:t>z</w:t></w:r></w:p>",
+        );
+        // Namespace declaration prefixes that are not UTF-8.
+        add(
+            "guard",
+            b"<w:p><w:r><w:t>z</w:t><w:br xmlns:\xff=\"urn:x\"/></w:r></w:p>",
+        );
+        add(
+            "guard",
+            b"<w:p><w:r xmlns:\xff=\"urn:x\"><w:t>z</w:t></w:r></w:p>",
+        );
+        add("guard", b"<w:p xmlns:\xff=\"urn:x\"/>");
+        // Encoded namespace declarations, decoys and rebinding.
+        add(
+            "guard",
+            b"<w:p xmlns:q=\"&#104;ttp://x\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        // Namespace values equal only after attribute value normalization,
+        // which turns a literal TAB, LF or CR into a space.
+        add(
+            "guard",
+            b"<w:p xmlns:q=\"urn:x y\" xmlns:r=\"urn:x\ty\" q:a=\"1\" r:a=\"1\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "guard",
+            b"<w:p xmlns:q=\"urn:x y\" xmlns:r=\"urn:x\ny\" q:a=\"1\" r:a=\"1\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "guard",
+            b"<w:p xmlns:q=\"urn:x y\" xmlns:r=\"urn:x\ry\" q:a=\"1\" r:a=\"1\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "guard",
+            b"<w:p xmlns:q=\"urn:x y\" xmlns:r=\"urn:x\ty\" q:a=\"1\" r:a=\"1\"/>",
+        );
+        add(
+            "other",
+            b"<w:p><w:r><w:t>xmlns:w=\"x\" &lt;</w:t></w:r><!-- xmlns=\"y\" --></w:p>",
+        );
+        add(
+            "guard",
+            b"<w:p xmlns:xml=\"urn:x\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "other",
+            b"<w:p xmlns:w=\"urn:other\"><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        // Structure.
+        add("other", b"<w:p><w:r><w:t>z</w:t><w:rPr/></w:r></w:p>");
+        add("other", b"<w:p><w:p/></w:p>");
+        add(
+            "other",
+            b"<w:p><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add("other", b"<w:p><w:sdt/><w:pPr/><w:pPr/></w:p>");
+        add(
+            "other",
+            b"<w:p><w:r><w:t>z</w:t></w:r><?xml version=\"1.0\"?></w:p>",
+        );
+        // A drawing extent and a section page size that are not integers, a 70
+        // deep content control nest and a paragraph with 3000 attributes.
+        add("other", b"<w:p><w:r><w:drawing><wp:inline xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\"><wp:extent cx=\"x\" cy=\"1\"/></wp:inline></w:drawing></w:r></w:p>");
+        add("other", b"<w:p><w:pPr><w:sectPr><w:pgSz w:w=\"x\"/></w:sectPr></w:pPr><w:r><w:t>z</w:t></w:r></w:p>");
+        add(
+            "other",
+            format!(
+                "<w:p>{}<w:r><w:t>z</w:t></w:r>{}</w:p>",
+                "<w:sdt><w:sdtContent>".repeat(70),
+                "</w:sdtContent></w:sdt>".repeat(70)
+            )
+            .as_bytes(),
+        );
+        let attributes: String = (0..3000)
+            .map(|index| format!(" q:a{index}=\"1\""))
+            .collect();
+        add(
+            "other",
+            format!("<w:p xmlns:q=\"urn:q\"{attributes}><w:r><w:t>z</w:t></w:r></w:p>").as_bytes(),
+        );
+        // OfficeMath entity, character reference and depth faults.
+        for text in ["&bogus;", "&#0;"] {
+            add("other", format!("<w:p><m:oMath xmlns:m=\"{M}\"><m:r><m:t>{text}</m:t></m:r></m:oMath><w:r><w:t>z</w:t></w:r></w:p>").as_bytes());
+            add("other", format!("<w:p><m:oMathPara xmlns:m=\"{M}\"><m:oMath><m:r><m:t>{text}</m:t></m:r></m:oMath></m:oMathPara></w:p>").as_bytes());
+        }
+        add(
+            "other",
+            format!(
+                "<w:p><m:oMath xmlns:m=\"{M}\">{}<m:r><m:t>x</m:t></m:r>{}</m:oMath></w:p>",
+                "<m:d><m:e>".repeat(70),
+                "</m:e></m:d>".repeat(70)
+            )
+            .as_bytes(),
+        );
+        // Shapes that refer to the parent, whose id is ROOT, or ENC encoded.
+        add(
+            "refers",
+            b"<w:p><w:commentRangeStart w:id=\"ROOT\"/><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add(
+            "refers",
+            b"<w:p><w:r><w:commentReference w:id=\"ROOT\"/></w:r></w:p>",
+        );
+        add(
+            "refers",
+            b"<w:p><w:commentRangeEnd w:id=\"ENC\"/><w:r><w:t>z</w:t></w:r></w:p>",
+        );
+        add("refers", format!("<w:p xmlns:q=\"{W}\"><q:commentRangeEnd q:id=\"ROOT\"/><w:r><w:t>z</w:t></w:r></w:p>").as_bytes());
+        // A reference in the default namespace, declared with an encoded URI.
+        add(
+            "refers",
+            format!(
+                "<w:p><w:r><commentReference xmlns=\"{}\" w:id=\"ROOT\"/></w:r></w:p>",
+                W.replace("2006", "200&#54;")
+            )
+            .as_bytes(),
+        );
+
+        let header = |document: &Document| {
+            document
+                .package
+                .parts
+                .keys()
+                .find(|name| name.contains("header") && name.ends_with(".xml"))
+                .unwrap()
+                .clone()
+        };
+        let find = |raw: &[u8], needle: &[u8], from: usize| {
+            from + raw[from..]
+                .windows(needle.len())
+                .position(|window| window == needle)
+                .unwrap()
+        };
+        let holder = |fault: &[u8]| {
+            let mut holder = b"<w:r><w:pict><v:shape xmlns:v=\"urn:schemas-microsoft-com:vml\"><v:textbox><w:txbxContent>".to_vec();
+            holder.extend_from_slice(fault);
+            holder.extend_from_slice(b"</w:txbxContent></v:textbox></v:shape></w:pict></w:r>");
+            holder
+        };
+        let alternate = |fault: &[u8]| {
+            let mut holder = br#"<w:r><mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"><mc:Choice xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" Requires="wps"><w:drawing><wp:anchor xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="100" cy="100"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="77" name="TB"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:txbx><w:txbxContent>"#.to_vec();
+            holder.extend_from_slice(fault);
+            holder.extend_from_slice(br#"</w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice><mc:Fallback><w:pict/></mc:Fallback></mc:AlternateContent></w:r>"#);
+            holder
+        };
+        // The package with `fault` placed, or the fault free control.
+        let build = |placement: &str, fault: Option<&[u8]>| -> (Vec<u8>, i32) {
+            let mut document = Document::new();
+            document.add_paragraph("anchor text");
+            document.add_paragraph("other text");
+            document.set_header("header text");
+            document.set_footer("footer text");
+            let in_header = matches!(
+                placement,
+                "own header owner" | "between markers" | "parent text box"
+            );
+            let root = if in_header {
+                let location = document
+                    .story_range_paragraphs()
+                    .unwrap()
+                    .into_iter()
+                    .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                    .unwrap()
+                    .0;
+                let range = StoryRunRange {
+                    start: StoryRunPosition {
+                        location: location.clone(),
+                        run_index: 0,
+                    },
+                    end: StoryRunPosition {
+                        location,
+                        run_index: 1,
+                    },
+                };
+                document
+                    .add_story_comment(range, "Ada", None, "root")
+                    .unwrap()
+            } else {
+                document
+                    .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
+                    .unwrap()
+            };
+            document.flush_to_package(None).unwrap();
+            let id = root.to_string();
+            let encoded: String = id.bytes().map(|digit| format!("&#{digit};")).collect();
+            let fault = fault.map(|fault| {
+                let text = String::from_utf8_lossy(fault);
+                if text.contains("ROOT") || text.contains("ENC") {
+                    text.replace("ROOT", &id)
+                        .replace("ENC", &encoded)
+                        .into_bytes()
+                } else {
+                    fault.to_vec()
+                }
+            });
+            let part = match placement {
+                "footer" => document
+                    .package
+                    .parts
+                    .keys()
+                    .find(|name| name.contains("footer") && name.ends_with(".xml"))
+                    .unwrap()
+                    .clone(),
+                "body text box" => document.doc_part_name.clone(),
+                "comment vml text box" | "comment alternate text box" => document
+                    .package
+                    .parts
+                    .keys()
+                    .find(|name| name.ends_with("/comments.xml"))
+                    .unwrap()
+                    .clone(),
+                _ => header(&document),
+            };
+            let mut raw = document.package.get_part(&part).unwrap().to_vec();
+            let fault = fault.unwrap_or_default();
+            match placement {
+                "footer" | "unrelated header" | "own header owner" => {
+                    let close = if placement == "footer" {
+                        b"</w:ftr>".as_slice()
+                    } else {
+                        b"</w:hdr>"
+                    };
+                    let at = raw
+                        .windows(close.len())
+                        .rposition(|window| window == close)
+                        .unwrap();
+                    raw.splice(at..at, fault);
+                }
+                "body text box" => {
+                    let end = find(&raw, b"</w:p>", find(&raw, b"other text", 0)) + 6;
+                    if !fault.is_empty() {
+                        let mut paragraph = b"<w:p>".to_vec();
+                        paragraph.extend(holder(&fault));
+                        paragraph.extend_from_slice(b"</w:p>");
+                        raw.splice(end..end, paragraph);
+                    }
+                }
+                "comment vml text box" | "comment alternate text box" => {
+                    if !fault.is_empty() {
+                        let mut comment = b"<w:comment w:id=\"900\" w:author=\"x\"><w:p>".to_vec();
+                        if placement == "comment vml text box" {
+                            comment.extend(holder(&fault));
+                        } else {
+                            comment.extend(alternate(&fault));
+                        }
+                        comment.extend_from_slice(b"</w:p></w:comment>");
+                        let at = find(&raw, b"</w:comments>", 0);
+                        raw.splice(at..at, comment);
+                    }
+                }
+                "between markers" => {
+                    let end = find(&raw, b"<w:commentRangeEnd", 0);
+                    let mut split = b"</w:p>".to_vec();
+                    split.extend_from_slice(&fault);
+                    split.extend_from_slice(b"<w:p>");
+                    raw.splice(end..end, split);
+                }
+                _ => {
+                    let end = find(&raw, b"</w:p>", find(&raw, b"<w:commentRangeStart", 0));
+                    if !fault.is_empty() {
+                        raw.splice(end..end, holder(&fault));
+                    }
+                }
+            }
+            document.package.set_part(&part, raw);
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            document.package.write_to(&mut bytes).unwrap();
+            (bytes.into_inner(), root)
+        };
+        let read = |document: &Document, scope| {
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                CommentAnchorRead::from_prepared(document, scope).map_err(|error| error.to_string())
+            }))
+            .unwrap_or_else(|panic| {
+                Err(format!(
+                    "panic: {}",
+                    panic.downcast_ref::<String>().cloned().unwrap_or_default()
+                ))
+            })
+        };
+        // What the reply takes from a read: the parent's marker paragraphs,
+        // its projected range and its reply boundary, with the story content
+        // fingerprint left out because the fault changes it.
+        let markers = |read: &CommentAnchorRead, root: i32| {
+            let paragraphs = read.marker_paragraphs.get(&root).map(|indexes| {
+                indexes
+                    .iter()
+                    .map(|index| read.paragraphs[*index].3.clone())
+                    .collect::<Vec<_>>()
+            });
+            let projected = read.project(root);
+            let boundary = projected
+                .as_ref()
+                .ok()
+                .and_then(|(range, _)| range.as_ref())
+                .map(|range| format!("{:?}", read.reply_boundary(root, range)));
+            let mut range = format!("{projected:?} {boundary:?}");
+            while let Some(at) = range.find("fingerprint: ") {
+                let digits = range[at + 13..]
+                    .find(|character: char| !character.is_ascii_digit())
+                    .unwrap_or(0);
+                range.replace_range(at..at + 13 + digits, "");
+            }
+            (paragraphs, range)
+        };
+        // The public reply's saved bytes, through the parent read or, with
+        // the hook set, through the complete read, and the paragraph values
+        // the reply's read parsed, which tell the two reads apart.
+        let reply_reads = |bytes: &[u8], root: i32, complete: bool| {
+            COMMENT_REPLY_COMPLETE_READ.with(|hook| hook.set(complete));
+            COMMENT_PARENT_READ_COUNTS.with(|counts| counts.set(Some([0; 2])));
+            let mut replied = Document::from_bytes(bytes).unwrap();
+            let saved = replied
+                .reply_to_with_initials(root, "Ben", None, "reply", Some("2026-12-01T00:00:00Z"))
+                .map_err(|error| error.to_string())
+                .and_then(|_| replied.to_bytes().map_err(|error| error.to_string()));
+            let reads = COMMENT_PARENT_READ_COUNTS.with(|counts| counts.replace(None).unwrap())[1];
+            COMMENT_REPLY_COMPLETE_READ.with(|hook| hook.set(false));
+            (saved, reads)
+        };
+        let reply = |bytes: &[u8], root: i32, complete: bool| reply_reads(bytes, root, complete).0;
+        let placements = [
+            ("unrelated header", false),
+            ("own header owner", false),
+            ("footer", false),
+            ("body text box", false),
+            ("between markers", true),
+            ("parent text box", true),
+            ("comment vml text box", true),
+            ("comment alternate text box", true),
+        ];
+        let mut failures = Vec::new();
+        let (mut compared, mut relaxed, mut matched, mut distinguished, mut fallbacks) =
+            (0usize, 0usize, 0usize, 0usize, 0usize);
+        for (class, fault) in &shapes {
+            for (placement, strict_placement) in placements {
+                let label = format!("{placement}, {class}: {}", String::from_utf8_lossy(fault));
+                let (bytes, root) = build(placement, Some(fault));
+                let Ok(mut opened) = Document::from_bytes(&bytes) else {
+                    continue;
+                };
+                opened.flush_to_package(None).unwrap();
+                let limited = read(&opened, AnchorReadScope::Parent(root));
+                let complete = read(&opened, AnchorReadScope::Complete(Some(root)));
+                compared += 1;
+                let outcome = |read: &std::result::Result<CommentAnchorRead, String>| {
+                    read.as_ref().map(|_| ()).map_err(Clone::clone)
+                };
+                let equal = outcome(&limited) == outcome(&complete);
+                let strict = strict_placement || *class != "other";
+                if !(equal || !strict && limited.is_ok() && complete.is_err()) {
+                    failures.push(format!(
+                        "{label}\n  parent read {:?}\n  complete read {:?}",
+                        outcome(&limited),
+                        outcome(&complete)
+                    ));
+                    continue;
+                }
+                let Ok(limited) = limited else {
+                    continue;
+                };
+                // The reference is the complete read of the same document when
+                // it succeeds, and otherwise that of the fault free control.
+                let reference = match complete {
+                    Ok(complete) => complete,
+                    Err(_) => {
+                        let mut control = Document::from_bytes(&build(placement, None).0).unwrap();
+                        control.flush_to_package(None).unwrap();
+                        read(&control, AnchorReadScope::Complete(Some(root))).unwrap()
+                    }
+                };
+                if markers(&limited, root) != markers(&reference, root) {
+                    failures.push(format!(
+                        "{label}\n  parent markers, range or boundary differ from the reference"
+                    ));
+                }
+                if equal {
+                    // Both reads succeed, so the reply through each must save
+                    // the same bytes or refuse with the same error.
+                    // Every input has paragraphs outside the bounds, the
+                    // header, footer and body text the parent does not hold,
+                    // so for every matched save the complete reply parses
+                    // more values than the parent reply, unless the parent
+                    // read fell back to the complete read, seen as a parent
+                    // read holding as many values as the complete read. That
+                    // proves the hook chose the complete read.
+                    let (parent, parent_reads) = reply_reads(&bytes, root, false);
+                    let (complete, complete_reads) = reply_reads(&bytes, root, true);
+                    if parent != complete {
+                        failures.push(format!(
+                            "{label}\n  reply through the parent read differs from the complete read"
+                        ));
+                    }
+                    if parent.is_ok() {
+                        matched += 1;
+                        let values = |read: &CommentAnchorRead| {
+                            read.paragraphs
+                                .iter()
+                                .filter(|paragraph| paragraph.1.is_some())
+                                .count()
+                        };
+                        let fell_back = values(&limited) == values(&reference);
+                        let told_apart = parent_reads < complete_reads;
+                        if told_apart == fell_back || parent_reads > complete_reads {
+                            failures.push(format!(
+                                "{label}\n  the complete reply read {complete_reads} values, the parent reply {parent_reads}, fallback {fell_back}"
+                            ));
+                        }
+                        distinguished += usize::from(told_apart);
+                        fallbacks += usize::from(fell_back);
+                    }
+                    continue;
+                }
+                relaxed += 1;
+                let kept = reply(&bytes, root, false).and_then(|saved| {
+                    let reopened =
+                        Document::from_bytes(&saved).map_err(|error| error.to_string())?;
+                    Ok(reopened.package.parts.values().any(|part| {
+                        part.windows(fault.len())
+                            .any(|window| window == fault.as_slice())
+                    }))
+                });
+                if kept != Ok(true) {
+                    failures.push(format!(
+                        "{label}\n  relaxed reply, save, reopen and kept bytes {kept:?}"
+                    ));
+                }
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+        eprintln!(
+            "{compared} inputs opened, {matched} matched saved replies, {distinguished} of them told apart by their reads, {fallbacks} parent read fallbacks, {relaxed} relaxed replies"
+        );
+        // Exact counts, so a reply that newly falls back to the complete read
+        // fails here even though each matched save passed. When the shapes or
+        // placements change, check the new inputs' classes in the failures
+        // above and the printed line, then update these five counts.
         assert_eq!(
-            Arc::make_mut(&mut document.identifiers)
+            (compared, matched, distinguished, fallbacks, relaxed),
+            (459, 126, 88, 38, 36),
+            "inputs opened, matched saved replies, told apart, fallbacks, relaxed replies"
+        );
+    }
+
+    #[test]
+    fn fx285_reply_parent_reference_behind_a_duplicate_declaration_still_refuses() {
+        // The raw marker scan keeps the last of two declarations of one
+        // prefix, so a parent reference whose prefix is declared twice can
+        // resolve away from Word and fall outside the bounds. The owner scan
+        // reads start tag attributes only, so on a self-closing reference
+        // nothing but the typed read sees the duplicate. The tokenizer pass
+        // sends the parent read to the complete read, which refuses as before.
+        for (shape, refusal) in [
+            (
+                "self-closing",
+                "OXML parsing error: XML attribute error: position 90: duplicated attribute, previous declaration at position 19",
+            ),
+            (
+                "start tag",
+                "story namespace declaration scan failed: position 75: duplicated attribute, previous declaration at position 4",
+            ),
+        ] {
+            let mut document = Document::new();
+            document.add_paragraph("body");
+            document.set_header("header anchor");
+            let location = document
+                .story_range_paragraphs()
+                .unwrap()
+                .into_iter()
+                .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                .unwrap()
+                .0;
+            let root = document
+                .add_story_comment(
+                    StoryRunRange {
+                        start: StoryRunPosition {
+                            location: location.clone(),
+                            run_index: 0,
+                        },
+                        end: StoryRunPosition {
+                            location,
+                            run_index: 1,
+                        },
+                    },
+                    "Ada",
+                    None,
+                    "root",
+                )
+                .unwrap();
+            document.flush_to_package(None).unwrap();
+            let header = document
+                .package
+                .parts
+                .keys()
+                .find(|name| name.contains("header") && name.ends_with(".xml"))
+                .unwrap()
+                .clone();
+            let mut source =
+                String::from_utf8(document.package.get_part(&header).unwrap().to_vec()).unwrap();
+            let w = rdocx_oxml::namespace::W_NS;
+            let added = if shape == "self-closing" {
+                format!(
+                    r#"<w:p><w:r><q:commentReference xmlns:q="{w}" xmlns:q="urn:x" q:id="{root}"/></w:r></w:p>"#
+                )
+            } else {
+                format!(
+                    r#"<w:p><w:r xmlns:q="{w}" xmlns:q="urn:x"><q:commentReference q:id="{root}"/></w:r></w:p>"#
+                )
+            };
+            let end = source.rfind("</w:p>").unwrap() + "</w:p>".len();
+            source.insert_str(end, &added);
+            document.package.set_part(&header, source.into_bytes());
+            let before = document.package.parts.clone();
+            let error = document
+                .reply_to(root, "Ben", "reply")
+                .unwrap_err()
+                .to_string();
+            assert_eq!(error, refusal, "{shape}");
+            assert_eq!(document.package.parts, before, "{shape}");
+        }
+    }
+
+    #[test]
+    fn fx285_reply_outcomes_for_attribute_and_namespace_faults_outside_the_bounds() {
+        // Q4351: each fault sits in a header paragraph that is unrelated,
+        // before the parent or after it. The package is saved and opened
+        // through the public Document::from_bytes, which admits all of them.
+        // The tokenizer pass sends the parent read to the complete read on any
+        // tokenizer or attribute error, so every attribute fault of a start
+        // tag or a self-closing element refuses exactly as before, with state
+        // unchanged. Only the typed value is new to accept, and an edit of its
+        // own paragraph still refuses. The rest were accepted before and still
+        // are, and the saved part keeps their bytes. The base refusals were
+        // read from a d83b30367 build.
+        let dup_self = "OXML parsing error: XML attribute error: position 16: duplicated attribute, previous declaration at position 5";
+        let dup_start = "story namespace declaration scan failed: position 16: duplicated attribute, previous declaration at position 5";
+        let faults = [
+            (
+                r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>x</w:t></w:r></w:p>"#,
+                None,
+            ),
+            (
+                r#"<w:p><w:r><w:rPr><w:sz w:val="20" w:val="22"/></w:rPr><w:t>x</w:t></w:r></w:p>"#,
+                Some(dup_self),
+            ),
+            (
+                r#"<w:p><w:r><w:rPr><w:sz w:val="20" w:val="22"></w:sz></w:rPr><w:t>x</w:t></w:r></w:p>"#,
+                Some(dup_start),
+            ),
+            (
+                r#"<w:p><w:r><w:t xml:space="preserve" xml:space="preserve">x</w:t></w:r></w:p>"#,
+                Some(
+                    "story namespace declaration scan failed: position 25: duplicated attribute, previous declaration at position 4",
+                ),
+            ),
+            (
+                r#"<w:p><w:r><w:rPr><w:sz w:val=20/></w:rPr><w:t>x</w:t></w:r></w:p>"#,
+                Some(
+                    "OXML parsing error: XML attribute error: position 11: attribute value must be enclosed in `\"` or `'`",
+                ),
+            ),
+            (
+                r#"<w:p><w:r><w:t xml:space=preserve>x</w:t></w:r></w:p>"#,
+                Some(
+                    "story namespace declaration scan failed: position 14: attribute value must be enclosed in `\"` or `'`",
+                ),
+            ),
+            (
+                r#"<w:p><w:r><w:rPr><w:sz w:val/></w:rPr><w:t>x</w:t></w:r></w:p>"#,
+                Some(
+                    "OXML parsing error: XML attribute error: position 10: attribute key must be directly followed by `=` or space",
+                ),
+            ),
+            (
+                r#"<w:p><w:r><w:t xml:space>x</w:t></w:r></w:p>"#,
+                Some(
+                    "story namespace declaration scan failed: position 13: attribute key must be directly followed by `=` or space",
+                ),
+            ),
+            (
+                r#"<w:p><w:r><w:rPr><w:b xmlns:k="urn:a" xmlns:k="urn:b"/></w:rPr><w:t>x</w:t></w:r></w:p>"#,
+                Some(
+                    "OXML parsing error: XML attribute error: position 20: duplicated attribute, previous declaration at position 4",
+                ),
+            ),
+            (
+                r#"<w:p><w:r xmlns:k="urn:a" xmlns:k="urn:b"><w:t>x</w:t></w:r></w:p>"#,
+                Some(
+                    "story namespace declaration scan failed: position 20: duplicated attribute, previous declaration at position 4",
+                ),
+            ),
+            (r#"<w:p><w:r><w:t w:a="1"w:b="2">x</w:t></w:r></w:p>"#, None),
+            (r#"<w:p><w:r><w:t w:a="<">x</w:t></w:r></w:p>"#, None),
+            (r#"<w:p><w:r><w:t>&bogus;</w:t></w:r></w:p>"#, None),
+            (r#"<w:p><w:r><zz:foo/><w:t>x</w:t></w:r></w:p>"#, None),
+            (r#"<w:p><w:r><w:t zz:a="1">x</w:t></w:r></w:p>"#, None),
+            (
+                r#"<w:p><w:r><w:t>x</w:t></w:r></w:q>"#,
+                Some("ill-formed document: expected `</w:p>`, but `</w:q>` was found"),
+            ),
+        ];
+        for placement in ["unrelated", "before", "after"] {
+            for (bad, refusal) in faults {
+                let mut document = Document::new();
+                document.add_paragraph("anchor text");
+                document.set_header("header anchor");
+                let root = if placement == "unrelated" {
+                    document
+                        .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
+                        .unwrap()
+                } else {
+                    let location = document
+                        .story_range_paragraphs()
+                        .unwrap()
+                        .into_iter()
+                        .find(|(location, _)| location.story().kind() == crate::StoryKind::Header)
+                        .unwrap()
+                        .0;
+                    document
+                        .add_story_comment(
+                            StoryRunRange {
+                                start: StoryRunPosition {
+                                    location: location.clone(),
+                                    run_index: 0,
+                                },
+                                end: StoryRunPosition {
+                                    location,
+                                    run_index: 1,
+                                },
+                            },
+                            "Ada",
+                            None,
+                            "root",
+                        )
+                        .unwrap()
+                };
+                document.flush_to_package(None).unwrap();
+                let header = document
+                    .package
+                    .parts
+                    .keys()
+                    .find(|name| name.contains("header") && name.ends_with(".xml"))
+                    .unwrap()
+                    .clone();
+                let mut raw =
+                    String::from_utf8(document.package.get_part(&header).unwrap().to_vec())
+                        .unwrap();
+                if placement == "before" {
+                    let first = ["<w:p>", "<w:p "]
+                        .iter()
+                        .filter_map(|tag| raw.find(tag))
+                        .min()
+                        .unwrap();
+                    raw.insert_str(first, bad);
+                } else {
+                    let end = raw.rfind("</w:p>").unwrap() + "</w:p>".len();
+                    raw.insert_str(end, bad);
+                }
+                document.package.set_part(&header, raw.into_bytes());
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                document.package.write_to(&mut bytes).unwrap();
+                let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
+                let before = opened.to_bytes().unwrap();
+                let result = opened.reply_to(root, "Ben", "reply");
+                match refusal {
+                    Some(message) => {
+                        assert_eq!(
+                            result.unwrap_err().to_string(),
+                            message,
+                            "{placement} {bad}"
+                        );
+                        assert_eq!(opened.to_bytes().unwrap(), before, "{placement} {bad}");
+                    }
+                    None => {
+                        let reply = result.unwrap();
+                        let saved = opened.to_bytes().unwrap();
+                        let package =
+                            OpcPackage::from_reader(std::io::Cursor::new(saved.clone())).unwrap();
+                        assert!(
+                            String::from_utf8_lossy(package.get_part(&header).unwrap())
+                                .contains(bad),
+                            "{placement} {bad}"
+                        );
+                        if bad.contains(r#"w:val="x""#) {
+                            // The user's option text: the content is still
+                            // refused on its own edits.
+                            let location = opened
+                                .story_range_paragraphs()
+                                .unwrap()
+                                .into_iter()
+                                .find(|(_, xml)| {
+                                    String::from_utf8_lossy(xml).contains(r#"w:val="x""#)
+                                })
+                                .unwrap()
+                                .0;
+                            let edit = opened.add_story_comment(
+                                StoryRunRange {
+                                    start: StoryRunPosition {
+                                        location: location.clone(),
+                                        run_index: 0,
+                                    },
+                                    end: StoryRunPosition {
+                                        location,
+                                        run_index: 1,
+                                    },
+                                },
+                                "Cy",
+                                None,
+                                "edit",
+                            );
+                            assert_eq!(
+                                edit.unwrap_err().to_string(),
+                                "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement",
+                                "{placement}"
+                            );
+                        }
+                        let reopened = Document::from_bytes(&saved).unwrap();
+                        assert_eq!(
+                            reopened
+                                .comments()
+                                .into_iter()
+                                .find(|comment| comment.id() == reply)
+                                .unwrap()
+                                .parent_id(),
+                            Some(root),
+                            "{placement} {bad}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn fx285_reply_aliased_raw_marker_under_nested_owner_reads_every_paragraph() {
+        // The marker reach scans the canonical main bytes, where a raw marker
+        // aliased through a declaration on a nested modeled owner is not a
+        // Word marker. When the namespace-restored main bytes differ from the
+        // canonical bytes, every paragraph of every story part is listed and
+        // closed again, as the complete read does. With only the cell
+        // declaring the alias, the canonical bytes leave its prefix unbound,
+        // so the admission check
+        // sends the read to the complete read before that relist. With the
+        // root binding the same prefix to another namespace, the canonical
+        // bytes admit, the relist runs, and the parent read equals the
+        // complete read. No input is known where the reply's outcome
+        // differs without the relist, so this pins the read, not an
+        // outcome.
+        let word = rdocx_oxml::namespace::W_NS;
+        let build = |aliased: bool, shadowed: bool| {
+            let mut seed = Document::new();
+            seed.add_paragraph("lead");
+            seed.add_table(1, 1)
+                .row(0)
+                .unwrap()
+                .cell(0)
+                .unwrap()
+                .set_text("other");
+            let root = seed
+                .add_comment_on_text("lead", 0, "Ada", None, "root", None)
+                .unwrap();
+            seed.flush_to_package(None).unwrap();
+            let part = seed.doc_part_name.clone();
+            let mut raw =
+                String::from_utf8(seed.package.get_part(&part).unwrap().to_vec()).unwrap();
+            if shadowed {
+                raw = raw.replacen("<w:document ", r#"<w:document xmlns:xx="urn:other" "#, 1);
+            }
+            if aliased {
+                raw = raw.replacen("<w:tc>", &format!(r#"<w:tc xmlns:xx="{word}">"#), 1);
+                raw = raw.replacen(
+                    "<w:t>other</w:t></w:r>",
+                    &format!(
+                        r#"<w:t>other</w:t></w:r><q:wrap xmlns:q="urn:q"><xx:commentRangeStart xx:id="{root}"/></q:wrap>"#
+                    ),
+                    1,
+                );
+            }
+            seed.package.set_part(&part, raw.into_bytes());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            seed.package.write_to(&mut bytes).unwrap();
+            let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+            document.flush_to_package(None).unwrap();
+            (document, root)
+        };
+        let located = |read: &CommentAnchorRead| {
+            read.paragraphs
+                .iter()
+                .filter(|paragraph| !paragraph.3.is_empty())
+                .map(|paragraph| paragraph.0.clone())
+                .collect::<Vec<_>>()
+        };
+        for (aliased, shadowed) in [(false, false), (true, false), (true, true)] {
+            let (mut document, root) = build(aliased, shadowed);
+            let relists = || crate::document::RESTORED_MAIN_RELISTS.with(std::cell::Cell::get);
+            let before_read = relists();
+            let parent =
+                CommentAnchorRead::from_prepared(&document, AnchorReadScope::Parent(root)).unwrap();
+            assert_eq!(relists() - before_read, usize::from(shadowed), "{shadowed}");
+            let complete =
+                CommentAnchorRead::from_prepared(&document, AnchorReadScope::Complete(Some(root)))
+                    .unwrap();
+            if aliased {
+                assert_eq!(located(&parent), located(&complete));
+                assert_eq!(
+                    parent
+                        .paragraphs
+                        .iter()
+                        .map(|paragraph| (&paragraph.0, &paragraph.3))
+                        .collect::<Vec<_>>(),
+                    complete
+                        .paragraphs
+                        .iter()
+                        .map(|paragraph| (&paragraph.0, &paragraph.3))
+                        .collect::<Vec<_>>()
+                );
+            } else {
+                // Without the nested owner the cell owner is outside the reach.
+                assert!(located(&parent).len() < located(&complete).len());
+            }
+            drop((parent, complete));
+            if aliased {
+                // Replayed, the alias is a second start of the parent, which
+                // the complete read refuses, as the base does.
+                let before = document.to_bytes().unwrap();
+                assert_eq!(
+                    document
+                        .reply_to(root, "Ben", "reply")
+                        .unwrap_err()
+                        .to_string(),
+                    format!("comment {root} has duplicate or unmatched source markers")
+                );
+                assert_eq!(document.to_bytes().unwrap(), before);
+                continue;
+            }
+            let reply = document.reply_to(root, "Ben", "reply").unwrap();
+            let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+            let saved = reopened
+                .comments()
+                .into_iter()
+                .find(|comment| comment.id() == reply)
+                .unwrap();
+            assert_eq!(saved.parent_id(), Some(root));
+        }
+    }
+
+    #[test]
+    fn fx268_reply_unrelated_malformed_header_and_unknown_parent_remain_atomic() {
+        // Q4351: the reply reads typed values only for its parent. An
+        // ill-formed header still refuses, since every part is marker scanned
+        // to locate the parent. A well-formed header paragraph whose typed
+        // value is malformed no longer refuses the reply.
+        let build = |header_body: &str| {
+            let mut document = Document::new();
+            document.add_paragraph("ANCHOR");
+            document.set_header("header");
+            let root = document
+                .add_comment_on_text("ANCHOR", 0, "Ada", None, "root", None)
+                .unwrap();
+            document.flush_to_package(None).unwrap();
+            let header = document
+                .package
+                .parts
+                .keys()
+                .find(|name| name.contains("header") && name.ends_with(".xml"))
+                .unwrap()
+                .clone();
+            let source = format!(
+                r#"<w:hdr xmlns:w="{}">{header_body}</w:hdr>"#,
+                rdocx_oxml::namespace::W_NS
+            )
+            .into_bytes();
+            document.package.set_part(&header, source.clone());
+            (document, root, header, source)
+        };
+        for (header_body, succeeds) in [
+            ("<w:p><w:r><w:t>bad</w:t></w:r></w:q>", false),
+            (
+                r#"<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>bad</w:t></w:r></w:p>"#,
+                true,
+            ),
+        ] {
+            let (mut document, root, header, source) = build(header_body);
+            if succeeds {
+                // Q4351 is reachable through the public Rust API: open admits
+                // the malformed header value and the reply succeeds.
+                let mut bytes = std::io::Cursor::new(Vec::new());
+                document.package.write_to(&mut bytes).unwrap();
+                let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
+                assert!(opened.comment_anchor(root).is_err());
+                let reply = opened.reply_to(root, "Ben", "reply").unwrap();
+                let reopened = Document::from_bytes(&opened.to_bytes().unwrap()).unwrap();
+                assert_eq!(
+                    reopened
+                        .comments()
+                        .into_iter()
+                        .find(|comment| comment.id() == reply)
+                        .unwrap()
+                        .parent_id(),
+                    Some(root)
+                );
+            }
+            let parts = document.package.parts.clone();
+            let body = document.document.clone();
+            let comments = document.comments.clone();
+            let styles = std::sync::Arc::clone(&document.styles);
+            let main_source = std::sync::Arc::clone(
+                document
+                    .package
+                    .get_part_shared(&document.doc_part_name)
+                    .unwrap(),
+            );
+            let header_source =
+                std::sync::Arc::clone(document.package.get_part_shared(&header).unwrap());
+            let next = Arc::make_mut(&mut document.identifiers)
                 .clone()
                 .reserve_comment_id()
-                .unwrap(),
-            next
-        );
-        assert!(!COMMENT_PARENT_READ_ACTIVE.with(std::cell::Cell::get));
+                .unwrap();
+            // Unknown parent is rejected before unrelated source admission.
+            assert_eq!(
+                document
+                    .reply_to(9999, "Ben", "reply")
+                    .unwrap_err()
+                    .to_string(),
+                "comment id 9999 does not exist"
+            );
+            // The public anchor read still admits every paragraph.
+            let old_error = document.comment_anchor(root).unwrap_err().to_string();
+            if succeeds {
+                assert_eq!(
+                    old_error,
+                    "OXML parsing error: invalid value: w:sz/@w:val \"x\" is not an integer measurement"
+                );
+                let reply = document.reply_to(root, "Ben", "reply").unwrap();
+                assert_eq!(reply, next);
+                assert!(!COMMENT_PARENT_READ_ACTIVE.with(std::cell::Cell::get));
+                // The same reply beside a well-formed header writes the same
+                // parts, and the malformed header source is kept verbatim.
+                let (mut control, control_root, _, _) =
+                    build("<w:p><w:r><w:t>bad</w:t></w:r></w:p>");
+                assert_eq!(
+                    control.reply_to(control_root, "Ben", "reply").unwrap(),
+                    reply
+                );
+                document.flush_to_package(None).unwrap();
+                control.flush_to_package(None).unwrap();
+                let mut saved = document.package.parts.clone();
+                assert_eq!(saved.remove(&header).unwrap().as_slice(), source);
+                let mut expected = control.package.parts.clone();
+                expected.remove(&header).unwrap();
+                assert_eq!(saved, expected);
+                let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
+                let saved_reply = reopened
+                    .comments()
+                    .into_iter()
+                    .find(|comment| comment.id() == reply)
+                    .unwrap();
+                assert_eq!(saved_reply.parent_id(), Some(root));
+                continue;
+            }
+            let error = document
+                .reply_to(root, "Ben", "reply")
+                .unwrap_err()
+                .to_string();
+            assert_eq!(error, old_error);
+            assert_eq!(document.package.parts, parts);
+            assert_eq!(document.document, body);
+            assert_eq!(document.comments, comments);
+            assert!(std::sync::Arc::ptr_eq(&document.styles, &styles));
+            assert!(std::sync::Arc::ptr_eq(
+                document
+                    .package
+                    .get_part_shared(&document.doc_part_name)
+                    .unwrap(),
+                &main_source
+            ));
+            assert!(std::sync::Arc::ptr_eq(
+                document.package.get_part_shared(&header).unwrap(),
+                &header_source
+            ));
+            assert_eq!(
+                Arc::make_mut(&mut document.identifiers)
+                    .clone()
+                    .reserve_comment_id()
+                    .unwrap(),
+                next
+            );
+            assert!(!COMMENT_PARENT_READ_ACTIVE.with(std::cell::Cell::get));
+        }
     }
 
     #[test]
@@ -10313,9 +12457,38 @@ mod tests {
         );
         let reopened = Document::from_bytes(&document.to_bytes().unwrap()).unwrap();
         assert_eq!(reopened.comments()[1].parent_id(), Some(root));
+        // Q4351: the controlled and revision neighbours hold no parent
+        // marker, so the parent-only reply reads no value for them.
+        assert_eq!(
+            work,
+            [0, 0],
+            "actual builder calls for unrelated recursive neighbours: {work:?}"
+        );
+        // A parent paragraph that itself holds a nested control and a revision
+        // still builds recursive accepted run paths for the reply (A285-8).
+        let mut recursive = Document::new();
+        let parent_xml = format!(
+            r#"<w:p xmlns:w="{word}"><w:r><w:t>thirty</w:t></w:r><w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent><w:r><w:t>controlled</w:t></w:r></w:sdtContent></w:sdt></w:sdtContent></w:sdt><w:ins w:id="90" w:author="Reviewer"><w:r><w:t>inserted</w:t></w:r></w:ins></w:p>"#
+        );
+        *recursive.add_paragraph("").inner =
+            CT_P::from_xml_fragment(parent_xml.as_bytes()).unwrap();
+        let recursive_root = recursive
+            .add_comment_on_text("thirty", 0, "Ada", None, "root", None)
+            .unwrap();
+        COMMENT_REPLY_PATH_BUILDERS.with(|counts| counts.set(Some([0; 2])));
+        let recursive_reply = recursive.reply_to(recursive_root, "Ben", "reply").unwrap();
+        let recursive_work =
+            COMMENT_REPLY_PATH_BUILDERS.with(|counts| counts.replace(None).unwrap());
         assert!(
-            work[1] >= 5,
-            "actual recursive builder calls must remain positive: {work:?}"
+            recursive_work[1] > 0,
+            "actual recursive builder calls for the parent: {recursive_work:?}"
+        );
+        assert_eq!(
+            recursive
+                .comment_anchor_text(recursive_reply)
+                .unwrap()
+                .as_deref(),
+            Some("thirty")
         );
         let before = document.to_bytes().unwrap();
         let error = document

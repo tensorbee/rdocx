@@ -5654,13 +5654,39 @@ runtime/typing or deterministic hash/pixel qualification.
 Reply traversal controls count actual accepted-path builder calls. Successful
 public reply and complete saved/reopened values precede the direct-run work
 assertion. Empty control and revision vectors require zero builder calls, while
-recursive control and revision inputs retain positive builder work. Qualified
-namespace, malformed-source, reference-payload, first-error and atomic refusal
-controls remain independent. Native, installed Python and CLI compare one
-frozen input and identical reply arguments, complete package members and
-reopened graph. Separate held-view and output-sentinel controls preserve each
-consumer's publication policy. These local observations do not replace the
-original performance protocols or final source/native qualification.
+a parent paragraph with recursive control and revision vectors retains positive
+builder work. Unrelated recursive header, footer and main body text box
+paragraphs outside the parent's bounds are not read (Q4351), except in the
+full-read fallbacks described in docs/hld/03-architecture.md, so a fault there
+no longer refuses the reply. Footnote, endnote and comments parts are always
+read whole, so a fault in them still refuses. A reply outcome table pins each
+attribute fault in start tag and self-closing shape, the typed value fault, a
+typed fault in a text box nested in the parent's paragraph, a typed fault in a
+footnote or an endnote, a block or row level start, each attribute value and
+text decode fault, the encoded alias behind decoys and a parent reference behind
+a duplicate declaration, with refusals read from a base build. A differential
+oracle runs the limited and the complete read on the same document for the 60
+shapes it lists, outside the parent's range in a header, the parent's own header
+owner, a footer and a main body text box, inside it between marker paragraphs
+and in a text box nested in a marker paragraph, and in a VML and an
+mc:AlternateContent text box of an unrelated comment. Inside the range, in the
+comments part, and for shapes that refer to the parent or can change namespace
+resolution, it requires equal outcomes. Outside it, the reply either equals the
+complete read or succeeds where it refused, and then saves, reopens natively and
+keeps the faulty bytes. A successful limited read must list the parent's marker
+paragraphs, project its range and find its reply boundary as the complete read
+does, or as that of the fault free control does when the complete read refuses.
+When both reads succeed, the public reply through each, the complete one
+selected by a test-only hook, must save the same bytes or refuse with the same
+error. One control drives the three Native reply methods, and one pins the
+comparison replay outcome. The CLI reply calls the same method and was checked
+by an out-of-tree probe, not a tracked test. Qualified namespace,
+malformed-source, reference-payload, first-error and atomic refusal controls
+remain independent. Native, installed Python and CLI compare one frozen input
+and identical reply arguments, complete package members and reopened graph.
+Separate held-view and output-sentinel controls preserve each consumer's
+publication policy. These local observations do not replace the original
+performance protocols or final source/native qualification.
 
 Python reply staging controls measure entered and completed Native clone calls
 on identical comment histories at both original sizes. Held comment and body

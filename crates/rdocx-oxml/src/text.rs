@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
-use quick_xml::name::{Namespace, ResolveResult};
+use quick_xml::name::{Namespace, QName, ResolveResult};
 use quick_xml::{NsReader, Reader, Writer, XmlVersion};
 
 use crate::content_control::{CT_Sdt, SdtContent, SdtOwner};
@@ -48,17 +48,13 @@ pub(crate) fn validate_word_owner_fragment(xml: &[u8], root: &[u8], checked: boo
     let mut buffer = Vec::new();
     loop {
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
+        admit_story_event(&event)?;
         let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == crate::namespace::W_NS.as_bytes()
             || std::str::from_utf8(uri).ok().and_then(|uri| quick_xml::escape::unescape(uri).ok()).is_some_and(|uri| uri == crate::namespace::W_NS));
         let mut modeled = word && stack.last().is_none_or(|frame| frame.name.is_some());
         let mut property_leaf = false;
         let mut sdt_owner = stack.last().and_then(|frame| frame.sdt_owner);
         match event {
-            Event::DocType(_) => {
-                return Err(OxmlError::InvalidValue(
-                    "element XML cannot contain a DTD or entity declaration".into(),
-                ));
-            }
             Event::Start(ref element) | Event::Empty(ref element) => {
                 let name = element.local_name();
                 let local = name.as_ref();
@@ -362,6 +358,9 @@ thread_local! {
     pub(crate) static SIMPLE_SELECTOR_FOLD_EVENTS: Cell<usize> = const { Cell::new(0) };
     pub(crate) static SIMPLE_SELECTOR_REUSES: Cell<usize> = const { Cell::new(0) };
     pub(crate) static SIMPLE_SELECTOR_SCANS: Cell<usize> = const { Cell::new(0) };
+    // Expanded names compared or hashed by the duplicate attribute check,
+    // including the names moved into the set when it starts hashing.
+    static ATTRIBUTE_DUPLICATE_PROBES: Cell<usize> = const { Cell::new(0) };
 }
 
 static NEXT_FIELD_SOURCE_ID: AtomicU64 = AtomicU64::new(1);
@@ -993,10 +992,86 @@ fn namespace_declaration(name: &[u8]) -> bool {
     name == b"xmlns" || name.starts_with(b"xmlns:")
 }
 
-pub(crate) fn root_attribute_namespace<'a>(
+/// The shared admission check of one story event: no story element may
+/// contain a document type or entity declaration.
+pub(crate) fn admit_story_event(event: &Event<'_>) -> Result<()> {
+    match event {
+        Event::DocType(_) => Err(OxmlError::InvalidValue(
+            "element XML cannot contain a DTD or entity declaration".into(),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The shared admission check applied to a whole story part, the reply's
+/// guard on namespace resolution and parent marker visibility. It refuses a
+/// part that is not valid UTF-8, which covers every element name, attribute
+/// key, namespace declaration prefix, text, comment, CDATA section,
+/// reference, processing instruction and XML declaration. One
+/// namespace-resolving tokenizer pass then refuses at the first tokenizer or
+/// namespace binding error, the first event [`admit_story_event`] refuses and
+/// the first start or self-closing element [`admit_element_attributes`]
+/// refuses. The typed read applies those two functions too, the attribute
+/// check to paragraph and run roots only.
+///
+/// It is not stricter than the typed read on its own. The pass resolves a
+/// prefix through `NsReader`, which binds the raw declaration value, while
+/// the typed read applies XML 1.0 attribute value normalization to it, which
+/// resolves references and turns a literal TAB, LF or CR, and a CR LF pair,
+/// into a space. So prefixes declared as `urn:x` and `urn:&#120;`, or as
+/// `urn:x y` and `urn:x`, a TAB and `y`, give two expanded names here and
+/// one in the typed read, which refuses `q:a` beside `r:a` as a duplicate
+/// where this pass admits it. Normalization changes nothing else. So on
+/// success it returns whether a namespace declaration value, prefixed or
+/// default, holds a literal TAB, LF or CR, found in the same pass and only
+/// on an element whose raw attributes hold one, a check that saves cost and
+/// changes no answer, which nothing counts, and a caller that also
+/// refuses a declaration value holding `&` gets every duplicate expanded
+/// name refusal of the typed read, as rdocx's
+/// `story_source_needs_complete_read` does.
+#[doc(hidden)]
+pub fn admit_story_xml(xml: &[u8]) -> Result<bool> {
+    std::str::from_utf8(xml)?;
+    let whitespace = |byte: &u8| matches!(byte, b'\t' | b'\n' | b'\r');
+    let mut declares_whitespace = false;
+    let mut reader = NsReader::from_reader(xml);
+    loop {
+        let event = reader.read_event()?;
+        admit_story_event(&event)?;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                admit_element_attributes(
+                    &element,
+                    |name| match reader.resolver().resolve_attribute(QName(name)).0 {
+                        ResolveResult::Bound(namespace) => {
+                            std::str::from_utf8(namespace.into_inner()).ok()
+                        }
+                        _ => None,
+                    },
+                    |_, _, _, _| Ok(()),
+                )?;
+                declares_whitespace = declares_whitespace
+                    || element.attributes_raw().iter().any(whitespace)
+                        && element.attributes().flatten().any(|attribute| {
+                            namespace_declaration(attribute.key.0)
+                                && attribute.value.iter().any(whitespace)
+                        });
+            }
+            Event::Eof => return Ok(declares_whitespace),
+            // admit_story_event has refused a document type declaration, and
+            // the UTF-8 check above covers every other payload.
+            _ => {}
+        }
+    }
+}
+
+/// The namespace of a qualified attribute `name`, the `xml` namespace for
+/// the `xml` prefix and otherwise what `namespace_of` binds the full name's
+/// prefix to. An unqualified name has none, and an unbound prefix refuses.
+fn attribute_namespace<'n>(
     name: &[u8],
-    bindings: &[(&str, &'a str)],
-) -> Result<Option<&'a str>> {
+    namespace_of: &impl Fn(&[u8]) -> Option<&'n str>,
+) -> Result<Option<&'n str>> {
     let Some(separator) = name.iter().position(|byte| *byte == b':') else {
         return Ok(None);
     };
@@ -1004,16 +1079,84 @@ pub(crate) fn root_attribute_namespace<'a>(
     if prefix == b"xml" {
         return Ok(Some("http://www.w3.org/XML/1998/namespace"));
     }
-    bindings
-        .iter()
-        .find(|(candidate, _)| candidate.as_bytes() == prefix)
-        .map(|(_, namespace)| Some(*namespace))
-        .ok_or_else(|| {
-            OxmlError::InvalidValue(format!(
-                "root attribute prefix `{}` is unbound",
-                String::from_utf8_lossy(prefix)
-            ))
-        })
+    namespace_of(name).map(Some).ok_or_else(|| {
+        OxmlError::InvalidValue(format!(
+            "root attribute prefix `{}` is unbound",
+            String::from_utf8_lossy(prefix)
+        ))
+    })
+}
+
+/// Whether `key` repeats an expanded name already admitted, and records it.
+/// Below `LINEAR_ATTRIBUTES` names it scans `expanded`, which is cheaper than
+/// hashing for the few attributes most elements have. From that many on the
+/// names move to `hashed`, so an element with many attributes is checked in
+/// linear time.
+/// Every duplicate check of `admit_element_attributes` goes through it, so
+/// tests count the names it compares or hashes.
+fn repeats_expanded_name<'n, 'k>(
+    expanded: &mut Vec<(Option<&'n str>, &'k [u8])>,
+    hashed: &mut HashSet<(Option<&'n str>, &'k [u8])>,
+    key: (Option<&'n str>, &'k [u8]),
+) -> bool {
+    const LINEAR_ATTRIBUTES: usize = 16;
+    if expanded.len() < LINEAR_ATTRIBUTES {
+        #[cfg(test)]
+        ATTRIBUTE_DUPLICATE_PROBES.with(|probes| probes.set(probes.get() + expanded.len()));
+        let duplicate = expanded.contains(&key);
+        expanded.push(key);
+        return duplicate;
+    }
+    #[cfg(test)]
+    ATTRIBUTE_DUPLICATE_PROBES.with(|probes| probes.set(probes.get() + 1));
+    if hashed.is_empty() {
+        #[cfg(test)]
+        ATTRIBUTE_DUPLICATE_PROBES.with(|probes| probes.set(probes.get() + expanded.len()));
+        hashed.extend(expanded.iter().copied());
+    }
+    !hashed.insert(key)
+}
+
+/// The shared admission check of one element's attributes. The typed read
+/// applies it to each paragraph and run root, and the reply's tokenizer pass
+/// to every element of a story part, so the two cannot drift.
+///
+/// Each attribute must be well formed and its value must decode with
+/// `decoded_and_normalized_value`. A namespace declaration is checked for
+/// nothing more. Every other attribute must have a UTF-8 name and an
+/// expanded name no earlier attribute has. An unprefixed attribute has no
+/// namespace. The `xml` prefix resolves to the XML namespace without
+/// `namespace_of`, and any other prefix must be one that `namespace_of`
+/// binds, given the full qualified name. In
+/// document order, each admitted attribute is passed to `admitted` with its
+/// name, decoded value, namespace and local name before the next is checked.
+pub(crate) fn admit_element_attributes<'n>(
+    start: &BytesStart<'_>,
+    namespace_of: impl Fn(&[u8]) -> Option<&'n str>,
+    mut admitted: impl FnMut(&str, Cow<'_, str>, Option<&'n str>, &[u8]) -> Result<()>,
+) -> Result<()> {
+    let mut expanded = Vec::<(Option<&'n str>, &[u8])>::new();
+    let mut hashed = HashSet::<(Option<&'n str>, &[u8])>::new();
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        let name = attribute.key.0;
+        let value =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
+        if namespace_declaration(name) {
+            continue;
+        }
+        let namespace = attribute_namespace(name, &namespace_of)?;
+        let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
+        let key = (namespace, local);
+        if repeats_expanded_name(&mut expanded, &mut hashed, key) {
+            return Err(OxmlError::InvalidValue(format!(
+                "duplicate expanded root attribute `{}`",
+                String::from_utf8_lossy(local)
+            )));
+        }
+        admitted(std::str::from_utf8(name)?, value, namespace, local)?;
+    }
+    Ok(())
 }
 
 /// Prefix dependencies of the known namespace-valued root attributes.
@@ -1052,49 +1195,41 @@ pub(crate) struct RootAttributePlan {
 impl RootAttributePlan {
     pub(crate) fn read(start: &BytesStart<'_>, bindings: &[(&str, &str)]) -> Result<Self> {
         let mut attributes = Vec::new();
-        let mut expanded = HashSet::new();
         let mut used_prefixes = Vec::new();
-        for attribute in start.attributes() {
-            let attribute = attribute?;
-            let name = attribute.key.as_ref();
-            let value =
-                attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-            // A namespace declaration is not retained for its own sake. The loop
-            // below re-declares exactly the prefixes these attributes use, and the
-            // alias machinery declares the rest on the elements that use them, so
-            // recording a declaration here would emit it twice.
-            if namespace_declaration(name) {
-                continue;
-            }
+        let namespace_of = |name: &[u8]| {
+            let prefix = &name[..name.iter().position(|byte| *byte == b':').unwrap_or(0)];
+            bindings
+                .iter()
+                .find(|(candidate, _)| candidate.as_bytes() == prefix)
+                .map(|(_, namespace)| *namespace)
+        };
+        // A namespace declaration is not retained for its own sake. The loop
+        // below re-declares exactly the prefixes these attributes use, and the
+        // alias machinery declares the rest on the elements that use them, so
+        // recording a declaration here would emit it twice.
+        admit_element_attributes(start, namespace_of, |name, value, namespace, local| {
             let value = value.into_owned();
-            let namespace = root_attribute_namespace(name, bindings)?;
-            let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
             for prefix in root_attribute_value_prefixes(namespace, local, &value) {
                 if prefix == "xml" || !bindings.iter().any(|(bound, _)| *bound == prefix) {
                     continue;
                 }
                 if !used_prefixes
                     .iter()
-                    .any(|candidate| candidate == prefix.as_bytes())
+                    .any(|candidate: &Vec<u8>| candidate == prefix.as_bytes())
                 {
                     used_prefixes.push(prefix.as_bytes().to_vec());
                 }
             }
-            if !expanded.insert((namespace, local.to_vec())) {
-                return Err(OxmlError::InvalidValue(format!(
-                    "duplicate expanded root attribute `{}`",
-                    String::from_utf8_lossy(local)
-                )));
-            }
-            if let Some(separator) = name.iter().position(|byte| *byte == b':')
-                && let prefix = &name[..separator]
+            if let Some(separator) = name.bytes().position(|byte| byte == b':')
+                && let prefix = &name.as_bytes()[..separator]
                 && prefix != b"xml"
                 && !used_prefixes.iter().any(|candidate| candidate == prefix)
             {
                 used_prefixes.push(prefix.to_vec());
             }
-            attributes.push((std::str::from_utf8(name)?.to_owned(), value));
-        }
+            attributes.push((name.to_owned(), value));
+            Ok(())
+        })?;
         Ok(Self {
             attributes,
             used_prefixes,
@@ -41257,6 +41392,92 @@ mod tests {
                 );
             }
             assert_eq!(work.normalized_output.lock().unwrap().emitted, added * 2);
+        }
+    }
+
+    #[test]
+    fn many_root_attributes_are_admitted_in_linear_probes() {
+        // A duplicate expanded name check that scans every earlier attribute
+        // makes about 200 million comparisons for 20000 attributes. Above 16
+        // attributes it hashes, one probe per attribute. Every check goes
+        // through repeats_expanded_name, so a check that bypasses it falls
+        // below the floor of one probe per attribute past the first 16, and
+        // one that scans exceeds the ceiling.
+        let count = 20_000;
+        let mut raw = String::from(r#"<w:p xmlns:w="urn:w" xmlns:q="urn:q""#);
+        for index in 0..count {
+            raw.push_str(&format!(r#" q:a{index}="1""#));
+        }
+        raw.push_str("/>");
+        let bindings = [("w", "urn:w"), ("q", "urn:q")];
+        let read = |raw: &str| {
+            let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());
+            let quick_xml::events::Event::Empty(element) = reader.read_event().unwrap() else {
+                panic!("root")
+            };
+            super::ATTRIBUTE_DUPLICATE_PROBES.with(|probes| probes.set(0));
+            let plan = super::RootAttributePlan::read(&element, &bindings);
+            (
+                plan.map(|plan| plan.attributes.len()),
+                super::ATTRIBUTE_DUPLICATE_PROBES.with(std::cell::Cell::get),
+            )
+        };
+        let (admitted, probes) = read(&raw);
+        assert_eq!(admitted.unwrap(), count);
+        assert!(
+            (count - 16..=2 * count).contains(&probes),
+            "{probes} probes for {count} attributes, from {} to {}",
+            count - 16,
+            2 * count
+        );
+        // A duplicate expanded name is refused with the same text below and
+        // above the linear limit, also under another prefix of the same
+        // namespace.
+        for (attributes, duplicate) in [
+            (r#" q:a1="1" q:a2="1" r:a1="1""#, "a1"),
+            (r#"{many} r:a3="1""#, "a3"),
+            (r#"{many} r:a39="1""#, "a39"),
+        ] {
+            let many = (0..40)
+                .map(|index| format!(r#" q:a{index}="1""#))
+                .collect::<String>();
+            let raw = format!(
+                r#"<w:p xmlns:w="urn:w" xmlns:q="urn:q" xmlns:r="urn:q"{}/>"#,
+                attributes.replace("{many}", &many)
+            );
+            let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());
+            let quick_xml::events::Event::Empty(element) = reader.read_event().unwrap() else {
+                panic!("root")
+            };
+            let bindings = [("w", "urn:w"), ("q", "urn:q"), ("r", "urn:q")];
+            let error = super::RootAttributePlan::read(&element, &bindings)
+                .err()
+                .expect("duplicate expanded name");
+            assert_eq!(
+                error.to_string(),
+                format!("invalid value: duplicate expanded root attribute `{duplicate}`")
+            );
+        }
+        // The same local name in another namespace, or in none, is not a
+        // duplicate, below and above the linear limit.
+        for attributes in [
+            r#" q:a1="1" s:a1="1" a1="1""#,
+            r#"{many} s:a3="1" a3="1" s:a39="1" a39="1""#,
+        ] {
+            let many = (0..40)
+                .map(|index| format!(r#" q:a{index}="1""#))
+                .collect::<String>();
+            let attributes = attributes.replace("{many}", &many);
+            let raw =
+                format!(r#"<w:p xmlns:w="urn:w" xmlns:q="urn:q" xmlns:s="urn:s"{attributes}/>"#);
+            let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());
+            let quick_xml::events::Event::Empty(element) = reader.read_event().unwrap() else {
+                panic!("root")
+            };
+            let bindings = [("w", "urn:w"), ("q", "urn:q"), ("s", "urn:s")];
+            let plan = super::RootAttributePlan::read(&element, &bindings)
+                .expect("distinct expanded names");
+            assert_eq!(plan.attributes.len(), attributes.matches('=').count());
         }
     }
 

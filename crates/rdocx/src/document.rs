@@ -3540,6 +3540,15 @@ struct FiniteHyperlinkFrame {
     phase: usize,
 }
 
+/// The nested namespace owners and modeled owner spans of one immutable main
+/// part, read once by a reply's parent read. Its anchor edit uses them only
+/// while the package still holds this same part.
+pub(crate) struct MainNamespaceAuthority {
+    part: Arc<Vec<u8>>,
+    owners: Vec<NestedNamespaceOwner>,
+    spans: Vec<ModeledOwnerSpan>,
+}
+
 #[derive(Clone, Debug)]
 struct ModeledOwnerSpan {
     local_name: &'static str,
@@ -4583,26 +4592,48 @@ fn hyperlink_owner_parent_bindings(
 ) -> Result<Option<Vec<(String, String)>>> {
     let mut reader = quick_xml::Reader::from_reader(xml);
     let displacement = story_xml_source_displacement(xml);
+    // Each open element names its scope in `scopes` and whether it owns it.
+    // The first is empty and stays empty. An element without declarations
+    // shares its parent's scope. An owned scope is dropped at its end tag.
     let mut scopes: Vec<Vec<(String, String)>> = vec![Vec::new()];
+    let mut open = vec![(0usize, false)];
+    let mut declared = Vec::new();
     loop {
         let before = displacement + reader.buffer_position() as usize;
         let event = reader
             .read_event()
             .map_err(|error| Error::Other(format!("invalid hyperlink parent scope: {error}")))?;
         if before == target {
-            return Ok(Some(scopes.last().cloned().unwrap_or_default()));
+            return Ok(Some(
+                scopes[open.last().map_or(0, |(scope, _)| *scope)].clone(),
+            ));
         }
         if before > target {
             return Ok(None);
         }
         match event {
             Event::Start(element) => {
-                let mut scope = scopes.last().cloned().unwrap_or_default();
-                apply_namespace_declarations(&element, &mut scope)?;
-                scopes.push(scope);
+                let parent = open.last().map_or(0, |(scope, _)| *scope);
+                // The same declarations in the same order, applied to an
+                // empty scope, then replayed on a copy of the parent scope.
+                declared.clear();
+                apply_namespace_declarations(&element, &mut declared)?;
+                if declared.is_empty() {
+                    open.push((parent, false));
+                } else {
+                    let mut scope = scopes[parent].clone();
+                    for (name, value) in declared.drain(..) {
+                        scope.retain(|(candidate, _)| candidate != &name);
+                        scope.push((name, value));
+                    }
+                    scopes.push(scope);
+                    open.push((scopes.len() - 1, true));
+                }
             }
             Event::End(_) => {
-                scopes.pop();
+                if let Some((_, true)) = open.pop() {
+                    scopes.pop();
+                }
             }
             Event::Eof => return Ok(None),
             _ => {}
@@ -5252,14 +5283,23 @@ fn marker_multiset_matches(
 }
 
 fn nested_modeled_namespace_owners(xml: &[u8]) -> Result<Vec<NestedNamespaceOwner>> {
+    nested_modeled_namespace_owners_with_spans(xml).map(|(owners, _)| owners)
+}
+
+/// [`nested_modeled_namespace_owners`] with the owner spans it read from `xml`.
+fn nested_modeled_namespace_owners_with_spans(
+    xml: &[u8],
+) -> Result<(Vec<NestedNamespaceOwner>, Vec<ModeledOwnerSpan>)> {
     note_staging_work(|work| work.scanned += xml.len());
     let spans = modeled_owner_spans(xml)?;
-    namespace_owners_from_spans(xml, &spans)
+    let owners = namespace_owners_from_spans(xml, &spans)?;
+    Ok((owners, spans))
 }
 
 /// Owner rows for spans already read from `xml`. The caller notes the scan.
-/// A whole part uses [`nested_modeled_namespace_owners`]. A frame uses
-/// [`note_frame_namespace_scan`] and does not add those bytes to `scanned`.
+/// A whole part uses [`nested_modeled_namespace_owners_with_spans`], which
+/// notes it there. A frame uses [`note_frame_namespace_scan`] and does not add
+/// those bytes to `scanned`.
 fn namespace_owners_from_spans(
     xml: &[u8],
     spans: &[ModeledOwnerSpan],
@@ -11203,6 +11243,318 @@ struct StorySource<'a> {
     xml: Cow<'a, [u8]>,
 }
 
+/// Every story source with its located range paragraphs, each with its
+/// source index, flow, span, location and namespace-closed bytes, and the
+/// main body's content and child spans.
+struct StoryRangeSources<'a> {
+    sources: Vec<StorySource<'a>>,
+    #[allow(clippy::type_complexity)] // Located paragraphs with their flow and source order.
+    paragraphs: Vec<(usize, usize, Range<usize>, ContentLocation, Vec<u8>)>,
+    content: Range<usize>,
+    children: Vec<Range<usize>>,
+    /// The bounds a parent read closed, when it listed and closed only its
+    /// reach and bounds. None without a parent, and when a parent read fell
+    /// back to every paragraph.
+    parent_bounds: Option<ParentBounds>,
+}
+
+/// Per flow of a parent-limited read, keyed by the source index and flow
+/// that `story_range_paragraph_sources` gives, the first and last start of a
+/// paragraph inside the parent's bounds. A flow read whole has the bound
+/// [`WHOLE_FLOW`]. A flow without an entry closes no paragraph, as in an
+/// unrelated header whose marker scan finds no parent marker, for which
+/// `parent_marker_starts` gives an empty list. A source for which it gives
+/// None, a footnote, endnote or comments part or one whose marker scan failed,
+/// has no entries and is closed whole anyway.
+pub(crate) type ParentBounds = HashMap<(usize, usize), (usize, usize)>;
+
+/// The bound of a flow that a parent read closes whole, because its holder
+/// starts inside a paragraph in bounds. It spans every offset.
+const WHOLE_FLOW: (usize, usize) = (0, usize::MAX);
+
+/// Widen the bound of `flow` so that it holds the paragraph starting at
+/// `start`.
+fn widen_parent_bound(bounds: &mut ParentBounds, flow: (usize, usize), start: usize) {
+    let bound = bounds.entry(flow).or_insert((start, start));
+    bound.0 = bound.0.min(start);
+    bound.1 = bound.1.max(start);
+}
+
+/// Whether the paragraph starting at `start` in `flow` is inside `bounds`.
+pub(crate) fn in_parent_bounds(bounds: &ParentBounds, flow: (usize, usize), start: usize) -> bool {
+    bounds
+        .get(&flow)
+        .is_some_and(|(first, last)| (*first..=*last).contains(&start))
+}
+
+/// The owners of one story source not seen before, in start order, each with
+/// its flow: its own start, or for a table cell that of the innermost other
+/// owner holding it.
+#[allow(clippy::type_complexity)] // Owners with their story identities, and their flows.
+fn story_source_owners(
+    source: &StorySource<'_>,
+    seen: &mut HashSet<(StoryKind, String, usize)>,
+) -> Result<(Vec<(StoryId, StoryOwnerSpan)>, Vec<usize>)> {
+    let mut owners = Vec::new();
+    let mut flows = Vec::new();
+    // Owners come in start order, so the open non-cell owners nest.
+    let mut holders = Vec::<Range<usize>>::new();
+    for owner in scan_story_owners(source.xml.as_ref(), source.root_kind, false, None)? {
+        while holders
+            .last()
+            .is_some_and(|holder| holder.end <= owner.full.start)
+        {
+            holders.pop();
+        }
+        let flow = match holders.last() {
+            Some(holder) if owner.kind == StoryKind::TableCell => holder.start,
+            _ => owner.full.start,
+        };
+        if owner.kind != StoryKind::TableCell {
+            holders.push(owner.full.clone());
+        }
+        let identity = (owner.kind, source.part_name.clone(), owner.owner_index);
+        if !seen.insert(identity) {
+            continue;
+        }
+        let story = StoryId {
+            kind: owner.kind,
+            part_name: source.part_name.clone(),
+            owner_index: owner.owner_index,
+            fingerprint: owner.fingerprint,
+        };
+        owners.push((story, owner));
+        flows.push(flow);
+    }
+    Ok((owners, flows))
+}
+
+/// The starts of the parent's markers in `source`, when the parent limit
+/// applies to it and its whole marker scan succeeds. A save refuses a typed
+/// fault in a footnote part instead of keeping it verbatim, endnote parts are
+/// read whole as a precaution, and the comments part is read whole so that
+/// comment content, including a text box inside a comment that native
+/// opening does not validate, refuses as before. So a note or comment source
+/// gets None and is closed whole, as a marker scan failure closes it.
+fn parent_marker_starts(source: &StorySource<'_>, parent: Option<i32>) -> Option<Vec<usize>> {
+    let id = parent.filter(|_| {
+        !matches!(
+            source.root_kind,
+            StoryKind::Footnote | StoryKind::Endnote | StoryKind::Comment
+        )
+    })?;
+    let markers = crate::comments::comment_source_markers(source.xml.as_ref()).ok()?;
+    Some(
+        markers
+            .into_iter()
+            .filter(|marker| marker.id == id)
+            .map(|marker| marker.span.start)
+            .collect(),
+    )
+}
+
+/// Split the owners into those overlapping `reach`, the range from the
+/// first to the last marker, with their flows, and the rest. Only the first
+/// are scanned for paragraphs, which covers every paragraph of a flow
+/// between the first and last paragraph holding a marker. A source without
+/// markers has no reach, so every owner is in the rest.
+#[allow(clippy::type_complexity)] // Owners with their flows, reached and not.
+fn split_parent_reach(
+    owners: Vec<(StoryId, StoryOwnerSpan)>,
+    flows: Vec<usize>,
+    reach: Option<(usize, usize)>,
+) -> (
+    Vec<(StoryId, StoryOwnerSpan)>,
+    Vec<usize>,
+    Vec<((StoryId, StoryOwnerSpan), usize)>,
+) {
+    let mut reached = (Vec::new(), Vec::new());
+    let mut rest = Vec::new();
+    for (entry, flow) in owners.into_iter().zip(flows) {
+        if reach.is_some_and(|(first, last)| entry.1.full.start <= last && first < entry.1.full.end)
+        {
+            reached.0.push(entry);
+            reached.1.push(flow);
+        } else {
+            rest.push((entry, flow));
+        }
+    }
+    (reached.0, reached.1, rest)
+}
+
+#[cfg(test)]
+thread_local! {
+    // Parent listings that `comment_story_range_paragraphs` repeated without
+    // the parent limit because the namespace-restored main bytes differ from
+    // the canonical bytes.
+    pub(crate) static RESTORED_MAIN_RELISTS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    // Calls of `starts_before_flow`, the nesting check's comparison of a
+    // closed paragraph with a flow.
+    static NESTING_COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    // Calls of `paragraph_holds_parent_markers`, the marker check's
+    // comparison of a paragraph with the parent's markers.
+    static MARKER_COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// Whether the paragraph `span` reaches the parent markers from `first` to
+/// `last`: it starts between them, or it starts before the first and holds
+/// it. A paragraph that holds any marker does one or the other. Every
+/// comparison of a paragraph with the markers in the marker check goes
+/// through it, so tests count them.
+fn paragraph_holds_parent_markers(span: &Range<usize>, first: usize, last: usize) -> bool {
+    #[cfg(test)]
+    MARKER_COMPARISONS.with(|count| count.set(count.get() + 1));
+    (first..=last).contains(&span.start) || (span.start < first && first < span.end)
+}
+
+/// Whether the closed paragraph `span` starts before the holder of `flow`.
+/// Every comparison of a closed paragraph with a flow in the nesting check
+/// goes through it, so tests count them.
+fn starts_before_flow(span: &Range<usize>, flow: usize) -> bool {
+    #[cfg(test)]
+    NESTING_COMPARISONS.with(|count| count.set(count.get() + 1));
+    span.start < flow
+}
+
+/// The steps a binary search over `len` items takes.
+#[cfg(test)]
+fn search_steps(len: usize) -> usize {
+    (usize::BITS - len.leading_zeros()) as usize
+}
+
+/// Widen the bounds of each flow of `source_index` to every paragraph that
+/// holds a parent marker, as a scan of each closed paragraph would find it,
+/// and every paragraph that starts between the first and the last marker,
+/// as one between a block or row level start and its end does. A paragraph
+/// that holds a marker either starts between the first and the last or
+/// starts before the first and holds it, so each paragraph is compared
+/// with the first and the last marker only. It takes those two and never
+/// the markers themselves.
+fn add_parent_marker_bounds(
+    bounds: &mut ParentBounds,
+    source_index: usize,
+    (first, last): (usize, usize),
+    spans: &[Vec<(ContentLocation, Range<usize>)>],
+    flows: &[usize],
+) {
+    for (story_spans, flow) in spans.iter().zip(flows) {
+        for (_, span) in story_spans {
+            if paragraph_holds_parent_markers(span, first, last) {
+                widen_parent_bound(bounds, (source_index, *flow), span.start);
+            }
+        }
+    }
+}
+
+/// Admit whole every flow whose holder starts inside a paragraph in bounds,
+/// such as a text box with its table cells. Nesting is physical, so a flow
+/// nested at any depth starts inside one of those paragraphs and one pass
+/// finds them all. Returns the owners outside the reach that belong to such
+/// a flow, which must be listed too. The closed paragraphs are sorted by
+/// start once, with the furthest end among each prefix, so each flow takes
+/// one binary search however the paragraphs nest.
+fn admit_nested_flows(
+    bounds: &mut ParentBounds,
+    source_index: usize,
+    spans: &[Vec<(ContentLocation, Range<usize>)>],
+    flows: &[usize],
+    rest: Vec<((StoryId, StoryOwnerSpan), usize)>,
+) -> Vec<((StoryId, StoryOwnerSpan), usize)> {
+    let mut closed = spans
+        .iter()
+        .zip(flows)
+        .flat_map(|(story_spans, flow)| {
+            story_spans
+                .iter()
+                .filter(|(_, span)| in_parent_bounds(bounds, (source_index, *flow), span.start))
+                .map(|(_, span)| span.clone())
+        })
+        .collect::<Vec<_>>();
+    closed.sort_unstable_by_key(|span| span.start);
+    let furthest = closed
+        .iter()
+        .scan(0, |end, span| {
+            *end = span.end.max(*end);
+            Some(*end)
+        })
+        .collect::<Vec<_>>();
+    // A paragraph holds the flow when it starts before the flow and ends
+    // after it, so the flow is nested when the furthest end among the
+    // paragraphs starting before it lies past it.
+    let nested = |flow: usize| {
+        let before = closed.partition_point(|span| starts_before_flow(span, flow));
+        before > 0 && flow < furthest[before - 1]
+    };
+    for flow in flows.iter().chain(rest.iter().map(|(_, flow)| flow)) {
+        if nested(*flow) {
+            bounds.insert((source_index, *flow), WHOLE_FLOW);
+        }
+    }
+    rest.into_iter()
+        .filter(|(_, flow)| bounds.get(&(source_index, *flow)) == Some(&WHOLE_FLOW))
+        .collect()
+}
+
+/// Whether the raw marker scan of `xml` could see different parent markers
+/// than the typed read, so that a parent-limited read is unsafe. It answers
+/// true when `rdocx_oxml::text::admit_story_xml`, the shared admission check,
+/// refuses the part, and when any namespace declaration's raw value, prefixed
+/// or default, holds a byte that attribute value normalization rewrites: an
+/// entity or character reference, or a literal TAB, LF or CR. The shared
+/// admission check refuses a part that is not valid UTF-8, which covers
+/// every name, attribute key, namespace declaration prefix, text, comment,
+/// CDATA section, reference, processing instruction and XML declaration, a
+/// tokenizer or namespace binding error and a document type or entity
+/// declaration. Per attribute of every element it refuses a malformed
+/// attribute, including a duplicate key or namespace declaration, a value
+/// that does not decode by the typed read's rules, an unbound prefix and a
+/// second attribute with the same expanded name, comparing namespaces by
+/// their raw declaration values. The typed read compares them after XML 1.0
+/// attribute value normalization, which resolves references and turns a
+/// TAB, LF or CR, and a CR LF pair, into a space, and changes nothing else.
+/// So with neither in any declaration value the two agree on every expanded
+/// name, and with one the part goes to the complete read. The admission pass
+/// reports a TAB, LF or CR in a declaration value itself, so whitespace
+/// between elements, in text or after the XML declaration costs no further
+/// pass. A second tokenizer pass looks for a reference in a declaration
+/// value, run only on a part that holds `&`. The raw marker scan also
+/// resolves raw values and keeps the last duplicate declaration, while the
+/// complete read decodes values and refuses duplicates, so either can hide
+/// a parent marker from the bounds. A false answer does not mean the part is
+/// valid. A paragraph outside the bounds is not validated by the typed read.
+fn story_source_needs_complete_read(xml: &[u8]) -> bool {
+    let Ok(declares_whitespace) = rdocx_oxml::text::admit_story_xml(xml) else {
+        return true;
+    };
+    declares_whitespace
+        || xml.contains(&b'&') && {
+            #[cfg(test)]
+            REFERENCE_SCANS.with(|scans| scans.set(scans.get() + 1));
+            let mut reader = quick_xml::Reader::from_reader(xml);
+            loop {
+                match reader.read_event() {
+                    Ok(Event::Start(element) | Event::Empty(element)) => {
+                        if element.attributes().flatten().any(|attribute| {
+                            let key = attribute.key.as_ref();
+                            (key == b"xmlns" || key.starts_with(b"xmlns:"))
+                                && attribute.value.contains(&b'&')
+                        }) {
+                            break true;
+                        }
+                    }
+                    Ok(Event::Eof) | Err(_) => break false,
+                    Ok(_) => {}
+                }
+            }
+        }
+}
+
+#[cfg(test)]
+thread_local! {
+    // Second tokenizer passes of `story_source_needs_complete_read`.
+    pub(crate) static REFERENCE_SCANS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
 pub(crate) struct TextBoxCacheParagraph {
     pub(crate) location: ContentLocation,
     pub(crate) xml: Vec<u8>,
@@ -11267,7 +11619,7 @@ struct MainBodyScans {
 }
 
 #[derive(Clone)]
-struct BodyBlockScan {
+pub(crate) struct BodyBlockScan {
     bytes: Vec<u8>,
     owners: Vec<StoryOwnerSpan>,
     items: Option<Vec<StoryItemSpan>>,
@@ -11313,7 +11665,7 @@ enum StandaloneParagraphKeys {
 }
 
 #[derive(Clone, Copy)]
-enum StandaloneParagraphSelector {
+pub(crate) enum StandaloneParagraphSelector {
     Paragraph,
     Cell([usize; 3]),
 }
@@ -11399,7 +11751,7 @@ pub(crate) struct CommentParagraphRead<'a> {
 #[cfg(test)]
 thread_local! {
     // Actual reader calls, positive hits, key bytes copied, owned clones and model loans.
-    static STANDALONE_VALUE_WORK: std::cell::Cell<[usize; 5]> = const { std::cell::Cell::new([0; 5]) };
+    pub(crate) static STANDALONE_VALUE_WORK: std::cell::Cell<[usize; 5]> = const { std::cell::Cell::new([0; 5]) };
 }
 
 impl<'a> CommentParagraphRead<'a> {
@@ -11468,18 +11820,20 @@ impl<'a> CommentParagraphRead<'a> {
         }
     }
 
-    pub(crate) fn read(
+    /// The model hint for `location`, advancing past it. A caller that
+    /// passes `location` without a value calls it alone, so later reads keep
+    /// their hints.
+    pub(crate) fn select(
         &mut self,
         location: &ContentLocation,
-        xml: &[u8],
-    ) -> Result<CommentParagraphValue> {
+    ) -> Option<(&Arc<BodyBlockScan>, StandaloneParagraphSelector)> {
         let direct = location.story.kind == StoryKind::Body
             && location.story.part_name == self.main_part
             && location.story.owner_index == 0
             && location.item_kind == StoryItemKind::Paragraph
             && !location.is_end
             && location.index_path.len() == 1;
-        let selected = if direct {
+        if direct {
             let candidate = self.candidates.get(self.next_paragraph);
             self.next_paragraph += 1;
             candidate.map(|block| (block, StandaloneParagraphSelector::Paragraph))
@@ -11502,10 +11856,18 @@ impl<'a> CommentParagraphRead<'a> {
                 })
         } else {
             None
-        };
-        let candidate = selected.and_then(|(block, selector)| {
+        }
+    }
+
+    pub(crate) fn read(
+        &mut self,
+        location: &ContentLocation,
+        xml: &[u8],
+    ) -> Result<CommentParagraphValue> {
+        let selected = self.select(location);
+        let candidate = selected.as_ref().and_then(|(block, selector)| {
             let model = block.staged.as_ref()?;
-            Some((block, model, selector, selector.resolve(model)?))
+            Some((block, model, *selector, selector.resolve(model)?))
         });
         let hit = candidate.is_some_and(|(block, model, selector, _)| {
             block.standalone_value.get().is_some_and(|cell| {
@@ -14345,31 +14707,35 @@ fn bytes_declare_namespace(bytes: &[u8]) -> bool {
 }
 
 /// The root start tag of emitted item bytes binds `w` to a namespace other
-/// than Word. Only the root start tag is scanned, so a matching byte sequence
-/// inside a text run or opaque payload cannot disable the span check.
-#[cfg(debug_assertions)]
+/// than Word, or does not parse. Bytes without an element bind nothing. Only
+/// the root start tag is read, with its
+/// attribute values decoded, so a matching byte sequence inside a text run or
+/// opaque payload cannot disable the span check or the public writer proof
+/// in `main_writer_is_public`.
 fn root_declares_foreign_word(bytes: &[u8]) -> bool {
-    let Some(end) = bytes.iter().position(|byte| *byte == b'>') else {
-        return false;
-    };
-    let root = &bytes[..end];
-    const NEEDLE: &[u8] = b"xmlns:w=\"";
-    let mut cursor = 0usize;
-    while let Some(offset) = root[cursor..]
-        .windows(NEEDLE.len())
-        .position(|window| window == NEEDLE)
-    {
-        let value_start = cursor + offset + NEEDLE.len();
-        let Some(length) = root[value_start..].iter().position(|byte| *byte == b'"') else {
-            return true;
-        };
-        let value = &root[value_start..value_start + length];
-        if value != WORD_NAMESPACE.as_bytes() {
-            return true;
+    let mut reader = quick_xml::Reader::from_reader(bytes);
+    let mut buffer = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buffer) {
+            Ok(Event::Start(element) | Event::Empty(element)) => {
+                return !element.attributes().all(|attribute| {
+                    attribute.is_ok_and(|attribute| {
+                        attribute.key.as_ref() != b"xmlns:w"
+                            || attribute
+                                .decoded_and_normalized_value(
+                                    XmlVersion::Implicit1_0,
+                                    element.decoder(),
+                                )
+                                .is_ok_and(|value| value == WORD_NAMESPACE)
+                    })
+                });
+            }
+            // Bytes holding no element bind nothing.
+            Ok(Event::Eof) => return false,
+            Err(_) => return true,
+            Ok(_) => buffer.clear(),
         }
-        cursor = value_start + length + 1;
     }
-    false
 }
 
 fn scoped_normalization_context(
@@ -31911,8 +32277,11 @@ impl Document {
             .unchanged_main_part
             .get_or_init(|| self.unchanged_main_part_checks().ok())
             .as_ref()?;
+        // `opened_main_still_serializes` matched the current writer against
+        // the opening proof earlier in this call, on this unchanged model.
         if unchanged.body_namespace_bindings != self.body_namespace_bindings
-            || self.serialized_main_part_matches(&unchanged.xml).ok() != Some(true)
+            || (kept.serialization_proof.as_deref() != Some(unchanged.xml.as_slice())
+                && self.serialized_main_part_matches(&unchanged.xml).ok() != Some(true))
         {
             return None;
         }
@@ -38385,6 +38754,7 @@ impl Document {
         anchor: RangeAnchor<'_>,
         label: &str,
         endpoint_probe: bool,
+        namespace: Option<&MainNamespaceAuthority>,
     ) -> Result<()> {
         let start = &range.start.location;
         let end = &range.end.location;
@@ -38535,7 +38905,7 @@ impl Document {
         }
         let updated = match anchor {
             RangeAnchor::Comment(id) if !endpoint_probe => {
-                self.comment_move_source_with_namespaces(&part_name, updated, id, &[])?
+                self.comment_move_source_with_namespaces(&part_name, updated, id, &[], namespace)?
             }
             _ => updated,
         };
@@ -38556,7 +38926,7 @@ impl Document {
                 "comment move has no selected reference run".into(),
             ));
         }
-        let (sources, _) = self.story_range_paragraph_sources()?;
+        let sources = self.story_range_paragraph_sources(None)?.sources;
         let mut result = CommentMoveSource {
             parts: Vec::new(),
             starts: Vec::new(),
@@ -38714,8 +39084,13 @@ impl Document {
                 a9_lookup_candidate("move_comment_story_range.candidate.6");
                 updated.drain(span.clone());
             }
-            let updated =
-                self.comment_move_source_with_namespaces(&part.name, updated, id, &source.ids)?;
+            let updated = self.comment_move_source_with_namespaces(
+                &part.name,
+                updated,
+                id,
+                &source.ids,
+                None,
+            )?;
             set_story_source_xml(self, &part.name, updated)?;
         }
         Ok(())
@@ -38729,7 +39104,7 @@ impl Document {
         id: i32,
     ) -> Result<String> {
         let mut probe = self.clone_for_staging();
-        probe.anchor_story_range(target, RangeAnchor::Comment(id), "comment", true)?;
+        probe.anchor_story_range(target, RangeAnchor::Comment(id), "comment", true, None)?;
         let endpoints = [&target.start, &target.end]
             .map(|position| {
                 #[cfg(test)]
@@ -38857,7 +39232,7 @@ impl Document {
             start: rebase(&target.start, &endpoints[0])?,
             end: rebase(&target.end, &endpoints[1])?,
         };
-        self.anchor_story_range(&rebound, RangeAnchor::Comment(id), "comment", false)?;
+        self.anchor_story_range(&rebound, RangeAnchor::Comment(id), "comment", false, None)?;
         let expected = self
             .comment_anchor_text(id)?
             .ok_or_else(|| Error::Other("comment move lost the destination skeleton".into()))?;
@@ -38907,7 +39282,7 @@ impl Document {
         for (span, bytes) in edits.into_iter().rev() {
             xml.splice(span, bytes.iter().copied());
         }
-        let xml = self.comment_move_source_with_namespaces(&part, xml, id, &[])?;
+        let xml = self.comment_move_source_with_namespaces(&part, xml, id, &[], None)?;
         set_story_source_xml(self, &part, xml)
     }
 
@@ -38920,6 +39295,7 @@ impl Document {
         xml: Vec<u8>,
         id: i32,
         source_removal: &[i32],
+        namespace: Option<&MainNamespaceAuthority>,
     ) -> Result<Vec<u8>> {
         if part != self.doc_part_name {
             return Ok(xml);
@@ -38931,7 +39307,7 @@ impl Document {
         // Apply the same proved source edits to the original namespace authority.
         // Whole transported runs disappear, while mixed source runs keep their
         // declarations and every non-reference child in their original order.
-        let mut remaining_source = original.to_vec();
+        let mut remaining_source = Cow::Borrowed(original);
         if !source_removal.is_empty() {
             let selected = crate::comments::comment_source_markers(original)?
                 .into_iter()
@@ -38939,13 +39315,32 @@ impl Document {
                 .map(|marker| marker.span)
                 .collect::<Vec<_>>();
             let edits = comment_move_source_edits(original, &selected)?.spans;
+            let remaining = remaining_source.to_mut();
             for span in edits.into_iter().rev() {
-                remaining_source.drain(span);
+                remaining.drain(span);
             }
         }
-        let original = remaining_source.as_slice();
-        let mut owners = nested_modeled_namespace_owners(original)?;
-        let original_spans = modeled_owner_spans(original)?;
+        let original = remaining_source.as_ref();
+        // Owners and spans read earlier in this call from this same package
+        // part are those a fresh read of these unedited bytes would give.
+        // The reply, the only caller passing them, removes no source today.
+        // A caller that removes source edits `original` above, so the earlier
+        // owners and spans no longer describe it and are not reused.
+        let reused = namespace.filter(|namespace| {
+            source_removal.is_empty()
+                && self
+                    .package
+                    .get_part_shared(part)
+                    .is_some_and(|current| Arc::ptr_eq(current, &namespace.part))
+        });
+        let read;
+        let (mut owners, original_spans) = match reused {
+            Some(namespace) => (namespace.owners.clone(), namespace.spans.as_slice()),
+            None => {
+                read = nested_modeled_namespace_owners_with_spans(original)?;
+                (read.0, read.1.as_slice())
+            }
+        };
         let spans = modeled_owner_spans(&xml)?;
         for owner in &mut owners {
             let has_pair = |source: &[u8], span: &ModeledOwnerSpan| -> Result<bool> {
@@ -39011,7 +39406,8 @@ impl Document {
                 )?;
             }
         }
-        replay_nested_namespace_declarations(&xml, &owners)
+        // `spans` is the complete owner scan of these exact bytes.
+        replay_nested_namespace_declarations_with_spans(&xml, &owners, Some(&spans))
     }
 
     fn story_range_marker_spans(
@@ -39577,7 +39973,11 @@ impl Document {
     }
 
     pub(crate) fn text_box_cache_paragraphs(&self) -> Result<Vec<TextBoxCacheParagraph>> {
-        let (sources, paragraphs) = self.story_range_paragraph_sources()?;
+        let StoryRangeSources {
+            sources,
+            paragraphs,
+            ..
+        } = self.story_range_paragraph_sources(None)?;
         let text_boxes = sources
             .iter()
             .map(|source| {
@@ -39685,6 +40085,7 @@ impl Document {
             self.document.to_xml()?,
             id,
             &[],
+            None,
         )?;
         let part = self.doc_part_name.clone();
         set_story_source_xml(self, &part, xml)?;
@@ -39701,17 +40102,47 @@ impl Document {
     pub(crate) fn namespace_restored_main_source(&self) -> Result<Vec<u8>> {
         let canonical = self.main_part_with_body_spans()?.0;
         note_transaction_output("namespace_current_writer", canonical.len());
-        let original = self
-            .package
-            .get_part(&self.doc_part_name)
-            .ok_or_else(|| Error::Other("rich comment projection has no main source".into()))?;
-        let mut namespace_owners = nested_modeled_namespace_owners(original)?;
+        self.namespace_restored_main_source_from(canonical, false)
+            .map(|(restored, _)| restored)
+    }
+
+    /// [`Self::namespace_restored_main_source`] for `canonical`, the current
+    /// main writer bytes this same unchanged document produced in this call.
+    /// With `keep`, the main part's namespace owners and owner spans it read
+    /// follow, moved out rather than copied.
+    fn namespace_restored_main_source_from(
+        &self,
+        canonical: Vec<u8>,
+        keep: bool,
+    ) -> Result<(Vec<u8>, Option<MainNamespaceAuthority>)> {
+        let part = Arc::clone(
+            self.package
+                .get_part_shared(&self.doc_part_name)
+                .ok_or_else(|| Error::Other("rich comment projection has no main source".into()))?,
+        );
+        let authority = |owners, spans| {
+            keep.then(|| MainNamespaceAuthority {
+                part: Arc::clone(&part),
+                owners,
+                spans,
+            })
+        };
+        let original = part.as_slice();
+        let (namespace_owners, original_spans) =
+            nested_modeled_namespace_owners_with_spans(original)?;
         if namespace_owners.is_empty() {
-            return Ok(canonical);
+            return Ok((canonical, authority(namespace_owners, original_spans)));
         }
-        let canonical_spans = modeled_owner_spans(&canonical)?;
+        // Equal bytes have the same owner spans.
+        let changed_spans;
+        let canonical_spans = if canonical.as_slice() == original {
+            original_spans.as_slice()
+        } else {
+            changed_spans = modeled_owner_spans(&canonical)?;
+            changed_spans.as_slice()
+        };
         let mut needed = Vec::new();
-        for owner in namespace_owners.drain(..) {
+        for owner in &namespace_owners {
             let original_scope = story_namespace_scope_at(original, owner.source.start)?;
             let original_owner = close_content_fragment_namespaces(
                 &original[owner.source.clone()],
@@ -39741,13 +40172,13 @@ impl Document {
                 }
             }
             if redundant != 1 {
-                needed.push(owner);
+                needed.push(owner.clone());
             }
         }
         let restored = replay_nested_namespace_declarations(&canonical, &needed)?;
         note_transaction_buffer("namespace_replay_output", restored.len());
         if restored == canonical {
-            return Ok(canonical);
+            return Ok((canonical, authority(namespace_owners, original_spans)));
         }
         let (boundaries, _) = comment_namespace_source_boundaries(&canonical, &restored)?
             .ok_or_else(|| {
@@ -39769,7 +40200,7 @@ impl Document {
                 "rich comment namespace replay changes story ownership".into(),
             ));
         }
-        Ok(restored)
+        Ok((restored, authority(namespace_owners, original_spans)))
     }
 
     /// Snapshot advisory paragraph values once after checked source traversal.
@@ -39787,19 +40218,63 @@ impl Document {
     /// The checked range paragraphs in story order, each with its flow, as
     /// the source index and flow that `story_range_paragraph_sources` gives,
     /// and its offset in that source, which orders the paragraphs of a flow.
+    /// With `parent`, the main part's namespace owners and owner spans follow.
+    ///
+    /// With `parent`, only the paragraphs `story_range_paragraph_sources`
+    /// closes for it carry a source, and the others carry an empty one. That
+    /// marker reach reads the canonical main bytes. When the namespace-restored
+    /// main bytes differ from them, which can turn a raw alias into a Word
+    /// marker, every paragraph is listed and closed again as without `parent`.
+    /// The returned bounds are those the listing closed, present only when
+    /// the parent limit held, so that the caller reads every value otherwise.
     #[allow(clippy::type_complexity)] // Located paragraphs with their flow and source order.
     pub(crate) fn comment_story_range_paragraphs(
         &self,
-    ) -> Result<Vec<((usize, usize), usize, ContentLocation, Vec<u8>)>> {
-        let (_, paragraphs) = self.story_range_paragraph_sources()?;
+        parent: Option<i32>,
+    ) -> Result<(
+        Vec<((usize, usize), usize, ContentLocation, Vec<u8>)>,
+        Option<MainNamespaceAuthority>,
+        Option<ParentBounds>,
+    )> {
+        let StoryRangeSources {
+            sources,
+            mut paragraphs,
+            content,
+            children,
+            mut parent_bounds,
+        } = self.story_range_paragraph_sources(parent)?;
+        // The main story source is the current main writer bytes, the same
+        // bytes `namespace_restored_main_source` would write again.
+        let main = sources
+            .into_iter()
+            .next()
+            .ok_or_else(|| Error::Other("comment story sources have no main part".into()))?
+            .xml
+            .into_owned();
+        // A parent read compares the main writer bytes when they are proved to
+        // be the public writer bytes. Otherwise the public writer runs.
+        let public = parent
+            .is_some()
+            .then(|| self.main_writer_is_public(&main, &content, &children))
+            .flatten();
+        let canonical = match public {
+            Some(public) => public,
+            None => self.document.to_xml()?,
+        };
+        let (restored, authority) =
+            self.namespace_restored_main_source_from(main, parent.is_some())?;
+        if parent_bounds.is_some() && restored != canonical {
+            #[cfg(test)]
+            RESTORED_MAIN_RELISTS.with(|count| count.set(count.get() + 1));
+            paragraphs = self.story_range_paragraph_sources(None)?.paragraphs;
+            parent_bounds = None;
+        }
         let mut paragraphs = paragraphs
             .into_iter()
             .map(|(source, flow, span, location, xml)| ((source, flow), span.start, location, xml))
             .collect::<Vec<_>>();
-        let canonical = self.document.to_xml()?;
-        let restored = self.namespace_restored_main_source()?;
         if restored == canonical {
-            return Ok(paragraphs);
+            return Ok((paragraphs, authority, parent_bounds));
         }
         let (boundaries, _) = comment_namespace_source_boundaries(&canonical, &restored)?
             .ok_or_else(|| {
@@ -39850,9 +40325,55 @@ impl Document {
             let scope = scopes.get(&start).ok_or_else(|| {
                 Error::Other("rich comment paragraph namespace scope was not inventoried".into())
             })?;
-            *xml = close_content_fragment_namespaces(&restored[start..end], scope)?;
+            // A paragraph a parent read did not close stays without a source.
+            if !xml.is_empty() {
+                *xml = close_content_fragment_namespaces(&restored[start..end], scope)?;
+            }
         }
-        Ok(paragraphs)
+        Ok((paragraphs, authority, parent_bounds))
+    }
+
+    /// A copy of `main`, the main writer bytes of this unchanged document with
+    /// its body `content` and `children` spans, when it equals what the
+    /// public writer `to_xml` would write. The public writer writes the same frame,
+    /// checked here, and the same bytes for every child whose root does not
+    /// declare a foreign `w`, the invariant `body_spans_from_main_writer`
+    /// asserts in debug builds. A conditional `w14` root declaration would
+    /// leave the bytes unchanged. Any other case returns `None`.
+    ///
+    /// Skipping `to_xml` skips no refusal. `body_frame_xml` runs the same
+    /// whole-part writer entry, with its resource admission, and each child
+    /// span holds the writer's output for that same immutable child, which
+    /// the writer already produced without error.
+    fn main_writer_is_public(
+        &self,
+        main: &[u8],
+        content: &Range<usize>,
+        children: &[Range<usize>],
+    ) -> Option<Vec<u8>> {
+        let contiguous = (children.is_empty() == content.is_empty())
+            && children
+                .first()
+                .is_none_or(|first| first.start == content.start)
+            && children.last().is_none_or(|last| last.end == content.end)
+            && children.windows(2).all(|pair| pair[0].end == pair[1].start);
+        if !contiguous
+            || !children.iter().all(|child| {
+                main.get(child.clone())
+                    .is_some_and(|bytes| !root_declares_foreign_word(bytes))
+            })
+        {
+            return None;
+        }
+        let (head, tail) = self.document.body_frame_xml().ok()?;
+        if main.get(..content.start) != Some(head.as_slice())
+            || main.get(content.end..) != Some(tail.as_slice())
+        {
+            return None;
+        }
+        let mut declared = main.to_vec();
+        (rdocx_oxml::text::declare_w14_on_part_root(&mut declared).is_ok() && declared == main)
+            .then_some(declared)
     }
 
     #[doc(hidden)]
@@ -39872,8 +40393,7 @@ impl Document {
     pub(crate) fn story_range_located_paragraphs(
         &self,
     ) -> Result<Vec<(usize, usize, Range<usize>, ContentLocation, Vec<u8>)>> {
-        let (_sources, paragraphs) = self.story_range_paragraph_sources()?;
-        Ok(paragraphs)
+        Ok(self.story_range_paragraph_sources(None)?.paragraphs)
     }
 
     /// List every checked range paragraph in story order, with the index of
@@ -39886,77 +40406,119 @@ impl Document {
     ///
     /// Stories keep the identities and order of [`Self::stories`]. Each source
     /// is scanned for its owners once and its paragraph scopes are inventoried
-    /// in one pass.
-    #[allow(clippy::type_complexity)] // Sources and their located paragraph spans form one inventory.
-    fn story_range_paragraph_sources(
-        &self,
-    ) -> Result<(
-        Vec<StorySource<'_>>,
-        Vec<(usize, usize, Range<usize>, ContentLocation, Vec<u8>)>,
-    )> {
-        let sources = self.story_sources()?;
+    /// in one pass. The main body's content and child spans follow.
+    ///
+    /// With `parent`, the steps below run per source. `story_source_owners`
+    /// lists its owners and `parent_marker_starts` finds the parent's markers
+    /// when the limit applies. `split_parent_reach` keeps the owners that
+    /// overlap the range of those markers, `add_parent_marker_bounds` bounds
+    /// each flow by its marker paragraphs and every paragraph that starts
+    /// between the first and last marker, and `admit_nested_flows` closes
+    /// whole every flow whose holder starts inside a paragraph in bounds.
+    /// Every other listed paragraph keeps an empty source. A footnote,
+    /// endnote or comments part, and a source whose marker scan fails, lists
+    /// and closes every paragraph. When `story_source_needs_complete_read`
+    /// flags any story source, because `admit_story_xml`, with its whole part
+    /// UTF-8 check and its namespace-aware tokenizer pass, refuses it or
+    /// finds a literal TAB, LF or CR in a namespace declaration's raw value,
+    /// prefixed or default, or a second tokenizer pass finds an entity or
+    /// character reference there, every paragraph of every source is listed
+    /// and closed and `parent_bounds` is None.
+    fn story_range_paragraph_sources(&self, parent: Option<i32>) -> Result<StoryRangeSources<'_>> {
+        let (sources, content, children) = self.spanned_story_sources()?;
+        let parent = parent.filter(|_| {
+            !sources
+                .iter()
+                .any(|source| story_source_needs_complete_read(&source.xml))
+        });
         let mut paragraphs = Vec::new();
         let mut seen = HashSet::new();
         let mut story_index = 0usize;
+        let mut bounds = ParentBounds::new();
         for (source_index, source) in sources.iter().enumerate() {
             let source_xml = source.xml.as_ref();
-            let mut owners = Vec::new();
-            let mut flows = Vec::new();
-            // Owners come in start order, so the open non-cell owners nest.
-            let mut holders = Vec::<Range<usize>>::new();
-            for owner in scan_story_owners(source_xml, source.root_kind, false, None)? {
-                while holders
-                    .last()
-                    .is_some_and(|holder| holder.end <= owner.full.start)
-                {
-                    holders.pop();
-                }
-                let flow = match holders.last() {
-                    Some(holder) if owner.kind == StoryKind::TableCell => holder.start,
-                    _ => owner.full.start,
-                };
-                if owner.kind != StoryKind::TableCell {
-                    holders.push(owner.full.clone());
-                }
-                let identity = (owner.kind, source.part_name.clone(), owner.owner_index);
-                if !seen.insert(identity) {
-                    continue;
-                }
-                let story = StoryId {
-                    kind: owner.kind,
-                    part_name: source.part_name.clone(),
-                    owner_index: owner.owner_index,
-                    fingerprint: owner.fingerprint,
-                };
-                owners.push((story, owner));
-                flows.push(flow);
+            let (mut owners, mut flows) = story_source_owners(source, &mut seen)?;
+            let markers = parent_marker_starts(source, parent);
+            // The first and the last parent marker, computed once for both
+            // the split and the bounds. `markers` is None where the limit
+            // does not apply, a footnote, endnote or comments source or one
+            // whose marker scan failed, which is read whole even when it
+            // holds the parent's markers. The reach is read only when
+            // `markers` is Some, and is None there when the list is empty.
+            let reach = markers.as_ref().and_then(|markers| {
+                let first = markers.iter().min().copied();
+                first.zip(markers.iter().max().copied())
+            });
+            // Owners outside the reach, in start order, with their flows.
+            let mut rest = Vec::new();
+            if markers.is_some() {
+                (owners, flows, rest) = split_parent_reach(owners, flows, reach);
             }
-            let spans = story_range_paragraph_spans(source_xml, &owners)?;
+            let mut spans = story_range_paragraph_spans(source_xml, &owners)?;
+            if markers.is_some() {
+                // Without a reach no owner was scanned, so there is no
+                // paragraph to compare with the markers.
+                if let Some(reach) = reach {
+                    add_parent_marker_bounds(&mut bounds, source_index, reach, &spans, &flows);
+                }
+                let added = admit_nested_flows(&mut bounds, source_index, &spans, &flows, rest);
+                if !added.is_empty() {
+                    let (added, added_flows): (Vec<_>, Vec<_>) = added.into_iter().unzip();
+                    let added_spans = story_range_paragraph_spans(source_xml, &added)?;
+                    let mut merged = owners
+                        .into_iter()
+                        .zip(flows)
+                        .zip(spans)
+                        .chain(added.into_iter().zip(added_flows).zip(added_spans))
+                        .collect::<Vec<_>>();
+                    merged.sort_by_key(|((entry, _), _)| entry.1.full.start);
+                    let ((_, merged_flows), merged_spans): ((Vec<_>, Vec<_>), Vec<_>) =
+                        merged.into_iter().unzip();
+                    (flows, spans) = (merged_flows, merged_spans);
+                }
+            }
+            let closes = |flow: usize, span: &Range<usize>| {
+                markers.is_none() || in_parent_bounds(&bounds, (source_index, flow), span.start)
+            };
             let scopes = story_namespace_scopes_at(
                 source_xml,
-                spans.iter().flatten().map(|(_, span)| span.start),
+                spans.iter().zip(&flows).flat_map(|(story_spans, flow)| {
+                    story_spans
+                        .iter()
+                        .filter(|(_, span)| closes(*flow, span))
+                        .map(|(_, span)| span.start)
+                }),
             )?;
             for (story_spans, flow) in spans.into_iter().zip(flows) {
                 for (location, span) in story_spans {
-                    let scope = scopes.get(&span.start).ok_or_else(|| {
-                        Error::Other("story paragraph namespace scope was not inventoried".into())
-                    })?;
-                    let xml = close_content_fragment_namespaces(&source_xml[span.clone()], scope)?;
+                    let xml = if closes(flow, &span) {
+                        let scope = scopes.get(&span.start).ok_or_else(|| {
+                            Error::Other(
+                                "story paragraph namespace scope was not inventoried".into(),
+                            )
+                        })?;
+                        close_content_fragment_namespaces(&source_xml[span.clone()], scope)?
+                    } else {
+                        Vec::new()
+                    };
                     paragraphs.push((story_index, source_index, flow, span, location, xml));
                 }
                 story_index += 1;
             }
         }
         paragraphs.sort_by_key(|(story_index, _, _, span, _, _)| (*story_index, span.start));
-        Ok((
+        Ok(StoryRangeSources {
             sources,
-            paragraphs
+            paragraphs: paragraphs
                 .into_iter()
                 .map(|(_, source_index, flow, span, location, xml)| {
                     (source_index, flow, span, location, xml)
                 })
                 .collect(),
-        ))
+            content,
+            children,
+            parent_bounds: parent.map(|_| bounds),
+        })
     }
 
     /// Main-part body children this thread actually scanned. The count is
@@ -84321,6 +84883,154 @@ mod tests {
     }
 
     #[test]
+    fn main_writer_public_proof_checks_frame_coverage_and_child_roots() {
+        // The proof assumes the caller passes this document's own main writer
+        // bytes and spans. It then checks the frame against the public writer,
+        // the child coverage, each child root and the w14 declaration.
+        let mut document = Document::new();
+        document.add_paragraph("plain");
+        document.add_paragraph("second");
+        let (sources, content, children) = document.spanned_story_sources().unwrap();
+        let main = sources[0].xml.to_vec();
+        drop(sources);
+        assert_eq!(
+            document.main_writer_is_public(&main, &content, &children),
+            Some(document.document.to_xml().unwrap())
+        );
+        assert_eq!(children.len(), 2);
+        let first = children[0].clone();
+        let second = children[1].clone();
+        // Missing, gapped or overlapping child coverage is not proved.
+        for spans in [
+            vec![first.clone()],
+            vec![first.start..first.end - 1, second.clone()],
+            vec![first.start..first.end + 1, second.clone()],
+            vec![first.clone(), second.start..second.end - 1],
+            Vec::new(),
+        ] {
+            assert_eq!(
+                document.main_writer_is_public(&main, &content, &spans),
+                None,
+                "{spans:?}"
+            );
+        }
+        // An empty body with children, or children without a body, is not
+        // proved either.
+        assert_eq!(
+            document.main_writer_is_public(&main, &(content.start..content.start), &children),
+            None
+        );
+        // A changed head or tail differs from the public frame.
+        let mut changed = main.clone();
+        changed[1] = b'Q';
+        assert_eq!(
+            document.main_writer_is_public(&changed, &content, &children),
+            None
+        );
+        let mut changed = main.clone();
+        let last = changed.len() - 2;
+        changed[last] = b'Q';
+        assert_eq!(
+            document.main_writer_is_public(&changed, &content, &children),
+            None
+        );
+        let (head, tail) = document.document.body_frame_xml().unwrap();
+        assert!(!String::from_utf8_lossy(&head).contains("xmlns:w14"));
+        let with_child = |child: &str| {
+            let mut bytes = head.clone();
+            bytes.extend_from_slice(child.as_bytes());
+            bytes.extend_from_slice(&tail);
+            let span = head.len()..head.len() + child.len();
+            (bytes, span)
+        };
+        for (child, public) in [
+            (format!(r#"<w:p xmlns:w="{WORD_NAMESPACE}"/>"#), true),
+            (format!("<w:p xmlns:w='{WORD_NAMESPACE}'/>"), true),
+            (r#"<w:p xmlns:w="urn:foreign"/>"#.to_owned(), false),
+            ("<w:p xmlns:w='urn:foreign'/>".to_owned(), false),
+            (r#"<w:p xmlns:w = "urn:foreign"/>"#.to_owned(), false),
+            (r#"<w:p a=">" xmlns:w="urn:foreign"/>"#.to_owned(), false),
+            // A conditional w14 root declaration would change the bytes.
+            (r#"<w:p w14:paraId="00000001"/>"#.to_owned(), false),
+        ] {
+            let (bytes, span) = with_child(&child);
+            assert_eq!(
+                document
+                    .main_writer_is_public(&bytes, &span, std::slice::from_ref(&span))
+                    .is_some(),
+                public,
+                "{child}"
+            );
+        }
+    }
+
+    #[test]
+    fn reply_namespace_authority_is_used_only_for_the_identical_main_part() {
+        // The comment move reuses the parent read's owners and spans only
+        // while the package holds the same main part allocation.
+        let build = |prefix: &str, uri: &str| {
+            let mut seed = Document::new();
+            seed.add_paragraph("lead");
+            seed.add_table(1, 1)
+                .row(0)
+                .unwrap()
+                .cell(0)
+                .unwrap()
+                .set_text("other");
+            let root = seed
+                .add_comment_on_text("lead", 0, "Ada", None, "root", None)
+                .unwrap();
+            seed.flush_to_package(None).unwrap();
+            let part = seed.doc_part_name.clone();
+            let raw = String::from_utf8(seed.package.get_part(&part).unwrap().to_vec())
+                .unwrap()
+                .replacen("<w:tc>", &format!(r#"<w:tc xmlns:{prefix}="{uri}">"#), 1)
+                .replacen(
+                    "<w:t>other</w:t></w:r>",
+                    &format!("<w:t>other</w:t></w:r><{prefix}:keep/>"),
+                    1,
+                );
+            seed.package.set_part(&part, raw.into_bytes());
+            let mut bytes = std::io::Cursor::new(Vec::new());
+            seed.package.write_to(&mut bytes).unwrap();
+            let mut document = Document::from_bytes(bytes.get_ref()).unwrap();
+            document.flush_to_package(None).unwrap();
+            (document, root)
+        };
+        let (mut document, root) = build("xx", "urn:a");
+        let part = document.doc_part_name.clone();
+        let authority = document
+            .comment_story_range_paragraphs(Some(root))
+            .unwrap()
+            .1
+            .unwrap();
+        assert!(!authority.owners.is_empty());
+        let xml = document.document.to_xml().unwrap();
+        let moved = |document: &Document, namespace| {
+            document
+                .comment_move_source_with_namespaces(&part, xml.clone(), root, &[], namespace)
+                .map_err(|error| error.to_string())
+        };
+        // The identical part: the shared facts equal a fresh read.
+        let shared = moved(&document, Some(&authority));
+        assert_eq!(shared, moved(&document, None));
+        assert!(shared.unwrap().windows(5).any(|window| window == b"urn:a"));
+        // A changed part: the stale facts are not used.
+        let (other, _) = build("yy", "urn:b");
+        document
+            .package
+            .set_part(&part, other.package.get_part(&part).unwrap().to_vec());
+        // A fresh read of the new part cannot place its `yy` owner in these
+        // bytes, while the stale `xx` facts would replay without error.
+        let fresh = moved(&document, None);
+        assert_eq!(
+            fresh,
+            Err("cannot identify retained `tc` nested namespace owner after mutation".into())
+        );
+        assert_eq!(moved(&document, Some(&authority)), fresh);
+    }
+
+    #[test]
     fn positive_namespace_owner_spans_match_the_old_policy() {
         fn rows_sdt() -> String {
             let word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
@@ -99828,8 +100538,9 @@ mod tests {
             );
             assert_eq!(
                 document
-                    .comment_story_range_paragraphs()
+                    .comment_story_range_paragraphs(None)
                     .unwrap()
+                    .0
                     .into_iter()
                     .map(|(_, _, location, xml)| (location, xml))
                     .collect::<Vec<_>>(),
@@ -120209,6 +120920,263 @@ mod tests {
         assert_eq!(cached, old);
     }
 
+    #[test]
+    fn story_source_whitespace_outside_declarations_takes_no_reference_scan() {
+        // A Word part ends its XML declaration with CR LF, and a pretty
+        // printed one puts LF and TAB between elements or between
+        // attributes. Neither, nor a TAB in another attribute's value, is in
+        // a namespace declaration value, so the part keeps the parent limit
+        // without a second tokenizer pass. A TAB, LF or CR in a declaration
+        // value is found by the admission pass, again without one, and only
+        // a part holding `&` takes it.
+        let part = |declaration: &str, text: &str| {
+            format!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\r\n\
+                 <w:hdr xmlns:w=\"{W_NS}\" xmlns:r=\"urn:r\">\r\n\t<w:p{declaration}>\n\t\t\
+                 <w:r><w:t xml:space=\"preserve\">{text}</w:t></w:r>\r\n\t</w:p>\r\n</w:hdr>"
+            )
+        };
+        let cases = [
+            ("", "a\tb", false, 0),
+            (" xmlns:q=\"urn:x\"", "a\tb", false, 0),
+            (" xmlns:q=\"urn:x\ny\"", "a", true, 0),
+            (" xmlns:q=\"urn:x\ry\"", "a", true, 0),
+            (" xmlns=\"urn:x\ty\"", "a", true, 0),
+            (" w:rsidR=\"0\t0\"", "a", false, 0),
+            ("\n xmlns:q=\"urn:x\"\r\n w:rsidR=\"00\"", "a", false, 0),
+            ("", "a &amp; b", false, 1),
+            (" xmlns:q=\"urn:&#120;\"", "a", true, 1),
+        ];
+        for (declaration, text, expected, scans) in cases {
+            REFERENCE_SCANS.with(|count| count.set(0));
+            let xml = part(declaration, text);
+            assert_eq!(
+                story_source_needs_complete_read(xml.as_bytes()),
+                expected,
+                "{xml:?}"
+            );
+            assert_eq!(REFERENCE_SCANS.with(std::cell::Cell::get), scans, "{xml:?}");
+        }
+        // A self-closing element's declarations are checked as a start tag's.
+        REFERENCE_SCANS.with(|count| count.set(0));
+        let empty = format!(
+            "<w:hdr xmlns:w=\"{W_NS}\"><w:p xmlns:q=\"urn:x y\" xmlns:r=\"urn:x\ty\" \
+             q:a=\"1\" r:a=\"1\"/></w:hdr>"
+        );
+        assert!(story_source_needs_complete_read(empty.as_bytes()));
+        assert_eq!(REFERENCE_SCANS.with(std::cell::Cell::get), 0);
+    }
+
+    #[test]
+    fn reply_parent_listing_skips_owners_that_do_not_overlap_the_markers() {
+        // With the parent in the body, the parent-limited listing holds no
+        // header paragraph, so the header owner is neither scanned for items
+        // nor closed. Without a parent the same document lists it. A listing
+        // of every owner fails the first assertion.
+        let mut document = Document::new();
+        document.add_paragraph("anchor text");
+        document.set_header("header text");
+        let root = document
+            .add_comment_on_text("anchor text", 0, "Ada", None, "root", None)
+            .unwrap();
+        document.flush_to_package(None).unwrap();
+        let header_paragraphs = |sources: &StoryRangeSources<'_>| {
+            sources
+                .paragraphs
+                .iter()
+                .filter(|(_, _, _, location, _)| location.story().kind() == StoryKind::Header)
+                .count()
+        };
+        let limited = document.story_range_paragraph_sources(Some(root)).unwrap();
+        assert!(limited.parent_bounds.is_some());
+        assert_eq!(header_paragraphs(&limited), 0);
+        // The parent's paragraph, and the root comment's own paragraph, since
+        // the comments part is read whole.
+        assert_eq!(
+            limited
+                .paragraphs
+                .iter()
+                .filter(|(_, _, _, location, xml)| {
+                    !xml.is_empty() && location.story().kind() != StoryKind::Comment
+                })
+                .count(),
+            1
+        );
+        assert_eq!(
+            limited
+                .paragraphs
+                .iter()
+                .filter(|(_, _, _, location, xml)| {
+                    !xml.is_empty() && location.story().kind() == StoryKind::Comment
+                })
+                .count(),
+            1
+        );
+        let complete = document.story_range_paragraph_sources(None).unwrap();
+        assert_eq!(header_paragraphs(&complete), 1);
+        // In a source that holds the parent's markers, a table cell owner
+        // that ends before the first marker or starts after the last is not
+        // listed either. An overlap test without either half lists it.
+        let cell = |text: &str| {
+            format!(
+                "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>{text}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"
+            )
+        };
+        let body = format!(
+            r#"{}<w:p><w:commentRangeStart w:id="7"/><w:r><w:t>a</w:t></w:r><w:commentRangeEnd w:id="7"/><w:r><w:commentReference w:id="7"/></w:r></w:p>{}"#,
+            cell("before"),
+            cell("after")
+        );
+        let document = issue407_document(&body, false);
+        let cell_paragraphs = |sources: &StoryRangeSources<'_>| {
+            sources
+                .paragraphs
+                .iter()
+                .filter(|(_, _, _, location, _)| location.story().kind() == StoryKind::TableCell)
+                .count()
+        };
+        let limited = document.story_range_paragraph_sources(Some(7)).unwrap();
+        assert!(limited.parent_bounds.is_some());
+        assert_eq!(cell_paragraphs(&limited), 0);
+        let complete = document.story_range_paragraph_sources(None).unwrap();
+        assert_eq!(cell_paragraphs(&complete), 2);
+    }
+
+    #[test]
+    fn reply_parent_listing_over_a_large_table_takes_n_log_n_probes() {
+        // With the parent's range over a table, every cell is an owner and
+        // every cell paragraph is in bounds. A nesting check that scans every
+        // closed paragraph for each owner makes about 64 million comparisons
+        // for 8000 cells. Sorted once, each owner takes one binary search.
+        // Every comparison of a closed paragraph with a flow goes through
+        // `starts_before_flow`, so a check that bypasses it falls below the
+        // floor of one per query, one query per cell's flow, and one that
+        // compares linearly exceeds the ceiling, whatever search it uses.
+        let rows = 2000;
+        let cell = "<w:tc><w:p><w:r><w:t>c</w:t></w:r></w:p></w:tc>";
+        let table = format!(
+            "<w:tbl>{}</w:tbl>",
+            format!("<w:tr>{}</w:tr>", cell.repeat(4)).repeat(rows)
+        );
+        let body = format!(
+            r#"<w:p><w:commentRangeStart w:id="7"/><w:r><w:t>a</w:t></w:r></w:p>{table}<w:p><w:r><w:t>b</w:t></w:r><w:commentRangeEnd w:id="7"/><w:r><w:commentReference w:id="7"/></w:r></w:p>"#
+        );
+        let document = issue407_document(&body, false);
+        NESTING_COMPARISONS.with(|count| count.set(0));
+        let sources = document.story_range_paragraph_sources(Some(7)).unwrap();
+        let comparisons = NESTING_COMPARISONS.with(std::cell::Cell::get);
+        assert!(sources.parent_bounds.is_some());
+        let cells = rows * 4;
+        let closed = sources
+            .paragraphs
+            .iter()
+            .filter(|(_, _, _, location, xml)| {
+                !xml.is_empty() && location.story().kind() == StoryKind::TableCell
+            })
+            .count();
+        assert_eq!(
+            closed, cells,
+            "every cell paragraph is in the parent's range"
+        );
+        let ceiling = 2 * (cells + 2) * search_steps(cells + 2);
+        assert!(
+            (cells..=ceiling).contains(&comparisons),
+            "the nesting check made {comparisons} comparisons for {cells} cells, from {cells} to {ceiling}"
+        );
+    }
+
+    #[test]
+    fn reply_over_many_duplicate_parent_markers_refuses_in_the_projection() {
+        // The marker inventory refuses a duplicate parent marker only in the
+        // projection, after the parent listing, so a document can hand the
+        // marker check one marker per paragraph. The check compares each
+        // paragraph with the first and the last marker only, and the reply
+        // still refuses as the base does. The test counts the comparisons in
+        // paragraph_holds_parent_markers, which the listing makes before the
+        // projection refuses, so a check that bypasses it falls below the
+        // floor of one per paragraph, and one that compares each paragraph
+        // with every marker exceeds the ceiling linear in the paragraphs and
+        // the markers.
+        let duplicates = 4000;
+        let mut document = Document::new();
+        document.add_paragraph("anchor");
+        let id = document
+            .add_comment(
+                crate::comments::RunRange {
+                    start: crate::comments::RunPosition {
+                        body_index: 0,
+                        run_index: 0,
+                    },
+                    end: crate::comments::RunPosition {
+                        body_index: 0,
+                        run_index: 1,
+                    },
+                },
+                "Ada",
+                None,
+                "root",
+            )
+            .unwrap();
+        let mut package =
+            OpcPackage::from_reader(Cursor::new(document.to_bytes().unwrap())).unwrap();
+        let mut xml =
+            String::from_utf8(package.get_part(&document.doc_part_name).unwrap().to_vec()).unwrap();
+        let duplicate =
+            format!(r#"<w:p><w:commentRangeStart w:id="{id}"/><w:r><w:t>d</w:t></w:r></w:p>"#);
+        xml.insert_str(
+            xml.find("<w:sectPr").unwrap(),
+            &duplicate.repeat(duplicates),
+        );
+        package.set_part(&document.doc_part_name, xml.into_bytes());
+        let mut document = Document::from_package(package).unwrap();
+        let before = document.to_bytes().unwrap();
+        MARKER_COMPARISONS.with(|count| count.set(0));
+        let error = document
+            .reply_to(id, "Ben", "reply")
+            .unwrap_err()
+            .to_string();
+        let comparisons = MARKER_COMPARISONS.with(std::cell::Cell::get);
+        assert_eq!(
+            error,
+            format!("comment {id} has duplicate or unmatched source markers")
+        );
+        assert_eq!(document.to_bytes().unwrap(), before);
+        // The anchor paragraph and the duplicates, and their start, end and
+        // reference markers.
+        let paragraphs = duplicates + 1;
+        let markers = duplicates + 3;
+        let ceiling = 4 * (paragraphs + markers);
+        assert!(
+            (paragraphs..=ceiling).contains(&comparisons),
+            "the marker check made {comparisons} comparisons for {paragraphs} paragraphs and {markers} markers, from {paragraphs} to {ceiling}"
+        );
+    }
+
+    #[test]
+    fn unchanged_main_part_compares_cached_bytes_that_differ_from_the_proof() {
+        // Q4348: the second comparison is skipped only when the cached
+        // unchanged bytes equal the opening proof. Cached bytes that differ
+        // must still be compared, and here they do not match the writer.
+        let mut source = issue407_document("<w:p><w:r><w:t>one</w:t></w:r></w:p>", false);
+        let bytes = source.to_bytes().unwrap();
+        let control = Document::from_bytes(&bytes).unwrap();
+        assert!(control.unchanged_main_part().is_some());
+        let document = Document::from_bytes(&bytes).unwrap();
+        assert!(document.opened_main_still_serializes());
+        let kept = document.kept_main_part().expect("opened main");
+        let mut checks = document.unchanged_main_part_checks().unwrap();
+        assert_eq!(
+            kept.serialization_proof.as_deref(),
+            Some(checks.xml.as_slice())
+        );
+        checks.xml.extend_from_slice(b"<!-- differs -->");
+        assert!(
+            kept.unchanged_main_part.set(Some(checks)).is_ok(),
+            "the memo must not be filled yet"
+        );
+        assert!(document.unchanged_main_part().is_none());
+    }
+
     fn fx268_assert_opened_scheduling_matches_legacy(
         document: &Document,
     ) -> std::result::Result<Option<()>, String> {
@@ -120301,8 +121269,9 @@ mod tests {
     fn standalone_value_fixture(body: &str) -> (Document, ContentLocation, Vec<u8>) {
         let document = issue407_document(body, false);
         let (_, _, location, xml) = document
-            .comment_story_range_paragraphs()
+            .comment_story_range_paragraphs(None)
             .unwrap()
+            .0
             .into_iter()
             .find(|(_, _, location, _)| {
                 location.story.kind == StoryKind::Body
@@ -120532,8 +121501,9 @@ mod tests {
             false,
         );
         let paragraphs = document
-            .comment_story_range_paragraphs()
+            .comment_story_range_paragraphs(None)
             .unwrap()
+            .0
             .into_iter()
             .filter(|(_, _, location, _)| location.story.kind == StoryKind::TableCell)
             .map(|(_, _, location, xml)| {
@@ -120818,8 +121788,9 @@ mod tests {
             false,
         );
         let paragraphs = document
-            .comment_story_range_paragraphs()
+            .comment_story_range_paragraphs(None)
             .unwrap()
+            .0
             .into_iter()
             .filter(|(_, _, location, _)| location.story.kind == StoryKind::TableCell)
             .map(|(_, _, location, xml)| (location, xml))
@@ -120973,8 +121944,9 @@ mod tests {
         );
         assert_eq!(
             document
-                .comment_story_range_paragraphs()
+                .comment_story_range_paragraphs(None)
                 .unwrap()
+                .0
                 .into_iter()
                 .find(|(_, _, at, _)| at == location)
                 .unwrap()
