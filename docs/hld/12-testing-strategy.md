@@ -6553,6 +6553,13 @@ comparison against independent policy baselines yielding zero actual revisions,
 repeated resolution returning zero, original opaque attribute retention and
 atomic error priority on incompatible child controls.
 
+Equivalent-split protected-owner regressions cover all five surfaces (inline
+content controls, Complex Field results, Simple Field results, VML textboxes
+and DrawingML textboxes) across `Run`, `Word` and `Character` granularity with
+zero revisions and byte-identical original XML on equal splits, plus negative
+controls for real text/formatting edits, `None` versus self-closing `<w:rPr/>`,
+opaque `<w:t>` metadata and same `styleId` with differing `docDefaults`.
+
 ## External Word render fidelity evidence
 
 Clean-document Word layout parity is verified both by deterministic synthetic

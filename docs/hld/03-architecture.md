@@ -1869,6 +1869,12 @@ while retaining original opaque property authority, original container shells
 and existing per-granularity owner cardinality. Outer paragraph control census
 excludes any `<w:sdt>` spans emitted inside a Field result interval so nested
 field controls and ordinary outer controls stay cleanly partitioned.
+Equivalent split text inside inline content controls, Complex and Simple Field
+cached results, VML textboxes and DrawingML textboxes is evaluated through
+frame-local `SourceSnapshots` paragraph formatting context (imported across
+fresh Field frames via `copy_format_owner_from`), the shared `style::resolve_run_properties`
+cascade and concrete `ResplitValue` profiles without minting Source authority
+or bypassing required source/leaf readers.
 
 A physically final matched paragraph may enter a bounded whole-owner
 replacement when exactly one side gains or loses supported hyperlinks. The

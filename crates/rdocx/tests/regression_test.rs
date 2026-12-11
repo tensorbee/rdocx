@@ -428089,3 +428089,230 @@ fn fx387_protected_formatting_nested_table_and_atomic_error_priority() {
     assert!(caller.story_revisions().unwrap().is_empty());
     assert_eq!(caller.to_bytes().unwrap(), before_bytes);
 }
+
+fn fx384_doc_with_ns(body: &str, styles_xml: Option<&str>) -> Document {
+    let mut seed = Document::new();
+    seed.add_paragraph("placeholder");
+    let bytes = seed.to_bytes().unwrap();
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:v="urn:schemas-microsoft-com:vml" xmlns:x="urn:rdocx:fixture:opaque"><w:body>{body}</w:body></w:document>"#
+    );
+    package.set_part("/word/document.xml", xml.into_bytes());
+    if let Some(styles) = styles_xml {
+        package.set_part("/word/styles.xml", styles.as_bytes().to_vec());
+    }
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    Document::from_bytes(out.get_ref()).unwrap()
+}
+
+fn fx384_assert_noop_all_modes(original_body: &str, edited_body: &str, label: &str) {
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let mut orig = fx384_doc_with_ns(original_body, None);
+        let before_xml = document_xml(&mut orig);
+        let edited = fx384_doc_with_ns(edited_body, None);
+        let opts = rdocx::ComparisonOptions {
+            granularity,
+            ..rdocx::ComparisonOptions::default()
+        };
+        let diags = orig
+            .compare_with_options(&edited, "Ada", "2026-12-11T00:00:00Z", &opts)
+            .unwrap_or_else(|err| panic!("{label}/{granularity:?}: compare failed: {err}"));
+        assert!(diags.is_empty(), "{label}/{granularity:?} diags: {diags:?}");
+        let revs = orig.story_revisions().unwrap();
+        assert!(
+            revs.is_empty(),
+            "{label}/{granularity:?}: expected 0 revisions, got {} ({revs:?})\nxml={}",
+            revs.len(),
+            document_xml(&mut orig)
+        );
+        assert_eq!(
+            document_xml(&mut orig),
+            before_xml,
+            "{label}/{granularity:?}: original XML must be preserved byte for byte"
+        );
+        let reopened = Document::from_bytes(&orig.to_bytes().unwrap()).unwrap();
+        assert!(
+            reopened.story_revisions().unwrap().is_empty(),
+            "{label}/{granularity:?}: reopened document must have 0 revisions"
+        );
+    }
+}
+
+#[test]
+fn fx384_equivalent_split_text_across_all_five_owners() {
+    let one_bold = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha beta</w:t></w:r>"#;
+    let three_bold = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>beta</w:t></w:r>"#;
+
+    // 1. Inline content control (A384-1 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character.
+    fx384_assert_noop_all_modes(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="ctl1"/></w:sdtPr><w:sdtContent>{one_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="ctl1"/></w:sdtPr><w:sdtContent>{three_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        "inline-control",
+    );
+
+    // 2. Complex Field cached result (A384-2 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character.
+    fx384_assert_noop_all_modes(
+        &format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> DOCPROPERTY Title </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{one_bold}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ),
+        &format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> DOCPROPERTY Title </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{three_bold}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ),
+        "complex-field",
+    );
+
+    // 3. Simple Field cached result (A384-2 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character.
+    fx384_assert_noop_all_modes(
+        &format!(
+            r#"<w:p><w:fldSimple w:instr=" DOCPROPERTY Title ">{one_bold}</w:fldSimple></w:p>"#
+        ),
+        &format!(
+            r#"<w:p><w:fldSimple w:instr=" DOCPROPERTY Title ">{three_bold}</w:fldSimple></w:p>"#
+        ),
+        "simple-field",
+    );
+
+    // 4. VML textbox (A384-2 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character (default formatting, NOT ignore_formatting!).
+    let vml = |inner: &str| {
+        format!(
+            r#"<w:p><w:r><w:pict><v:shape id="s1" style="width:120pt;height:40pt"><v:textbox><w:txbxContent><w:p>{inner}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#
+        )
+    };
+    fx384_assert_noop_all_modes(&vml(one_bold), &vml(three_bold), "vml-textbox");
+
+    // 5. DrawingML textbox (A384-2 / E1): 1 vs 3 bold runs -> 0 revisions in Run/Word/Character (default formatting).
+    let dml = |inner: &str| {
+        format!(
+            r#"<w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="914400" cy="457200"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="1" name="Box 1"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="457200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></wps:spPr><wps:txbx><w:txbxContent><w:p>{inner}</w:p></w:txbxContent></wps:txbx><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r></w:p>"#
+        )
+    };
+    fx384_assert_noop_all_modes(&dml(one_bold), &dml(three_bold), "dml-textbox");
+}
+
+#[test]
+fn fx384_equivalent_split_negative_controls_and_real_edits() {
+    let one_bold = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha beta</w:t></w:r>"#;
+    let three_bold = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha</w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve"> </w:t></w:r><w:r><w:rPr><w:b/></w:rPr><w:t>beta</w:t></w:r>"#;
+    let one_italic = r#"<w:r><w:rPr><w:i/></w:rPr><w:t>alpha beta</w:t></w:r>"#;
+    let edited_text = r#"<w:r><w:rPr><w:b/></w:rPr><w:t>alpha gamma</w:t></w:r>"#;
+
+    // A384-3 / E2: Real text edit inside inline control still produces genuine revisions and resolves both directions.
+    let mut ctl_orig = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="e2"/></w:sdtPr><w:sdtContent>{one_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        None,
+    );
+    let ctl_edit = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="e2"/></w:sdtPr><w:sdtContent>{edited_text}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        None,
+    );
+    ctl_orig
+        .compare(&ctl_edit, "Ada", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert!(!ctl_orig.story_revisions().unwrap().is_empty());
+    let pending_bytes = ctl_orig.to_bytes().unwrap();
+    let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+    accepted.accept_all().unwrap();
+    assert_eq!(accepted.paragraphs()[0].text(), "alpha gamma");
+    let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(rejected.paragraphs()[0].text(), "alpha beta");
+
+    // A384-3 / E2: Real formatting edit inside Complex Field result tracks rPrChange (F-X387 provider).
+    let mut fld_orig = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{one_bold}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ),
+        None,
+    );
+    let fld_edit = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{one_italic}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ),
+        None,
+    );
+    fld_orig
+        .compare(&fld_edit, "Ada", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert_eq!(fld_orig.story_revisions().unwrap().len(), 1);
+
+    // A384-4 / E3: Direct None vs explicit self-closing <w:rPr/> must NOT falsely coalesce as equal.
+    let mut none_rpr = fx384_doc_with_ns(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="empty"/></w:sdtPr><w:sdtContent><w:r><w:t>alpha beta</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+        None,
+    );
+    let empty_rpr = fx384_doc_with_ns(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="empty"/></w:sdtPr><w:sdtContent><w:r><w:rPr/><w:t>alpha</w:t></w:r><w:r><w:rPr/><w:t xml:space="preserve"> </w:t></w:r><w:r><w:rPr/><w:t>beta</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+        None,
+    );
+    let empty_res = none_rpr.compare(&empty_rpr, "Ada", "2026-12-11T00:00:00Z");
+    assert!(
+        empty_res.is_err() || !none_rpr.story_revisions().unwrap().is_empty(),
+        "None rPr and self-closing <w:rPr/> must not silently equate as 0-revision no-op"
+    );
+
+    // A384-7 / E7: Opaque <w:t x:note="meta"> prevents false coalescing across splits.
+    let mut opaque_t_orig = fx384_doc_with_ns(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="opq"/></w:sdtPr><w:sdtContent><w:r><w:rPr><w:b/></w:rPr><w:t x:note="meta">alpha beta</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+        None,
+    );
+    let opaque_t_edit = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="opq"/></w:sdtPr><w:sdtContent>{three_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        None,
+    );
+    let opq_res = opaque_t_orig.compare(&opaque_t_edit, "Ada", "2026-12-11T00:00:00Z");
+    assert!(
+        opq_res.is_err() || !opaque_t_orig.story_revisions().unwrap().is_empty(),
+        "opaque <w:t x:note> must not coalesce with plain split runs"
+    );
+
+    // A384-4 / E3: Real edit in VML textbox is NOT swallowed by EquivalentResplit (produces revisions).
+    let vml_orig_body = format!(
+        r#"<w:p><w:r><w:pict><v:shape id="s1" style="width:120pt;height:40pt"><v:textbox><w:txbxContent><w:p>{one_bold}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#
+    );
+    let vml_edit_body = format!(
+        r#"<w:p><w:r><w:pict><v:shape id="s1" style="width:120pt;height:40pt"><v:textbox><w:txbxContent><w:p>{edited_text}</w:p></w:txbxContent></v:textbox></v:shape></w:pict></w:r></w:p>"#
+    );
+    let mut vml_orig = fx384_doc_with_ns(&vml_orig_body, None);
+    let vml_edit = fx384_doc_with_ns(&vml_edit_body, None);
+    vml_orig
+        .compare(&vml_edit, "Ada", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert!(!vml_orig.story_revisions().unwrap().is_empty());
+
+    // A384-4 / E3: Same style ID with different docDefaults font size (11 pt vs 14 pt) must NOT falsely equate.
+    let styles_11 = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="22"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#;
+    let styles_14 = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:sz w:val="28"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>"#;
+    let mut style_orig = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="st"/></w:sdtPr><w:sdtContent>{one_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        Some(styles_11),
+    );
+    let style_edit = fx384_doc_with_ns(
+        &format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="st"/></w:sdtPr><w:sdtContent>{three_bold}</w:sdtContent></w:sdt></w:p>"#
+        ),
+        Some(styles_14),
+    );
+    let style_res = style_orig.compare(&style_edit, "Ada", "2026-12-11T00:00:00Z");
+    assert!(
+        style_res.is_err() || !style_orig.story_revisions().unwrap().is_empty(),
+        "different docDefaults under same styleId must not silently coalesce as 0-revision no-op"
+    );
+}
