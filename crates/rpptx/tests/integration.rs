@@ -30378,12 +30378,13 @@ fn control_characters_in_text_are_stored_escaped_as_python_pptx_stores_them() {
         let mut textbox = slide
             .add_textbox(Emu(914_400), Emu(914_400), Emu(4_572_000), Emu(914_400))
             .unwrap();
-        textbox.set_text("frame\u{1}text").unwrap();
+        textbox.set_text("frame text").unwrap();
+        assert!(textbox.set_text("frame\u{1}text").is_err());
         let mut frame = textbox.text_frame().unwrap();
         let mut paragraph = frame.add_paragraph();
         paragraph.set_text("soft\u{b}break");
-        paragraph.add_run("run\u{1f}end\u{b}");
-        slide
+        assert!(paragraph.try_add_run("run\u{1f}end\u{b}").is_err());
+        let mut table_shape = slide
             .add_table(
                 1,
                 1,
@@ -30392,16 +30393,18 @@ fn control_characters_in_text_are_stored_escaped_as_python_pptx_stores_them() {
                 Emu(4_572_000),
                 Emu(914_400),
             )
-            .unwrap()
-            .table_mut()
-            .unwrap()
-            .cell_mut(0, 0)
-            .unwrap()
-            .set_text("cell\u{c}feed");
+            .unwrap();
+        let mut table = table_shape.table_mut().unwrap();
+        let mut cell = table.cell_mut(0, 0).unwrap();
+        cell.try_set_text("cell clean").unwrap();
+        assert!(cell.try_set_text("cell\u{c}feed").is_err());
     }
-    presentation
-        .set_notes_text(0, "note\u{2}\u{b}next")
-        .unwrap();
+    presentation.set_notes_text(0, "note\u{b}next").unwrap();
+    assert!(
+        presentation
+            .set_notes_text(0, "note\u{2}\u{b}next")
+            .is_err()
+    );
     presentation
         .add_comment_author(
             CommentAuthor::new(
@@ -30427,14 +30430,14 @@ fn control_characters_in_text_are_stored_escaped_as_python_pptx_stores_them() {
         )
         .unwrap();
 
-    // The setter stores the escaped form, which is what the getter reads.
+    // Refused writes left clean text intact, and soft breaks serialize as <a:br/>.
     assert!(
         presentation
             .slide(0)
             .unwrap()
             .shapes()
             .filter_map(|shape| shape.text_frame())
-            .any(|frame| frame.paragraph(0).unwrap().text() == "frame_x0001_text")
+            .any(|frame| frame.paragraph(0).unwrap().text() == "frame text")
     );
     let bytes = presentation.to_bytes().unwrap();
     let package = open_opc(&bytes, "control characters");
@@ -30446,22 +30449,12 @@ fn control_characters_in_text_are_stored_escaped_as_python_pptx_stores_them() {
     }
     let slide_xml =
         String::from_utf8(package.get_part("/ppt/slides/slide1.xml").unwrap().to_vec()).unwrap();
-    assert!(
-        slide_xml.contains("<a:t>frame_x0001_text</a:t>"),
-        "{slide_xml}"
-    );
+    assert!(slide_xml.contains("<a:t>frame text</a:t>"), "{slide_xml}");
     assert!(
         slide_xml.contains("<a:t>soft</a:t></a:r><a:br/><a:r><a:t>break</a:t>"),
         "{slide_xml}"
     );
-    assert!(
-        slide_xml.contains("<a:t>run_x001F_end_x000B_</a:t>"),
-        "{slide_xml}"
-    );
-    assert!(
-        slide_xml.contains("<a:t>cell_x000C_feed</a:t>"),
-        "{slide_xml}"
-    );
+    assert!(slide_xml.contains("<a:t>cell clean</a:t>"), "{slide_xml}");
 
     let reopened = Presentation::from_bytes(&bytes).unwrap();
     let slide = reopened.slide(0).unwrap();
@@ -30471,20 +30464,16 @@ fn control_characters_in_text_are_stored_escaped_as_python_pptx_stores_them() {
         .filter_map(|shape| shape.text_frame())
         .find(|frame| frame.text().starts_with("frame"))
         .unwrap();
-    assert_eq!(frame.paragraph(0).unwrap().text(), "frame_x0001_text");
-    assert_eq!(
-        frame.paragraph(1).unwrap().text(),
-        "soft\u{b}breakrun_x001F_end_x000B_"
-    );
+    assert_eq!(frame.paragraph(0).unwrap().text(), "frame text");
+    assert_eq!(frame.paragraph(1).unwrap().text(), "soft\u{b}break");
     let table = shapes.iter().find_map(|shape| shape.table()).unwrap();
-    assert_eq!(table.cell(0, 0).unwrap().text(), "cell_x000C_feed");
-    assert_eq!(slide.notes_text().as_deref(), Some("note_x0002_\nnext"));
+    assert_eq!(table.cell(0, 0).unwrap().text(), "cell clean");
+    assert_eq!(slide.notes_text().as_deref(), Some("note\nnext"));
     assert_eq!(
         reopened.comments(0).unwrap()[0].text(),
         "comment_x0007_bell"
     );
 
-    // PowerPoint shows the stored escape as typed, and so does the renderer.
     let (resolved, _) = reopened.render_deterministic().unwrap();
     let rendered = resolved.slides[0]
         .shapes
@@ -30492,15 +30481,15 @@ fn control_characters_in_text_are_stored_escaped_as_python_pptx_stores_them() {
         .map(|shape| resolved_content_text(&shape.content))
         .collect::<Vec<_>>();
     assert!(
-        rendered.contains(&"frame_x0001_text\nsoft\nbreakrun_x001F_end_x000B_".to_owned()),
+        rendered.contains(&"frame text\nsoft\nbreak".to_owned()),
         "{rendered:?}"
     );
     assert!(
-        rendered.iter().any(|text| text.contains("cell_x000C_feed")),
+        rendered.iter().any(|text| text.contains("cell clean")),
         "{rendered:?}"
     );
 
-    // A replacement is stored the way the run text setter stores it.
+    // Replacement still escapes forbidden XML characters cleanly.
     let mut replaced = Presentation::from_bytes(&bytes).unwrap();
     assert_eq!(replaced.try_replace_text("break", "b\u{7}").unwrap(), 1);
     oxml_core::xml::validate_strict_xml_1_0(
@@ -30515,7 +30504,7 @@ fn control_characters_in_text_are_stored_escaped_as_python_pptx_stores_them() {
             .unwrap()
             .shapes()
             .filter_map(|shape| shape.text_frame())
-            .any(|frame| frame.text().contains("soft\nb_x0007_run"))
+            .any(|frame| frame.text().contains("soft\nb_x0007_"))
     );
 }
 
@@ -39788,5 +39777,241 @@ fn both_zero_negative_shapes_and_degenerate_pictures_remain_unbounded() {
     assert!(
         err.to_string().contains("invalid @cx"),
         "expected negative extent refusal, got: {err}"
+    );
+}
+
+#[test]
+fn fx417_pptx_validation_catches_bad_target_mode_and_undeclared_axis() {
+    struct Fx417TempDir(std::path::PathBuf);
+    impl Drop for Fx417TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let dir = Fx417TempDir(std::env::temp_dir().join(format!(
+        "rpptx-fx417-validate-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    )));
+    std::fs::create_dir_all(&dir.0).unwrap();
+
+    // C2 / A4 part 1: TargetMode="Internal", "External", and omitted pass; "Sideways" fails.
+    for (label, mode, should_pass) in [
+        ("omitted", None, true),
+        ("internal", Some("Internal"), true),
+        ("external", Some("External"), true),
+        ("sideways", Some("Sideways"), false),
+    ] {
+        let mut presentation = Presentation::new().unwrap();
+        presentation.add_slide(6).unwrap();
+        let bytes = presentation.to_bytes().unwrap();
+        let mut package = OpcPackage::from_reader(Cursor::new(&bytes)).unwrap();
+        if let Some(mode) = mode {
+            if mode == "External" {
+                package
+                    .get_or_create_part_rels("/ppt/slides/slide1.xml")
+                    .add_external(
+                        oxml_opc::relationship::rel_types::HYPERLINK,
+                        "https://example.invalid",
+                    );
+                let slide_xml =
+                    String::from_utf8(package.get_part("/ppt/slides/slide1.xml").unwrap().to_vec())
+                        .unwrap();
+                let link_rid = package
+                    .get_part_rels("/ppt/slides/slide1.xml")
+                    .unwrap()
+                    .items
+                    .last()
+                    .unwrap()
+                    .id
+                    .clone();
+                let updated = slide_xml.replacen(
+                    "</p:spTree>",
+                    &format!(
+                        r#"<p:sp><p:nvSpPr><p:cNvPr id="50" name="Link"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="914400" cy="457200"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr><p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:r><a:rPr><a:hlinkClick r:id="{link_rid}"/></a:rPr><a:t>go</a:t></a:r></a:p></p:txBody></p:sp></p:spTree>"#
+                    ),
+                    1,
+                );
+                package.set_part("/ppt/slides/slide1.xml", updated.into_bytes());
+            } else {
+                package
+                    .get_part_rels_mut("/ppt/slides/slide1.xml")
+                    .unwrap()
+                    .items[0]
+                    .target_mode = Some(mode.to_owned());
+            }
+        }
+        let path = dir.0.join(format!("mode-{label}.pptx"));
+        package.save(&path).unwrap();
+        let stored_issues = rpptx::validate_presentation_file(&path).unwrap();
+        let live_issues = Presentation::open(&path).unwrap().validate();
+        if should_pass {
+            assert!(
+                stored_issues.is_empty(),
+                "{label} stored should pass: {stored_issues:?}"
+            );
+            assert!(
+                live_issues.is_empty(),
+                "{label} live should pass: {live_issues:?}"
+            );
+        } else {
+            assert!(
+                stored_issues.iter().any(|issue| {
+                    matches!(issue, rpptx::ValidationIssue::InvalidXmlChild { .. })
+                        && issue.to_string().contains("Sideways")
+                }),
+                "{label} stored must report invalid TargetMode: {stored_issues:?}"
+            );
+            assert!(
+                live_issues.iter().any(|issue| {
+                    matches!(issue, rpptx::ValidationIssue::InvalidXmlChild { .. })
+                        && issue.to_string().contains("Sideways")
+                }),
+                "{label} live must report invalid TargetMode: {live_issues:?}"
+            );
+        }
+    }
+
+    // A4 part 2: Valid chart passes; undeclared <c:axId val="99999"/> fails.
+    let chart_deck = presentation_with_authored_chart();
+    let valid_chart_path = dir.0.join("valid-chart.pptx");
+    chart_deck.save(&valid_chart_path).unwrap();
+    assert!(
+        rpptx::validate_presentation_file(&valid_chart_path)
+            .unwrap()
+            .is_empty()
+    );
+    assert!(chart_deck.validate().is_empty());
+
+    let chart_bytes = chart_deck.to_bytes().unwrap();
+    let mut package = OpcPackage::from_reader(Cursor::new(&chart_bytes)).unwrap();
+    let chart_part = package
+        .parts
+        .keys()
+        .find(|part| part.starts_with("/ppt/charts/chart"))
+        .cloned()
+        .unwrap();
+    let chart_xml = String::from_utf8(package.get_part(&chart_part).unwrap().to_vec()).unwrap();
+    let broken_chart_xml =
+        chart_xml.replacen("</c:barChart>", r#"<c:axId val="99999"/></c:barChart>"#, 1);
+    assert_ne!(broken_chart_xml, chart_xml);
+    package.set_part(&chart_part, broken_chart_xml.into_bytes());
+    let bad_chart_path = dir.0.join("bad-chart-axis.pptx");
+    package.save(&bad_chart_path).unwrap();
+    let stored_chart_issues = rpptx::validate_presentation_file(&bad_chart_path).unwrap();
+    let live_chart_issues = Presentation::open(&bad_chart_path).unwrap().validate();
+    for (route, issues) in [
+        ("stored", &stored_chart_issues),
+        ("live", &live_chart_issues),
+    ] {
+        assert!(
+            issues.iter().any(|issue| {
+                matches!(
+                    issue,
+                    rpptx::ValidationIssue::InvalidXmlChild { part, .. } if part == &chart_part
+                ) && issue.to_string().contains("99999")
+                    && issue.to_string().contains("undeclared axis")
+            }),
+            "{route} chart validation must report undeclared axis 99999: {issues:?}"
+        );
+    }
+}
+
+#[test]
+fn fx417_pptx_authoring_refuses_xml10_control_characters() {
+    fn assert_refuses_control_char(presentation: &mut Presentation, ch: char) {
+        let payload = format!("bad{ch}text");
+        let code = format!("U+{:04X}", u32::from(ch));
+        let mut slide = presentation.slide_mut(0).unwrap();
+        let mut shape = slide.shape_mut(0).unwrap();
+        let err = shape.set_text(&payload).unwrap_err().to_string();
+        assert!(err.contains(&code), "{err}");
+        let mut frame = shape.text_frame().unwrap();
+        let err = frame.try_set_text(&payload).unwrap_err().to_string();
+        assert!(err.contains(&code), "{err}");
+        let mut para = frame.paragraph_mut(0).unwrap();
+        let err = para.try_set_text(&payload).unwrap_err().to_string();
+        assert!(err.contains(&code), "{err}");
+        let err = para.try_add_run(&payload).err().unwrap().to_string();
+        assert!(err.contains(&code), "{err}");
+        let mut run = para.run_mut(0).unwrap();
+        let err = run.try_set_text(&payload).unwrap_err().to_string();
+        assert!(err.contains(&code), "{err}");
+    }
+
+    let mut presentation = Box::new(Presentation::new().unwrap());
+    presentation.add_slide(6).unwrap();
+    {
+        let mut slide = presentation.slide_mut(0).unwrap();
+        let mut textbox = slide
+            .add_textbox(Emu(914_400), Emu(914_400), Emu(4_572_000), Emu(914_400))
+            .unwrap();
+        textbox.set_text("clean initial").unwrap();
+        slide
+            .add_table(
+                1,
+                1,
+                Emu(914_400),
+                Emu(2_743_200),
+                Emu(4_572_000),
+                Emu(914_400),
+            )
+            .unwrap()
+            .table_mut()
+            .unwrap()
+            .cell_mut(0, 0)
+            .unwrap()
+            .try_set_text("cell initial")
+            .unwrap();
+    }
+    presentation.set_notes_text(0, "notes initial").unwrap();
+    let before = presentation.to_bytes().unwrap();
+
+    // Refuse U+0001..=U+0008, U+000C, U+000E..=U+001F on shape, text frame, paragraph, cell, notes.
+    let bad_chars: Vec<char> = (1u32..=8)
+        .chain(std::iter::once(0x0Cu32))
+        .chain(0x0Eu32..=0x1F)
+        .filter_map(char::from_u32)
+        .collect();
+    for ch in bad_chars {
+        assert_refuses_control_char(&mut presentation, ch);
+    }
+    {
+        let mut slide = presentation.slide_mut(0).unwrap();
+        let mut table_shape = slide.shape_mut(1).unwrap();
+        let mut table = table_shape.table_mut().unwrap();
+        let mut cell = table.cell_mut(0, 0).unwrap();
+        assert!(cell.try_set_text("bad\u{0001}cell").is_err());
+        assert!(cell.try_set_text("bad\u{000C}cell").is_err());
+    }
+    assert!(presentation.set_notes_text(0, "bad\u{0001}notes").is_err());
+
+    // Run writes also refuse U+000B because runs cannot split into <a:br/>.
+    {
+        let mut slide = presentation.slide_mut(0).unwrap();
+        let mut shape = slide.shape_mut(0).unwrap();
+        let mut frame = shape.text_frame().unwrap();
+        let mut para = frame.paragraph_mut(0).unwrap();
+        assert!(para.try_add_run("bad\u{000B}run").is_err());
+        let mut run = para.run_mut(0).unwrap();
+        assert!(run.try_set_text("bad\u{000B}run").is_err());
+    }
+
+    // Presentation state is completely untouched by every refusal.
+    assert_eq!(presentation.to_bytes().unwrap(), before);
+    assert_eq!(
+        presentation
+            .slide(0)
+            .unwrap()
+            .shapes()
+            .next()
+            .unwrap()
+            .text_frame()
+            .unwrap()
+            .text(),
+        "clean initial"
     );
 }

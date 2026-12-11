@@ -96,11 +96,11 @@ Expected to be unchanged (`49/49` hashes identical).
 
 ## Implementation checklist
 
-- [ ] Add the 4 `rdocx validate` checks and downgrade undefined style IDs from error to warning.
-- [ ] Add OPC `TargetMode` validation and `rpptx` undeclared chart `c:axId` validation.
-- [ ] Refuse XML 1.0 illegal control characters in `rpptx` / `rpptx-py` text writes.
-- [ ] Add `fx417_*` tests in existing test entrypoints and update HLD04 and HLD06.
-- [ ] Run `/microscope F-X417 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X417`.
+- [x] Add the 4 `rdocx validate` checks and downgrade undefined style IDs from error to warning.
+- [x] Add OPC `TargetMode` validation and `rpptx` undeclared chart `c:axId` validation.
+- [x] Refuse XML 1.0 illegal control characters in `rpptx` / `rpptx-py` text writes.
+- [x] Add `fx417_*` tests in existing test entrypoints and update HLD04 and HLD06.
+- [x] Run `/microscope F-X417 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X417`.
 
 ## Open questions
 

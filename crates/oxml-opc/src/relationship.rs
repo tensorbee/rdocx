@@ -171,6 +171,16 @@ pub struct Relationship {
     pub target_mode: Option<String>,
 }
 
+impl Relationship {
+    /// Returns whether `TargetMode` is omitted or one of the two ECMA-376
+    /// Part 2 `ST_TargetMode` values (`"Internal"` or `"External"`).
+    pub fn has_valid_target_mode(&self) -> bool {
+        self.target_mode
+            .as_deref()
+            .is_none_or(|mode| matches!(mode, "Internal" | "External"))
+    }
+}
+
 /// A collection of relationships parsed from a `.rels` file.
 #[derive(Debug, Clone, Default)]
 pub struct Relationships {
@@ -928,6 +938,12 @@ impl Relationships {
         } else {
             Err(OpcError::InvalidRelationship)
         }
+    }
+
+    /// Returns relationships whose `TargetMode` is neither omitted nor one of
+    /// the ECMA-376 Part 2 `ST_TargetMode` values (`"Internal"` or `"External"`).
+    pub fn invalid_target_modes(&self) -> impl Iterator<Item = &Relationship> {
+        self.items.iter().filter(|rel| !rel.has_valid_target_mode())
     }
 }
 
@@ -2373,5 +2389,37 @@ mod tests {
         );
         let headers = rels.get_all_by_type(rel_types::HEADER);
         assert_eq!(headers.len(), 2);
+    }
+
+    #[test]
+    fn fx417_relationship_target_mode_validation_accepts_only_internal_external_or_omitted() {
+        let mut rels = Relationships::new();
+        for (index, mode) in [
+            None,
+            Some("Internal"),
+            Some("External"),
+            Some("Sideways"),
+            Some("internal"),
+            Some("external"),
+            Some(""),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            rels.items.push(Relationship {
+                id: format!("rId{}", index + 1),
+                rel_type: "urn:test".to_owned(),
+                target: format!("target{index}.xml"),
+                target_mode: mode.map(str::to_owned),
+            });
+        }
+        assert!(rels.items[0].has_valid_target_mode());
+        assert!(rels.items[1].has_valid_target_mode());
+        assert!(rels.items[2].has_valid_target_mode());
+        let invalid: Vec<&str> = rels
+            .invalid_target_modes()
+            .map(|rel| rel.id.as_str())
+            .collect();
+        assert_eq!(invalid, vec!["rId4", "rId5", "rId6", "rId7"]);
     }
 }

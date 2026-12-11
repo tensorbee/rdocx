@@ -2573,10 +2573,9 @@ fn validate_dpi(dpi: f64) -> Result<()> {
 ///
 /// Returns `Ok(false)` when a structural error was found, so the caller can
 /// exit non-zero — a validator that always succeeds cannot gate anything in CI.
-/// A related part that is not well-formed XML and a paragraph, character, or
-/// table style id that no style defines are structural errors too.
-/// Advisory findings (empty paragraphs, missing metadata) are reported but do
-/// not affect the exit status.
+/// A related part that is not well-formed XML is a structural error.
+/// Advisory findings (undefined style ids, empty paragraphs, missing metadata)
+/// are reported as warnings and do not affect the exit status.
 pub fn validate(file: &Path) -> Result<bool> {
     let report = rdocx::validate_document_file(file)?;
     let mut errors = Vec::new();

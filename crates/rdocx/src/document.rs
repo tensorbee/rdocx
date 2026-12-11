@@ -130049,7 +130049,13 @@ struct StoryScanFrame {
     namespace: SchemaNamespace,
     local: String,
     opaque: bool,
+    in_mc_fallback: bool,
     deleted: bool,
+    para_rpr: bool,
+    para_rpr_track_rank: Option<u8>,
+    para_rpr_seen_base: bool,
+    para_rpr_seen_change: bool,
+    tc_has_p: bool,
     children: usize,
     section_seen: bool,
     radical_degree: bool,
@@ -130063,7 +130069,8 @@ struct StoryScanContext<'a> {
     findings: Vec<ValidationFinding>,
     suppressed: usize,
     suppressed_error: bool,
-    bookmarks: BTreeMap<i32, usize>,
+    bookmarks: &'a mut BTreeMap<i64, BTreeMap<String, usize>>,
+    revisions: &'a mut BTreeMap<i64, BTreeMap<String, usize>>,
 }
 
 impl StoryScanContext<'_> {
@@ -130115,6 +130122,45 @@ impl StoryScanContext<'_> {
                 }
                 parent.section_seen |= local == "sectPr";
             }
+            if parent.para_rpr {
+                match local {
+                    "ins" | "del" | "moveFrom" | "moveTo" => {
+                        let rank = match local {
+                            "ins" => 0,
+                            "del" => 1,
+                            "moveFrom" => 2,
+                            _ => 3,
+                        };
+                        if parent.para_rpr_seen_base || parent.para_rpr_seen_change {
+                            self.error(format!(
+                                "w:{local} inside w:pPr/w:rPr must precede formatting children"
+                            ));
+                        } else if parent
+                            .para_rpr_track_rank
+                            .is_some_and(|previous| rank <= previous)
+                        {
+                            self.error(format!(
+                                "w:{local} inside w:pPr/w:rPr is out of schema order or duplicated"
+                            ));
+                        } else {
+                            parent.para_rpr_track_rank = Some(rank);
+                        }
+                    }
+                    "rPrChange" => {
+                        if parent.para_rpr_seen_change {
+                            self.error("w:rPrChange inside w:pPr/w:rPr is duplicated".into());
+                        } else {
+                            parent.para_rpr_seen_change = true;
+                        }
+                    }
+                    _ => {
+                        if parent.para_rpr_seen_change {
+                            self.error(format!("w:{local} inside w:pPr/w:rPr follows w:rPrChange"));
+                        }
+                        parent.para_rpr_seen_base = true;
+                    }
+                }
+            }
         }
         if parent.namespace == SchemaNamespace::Math
             && parent.local == "rad"
@@ -130127,6 +130173,13 @@ impl StoryScanContext<'_> {
     }
 
     fn close(&mut self, frame: StoryScanFrame) {
+        if !frame.opaque
+            && frame.namespace == SchemaNamespace::Word
+            && frame.local == "tc"
+            && !frame.tc_has_p
+        {
+            self.error("w:tc must contain at least one w:p".into());
+        }
         if !frame.opaque && frame.namespace == SchemaNamespace::Math && frame.local == "rad" {
             if !frame.radical_degree {
                 self.error("m:rad is missing required child m:deg".into());
@@ -130142,6 +130195,7 @@ impl StoryScanContext<'_> {
         reader: &NsReader<&[u8]>,
         element: &BytesStart<'_>,
         namespace: SchemaNamespace,
+        is_mc: bool,
         open: &mut Vec<StoryScanFrame>,
         empty: bool,
     ) -> std::result::Result<(), String> {
@@ -130150,8 +130204,16 @@ impl StoryScanContext<'_> {
             .to_owned();
         let opaque =
             open.last().is_some_and(|frame| frame.opaque) || namespace == SchemaNamespace::Foreign;
+        let in_mc_fallback =
+            open.last().is_some_and(|frame| frame.in_mc_fallback) || (is_mc && local == "Fallback");
         let deleted = open.last().is_some_and(|frame| frame.deleted)
             || (!opaque && namespace == SchemaNamespace::Word && local == "del");
+        let para_rpr = !opaque
+            && namespace == SchemaNamespace::Word
+            && local == "rPr"
+            && open.last().is_some_and(|frame| {
+                frame.namespace == SchemaNamespace::Word && frame.local == "pPr"
+            });
         let mut attributes = BTreeMap::new();
         for attribute in element.attributes() {
             let attribute = attribute.map_err(|error| error.to_string())?;
@@ -130193,6 +130255,22 @@ impl StoryScanContext<'_> {
             self.child(parent, namespace, &local);
         }
         if !opaque && namespace == SchemaNamespace::Word {
+            if matches!(local.as_str(), "p" | "altChunk") {
+                for frame in open.iter_mut().rev() {
+                    if frame.opaque {
+                        break;
+                    }
+                    if frame.namespace == SchemaNamespace::Word {
+                        if frame.local == "tc" {
+                            frame.tc_has_p = true;
+                            break;
+                        }
+                        if matches!(frame.local.as_str(), "tbl" | "txbxContent") {
+                            break;
+                        }
+                    }
+                }
+            }
             if matches!(local.as_str(), "ins" | "del" | "moveFrom" | "moveTo") {
                 for name in [b"id".as_slice(), b"author".as_slice()] {
                     if !attributes.contains_key(name) {
@@ -130201,6 +130279,18 @@ impl StoryScanContext<'_> {
                             String::from_utf8_lossy(name)
                         ));
                     }
+                }
+                if !in_mc_fallback
+                    && let Some(id) = attributes
+                        .get(b"id".as_slice())
+                        .and_then(|value| value.parse::<i64>().ok())
+                {
+                    *self
+                        .revisions
+                        .entry(id)
+                        .or_default()
+                        .entry(self.part.to_owned())
+                        .or_default() += 1;
                 }
             }
             if let Some(value) = attributes.get(b"val".as_slice()) {
@@ -130248,18 +130338,30 @@ impl StoryScanContext<'_> {
                 ));
             }
             if local == "bookmarkStart"
+                && !in_mc_fallback
                 && let Some(id) = attributes
                     .get(b"id".as_slice())
-                    .and_then(|value| value.parse::<i32>().ok())
+                    .and_then(|value| value.parse::<i64>().ok())
             {
-                *self.bookmarks.entry(id).or_default() += 1;
+                *self
+                    .bookmarks
+                    .entry(id)
+                    .or_default()
+                    .entry(self.part.to_owned())
+                    .or_default() += 1;
             }
         }
         let frame = StoryScanFrame {
             namespace,
             local,
             opaque,
+            in_mc_fallback,
             deleted,
+            para_rpr,
+            para_rpr_track_rank: None,
+            para_rpr_seen_base: false,
+            para_rpr_seen_change: false,
+            tc_has_p: false,
             children: 0,
             section_seen: false,
             radical_degree: false,
@@ -130293,6 +130395,8 @@ fn document_story_findings(
     part: &str,
     xml: &[u8],
     notes: &[HashSet<i32>; 2],
+    bookmarks: &mut BTreeMap<i64, BTreeMap<String, usize>>,
+    revisions: &mut BTreeMap<i64, BTreeMap<String, usize>>,
 ) -> Vec<ValidationFinding> {
     let mut context = StoryScanContext {
         part,
@@ -130306,13 +130410,18 @@ fn document_story_findings(
         findings: Vec::new(),
         suppressed: 0,
         suppressed_error: false,
-        bookmarks: BTreeMap::new(),
+        bookmarks,
+        revisions,
     };
     let mut reader = NsReader::from_reader(xml);
     let mut open = Vec::new();
     let mut buffer = Vec::new();
-    while let Ok((namespace, event)) = reader.read_resolved_event_into(&mut buffer) {
-        let namespace = SchemaNamespace::resolved(&namespace);
+    while let Ok((raw_namespace, event)) = reader.read_resolved_event_into(&mut buffer) {
+        let is_mc = matches!(
+            raw_namespace,
+            ResolveResult::Bound(Namespace(uri)) if uri == MC_NS.as_bytes()
+        );
+        let namespace = SchemaNamespace::resolved(&raw_namespace);
         match event {
             Event::Start(ref element) | Event::Empty(ref element) => {
                 if context
@@ -130320,6 +130429,7 @@ fn document_story_findings(
                         &reader,
                         element,
                         namespace,
+                        is_mc,
                         &mut open,
                         matches!(event, Event::Empty(_)),
                     )
@@ -130347,15 +130457,6 @@ fn document_story_findings(
             _ => {}
         }
         buffer.clear();
-    }
-    let bookmarks = std::mem::take(&mut context.bookmarks);
-    for (id, count) in bookmarks {
-        if count > 1 {
-            context.finding(
-                ValidationSeverity::Warning,
-                format!("bookmark id {id} is used by {count} bookmarks"),
-            );
-        }
     }
     if context.suppressed != 0 {
         context.findings.push(ValidationFinding {
@@ -130592,6 +130693,28 @@ fn validate_document_package(package: OpcPackage) -> Result<ValidationReport> {
 
     // --- Structural errors ---
 
+    // OPC TargetMode must be omitted, "Internal", or "External".
+    for rel in package.package_rels.invalid_target_modes() {
+        errors.push(format!(
+            "package relationship {} has invalid TargetMode {:?} (expected \"Internal\" or \"External\")",
+            rel.id,
+            rel.target_mode.as_deref().unwrap_or("")
+        ));
+    }
+    let mut rel_parts: Vec<&String> = package.part_rels.keys().collect();
+    rel_parts.sort_unstable();
+    for part_name in rel_parts {
+        if let Some(rels) = package.part_rels.get(part_name) {
+            for rel in rels.invalid_target_modes() {
+                errors.push(format!(
+                    "part {part_name}: relationship {} has invalid TargetMode {:?} (expected \"Internal\" or \"External\")",
+                    rel.id,
+                    rel.target_mode.as_deref().unwrap_or("")
+                ));
+            }
+        }
+    }
+
     // Every relationship must point at a part that is actually in the package.
     if let Some(doc_part) = package.main_document_part() {
         if package.get_part(&doc_part).is_none() {
@@ -130667,6 +130790,8 @@ fn validate_document_package(package: OpcPackage) -> Result<ValidationReport> {
     // Every XML part the main document relates to must be well formed. The
     // style ids that its story parts name are checked once the document opens.
     let mut style_references = Vec::new();
+    let mut bookmarks: BTreeMap<i64, BTreeMap<String, usize>> = BTreeMap::new();
+    let mut revisions: BTreeMap<i64, BTreeMap<String, usize>> = BTreeMap::new();
     let mut checked_xml = HashSet::new();
     let notes = [
         document_note_ids(&package, rel_types::FOOTNOTES, b"footnote"),
@@ -130707,7 +130832,14 @@ fn validate_document_package(package: OpcPackage) -> Result<ValidationReport> {
                 continue;
             }
             if story {
-                for finding in document_story_findings(&package, &part_name, xml, &notes) {
+                for finding in document_story_findings(
+                    &package,
+                    &part_name,
+                    xml,
+                    &notes,
+                    &mut bookmarks,
+                    &mut revisions,
+                ) {
                     match finding.severity {
                         ValidationSeverity::Error => errors.push(finding.message),
                         ValidationSeverity::Warning => warnings.push(finding.message),
@@ -130723,6 +130855,40 @@ fn validate_document_package(package: OpcPackage) -> Result<ValidationReport> {
                             .map(|(kind, style_id)| (kind, style_id, part_name.clone())),
                     ),
                 }
+            }
+        }
+    }
+    for (id, parts) in bookmarks {
+        let total: usize = parts.values().sum();
+        if total > 1 {
+            if parts.len() == 1 {
+                if let Some((part, count)) = parts.into_iter().next() {
+                    errors.push(format!(
+                        "part {part}: bookmark id {id} is used by {count} bookmarks"
+                    ));
+                }
+            } else {
+                let list = parts.keys().cloned().collect::<Vec<_>>().join(", ");
+                errors.push(format!(
+                    "bookmark id {id} is used {total} times across {list}"
+                ));
+            }
+        }
+    }
+    for (id, parts) in revisions {
+        let total: usize = parts.values().sum();
+        if total > 1 {
+            if parts.len() == 1 {
+                if let Some((part, count)) = parts.into_iter().next() {
+                    errors.push(format!(
+                        "part {part}: revision id {id} is used by {count} revisions"
+                    ));
+                }
+            } else {
+                let list = parts.keys().cloned().collect::<Vec<_>>().join(", ");
+                errors.push(format!(
+                    "revision id {id} is used {total} times across {list}"
+                ));
             }
         }
     }
@@ -130756,12 +130922,13 @@ fn validate_document_package(package: OpcPackage) -> Result<ValidationReport> {
         Err(error) => return Err(error),
     };
 
-    // Word falls back to the default style for a style id that no style
-    // defines, so the style that the document names is silently lost.
+    // ECMA-376 section 17.7.4.9 allows Word to fall back to the default style
+    // when a referenced style id is absent from styles.xml, so report undefined
+    // style ids as advisory warnings without failing validation.
     for (kind, style_id, part_name) in style_references {
         let issue = format!("{kind} style {style_id:?} used in {part_name} is not defined");
-        if doc.style(&style_id).is_none() && !errors.contains(&issue) {
-            errors.push(issue);
+        if doc.style(&style_id).is_none() && !warnings.contains(&issue) {
+            warnings.push(issue);
         }
     }
 

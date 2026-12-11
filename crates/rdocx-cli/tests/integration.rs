@@ -2183,7 +2183,7 @@ fn picture_paragraphs_do_not_trigger_empty_paragraph_warnings() {
     assert!(report.contains("Missing document author"), "{report}");
     assert_eq!(fs::read(&input).unwrap(), before);
 
-    // A separate structural error must not reintroduce the picture advisory.
+    // An undefined style advisory must warn (exit 0) without reintroducing the picture advisory.
     document
         .paragraph_mut(0)
         .unwrap()
@@ -2191,7 +2191,7 @@ fn picture_paragraphs_do_not_trigger_empty_paragraph_warnings() {
     document.save(&input).unwrap();
     let before = fs::read(&input).unwrap();
     let output = cli(&["validate", path_text(&input)]);
-    assert!(!output.status.success());
+    assert_success(&output, "validate picture paragraph with undefined style");
     let report = String::from_utf8(output.stdout).unwrap();
     assert!(report.contains("MissingPictureStyle"), "{report}");
     assert!(report.contains("is not defined"), "{report}");
@@ -2999,19 +2999,21 @@ fn validate_rejects_malformed_related_parts_and_undefined_style_ids() {
     package.save(&dangling).unwrap();
 
     let output = cli(&["validate", path_text(&dangling)]);
-    assert_eq!(output.status.code(), Some(1));
+    assert_eq!(output.status.code(), Some(0));
     assert!(output.stderr.is_empty());
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(
-        stdout.starts_with(&format!(
-            "3 error(s) in {}:\n\
-             \x20 1. paragraph style \"NoSuchStyle\" used in /word/document.xml is not defined\n\
+        stdout.contains(&format!(
+            "  1. paragraph style \"NoSuchStyle\" used in /word/document.xml is not defined\n\
              \x20 2. table style \"NoSuchTableStyle\" used in /word/document.xml is not defined\n\
-             \x20 3. character style \"NoSuchRunStyle\" used in {header} is not defined\n",
-            dangling.display()
+             \x20 3. character style \"NoSuchRunStyle\" used in {header} is not defined\n"
         )),
         "{stdout}"
     );
+    assert!(stdout.contains("warning(s) in"), "{stdout}");
+    assert!(!stdout.contains("error(s) in"), "{stdout}");
+    assert!(!stdout.contains("RemovedStyle"), "{stdout}");
+    assert!(!stdout.contains("FallbackOnlyStyle"), "{stdout}");
 }
 
 #[test]
@@ -9336,10 +9338,11 @@ fn issue435_cli_subset_and_repeated_bookmarks_match_library_validation() {
     let mut document = Document::new();
     document.add_paragraph("seed");
     let source = document.to_bytes().unwrap();
-    for (body, valid) in [
-        ("<w:p><w:bogus/></w:p>", false),
+    for (body, expected, readable) in [
+        ("<w:p><w:bogus/></w:p>", "w:bogus", false),
         (
             "<w:p><w:bookmarkStart w:id='2' w:name='first'/><w:r><w:t>first</w:t></w:r><w:bookmarkEnd w:id='2'/><w:bookmarkStart w:id='2' w:name='second'/><w:r><w:t>second</w:t></w:r><w:bookmarkEnd w:id='2'/></w:p>",
+            "bookmark id 2",
             true,
         ),
     ] {
@@ -9353,14 +9356,11 @@ fn issue435_cli_subset_and_repeated_bookmarks_match_library_validation() {
         let before = fs::read(&input).unwrap();
         let report = rdocx::validate_document_file(&input).unwrap();
         let output = cli(&["validate", path_text(&input)]);
-        assert_eq!(output.status.success(), valid);
-        assert_eq!(report.is_valid(), valid);
+        assert!(!output.status.success());
+        assert!(!report.is_valid());
         let message = String::from_utf8_lossy(&output.stdout);
-        assert!(
-            message.contains(if valid { "bookmark id 2" } else { "w:bogus" }),
-            "{message}"
-        );
-        if valid {
+        assert!(message.contains(expected), "{message}");
+        if readable {
             assert_success(&cli(&["text", path_text(&input)]), "repeated bookmark text");
         }
         assert_eq!(fs::read(&input).unwrap(), before);

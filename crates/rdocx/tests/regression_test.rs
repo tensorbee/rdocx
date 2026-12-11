@@ -429352,3 +429352,190 @@ fn fx413e_compare_best_effort_handles_mismatched_stories_tables_strict_ooxml_and
         "strict-ooxml-to-transitional",
     );
 }
+
+#[test]
+fn fx417_word_validation_catches_all_four_missed_rules_and_warns_undefined_style() {
+    fn body_docx(body: &str) -> Vec<u8> {
+        let mut seed = Document::new();
+        seed.add_paragraph("seed");
+        let bytes = seed.to_bytes().unwrap();
+        let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+        );
+        package.set_part("/word/document.xml", xml.into_bytes());
+        let mut out = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut out).unwrap();
+        out.into_inner()
+    }
+
+    // A1 / C1: CT_ParaRPr valid order passes, misordered formatting before track change fails.
+    let valid_para_rpr = body_docx(
+        r#"<w:p><w:pPr><w:rPr><w:del w:id="1" w:author="A"/><w:b/></w:rPr></w:pPr><w:r><w:t>ok</w:t></w:r></w:p>"#,
+    );
+    let report = rdocx::validate_document_bytes(&valid_para_rpr).unwrap();
+    assert!(report.is_valid(), "valid CT_ParaRPr must pass: {report:?}");
+
+    for misordered in [
+        r#"<w:p><w:pPr><w:rPr><w:b/><w:del w:id="1" w:author="A"/></w:rPr></w:pPr><w:r><w:t>bad</w:t></w:r></w:p>"#,
+        r#"<w:p><w:pPr><w:rPr><w:i/><w:ins w:id="1" w:author="A"/></w:rPr></w:pPr><w:r><w:t>bad</w:t></w:r></w:p>"#,
+    ] {
+        let report = rdocx::validate_document_bytes(&body_docx(misordered)).unwrap();
+        assert!(
+            !report.is_valid(),
+            "misordered CT_ParaRPr must fail: {misordered}"
+        );
+        assert!(
+            report.findings.iter().any(|finding| {
+                finding.severity == rdocx::ValidationSeverity::Error
+                    && finding.message.contains("w:pPr/w:rPr")
+            }),
+            "{report:?}"
+        );
+    }
+
+    // A2: Empty <w:tc> (with no <w:p>, or only a nested table) fails, valid <w:tc> passes.
+    for empty_tc in [
+        r#"<w:tbl><w:tr><w:tc><w:tcPr/></w:tc></w:tr></w:tbl>"#,
+        r#"<w:tbl><w:tr><w:tc/></w:tr></w:tbl>"#,
+        r#"<w:tbl><w:tr><w:tc><w:tbl><w:tr><w:tc><w:p/></w:tc></w:tr></w:tbl></w:tc></w:tr></w:tbl>"#,
+    ] {
+        let report = rdocx::validate_document_bytes(&body_docx(empty_tc)).unwrap();
+        assert!(!report.is_valid(), "empty w:tc must fail: {empty_tc}");
+        assert!(
+            report.findings.iter().any(|finding| {
+                finding.severity == rdocx::ValidationSeverity::Error
+                    && finding
+                        .message
+                        .contains("w:tc must contain at least one w:p")
+            }),
+            "{report:?}"
+        );
+    }
+    let valid_tc = body_docx(
+        r#"<w:tbl><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:tc></w:tr></w:tbl>"#,
+    );
+    assert!(
+        rdocx::validate_document_bytes(&valid_tc)
+            .unwrap()
+            .is_valid()
+    );
+    let sdt_wrapped_tc = body_docx(
+        r#"<w:tbl><w:tr><w:tc><w:sdt><w:sdtContent><w:p><w:r><w:t>cell</w:t></w:r></w:p></w:sdtContent></w:sdt></w:tc></w:tr></w:tbl>"#,
+    );
+    assert!(
+        rdocx::validate_document_bytes(&sdt_wrapped_tc)
+            .unwrap()
+            .is_valid()
+    );
+
+    // A2: Duplicate bookmark w:id fails validate while Document::from_bytes stays lenient.
+    let dup_bookmark = body_docx(
+        r#"<w:p><w:bookmarkStart w:id="5" w:name="a"/><w:r><w:t>one</w:t></w:r><w:bookmarkEnd w:id="5"/><w:bookmarkStart w:id="5" w:name="b"/><w:r><w:t>two</w:t></w:r><w:bookmarkEnd w:id="5"/></w:p>"#,
+    );
+    let opened = Document::from_bytes(&dup_bookmark).expect("open must stay lenient");
+    assert_eq!(opened.text(), "onetwo\n");
+    let report = rdocx::validate_document_bytes(&dup_bookmark).unwrap();
+    assert!(
+        !report.is_valid(),
+        "duplicate bookmark id must fail validate: {report:?}"
+    );
+    assert!(
+        report.findings.iter().any(|finding| {
+            finding.severity == rdocx::ValidationSeverity::Error
+                && finding.message.contains("bookmark id 5")
+        }),
+        "{report:?}"
+    );
+
+    // A2: Duplicate bookmark w:id across story parts (document.xml and header1.xml) also fails.
+    let mut header_seed = Document::new();
+    header_seed.add_paragraph("body");
+    header_seed.set_header("head");
+    let header_bytes = header_seed.to_bytes().unwrap();
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&header_bytes)).unwrap();
+    pkg.set_part(
+        "/word/document.xml",
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:bookmarkStart w:id="11" w:name="b1"/><w:r><w:t>body</w:t></w:r><w:bookmarkEnd w:id="11"/></w:p><w:sectPr/></w:body></w:document>"#
+            .as_bytes()
+            .to_vec(),
+    );
+    let header_part = pkg
+        .parts
+        .keys()
+        .find(|part| part.contains("header"))
+        .cloned()
+        .unwrap();
+    pkg.set_part(
+        &header_part,
+        r#"<w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:bookmarkStart w:id="11" w:name="b2"/><w:r><w:t>head</w:t></w:r><w:bookmarkEnd w:id="11"/></w:p></w:hdr>"#
+            .as_bytes()
+            .to_vec(),
+    );
+    let mut cross_out = std::io::Cursor::new(Vec::new());
+    pkg.write_to(&mut cross_out).unwrap();
+    let cross_report = rdocx::validate_document_bytes(&cross_out.into_inner()).unwrap();
+    assert!(!cross_report.is_valid(), "{cross_report:?}");
+    assert!(
+        cross_report.findings.iter().any(|finding| {
+            finding.severity == rdocx::ValidationSeverity::Error
+                && finding.message.contains("bookmark id 11")
+        }),
+        "{cross_report:?}"
+    );
+
+    // A2: Duplicate revision w:id across ins/del/moveFrom/moveTo fails; distinct IDs pass.
+    let dup_revision = body_docx(
+        r#"<w:p><w:ins w:id="7" w:author="A"><w:r><w:t>add</w:t></w:r></w:ins><w:del w:id="7" w:author="A"><w:r><w:delText>old</w:delText></w:r></w:del></w:p>"#,
+    );
+    let rev_report = rdocx::validate_document_bytes(&dup_revision).unwrap();
+    assert!(!rev_report.is_valid(), "{rev_report:?}");
+    assert!(
+        rev_report.findings.iter().any(|finding| {
+            finding.severity == rdocx::ValidationSeverity::Error
+                && finding.message.contains("revision id 7")
+        }),
+        "{rev_report:?}"
+    );
+    let dup_move = body_docx(
+        r#"<w:p><w:moveFrom w:id="9" w:author="A"><w:r><w:t>a</w:t></w:r></w:moveFrom><w:moveTo w:id="9" w:author="A"><w:r><w:t>a</w:t></w:r></w:moveTo></w:p>"#,
+    );
+    assert!(
+        !rdocx::validate_document_bytes(&dup_move)
+            .unwrap()
+            .is_valid()
+    );
+    let distinct_revisions = body_docx(
+        r#"<w:p><w:ins w:id="1" w:author="A"><w:r><w:t>add</w:t></w:r></w:ins><w:del w:id="2" w:author="A"><w:r><w:delText>old</w:delText></w:r></w:del></w:p>"#,
+    );
+    assert!(
+        rdocx::validate_document_bytes(&distinct_revisions)
+            .unwrap()
+            .is_valid()
+    );
+
+    // A3 / C3: Undefined styles warn without failing validation; broken XML still fails.
+    let undefined_styles = body_docx(
+        r#"<w:p><w:pPr><w:pStyle w:val="NoSuchStyle"/></w:pPr><w:r><w:rPr><w:rStyle w:val="CommentReference"/></w:rPr><w:t>hello</w:t></w:r></w:p>"#,
+    );
+    let style_report = rdocx::validate_document_bytes(&undefined_styles).unwrap();
+    assert!(
+        style_report.is_valid(),
+        "undefined style must warn with zero errors: {style_report:?}"
+    );
+    assert!(style_report.findings.iter().any(|finding| {
+        finding.severity == rdocx::ValidationSeverity::Warning
+            && finding.message.contains("NoSuchStyle")
+    }));
+    assert!(style_report.findings.iter().any(|finding| {
+        finding.severity == rdocx::ValidationSeverity::Warning
+            && finding.message.contains("CommentReference")
+    }));
+    let broken_and_undefined =
+        body_docx(r#"<w:p><w:pPr><w:pStyle w:val="NoSuchStyle"/></w:pPr><w:bogus/></w:p>"#);
+    assert!(
+        !rdocx::validate_document_bytes(&broken_and_undefined)
+            .unwrap()
+            .is_valid()
+    );
+}
