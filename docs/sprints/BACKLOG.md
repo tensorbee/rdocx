@@ -1025,7 +1025,7 @@ HLD14 contract before adopting contributor changes.
 | F-X413e | Qualify rdocx-cli compare, accept and reject on redline_1000 and bombs_2612 | S96.2 | L | pending |
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | in-progress |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | pending |
-| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | pending |
+| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | in-progress |
 
 <!-- AUTOGEN:backlog-MX END -->
 

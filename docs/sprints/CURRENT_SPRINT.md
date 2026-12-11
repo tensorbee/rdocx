@@ -51,7 +51,7 @@
 | F-X413 | Reach top rank on neurotic_docx_bench 2026-12 across conversion, hostile inputs and redlines | M | pending | - |
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | M | in-progress | gemini |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | L | pending | - |
-| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | M | pending | - |
+| F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | M | in-progress | gemini |
 | F-X321 | Move the stable family to 0.18.0 and the incubating family to 0.16.0 | S | pending | - |
 
 ## Sequencing note
