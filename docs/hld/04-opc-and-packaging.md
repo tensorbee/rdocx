@@ -2119,6 +2119,11 @@ bindings and preserve every other source byte in the supported form. Paragraph
 comparison keeps the remaining modeled properties and boundary checks.
 A supported explicit portrait or landscape change tracks the actual orientation
 contribution while preserving the original and current section records.
+Within hyperlink, bookmark, inline content-control and cached Field-result
+owners, supported direct `CT_RPr` deltas publish through the persisted
+three-state `rPrChange` compositor using the actual parent namespace bindings,
+original opaque property payload and disjoint source-span splicing while
+preserving atomic rollback on any child-control or correlation error.
 
 The section's existing operation-work loan records completed application-owned
 namespace strings, descriptors and actual capacity growth at their producers.

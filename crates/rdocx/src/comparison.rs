@@ -12133,11 +12133,28 @@ impl GuardField {
             dirty: field.dirty,
             locked: field.locked(),
             legacy: field.legacy_form.clone(),
-            segments: field
-                .effective_display_field_segments()
-                .into_iter()
-                .map(|(text, properties, _)| (text.into_owned(), properties.cloned()))
-                .collect(),
+            segments: {
+                let mut coalesced: Vec<(String, Option<rdocx_oxml::properties::CT_RPr>, usize)> =
+                    Vec::new();
+                for (text, properties, owner) in field.effective_display_field_segments() {
+                    let owner_ptr = std::ptr::from_ref(owner) as usize;
+                    let props = properties.cloned();
+                    if let Some(last) = coalesced.last_mut()
+                        && last.2 == owner_ptr
+                        && last.1 == props
+                        && !last.0.is_empty()
+                        && !text.is_empty()
+                    {
+                        last.0.push_str(&text);
+                    } else {
+                        coalesced.push((text.into_owned(), props, owner_ptr));
+                    }
+                }
+                coalesced
+                    .into_iter()
+                    .map(|(text, properties, _)| (text, properties))
+                    .collect()
+            },
             instruction_fields: field
                 .nested_fields_in_source_order()
                 .into_iter()
@@ -15004,12 +15021,14 @@ impl SourceSnapshots {
                 Error::Other("field owner namespace closure changed its source boundary".into())
             })?;
         let mut field_slot = 0usize;
+        let mut field_intervals = Vec::new();
         for (run_index, run) in paragraph.runs.iter().enumerate() {
             for content in &run.content {
                 if let RunContent::Field(field) = content {
                     let span = field_spans.get(run_index).ok_or_else(|| {
                         Error::Other("field source run occurrence is missing".into())
                     })?;
+                    field_intervals.push(span.clone());
                     let physical_span = span
                         .start
                         .checked_sub(closure_growth)
@@ -15097,7 +15116,17 @@ impl SourceSnapshots {
                 index += 1;
             }
         }
-        let controls = direct_word_element_spans(xml, "sdt")?;
+        let controls = if field_intervals.is_empty() {
+            direct_word_element_spans(xml, "sdt")?
+        } else {
+            outer_paragraph_control_spans(
+                xml,
+                &field_intervals,
+                paragraph.content_controls.len(),
+                "source paragraph content controls",
+                "source-paragraph",
+            )?
+        };
         for (index, ((_, _, _, control), span)) in
             paragraph.content_controls.iter().zip(controls).enumerate()
         {
@@ -21920,6 +21949,7 @@ fn compare_granular_paragraph(
             original,
             edited,
             &output,
+            &[],
             location,
             metadata,
             diagnostics,
@@ -23973,6 +24003,7 @@ fn interleave_granular_paragraph(
     for unit in edited_units {
         edited_owner_units[unit.owner] += 1;
     }
+    let mut emitted_field_intervals = Vec::new();
     for (replacement_index, (((left, right), replacement), &segment_run)) in aligned
         .iter()
         .zip(replacements)
@@ -24003,18 +24034,25 @@ fn interleave_granular_paragraph(
                 exact_run = Some(&source[span.clone()]);
             }
         }
+        let is_field_emission = left.is_some_and(|index| run_is_field(&original_units[index].run))
+            || right.is_some_and(|index| run_is_field(&edited_units[index].run));
         if exact_run.is_none() {
             let mut leaves = fragment_publications[replacement_index].clone();
             shift_leaf_publications(&mut leaves, output.len() as isize)?;
             metadata.leaf_publications.extend(leaves);
         }
+        let emitted_start = output.len();
         output.push_str(exact_run.unwrap_or(replacement));
+        if is_field_emission && output.len() > emitted_start {
+            emitted_field_intervals.push(emitted_start..output.len());
+        }
     }
     output.push_str(&source[cursor..]);
     compare_granular_controls(
         original,
         edited,
         &output,
+        &emitted_field_intervals,
         location,
         metadata,
         diagnostics,
@@ -24022,23 +24060,93 @@ fn interleave_granular_paragraph(
     )
 }
 
+fn outer_paragraph_control_spans(
+    output: &str,
+    field_intervals: &[Range<usize>],
+    expected: usize,
+    label: &str,
+    location: &str,
+) -> Result<Vec<Range<usize>>> {
+    let all_spans = direct_word_element_spans(output, "sdt")?;
+    let mut outer_spans = Vec::with_capacity(all_spans.len());
+    for span in all_spans {
+        let mut inside_field = false;
+        for interval in field_intervals {
+            if interval.start <= span.start && span.end <= interval.end {
+                inside_field = true;
+                break;
+            }
+            if span.start < interval.end && interval.start < span.end {
+                return Err(Error::Other(format!(
+                    "comparison could not partition {label} from emitted field output at {location}"
+                )));
+            }
+        }
+        if !inside_field {
+            outer_spans.push(span);
+        }
+    }
+    if outer_spans.len() != expected {
+        return Err(Error::Other(format!(
+            "comparison could not correlate {label} at {location}"
+        )));
+    }
+    Ok(outer_spans)
+}
+
+fn replace_span_elements(
+    xml: &str,
+    spans: &[Range<usize>],
+    replacements: &[String],
+) -> Result<String> {
+    if spans.len() != replacements.len() {
+        return Err(Error::Other(format!(
+            "comparison expected {} span replacements, found {}",
+            spans.len(),
+            replacements.len()
+        )));
+    }
+    let mut prev_end = 0usize;
+    for span in spans {
+        if span.start < prev_end
+            || span.end > xml.len()
+            || span.start > span.end
+            || !xml.is_char_boundary(span.start)
+            || !xml.is_char_boundary(span.end)
+        {
+            return Err(Error::Other(
+                "comparison span replacements overlap or exceed source bounds".into(),
+            ));
+        }
+        prev_end = span.end;
+    }
+    let mut output = xml.to_owned();
+    for (span, replacement) in spans.iter().zip(replacements).rev() {
+        output.replace_range(span.clone(), replacement);
+    }
+    Ok(output)
+}
+
 /// Compare the inline controls of a paragraph whose revised runs are in
 /// `output`, which still holds the original controls.
+#[allow(clippy::too_many_arguments)]
 fn compare_granular_controls(
     original: &CT_P,
     edited: &CT_P,
     output: &str,
+    emitted_field_intervals: &[Range<usize>],
     location: &str,
     metadata: &mut Metadata<'_>,
     diagnostics: &mut Vec<ComparisonDiagnostic>,
     leaf_mark: usize,
 ) -> Result<String> {
-    let control_spans = direct_word_element_spans(output, "sdt")?;
-    if control_spans.len() != original.content_controls.len() {
-        return Err(Error::Other(format!(
-            "comparison could not correlate granular content controls at {location}"
-        )));
-    }
+    let control_spans = outer_paragraph_control_spans(
+        output,
+        emitted_field_intervals,
+        original.content_controls.len(),
+        "granular content controls",
+        location,
+    )?;
     let mut child_leaves = Vec::new();
     let mut control_replacements = Vec::with_capacity(control_spans.len());
     for (index, ((_, _, _, left), (_, _, _, right))) in original
@@ -24065,7 +24173,7 @@ fn compare_granular_controls(
         &control_replacements,
         child_leaves,
     )?;
-    replace_direct_word_elements(output, "sdt", &control_replacements)
+    replace_span_elements(output, &control_spans, &control_replacements)
 }
 
 fn attributed_run_units(runs: &[CT_R], options: &ComparisonOptions) -> Vec<AttributedRunUnit> {
@@ -24558,6 +24666,172 @@ fn attributed_unit_signature(unit: &AttributedRunUnit) -> String {
     }
 }
 
+#[inline(never)]
+#[allow(clippy::too_many_arguments)]
+fn compare_complex_equal_paragraph(
+    original: &CT_P,
+    edited: &CT_P,
+    original_source: Option<&str>,
+    location: &str,
+    metadata: &mut Metadata<'_>,
+    diagnostics: &mut Vec<ComparisonDiagnostic>,
+) -> Result<String> {
+    if !metadata.options.ignore_formatting
+        && paragraph_properties_differ(
+            paragraph_formatting(original),
+            paragraph_formatting(edited),
+            [
+                original
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.sect_pr.as_ref()),
+                edited
+                    .properties
+                    .as_ref()
+                    .and_then(|properties| properties.sect_pr.as_ref()),
+            ],
+        )
+    {
+        formatting_diagnostic(diagnostics, location.to_owned());
+    }
+    let leaf_mark = metadata.leaf_publications.len();
+    let mut run_diagnostics = Vec::new();
+    let mut control_diagnostics = Vec::new();
+    let staged = (|| -> Result<String> {
+        let mut control_outputs = Vec::with_capacity(original.content_controls.len());
+        for (index, ((_, _, _, left), (_, _, _, right))) in original
+            .content_controls
+            .iter()
+            .zip(&edited.content_controls)
+            .enumerate()
+        {
+            let child_mark = metadata.leaf_publications.len();
+            let child_xml = compare_control(
+                left,
+                right,
+                &format!("{location}/content-control[{index}]"),
+                metadata,
+                &mut control_diagnostics,
+            )?;
+            control_outputs.push((child_xml, metadata.leaf_publications.split_off(child_mark)));
+        }
+        let source = original_source
+            .map(str::to_owned)
+            .map_or_else(|| paragraph_xml(original), Ok)?;
+        let run_spans = modeled_paragraph_run_spans(original, &source)?;
+        if run_spans.len() != original.runs.len() {
+            return Err(Error::Other(format!(
+                "comparison could not correlate complex paragraph runs at {location}"
+            )));
+        }
+        let mut edits: Vec<(Range<usize>, String, Vec<LeafPublication>)> = Vec::new();
+        for (index, ((left, right), span)) in original
+            .runs
+            .iter()
+            .zip(&edited.runs)
+            .zip(&run_spans)
+            .enumerate()
+        {
+            let supported = !metadata.options.ignore_formatting
+                && !run_is_field(left)
+                && !run_is_field(right)
+                && modeled_run_properties(left) != modeled_run_properties(right);
+            let sources = if supported {
+                [
+                    metadata.run_source(left).cloned(),
+                    metadata.run_source(right).cloned(),
+                ]
+            } else {
+                [None, None]
+            };
+            if supported
+                && sources[0].as_ref().is_some_and(|record| {
+                    record.owner == left as *const CT_R as usize
+                        && source.get(span.clone()) == Some(record.raw.as_str())
+                })
+                && sources[1]
+                    .as_ref()
+                    .is_some_and(|record| record.owner == right as *const CT_R as usize)
+            {
+                let child_mark = metadata.leaf_publications.len();
+                let destination = publication_parent_at(&source, span.start)?;
+                let replacement = compared_run_xml(
+                    left,
+                    right,
+                    [sources[0].as_ref(), sources[1].as_ref()],
+                    None,
+                    &format!("{location}/run[{index}]"),
+                    &destination,
+                    metadata,
+                    &mut run_diagnostics,
+                )?;
+                edits.push((
+                    span.clone(),
+                    replacement,
+                    metadata.leaf_publications.split_off(child_mark),
+                ));
+            } else if !metadata.options.ignore_formatting && left.properties != right.properties {
+                formatting_diagnostic(&mut run_diagnostics, format!("{location}/run[{index}]"));
+            }
+        }
+        let control_spans = direct_word_element_spans(&source, "sdt")?;
+        if control_spans.len() != original.content_controls.len()
+            || control_spans.len() != control_outputs.len()
+        {
+            return Err(Error::Other(format!(
+                "comparison could not correlate complex paragraph children at {location}"
+            )));
+        }
+        edits.extend(
+            control_spans
+                .into_iter()
+                .zip(control_outputs)
+                .map(|(span, (xml, leaves))| (span, xml, leaves)),
+        );
+        if edits.is_empty() {
+            return Ok(source);
+        }
+        edits.sort_by_key(|(span, _, _)| span.start);
+        let mut spans = Vec::with_capacity(edits.len());
+        let mut replacements = Vec::with_capacity(edits.len());
+        let mut child_leaves = Vec::with_capacity(edits.len());
+        let mut cursor = 0usize;
+        let mut output = String::with_capacity(source.len());
+        for (span, replacement, leaves) in edits {
+            if span.start < cursor
+                || span.end > source.len()
+                || span.start > span.end
+                || !source.is_char_boundary(span.start)
+                || !source.is_char_boundary(span.end)
+            {
+                return Err(Error::Other(format!(
+                    "comparison could not correlate disjoint complex paragraph children at {location}"
+                )));
+            }
+            output.push_str(&source[cursor..span.start]);
+            output.push_str(&replacement);
+            cursor = span.end;
+            spans.push(span);
+            replacements.push(replacement);
+            child_leaves.push(leaves);
+        }
+        output.push_str(&source[cursor..]);
+        splice_leaf_publications(metadata, leaf_mark, &spans, &replacements, child_leaves)?;
+        Ok(output)
+    })();
+    match staged {
+        Ok(output) => {
+            diagnostics.extend(run_diagnostics);
+            diagnostics.extend(control_diagnostics);
+            Ok(output)
+        }
+        Err(error) => {
+            metadata.leaf_publications.truncate(leaf_mark);
+            Err(error)
+        }
+    }
+}
+
 fn compare_complex_paragraph(
     original: &CT_P,
     edited: &CT_P,
@@ -24573,46 +24847,14 @@ fn compare_complex_paragraph(
         == paragraph_signature_with_options(edited, metadata.options)
         && !SourceMetadata::paragraph_contains_fields(original, metadata.options)?
     {
-        if !metadata.options.ignore_formatting
-            && paragraph_properties_differ(
-                paragraph_formatting(original),
-                paragraph_formatting(edited),
-                [
-                    original
-                        .properties
-                        .as_ref()
-                        .and_then(|properties| properties.sect_pr.as_ref()),
-                    edited
-                        .properties
-                        .as_ref()
-                        .and_then(|properties| properties.sect_pr.as_ref()),
-                ],
-            )
-        {
-            formatting_diagnostic(diagnostics, location.to_owned());
-        }
-        for (index, (left, right)) in original.runs.iter().zip(&edited.runs).enumerate() {
-            if !metadata.options.ignore_formatting && left.properties != right.properties {
-                formatting_diagnostic(diagnostics, format!("{location}/run[{index}]"));
-            }
-        }
-        for (index, ((_, _, _, left), (_, _, _, right))) in original
-            .content_controls
-            .iter()
-            .zip(&edited.content_controls)
-            .enumerate()
-        {
-            compare_control(
-                left,
-                right,
-                &format!("{location}/content-control[{index}]"),
-                metadata,
-                diagnostics,
-            )?;
-        }
-        return original_source
-            .map(str::to_owned)
-            .map_or_else(|| paragraph_xml(original), Ok);
+        return compare_complex_equal_paragraph(
+            original,
+            edited,
+            original_source,
+            location,
+            metadata,
+            diagnostics,
+        );
     }
     if paragraph_boundaries_differ(original, edited, metadata.options)
         || (!metadata.options.ignore_formatting
@@ -24672,8 +24914,10 @@ fn compare_complex_paragraph(
             location,
         )?;
     }
+    let leaf_mark = metadata.leaf_publications.len();
     let mut output = String::new();
     let mut cursor = 0usize;
+    let mut emitted_field_intervals = Vec::new();
     for (left, right) in aligned {
         let at = left.map_or(cursor, |index| run_spans[index].start);
         let destination_parent = publication_parent_at(&source, at)?;
@@ -24683,6 +24927,10 @@ fn compare_complex_paragraph(
             output.push_str(&source[cursor..span.start]);
             cursor = span.end;
         }
+        let is_field_emission = left.is_some_and(|index| run_is_field(&original.runs[index]))
+            || right.is_some_and(|index| run_is_field(&edited.runs[index]));
+        let emitted_start = output.len();
+        let child_mark = metadata.leaf_publications.len();
         match (left, right) {
             (Some(i), Some(j)) if original_signatures[i] == edited_signatures[j] => {
                 if !run_is_field(&original.runs[i]) && original.runs[i] == edited.runs[j] {
@@ -24718,6 +24966,9 @@ fn compare_complex_paragraph(
             (Some(i), None) => {
                 if run_is_ignored(&original.runs[i], metadata.options) {
                     output.push_str(&source[run_spans[i].clone()]);
+                    if is_field_emission && output.len() > emitted_start {
+                        emitted_field_intervals.push(emitted_start..output.len());
+                    }
                     continue;
                 }
                 let deleted = publish_run_source(
@@ -24762,14 +25013,25 @@ fn compare_complex_paragraph(
             }
             (None, None) => unreachable!(),
         }
+        if metadata.leaf_publications.len() > child_mark {
+            shift_leaf_publications(
+                &mut metadata.leaf_publications[child_mark..],
+                emitted_start as isize,
+            )?;
+        }
+        if is_field_emission && output.len() > emitted_start {
+            emitted_field_intervals.push(emitted_start..output.len());
+        }
     }
     output.push_str(&source[cursor..]);
-    let spans = direct_word_element_spans(&output, "sdt")?;
-    if spans.len() != original.content_controls.len() {
-        return Err(Error::Other(format!(
-            "comparison could not correlate paragraph content controls at {location}"
-        )));
-    }
+    let spans = outer_paragraph_control_spans(
+        &output,
+        &emitted_field_intervals,
+        original.content_controls.len(),
+        "paragraph content controls",
+        location,
+    )?;
+    let mut child_leaves = Vec::with_capacity(spans.len());
     let mut replacements = Vec::with_capacity(spans.len());
     for (index, ((_, _, _, left), (_, _, _, right))) in original
         .content_controls
@@ -24777,6 +25039,7 @@ fn compare_complex_paragraph(
         .zip(&edited.content_controls)
         .enumerate()
     {
+        let child_mark = metadata.leaf_publications.len();
         replacements.push(compare_control_from_xml(
             left,
             right,
@@ -24785,8 +25048,10 @@ fn compare_complex_paragraph(
             diagnostics,
             &source_child(&output, spans[index].clone())?,
         )?);
+        child_leaves.push(metadata.leaf_publications.split_off(child_mark));
     }
-    replace_direct_word_elements(&output, "sdt", &replacements)
+    splice_leaf_publications(metadata, leaf_mark, &spans, &replacements, child_leaves)?;
+    replace_span_elements(&output, &spans, &replacements)
 }
 
 fn paragraph_control_boundaries(paragraph: &CT_P) -> Vec<(usize, usize, usize)> {
@@ -29297,6 +29562,35 @@ fn compare_control_content(
                     diagnostics,
                 )
             } else if run_signature(left) == run_signature(right) {
+                let supported = !metadata.options.ignore_formatting
+                    && modeled_run_properties(left) != modeled_run_properties(right);
+                let sources = if supported {
+                    [
+                        metadata.run_source(left).cloned(),
+                        metadata.run_source(right).cloned(),
+                    ]
+                } else {
+                    [None, None]
+                };
+                if supported
+                    && sources[0]
+                        .as_ref()
+                        .is_some_and(|record| record.owner == left as *const CT_R as usize)
+                    && sources[1]
+                        .as_ref()
+                        .is_some_and(|record| record.owner == right as *const CT_R as usize)
+                {
+                    return compared_run_xml(
+                        left,
+                        right,
+                        [sources[0].as_ref(), sources[1].as_ref()],
+                        None,
+                        location,
+                        destination_parent,
+                        metadata,
+                        diagnostics,
+                    );
+                }
                 if !metadata.options.ignore_formatting && left.properties != right.properties {
                     formatting_diagnostic(diagnostics, location.to_owned());
                 }

@@ -1862,6 +1862,13 @@ requires the existing source-residual equality. Only physical run partitions may
 differ when that owner is preserved byte for byte.
 The equality view follows typed table, row, cell and control children, retaining
 exact container shells and ordered child positions.
+When equal-content complex paragraphs or inline content controls contain direct
+modeled `CT_RPr` differences with correlated original and edited physical run
+sources, comparison emits one `w:rPrChange` per actual emitted physical owner
+while retaining original opaque property authority, original container shells
+and existing per-granularity owner cardinality. Outer paragraph control census
+excludes any `<w:sdt>` spans emitted inside a Field result interval so nested
+field controls and ordinary outer controls stay cleanly partitioned.
 
 A physically final matched paragraph may enter a bounded whole-owner
 replacement when exactly one side gains or loses supported hyperlinks. The

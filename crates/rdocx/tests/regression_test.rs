@@ -427425,3 +427425,667 @@ fn tracked_changes_render_revision_bars_author_colors_and_merged_breaks() {
         "accepted view must merge deleted paragraph mark onto same line: {acc_first_y} vs {acc_second_y}"
     );
 }
+
+fn fx387_opaque_doc(body: &str) -> Document {
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:rdocx:fixture:opaque"><w:body>{body}</w:body></w:document>"#
+    );
+    document_with_content_controls(&xml)
+}
+
+fn fx387_hyperlink_doc(body: &str) -> Document {
+    let mut seed = Document::new();
+    seed.add_paragraph("placeholder");
+    let bytes = seed.to_bytes().unwrap();
+    let mut package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(bytes)).unwrap();
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:rdocx:fixture:opaque"><w:body>{body}</w:body></w:document>"#
+    );
+    package.set_part("/word/document.xml", xml.into_bytes());
+    let rels = package.get_part_rels_mut("/word/document.xml").unwrap();
+    rels.items.push(oxml_opc::relationship::Relationship {
+        id: "rId99".to_owned(),
+        rel_type: oxml_opc::relationship::rel_types::HYPERLINK.to_owned(),
+        target: "https://example.invalid/fx387".to_owned(),
+        target_mode: Some("External".to_owned()),
+    });
+    let mut out = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut out).unwrap();
+    Document::from_bytes(out.get_ref()).unwrap()
+}
+
+fn fx387_options(granularity: rdocx::ComparisonGranularity) -> rdocx::ComparisonOptions {
+    rdocx::ComparisonOptions {
+        granularity,
+        ..rdocx::ComparisonOptions::default()
+    }
+}
+
+fn fx387_assert_roundtrip_and_q195(
+    original: &mut Document,
+    edited: &Document,
+    baselines: [&Document; 2],
+    options: &rdocx::ComparisonOptions,
+    expected_revisions: usize,
+    expect_zero_diagnostics: bool,
+    label: &str,
+) -> (String, String, String) {
+    let [baseline_accept, baseline_reject] = baselines;
+    let orig_bytes = original.to_bytes().unwrap();
+    let mut pending = Document::from_bytes(&orig_bytes).unwrap();
+    let diagnostics = pending
+        .compare_with_options(edited, "Ada", "2026-12-11T00:00:00Z", options)
+        .unwrap_or_else(|err| panic!("{label}: compare failed: {err}"));
+    if expect_zero_diagnostics {
+        assert!(
+            diagnostics.is_empty(),
+            "{label}: expected zero diagnostics, got {diagnostics:?}"
+        );
+    }
+    let pending_bytes = pending.to_bytes().unwrap();
+    let pending_reopened = Document::from_bytes(&pending_bytes).unwrap();
+    let revs = pending_reopened.story_revisions().unwrap();
+    assert_eq!(
+        revs.len(),
+        expected_revisions,
+        "{label}: expected {expected_revisions} actual revisions, got {} ({revs:?})",
+        revs.len()
+    );
+    for rev in &revs {
+        assert_eq!(
+            rev.kind(),
+            RevisionKind::RunPropertyChange,
+            "{label}: expected exclusively RunPropertyChange, got {:?}",
+            rev.kind()
+        );
+    }
+    let pending_xml = document_xml(&mut Document::from_bytes(&pending_bytes).unwrap());
+
+    // Resolve Accept after pending save/reopen, then save/reopen and run Q195 second compare.
+    let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(
+        accepted.accept_all().unwrap(),
+        expected_revisions,
+        "{label}: accept_all count"
+    );
+    let accepted_bytes = accepted.to_bytes().unwrap();
+    let mut accepted_reopened = Document::from_bytes(&accepted_bytes).unwrap();
+    assert!(
+        accepted_reopened.story_revisions().unwrap().is_empty(),
+        "{label}: accepted document must have zero revisions"
+    );
+    let accept_xml = document_xml(&mut accepted_reopened);
+    assert_eq!(
+        accepted_reopened.accept_all().unwrap(),
+        0,
+        "{label}: repeated accept_all must resolve 0"
+    );
+    let mut second_accept = Document::from_bytes(&accepted_bytes).unwrap();
+    let second_acc_diag = second_accept
+        .compare_with_options(baseline_accept, "Ada", "2026-12-11T00:01:00Z", options)
+        .unwrap_or_else(|err| panic!("{label}: Q195 accept second compare failed: {err}"));
+    if expect_zero_diagnostics {
+        assert!(
+            second_acc_diag.is_empty(),
+            "{label}: Q195 accept second compare diagnostics: {second_acc_diag:?}"
+        );
+    }
+    assert!(
+        second_accept.story_revisions().unwrap().is_empty(),
+        "{label}: Q195 accept second compare created revisions"
+    );
+    let second_acc_reopened = Document::from_bytes(&second_accept.to_bytes().unwrap()).unwrap();
+    assert!(
+        second_acc_reopened.story_revisions().unwrap().is_empty(),
+        "{label}: Q195 accept second compare reopened created revisions"
+    );
+
+    // Resolve Reject after pending save/reopen, then save/reopen and run Q195 second compare.
+    let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+    assert_eq!(
+        rejected.reject_all().unwrap(),
+        expected_revisions,
+        "{label}: reject_all count"
+    );
+    let rejected_bytes = rejected.to_bytes().unwrap();
+    let mut rejected_reopened = Document::from_bytes(&rejected_bytes).unwrap();
+    assert!(
+        rejected_reopened.story_revisions().unwrap().is_empty(),
+        "{label}: rejected document must have zero revisions"
+    );
+    let reject_xml = document_xml(&mut rejected_reopened);
+    assert_eq!(
+        rejected_reopened.reject_all().unwrap(),
+        0,
+        "{label}: repeated reject_all must resolve 0"
+    );
+    let mut second_reject = Document::from_bytes(&rejected_bytes).unwrap();
+    let second_rej_diag = second_reject
+        .compare_with_options(baseline_reject, "Ada", "2026-12-11T00:01:00Z", options)
+        .unwrap_or_else(|err| panic!("{label}: Q195 reject second compare failed: {err}"));
+    if expect_zero_diagnostics {
+        assert!(
+            second_rej_diag.is_empty(),
+            "{label}: Q195 reject second compare diagnostics: {second_rej_diag:?}"
+        );
+    }
+    assert!(
+        second_reject.story_revisions().unwrap().is_empty(),
+        "{label}: Q195 reject second compare created revisions"
+    );
+    let second_rej_reopened = Document::from_bytes(&second_reject.to_bytes().unwrap()).unwrap();
+    assert!(
+        second_rej_reopened.story_revisions().unwrap().is_empty(),
+        "{label}: Q195 reject second compare reopened created revisions"
+    );
+
+    (pending_xml, accept_xml, reject_xml)
+}
+
+#[test]
+fn fx387_protected_formatting_supported_owners_and_granular_counts() {
+    let o = r#"<w:rPr x:note="original"><w:b/></w:rPr>"#;
+    let e = r#"<w:rPr x:note="original"><w:i/></w:rPr>"#;
+
+    // A1 / M1: Hyperlink and bookmark paragraphs with `one two` direct bold -> italic: 1 / 1 / 1.
+    let mut link_orig = fx387_hyperlink_doc(&format!(
+        r#"<w:p><w:hyperlink r:id="rId99"><w:r>{o}<w:t>one two</w:t></w:r></w:hyperlink></w:p>"#
+    ));
+    let link_edit = fx387_hyperlink_doc(&format!(
+        r#"<w:p><w:hyperlink r:id="rId99"><w:r>{e}<w:t>one two</w:t></w:r></w:hyperlink></w:p>"#
+    ));
+    let link_reject = fx387_hyperlink_doc(&format!(
+        r#"<w:p><w:hyperlink r:id="rId99"><w:r>{o}<w:t>one two</w:t></w:r></w:hyperlink></w:p>"#
+    ));
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (pending, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut link_orig,
+            &link_edit,
+            [&link_edit, &link_reject],
+            &fx387_options(granularity),
+            1,
+            true,
+            &format!("hyperlink/{granularity:?}"),
+        );
+        assert!(pending.contains("w:rPrChange") && !pending.contains("<w:del"));
+        assert!(
+            acc.contains(r#"x:note="original""#) && acc.contains("<w:i/") && !acc.contains("<w:b/")
+        );
+        assert!(
+            rej.contains(r#"x:note="original""#) && rej.contains("<w:b/") && !rej.contains("<w:i/")
+        );
+    }
+
+    let mut bmk_orig = fx387_opaque_doc(&format!(
+        r#"<w:p><w:bookmarkStart w:id="1" w:name="B1"/><w:r>{o}<w:t>one two</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>"#
+    ));
+    let bmk_edit = fx387_opaque_doc(&format!(
+        r#"<w:p><w:bookmarkStart w:id="1" w:name="B1"/><w:r>{e}<w:t>one two</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>"#
+    ));
+    let bmk_reject = fx387_opaque_doc(&format!(
+        r#"<w:p><w:bookmarkStart w:id="1" w:name="B1"/><w:r>{o}<w:t>one two</w:t></w:r><w:bookmarkEnd w:id="1"/></w:p>"#
+    ));
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut bmk_orig,
+            &bmk_edit,
+            [&bmk_edit, &bmk_reject],
+            &fx387_options(granularity),
+            1,
+            true,
+            &format!("bookmark/{granularity:?}"),
+        );
+        assert!(acc.contains(r#"w:name="B1""#) && acc.contains("<w:i/"));
+        assert!(rej.contains(r#"w:name="B1""#) && rej.contains("<w:b/"));
+    }
+
+    // A2 / M2: Inline content control with `one two` direct bold -> italic: literal 1 / 3 / 7.
+    let mut sdt_orig = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c1"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let sdt_edit = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c1"/></w:sdtPr><w:sdtContent><w:r>{e}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    for (granularity, expected) in [
+        (rdocx::ComparisonGranularity::Run, 1usize),
+        (rdocx::ComparisonGranularity::Word, 3usize),
+        (rdocx::ComparisonGranularity::Character, 7usize),
+    ] {
+        // Build independent policy baselines matching the emitted fragment structure for Word/Character.
+        let mut pending = Document::from_bytes(&sdt_orig.to_bytes().unwrap()).unwrap();
+        let diags = pending
+            .compare_with_options(
+                &sdt_edit,
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty(), "sdt/{granularity:?} diags: {diags:?}");
+        let pending_bytes = pending.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let revs = reopened.story_revisions().unwrap();
+        assert_eq!(revs.len(), expected, "sdt/{granularity:?} revision count");
+        assert!(
+            revs.iter()
+                .all(|rev| rev.kind() == RevisionKind::RunPropertyChange)
+        );
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_all().unwrap(), expected);
+        let acc_xml = document_xml(&mut accepted);
+        assert!(acc_xml.contains(r#"x:note="original""#) && !acc_xml.contains("<w:b/"));
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_all().unwrap(), expected);
+        let rej_xml = document_xml(&mut rejected);
+        assert!(rej_xml.contains(r#"x:note="original""#) && !rej_xml.contains("<w:i/"));
+    }
+
+    // M3: Two distinct physical runs A and B inside an inline control with raw shell gap: 2 / 2 / 2.
+    let mut two_orig = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c2"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>A</w:t></w:r><x:gap/><w:r>{o}<w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let two_edit = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c2"/></w:sdtPr><w:sdtContent><w:r>{e}<w:t>A</w:t></w:r><x:gap/><w:r>{e}<w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let two_reject = fx387_opaque_doc(&format!(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="c2"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>A</w:t></w:r><x:gap/><w:r>{o}<w:t>B</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut two_orig,
+            &two_edit,
+            [&two_edit, &two_reject],
+            &fx387_options(granularity),
+            2,
+            true,
+            &format!("two-run-control/{granularity:?}"),
+        );
+        assert!(acc.contains("<x:gap/>") && !acc.contains("<w:b/"));
+        assert!(rej.contains("<x:gap/>") && !rej.contains("<w:i/"));
+    }
+
+    // A11 no-op control: unchanged direct properties emit 0 revisions in all modes.
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let mut doc = Document::from_bytes(&sdt_orig.to_bytes().unwrap()).unwrap();
+        let diags = doc
+            .compare_with_options(
+                &sdt_orig,
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty());
+        assert!(doc.story_revisions().unwrap().is_empty());
+    }
+}
+
+#[test]
+fn fx387_protected_formatting_opaque_states_and_options() {
+    // A4 / M5: Absent, self-closing and paired-empty rPr transitions inside an inline control.
+    let bold = r#"<w:rPr><w:b/></w:rPr>"#;
+    for (name, left_rpr, right_rpr) in [
+        ("absent-to-bold", "", bold),
+        ("bold-to-absent", bold, ""),
+        ("self-closing-to-bold", "<w:rPr/>", bold),
+        ("paired-empty-to-bold", "<w:rPr></w:rPr>", bold),
+    ] {
+        let mut orig = fx387_opaque_doc(&format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="{name}"/></w:sdtPr><w:sdtContent><w:r>{left_rpr}<w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+        ));
+        let edit = fx387_opaque_doc(&format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="{name}"/></w:sdtPr><w:sdtContent><w:r>{right_rpr}<w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+        ));
+        let rej = fx387_opaque_doc(&format!(
+            r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="{name}"/></w:sdtPr><w:sdtContent><w:r>{left_rpr}<w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+        ));
+        fx387_assert_roundtrip_and_q195(
+            &mut orig,
+            &edit,
+            [&edit, &rej],
+            &rdocx::ComparisonOptions::default(),
+            1,
+            true,
+            name,
+        );
+    }
+
+    // A5 / M4: Mixed supported delta + differing opaque root attribute keeps original opaque authority.
+    let mut mixed_orig = fx387_opaque_doc(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr><w:sdtContent><w:r><w:rPr x:note="original"><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let mixed_edit = fx387_opaque_doc(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr><w:sdtContent><w:r><w:rPr x:note="edited"><w:i/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let mixed_accept_policy = fx387_opaque_doc(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr><w:sdtContent><w:r><w:rPr x:note="original"><w:i/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let mixed_reject_policy = fx387_opaque_doc(
+        r#"<w:p><w:sdt><w:sdtPr><w:tag w:val="mix"/></w:sdtPr><w:sdtContent><w:r><w:rPr x:note="original"><w:b/></w:rPr><w:t>A</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+        &mut mixed_orig,
+        &mixed_edit,
+        [&mixed_accept_policy, &mixed_reject_policy],
+        &rdocx::ComparisonOptions::default(),
+        1,
+        false,
+        "mixed-opaque-attr",
+    );
+    assert!(acc.contains(r#"x:note="original""#) && !acc.contains(r#"x:note="edited""#));
+    assert!(rej.contains(r#"x:note="original""#) && rej.contains("<w:b"));
+
+    // A3: ignore_formatting suppresses protected run formatting revisions.
+    let mut ignored = Document::from_bytes(&mixed_orig.to_bytes().unwrap()).unwrap();
+    let ignore_opts = rdocx::ComparisonOptions {
+        ignore_formatting: true,
+        ..rdocx::ComparisonOptions::default()
+    };
+    ignored
+        .compare_with_options(&mixed_edit, "Ada", "2026-12-11T00:00:00Z", &ignore_opts)
+        .unwrap();
+    assert!(ignored.story_revisions().unwrap().is_empty());
+}
+
+#[test]
+fn fx387_protected_formatting_q194_fields_and_m14_outer_controls() {
+    let o = r#"<w:rPr x:note="original"><w:b/></w:rPr>"#;
+    let e = r#"<w:rPr x:note="original"><w:i/></w:rPr>"#;
+
+    // Q194 SB (shared Begin): 1 / 1 / 1.
+    let sb = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:t x:note="prefix">L</w:t><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ))
+    };
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut sb(o),
+            &sb(e),
+            [&sb(e), &sb(o)],
+            &fx387_options(granularity),
+            1,
+            true,
+            &format!("Q194-SB/{granularity:?}"),
+        );
+        assert!(acc.contains(r#"x:note="prefix">L</w:t>"#) && !acc.contains("<w:b/"));
+        assert!(rej.contains(r#"x:note="prefix">L</w:t>"#) && !rej.contains("<w:i/"));
+    }
+
+    // Q194 SE (shared End): 1 / 1 / 1.
+    let se = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/><w:t x:note="suffix">R</w:t></w:r></w:p>"#
+        ))
+    };
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut se(o),
+            &se(e),
+            [&se(e), &se(o)],
+            &fx387_options(granularity),
+            1,
+            true,
+            &format!("Q194-SE/{granularity:?}"),
+        );
+        assert!(acc.contains(r#"x:note="suffix">R</w:t>"#) && !acc.contains("<w:b/"));
+        assert!(rej.contains(r#"x:note="suffix">R</w:t>"#) && !rej.contains("<w:i/"));
+    }
+
+    // Q194 SM (shared boundaries + two result runs A and B): 2 / 2 / 2.
+    let sm = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:t x:note="prefix">L</w:t><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:r>{rpr}<w:t>B</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/><w:t x:note="suffix">R</w:t></w:r></w:p>"#
+        ))
+    };
+    for granularity in [
+        rdocx::ComparisonGranularity::Run,
+        rdocx::ComparisonGranularity::Word,
+        rdocx::ComparisonGranularity::Character,
+    ] {
+        let (_, acc, rej) = fx387_assert_roundtrip_and_q195(
+            &mut sm(o),
+            &sm(e),
+            [&sm(e), &sm(o)],
+            &fx387_options(granularity),
+            2,
+            true,
+            &format!("Q194-SM/{granularity:?}"),
+        );
+        assert!(
+            acc.contains(r#"x:note="prefix">L</w:t>"#)
+                && acc.contains(r#"x:note="suffix">R</w:t>"#)
+        );
+        assert!(
+            rej.contains(r#"x:note="prefix">L</w:t>"#)
+                && rej.contains(r#"x:note="suffix">R</w:t>"#)
+        );
+    }
+
+    // Q194 MX (mixed plain + inline-control cached result with pure markers): 2 / 4 / 8.
+    let mx = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="result-control"/></w:sdtPr><w:sdtContent><w:r>{rpr}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#
+        ))
+    };
+    for (granularity, expected) in [
+        (rdocx::ComparisonGranularity::Run, 2usize),
+        (rdocx::ComparisonGranularity::Word, 4usize),
+        (rdocx::ComparisonGranularity::Character, 8usize),
+    ] {
+        let mut pending = Document::from_bytes(&mx(o).to_bytes().unwrap()).unwrap();
+        let diags = pending
+            .compare_with_options(
+                &mx(e),
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty(), "MX/{granularity:?} diags: {diags:?}");
+        let pending_bytes = pending.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let revs = reopened.story_revisions().unwrap();
+        assert_eq!(revs.len(), expected, "MX/{granularity:?} revision count");
+        assert!(
+            revs.iter()
+                .all(|rev| rev.kind() == RevisionKind::RunPropertyChange)
+        );
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_all().unwrap(), expected);
+        let acc_xml = document_xml(&mut accepted);
+        assert!(acc_xml.contains(r#"w:val="result-control""#) && !acc_xml.contains("<w:b/"));
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_all().unwrap(), expected);
+        let rej_xml = document_xml(&mut rejected);
+        assert!(rej_xml.contains(r#"w:val="result-control""#) && !rej_xml.contains("<w:i/"));
+    }
+
+    // Q194 U (shared lexical boundaries + inline control, ordinary owners): 2 / 4 / 8.
+    let u_doc = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:t x:note="prefix">L</w:t><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="result-control"/></w:sdtPr><w:sdtContent><w:r>{rpr}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt><w:r><w:fldChar w:fldCharType="end"/><w:t x:note="suffix">R</w:t></w:r></w:p>"#
+        ))
+    };
+    for (granularity, expected) in [
+        (rdocx::ComparisonGranularity::Run, 2usize),
+        (rdocx::ComparisonGranularity::Word, 4usize),
+        (rdocx::ComparisonGranularity::Character, 8usize),
+    ] {
+        let mut pending = Document::from_bytes(&u_doc(o).to_bytes().unwrap()).unwrap();
+        let diags = pending
+            .compare_with_options(
+                &u_doc(e),
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty(), "U/{granularity:?} diags: {diags:?}");
+        let pending_bytes = pending.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let revs = reopened.story_revisions().unwrap();
+        assert_eq!(revs.len(), expected, "U/{granularity:?} revision count");
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_all().unwrap(), expected);
+        let acc_xml = document_xml(&mut accepted);
+        assert!(
+            acc_xml.contains(r#"x:note="prefix">L</w:t>"#)
+                && acc_xml.contains(r#"x:note="suffix">R</w:t>"#)
+                && !acc_xml.contains("<w:b/")
+        );
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_all().unwrap(), expected);
+        let rej_xml = document_xml(&mut rejected);
+        assert!(
+            rej_xml.contains(r#"x:note="prefix">L</w:t>"#)
+                && rej_xml.contains(r#"x:note="suffix">R</w:t>"#)
+                && !rej_xml.contains("<w:i/")
+        );
+    }
+
+    // M14: Field-owned direct <w:sdt> (MX) plus an ordinary outer <w:sdt>: 3 / 5 / 9.
+    let m14 = |rpr: &str| {
+        fx387_opaque_doc(&format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r>{rpr}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="result-control"/></w:sdtPr><w:sdtContent><w:r>{rpr}<w:t>one two</w:t></w:r></w:sdtContent></w:sdt><w:r><w:fldChar w:fldCharType="end"/></w:r><w:sdt><w:sdtPr><w:tag w:val="outer-control"/></w:sdtPr><w:sdtContent><w:r>{rpr}<w:t>Z</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+        ))
+    };
+    for (granularity, expected) in [
+        (rdocx::ComparisonGranularity::Run, 3usize),
+        (rdocx::ComparisonGranularity::Word, 5usize),
+        (rdocx::ComparisonGranularity::Character, 9usize),
+    ] {
+        let mut pending = Document::from_bytes(&m14(o).to_bytes().unwrap()).unwrap();
+        let diags = pending
+            .compare_with_options(
+                &m14(e),
+                "Ada",
+                "2026-12-11T00:00:00Z",
+                &fx387_options(granularity),
+            )
+            .unwrap();
+        assert!(diags.is_empty(), "M14/{granularity:?} diags: {diags:?}");
+        let pending_bytes = pending.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&pending_bytes).unwrap();
+        let revs = reopened.story_revisions().unwrap();
+        assert_eq!(revs.len(), expected, "M14/{granularity:?} revision count");
+        let mut accepted = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(accepted.accept_all().unwrap(), expected);
+        let acc_xml = document_xml(&mut accepted);
+        assert!(
+            acc_xml.contains(r#"w:val="result-control""#)
+                && acc_xml.contains(r#"w:val="outer-control""#)
+                && !acc_xml.contains("<w:b/")
+        );
+        let mut rejected = Document::from_bytes(&pending_bytes).unwrap();
+        assert_eq!(rejected.reject_all().unwrap(), expected);
+        let rej_xml = document_xml(&mut rejected);
+        assert!(
+            rej_xml.contains(r#"w:val="result-control""#)
+                && rej_xml.contains(r#"w:val="outer-control""#)
+                && !rej_xml.contains("<w:i/")
+        );
+    }
+
+    // M6: Cached Field-result formatting stays tracked under top-level ignore_formatting=true.
+    let mut field_ignore_fmt = Document::from_bytes(&sb(o).to_bytes().unwrap()).unwrap();
+    field_ignore_fmt
+        .compare_with_options(
+            &sb(e),
+            "Ada",
+            "2026-12-11T00:00:00Z",
+            &rdocx::ComparisonOptions {
+                ignore_formatting: true,
+                ..rdocx::ComparisonOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(field_ignore_fmt.story_revisions().unwrap().len(), 1);
+}
+
+#[test]
+fn fx387_protected_formatting_nested_table_and_atomic_error_priority() {
+    let o = r#"<w:rPr x:note="original"><w:b/></w:rPr>"#;
+    let e = r#"<w:rPr x:note="original"><w:i/></w:rPr>"#;
+
+    // A8: Nested table cell content control tracks supported direct formatting cleanly.
+    let mut tbl_orig = fx387_opaque_doc(&format!(
+        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:sdt><w:sdtPr><w:tag w:val="cell-ctl"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>Cell</w:t></w:r></w:sdtContent></w:sdt></w:p></w:tc></w:tr></w:tbl>"#
+    ));
+    let tbl_edit = fx387_opaque_doc(&format!(
+        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:sdt><w:sdtPr><w:tag w:val="cell-ctl"/></w:sdtPr><w:sdtContent><w:r>{e}<w:t>Cell</w:t></w:r></w:sdtContent></w:sdt></w:p></w:tc></w:tr></w:tbl>"#
+    ));
+    let tbl_reject = fx387_opaque_doc(&format!(
+        r#"<w:tbl><w:tblGrid><w:gridCol w:w="2400"/></w:tblGrid><w:tr><w:tc><w:p><w:sdt><w:sdtPr><w:tag w:val="cell-ctl"/></w:sdtPr><w:sdtContent><w:r>{o}<w:t>Cell</w:t></w:r></w:sdtContent></w:sdt></w:p></w:tc></w:tr></w:tbl>"#
+    ));
+    fx387_assert_roundtrip_and_q195(
+        &mut tbl_orig,
+        &tbl_edit,
+        [&tbl_edit, &tbl_reject],
+        &rdocx::ComparisonOptions::default(),
+        1,
+        true,
+        "nested-table-control",
+    );
+
+    // Verify diagnostic ordering: run -> child-control (and tag difference retains original tag).
+    let mut diag_orig = fx387_opaque_doc(
+        r#"<w:p><w:r><w:rPr><w:b/><x:unk a="1"/></w:rPr><w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="same"/></w:sdtPr><w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let diag_edit = fx387_opaque_doc(
+        r#"<w:p><w:r><w:rPr><w:b/><x:unk a="2"/></w:rPr><w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="different"/></w:sdtPr><w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt></w:p>"#,
+    );
+    let diags = diag_orig
+        .compare(&diag_edit, "Ada", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert_eq!(
+        diags.len(),
+        2,
+        "expected run and control diagnostics: {diags:?}"
+    );
+    assert_eq!(diags[0].location, "body/paragraph[0]/run[0]");
+    assert_eq!(diags[1].location, "body/paragraph[0]/content-control[0]");
+
+    // A9 / M9: Incompatible child control error keeps priority and leaves caller document unchanged.
+    let mut err_orig = fx387_opaque_doc(&format!(
+        r#"<w:p><w:r>{o}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="ctl"/></w:sdtPr><w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let err_edit = fx387_opaque_doc(&format!(
+        r#"<w:p><w:r>{e}<w:t>A</w:t></w:r><w:sdt><w:sdtPr><w:tag w:val="ctl"/></w:sdtPr><w:sdtContent><w:sdt><w:sdtPr><w:tag w:val="inner"/></w:sdtPr><w:sdtContent><w:r><w:t>X</w:t></w:r></w:sdtContent></w:sdt></w:sdtContent></w:sdt></w:p>"#
+    ));
+    let before_bytes = err_orig.to_bytes().unwrap();
+    let mut caller = Document::from_bytes(&before_bytes).unwrap();
+    let err = caller
+        .compare(&err_edit, "Ada", "2026-12-11T00:00:00Z")
+        .expect_err("incompatible control children must refuse atomically");
+    assert!(
+        err.to_string().contains("content-control") || err.to_string().contains("control"),
+        "unexpected error: {err}"
+    );
+    assert!(caller.story_revisions().unwrap().is_empty());
+    assert_eq!(caller.to_bytes().unwrap(), before_bytes);
+}

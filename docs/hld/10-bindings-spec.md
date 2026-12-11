@@ -3602,6 +3602,15 @@ formatting, textual whitespace, fields, comments, and any public
 `ComparisonStoryKind`. The non-exhaustive story enum names the main, header,
 footer, comment, text-box, footnote, and endnote categories. The comparison
 surface covers relationship-resolved stories, fields, and nested text boxes.
+Supported direct run-property deltas inside hyperlinks, bookmarks, inline
+content controls and cached Field results emit actual `RunPropertyChange`
+revisions in `Run`, `Word` and `Character` modes with no formatting-only
+diagnostic when the delta is wholly supported. Unsupported or opaque-only
+deltas retain their original source and existing residual diagnostics,
+top-level `ignore_formatting` continues to suppress ordinary and protected
+non-Field formatting revisions while cached Field results keep their forced
+inner formatting policy, and public Rust, Python and CLI signatures remain
+unchanged.
 
 Drawing identity and relationship normalization used by comparison signatures is analysis-only. A drawing sharing a complex Field boundary retains its physical source model and owner graph for both mandatory checked reads. Native, Python and CLI public signatures, granularities, ignore policies, actual revision listing/resolution and atomic errors remain unchanged. Successful signature correlation alone does not prove later publication or both saved/reopened destinations. Analysis identifiers never replace authored source identities.
 Supported paragraph insertion, deletion, merge and split inside a retained
