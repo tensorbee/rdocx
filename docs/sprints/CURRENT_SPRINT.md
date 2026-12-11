@@ -27,7 +27,7 @@
 | F-X353 | Align template copy field credits with XML spans and quoted switches | M | pending | - |
 | F-X333 | Credit template range header copies in the scoped Field work ledger | S | pending | - |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S | pending | - |
-| F-X338 | Expand template ranges owned by a text box | S | pending | - |
+| F-X338 | Expand template ranges owned by a text box | S | in-progress | gemini |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S | pending | - |
 | F-X352 | Render nested template ranges whose inner array is empty | S | pending | - |
 | F-X346 | Expand template ranges that hold legacy form fields | S | pending | - |
@@ -36,7 +36,7 @@
 | F-X345 | Write ruby text in Markdown conversion | S | pending | - |
 | F-X374 | Preserve companion ownership in Native document insertion | L | pending | - |
 | F-X387 | Track supported run formatting changes within protected owners | L | done |  |
-| F-X384 | Preserve equivalent split text within controls fields and text boxes | L | pending | - |
+| F-X384 | Preserve equivalent split text within controls fields and text boxes | L | in-progress | gemini |
 | F-X322 | Close the Word body baseline residuals at 11 and 24 pt | M | pending | - |
 | F-X377 | Qualify read-only process snapshots without setuid ownership assumptions | S | in-progress | gemini |
 | F-X394 | Bound saved-body edit work across qualified unchanged blocks | XL | pending | - |

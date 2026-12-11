@@ -917,7 +917,7 @@ HLD14 contract before adopting contributor changes.
 | F-X335 | Keep bold and italic markers next to punctuation working in Markdown conversion | S96.1 | S | done |
 | F-X336 | Render a scalar beside a field in a header or footer template range | S96.2 | S | pending |
 | F-X337 | Keep adjacent code runs as separate code spans in Markdown conversion | S96.1 | S | done |
-| F-X338 | Expand template ranges owned by a text box | S96.2 | S | pending |
+| F-X338 | Expand template ranges owned by a text box | S96.2 | S | in-progress |
 | F-X339 | Evaluate loop variables inside notes and comments of a template range | S96.2 | S | pending |
 | F-X340 | Write mail merge and bibliography source parts without redundant namespace declarations | S96.1 | S | done |
 | F-X341 | Render templates whose range or condition drops the only section naming a header | S96.1 | S | done |
@@ -981,7 +981,7 @@ HLD14 contract before adopting contributor changes.
 
 | F-X382 | Preserve namespace context through copied comment serialization | S96.1 | M | done |
 | F-X383 | Compare changed text leaves containing XML character references | S96.1 | M | done |
-| F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.2 | L | pending |
+| F-X384 | Preserve equivalent split text within controls fields and text boxes | S96.2 | L | in-progress |
 | F-X385 | Preserve source correlation for drawing runs at complex field boundaries | S96.1 | M | done |
 | F-X386 | Keep generated empty run properties from creating false resolved revisions | S96.1 | M | done |
 | F-X387 | Track supported run formatting changes within protected owners | S96.2 | L | done |
