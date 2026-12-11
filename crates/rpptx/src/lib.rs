@@ -3349,6 +3349,10 @@ fn stored_package_issues(original: &[u8], package: &OpcPackage) -> Vec<Validatio
     }
     issues.extend(stored_metadata_issues(original));
     issues.extend(stored_content_type_issues(package));
+    issues.extend(relationship_target_mode_issues(package));
+    issues.extend(chart_package_axis_issues(package, |part| {
+        package.get_part(part).map(<[u8]>::to_vec)
+    }));
     issues
 }
 
@@ -4162,6 +4166,242 @@ fn stored_content_type_issues(package: &OpcPackage) -> Vec<ValidationIssue> {
         check(source, &package.part_rels[source]);
     }
     issues
+}
+
+fn rels_part_path(source: &str) -> String {
+    if source == "/" {
+        return "/_rels/.rels".to_owned();
+    }
+    let name = source.strip_prefix('/').unwrap_or(source);
+    if let Some(pos) = name.rfind('/') {
+        format!("/{}/_rels/{}.rels", &name[..pos], &name[pos + 1..])
+    } else {
+        format!("/_rels/{name}.rels")
+    }
+}
+
+fn relationship_target_mode_issues(package: &OpcPackage) -> Vec<ValidationIssue> {
+    let mut issues = Vec::new();
+    let mut check = |source: &str, relationships: &Relationships| {
+        let part = rels_part_path(source);
+        for relationship in relationships.invalid_target_modes() {
+            issues.push(ValidationIssue::InvalidXmlChild {
+                part: part.clone(),
+                path: format!(
+                    "/Relationships/Relationship[@Id='{}']/@TargetMode",
+                    relationship.id
+                ),
+                message: format!(
+                    "invalid TargetMode {:?}, expected \"Internal\" or \"External\"",
+                    relationship.target_mode.as_deref().unwrap_or("")
+                ),
+            });
+        }
+    };
+    check("/", &package.package_rels);
+    let mut sources: Vec<&String> = package.part_rels.keys().collect();
+    sources.sort_unstable();
+    for source in sources {
+        if let Some(rels) = package.part_rels.get(source) {
+            check(source, rels);
+        }
+    }
+    issues
+}
+
+enum ChartPlotAreaChild {
+    Axis,
+    Plot(String),
+}
+
+fn chart_package_axis_issues<F>(package: &OpcPackage, mut get_xml: F) -> Vec<ValidationIssue>
+where
+    F: FnMut(&str) -> Option<Vec<u8>>,
+{
+    let mut chart_parts: HashMap<String, String> = HashMap::new();
+    for part_name in package.parts.keys() {
+        if package.content_types.content_type_for(part_name) == Some(content_types::CHART) {
+            chart_parts
+                .entry(part_name.to_ascii_lowercase())
+                .or_insert_with(|| part_name.clone());
+        }
+    }
+    let mut collect_rels = |source: &str, relationships: &Relationships| {
+        for relationship in &relationships.items {
+            if rel_types::is_same_relationship_type(&relationship.rel_type, rel_types::CHART)
+                && !relationship_is_external(relationship)
+            {
+                let target = OpcPackage::resolve_rel_target(source, &relationship.target);
+                chart_parts
+                    .entry(target.to_ascii_lowercase())
+                    .or_insert(target);
+            }
+        }
+    };
+    collect_rels("/", &package.package_rels);
+    let mut sources: Vec<&String> = package.part_rels.keys().collect();
+    sources.sort_unstable();
+    for source in sources {
+        if let Some(rels) = package.part_rels.get(source) {
+            collect_rels(source, rels);
+        }
+    }
+    let mut ordered_parts: Vec<String> = chart_parts.into_values().collect();
+    ordered_parts.sort_unstable();
+    let mut issues = Vec::new();
+    for part in ordered_parts {
+        let Some(xml) = get_xml(&part) else {
+            continue;
+        };
+        let Ok(decoded) = stored_decode_xml(&xml) else {
+            continue;
+        };
+        issues.extend(chart_axis_reference_issues(&part, decoded.as_bytes()));
+    }
+    issues
+}
+
+fn chart_axis_reference_issues(part: &str, xml: &[u8]) -> Vec<ValidationIssue> {
+    const CHART_AXES: &[&[u8]] = &[b"catAx", b"valAx", b"dateAx", b"serAx"];
+    const CHART_PLOTS: &[&[u8]] = &[
+        b"areaChart",
+        b"area3DChart",
+        b"lineChart",
+        b"line3DChart",
+        b"stockChart",
+        b"radarChart",
+        b"scatterChart",
+        b"pieChart",
+        b"pie3DChart",
+        b"doughnutChart",
+        b"barChart",
+        b"bar3DChart",
+        b"ofPieChart",
+        b"surfaceChart",
+        b"surface3DChart",
+        b"bubbleChart",
+    ];
+    const STRICT_CHART_NS: &[u8] = b"http://purl.oclc.org/ooxml/drawingml/chart";
+    let chart_ns = oxml_chart::C_NS.as_bytes();
+    let mut reader = NsReader::from_reader(xml);
+    let mut buffer = Vec::new();
+    let mut depth = 0usize;
+    let mut plot_area_depth: Option<usize> = None;
+    let mut active_child: Option<ChartPlotAreaChild> = None;
+    let mut declared_axes: HashSet<String> = HashSet::new();
+    let mut referenced_axes: Vec<(String, Option<String>)> = Vec::new();
+    let mut issues = Vec::new();
+
+    while let Ok((namespace, event)) = reader.read_resolved_event_into(&mut buffer) {
+        let is_chart = matches!(
+            namespace,
+            XmlResolveResult::Bound(XmlNamespace(uri)) if uri == chart_ns || uri == STRICT_CHART_NS
+        );
+        match event {
+            XmlEvent::Start(ref element) | XmlEvent::Empty(ref element) => {
+                let is_start = matches!(event, XmlEvent::Start(_));
+                let local = element.local_name();
+                if is_chart {
+                    if plot_area_depth.is_none() && local.as_ref() == b"plotArea" {
+                        if is_start {
+                            plot_area_depth = Some(depth);
+                            active_child = None;
+                            declared_axes.clear();
+                            referenced_axes.clear();
+                        }
+                    } else if let Some(pa_depth) = plot_area_depth {
+                        if depth == pa_depth + 1 && is_start {
+                            if CHART_AXES.contains(&local.as_ref()) {
+                                active_child = Some(ChartPlotAreaChild::Axis);
+                            } else if CHART_PLOTS.contains(&local.as_ref()) {
+                                active_child = Some(ChartPlotAreaChild::Plot(
+                                    String::from_utf8_lossy(local.as_ref()).into_owned(),
+                                ));
+                            } else {
+                                active_child = None;
+                            }
+                        } else if depth == pa_depth + 2 && local.as_ref() == b"axId" {
+                            let val = chart_unqualified_val(&reader, element);
+                            match &active_child {
+                                Some(ChartPlotAreaChild::Axis) => {
+                                    if let Some(id) = val {
+                                        declared_axes.insert(id);
+                                    }
+                                }
+                                Some(ChartPlotAreaChild::Plot(plot_name)) => {
+                                    referenced_axes.push((plot_name.clone(), val));
+                                }
+                                None => {}
+                            }
+                        }
+                    }
+                }
+                if is_start {
+                    depth += 1;
+                }
+            }
+            XmlEvent::End(_) => {
+                depth = depth.saturating_sub(1);
+                if let Some(pa_depth) = plot_area_depth {
+                    if depth == pa_depth + 1 {
+                        active_child = None;
+                    } else if depth == pa_depth {
+                        for (plot_name, ax_id) in referenced_axes.drain(..) {
+                            match ax_id {
+                                None => issues.push(ValidationIssue::InvalidXmlChild {
+                                    part: part.to_owned(),
+                                    path: format!("/chartSpace/chart/plotArea/{plot_name}/axId"),
+                                    message: format!(
+                                        "chart plot c:{plot_name} has c:axId without a val attribute"
+                                    ),
+                                }),
+                                Some(id) if !declared_axes.contains(&id) => {
+                                    issues.push(ValidationIssue::InvalidXmlChild {
+                                        part: part.to_owned(),
+                                        path: format!(
+                                            "/chartSpace/chart/plotArea/{plot_name}/axId"
+                                        ),
+                                        message: format!(
+                                            "chart plot c:{plot_name} references undeclared axis id {id:?}"
+                                        ),
+                                    });
+                                }
+                                Some(_) => {}
+                            }
+                        }
+                        declared_axes.clear();
+                        active_child = None;
+                        plot_area_depth = None;
+                    }
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+        buffer.clear();
+    }
+    issues
+}
+
+fn chart_unqualified_val(reader: &NsReader<&[u8]>, element: &XmlBytesStart<'_>) -> Option<String> {
+    for attribute in element.attributes().flatten() {
+        let (namespace, name) = reader.resolver().resolve_attribute(attribute.key);
+        if matches!(namespace, XmlResolveResult::Unbound) && name.as_ref() == b"val" {
+            let value = attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder())
+                .ok()?;
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                return None;
+            }
+            return Some(
+                trimmed
+                    .parse::<i64>()
+                    .map_or_else(|_| trimmed.to_owned(), |id| id.to_string()),
+            );
+        }
+    }
+    None
 }
 
 impl Presentation {
@@ -6278,6 +6518,10 @@ impl Presentation {
                 }),
             }
         }
+        invalid_xml.extend(relationship_target_mode_issues(&self.package));
+        invalid_xml.extend(chart_package_axis_issues(&self.package, |part| {
+            self.current_part_xml(part)
+        }));
         duplicate_shape_ids
             .into_iter()
             .chain(out_of_range_slide_ids)
@@ -10188,6 +10432,7 @@ impl Presentation {
     /// which needs the `default-template` or `render` feature.
     pub fn set_notes_text(&mut self, slide_index: usize, text: &str) -> Result<()> {
         self.require_slide_index(slide_index)?;
+        reject_non_xml_text("set notes text", "notes text", text, true)?;
         if self.slides[slide_index].notes.is_some() {
             return slide_mut(self, slide_index).set_notes_text(text);
         }
@@ -23371,6 +23616,7 @@ impl<'a> SlideMut<'a> {
 
     /// Replaces speaker-note text while preserving its body placeholder.
     pub fn set_notes_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set notes text", "notes text", text, true)?;
         let notes = Arc::make_mut(&mut self.presentation.slides[self.index])
             .notes
             .as_mut()
@@ -24741,6 +24987,7 @@ impl<'a> ShapeMut<'a> {
                 shape_kind,
             });
         };
+        reject_non_xml_text("set text", "shape text", text, true)?;
         shape
             .text_body
             .get_or_insert_with(CT_TextBody::new)
@@ -25619,12 +25866,22 @@ impl<'a> TableCellMut<'a> {
     }
 
     /// Replaces the cell text with one paragraph per line, as
-    /// [`CT_TextBody::set_text`] describes.
+    /// [`CT_TextBody::set_text`] describes. Leaves the cell unchanged if
+    /// `text` contains an XML 1.0 illegal control character; use
+    /// [`Self::try_set_text`] to observe the refusal.
     pub fn set_text(&mut self, text: &str) {
+        let _ = self.try_set_text(text);
+    }
+
+    /// Replaces the cell text with one paragraph per line, refusing XML 1.0
+    /// illegal control characters without mutating cell state.
+    pub fn try_set_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set cell text", "cell text", text, true)?;
         self.cell_mut()
             .text_body
             .get_or_insert_with(CT_TextBody::new)
             .set_text(text);
+        Ok(())
     }
 
     /// Returns the cell text body for in-place mutation.
@@ -25968,9 +26225,19 @@ impl<'a> TextFrame<'a> {
     }
 
     /// Replaces the frame content with one paragraph per line, as
-    /// [`CT_TextBody::set_text`] describes.
+    /// [`CT_TextBody::set_text`] describes. Leaves the frame unchanged if
+    /// `text` contains an XML 1.0 illegal control character; use
+    /// [`Self::try_set_text`] to observe the refusal.
     pub fn set_text(&mut self, text: &str) {
+        let _ = self.try_set_text(text);
+    }
+
+    /// Replaces the frame content with one paragraph per line, refusing XML
+    /// 1.0 illegal control characters without mutating frame state.
+    pub fn try_set_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set text frame text", "text frame text", text, true)?;
         self.body.set_text(text);
+        Ok(())
     }
 
     /// Replaces literal text in this text body only and returns the count.
@@ -26164,6 +26431,28 @@ impl<'a> TextFrameRef<'a> {
     }
 }
 
+fn reject_non_xml_text(
+    operation: &'static str,
+    what: &str,
+    text: &str,
+    allow_vertical_tab_break: bool,
+) -> Result<()> {
+    if let Some((index, character)) = text.chars().enumerate().find(|(_, character)| {
+        !(oxml_core::xml::is_xml_1_0_character(*character)
+            || (allow_vertical_tab_break && *character == '\u{000B}'))
+    }) {
+        return Err(Error::InvalidShapeMutation {
+            operation,
+            message: format!(
+                "{what} holds U+{:04X} at character {}, a character XML 1.0 cannot carry",
+                u32::from(character),
+                index + 1
+            ),
+        });
+    }
+    Ok(())
+}
+
 fn coordinate_emu(value: &Coordinate32Value) -> Option<Emu> {
     match value {
         Coordinate32Value::Emu(value) => Some(Emu(i64::from(*value))),
@@ -26290,10 +26579,20 @@ pub struct TextParagraphMut<'a> {
 impl TextParagraphMut<'_> {
     /// Replaces fields, breaks, and runs with one regular run, split by an
     /// `a:br` at each line feed, CRLF pair or vertical tab, as python-pptx
-    /// assigns paragraph text.
+    /// assigns paragraph text. Leaves the paragraph unchanged if `text`
+    /// contains an XML 1.0 illegal control character; use
+    /// [`Self::try_set_text`] to observe the refusal.
     pub fn set_text(&mut self, text: &str) {
+        let _ = self.try_set_text(text);
+    }
+
+    /// Replaces fields, breaks, and runs with one regular run, refusing XML
+    /// 1.0 illegal control characters without mutating paragraph state.
+    pub fn try_set_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set paragraph text", "paragraph text", text, true)?;
         self.paragraph
             .set_text(&text.replace("\r\n", "\u{b}").replace('\n', "\u{b}"));
+        Ok(())
     }
 
     /// Appends a regular run after the existing ordered text choices.
@@ -26301,6 +26600,15 @@ impl TextParagraphMut<'_> {
         TextRunMut {
             run: self.paragraph.add_run(text),
         }
+    }
+
+    /// Appends a regular run after the existing ordered text choices, refusing
+    /// XML 1.0 illegal control characters without mutating paragraph state.
+    pub fn try_add_run(&mut self, text: &str) -> Result<TextRunMut<'_>> {
+        reject_non_xml_text("add run", "run text", text, false)?;
+        Ok(TextRunMut {
+            run: self.paragraph.add_run(text),
+        })
     }
 
     /// Returns one regular run for in-place mutation.
@@ -26367,8 +26675,18 @@ impl TextRunMut<'_> {
     }
 
     /// Replaces text while retaining the run's typed and unmodelled state.
+    /// Leaves the run unchanged if `text` contains an XML 1.0 illegal control
+    /// character; use [`Self::try_set_text`] to observe the refusal.
     pub fn set_text(&mut self, text: &str) {
+        let _ = self.try_set_text(text);
+    }
+
+    /// Replaces text while retaining the run's typed and unmodelled state,
+    /// refusing XML 1.0 illegal control characters without mutating run state.
+    pub fn try_set_text(&mut self, text: &str) -> Result<()> {
+        reject_non_xml_text("set run text", "run text", text, false)?;
         self.run.set_text(text);
+        Ok(())
     }
 
     /// Replaces the run's direct typed character properties.

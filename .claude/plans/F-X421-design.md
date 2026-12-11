@@ -50,8 +50,8 @@ Closing both alongside `F-X419` (`#445 case 2`) reduces `hadim/rdocx-skills/test
 
 | ID | Input or setup | Expected observation or refusal | Consumers | Local test | Final gate or pending evidence |
 |---|---|---|---|---|---|
-| A1 | Doc A has Heading "Alpha" (`_Toc1`) and "Beta" (`_Toc2`); Doc B inserts Heading "Intro" (`_Toc1`), shifting "Alpha" to `_Toc2` and "Beta" to `_Toc3` | `Document::compare` succeeds, output passes `rdocx validate`, `accept_all` matches Doc B text and `reject_all` matches Doc A text | `rdocx`, `rdocx-cli`, `rdocx-py` | `fx421_compare_handles_renumbered_toc_bookmarks` | Included in `/verify --full` |
-| A2 | Doc A has footnote `id=1` ("Original note"); Doc B inserts new footnote `id=1` ("First note") before original now at `id=2` ("Original note") | `Document::compare` succeeds, output passes `rdocx validate`, `accept_all` has both footnotes in order and `reject_all` retains only "Original note" | `rdocx`, `rdocx-cli`, `rdocx-py` | `fx421_compare_handles_shifted_footnote_ids` | Included in `/verify --full` |
+| A1 | Doc A has Heading "Alpha" (`_Toc1`) and "Beta" (`_Toc2`), while Doc B inserts Heading "Intro" (`_Toc1`), shifting "Alpha" to `_Toc2` and "Beta" to `_Toc3` | `Document::compare` succeeds, output passes `rdocx validate`, `accept_all` matches Doc B text and `reject_all` matches Doc A text | `rdocx`, `rdocx-cli`, `rdocx-py` | `fx421_compare_handles_renumbered_toc_bookmarks` | Included in `/verify --full` |
+| A2 | Doc A has footnote `id=1` ("Original note"), while Doc B inserts new footnote `id=1` ("First note") before original now at `id=2` ("Original note") | `Document::compare` succeeds, output passes `rdocx validate`, `accept_all` has both footnotes in order and `reject_all` retains only "Original note" | `rdocx`, `rdocx-cli`, `rdocx-py` | `fx421_compare_handles_shifted_footnote_ids` | Included in `/verify --full` |
 | A3 | Negative controls: genuinely dangling footnote reference or duplicate bookmark ID inside one side | Existing strict refusal behavior preserved | `rdocx`, `rdocx-cli`, `rdocx-py` | Same regression suite + existing comparison tests | Included in `/verify --full` |
 
 ## Test matrix

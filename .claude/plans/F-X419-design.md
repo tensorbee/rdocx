@@ -23,7 +23,7 @@ On `hadim/rdocx-skills/benchmark`, speed on realistic 52-page Word reports (`doc
 
 ## Approach
 
-Profile first using a tiny self-contained local synthetic benchmark (52-page `docx-M` with headings, paragraphs, lists, tables, comments and tracked changes; 60-slide `pptx-M` with shapes, tables and notes; built in milliseconds with zero external tools) before modifying code, then eliminate the measured top hot spots without weakening any validation, atomicity or preservation invariant:
+Profile first using a tiny self-contained local synthetic benchmark (52-page `docx-M` with headings, paragraphs, lists, tables, comments and tracked changes, and 60-slide `pptx-M` with shapes, tables and notes, built in milliseconds with zero external tools) before modifying code, then eliminate the measured top hot spots without weakening any validation, atomicity or preservation invariant:
 1. **Python `Document.open` / `try_replace_text` / `comment` / `save` (`#445 case 2`, `crates/rdocx-py/src/document.rs`, `crates/rdocx/src/`)**:
    - Eliminate redundant eager story validation/hydration and repeated full-body XML serialization/re-parsing between `rdocx-py` open, mutation and save so Python `open + replace/comment + save` matches or beats `rdocx` CLI and approaches `0.15-0.25 s` on 52-page reports.
 2. **Word creation (`docx.create`, `crates/rdocx/src/`, `crates/rdocx-py/src/`)**:
@@ -33,7 +33,7 @@ Profile first using a tiny self-contained local synthetic benchmark (52-page `do
 4. **PowerPoint creation, replace and duplicate (`pptx.create`, `pptx.replace`, `pptx.duplicate`, `crates/rpptx/src/`, `crates/rpptx-py/src/`)**:
    - Eliminate per-slide or per-shape repeated presentation XML/package scans and unnecessary clone/reparse passes during `add_slide`, shape/table authoring, `replace` and `duplicate_slide`, bringing 60-slide creation from `2.34 s` to `< 0.30 s` and replace/duplicate to `< 0.10 s`.
 
-Complements `F-X394` (which specifically bounds Issue #455 saved-body edit work across unchanged blocks); `F-X419` targets the creation, Python open/edit/save, read and accept hot paths.
+Complements `F-X394` (which specifically bounds Issue #455 saved-body edit work across unchanged blocks), while `F-X419` targets the creation, Python open/edit/save, read and accept hot paths.
 
 ## Consumer map
 

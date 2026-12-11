@@ -52,7 +52,7 @@
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | M | done |  |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | L | in-progress | gemini |
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | M | in-progress | gemini |
-| F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | M | pending | - |
+| F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | M | done |  |
 | F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | L | pending | - |
 | F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | L | pending | - |
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | M | pending | - |

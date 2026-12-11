@@ -1026,7 +1026,7 @@ HLD14 contract before adopting contributor changes.
 | F-X414 | Expose chart axis log scaling, crossing position, rounded corners, fonts and legend placement | S96.2 | M | done |
 | F-X415 | Add typed per-series chart styling, markers and native trendlines | S96.2 | L | in-progress |
 | F-X416 | Expose rich headers and footers, paragraph bookmarks, field-char runs and left borders on the Word facade | S96.2 | M | in-progress |
-| F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | S96.2 | M | pending |
+| F-X417 | Reach 100 percent validator detection with zero valid-control false alarms across rdocx and rpptx | S96.2 | M | done |
 | F-X418 | Close remaining chart, frame, TOC render and Word thumbnail grid gaps | S96.2 | L | pending |
 | F-X419 | Accelerate Word and PowerPoint document creation, Python editing, read and accept hot paths | S96.2 | L | pending |
 | F-X420 | Early-stop prefix pagination for bounded page-range Word rendering | S96.2 | M | pending |

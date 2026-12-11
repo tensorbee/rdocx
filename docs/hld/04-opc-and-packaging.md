@@ -1691,22 +1691,31 @@ existing error findings or invalid-XML issues. Other malformed XML parts are
 reported without rewriting the source bytes.
 
 Word validation checks a bounded raw subset on related XML story parts:
-qualified body, paragraph and run children and ordering, element-only text,
-justification and color values, tracked-change id and author, drawing extent
-bounds, radical degree and expression children, dangling relationship and
-normal-note references, and deleted text spelling. Relationship attributes
-are checked by namespace URI in their owning part, including aliases and
-opaque elements. Foreign payload stays opaque for semantic checks. At most
-ten new subset findings per part are retained, followed by an omitted-count
-summary, without suppressing existing package findings. The validator also
-uses the actual document-open predicate. It is not a full schema validator.
+qualified body, paragraph, paragraph-mark `CT_ParaRPr` (`w:pPr/w:rPr` tracked
+changes before formatting and `w:rPrChange` last) and run children and ordering,
+table cell `w:tc` block-paragraph presence, element-only text, justification
+and color values, tracked-change id and author, document-wide duplicate
+bookmark and revision (`w:ins`, `w:del`, `w:moveFrom`, `w:moveTo`) ids outside
+`mc:Fallback`, drawing extent bounds, radical degree and expression children,
+dangling relationship and normal-note references, OPC relationship `TargetMode`
+validity (`"Internal"`, `"External"` or omitted), and deleted text spelling.
+Undefined `w:pStyle`, `w:rStyle` and `w:tblStyle` references are reported as
+advisory warnings rather than errors, matching ECMA-376 section 17.7.4.9
+fallback behavior. Relationship attributes are checked by namespace URI in
+their owning part, including aliases and opaque elements. Foreign payload stays
+opaque for semantic checks. At most ten new subset findings per part are
+retained, followed by an omitted-count summary, without suppressing existing
+package findings. The validator also uses the actual document-open predicate.
+It is not a full schema validator.
 
-Imported ordinary bookmark ids may repeat within or across story parts.
-Their multiplicity is retained separately from the globally occupied id set,
-so allocation avoids occupied ids and authored changes cannot introduce or
+Imported ordinary bookmark ids may repeat within or across story parts, so
+`Document::open` and rendering remain lenient on those files. Their
+multiplicity is retained separately from the globally occupied id set, so
+allocation avoids occupied ids and authored changes cannot introduce or
 increase repeats on either candidate reopen route. This does not weaken
 physical pairing, reserved-marker ownership or custody checks. Validation
-may warn about ordinary repeated ids. No imported renumbering policy is added.
+reports duplicate bookmark ids across story parts as errors. No imported
+renumbering policy is added.
 
 Word main-part content-type validation resolves the target part through `ContentTypes::content_type_for` (`Override` first, then extension `Default` fallback) and still requires an exact `WordPackageClass` match, refusing missing entries and generic `application/xml` declarations. Qualified self-closing Word tracked-change elements (`<w:ins .../>`, `<w:del .../>`) parse as valid empty revisions across accepted and tracked views and expand to delimited `<tag ...>...</tag>` containers when mutated.
 
@@ -1753,9 +1762,12 @@ characters. Qualified structural checks cover the SDK 3.0.1
 `p:presentation` direct-child sequence including `p:kinsoku`, unknown direct
 children of `p:spTree` and nested `p:grpSp`, required unqualified `cNvPr` id
 and name attributes on actual physical shape owners, physical table row
-against that table's own grid column equality, and role content-type
-overrides for internal slide, layout, master, notes slide, notes master and
-handout master relationships resolved through their actual owning part.
+against that table's own grid column equality, OPC relationship `TargetMode`
+values restricted to `"Internal"`, `"External"` or omitted, ChartML plot
+`<c:axId>` references checked against axes declared in the same `<c:plotArea>`,
+and role content-type overrides for internal slide, layout, master, notes slide,
+notes master and handout master relationships resolved through their actual
+owning part.
 Compatibility wrappers are honored as a finite observation: qualified
 immediate PresentationML members of both `mc:Choice` and `mc:Fallback` at a
 real tree-member position inherit the same checks, extension lists,

@@ -1477,9 +1477,16 @@ pub enum ValidationIssue {
 Collaboration and navigation validation also rejects duplicate ids, unknown
 authors, shared comment parts, mismatched slide comment references, external
 or wrong-type relationships, duplicate section ids, duplicate section slide
-ids, and section membership that names no presentation slide. Facade mutations
-stage serialization and reopen, so rejection leaves the live package and typed
-model unchanged.
+ids, and section membership that names no presentation slide. Package and chart
+validation also rejects OPC `Relationship/@TargetMode` values outside
+`"Internal"`, `"External"` or omitted, and rejects ChartML plot `<c:axId>`
+references whose axis id is not declared by an axis in the same `<c:plotArea>`.
+Facade mutations stage serialization and reopen, so rejection leaves the live
+package and typed model unchanged. Text authoring on shapes, text frames, table
+cells, speaker notes, paragraphs and runs refuses XML 1.0 illegal control
+characters without mutating presentation state, while text-frame and paragraph
+setters continue to split `U+000B` soft line breaks into `<a:br/>` and run
+writes refuse `U+000B` as well.
 
 Media mutation validates slide and shape identity, poster bytes, safe filename
 and MIME grammar, known container signatures, relationship kind and target

@@ -50820,11 +50820,11 @@ fn issue435_bookmarks_sharing_an_id_open_and_render() {
     assert!(!document.to_pdf_deterministic().unwrap().is_empty());
     let report = rdocx::validate_document_bytes(&bytes).unwrap();
     assert!(
-        report.is_valid(),
-        "ordinary repeated bookmarks are not errors: {report:?}"
+        !report.is_valid(),
+        "duplicate bookmark ids must fail validate while open/render stays lenient: {report:?}"
     );
     assert!(report.findings.iter().any(|finding| finding.severity
-        == rdocx::ValidationSeverity::Warning
+        == rdocx::ValidationSeverity::Error
         && finding.message.contains("bookmark id 2")));
 }
 
@@ -51097,11 +51097,12 @@ fn issue435_body_and_header_bookmark_repeats_open_render_and_keep_allocation() {
     let mut opened = Document::from_bytes(bytes.get_ref()).unwrap();
     assert!(opened.text().contains("body"));
     assert!(!opened.to_pdf_deterministic().unwrap().is_empty());
-    assert!(
-        rdocx::validate_document_bytes(bytes.get_ref())
-            .unwrap()
-            .is_valid()
-    );
+    let report = rdocx::validate_document_bytes(bytes.get_ref()).unwrap();
+    assert!(!report.is_valid(), "{report:?}");
+    assert!(report.findings.iter().any(|finding| {
+        finding.severity == rdocx::ValidationSeverity::Error
+            && finding.message.contains("bookmark id 2")
+    }));
     let range = rdocx::RunRange {
         start: rdocx::RunPosition {
             body_index: 0,
@@ -51328,7 +51329,12 @@ fn issue435_review_d4_clone_refuses_ambiguous_imported_repeat_before_publication
     let saved = document.to_bytes().unwrap();
     let reopened = Document::from_bytes(&saved).unwrap();
     assert_eq!(reopened.text().matches("destination").count(), 2);
-    assert!(rdocx::validate_document_bytes(&saved).unwrap().is_valid());
+    let report = rdocx::validate_document_bytes(&saved).unwrap();
+    assert!(!report.is_valid(), "{report:?}");
+    assert!(report.findings.iter().all(|finding| {
+        finding.severity != rdocx::ValidationSeverity::Error
+            || finding.message.contains("bookmark id")
+    }));
 }
 
 #[test]

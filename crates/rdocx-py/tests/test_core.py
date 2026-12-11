@@ -19563,7 +19563,7 @@ def test_issue435_bookmarks_sharing_an_id_open_and_validate():
     opened = _fx261_replace_part(document, "word/document.xml", replace)
     assert "firstsecond" in opened.text()
     report = opened.validate()
-    assert report.is_valid
+    assert not report.is_valid
     assert any("bookmark id 2" in item.message for item in report.findings)
 
 
