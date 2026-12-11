@@ -8836,7 +8836,7 @@ fn fx281_cli_chart_tables_and_separate_read_diagnostics() {
     let input = workspace.path.join("source.docx");
     let data = rdocx::ChartData {
         categories: vec!["Q1".into(), "Q2".into()],
-        series: vec![("Zeta region".into(), vec![1150.0, 1820.0])],
+        series: vec![rdocx::ChartSeries::new("Zeta region", vec![1150.0, 1820.0])],
         ..Default::default()
     };
     let mut document = Document::new();
@@ -8952,7 +8952,7 @@ fn issue432_cli_text_and_expected_replacement_agree_without_chart_mutation() {
         let expected = if chart {
             let data = rdocx::ChartData {
                 categories: vec!["North".into(), "South".into()],
-                series: vec![("Sales".into(), vec![1.0, 2.0])],
+                series: vec![rdocx::ChartSeries::new("Sales", vec![1.0, 2.0])],
                 ..Default::default()
             };
             document

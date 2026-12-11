@@ -350,6 +350,102 @@ fn optional_chart_font(data: &Bound<'_, PyAny>, attr: &str) -> PyResult<Option<r
     }))
 }
 
+fn optional_py_marker_style(val: &Bound<'_, PyAny>) -> PyResult<Option<rdocx::MarkerStyle>> {
+    if val.is_none() {
+        return Ok(None);
+    }
+    let symbol_text = val.getattr("symbol")?.extract::<String>()?;
+    let symbol = rdocx::MarkerSymbol::parse(&symbol_text)
+        .ok_or_else(|| PyValueError::new_err(format!("invalid marker symbol {symbol_text:?}")))?;
+    let size_pt = match val.getattr("size_pt") {
+        Ok(v) if !v.is_none() => {
+            if v.is_instance_of::<pyo3::types::PyBool>() {
+                return Err(PyTypeError::new_err(
+                    "marker.size_pt must be an int, not bool",
+                ));
+            }
+            Some(v.extract::<u8>()?)
+        }
+        _ => None,
+    };
+    let color = match val.getattr("color") {
+        Ok(v) if !v.is_none() => {
+            let (r, g, b) = oxml_py_support::rgb_channels(&v, "marker.color")?;
+            Some(rdocx::RgbColor::new(r, g, b))
+        }
+        _ => None,
+    };
+    Ok(Some(rdocx::MarkerStyle {
+        symbol,
+        size_pt,
+        color,
+    }))
+}
+
+fn optional_py_series_style(val: &Bound<'_, PyAny>) -> PyResult<Option<rdocx::SeriesStyle>> {
+    if val.is_none() {
+        return Ok(None);
+    }
+    let color = match val.getattr("color") {
+        Ok(v) if !v.is_none() => {
+            let (r, g, b) = oxml_py_support::rgb_channels(&v, "series.style.color")?;
+            Some(rdocx::RgbColor::new(r, g, b))
+        }
+        _ => None,
+    };
+    let line_width_pt = match val.getattr("line_width_pt") {
+        Ok(v) if !v.is_none() => {
+            if v.is_instance_of::<pyo3::types::PyBool>() {
+                return Err(PyTypeError::new_err(
+                    "series.style.line_width_pt must be a float, not bool",
+                ));
+            }
+            Some(v.extract::<f64>()?)
+        }
+        _ => None,
+    };
+    let line_dash = match val.getattr("line_dash") {
+        Ok(v) if !v.is_none() => {
+            let text = v.extract::<String>()?;
+            Some(
+                rdocx::LineDash::parse(&text)
+                    .ok_or_else(|| PyValueError::new_err(format!("invalid line_dash {text:?}")))?,
+            )
+        }
+        _ => None,
+    };
+    let marker = match val.getattr("marker") {
+        Ok(v) if !v.is_none() => optional_py_marker_style(&v)?,
+        _ => None,
+    };
+    Ok(Some(rdocx::SeriesStyle {
+        color,
+        line_width_pt,
+        line_dash,
+        marker,
+    }))
+}
+
+fn optional_py_trendline(val: &Bound<'_, PyAny>) -> PyResult<Option<rdocx::Trendline>> {
+    if val.is_none() {
+        return Ok(None);
+    }
+    if let Ok(text) = val.extract::<String>() {
+        if text == "linear" {
+            return Ok(Some(rdocx::Trendline::Linear));
+        }
+        return Err(PyValueError::new_err(format!("invalid trendline {text:?}")));
+    }
+    if let Ok((kind, order)) = val.extract::<(String, u8)>()
+        && kind == "poly"
+    {
+        return Ok(Some(rdocx::Trendline::Polynomial(order)));
+    }
+    Err(PyValueError::new_err(
+        "trendline must be 'linear' or ('poly', order)",
+    ))
+}
+
 fn checked_chart_inputs(
     chart_type: &Bound<'_, PyAny>,
     data: &Bound<'_, PyAny>,
@@ -364,9 +460,25 @@ fn checked_chart_inputs(
         .iter()
         .find_map(|(v, k)| (*v == value).then_some(*k))
         .ok_or_else(|| PyValueError::new_err(format!("unsupported XL_CHART_TYPE value {value}")))?;
-    let (categories, series, number_format) =
+    let (categories, raw_series, number_format) =
         data.call_method0("_data")?
             .extract::<(Vec<String>, Vec<(String, Vec<f64>)>, Option<String>)>()?;
+    let py_series = data.getattr("_series").ok();
+    let mut series = Vec::with_capacity(raw_series.len());
+    for (idx, (name, values)) in raw_series.into_iter().enumerate() {
+        let mut entry = rdocx::ChartSeries::new(name, values);
+        if let Some(ref list) = py_series
+            && let Ok(item) = list.get_item(idx)
+        {
+            if let Ok(style_val) = item.getattr("style") {
+                entry.style = optional_py_series_style(&style_val)?;
+            }
+            if let Ok(tl_val) = item.getattr("trendline") {
+                entry.trendline = optional_py_trendline(&tl_val)?;
+            }
+        }
+        series.push(entry);
+    }
     let x_log_base = optional_chart_float(data, "x_log_base")?;
     let y_log_base = optional_chart_float(data, "y_log_base")?;
     let crosses_x_axis =
@@ -3113,8 +3225,12 @@ impl PyChart {
             .data
             .series
             .iter()
-            .map(|(name, values)| {
-                class.call1((name, values.clone(), self.data.number_format.clone()))
+            .map(|entry| {
+                class.call1((
+                    &entry.name,
+                    entry.values.clone(),
+                    self.data.number_format.clone(),
+                ))
             })
             .collect::<PyResult<Vec<_>>>()?;
         PyTuple::new(py, values)

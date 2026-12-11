@@ -55526,9 +55526,9 @@ mod tests {
             &oxml_chart::ChartData {
                 categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
                 series: vec![
-                    ("North".into(), vec![12.0, value, 15.0]),
-                    ("South".into(), vec![9.0, 11.0, 10.0]),
-                    ("West".into(), vec![7.0, 8.0, 13.0]),
+                    crate::ChartSeries::new("North", vec![12.0, value, 15.0]),
+                    crate::ChartSeries::new("South", vec![9.0, 11.0, 10.0]),
+                    crate::ChartSeries::new("West", vec![7.0, 8.0, 13.0]),
                 ],
                 ..oxml_chart::ChartData::default()
             },
@@ -55769,7 +55769,7 @@ mod tests {
                 Length::inches(2.6),
                 &oxml_chart::ChartData {
                     categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
-                    series: vec![("North".into(), vec![12.0, 14.0, 15.0])],
+                    series: vec![crate::ChartSeries::new("North", vec![12.0, 14.0, 15.0])],
                     ..oxml_chart::ChartData::default()
                 },
             )
@@ -56064,7 +56064,7 @@ mod tests {
                 Length::inches(2.6),
                 &oxml_chart::ChartData {
                     categories: vec!["Q1".into()],
-                    series: vec![("Other".into(), vec![23.0])],
+                    series: vec![crate::ChartSeries::new("Other", vec![23.0])],
                     ..oxml_chart::ChartData::default()
                 },
             )

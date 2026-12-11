@@ -306,13 +306,55 @@ class ChartFont:
         self.color = color
 
 
+class MarkerStyle:
+    """Marker appearance for a chart series."""
+
+    def __init__(
+        self,
+        symbol: str = "auto",
+        *,
+        size_pt: Optional[int] = None,
+        color: Optional[object] = None,
+    ) -> None:
+        self.symbol = symbol
+        self.size_pt = size_pt
+        self.color = color
+
+
+class SeriesStyle:
+    """Per-series visual overrides for chart authoring."""
+
+    def __init__(
+        self,
+        *,
+        color: Optional[object] = None,
+        line_width_pt: Optional[float] = None,
+        line_dash: Optional[str] = None,
+        marker: Optional[MarkerStyle] = None,
+    ) -> None:
+        self.color = color
+        self.line_width_pt = line_width_pt
+        self.line_dash = line_dash
+        self.marker = marker
+
+
 class CategorySeriesData:
     """One series of a category chart, its name and one value per category."""
 
-    def __init__(self, name: str, values: Iterable[float], number_format: Optional[str]) -> None:
+    def __init__(
+        self,
+        name: str,
+        values: Iterable[float],
+        number_format: Optional[str],
+        *,
+        style: Optional[SeriesStyle] = None,
+        trendline: Optional[object] = None,
+    ) -> None:
         self._name = name
         self._values = tuple(float(value) for value in values)
         self._number_format = number_format
+        self.style = style
+        self.trendline = trendline
 
     @property
     def name(self) -> str:
@@ -377,11 +419,17 @@ class CategoryChartData:
         self._categories = labels
 
     def add_series(
-        self, name: str, values: Iterable[float] = (), number_format: Optional[str] = None
+        self,
+        name: str,
+        values: Iterable[float] = (),
+        number_format: Optional[str] = None,
+        *,
+        style: Optional[SeriesStyle] = None,
+        trendline: Optional[object] = None,
     ) -> CategorySeriesData:
         """Append a series with one value per category and return it."""
 
-        series = CategorySeriesData(name, values, number_format)
+        series = CategorySeriesData(name, values, number_format, style=style, trendline=trendline)
         self._series.append(series)
         return series
 
@@ -396,10 +444,19 @@ class CategoryChartData:
 class XySeriesData:
     """One series of an XY scatter chart, its name and its (x, y) points."""
 
-    def __init__(self, name: str, number_format: Optional[str]) -> None:
+    def __init__(
+        self,
+        name: str,
+        number_format: Optional[str],
+        *,
+        style: Optional[SeriesStyle] = None,
+        trendline: Optional[object] = None,
+    ) -> None:
         self._name = name
         self._number_format = number_format
         self._points: List[Tuple[float, float]] = []
+        self.style = style
+        self.trendline = trendline
 
     @property
     def name(self) -> str:
@@ -460,10 +517,17 @@ class XyChartData:
     def number_format(self) -> str:
         return self._number_format
 
-    def add_series(self, name: str, number_format: Optional[str] = None) -> XySeriesData:
+    def add_series(
+        self,
+        name: str,
+        number_format: Optional[str] = None,
+        *,
+        style: Optional[SeriesStyle] = None,
+        trendline: Optional[object] = None,
+    ) -> XySeriesData:
         """Append an empty series and return it for `add_data_point`."""
 
-        series = XySeriesData(name, number_format)
+        series = XySeriesData(name, number_format, style=style, trendline=trendline)
         self._series.append(series)
         return series
 
@@ -478,7 +542,7 @@ class XyChartData:
         return [repr(x) for x in x_values], series, number_format
 
 
-__all__ += ["ChartFont", "CategoryChartData", "CategorySeriesData", "XyChartData", "XySeriesData", "XL_CHART_TYPE"]
+__all__ += ["ChartFont", "MarkerStyle", "SeriesStyle", "CategoryChartData", "CategorySeriesData", "XyChartData", "XySeriesData", "XL_CHART_TYPE"]
 
 class XL_CHART_TYPE(IntEnum):
     AREA = 1

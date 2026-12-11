@@ -25,7 +25,8 @@ use std::sync::Arc;
 use diagram::{DiagramResources, ScopedDiagramResources};
 use oxml_chart::CT_ChartSpace;
 pub use oxml_chart::{
-    ChartData, ChartFont, ChartKind, Crosses, LegendPosition, LegendSettings, RgbColor,
+    ChartData, ChartFont, ChartKind, ChartSeries, Crosses, LegendPosition, LegendSettings,
+    LineDash as ChartLineDash, MarkerStyle, MarkerSymbol, RgbColor, SeriesStyle, Trendline,
 };
 use oxml_core::OxmlError;
 pub use oxml_core::app_properties::AppProperties;
@@ -34002,7 +34003,7 @@ mod write_tests {
     fn fx215_native_data() -> ChartData {
         ChartData {
             categories: vec!["North".into(), "South".into()],
-            series: vec![("Revenue".into(), vec![10.0, 20.0])],
+            series: vec![ChartSeries::new("Revenue", vec![10.0, 20.0])],
             number_format: Some("0.00%".into()),
             ..ChartData::default()
         }
@@ -34033,8 +34034,8 @@ mod write_tests {
         ChartData {
             categories: vec!["East".into(), "West".into(), "Central".into()],
             series: vec![
-                ("Sales".into(), vec![0.15, 0.35, 0.65]),
-                ("Costs".into(), vec![0.05, 0.10, 0.20]),
+                ChartSeries::new("Sales", vec![0.15, 0.35, 0.65]),
+                ChartSeries::new("Costs", vec![0.05, 0.10, 0.20]),
             ],
             number_format: Some("0.000%".into()),
             ..ChartData::default()
@@ -34658,9 +34659,9 @@ mod write_tests {
             let (_, _, chart, workbook_id, _) = deck.chart_owner(0, id, "test").unwrap();
             let mut data = fx215_native_replacement();
             match mutation {
-                0 => data.series[0].1[0] = f64::NAN,
+                0 => data.series[0].values[0] = f64::NAN,
                 1 => {
-                    data.series[0].1.pop();
+                    data.series[0].values.pop();
                 }
                 2 => {
                     let rel = Arc::make_mut(&mut deck.package)
@@ -34847,8 +34848,8 @@ mod write_tests {
                 variants.push(("fewer", fewer));
             }
             let mut more = data.clone();
-            more.series.push((
-                "Added exact values".into(),
+            more.series.push(ChartSeries::new(
+                "Added exact values",
                 (0..more.categories.len())
                     .map(|index| 100.0 + index as f64)
                     .collect(),
@@ -34856,8 +34857,8 @@ mod write_tests {
             variants.push(("more", more));
             let mut categories = data;
             categories.categories.push("Added category".into());
-            for (_, values) in &mut categories.series {
-                values.push(777.0);
+            for entry in &mut categories.series {
+                entry.values.push(777.0);
             }
             variants.push(("categories", categories));
             for (label, replacement) in variants {
@@ -37599,7 +37600,7 @@ mod write_tests {
         }
         let data = ChartData {
             categories: vec!["North".into(), "South".into()],
-            series: vec![("Revenue".into(), vec![10.0, 20.0])],
+            series: vec![ChartSeries::new("Revenue", vec![10.0, 20.0])],
             ..ChartData::default()
         };
         let chart = deck

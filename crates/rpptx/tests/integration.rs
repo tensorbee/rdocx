@@ -13991,8 +13991,8 @@ fn f124_chart_data() -> ChartData {
     ChartData {
         categories: vec!["North".to_owned(), "South".to_owned(), "West".to_owned()],
         series: vec![
-            ("Revenue".to_owned(), vec![12.5, 19.0, 14.25]),
-            ("Cost".to_owned(), vec![8.0, 11.5, 9.75]),
+            rpptx::ChartSeries::new("Revenue".to_owned(), vec![12.5, 19.0, 14.25]),
+            rpptx::ChartSeries::new("Cost".to_owned(), vec![8.0, 11.5, 9.75]),
         ],
         number_format: Some("0.00".to_owned()),
         ..ChartData::default()
@@ -14523,7 +14523,7 @@ fn add_chart_rejects_invalid_data_without_mutation() {
     let invalid = [
         ChartData {
             categories: Vec::new(),
-            series: vec![("Revenue".to_owned(), Vec::new())],
+            series: vec![rpptx::ChartSeries::new("Revenue", Vec::new())],
             number_format: None,
             ..ChartData::default()
         },
@@ -14535,19 +14535,22 @@ fn add_chart_rejects_invalid_data_without_mutation() {
         },
         ChartData {
             categories: vec!["North".to_owned(), "South".to_owned()],
-            series: vec![("Revenue".to_owned(), vec![12.5])],
+            series: vec![rpptx::ChartSeries::new("Revenue".to_owned(), vec![12.5])],
             number_format: None,
             ..ChartData::default()
         },
         ChartData {
             categories: vec!["North".to_owned()],
-            series: vec![("Revenue".to_owned(), vec![f64::NAN])],
+            series: vec![rpptx::ChartSeries::new(
+                "Revenue".to_owned(),
+                vec![f64::NAN],
+            )],
             number_format: None,
             ..ChartData::default()
         },
         ChartData {
             categories: vec!["North".to_owned()],
-            series: vec![("Revenue".to_owned(), vec![12.5])],
+            series: vec![rpptx::ChartSeries::new("Revenue".to_owned(), vec![12.5])],
             number_format: Some(String::new()),
             ..ChartData::default()
         },
@@ -14607,7 +14610,7 @@ fn add_chart_rejects_invalid_data_without_mutation() {
 
     let scatter = ChartData {
         categories: vec!["not numeric".to_owned()],
-        series: vec![("Revenue".to_owned(), vec![12.5])],
+        series: vec![rpptx::ChartSeries::new("Revenue".to_owned(), vec![12.5])],
         number_format: None,
         ..ChartData::default()
     };
@@ -14631,7 +14634,10 @@ fn add_chart_rejects_invalid_data_without_mutation() {
 fn add_chart_authors_each_supported_family() {
     let one_series = ChartData {
         categories: vec!["1".to_owned(), "2".to_owned(), "3".to_owned()],
-        series: vec![("Revenue".to_owned(), vec![12.5, 19.0, 14.25])],
+        series: vec![rpptx::ChartSeries::new(
+            "Revenue".to_owned(),
+            vec![12.5, 19.0, 14.25],
+        )],
         number_format: None,
         ..ChartData::default()
     };
@@ -30565,7 +30571,10 @@ fn names_and_chart_text_xml_cannot_carry_are_refused() {
             Emu(2_743_200),
             &ChartData {
                 categories: vec!["North\u{1f}".to_owned(), "South".to_owned()],
-                series: vec![("Revenue".to_owned(), vec![1.0, 2.0])],
+                series: vec![rpptx::ChartSeries::new(
+                    "Revenue".to_owned(),
+                    vec![1.0, 2.0],
+                )],
                 ..f124_chart_data()
             },
         )

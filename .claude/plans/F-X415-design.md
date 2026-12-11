@@ -107,11 +107,11 @@ Expected to be unchanged across all 49 entries.
 
 ## Implementation checklist
 
-- [ ] Add `MarkerSymbol`, `LineDash`, `MarkerStyle`, `SeriesStyle`, `Trendline` and `ChartSeries` in `crates/oxml-chart/src/lib.rs`.
-- [ ] Apply `Q-S962-06` decision on `ChartData` and update `authored_chart_parts` and `series_shape`.
-- [ ] Claim and serialize `<c:marker>` and `<c:trendline>` in strict `xsd:sequence` order across Line, Scatter and Bar charts.
-- [ ] Wire re-exports and bindings across `rdocx`, `rpptx`, `rdocx-py` and `rpptx-py`.
-- [ ] Add tests, update HLDs, run `/microscope F-X415 --working` and `/verify --scoped F-X415`.
+- [x] Add `MarkerSymbol`, `LineDash`, `MarkerStyle`, `SeriesStyle`, `Trendline` and `ChartSeries` in `crates/oxml-chart/src/lib.rs`.
+- [x] Apply `Q-S962-06` decision on `ChartData` and update `authored_chart_parts` and `series_shape`.
+- [x] Claim and serialize `<c:marker>` and `<c:trendline>` in strict `xsd:sequence` order across Line, Scatter and Bar charts.
+- [x] Wire re-exports and bindings across `rdocx`, `rpptx`, `rdocx-py` and `rpptx-py`.
+- [x] Add tests, update HLDs, run `/microscope F-X415 --working` and `/verify --scoped F-X415`.
 
 ## Open questions
 

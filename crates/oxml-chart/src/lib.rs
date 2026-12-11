@@ -13,7 +13,9 @@ use oxml_drawing::color::{
     resolve_color,
 };
 use oxml_drawing::fill::{Fill, SolidFill};
-use oxml_drawing::line::CT_LineProperties;
+use oxml_drawing::line::{
+    CT_LineProperties, LineDash as DrawingLineDash, PresetDash, ST_PresetLineDashVal,
+};
 use oxml_drawing::order::OrderedRawChildren;
 use oxml_drawing::shape_props::{CT_ShapeProperties, ShapePropertiesError};
 use oxml_drawing::text::{CT_TextBody, CT_TextCharacterProperties, TextError};
@@ -271,11 +273,162 @@ pub struct ChartFont {
     pub color: Option<RgbColor>,
 }
 
+/// Marker symbol on a line, scatter or radar chart series (`c:marker/c:symbol`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum MarkerSymbol {
+    None,
+    Circle,
+    Square,
+    Diamond,
+    Triangle,
+    Plus,
+    Star,
+    X,
+    Dash,
+    Dot,
+    Auto,
+}
+
+impl MarkerSymbol {
+    /// ChartML `ST_MarkerStyle` lexical value.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::Circle => "circle",
+            Self::Square => "square",
+            Self::Diamond => "diamond",
+            Self::Triangle => "triangle",
+            Self::Plus => "plus",
+            Self::Star => "star",
+            Self::X => "x",
+            Self::Dash => "dash",
+            Self::Dot => "dot",
+            Self::Auto => "auto",
+        }
+    }
+
+    /// Parse a ChartML `ST_MarkerStyle` lexical value.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "none" => Some(Self::None),
+            "circle" => Some(Self::Circle),
+            "square" => Some(Self::Square),
+            "diamond" => Some(Self::Diamond),
+            "triangle" => Some(Self::Triangle),
+            "plus" => Some(Self::Plus),
+            "star" => Some(Self::Star),
+            "x" => Some(Self::X),
+            "dash" => Some(Self::Dash),
+            "dot" => Some(Self::Dot),
+            "auto" => Some(Self::Auto),
+            _ => None,
+        }
+    }
+}
+
+/// Preset line dash pattern on a series stroke (`a:prstDash`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LineDash {
+    Solid,
+    Dash,
+    Dot,
+    DashDot,
+    LongDash,
+    SysDash,
+    SysDot,
+}
+
+impl LineDash {
+    /// DrawingML `ST_PresetLineDashVal` lexical value.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Solid => "solid",
+            Self::Dash => "dash",
+            Self::Dot => "dot",
+            Self::DashDot => "dashDot",
+            Self::LongDash => "lgDash",
+            Self::SysDash => "sysDash",
+            Self::SysDot => "sysDot",
+        }
+    }
+
+    /// Parse a DrawingML preset line dash name.
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "solid" => Some(Self::Solid),
+            "dash" => Some(Self::Dash),
+            "dot" => Some(Self::Dot),
+            "dashDot" => Some(Self::DashDot),
+            "lgDash" => Some(Self::LongDash),
+            "sysDash" => Some(Self::SysDash),
+            "sysDot" => Some(Self::SysDot),
+            _ => None,
+        }
+    }
+
+    const fn to_drawing(self) -> ST_PresetLineDashVal {
+        match self {
+            Self::Solid => ST_PresetLineDashVal::Solid,
+            Self::Dash => ST_PresetLineDashVal::Dash,
+            Self::Dot => ST_PresetLineDashVal::Dot,
+            Self::DashDot => ST_PresetLineDashVal::DashDot,
+            Self::LongDash => ST_PresetLineDashVal::LargeDash,
+            Self::SysDash => ST_PresetLineDashVal::SystemDash,
+            Self::SysDot => ST_PresetLineDashVal::SystemDot,
+        }
+    }
+}
+
+/// Marker appearance on a chart series (`c:marker`).
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MarkerStyle {
+    pub symbol: MarkerSymbol,
+    pub size_pt: Option<u8>,
+    pub color: Option<RgbColor>,
+}
+
+/// Per-series visual overrides (`c:spPr` and `c:marker`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SeriesStyle {
+    pub color: Option<RgbColor>,
+    pub line_width_pt: Option<f64>,
+    pub line_dash: Option<LineDash>,
+    pub marker: Option<MarkerStyle>,
+}
+
+/// Native ChartML trendline (`c:trendline`).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Trendline {
+    Linear,
+    Polynomial(u8),
+}
+
+/// One data series for chart authoring, with optional per-series styling and trendline.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ChartSeries {
+    pub name: String,
+    pub values: Vec<f64>,
+    pub style: Option<SeriesStyle>,
+    pub trendline: Option<Trendline>,
+}
+
+impl ChartSeries {
+    /// Create a plain unstyled series with no trendline.
+    pub fn new(name: impl Into<String>, values: Vec<f64>) -> Self {
+        Self {
+            name: name.into(),
+            values,
+            style: None,
+            trendline: None,
+        }
+    }
+}
+
 /// Data used to author one chart and its editable workbook.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChartData {
     pub categories: Vec<String>,
-    pub series: Vec<(String, Vec<f64>)>,
+    pub series: Vec<ChartSeries>,
     pub number_format: Option<String>,
     pub category_axis_title: Option<String>,
     pub value_axis_title: Option<String>,
@@ -315,9 +468,9 @@ pub fn authored_chart_parts(
     };
     let mut columns = Vec::with_capacity(data.series.len() + 1);
     columns.push(category_column);
-    columns.extend(data.series.iter().map(|(name, values)| Column::Number {
-        header: name.clone(),
-        values: values.clone(),
+    columns.extend(data.series.iter().map(|entry| Column::Number {
+        header: entry.name.clone(),
+        values: entry.values.clone(),
         number_format: data.number_format.clone(),
     }));
     let workbook = Workbook::new("Sheet1", columns).map_err(invalid_authoring_value)?;
@@ -326,17 +479,21 @@ pub fn authored_chart_parts(
         .expect("validated categories produce a formula range");
     let number_format = data.number_format.as_deref().unwrap_or("General");
     let mut chart_series = Vec::with_capacity(data.series.len());
-    for (index, (name, values)) in data.series.iter().enumerate() {
+    for (index, entry) in data.series.iter().enumerate() {
         let values_formula = workbook
             .formula_range(index + 1)
             .expect("validated series produces a formula range");
-        let values = NumericData::new(values_formula, number_format.to_owned(), values.clone())
-            .map_err(invalid_authoring_value)?;
+        let values = NumericData::new(
+            values_formula,
+            number_format.to_owned(),
+            entry.values.clone(),
+        )
+        .map_err(invalid_authoring_value)?;
         let mut series = Series::new(index as u32, index as u32, values);
         series.name = Some(
             StringRef::new(
                 format!("Sheet1!${}$1", spreadsheet_column_name(index + 1)),
-                vec![name.clone()],
+                vec![entry.name.clone()],
             )
             .map_err(invalid_authoring_value)?,
         );
@@ -358,6 +515,10 @@ pub fn authored_chart_parts(
                     .map_err(invalid_authoring_value)?,
             )
         });
+        if let Some(style) = &entry.style {
+            series.marker = style.marker.clone();
+        }
+        series.trendline = entry.trendline;
         chart_series.push(series);
     }
     apply_palette(kind, data, &mut chart_series);
@@ -485,7 +646,7 @@ pub fn read_chart_data(chart_xml: &[u8]) -> Result<(ChartKind, ChartData)> {
             None if item.opaque_name => chart_literal_name(item)?,
             None => String::new(),
         };
-        projected.push((name, chart_dense_numbers(&item.values)?));
+        projected.push(ChartSeries::new(name, chart_dense_numbers(&item.values)?));
     }
     Ok((
         kind,
@@ -1052,8 +1213,14 @@ pub fn replace_chart_data(
             }
         }
     }
+    let same_series_values = |a: &[ChartSeries], b: &[ChartSeries]| {
+        a.len() == b.len()
+            && a.iter()
+                .zip(b)
+                .all(|(lhs, rhs)| lhs.name == rhs.name && lhs.values == rhs.values)
+    };
     if data.categories == current.categories
-        && data.series == current.series
+        && same_series_values(&data.series, &current.series)
         && data.number_format.as_ref().is_none_or(|format| {
             Some(format) == current.number_format.as_ref()
                 || (format == "General" && current.number_format.is_none())
@@ -1112,7 +1279,7 @@ pub fn replace_chart_data(
             AxisData::Numeric(r) => &r.formula,
         })
         .map_err(invalid_authoring_value)?;
-        let Some((name, values)) = data.series.get(ordinal) else {
+        let Some(entry) = data.series.get(ordinal) else {
             for original in [old_name_range, old_value_range, old_category_range] {
                 updates.push(ChartRangeUpdate {
                     number_format: None,
@@ -1128,6 +1295,7 @@ pub fn replace_chart_data(
             ));
             continue;
         };
+        let (name, values) = (&entry.name, &entry.values);
         let new_value_range = resized_chart_range(&old_value_range, values.len())?;
         let new_category_range = resized_chart_range(&old_category_range, data.categories.len())?;
         updates.push(ChartRangeUpdate {
@@ -1254,7 +1422,8 @@ pub fn replace_chart_data(
         let mut bytes = Vec::new();
         for (offset, column) in free.into_iter().enumerate() {
             let ordinal = old_series.len() + offset;
-            let (name, values) = &data.series[ordinal];
+            let entry = &data.series[ordinal];
+            let (name, values) = (&entry.name, &entry.values);
             let mut series = defaults[ordinal].clone();
             let step = u32::try_from(offset + 1).map_err(invalid_authoring_value)?;
             series.index = max_index
@@ -1332,7 +1501,9 @@ pub fn replace_chart_data(
         updated_chart.splice(start..end, bytes);
     }
     let (_, projected) = read_chart_data(&updated_chart)?;
-    if projected.categories != data.categories || projected.series != data.series {
+    if projected.categories != data.categories
+        || !same_series_values(&projected.series, &data.series)
+    {
         return Err(invalid_authoring_value(
             "replacement chart cache projection disagrees with requested data",
         ));
@@ -1352,7 +1523,8 @@ fn validate_chart_data(kind: ChartKind, data: &ChartData) -> Result<()> {
             "pie and doughnut charts require exactly one series",
         ));
     }
-    for (name, values) in &data.series {
+    for entry in &data.series {
+        let (name, values) = (&entry.name, &entry.values);
         if values.len() != data.categories.len() {
             return Err(invalid_authoring_value(format!(
                 "series {name:?} has {} values for {} categories",
@@ -1364,6 +1536,12 @@ fn validate_chart_data(kind: ChartKind, data: &ChartData) -> Result<()> {
             return Err(invalid_authoring_value(format!(
                 "series {name:?} contains a nonfinite value"
             )));
+        }
+        if let Some(style) = &entry.style {
+            validate_series_style(style, name)?;
+        }
+        if let Some(trendline) = entry.trendline {
+            validate_trendline(kind, trendline, name)?;
         }
     }
     if kind == ChartKind::Scatter {
@@ -1404,6 +1582,44 @@ fn validate_chart_data(kind: ChartKind, data: &ChartData) -> Result<()> {
         if let Some(font) = font {
             validate_chart_font(font, label)?;
         }
+    }
+    Ok(())
+}
+
+fn validate_series_style(style: &SeriesStyle, series_name: &str) -> Result<()> {
+    if let Some(width_pt) = style.line_width_pt
+        && (!width_pt.is_finite() || !(0.05..=1584.0).contains(&width_pt))
+    {
+        return Err(invalid_authoring_value(format!(
+            "series {series_name:?} line_width_pt must be finite and between 0.05 and 1584.0, got {width_pt}"
+        )));
+    }
+    if let Some(marker) = &style.marker
+        && let Some(size_pt) = marker.size_pt
+        && !(2..=72).contains(&size_pt)
+    {
+        return Err(invalid_authoring_value(format!(
+            "series {series_name:?} marker size_pt must be between 2 and 72, got {size_pt}"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_trendline(kind: ChartKind, trendline: Trendline, series_name: &str) -> Result<()> {
+    if matches!(
+        kind,
+        ChartKind::Pie | ChartKind::Doughnut | ChartKind::Radar
+    ) {
+        return Err(invalid_authoring_value(format!(
+            "series {series_name:?} trendlines are not supported on {kind:?} charts"
+        )));
+    }
+    if let Trendline::Polynomial(order) = trendline
+        && !(2..=6).contains(&order)
+    {
+        return Err(invalid_authoring_value(format!(
+            "series {series_name:?} polynomial trendline order must be between 2 and 6, got {order}"
+        )));
     }
     Ok(())
 }
@@ -1532,13 +1748,24 @@ fn authored_axes(mut axes: [Axis; 2], data: &ChartData) -> Result<Vec<Axis>> {
 }
 
 fn apply_palette(kind: ChartKind, data: &ChartData, series: &mut [Series]) {
-    if data.palette.is_empty() {
-        return;
-    }
     for (index, item) in series.iter_mut().enumerate() {
-        item.sp_pr = Some(series_shape(kind, data.palette[index % data.palette.len()]));
+        let style = data.series.get(index).and_then(|s| s.style.as_ref());
+        let fallback_color =
+            (!data.palette.is_empty()).then(|| data.palette[index % data.palette.len()]);
+        if let Some(sp_pr) = series_shape_with_style(kind, fallback_color, style) {
+            item.sp_pr = Some(sp_pr);
+        }
     }
-    if matches!(kind, ChartKind::Bar | ChartKind::Pie | ChartKind::Doughnut) && series.len() == 1 {
+    if !data.palette.is_empty()
+        && matches!(kind, ChartKind::Bar | ChartKind::Pie | ChartKind::Doughnut)
+        && series.len() == 1
+        && data
+            .series
+            .first()
+            .and_then(|s| s.style.as_ref())
+            .and_then(|st| st.color)
+            .is_none()
+    {
         series[0].authored_data_points = data
             .categories
             .iter()
@@ -1549,6 +1776,48 @@ fn apply_palette(kind: ChartKind, data: &ChartData, series: &mut [Series]) {
             })
             .collect();
     }
+}
+
+fn series_shape_with_style(
+    kind: ChartKind,
+    palette_color: Option<RgbColor>,
+    style: Option<&SeriesStyle>,
+) -> Option<CT_ShapeProperties> {
+    let color = style.and_then(|s| s.color).or(palette_color);
+    let line_width_pt = style.and_then(|s| s.line_width_pt);
+    let line_dash = style.and_then(|s| s.line_dash);
+    if color.is_none() && line_width_pt.is_none() && line_dash.is_none() {
+        return None;
+    }
+    let mut properties = CT_ShapeProperties::default();
+    let is_line_family = matches!(
+        kind,
+        ChartKind::Line | ChartKind::Scatter | ChartKind::Radar
+    );
+    if is_line_family || line_width_pt.is_some() || line_dash.is_some() {
+        let mut line = CT_LineProperties::default();
+        if let Some(c) = color {
+            let mut solid = SolidFill::default();
+            solid.color = Some(ColorChoice::srgb(c));
+            if is_line_family {
+                line.fill = Some(Fill::Solid(solid));
+            } else {
+                properties.fill = Some(Fill::Solid(solid));
+            }
+        }
+        if let Some(width_pt) = line_width_pt {
+            line.width = Some((width_pt * 12_700.0).round() as u32);
+        }
+        if let Some(dash) = line_dash {
+            line.dash = Some(DrawingLineDash::Preset(PresetDash::new(dash.to_drawing())));
+        }
+        if is_line_family || line_width_pt.is_some() || line_dash.is_some() {
+            properties.line = Some(line);
+        }
+    } else if let Some(c) = color {
+        return Some(series_shape(kind, c));
+    }
+    Some(properties)
 }
 
 fn series_shape(kind: ChartKind, color: RgbColor) -> CT_ShapeProperties {
@@ -4153,9 +4422,18 @@ fn render_line_geometry(
                 value_orientation,
                 value_log_base,
             )?;
-            elements.push(stroked_path(polyline_path(&points, false), colour));
+            elements.push(stroked_series_path(
+                polyline_path(&points, false),
+                colour,
+                series[series_index].sp_pr.as_ref(),
+            ));
         }
-        if marker {
+        let series_marker = series[series_index].marker.as_ref();
+        let draw_series_marker = match series_marker {
+            Some(m) => m.symbol != MarkerSymbol::None,
+            None => marker,
+        };
+        if draw_series_marker {
             let present: BTreeSet<_> = logical_series[series_index]
                 .1
                 .iter()
@@ -4175,7 +4453,11 @@ fn render_line_geometry(
                 value_orientation,
                 value_log_base,
             )?;
-            push_markers(&mut elements, &marker_points, colour);
+            let marker_colour = series_marker
+                .and_then(|m| m.color)
+                .map(rgb_to_layout_color)
+                .unwrap_or(colour);
+            push_markers(&mut elements, &marker_points, marker_colour);
         }
     }
     Ok(elements)
@@ -4328,17 +4610,30 @@ fn render_scatter_geometry(
                     (y_domain, y_orientation, y_log_base),
                     bounds,
                 )?;
-                elements.push(stroked_path(polyline_path(&points, false), colour));
+                elements.push(stroked_series_path(
+                    polyline_path(&points, false),
+                    colour,
+                    series[series_index].sp_pr.as_ref(),
+                ));
             }
         }
-        if draw_marker {
+        let series_marker = series[series_index].marker.as_ref();
+        let draw_series_marker = match series_marker {
+            Some(m) => m.symbol != MarkerSymbol::None,
+            None => draw_marker,
+        };
+        if draw_series_marker {
             let marker_points = scatter_points(
                 &marker_series[series_index],
                 (x_domain, x_orientation, x_log_base),
                 (y_domain, y_orientation, y_log_base),
                 bounds,
             )?;
-            push_markers(&mut elements, &marker_points, colour);
+            let marker_colour = series_marker
+                .and_then(|m| m.color)
+                .map(rgb_to_layout_color)
+                .unwrap_or(colour);
+            push_markers(&mut elements, &marker_points, marker_colour);
         }
     }
     Ok(elements)
@@ -5445,6 +5740,50 @@ fn stroked_path(path: Path, color: Color) -> PositionedElement {
     })
 }
 
+fn rgb_to_layout_color(rgb: RgbColor) -> Color {
+    let [r, g, b] = rgb.components();
+    Color {
+        r: f64::from(r) / 255.0,
+        g: f64::from(g) / 255.0,
+        b: f64::from(b) / 255.0,
+        a: 1.0,
+    }
+}
+
+fn stroked_series_path(
+    path: Path,
+    color: Color,
+    sp_pr: Option<&CT_ShapeProperties>,
+) -> PositionedElement {
+    let width = sp_pr
+        .and_then(|p| p.line.as_ref())
+        .and_then(|l| l.width)
+        .map(|emu| (f64::from(emu) / 12_700.0).max(0.25))
+        .unwrap_or(1.5);
+    let dash = sp_pr
+        .and_then(|p| p.line.as_ref())
+        .and_then(|l| l.dash.as_ref())
+        .and_then(|dash| match dash {
+            DrawingLineDash::Preset(preset) => {
+                let pattern = preset.value.dash_array();
+                (!pattern.is_empty()).then(|| {
+                    pattern
+                        .iter()
+                        .map(|&unit| f64::from(unit) * width)
+                        .collect()
+                })
+            }
+            DrawingLineDash::Custom(_) => None,
+        });
+    let mut stroke = Stroke::new(Paint::Solid(color), width);
+    stroke.dash = dash;
+    PositionedElement::Path(PathElement {
+        path,
+        fill: None,
+        stroke: Some(stroke),
+    })
+}
+
 fn filled_and_stroked_path(path: Path, color: Color) -> PositionedElement {
     PositionedElement::Path(PathElement {
         path,
@@ -5698,7 +6037,9 @@ pub struct Series {
     pub values: NumericData,
     pub bubble_size: Option<NumericData>,
     pub sp_pr: Option<CT_ShapeProperties>,
+    pub marker: Option<MarkerStyle>,
     pub data_labels: Option<CT_DLbls>,
+    pub trendline: Option<Trendline>,
     authored_data_points: Vec<DataPoint>,
     index_markup: ScalarMarkup,
     order_markup: ScalarMarkup,
@@ -5709,6 +6050,8 @@ pub struct Series {
     opaque_name: bool,
     opaque_categories: bool,
     opaque_bubble_size: bool,
+    opaque_marker: bool,
+    opaque_trendline: bool,
     uses_scatter_wrappers: bool,
     parsed_from_xml: bool,
     raw_attributes: XmlAttributes,
@@ -5726,7 +6069,9 @@ impl Series {
             values,
             bubble_size: None,
             sp_pr: None,
+            marker: None,
             data_labels: None,
+            trendline: None,
             authored_data_points: Vec::new(),
             index_markup: ScalarMarkup::default(),
             order_markup: ScalarMarkup::default(),
@@ -5737,6 +6082,8 @@ impl Series {
             opaque_name: false,
             opaque_categories: false,
             opaque_bubble_size: false,
+            opaque_marker: false,
+            opaque_trendline: false,
             uses_scatter_wrappers: false,
             parsed_from_xml: false,
             raw_attributes: Vec::new(),
@@ -5837,6 +6184,12 @@ impl Series {
         if self.opaque_bubble_size && self.bubble_size.is_some() {
             return Err(ChartError::DuplicateElement("c:bubbleSize".to_owned()));
         }
+        if self.opaque_marker && self.marker.is_some() {
+            return Err(ChartError::DuplicateElement("c:marker".to_owned()));
+        }
+        if self.opaque_trendline && self.trendline.is_some() {
+            return Err(ChartError::DuplicateElement("c:trendline".to_owned()));
+        }
         self.values.validate()?;
         if let Some(name) = &self.name {
             name.validate()?;
@@ -5908,12 +6261,18 @@ impl Series {
         if let Some(properties) = &self.sp_pr {
             properties.write_xml_as(&mut writer, "c:spPr")?;
         }
+        if let Some(marker) = &self.marker {
+            write_marker_xml(&mut writer, marker)?;
+        }
         emit_raw(&mut writer, self.raw_children.at(4))?;
         for point in &self.authored_data_points {
             point.write_xml(&mut writer)?;
         }
         if let Some(labels) = &self.data_labels {
             labels.write_xml(&mut writer, false)?;
+        }
+        if let Some(trendline) = self.trendline {
+            write_trendline_xml(&mut writer, trendline)?;
         }
         emit_raw(&mut writer, self.raw_children.at(5))?;
         if let Some(categories) = &self.categories {
@@ -5975,12 +6334,16 @@ struct SeriesParseState {
     values: Option<(NumericData, WrapperMarkup)>,
     bubble_size: Option<(NumericData, WrapperMarkup)>,
     data_labels: Option<CT_DLbls>,
+    marker: Option<MarkerStyle>,
+    trendline: Option<Trendline>,
     name_seen: bool,
     categories_seen: bool,
     bubble_size_seen: bool,
     opaque_name: bool,
     opaque_categories: bool,
     opaque_bubble_size: bool,
+    opaque_marker: bool,
+    opaque_trendline: bool,
     saw_standard_wrapper: bool,
     saw_scatter_wrapper: bool,
     sp_pr: Option<CT_ShapeProperties>,
@@ -6025,6 +6388,30 @@ impl SeriesParseState {
             b"spPr" => {
                 parse_chart_shape_properties(&raw, namespaces, &mut self.sp_pr)?;
                 self.boundary = self.boundary.max(4);
+            }
+            b"marker" => {
+                if self.marker.is_none()
+                    && !self.opaque_marker
+                    && let Some(parsed) = try_parse_typed_marker(&raw, namespaces)?
+                {
+                    self.marker = Some(parsed);
+                } else {
+                    self.opaque_marker = true;
+                    self.raw_children.push(4, raw);
+                }
+                self.boundary = self.boundary.max(4);
+            }
+            b"trendline" => {
+                if self.trendline.is_none()
+                    && !self.opaque_trendline
+                    && let Some(parsed) = try_parse_typed_trendline(&raw)?
+                {
+                    self.trendline = Some(parsed);
+                } else {
+                    self.opaque_trendline = true;
+                    self.raw_children.push(5, raw);
+                }
+                self.boundary = self.boundary.max(5);
             }
             b"dLbls" => {
                 set_once(
@@ -6164,7 +6551,9 @@ impl SeriesParseState {
             values,
             bubble_size,
             sp_pr: self.sp_pr,
+            marker: self.marker,
             data_labels: self.data_labels,
+            trendline: self.trendline,
             authored_data_points: Vec::new(),
             index_markup,
             order_markup,
@@ -6175,6 +6564,8 @@ impl SeriesParseState {
             opaque_name: self.opaque_name,
             opaque_categories: self.opaque_categories,
             opaque_bubble_size: self.opaque_bubble_size,
+            opaque_marker: self.opaque_marker,
+            opaque_trendline: self.opaque_trendline,
             uses_scatter_wrappers: self.saw_scatter_wrapper,
             parsed_from_xml: true,
             raw_attributes,
@@ -6191,6 +6582,260 @@ fn series_raw_boundary(name: &[u8], current: usize) -> usize {
         b"shape" | b"smooth" => 7,
         b"extLst" => 8,
         _ => current,
+    }
+}
+
+fn write_marker_xml<W: Write>(writer: &mut Writer<W>, marker: &MarkerStyle) -> Result<()> {
+    writer
+        .write_event(Event::Start(BytesStart::new("c:marker")))
+        .map_err(OxmlError::from)?;
+    let mut symbol = BytesStart::new("c:symbol");
+    symbol.push_attribute(("val", marker.symbol.as_str()));
+    writer
+        .write_event(Event::Empty(symbol))
+        .map_err(OxmlError::from)?;
+    if let Some(size_pt) = marker.size_pt {
+        if !(2..=72).contains(&size_pt) {
+            return Err(invalid_authoring_value(format!(
+                "marker size_pt must be between 2 and 72, got {size_pt}"
+            )));
+        }
+        let mut size = BytesStart::new("c:size");
+        let val = size_pt.to_string();
+        size.push_attribute(("val", val.as_str()));
+        writer
+            .write_event(Event::Empty(size))
+            .map_err(OxmlError::from)?;
+    }
+    if let Some(color) = marker.color {
+        let mut solid = SolidFill::default();
+        solid.color = Some(ColorChoice::srgb(color));
+        let mut sp_pr = CT_ShapeProperties::default();
+        sp_pr.fill = Some(Fill::Solid(solid));
+        sp_pr.write_xml_as(writer, "c:spPr")?;
+    }
+    writer
+        .write_event(Event::End(BytesEnd::new("c:marker")))
+        .map_err(OxmlError::from)?;
+    Ok(())
+}
+
+fn write_trendline_xml<W: Write>(writer: &mut Writer<W>, trendline: Trendline) -> Result<()> {
+    writer
+        .write_event(Event::Start(BytesStart::new("c:trendline")))
+        .map_err(OxmlError::from)?;
+    let mut kind = BytesStart::new("c:trendlineType");
+    match trendline {
+        Trendline::Linear => {
+            kind.push_attribute(("val", "linear"));
+            writer
+                .write_event(Event::Empty(kind))
+                .map_err(OxmlError::from)?;
+        }
+        Trendline::Polynomial(order) => {
+            if !(2..=6).contains(&order) {
+                return Err(invalid_authoring_value(format!(
+                    "polynomial trendline order must be between 2 and 6, got {order}"
+                )));
+            }
+            kind.push_attribute(("val", "poly"));
+            writer
+                .write_event(Event::Empty(kind))
+                .map_err(OxmlError::from)?;
+            let mut order_el = BytesStart::new("c:order");
+            let val = order.to_string();
+            order_el.push_attribute(("val", val.as_str()));
+            writer
+                .write_event(Event::Empty(order_el))
+                .map_err(OxmlError::from)?;
+        }
+    }
+    writer
+        .write_event(Event::End(BytesEnd::new("c:trendline")))
+        .map_err(OxmlError::from)?;
+    Ok(())
+}
+
+fn try_parse_typed_marker(
+    raw: &[u8],
+    namespaces: &NamespaceBindings,
+) -> Result<Option<MarkerStyle>> {
+    if !raw.starts_with(b"<c:marker>") || !raw.ends_with(b"</c:marker>") {
+        return Ok(None);
+    }
+    let mut reader = Reader::from_reader(raw);
+    let mut buf = Vec::new();
+    let mut symbol: Option<MarkerSymbol> = None;
+    let mut size_pt: Option<u8> = None;
+    let mut color: Option<RgbColor> = None;
+    let mut entered = false;
+    loop {
+        match reader.read_event_into(&mut buf).map_err(OxmlError::from)? {
+            Event::Start(e) if !entered && e.name().as_ref() == b"c:marker" => {
+                if e.attributes().next().is_some() {
+                    return Ok(None);
+                }
+                entered = true;
+            }
+            Event::Empty(e) if entered && e.name().as_ref() == b"c:symbol" => {
+                let mut val = None;
+                for attr in e.attributes() {
+                    let attr = attr.map_err(OxmlError::from)?;
+                    if attr.key.as_ref() == b"val" {
+                        val = Some(
+                            attr.normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(OxmlError::from)?
+                                .into_owned(),
+                        );
+                    } else {
+                        return Ok(None);
+                    }
+                }
+                let Some(parsed) = val.as_deref().and_then(MarkerSymbol::parse) else {
+                    return Ok(None);
+                };
+                if symbol.replace(parsed).is_some() {
+                    return Ok(None);
+                }
+            }
+            Event::Empty(e) if entered && e.name().as_ref() == b"c:size" => {
+                let mut val = None;
+                for attr in e.attributes() {
+                    let attr = attr.map_err(OxmlError::from)?;
+                    if attr.key.as_ref() == b"val" {
+                        val = Some(
+                            attr.normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(OxmlError::from)?
+                                .into_owned(),
+                        );
+                    } else {
+                        return Ok(None);
+                    }
+                }
+                let Some(parsed) = val.as_deref().and_then(|s| s.parse::<u8>().ok()) else {
+                    return Ok(None);
+                };
+                if !(2..=72).contains(&parsed) || size_pt.replace(parsed).is_some() {
+                    return Ok(None);
+                }
+            }
+            Event::Start(e) if entered && e.name().as_ref() == b"c:spPr" => {
+                let sp_raw = capture_element(&mut reader, &e)?;
+                let inherited: Vec<(String, String)> = namespaces
+                    .iter()
+                    .map(|(k, v)| (String::from_utf8_lossy(k).into_owned(), v.clone()))
+                    .collect();
+                let Ok(sp_pr) =
+                    CT_ShapeProperties::from_xml_with_inherited_namespaces(&sp_raw, &inherited)
+                else {
+                    return Ok(None);
+                };
+                if sp_pr.line.is_some() || sp_pr.effects.is_some() {
+                    return Ok(None);
+                }
+                let Some(Fill::Solid(solid)) = sp_pr.fill else {
+                    return Ok(None);
+                };
+                let Some(ColorChoice::Srgb {
+                    value,
+                    transforms,
+                    raw_children,
+                }) = solid.color
+                else {
+                    return Ok(None);
+                };
+                if !transforms.is_empty()
+                    || !raw_children.is_empty()
+                    || color.replace(value).is_some()
+                {
+                    return Ok(None);
+                }
+            }
+            Event::End(e) if entered && e.name().as_ref() == b"c:marker" => break,
+            Event::Eof => return Ok(None),
+            _ => return Ok(None),
+        }
+        buf.clear();
+    }
+    let Some(symbol) = symbol else {
+        return Ok(None);
+    };
+    Ok(Some(MarkerStyle {
+        symbol,
+        size_pt,
+        color,
+    }))
+}
+
+fn try_parse_typed_trendline(raw: &[u8]) -> Result<Option<Trendline>> {
+    if !raw.starts_with(b"<c:trendline>") || !raw.ends_with(b"</c:trendline>") {
+        return Ok(None);
+    }
+    let mut reader = Reader::from_reader(raw);
+    let mut buf = Vec::new();
+    let mut kind: Option<String> = None;
+    let mut order: Option<u8> = None;
+    let mut entered = false;
+    loop {
+        match reader.read_event_into(&mut buf).map_err(OxmlError::from)? {
+            Event::Start(e) if !entered && e.name().as_ref() == b"c:trendline" => {
+                if e.attributes().next().is_some() {
+                    return Ok(None);
+                }
+                entered = true;
+            }
+            Event::Empty(e) if entered && e.name().as_ref() == b"c:trendlineType" => {
+                let mut val = None;
+                for attr in e.attributes() {
+                    let attr = attr.map_err(OxmlError::from)?;
+                    if attr.key.as_ref() == b"val" {
+                        val = Some(
+                            attr.normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(OxmlError::from)?
+                                .into_owned(),
+                        );
+                    } else {
+                        return Ok(None);
+                    }
+                }
+                let Some(val) = val else {
+                    return Ok(None);
+                };
+                if kind.replace(val).is_some() {
+                    return Ok(None);
+                }
+            }
+            Event::Empty(e) if entered && e.name().as_ref() == b"c:order" => {
+                let mut val = None;
+                for attr in e.attributes() {
+                    let attr = attr.map_err(OxmlError::from)?;
+                    if attr.key.as_ref() == b"val" {
+                        val = Some(
+                            attr.normalized_value(XmlVersion::Implicit1_0)
+                                .map_err(OxmlError::from)?
+                                .into_owned(),
+                        );
+                    } else {
+                        return Ok(None);
+                    }
+                }
+                let Some(parsed) = val.as_deref().and_then(|s| s.parse::<u8>().ok()) else {
+                    return Ok(None);
+                };
+                if !(2..=6).contains(&parsed) || order.replace(parsed).is_some() {
+                    return Ok(None);
+                }
+            }
+            Event::End(e) if entered && e.name().as_ref() == b"c:trendline" => break,
+            Event::Eof => return Ok(None),
+            _ => return Ok(None),
+        }
+        buf.clear();
+    }
+    match (kind.as_deref(), order) {
+        (Some("linear"), None) => Ok(Some(Trendline::Linear)),
+        (Some("poly"), Some(n)) => Ok(Some(Trendline::Polynomial(n))),
+        _ => Ok(None),
     }
 }
 
@@ -13300,12 +13945,13 @@ mod tests {
     use super::{
         A_NS, Axis, AxisData, AxisId, AxisKind, AxisPosition, BarDirection, BarGrouping, C_NS,
         CT_ChartSpace, CT_DLbls, CT_ShapeProperties, CT_TextBody, ChartData, ChartFont,
-        ChartGeometry, ChartKind, Crosses, DataLabelPosition, DispBlanksAs, Domain, Grouping,
-        LegendPosition, NumberFormat, NumericData, Orientation, Plot, R_NS, ScatterStyle, Series,
-        StringRef, TickLabelPosition, TickMark, authored_chart_parts, capture_event,
-        chart_workbook_relationship_id, local_name, matches_local_name, nice_number_scale,
-        read_chart_data, render_chart as render_chart_with_theme,
-        render_geometry as render_geometry_with_theme, replace_chart_data,
+        ChartGeometry, ChartKind, ChartSeries, Crosses, DataLabelPosition, DispBlanksAs, Domain,
+        Grouping, LegendPosition, LineDash, MarkerStyle, MarkerSymbol, NumberFormat, NumericData,
+        Orientation, Plot, R_NS, ScatterStyle, Series, SeriesStyle, StringRef, TickLabelPosition,
+        TickMark, Trendline, authored_chart_parts, capture_event, chart_workbook_relationship_id,
+        local_name, matches_local_name, nice_number_scale, read_chart_data,
+        render_chart as render_chart_with_theme, render_geometry as render_geometry_with_theme,
+        replace_chart_data,
     };
 
     const MANIFEST: &str = include_str!("../../../scripts/pptx-corpus-manifest.tsv");
@@ -13320,7 +13966,7 @@ mod tests {
     fn authored_charts_emit_portable_viewer_defaults() {
         let data = ChartData {
             categories: vec!["August".to_owned(), "September".to_owned()],
-            series: vec![("Price".to_owned(), vec![12.5, 19.2])],
+            series: vec![ChartSeries::new("Price".to_owned(), vec![12.5, 19.2])],
             number_format: Some(r"0.##\%".to_owned()),
             category_axis_title: Some("Month".to_owned()),
             value_axis_title: Some("Change".to_owned()),
@@ -18750,7 +19396,7 @@ mod tests {
     fn fx253_imported_chart_types_use_direct_qualified_metadata() {
         let data = ChartData {
             categories: vec!["1".into(), "2".into()],
-            series: vec![("Series".into(), vec![1.0, 2.0])],
+            series: vec![ChartSeries::new("Series", vec![1.0, 2.0])],
             ..ChartData::default()
         };
         for (kind, expected) in [
@@ -18839,7 +19485,7 @@ mod tests {
     fn fx215_existing_chart_data_projection() {
         let data = ChartData {
             categories: vec!["1".into(), "2".into()],
-            series: vec![("Revenue & margin".into(), vec![1.25, 2.5])],
+            series: vec![ChartSeries::new("Revenue & margin", vec![1.25, 2.5])],
             number_format: Some("0.00".into()),
             ..ChartData::default()
         };
@@ -18871,7 +19517,7 @@ mod tests {
     fn fx215_workbook_relationship_ignores_foreign_id_and_accepts_alias() {
         let data = ChartData {
             categories: vec!["One".into()],
-            series: vec![("Values".into(), vec![2.0])],
+            series: vec![ChartSeries::new("Values", vec![2.0])],
             ..ChartData::default()
         };
         let (xml, _) = authored_chart_parts(ChartKind::Bar, &data, "rIdWorkbook").unwrap();
@@ -18899,19 +19545,19 @@ mod tests {
         let original = ChartData {
             categories: vec!["North".into(), "South".into()],
             series: vec![
-                ("Revenue".into(), vec![1.0, 2.0]),
-                ("Cost".into(), vec![0.5, 1.0]),
+                ChartSeries::new("Revenue", vec![1.0, 2.0]),
+                ChartSeries::new("Cost", vec![0.5, 1.0]),
             ],
             ..ChartData::default()
         };
         for kind in [ChartKind::Bar, ChartKind::Line] {
             let (xml, workbook) = authored_chart_parts(kind, &original, "rIdWorkbook").unwrap();
             for series in [
-                vec![("New revenue".into(), vec![8.0, 9.0, 10.0])],
+                vec![ChartSeries::new("New revenue", vec![8.0, 9.0, 10.0])],
                 vec![
-                    ("New revenue".into(), vec![8.0, 9.0, 10.0]),
-                    ("New cost".into(), vec![1.0, 2.0, 3.0]),
-                    ("Profit".into(), vec![7.0, 7.0, 7.0]),
+                    ChartSeries::new("New revenue", vec![8.0, 9.0, 10.0]),
+                    ChartSeries::new("New cost", vec![1.0, 2.0, 3.0]),
+                    ChartSeries::new("Profit", vec![7.0, 7.0, 7.0]),
                 ],
             ] {
                 let data = ChartData {
@@ -18944,7 +19590,7 @@ mod tests {
     fn fx215_surviving_series_and_workbook_opaque_payload() {
         let original = ChartData {
             categories: vec!["North".into(), "South".into()],
-            series: vec![("Revenue".into(), vec![1.0, 2.0])],
+            series: vec![ChartSeries::new("Revenue", vec![1.0, 2.0])],
             ..ChartData::default()
         };
         let (xml, workbook) =
@@ -18954,7 +19600,7 @@ mod tests {
         assert!(source.contains("<f:opaque data='exact'/>"));
         let data = ChartData {
             categories: vec!["West".into()],
-            series: vec![("Changed".into(), vec![9.0])],
+            series: vec![ChartSeries::new("Changed", vec![9.0])],
             ..ChartData::default()
         };
         let (changed, _) = replace_chart_data(source.as_bytes(), &workbook, &data).unwrap();
@@ -18978,12 +19624,12 @@ mod tests {
     fn fx215_all_seven_families_replace_data_without_changing_kind() {
         let original = ChartData {
             categories: vec!["1".into(), "2".into()],
-            series: vec![("Old".into(), vec![1.0, 2.0])],
+            series: vec![ChartSeries::new("Old", vec![1.0, 2.0])],
             ..ChartData::default()
         };
         let data = ChartData {
             categories: vec!["3".into(), "4".into(), "5".into()],
-            series: vec![("New".into(), vec![0.25, 0.5, 0.75])],
+            series: vec![ChartSeries::new("New", vec![0.25, 0.5, 0.75])],
             number_format: Some("0.0%".into()),
             ..ChartData::default()
         };
@@ -19046,8 +19692,8 @@ mod tests {
                 variants.push(("fewer", fewer));
             }
             let mut more = original.clone();
-            more.series.push((
-                "Added exact values".into(),
+            more.series.push(ChartSeries::new(
+                "Added exact values",
                 (0..more.categories.len())
                     .map(|index| 100.0 + index as f64)
                     .collect(),
@@ -19055,8 +19701,8 @@ mod tests {
             variants.push(("more", more));
             let mut categories = original.clone();
             categories.categories.push("Added category".into());
-            for (_, values) in &mut categories.series {
-                values.push(777.0);
+            for entry in &mut categories.series {
+                entry.values.push(777.0);
             }
             variants.push(("categories", categories));
             for (label, data) in variants {
@@ -19124,16 +19770,16 @@ mod tests {
         let xml = chart_with_plot(&plot);
         let (_, data) = read_chart_data(xml.as_bytes()).unwrap();
         assert_eq!(data.categories, vec!["North", "", "West"]);
-        assert_eq!(data.series[0].1[0], 1.0);
-        assert!(data.series[0].1[1].is_nan());
-        assert_eq!(data.series[0].1[2], 2.0);
+        assert_eq!(data.series[0].values[0], 1.0);
+        assert!(data.series[0].values[1].is_nan());
+        assert_eq!(data.series[0].values[2], 2.0);
     }
 
     #[test]
     fn fx215_invalid_data_and_external_formula_preserve_inputs() {
         let original = ChartData {
             categories: vec!["North".into(), "South".into()],
-            series: vec![("Revenue".into(), vec![1.0, 2.0])],
+            series: vec![ChartSeries::new("Revenue", vec![1.0, 2.0])],
             ..ChartData::default()
         };
         let (xml, book) = authored_chart_parts(ChartKind::Bar, &original, "rIdWorkbook").unwrap();
@@ -19141,7 +19787,7 @@ mod tests {
         let book_source = book.clone();
         let invalid = ChartData {
             categories: original.categories.clone(),
-            series: vec![("Bad".into(), vec![f64::NAN, 1.0])],
+            series: vec![ChartSeries::new("Bad", vec![f64::NAN, 1.0])],
             ..ChartData::default()
         };
         assert!(replace_chart_data(&xml, &book, &invalid).is_err());
@@ -19152,7 +19798,7 @@ mod tests {
             .replace("Sheet1!", "'[1]Sheet1'!");
         let changed = ChartData {
             categories: original.categories.clone(),
-            series: vec![("New".into(), vec![8.0, 9.0])],
+            series: vec![ChartSeries::new("New", vec![8.0, 9.0])],
             ..ChartData::default()
         };
         let error = replace_chart_data(external.as_bytes(), &book, &changed).unwrap_err();
@@ -19597,7 +20243,7 @@ mod tests {
     fn fx281_checked_chart_data_refuses_empty_without_rejecting_stored_fallbacks() {
         let mut data = ChartData {
             categories: vec!["North".to_owned()],
-            series: vec![("Revenue".to_owned(), vec![1820.0])],
+            series: vec![ChartSeries::new("Revenue".to_owned(), vec![1820.0])],
             ..ChartData::default()
         };
         let (original, workbook) = authored_chart_parts(ChartKind::Bar, &data, "rId1").unwrap();
@@ -19686,7 +20332,7 @@ mod tests {
     fn chart_log_axis_authoring_round_trips_and_renders_natively() {
         let data = ChartData {
             categories: vec!["1".into(), "10".into(), "100".into()],
-            series: vec![("Curve".into(), vec![1.0, 10.0, 100.0])],
+            series: vec![ChartSeries::new("Curve", vec![1.0, 10.0, 100.0])],
             x_log_base: Some(10.0),
             y_log_base: Some(10.0),
             ..Default::default()
@@ -19720,7 +20366,7 @@ mod tests {
         for bad in [1.0, 0.5, 1001.0, f64::NAN] {
             let invalid = ChartData {
                 categories: vec!["A".into()],
-                series: vec![("S".into(), vec![10.0])],
+                series: vec![ChartSeries::new("S", vec![10.0])],
                 y_log_base: Some(bad),
                 ..Default::default()
             };
@@ -19728,7 +20374,7 @@ mod tests {
         }
         let wrong_kind = ChartData {
             categories: vec!["A".into()],
-            series: vec![("S".into(), vec![10.0])],
+            series: vec![ChartSeries::new("S", vec![10.0])],
             x_log_base: Some(10.0),
             ..Default::default()
         };
@@ -19739,7 +20385,7 @@ mod tests {
     fn chart_crosses_min_serializes_once_and_claims_on_parse() {
         let data = ChartData {
             categories: vec!["Q1".into(), "Q2".into()],
-            series: vec![("Loss".into(), vec![-10.0, -25.0])],
+            series: vec![ChartSeries::new("Loss", vec![-10.0, -25.0])],
             crosses_x_axis: Some(Crosses::Min),
             ..Default::default()
         };
@@ -19767,7 +20413,7 @@ mod tests {
     fn chart_rounded_corners_emits_before_chart_in_schema_order() {
         let default_data = ChartData {
             categories: vec!["A".into()],
-            series: vec![("S".into(), vec![1.0])],
+            series: vec![ChartSeries::new("S", vec![1.0])],
             ..Default::default()
         };
         let (xml, _) = authored_chart_parts(ChartKind::Bar, &default_data, "rId1").unwrap();
@@ -19797,7 +20443,10 @@ mod tests {
     fn chart_fonts_serialize_into_title_axes_and_legend_txpr() {
         let data = ChartData {
             categories: vec!["A".into(), "B".into()],
-            series: vec![("S1".into(), vec![1.0, 2.0]), ("S2".into(), vec![2.0, 3.0])],
+            series: vec![
+                ChartSeries::new("S1", vec![1.0, 2.0]),
+                ChartSeries::new("S2", vec![2.0, 3.0]),
+            ],
             category_axis_title: Some("X Title".into()),
             value_axis_title: Some("Y Title".into()),
             axis_title_font: Some(ChartFont {
@@ -19835,7 +20484,7 @@ mod tests {
     fn chart_legend_position_emits_overlay_zero_and_reserves_space() {
         let data = ChartData {
             categories: vec!["A".into(), "B".into()],
-            series: vec![("OnlySeries".into(), vec![5.0, 10.0])],
+            series: vec![ChartSeries::new("OnlySeries", vec![5.0, 10.0])],
             legend_position: Some(LegendPosition::Bottom),
             ..Default::default()
         };
@@ -19871,5 +20520,223 @@ mod tests {
             legend_with.plot.height < legend_without.plot.height,
             "bottom legend with overlay=0 must reserve vertical space below plot"
         );
+    }
+
+    #[test]
+    fn chart_series_style_emits_color_width_and_dash_in_sppr() {
+        let data = ChartData {
+            categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
+            series: vec![ChartSeries {
+                name: "Forecast".into(),
+                values: vec![10.0, 20.0, 30.0],
+                style: Some(SeriesStyle {
+                    color: Some(RgbColor::new(0x1B, 0x36, 0x5D)),
+                    line_width_pt: Some(2.5),
+                    line_dash: Some(LineDash::Dash),
+                    marker: None,
+                }),
+                trendline: None,
+            }],
+            palette: vec![RgbColor::new(0xFF, 0x00, 0x00)],
+            ..Default::default()
+        };
+        let (xml, _) = authored_chart_parts(ChartKind::Line, &data, "rId1").unwrap();
+        let text = String::from_utf8(xml.clone()).unwrap();
+        assert!(text.contains(r#"w="31750""#), "{text}");
+        assert!(text.contains(r#"<a:prstDash val="dash"/>"#), "{text}");
+        assert!(text.contains(r#"val="1B365D""#), "{text}");
+        assert!(
+            !text.contains(r#"val="FF0000""#),
+            "per-series color must override palette: {text}"
+        );
+
+        // Native rendering honors width and dash cleanly.
+        let parsed = CT_ChartSpace::from_xml(&xml).unwrap();
+        let geom = render_geometry(&parsed.chart, chart_bounds()).unwrap();
+        assert!(!geom.elements.is_empty());
+
+        // Invalid line_width_pt fails validation.
+        let bad = ChartData {
+            categories: vec!["Q1".into()],
+            series: vec![ChartSeries {
+                name: "Bad".into(),
+                values: vec![1.0],
+                style: Some(SeriesStyle {
+                    line_width_pt: Some(-1.0),
+                    ..Default::default()
+                }),
+                trendline: None,
+            }],
+            ..Default::default()
+        };
+        assert!(authored_chart_parts(ChartKind::Line, &bad, "rId1").is_err());
+    }
+
+    #[test]
+    fn chart_series_marker_distinguishes_none_symbol_from_absent() {
+        let data = ChartData {
+            categories: vec!["1".into(), "2".into()],
+            series: vec![
+                ChartSeries::new("Default", vec![1.0, 2.0]),
+                ChartSeries {
+                    name: "Hidden".into(),
+                    values: vec![2.0, 3.0],
+                    style: Some(SeriesStyle {
+                        marker: Some(MarkerStyle {
+                            symbol: MarkerSymbol::None,
+                            size_pt: None,
+                            color: None,
+                        }),
+                        ..Default::default()
+                    }),
+                    trendline: None,
+                },
+                ChartSeries {
+                    name: "Styled".into(),
+                    values: vec![3.0, 4.0],
+                    style: Some(SeriesStyle {
+                        marker: Some(MarkerStyle {
+                            symbol: MarkerSymbol::Circle,
+                            size_pt: Some(6),
+                            color: Some(RgbColor::new(0x11, 0xAA, 0x22)),
+                        }),
+                        ..Default::default()
+                    }),
+                    trendline: None,
+                },
+            ],
+            ..Default::default()
+        };
+        let (xml, _) = authored_chart_parts(ChartKind::Scatter, &data, "rId1").unwrap();
+        let text = String::from_utf8(xml.clone()).unwrap();
+        assert_eq!(text.matches("<c:marker>").count(), 2, "{text}");
+        assert!(
+            text.contains(r#"<c:marker><c:symbol val="none"/></c:marker>"#),
+            "{text}"
+        );
+        assert!(
+            text.contains(r#"<c:symbol val="circle"/><c:size val="6"/>"#),
+            "{text}"
+        );
+        assert!(text.contains(r#"val="11AA22""#), "{text}");
+
+        // Round-trip must claim typed markers and emit zero duplicates.
+        let parsed = CT_ChartSpace::from_xml(&xml).unwrap();
+        let series = parsed.chart.plot_area.series().unwrap();
+        assert_eq!(series[0].marker, None);
+        assert_eq!(
+            series[1].marker.as_ref().map(|m| m.symbol),
+            Some(MarkerSymbol::None)
+        );
+        assert_eq!(series[2].marker.as_ref().map(|m| m.size_pt), Some(Some(6)));
+        let resaved = String::from_utf8(parsed.to_xml().unwrap()).unwrap();
+        assert_eq!(resaved.matches("<c:marker>").count(), 2, "{resaved}");
+
+        // Out-of-range marker size (1 or 73) fails validation.
+        for bad_size in [1u8, 73u8] {
+            let bad = ChartData {
+                categories: vec!["1".into()],
+                series: vec![ChartSeries {
+                    name: "Bad".into(),
+                    values: vec![1.0],
+                    style: Some(SeriesStyle {
+                        marker: Some(MarkerStyle {
+                            symbol: MarkerSymbol::Diamond,
+                            size_pt: Some(bad_size),
+                            color: None,
+                        }),
+                        ..Default::default()
+                    }),
+                    trendline: None,
+                }],
+                ..Default::default()
+            };
+            assert!(authored_chart_parts(ChartKind::Line, &bad, "rId1").is_err());
+        }
+    }
+
+    #[test]
+    fn chart_series_trendline_emits_in_schema_order_and_validates_order() {
+        let data = ChartData {
+            categories: vec!["1".into(), "2".into(), "3".into()],
+            series: vec![
+                ChartSeries {
+                    name: "Lin".into(),
+                    values: vec![1.0, 2.0, 3.0],
+                    style: Some(SeriesStyle {
+                        color: Some(RgbColor::new(0x11, 0x22, 0x33)),
+                        marker: Some(MarkerStyle {
+                            symbol: MarkerSymbol::Square,
+                            size_pt: Some(5),
+                            color: None,
+                        }),
+                        ..Default::default()
+                    }),
+                    trendline: Some(Trendline::Linear),
+                },
+                ChartSeries {
+                    name: "Poly".into(),
+                    values: vec![1.0, 4.0, 9.0],
+                    style: None,
+                    trendline: Some(Trendline::Polynomial(3)),
+                },
+            ],
+            ..Default::default()
+        };
+        let (xml, _) = authored_chart_parts(ChartKind::Scatter, &data, "rId1").unwrap();
+        let text = String::from_utf8(xml.clone()).unwrap();
+        assert!(
+            text.contains(r#"<c:trendline><c:trendlineType val="linear"/></c:trendline>"#),
+            "{text}"
+        );
+        assert!(
+            text.contains(
+                r#"<c:trendline><c:trendlineType val="poly"/><c:order val="3"/></c:trendline>"#
+            ),
+            "{text}"
+        );
+        // Schema order inside first series: spPr < marker < trendline < xVal.
+        let sp_pos = text.find("<c:spPr>").expect("spPr");
+        let mk_pos = text.find("<c:marker>").expect("marker");
+        let tl_pos = text.find("<c:trendline>").expect("trendline");
+        let xv_pos = text.find("<c:xVal>").expect("xVal");
+        assert!(
+            sp_pos < mk_pos && mk_pos < tl_pos && tl_pos < xv_pos,
+            "{text}"
+        );
+
+        // Round-trip claims typed trendlines without duplicating them.
+        let parsed = CT_ChartSpace::from_xml(&xml).unwrap();
+        let series = parsed.chart.plot_area.series().unwrap();
+        assert_eq!(series[0].trendline, Some(Trendline::Linear));
+        assert_eq!(series[1].trendline, Some(Trendline::Polynomial(3)));
+        let resaved = String::from_utf8(parsed.to_xml().unwrap()).unwrap();
+        assert_eq!(resaved.matches("<c:trendline>").count(), 2, "{resaved}");
+
+        // Polynomial(1), Polynomial(7), and Pie trendlines fail validation.
+        for bad_order in [1u8, 7u8] {
+            let bad = ChartData {
+                categories: vec!["A".into()],
+                series: vec![ChartSeries {
+                    name: "Bad".into(),
+                    values: vec![1.0],
+                    style: None,
+                    trendline: Some(Trendline::Polynomial(bad_order)),
+                }],
+                ..Default::default()
+            };
+            assert!(authored_chart_parts(ChartKind::Line, &bad, "rId1").is_err());
+        }
+        let pie_trend = ChartData {
+            categories: vec!["A".into()],
+            series: vec![ChartSeries {
+                name: "Slice".into(),
+                values: vec![10.0],
+                style: None,
+                trendline: Some(Trendline::Linear),
+            }],
+            ..Default::default()
+        };
+        assert!(authored_chart_parts(ChartKind::Pie, &pie_trend, "rId1").is_err());
     }
 }

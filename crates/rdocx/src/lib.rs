@@ -120,7 +120,8 @@ pub use math::{
 };
 pub use odt::{OdtDiagnostic, OdtReadResult, OdtWriteResult};
 pub use oxml_chart::{
-    ChartData, ChartFont, ChartKind, Crosses, LegendPosition, LegendSettings, RgbColor,
+    ChartData, ChartFont, ChartKind, ChartSeries, Crosses, LegendPosition, LegendSettings,
+    LineDash, MarkerStyle, MarkerSymbol, RgbColor, SeriesStyle, Trendline,
 };
 pub use oxml_core::app_properties::AppProperties;
 pub use oxml_core::core_properties::CoreProperties;

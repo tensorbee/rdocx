@@ -32508,7 +32508,10 @@ fn redaction_removes_chart_cache_and_embedded_workbook_traces() {
             Length::inches(3.0),
             &ChartData {
                 categories: vec!["secret north".to_owned(), "public".to_owned()],
-                series: vec![("secret revenue".to_owned(), vec![12.5, 19.0])],
+                series: vec![rdocx::ChartSeries::new(
+                    "secret revenue".to_owned(),
+                    vec![12.5, 19.0],
+                )],
                 number_format: None,
                 ..ChartData::default()
             },
@@ -32527,7 +32530,10 @@ fn redaction_removes_chart_cache_and_embedded_workbook_traces() {
             Length::inches(3.0),
             &ChartData {
                 categories: vec!["north".to_owned(), "south".to_owned()],
-                series: vec![("revenue".to_owned(), vec![12.5, 19.0])],
+                series: vec![rdocx::ChartSeries::new(
+                    "revenue".to_owned(),
+                    vec![12.5, 19.0],
+                )],
                 number_format: None,
                 ..ChartData::default()
             },
@@ -32606,7 +32612,7 @@ fn redaction_failure_is_atomic() {
             Length::inches(3.0),
             &ChartData {
                 categories: vec!["secret".to_owned()],
-                series: vec![("public".to_owned(), vec![1.0])],
+                series: vec![rdocx::ChartSeries::new("public".to_owned(), vec![1.0])],
                 number_format: None,
                 ..ChartData::default()
             },
@@ -40593,7 +40599,7 @@ fn f256_dependency_source() -> Document {
             Length::pt(72.0),
             &ChartData {
                 categories: vec!["A".to_owned(), "B".to_owned()],
-                series: vec![("Series".to_owned(), vec![1.0, 2.0])],
+                series: vec![rdocx::ChartSeries::new("Series".to_owned(), vec![1.0, 2.0])],
                 ..ChartData::default()
             },
         )
@@ -425420,7 +425426,7 @@ fn f351_current_native_chart_table_scoped_breaks() {
     let mut source = Document::new();
     let data = oxml_chart::ChartData {
         categories: vec!["A\r\nB".into(), "C\rD\nE".into()],
-        series: vec![("S\nT".into(), vec![1.0, 2.0])],
+        series: vec![rdocx::ChartSeries::new("S\nT", vec![1.0, 2.0])],
         ..Default::default()
     };
     source

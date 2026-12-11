@@ -803,7 +803,7 @@ impl<'a> SemanticExporter<'a> {
         if data
             .series
             .iter()
-            .any(|(_, values)| values.iter().any(|value| !value.is_finite()))
+            .any(|s| s.values.iter().any(|value| !value.is_finite()))
         {
             self.diagnostic(
                 path,
@@ -824,17 +824,17 @@ impl<'a> SemanticExporter<'a> {
         let count = data
             .series
             .iter()
-            .map(|(_, values)| values.len())
+            .map(|s| s.values.len())
             .chain(std::iter::once(data.categories.len()))
             .max()
             .unwrap_or(0);
         let mut header = vec![String::new()];
-        header.extend(data.series.iter().map(|(name, _)| name.clone()));
+        header.extend(data.series.iter().map(|s| s.name.clone()));
         let mut rows = vec![header];
         for row in 0..count {
             let mut cells = vec![data.categories.get(row).cloned().unwrap_or_default()];
-            cells.extend(data.series.iter().map(|(_, values)| {
-                values
+            cells.extend(data.series.iter().map(|s| {
+                s.values
                     .get(row)
                     .filter(|value| value.is_finite())
                     .map(ToString::to_string)
@@ -3375,7 +3375,7 @@ mod tests {
         ] {
             let mut data = oxml_chart::ChartData {
                 categories: vec!["Q1".into()],
-                series: vec![("Zeta region".into(), vec![1820.0])],
+                series: vec![oxml_chart::ChartSeries::new("Zeta region", vec![1820.0])],
                 number_format: Some(code.into()),
                 ..Default::default()
             };
@@ -3466,7 +3466,10 @@ mod tests {
             Emu(2743200),
             &oxml_chart::ChartData {
                 categories: vec!["Q1".into(), "Q2".into()],
-                series: vec![("Zeta region".into(), vec![1150.0, 1820.0])],
+                series: vec![oxml_chart::ChartSeries::new(
+                    "Zeta region",
+                    vec![1150.0, 1820.0],
+                )],
                 ..Default::default()
             },
         )
@@ -3598,7 +3601,10 @@ mod tests {
             Emu(2743200),
             &oxml_chart::ChartData {
                 categories: vec!["Q1".into(), "Q2".into()],
-                series: vec![("Zeta region".into(), vec![1150.0, 1820.0])],
+                series: vec![oxml_chart::ChartSeries::new(
+                    "Zeta region",
+                    vec![1150.0, 1820.0],
+                )],
                 ..Default::default()
             },
         )

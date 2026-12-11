@@ -434,9 +434,16 @@ pub struct ChartFont {
     pub color: Option<RgbColor>,
 }
 
+pub struct ChartSeries {
+    pub name: String,
+    pub values: Vec<f64>,
+    pub style: Option<SeriesStyle>,
+    pub trendline: Option<Trendline>,
+}
+
 pub struct ChartData {
     pub categories: Vec<String>,
-    pub series: Vec<(String, Vec<f64>)>,
+    pub series: Vec<ChartSeries>,
     pub number_format: Option<String>,
     pub category_axis_title: Option<String>,
     pub value_axis_title: Option<String>,
@@ -509,9 +516,17 @@ with `c:legendPos`, `c:layout`, `c:overlay val="0"` and optional `c:txPr` in
 schema order so bottom legends reserve plot height without overlapping axis
 titles. Native geometry projects logarithmic axes in log space (`log(v) /
 log(base)`) for positive finite domains and rejects non-positive data when a
-log base is set. An empty palette retains theme-derived styling. A nonempty
-palette cycles across series, while one-series bars and pie-family plots also
-receive indexed category-point colours. Pie and doughnut charts emit a
+log base is set. An empty palette retains theme-derived styling. Per-series `SeriesStyle`
+overrides palette color, stroke width (`line_width_pt` in `0.05..=1584.0`),
+preset dash (`LineDash`) and typed `MarkerStyle` (`MarkerSymbol::None` emits
+`<c:marker><c:symbol val="none"/></c:marker>`, distinct from omitting
+`c:marker`, with `size_pt` validated in `2..=72`). Optional `Trendline`
+supports `Linear` and `Polynomial(2..=6)` on Cartesian chart families and
+rejects Pie, Doughnut and Radar charts. Native line and scatter rendering honors
+per-series stroke width, preset dash arrays and marker suppression or overrides.
+A nonempty palette cycles across unstyled series, while one-series bars and
+pie-family plots also receive indexed category-point colours when no per-series
+color is set. Pie and doughnut charts emit a
 one-series category legend and percentage labels. Doughnut charts write the 50
 percent hole explicitly.
 

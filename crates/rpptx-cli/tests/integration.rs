@@ -4307,7 +4307,7 @@ fn fx281_cli_chart_tables_and_separate_read_diagnostics() {
     let input = workspace.path.join("source.pptx");
     let data = rpptx::ChartData {
         categories: vec!["Q1".into(), "Q2".into()],
-        series: vec![("Zeta region".into(), vec![1150.0, 1820.0])],
+        series: vec![rpptx::ChartSeries::new("Zeta region", vec![1150.0, 1820.0])],
         ..Default::default()
     };
     let mut deck = Presentation::new().unwrap();

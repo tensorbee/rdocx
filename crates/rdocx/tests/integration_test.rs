@@ -4383,7 +4383,10 @@ fn encoded_drawing_relationship_ids_reopen_extract_and_render() {
             Length::inches(2.0),
             &oxml_chart::ChartData {
                 categories: vec!["North".to_owned(), "South".to_owned()],
-                series: vec![("Revenue".to_owned(), vec![12.0, 18.0])],
+                series: vec![rdocx::ChartSeries::new(
+                    "Revenue".to_owned(),
+                    vec![12.0, 18.0],
+                )],
                 number_format: Some("0".to_owned()),
                 ..oxml_chart::ChartData::default()
             },
@@ -28086,8 +28089,8 @@ fn fx246_word_legend_roundtrip_noops_and_shared_owners() {
     let data = ChartData {
         categories: vec!["Q1".into(), "Q2".into()],
         series: vec![
-            ("North".into(), vec![12.0, 14.0]),
-            ("South".into(), vec![9.0, 11.0]),
+            rdocx::ChartSeries::new("North", vec![12.0, 14.0]),
+            rdocx::ChartSeries::new("South", vec![9.0, 11.0]),
         ],
         ..Default::default()
     };
@@ -28151,9 +28154,9 @@ fn fx246_both_formats_render_three_distinct_legend_positions() {
     let data = ChartData {
         categories: vec!["Q1".into(), "Q2".into(), "Q3".into()],
         series: vec![
-            ("North".into(), vec![12.0, 14.0, 15.0]),
-            ("South".into(), vec![9.0, 11.0, 10.0]),
-            ("West".into(), vec![7.0, 8.0, 13.0]),
+            rdocx::ChartSeries::new("North", vec![12.0, 14.0, 15.0]),
+            rdocx::ChartSeries::new("South", vec![9.0, 11.0, 10.0]),
+            rdocx::ChartSeries::new("West", vec![7.0, 8.0, 13.0]),
         ],
         ..Default::default()
     };
@@ -31126,7 +31129,10 @@ fn staged_ids_keep_targets() {
             Length::inches(2.0),
             &rdocx::ChartData {
                 categories: vec!["North".to_owned(), "South".to_owned()],
-                series: vec![("Revenue".to_owned(), vec![12.0, 18.0])],
+                series: vec![rdocx::ChartSeries::new(
+                    "Revenue".to_owned(),
+                    vec![12.0, 18.0],
+                )],
                 ..rdocx::ChartData::default()
             },
         )
@@ -31799,7 +31805,7 @@ fn rich_section_merge_keeps_each_record_part_and_identity() {
                     Length::inches(2.0),
                     &rdocx::ChartData {
                         categories: vec!["North".to_owned()],
-                        series: vec![(format!("S-{colour}"), vec![value])],
+                        series: vec![rdocx::ChartSeries::new(format!("S-{colour}"), vec![value])],
                         ..rdocx::ChartData::default()
                     },
                 )
@@ -47659,7 +47665,7 @@ fn issue432_replacement_skips_chart_cache_and_workbook() {
     original.add_paragraph("North");
     let data = rdocx::ChartData {
         categories: vec!["North".into(), "South".into()],
-        series: vec![("Sales".into(), vec![1.0, 2.0])],
+        series: vec![rdocx::ChartSeries::new("Sales", vec![1.0, 2.0])],
         ..Default::default()
     };
     original

@@ -8,6 +8,8 @@ use std::ops::Range;
 use std::path::Path;
 use std::sync::{Arc, Mutex, OnceLock};
 
+#[cfg(test)]
+use oxml_chart::ChartSeries;
 use oxml_chart::{CT_ChartSpace, ChartData, ChartKind};
 use oxml_core::app_properties::AppProperties;
 use oxml_opc::content_types;
@@ -61397,7 +61399,11 @@ impl Document {
                                 Ok(rdocx_html::ChartTable {
                                     title,
                                     categories: data.categories,
-                                    series: data.series,
+                                    series: data
+                                        .series
+                                        .into_iter()
+                                        .map(|s| (s.name, s.values))
+                                        .collect(),
                                 })
                             })();
                         match projection {
@@ -82544,7 +82550,7 @@ mod tests {
         let mut refused = Document::new();
         let empty_format = oxml_chart::ChartData {
             categories: vec!["Q1".into()],
-            series: vec![("Zeta region".into(), vec![1820.0])],
+            series: vec![ChartSeries::new("Zeta region", vec![1820.0])],
             number_format: Some(String::new()),
             ..Default::default()
         };
@@ -82575,7 +82581,7 @@ mod tests {
         ] {
             let data = oxml_chart::ChartData {
                 categories: vec!["Q1".into()],
-                series: vec![("Zeta region".into(), vec![1820.0])],
+                series: vec![ChartSeries::new("Zeta region", vec![1820.0])],
                 number_format: Some(code.into()),
                 ..Default::default()
             };
@@ -82620,7 +82626,7 @@ mod tests {
                 crate::Length::inches(3.0),
                 &oxml_chart::ChartData {
                     categories: vec!["Q1".into(), "Q2".into()],
-                    series: vec![("Zeta region".into(), vec![1150.0, 1820.0])],
+                    series: vec![ChartSeries::new("Zeta region", vec![1150.0, 1820.0])],
                     ..Default::default()
                 },
             )
@@ -82800,7 +82806,7 @@ mod tests {
                 crate::Length::inches(3.0),
                 &oxml_chart::ChartData {
                     categories: vec!["Q1".into(), "Q2".into()],
-                    series: vec![("Zeta region".into(), vec![1150.0, 1820.0])],
+                    series: vec![ChartSeries::new("Zeta region", vec![1150.0, 1820.0])],
                     ..Default::default()
                 },
             )
@@ -95965,7 +95971,7 @@ mod tests {
         let mut document = Document::new();
         let data = oxml_chart::ChartData {
             categories: vec!["A".into()],
-            series: vec![("series".into(), vec![7.0])],
+            series: vec![ChartSeries::new("series", vec![7.0])],
             ..Default::default()
         };
         document
@@ -107354,8 +107360,8 @@ mod tests {
         ChartData {
             categories: vec!["North".to_owned(), "South".to_owned(), "West".to_owned()],
             series: vec![
-                ("Revenue".to_owned(), vec![12.5, 19.0, 14.25]),
-                ("Cost".to_owned(), vec![8.0, 11.5, 9.75]),
+                ChartSeries::new("Revenue".to_owned(), vec![12.5, 19.0, 14.25]),
+                ChartSeries::new("Cost".to_owned(), vec![8.0, 11.5, 9.75]),
             ]
             .into_iter()
             .take(series_count)
@@ -107369,8 +107375,8 @@ mod tests {
         ChartData {
             categories: vec!["August".to_owned(), "September".to_owned()],
             series: vec![
-                ("Gold".to_owned(), vec![12.5, 19.2]),
-                ("Silver".to_owned(), vec![8.0, 11.5]),
+                ChartSeries::new("Gold".to_owned(), vec![12.5, 19.2]),
+                ChartSeries::new("Silver".to_owned(), vec![8.0, 11.5]),
             ]
             .into_iter()
             .take(series_count)
@@ -107879,17 +107885,17 @@ mod tests {
     fn assert_authored_chart_matches(chart: &CT_ChartSpace, data: &ChartData) {
         let series = chart.chart.plot_area.series().expect("typed chart series");
         assert_eq!(series.len(), data.series.len());
-        for (actual, (name, values)) in series.iter().zip(&data.series) {
+        for (actual, entry) in series.iter().zip(&data.series) {
             assert_eq!(
                 actual.name.as_ref().expect("series name").values.as_slice(),
-                std::slice::from_ref(name)
+                std::slice::from_ref(&entry.name)
             );
             let AxisData::String(categories) = actual.categories.as_ref().expect("categories")
             else {
                 panic!("Word bar, line, and pie charts use string categories");
             };
             assert_eq!(categories.values, data.categories);
-            assert_eq!(actual.values.values, *values);
+            assert_eq!(actual.values.values, entry.values);
             assert_eq!(
                 actual.values.format_code,
                 data.number_format.as_deref().unwrap_or("General")
@@ -108463,7 +108469,7 @@ mod tests {
         let invalid = [
             ChartData {
                 categories: Vec::new(),
-                series: vec![("Revenue".to_owned(), Vec::new())],
+                series: vec![ChartSeries::new("Revenue", Vec::new())],
                 number_format: None,
                 ..ChartData::default()
             },
@@ -108475,19 +108481,19 @@ mod tests {
             },
             ChartData {
                 categories: vec!["North".to_owned(), "South".to_owned()],
-                series: vec![("Revenue".to_owned(), vec![12.5])],
+                series: vec![ChartSeries::new("Revenue".to_owned(), vec![12.5])],
                 number_format: None,
                 ..ChartData::default()
             },
             ChartData {
                 categories: vec!["North".to_owned()],
-                series: vec![("Revenue".to_owned(), vec![f64::NAN])],
+                series: vec![ChartSeries::new("Revenue".to_owned(), vec![f64::NAN])],
                 number_format: None,
                 ..ChartData::default()
             },
             ChartData {
                 categories: vec!["North".to_owned()],
-                series: vec![("Revenue".to_owned(), vec![12.5])],
+                series: vec![ChartSeries::new("Revenue".to_owned(), vec![12.5])],
                 number_format: Some(String::new()),
                 ..ChartData::default()
             },
@@ -108572,7 +108578,7 @@ mod tests {
         );
         assert_eq!(document.to_bytes().unwrap(), before);
         let mut invalid = f158_chart_data(2);
-        invalid.series[0].1[0] = f64::NAN;
+        invalid.series[0].values[0] = f64::NAN;
         assert!(
             document
                 .add_chart_after(

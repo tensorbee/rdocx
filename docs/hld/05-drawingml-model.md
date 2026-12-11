@@ -503,7 +503,13 @@ duplicates the element, and `ChartFont` serializes explicit `a:defRPr` font
 names, sizes in hundredths of a point and `a:srgbClr` fills inside chart title,
 axis and legend `txPr` bodies. Newly authored chart spaces emit
 `c:roundedCorners` immediately before `c:chart`, and `c:scaling/c:logBase`
-accepts finite bases in `2.0..=1000.0`.
+accepts finite bases in `2.0..=1000.0`. Chart series model per-series
+`SeriesStyle` (`c:spPr` fill, stroke width in EMUs and preset `a:prstDash`),
+typed `MarkerStyle` (`c:marker`, distinguishing absent from `val="none"`) and
+`Trendline` (`c:trendline` linear or polynomial order `2..=6`), claiming clean
+typed markers and trendlines on parse and emitting them in strict
+`xsd:sequence` order (`spPr`, `marker`, `dPt`, `dLbls`, `trendline`, `cat` or
+`xVal`).
 
 ## Preservation
 
