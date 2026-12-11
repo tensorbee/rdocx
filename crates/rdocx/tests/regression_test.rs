@@ -426499,3 +426499,347 @@ fn post_writer_parent_rebinding_preserves_restored_non_word_namespaces_across_ow
     }
     assert_eq!(from_ppr_uri.as_deref(), Some("urn:a"), "{commented_xml}");
 }
+
+#[test]
+fn main_part_default_xml_content_type_opens_and_rejects_generic_xml() {
+    let mut seed = Document::new();
+    seed.add_paragraph("Main part declared via Default xml extension");
+    let seed_bytes = seed.to_bytes().unwrap();
+
+    // Package with no Override for /word/document.xml, only a Word main Default for .xml.
+    let mut default_word_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+    default_word_pkg
+        .content_types
+        .remove_override("/word/document.xml");
+    default_word_pkg.content_types.defaults.insert(
+        "xml".to_owned(),
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
+            .to_owned(),
+    );
+    let mut default_word_bytes = Vec::new();
+    default_word_pkg
+        .write_to(std::io::Cursor::new(&mut default_word_bytes))
+        .unwrap();
+
+    let mut opened = Document::from_bytes(&default_word_bytes).unwrap();
+    assert_eq!(
+        opened.package_class().unwrap(),
+        rdocx::WordPackageClass::Document
+    );
+    assert_eq!(
+        opened.paragraph(0).unwrap().text(),
+        "Main part declared via Default xml extension"
+    );
+    let pdf = opened.to_pdf().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+
+    // Save and reopen cleanly.
+    let resaved = opened.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&resaved).unwrap();
+    assert_eq!(
+        reopened.paragraph(0).unwrap().text(),
+        "Main part declared via Default xml extension"
+    );
+
+    // Control: generic application/xml Default with no Override must still be refused.
+    let mut generic_xml_pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&seed_bytes)).unwrap();
+    generic_xml_pkg
+        .content_types
+        .remove_override("/word/document.xml");
+    generic_xml_pkg
+        .content_types
+        .add_default("xml", "application/xml");
+    let mut generic_xml_bytes = Vec::new();
+    generic_xml_pkg
+        .write_to(std::io::Cursor::new(&mut generic_xml_bytes))
+        .unwrap();
+
+    let err = Document::from_bytes(&generic_xml_bytes).err().unwrap();
+    let message = err.to_string();
+    assert!(
+        message.contains("content-type") || message.contains("application/xml"),
+        "unexpected error for generic application/xml Default: {message}"
+    );
+}
+
+#[test]
+fn self_closing_revision_elements_parse_render_and_expand_on_mutation() {
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let doc_xml = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:p>
+      <w:r><w:t>Lead </w:t></w:r>
+      <w:ins w:id="1" w:author="Author" w:date="2026-01-01T00:00:00Z"/>
+      <w:del w:id="2" w:author="Author" w:date="2026-01-01T00:00:00Z"/>
+      <w:ins w:id="3" w:author="Author" w:date="2026-01-01T00:00:00Z"><w:r><w:t>Added</w:t></w:r></w:ins>
+    </w:p>
+    <w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>
+  </w:body>
+</w:document>"#;
+    pkg.set_part("/word/document.xml", doc_xml.to_vec());
+    let mut bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut bytes)).unwrap();
+
+    let mut doc = Document::from_bytes(&bytes).unwrap();
+    let revisions = doc.story_revisions().unwrap();
+    assert_eq!(
+        revisions.len(),
+        3,
+        "expected 2 empty + 1 populated revision"
+    );
+    assert_eq!(doc.paragraph(0).unwrap().text(), "Lead Added");
+
+    for view in [rdocx::RevisionView::Accepted, rdocx::RevisionView::Tracked] {
+        let options = rdocx::RenderOptions {
+            revision_view: view,
+            ..Default::default()
+        };
+        let pdf = doc.to_pdf_with_options(options).unwrap();
+        assert!(pdf.starts_with(b"%PDF-"));
+    }
+
+    // Save and reopen preserves valid XML without phantom text.
+    let resaved = doc.to_bytes().unwrap();
+    let reopened = Document::from_bytes(&resaved).unwrap();
+    assert_eq!(reopened.paragraph(0).unwrap().text(), "Lead Added");
+    assert_eq!(reopened.story_revisions().unwrap().len(), 3);
+
+    // Accepting all revisions clears empty self-closing revisions cleanly.
+    let mut accepted = Document::from_bytes(&bytes).unwrap();
+    accepted.accept_all().unwrap();
+    assert_eq!(accepted.story_revisions().unwrap().len(), 0);
+    assert_eq!(accepted.paragraph(0).unwrap().text(), "Lead Added");
+
+    // Rejecting all revisions clears empty self-closing revisions cleanly.
+    let mut rejected = Document::from_bytes(&bytes).unwrap();
+    rejected.reject_all().unwrap();
+    assert_eq!(rejected.story_revisions().unwrap().len(), 0);
+    assert_eq!(rejected.paragraph(0).unwrap().text(), "Lead ");
+}
+
+#[test]
+fn hybrid_strict_ooxml_settings_and_numbering_parse_while_foreign_root_fails() {
+    let mut seed = Document::new();
+    seed.add_paragraph("Hybrid Strict OOXML document");
+    let mut pkg =
+        oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+
+    let strict_settings = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:zoom w:percent="140%"/>
+  <w:defaultTabStop w:val="36pt"/>
+</w:settings>"#;
+    let strict_numbering = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:numbering xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:abstractNum w:abstractNumId="0">
+    <w:lvl w:ilvl="0">
+      <w:start w:val="1"/>
+      <w:numFmt w:val="decimal"/>
+      <w:lvlText w:val="%1."/>
+      <w:pPr><w:ind w:start="36pt" w:hanging="18pt"/></w:pPr>
+    </w:lvl>
+  </w:abstractNum>
+  <w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>
+</w:numbering>"#;
+    let strict_fonts = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:fonts xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main" xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships">
+  <w:font w:name="Calibri"/>
+</w:fonts>"#;
+
+    pkg.set_part("/word/settings.xml", strict_settings.to_vec());
+    pkg.set_part("/word/numbering.xml", strict_numbering.to_vec());
+    pkg.set_part("/word/fontTable.xml", strict_fonts.to_vec());
+    pkg.content_types.add_override(
+        "/word/settings.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/numbering.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/fontTable.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.fontTable+xml",
+    );
+    let doc_rels = pkg.get_or_create_part_rels("/word/document.xml");
+    if doc_rels
+        .get_by_type(oxml_opc::relationship::rel_types::SETTINGS)
+        .is_none()
+    {
+        doc_rels.add(oxml_opc::relationship::rel_types::SETTINGS, "settings.xml");
+    }
+    if doc_rels
+        .get_by_type(oxml_opc::relationship::rel_types::NUMBERING)
+        .is_none()
+    {
+        doc_rels.add(
+            oxml_opc::relationship::rel_types::NUMBERING,
+            "numbering.xml",
+        );
+    }
+    if doc_rels
+        .get_by_type(oxml_opc::relationship::rel_types::FONT_TABLE)
+        .is_none()
+    {
+        doc_rels.add(
+            oxml_opc::relationship::rel_types::FONT_TABLE,
+            "fontTable.xml",
+        );
+    }
+
+    let mut bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut bytes)).unwrap();
+    let doc = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        doc.paragraph(0).unwrap().text(),
+        "Hybrid Strict OOXML document"
+    );
+    let pdf = doc.to_pdf().unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+
+    // Control: foreign namespace urn:other must still be rejected as missing settings root.
+    let foreign_settings = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="urn:other"><w:defaultTabStop w:val="720"/></w:settings>"#;
+    let err = rdocx_oxml::settings::CT_Settings::from_xml(foreign_settings).unwrap_err();
+    assert!(
+        err.to_string().contains("settings root"),
+        "expected missing settings root error, got: {err}"
+    );
+}
+
+#[test]
+fn full_strict_ooxml_package_opens_renders_and_rejects_duplicate_main_rels() {
+    let mut pkg = oxml_opc::OpcPackage::new();
+    pkg.content_types.add_default(
+        "rels",
+        "application/vnd.openxmlformats-package.relationships+xml",
+    );
+    pkg.content_types.add_default("xml", "application/xml");
+    pkg.content_types.add_override(
+        "/word/document.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/styles.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/settings.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.settings+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/comments.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/header1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    pkg.content_types.add_override(
+        "/word/footer1.xml",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml",
+    );
+
+    pkg.package_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument",
+        "word/document.xml",
+    );
+    let doc_rels = pkg.get_or_create_part_rels("/word/document.xml");
+    let header_rid = doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/header",
+        "header1.xml",
+    );
+    let footer_rid = doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/footer",
+        "footer1.xml",
+    );
+    doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+        "styles.xml",
+    );
+    doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/settings",
+        "settings.xml",
+    );
+    doc_rels.add(
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/comments",
+        "comments.xml",
+    );
+
+    let doc_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main" xmlns:r="http://purl.oclc.org/ooxml/officeDocument/relationships">
+  <w:body>
+    <w:p>
+      <w:commentRangeStart w:id="0"/>
+      <w:r><w:t>Strict body text</w:t></w:r>
+      <w:commentRangeEnd w:id="0"/>
+      <w:r><w:commentReference w:id="0"/></w:r>
+      <w:ins w:id="1" w:author="Ada"><w:r><w:t> plus revision</w:t></w:r></w:ins>
+    </w:p>
+    <w:sectPr>
+      <w:headerReference w:type="default" r:id="{header_rid}"/>
+      <w:footerReference w:type="default" r:id="{footer_rid}"/>
+      <w:pgSz w:w="12240" w:h="15840"/>
+    </w:sectPr>
+  </w:body>
+</w:document>"#
+    );
+    let styles_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>
+</w:styles>"#;
+    let settings_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:settings xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:defaultTabStop w:val="36pt"/></w:settings>"#;
+    let comments_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:comments xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main">
+  <w:comment w:id="0" w:author="Reviewer"><w:p><w:r><w:t>Strict comment</w:t></w:r></w:p></w:comment>
+</w:comments>"#;
+    let header_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:hdr xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:p><w:r><w:t>Strict header</w:t></w:r></w:p></w:hdr>"#;
+    let footer_xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:ftr xmlns:w="http://purl.oclc.org/ooxml/wordprocessingml/main"><w:p><w:r><w:t>Strict footer</w:t></w:r></w:p></w:ftr>"#;
+
+    pkg.set_part("/word/document.xml", doc_xml.into_bytes());
+    pkg.set_part("/word/styles.xml", styles_xml.as_bytes().to_vec());
+    pkg.set_part("/word/settings.xml", settings_xml.as_bytes().to_vec());
+    pkg.set_part("/word/comments.xml", comments_xml.as_bytes().to_vec());
+    pkg.set_part("/word/header1.xml", header_xml.as_bytes().to_vec());
+    pkg.set_part("/word/footer1.xml", footer_xml.as_bytes().to_vec());
+
+    let mut bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut bytes)).unwrap();
+
+    let doc = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        doc.paragraph(0).unwrap().text(),
+        "Strict body text plus revision"
+    );
+    assert_eq!(doc.comments().len(), 1);
+    assert_eq!(doc.comments()[0].text(), "Strict comment");
+    let options = rdocx::RenderOptions {
+        revision_view: rdocx::RevisionView::Tracked,
+        ..Default::default()
+    };
+    let pdf = doc.to_pdf_with_options(options).unwrap();
+    assert!(pdf.starts_with(b"%PDF-"));
+
+    // Control: adding a second Transitional officeDocument relationship must be refused as ambiguous.
+    pkg.package_rels.add(
+        oxml_opc::relationship::rel_types::DOCUMENT,
+        "word/document.xml",
+    );
+    let mut dup_bytes = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut dup_bytes)).unwrap();
+    let err = Document::from_bytes(&dup_bytes).err().unwrap();
+    assert!(
+        err.to_string().contains("multiple") || err.to_string().contains("officeDocument"),
+        "expected duplicate main relationship refusal, got: {err}"
+    );
+}

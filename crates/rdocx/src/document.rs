@@ -2615,8 +2615,8 @@ fn paragraph_visibility_from_main_source(
         match event {
             Event::Start(ref element) | Event::Empty(ref element) => {
                 let local = element.local_name();
-                let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == W_NS.as_bytes());
-                let math = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == M_NS.as_bytes());
+                let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if rdocx_oxml::namespace::is_word_namespace(uri));
+                let math = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if rdocx_oxml::namespace::is_math_namespace(uri));
                 let compatibility = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == MC_NS.as_bytes());
                 let parent = open.last().map(|(name, _, _, _)| name.as_slice());
                 let admitted_parent = open.last().is_some_and(|(_, admitted, _, _)| *admitted);
@@ -2654,7 +2654,7 @@ fn paragraph_visibility_from_main_source(
                             )
                             .map_err(rdocx_oxml::OxmlError::from)?;
                             scope.push(format!("\0{prefix}\0{namespace}"));
-                            if namespace == W_NS {
+                            if rdocx_oxml::namespace::is_word_namespace_str(&namespace) {
                                 scope.push(prefix.to_owned());
                             }
                             Ok::<_, Error>(scope)
@@ -13131,7 +13131,8 @@ impl TemplateMainSources {
             .get_part_rels(main_part)
             .and_then(|rels| {
                 rels.items.iter().find(|rel| {
-                    rel.rel_type == rel_types::FOOTNOTES && relationship_is_internal(rel)
+                    rel_types::is_same_relationship_type(&rel.rel_type, rel_types::FOOTNOTES)
+                        && relationship_is_internal(rel)
                 })
             })
             .is_some_and(|rel| {
@@ -13147,7 +13148,8 @@ impl TemplateMainSources {
             .get_part_rels(main_part)
             .and_then(|rels| {
                 rels.items.iter().find(|rel| {
-                    rel.rel_type == rel_types::COMMENTS && relationship_is_internal(rel)
+                    rel_types::is_same_relationship_type(&rel.rel_type, rel_types::COMMENTS)
+                        && relationship_is_internal(rel)
                 })
             })
             .and_then(|rel| {
@@ -27010,7 +27012,9 @@ fn validated_word_package_class(package: &OpcPackage) -> Result<(String, WordPac
         .package_rels
         .items
         .iter()
-        .filter(|relationship| relationship.rel_type == rel_types::DOCUMENT)
+        .filter(|relationship| {
+            rel_types::is_same_relationship_type(&relationship.rel_type, rel_types::DOCUMENT)
+        })
         .collect();
     let relationship = match relationships.as_slice() {
         [relationship] => *relationship,
@@ -27046,7 +27050,7 @@ fn validated_word_package_class(package: &OpcPackage) -> Result<(String, WordPac
     }
     let content_type = package
         .content_types
-        .override_for(&doc_part_name)
+        .content_type_for(&doc_part_name)
         .ok_or_else(|| {
             Error::Other("Word main part requires an exact content-type override".to_owned())
         })?;
@@ -34029,7 +34033,8 @@ impl Document {
                 |lookup| lookup.get_part_rels(&doc_part_name),
             )?;
             let rel = rels.items.iter().find(|relationship| {
-                relationship.rel_type == rel_type && relationship_is_internal(relationship)
+                rel_types::is_same_relationship_type(&relationship.rel_type, rel_type)
+                    && relationship_is_internal(relationship)
             })?;
             Some(OpcPackage::resolve_rel_target(&doc_part_name, &rel.target))
         };
@@ -34152,8 +34157,10 @@ impl Document {
             .items
             .iter()
             .find(|relationship| {
-                relationship.rel_type == rel_types::EXTENDED_PROPERTIES
-                    && relationship_is_internal(relationship)
+                rel_types::is_same_relationship_type(
+                    &relationship.rel_type,
+                    rel_types::EXTENDED_PROPERTIES,
+                ) && relationship_is_internal(relationship)
             })
             .map(|rel| OpcPackage::resolve_rel_target("/", &rel.target));
         let application_properties = application_properties_part_name
@@ -34171,8 +34178,10 @@ impl Document {
             .items
             .iter()
             .find(|relationship| {
-                relationship.rel_type == rel_types::CUSTOM_PROPERTIES
-                    && relationship_is_internal(relationship)
+                rel_types::is_same_relationship_type(
+                    &relationship.rel_type,
+                    rel_types::CUSTOM_PROPERTIES,
+                ) && relationship_is_internal(relationship)
             })
             .map(|rel| OpcPackage::resolve_rel_target("/", &rel.target));
         let custom_properties = custom_properties_part_name
@@ -34935,7 +34944,7 @@ impl Document {
         let current = self
             .package
             .content_types
-            .override_for(&self.doc_part_name)
+            .content_type_for(&self.doc_part_name)
             .and_then(WordPackageClass::from_content_type);
         if current == Some(target) {
             return Ok(None);
@@ -35207,7 +35216,7 @@ impl Document {
             && self
                 .package
                 .content_types
-                .override_for(&self.doc_part_name)
+                .content_type_for(&self.doc_part_name)
                 .and_then(WordPackageClass::from_content_type)
                 == Some(WordPackageClass::Document);
         self.prepare_staged_package_in(None, read_receipts, ordinary_docx)
@@ -37481,7 +37490,7 @@ impl Document {
                 .get_part_rels(&doc_part_name)
                 .is_some_and(|relationships| {
                     relationships.items.iter().any(|relationship| {
-                        relationship.rel_type == rel_type
+                        rel_types::is_same_relationship_type(&relationship.rel_type, rel_type)
                             && relationship_is_internal(relationship)
                             && OpcPackage::resolve_rel_target(&doc_part_name, &relationship.target)
                                 == part_name
@@ -37534,7 +37543,7 @@ impl Document {
             .get_part_rels(&owner)
             .is_some_and(|relationships| {
                 relationships.items.iter().any(|relationship| {
-                    relationship.rel_type == rel_type
+                    rel_types::is_same_relationship_type(&relationship.rel_type, rel_type)
                         && relationship_is_internal(relationship)
                         && OpcPackage::resolve_rel_target(&owner, &relationship.target) == part_name
                 })
@@ -37609,7 +37618,7 @@ impl Document {
             None => Arc::make_mut(&mut self.identifiers).reserve_preferred_part_name(preferred)?,
         };
         let already_linked = self.package.package_rels.items.iter().any(|relationship| {
-            relationship.rel_type == rel_type
+            rel_types::is_same_relationship_type(&relationship.rel_type, rel_type)
                 && relationship_is_internal(relationship)
                 && OpcPackage::resolve_rel_target("/", &relationship.target) == part_name
         });
@@ -37856,7 +37865,7 @@ impl Document {
             .get_part_rels(&document_part)
             .and_then(|relationships| {
                 relationships.items.iter().find(|relationship| {
-                    relationship.rel_type == rel_types::THEME
+                    rel_types::is_same_relationship_type(&relationship.rel_type, rel_types::THEME)
                         && relationship_is_internal(relationship)
                 })
             })
@@ -37902,11 +37911,9 @@ impl Document {
 
         let target = relative_target(&document_part, &theme_part);
         let relationships = self.package.get_or_create_part_rels(&document_part);
-        if let Some(relationship) = relationships
-            .items
-            .iter_mut()
-            .find(|relationship| relationship.rel_type == rel_types::THEME)
-        {
+        if let Some(relationship) = relationships.items.iter_mut().find(|relationship| {
+            rel_types::is_same_relationship_type(&relationship.rel_type, rel_types::THEME)
+        }) {
             relationship.target = target;
             relationship.target_mode = None;
         } else {
@@ -91621,7 +91628,9 @@ mod tests {
             .unwrap()
             .items
             .iter_mut()
-            .find(|relationship| relationship.rel_type == rel_types::THEME)
+            .find(|relationship| {
+                rel_types::is_same_relationship_type(&relationship.rel_type, rel_types::THEME)
+            })
             .unwrap();
         theme.target = "fx296-theme.xml".into();
         let opened = Document::from_package(optional.clone()).unwrap();

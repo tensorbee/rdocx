@@ -3796,6 +3796,8 @@ Writer's nonzero Boolean policy. It qualifies the shared enabled domain only.
 Absent, zero, above-size and inherited Word kerning retain separate K1controls
 and actual native Word qualification.
 
+The pinned external Word benchmark reference is `neurotic_docx_bench` edition `2026-12` (`bench_version=1.2.0`, SHA-256 verified Hugging Face `arthrod/neurotic_docx_bench-fixtures` `convert_1000.csv`, 1,000 DOCX documents paired with Word PDF oracles). The `convert_1000` conversion gate requires all 1,000 fixtures to convert cleanly with zero failures (`1000/1000`) across `<Default>` main-part content types, self-closing revision tags, hybrid Strict OOXML packages and full Strict OOXML packages. Temporary generated benchmark PDFs are deleted immediately after scoring so host disk usage stays bounded.
+
 ## Finite Word compatibility metric qualification
 
 Separate existing-API semantic regressions from additive API tests. Successful

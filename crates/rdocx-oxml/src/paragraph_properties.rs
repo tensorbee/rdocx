@@ -1333,7 +1333,7 @@ impl CT_PPr {
                                         .is_none_or(|(candidate, _)| candidate != prefix)
                             });
                             sect_pr_prefixes.push(namespace_binding(prefix, namespace));
-                            if namespace == W_NS {
+                            if crate::namespace::is_word_namespace_str(namespace) {
                                 sect_pr_prefixes.push(prefix.clone());
                             }
                         }

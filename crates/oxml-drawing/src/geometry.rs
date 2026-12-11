@@ -1971,7 +1971,7 @@ impl CT_PresetGeometry2D {
             let (namespace, event) = reader
                 .read_resolved_event_into(&mut buffer)
                 .map_err(|error| GeometryError::Xml(error.to_string()))?;
-            let drawing = matches!(namespace,quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==crate::namespace::A_NS.as_bytes());
+            let drawing = matches!(namespace,quick_xml::name::ResolveResult::Bound(ns) if oxml_core::xml::is_same_ooxml_namespace(ns.as_ref(), crate::namespace::A_NS));
             match event {
                 Event::Start(element)
                     if drawing && local_name(element.name().as_ref()) == b"cxnLst" =>

@@ -460,7 +460,11 @@ impl CT_Table {
         }
         for (prefix, uri) in inherited_namespaces {
             if prefix == "a" {
-                if uri != A_NS && local_a_namespace.as_deref() != Some(A_NS) {
+                if !oxml_core::xml::is_same_ooxml_namespace_str(uri, A_NS)
+                    && !local_a_namespace.as_deref().is_some_and(|local| {
+                        oxml_core::xml::is_same_ooxml_namespace_str(local, A_NS)
+                    })
+                {
                     return Err(OxmlError::InvalidValue(
                         "inherited xmlns:a conflicts with the fixed DrawingML writer namespace"
                             .to_owned(),

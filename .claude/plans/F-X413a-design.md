@@ -122,14 +122,14 @@ Expected to be unchanged across all 49 entries. All changes affect only previous
 
 ## Implementation checklist
 
-- [ ] Add `rel_types::is_same_relationship_type` and update `Relationships::get_by_type` / `get_all_by_type` in `crates/oxml-opc/src/relationship.rs` plus unit tests.
-- [ ] Update `validated_word_package_class`, `package_class_for_path`, `prepare_staged_package_with_receipts` and `rel_types::DOCUMENT` filters in `crates/rdocx/src/document.rs`.
-- [ ] Fix `revision_content_bounds`, `ensure_revision_word_prefix_is_mutable` and `refresh_raw_xml` in `crates/rdocx-oxml/src/revision.rs` for `Event::Empty` self-closing revision tags.
-- [ ] Add Strict OOXML read namespace helpers in `oxml-core`, `rdocx-oxml`, `oxml-drawing` and `oxml-chart` and wire them into read-side namespace checks (`word_prefixes_at`, `settings`, `numbering`, `styles`, `document`, `comments`, `theme`, `chart`).
-- [ ] Add all four RED/GREEN regressions to `crates/rdocx/tests/regression_test.rs`.
-- [ ] Verify all 11 previously failing `convert_1000` fixtures convert cleanly (`1000/1000`), record the post-`F-X413a` baseline, and delete temporary generated PDFs.
-- [ ] Update `docs/hld/04-opc-and-packaging.md` and `docs/hld/12-testing-strategy.md`.
-- [ ] Run `/microscope F-X413a --working` (including `hygiene` disk check) and `/verify --scoped F-X413a`.
+- [x] Add `rel_types::is_same_relationship_type` and update `Relationships::get_by_type` / `get_all_by_type` in `crates/oxml-opc/src/relationship.rs` plus unit tests.
+- [x] Update `validated_word_package_class`, `package_class_for_path`, `prepare_staged_package_with_receipts` and `rel_types::DOCUMENT` filters in `crates/rdocx/src/document.rs`.
+- [x] Fix `revision_content_bounds`, `ensure_revision_word_prefix_is_mutable` and `refresh_raw_xml` in `crates/rdocx-oxml/src/revision.rs` for `Event::Empty` self-closing revision tags.
+- [x] Add Strict OOXML read namespace helpers in `oxml-core`, `rdocx-oxml`, `oxml-drawing` and `oxml-chart` and wire them into read-side namespace checks (`word_prefixes_at`, `settings`, `numbering`, `styles`, `document`, `comments`, `theme`, `chart`).
+- [x] Add all four RED/GREEN regressions to `crates/rdocx/tests/regression_test.rs`.
+- [x] Verify all 11 previously failing `convert_1000` fixtures convert cleanly (`1000/1000`), record the post-`F-X413a` baseline, and delete temporary generated PDFs.
+- [x] Update `docs/hld/04-opc-and-packaging.md` and `docs/hld/12-testing-strategy.md`.
+- [x] Run `/microscope F-X413a --working` (including `hygiene` disk check) and `/verify --scoped F-X413a`.
 
 ## Open questions
 

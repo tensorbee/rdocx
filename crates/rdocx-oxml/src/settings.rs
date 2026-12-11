@@ -3678,7 +3678,7 @@ pub(crate) fn ensure_fixed_word_prefix(root: &mut BytesStart<'_>) -> Result<()> 
         if attribute.key.as_ref() == b"xmlns:w" {
             let value =
                 attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, root.decoder())?;
-            fixed_binding = value.as_bytes() == W_NS.as_bytes();
+            fixed_binding = crate::namespace::is_word_namespace(value.as_bytes());
             conflicting_binding = !fixed_binding;
         }
     }

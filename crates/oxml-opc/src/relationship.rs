@@ -129,6 +129,37 @@ pub mod rel_types {
         "http://schemas.microsoft.com/office/2018/10/relationships/comments";
     pub const POWERPOINT_AUTHORS: &str =
         "http://schemas.microsoft.com/office/2018/10/relationships/authors";
+
+    const TRANSITIONAL_OFFICE_REL_PREFIX: &str =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
+    const STRICT_OFFICE_REL_PREFIX: &str =
+        "http://purl.oclc.org/ooxml/officeDocument/relationships/";
+
+    fn canonical_office_rel_suffix(rel_type: &str) -> Option<&str> {
+        let suffix = rel_type
+            .strip_prefix(TRANSITIONAL_OFFICE_REL_PREFIX)
+            .or_else(|| rel_type.strip_prefix(STRICT_OFFICE_REL_PREFIX))?;
+        Some(match suffix {
+            "extendedProperties" => "extended-properties",
+            "customProperties" => "custom-properties",
+            other => other,
+        })
+    }
+
+    /// Return whether `actual` matches `expected`, treating ISO/IEC 29500-1 Strict
+    /// `officeDocument` relationship URIs as equivalent to their Transitional URIs.
+    pub fn is_same_relationship_type(actual: &str, expected: &str) -> bool {
+        if actual == expected {
+            return true;
+        }
+        matches!(
+            (
+                canonical_office_rel_suffix(actual),
+                canonical_office_rel_suffix(expected),
+            ),
+            (Some(a), Some(b)) if a == b
+        )
+    }
 }
 
 /// A single relationship entry.
@@ -702,14 +733,16 @@ impl Relationships {
 
     /// Find the first relationship matching a given type.
     pub fn get_by_type(&self, rel_type: &str) -> Option<&Relationship> {
-        self.items.iter().find(|r| r.rel_type == rel_type)
+        self.items
+            .iter()
+            .find(|r| rel_types::is_same_relationship_type(&r.rel_type, rel_type))
     }
 
     /// Find all relationships matching a given type.
     pub fn get_all_by_type(&self, rel_type: &str) -> Vec<&Relationship> {
         self.items
             .iter()
-            .filter(|r| r.rel_type == rel_type)
+            .filter(|r| rel_types::is_same_relationship_type(&r.rel_type, rel_type))
             .collect()
     }
 
@@ -2284,5 +2317,61 @@ mod tests {
         assert_eq!(fast.add("next", "new.xml"), declined_id);
         assert!(relationships.same_as(&fast));
         assert_eq!(relationships.to_xml().unwrap(), fast.to_xml().unwrap());
+    }
+
+    #[test]
+    fn strict_relationship_type_matching_covers_ooxml_strict_uris() {
+        assert!(rel_types::is_same_relationship_type(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument",
+            rel_types::DOCUMENT,
+        ));
+        assert!(rel_types::is_same_relationship_type(
+            rel_types::STYLES,
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+        ));
+        assert!(rel_types::is_same_relationship_type(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/extendedProperties",
+            rel_types::EXTENDED_PROPERTIES,
+        ));
+        assert!(rel_types::is_same_relationship_type(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/customProperties",
+            rel_types::CUSTOM_PROPERTIES,
+        ));
+        assert!(!rel_types::is_same_relationship_type(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+            rel_types::SETTINGS,
+        ));
+        assert!(!rel_types::is_same_relationship_type(
+            "urn:custom/officeDocument",
+            rel_types::DOCUMENT,
+        ));
+
+        let mut rels = Relationships::new();
+        rels.add(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument",
+            "word/document.xml",
+        );
+        rels.add(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/styles",
+            "styles.xml",
+        );
+        rels.add(
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/header",
+            "header1.xml",
+        );
+        rels.add(rel_types::HEADER, "header2.xml");
+
+        let main = rels.get_by_type(rel_types::DOCUMENT).unwrap();
+        assert_eq!(main.target, "word/document.xml");
+        assert_eq!(
+            main.rel_type,
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument"
+        );
+        assert_eq!(
+            rels.get_by_type(rel_types::STYLES).unwrap().target,
+            "styles.xml"
+        );
+        let headers = rels.get_all_by_type(rel_types::HEADER);
+        assert_eq!(headers.len(), 2);
     }
 }

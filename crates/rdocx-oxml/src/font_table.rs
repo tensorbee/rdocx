@@ -845,7 +845,7 @@ fn reject_conflicting_writer_prefixes(start: &BytesStart<'_>) -> Result<()> {
         };
         let value =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-        if value != expected {
+        if !oxml_core::xml::is_same_ooxml_namespace_str(&value, expected) {
             return Err(OxmlError::InvalidValue(format!(
                 "{} conflicts with the fixed font-table writer namespace",
                 String::from_utf8_lossy(attribute.key.as_ref())
@@ -868,8 +868,9 @@ fn raw_attributes(
         let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?
             .into_owned();
-        let canonical_namespace = (key == b"xmlns:w" && value == W_NS)
-            || (key == b"xmlns:r" && value == R_NS)
+        let canonical_namespace = (key == b"xmlns:w"
+            && oxml_core::xml::is_same_ooxml_namespace_str(&value, W_NS))
+            || (key == b"xmlns:r" && oxml_core::xml::is_same_ooxml_namespace_str(&value, R_NS))
             || (key == b"xmlns:rdocx" && value == RDOCX_FONT_NS)
             || (key == b"xmlns:mc" && value == MC_NS);
         let modelled = word_modelled
@@ -947,7 +948,7 @@ fn namespace_prefixes_at(
         prefixes.retain(|candidate| candidate != &prefix);
         let value =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-        if value == namespace {
+        if oxml_core::xml::is_same_ooxml_namespace_str(&value, namespace) {
             prefixes.push(prefix);
         }
     }

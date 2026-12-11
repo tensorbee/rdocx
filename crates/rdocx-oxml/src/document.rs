@@ -2641,7 +2641,7 @@ fn original_capture_word_name(
         .and_then(|history| history.last())
         .is_some_and(|binding| {
             (binding.declared || namespace_state.word_aliases.contains(prefix))
-                && pool.namespace(binding.index) == W_NS
+                && crate::namespace::is_word_namespace_str(pool.namespace(binding.index))
         })
 }
 
@@ -2667,7 +2667,7 @@ fn constructor_namespace_name(
         .ok()
         .and_then(|prefix| state.histories.get(prefix)?.last())
         .is_some_and(|binding| {
-            pool.namespace(binding.index) == namespace
+            oxml_core::xml::is_same_ooxml_namespace_str(pool.namespace(binding.index), namespace)
                 && (binding.depth < physical_since || binding.literal_namespace)
         })
 }
@@ -2755,7 +2755,7 @@ fn property_constructor_aliases(
                 .and_then(|history| history.iter().rev().find(|binding| binding.declared));
             let word = physical.map_or_else(
                 || state.word_aliases.contains(prefix),
-                |binding| pool.namespace(binding.index) == W_NS,
+                |binding| crate::namespace::is_word_namespace_str(pool.namespace(binding.index)),
             );
             if word && !aliases.iter().any(|known| known == prefix) {
                 aliases.push(prefix.to_owned());
@@ -2815,9 +2815,9 @@ fn simple_field_header_projection_stable(
             continue;
         }
         let prefix = std::str::from_utf8(&key[..at])?;
-        if original_capture_binding(prefix, namespace_state)
-            .is_some_and(|(index, _)| pool.namespace(index) == W_NS)
-        {
+        if original_capture_binding(prefix, namespace_state).is_some_and(|(index, _)| {
+            crate::namespace::is_word_namespace_str(pool.namespace(index))
+        }) {
             return Ok(original_capture_word_name(key, true, namespace_state, pool));
         }
     }
@@ -9122,7 +9122,7 @@ impl<'a> ScopedWordOperation<'a> {
         let mut aliases = Vec::new();
         for (prefix, namespace) in scope {
             inherited.push(self.declarations.intern(prefix, namespace)?);
-            if namespace == W_NS {
+            if crate::namespace::is_word_namespace_str(namespace) {
                 aliases.push(prefix.clone());
             }
         }
@@ -9504,8 +9504,9 @@ fn plan_capture_with_context(
                     .map_or("", |separator| {
                         std::str::from_utf8(&name[..separator]).unwrap_or("")
                     });
-                let word = original_capture_binding(element_prefix, namespace_state)
-                    .is_some_and(|(index, _)| pool.namespace(index) == W_NS);
+                let word = original_capture_binding(element_prefix, namespace_state).is_some_and(
+                    |(index, _)| crate::namespace::is_word_namespace_str(pool.namespace(index)),
+                );
                 let direct_run_child = owners
                     .last()
                     .is_some_and(|owner| owner.run && scope.len() == owner.depth + 1)
@@ -10719,7 +10720,10 @@ pub(crate) fn admit_word_reader(
                             .position(|byte| *byte == b':')
                             .is_some_and(|at| {
                                 bindings.iter().any(|(prefix, uri)| {
-                                    prefix.as_bytes() == &name.as_ref()[..at] && uri == namespace
+                                    prefix.as_bytes() == &name.as_ref()[..at]
+                                        && oxml_core::xml::is_same_ooxml_namespace_str(
+                                            uri, namespace,
+                                        )
                                 })
                             })
                     };

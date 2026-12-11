@@ -2087,7 +2087,8 @@ pub(crate) fn is_math_element(name: &[u8], local: &[u8], scope: &[String]) -> bo
                 .strip_prefix('\0')
                 .and_then(|binding| binding.split_once('\0'))
                 .is_some_and(|(candidate, namespace)| {
-                    candidate.as_bytes() == prefix && namespace == M_NS
+                    candidate.as_bytes() == prefix
+                        && crate::namespace::is_math_namespace_str(namespace)
                 })
         })
 }
@@ -3416,14 +3417,15 @@ fn root_name(raw: &[u8], inherited: &[(String, String)]) -> Result<Option<(Strin
 
 fn math_local_name(raw: &[u8], inherited: &[(String, String)]) -> Result<Option<String>> {
     Ok(root_name(raw, inherited)?.and_then(|(namespace, local)| {
-        (namespace == M_NS).then(|| String::from_utf8_lossy(&local).into_owned())
+        (crate::namespace::is_math_namespace_str(&namespace))
+            .then(|| String::from_utf8_lossy(&local).into_owned())
     }))
 }
 
 fn require_root(raw: &[u8], inherited: &[(String, String)], expected: &[u8]) -> Result<()> {
-    if root_name(raw, inherited)?
-        .is_some_and(|(namespace, local)| namespace == M_NS && local == expected)
-    {
+    if root_name(raw, inherited)?.is_some_and(|(namespace, local)| {
+        crate::namespace::is_math_namespace_str(&namespace) && local == expected
+    }) {
         Ok(())
     } else {
         Err(OxmlError::MissingElement(format!(
@@ -3456,9 +3458,11 @@ fn root_has_ambiguous_modeled_attribute(
         if local != expected {
             continue;
         }
-        if expanded_attribute_name(name.as_bytes(), &parsed.bindings)
-            .is_some_and(|(namespace, local)| namespace == M_NS && local == expected)
-        {
+        if expanded_attribute_name(name.as_bytes(), &parsed.bindings).is_some_and(
+            |(namespace, local)| {
+                crate::namespace::is_math_namespace_str(&namespace) && local == expected
+            },
+        ) {
             modeled_count += 1;
         } else {
             return Ok(true);
@@ -3481,9 +3485,11 @@ fn root_attribute(
                 merge_bindings(&mut bindings, &element)?;
                 for attribute in element.attributes() {
                     let attribute = attribute?;
-                    if expanded_attribute_name(attribute.key.as_ref(), &bindings)
-                        .is_some_and(|(namespace, local)| namespace == M_NS && local == expected)
-                    {
+                    if expanded_attribute_name(attribute.key.as_ref(), &bindings).is_some_and(
+                        |(namespace, local)| {
+                            crate::namespace::is_math_namespace_str(&namespace) && local == expected
+                        },
+                    ) {
                         return Ok(Some(
                             attribute
                                 .decoded_and_normalized_value(

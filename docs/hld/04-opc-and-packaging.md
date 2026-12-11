@@ -752,6 +752,8 @@ present, resolves in that same scope through the Microsoft 2007
 transfer require every present role to be internal and to have its exact
 relationship type before staging package changes.
 
+Relationship lookups (`Relationships::get_by_type`, `get_all_by_type`, and Word main-part validation) match Transitional `http://schemas.openxmlformats.org/officeDocument/2006/relationships/*` URIs against their ISO/IEC 29500-1 Strict `http://purl.oclc.org/ooxml/officeDocument/relationships/*` counterparts (including `extended-properties` with `extendedProperties` and `custom-properties` with `customProperties`) through `rel_types::is_same_relationship_type`, while retaining the imported `Relationship::rel_type` value verbatim. Ambiguous duplicate main relationships across Transitional and Strict URIs are refused. Read-side XML namespace checks across `oxml-core`, `oxml-drawing`, `oxml-chart`, `rdocx-oxml` and `rdocx` accept both Transitional and Strict OOXML namespace URIs (and Strict `ST_UniversalMeasure` length units such as `pt`, `in`, `cm`, `mm`, `pc` and `pi`), while serializers continue to emit canonical Transitional namespaces on write.
+
 A `content_types` constants module is added alongside, so neither format crate
 hand-types the long MIME strings. It includes the modern PowerPoint comments
 and authors MIME types as well as the handout-master type.
@@ -1695,6 +1697,8 @@ so allocation avoids occupied ids and authored changes cannot introduce or
 increase repeats on either candidate reopen route. This does not weaken
 physical pairing, reserved-marker ownership or custody checks. Validation
 may warn about ordinary repeated ids. No imported renumbering policy is added.
+
+Word main-part content-type validation resolves the target part through `ContentTypes::content_type_for` (`Override` first, then extension `Default` fallback) and still requires an exact `WordPackageClass` match, refusing missing entries and generic `application/xml` declarations. Qualified self-closing Word tracked-change elements (`<w:ins .../>`, `<w:del .../>`) parse as valid empty revisions across accepted and tracked views and expand to delimited `<tag ...>...</tag>` containers when mutated.
 
 A qualified self-closing Word comment owner has an empty paragraph inventory.
 Its record and opaque attributes remain byte-preserved through listing, field

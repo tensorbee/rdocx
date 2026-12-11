@@ -687,7 +687,7 @@ pub(crate) fn property_scalar_prefixes(
             Some(descriptor),
             (prefixes.capacity() - capacity).checked_mul(descriptor),
         );
-        if *namespace == W_NS {
+        if crate::namespace::is_word_namespace_str(namespace) {
             let alias = (*prefix).to_owned();
             record(&mut section_work, Some(alias.len()), Some(alias.capacity()));
             let capacity = prefixes.capacity();
@@ -805,7 +805,7 @@ pub(crate) fn word_prefixes_at<'scope>(
                 Some(descriptor),
                 (prefixes.capacity() - capacity).checked_mul(descriptor),
             );
-            if value.as_bytes() == W_NS.as_bytes() {
+            if crate::namespace::is_word_namespace(value.as_bytes()) {
                 let alias = prefix.to_owned();
                 record(&mut section_work, Some(alias.len()), Some(alias.capacity()));
                 let capacity = prefixes.capacity();
@@ -854,7 +854,7 @@ fn fx268_legacy_word_prefixes_at(
                     .is_none_or(|(candidate, _)| candidate != prefix)
         });
         prefixes.push(namespace_binding(&prefix, &value));
-        if value.as_bytes() == W_NS.as_bytes() {
+        if crate::namespace::is_word_namespace(value.as_bytes()) {
             prefixes.push(prefix);
         }
     }

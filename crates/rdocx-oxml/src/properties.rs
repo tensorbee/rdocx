@@ -612,7 +612,7 @@ pub(crate) fn word_prefixes_at<'scope>(
         prefixes.retain(|candidate| candidate != &prefix);
         let value =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-        if value.as_bytes() == W_NS.as_bytes() {
+        if crate::namespace::is_word_namespace(value.as_bytes()) {
             prefixes.push(prefix);
         }
     }
@@ -639,7 +639,7 @@ fn fx268_legacy_word_prefixes_at(
         prefixes.retain(|candidate| candidate != &prefix);
         let value =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-        if value.as_bytes() == W_NS.as_bytes() {
+        if crate::namespace::is_word_namespace(value.as_bytes()) {
             prefixes.push(prefix);
         }
     }
@@ -722,6 +722,38 @@ pub(crate) fn parse_integer_measurement<T: TryFrom<i64>>(
         Some(b'+') => (false, &value[1..]),
         _ => (false, value),
     };
+    if let Some((magnitude, unit)) = split_universal_measure_unit(unsigned) {
+        let (whole, fraction) = magnitude.split_once('.').unwrap_or((magnitude, "0"));
+        if whole.is_empty()
+            || fraction.is_empty()
+            || !whole.bytes().all(|byte| byte.is_ascii_digit())
+            || !fraction.bytes().all(|byte| byte.is_ascii_digit())
+        {
+            return Err(error("is not an integer measurement"));
+        }
+        let numeric: f64 = magnitude
+            .parse()
+            .map_err(|_| error("is not an integer measurement"))?;
+        let per_point = if is_half_point_element(element) {
+            2.0
+        } else {
+            20.0
+        };
+        let scaled = match unit {
+            "pt" => numeric * per_point,
+            "in" => numeric * (72.0 * per_point),
+            "pc" | "pi" => numeric * (12.0 * per_point),
+            "cm" => numeric * (72.0 * per_point / 2.54),
+            "mm" => numeric * (72.0 * per_point / 25.4),
+            _ => unreachable!(),
+        };
+        let signed = if negative { -scaled } else { scaled };
+        if !signed.is_finite() || signed < i64::MIN as f64 || signed > i64::MAX as f64 {
+            return Err(error("is out of range"));
+        }
+        let rounded = signed.round() as i64;
+        return T::try_from(rounded).map_err(|_| error("is out of range"));
+    }
     let (whole, fraction) = unsigned.split_once('.').unwrap_or((unsigned, "0"));
     if whole.is_empty()
         || fraction.is_empty()
@@ -748,6 +780,22 @@ pub(crate) fn parse_integer_measurement<T: TryFrom<i64>>(
     }
     let rounded = whole + i64::from(fraction.as_bytes()[0] >= b'5');
     T::try_from(signed(rounded)).map_err(|_| error("is out of range"))
+}
+
+fn split_universal_measure_unit(value: &str) -> Option<(&str, &str)> {
+    for unit in ["pt", "in", "cm", "mm", "pc", "pi"] {
+        if let Some(magnitude) = value.strip_suffix(unit) {
+            return Some((magnitude, unit));
+        }
+    }
+    None
+}
+
+fn is_half_point_element(element: &[u8]) -> bool {
+    matches!(
+        oxml_core::xml::local_name(element),
+        b"sz" | b"szCs" | b"kern" | b"position"
+    )
 }
 
 pub(crate) fn parse_word_toggle(e: &BytesStart, word_prefixes: &[String]) -> Result<bool> {

@@ -483,7 +483,7 @@ pub fn raw_is_effect_dag(xml: &[u8]) -> bool {
 
 fn is_drawingml_namespace(namespace: &ResolveResult<'_>) -> bool {
     match namespace {
-        ResolveResult::Bound(Namespace(uri)) => *uri == A_NS.as_bytes(),
+        ResolveResult::Bound(Namespace(uri)) => oxml_core::xml::is_same_ooxml_namespace(uri, A_NS),
         ResolveResult::Unknown(prefix) => prefix == b"a",
         ResolveResult::Unbound => false,
     }

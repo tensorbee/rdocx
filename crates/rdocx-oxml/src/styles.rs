@@ -148,9 +148,11 @@ impl StylesNumberingLeafObservation<'_> {
             return declared.is_none();
         }
         if let Some(uri) = declared {
-            return uri == W_NS;
+            return crate::namespace::is_word_namespace_str(uri);
         }
-        self.parent_frame.namespace_for_parts(prefix, "") == Some(W_NS)
+        self.parent_frame
+            .namespace_for_parts(prefix, "")
+            .is_some_and(crate::namespace::is_word_namespace_str)
     }
 
     pub(crate) fn commit(&mut self, offset: usize, end: usize) {
@@ -7884,7 +7886,7 @@ fn reject_conflicting_style_prefixes(element: &BytesStart<'_>) -> Result<()> {
             continue;
         };
         let value = std::str::from_utf8(&attribute.value)?;
-        if value != expected {
+        if !oxml_core::xml::is_same_ooxml_namespace_str(value, expected) {
             return Err(OxmlError::InvalidValue(format!(
                 "{} conflicts with the fixed style writer namespace",
                 String::from_utf8_lossy(attribute.key.as_ref())
@@ -7907,9 +7909,13 @@ fn raw_style_attributes(
         let value = attribute
             .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?
             .into_owned();
-        let canonical_namespace = (key == b"xmlns:w" && value == W_NS)
+        let canonical_namespace = (key == b"xmlns:w"
+            && oxml_core::xml::is_same_ooxml_namespace_str(&value, W_NS))
             || (key == b"xmlns:r"
-                && value == "http://schemas.openxmlformats.org/officeDocument/2006/relationships");
+                && oxml_core::xml::is_same_ooxml_namespace_str(
+                    &value,
+                    "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+                ));
         if !canonical_namespace
             && !modeled
                 .iter()
@@ -7921,10 +7927,12 @@ fn raw_style_attributes(
     if !attributes.is_empty() {
         for (prefix, namespace) in namespace_bindings {
             if prefix.is_empty()
-                || (prefix == "w" && namespace == W_NS)
+                || (prefix == "w" && oxml_core::xml::is_same_ooxml_namespace_str(namespace, W_NS))
                 || (prefix == "r"
-                    && namespace
-                        == "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
+                    && oxml_core::xml::is_same_ooxml_namespace_str(
+                        namespace,
+                        "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+                    ))
             {
                 continue;
             }
@@ -7944,7 +7952,9 @@ fn reject_conflicting_style_bindings(bindings: &[(String, String)]) -> Result<()
             "r" => Some("http://schemas.openxmlformats.org/officeDocument/2006/relationships"),
             _ => None,
         };
-        if expected.is_some_and(|expected| namespace != expected) {
+        if expected.is_some_and(|expected| {
+            !oxml_core::xml::is_same_ooxml_namespace_str(namespace, expected)
+        }) {
             return Err(OxmlError::InvalidValue(format!(
                 "xmlns:{prefix} conflicts with the fixed style writer namespace"
             )));
@@ -7966,10 +7976,12 @@ fn make_style_raw_self_contained(
     let external_bindings = namespace_bindings
         .iter()
         .filter(|(prefix, namespace)| {
-            !((prefix == "w" && namespace == W_NS)
+            !((prefix == "w" && oxml_core::xml::is_same_ooxml_namespace_str(namespace, W_NS))
                 || (prefix == "r"
-                    && namespace
-                        == "http://schemas.openxmlformats.org/officeDocument/2006/relationships"))
+                    && oxml_core::xml::is_same_ooxml_namespace_str(
+                        namespace,
+                        "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+                    )))
         })
         .cloned()
         .collect::<Vec<_>>();

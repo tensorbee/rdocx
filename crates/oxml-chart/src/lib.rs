@@ -52,8 +52,16 @@ pub fn chart_plain_title(chart_xml: &[u8]) -> Result<Option<String>> {
     loop {
         let (ns, event) = reader.read_resolved_event().map_err(OxmlError::from)?;
         let ns = match ns {
-            ResolveResult::Bound(uri) if uri.as_ref() == C_NS.as_bytes() => 1,
-            ResolveResult::Bound(uri) if uri.as_ref() == A_NS.as_bytes() => 2,
+            ResolveResult::Bound(uri)
+                if oxml_core::xml::is_same_ooxml_namespace(uri.as_ref(), C_NS) =>
+            {
+                1
+            }
+            ResolveResult::Bound(uri)
+                if oxml_core::xml::is_same_ooxml_namespace(uri.as_ref(), A_NS) =>
+            {
+                2
+            }
             _ => 0,
         };
         match event {
@@ -723,7 +731,7 @@ pub fn chart_workbook_relationship_id(chart_xml: &[u8]) -> Result<Option<String>
         match (namespace, event) {
             (namespace, Event::Start(element) | Event::Empty(element)) => {
                 if depth == 1
-                    && matches!(namespace, ResolveResult::Bound(value) if value.as_ref() == C_NS.as_bytes())
+                    && matches!(namespace, ResolveResult::Bound(value) if oxml_core::xml::is_same_ooxml_namespace(value.as_ref(), C_NS))
                     && element.local_name().as_ref() == b"externalData"
                 {
                     if result.is_some() {
@@ -732,7 +740,7 @@ pub fn chart_workbook_relationship_id(chart_xml: &[u8]) -> Result<Option<String>
                     for attribute in element.attributes() {
                         let attribute = attribute.map_err(OxmlError::from)?;
                         let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
-                        if matches!(namespace, ResolveResult::Bound(value) if value.as_ref() == R_NS.as_bytes())
+                        if matches!(namespace, ResolveResult::Bound(value) if oxml_core::xml::is_same_ooxml_namespace(value.as_ref(), R_NS))
                             && local.as_ref() == b"id"
                         {
                             result = Some(
@@ -796,7 +804,7 @@ fn chart_source_nodes(xml: &[u8]) -> Result<Vec<ChartSourceNode>> {
         match event {
             Event::Start(element) | Event::Empty(element) => {
                 let (namespace, local) = reader.resolver().resolve_element(element.name());
-                let qualified = matches!(namespace,ResolveResult::Bound(value) if value.as_ref()==C_NS.as_bytes());
+                let qualified = matches!(namespace, ResolveResult::Bound(value) if oxml_core::xml::is_same_ooxml_namespace(value.as_ref(), C_NS));
                 let local = local.as_ref().to_vec();
                 let index = nodes.len();
                 if index >= 1_000_000 {
@@ -6737,7 +6745,7 @@ fn chart_root_prefix(element: &BytesStart<'_>) -> Result<Vec<u8>> {
         declaration
     };
     if let Some(namespace) = attribute_value(element, &declaration)?
-        && namespace != C_NS
+        && !oxml_core::xml::is_same_ooxml_namespace_str(&namespace, C_NS)
     {
         return Err(invalid_attribute(
             &element_name(element),
@@ -6865,7 +6873,7 @@ fn require_fixed_namespace(
         .iter()
         .find(|(candidate, _)| candidate.as_slice() == prefix)
         .map(|(_, namespace)| namespace.as_str());
-    if actual == Some(expected) {
+    if actual.is_some_and(|uri| oxml_core::xml::is_same_ooxml_namespace_str(uri, expected)) {
         return Ok(());
     }
     Err(invalid_attribute(
@@ -11702,10 +11710,9 @@ impl CT_Legend {
         };
         // Preserve a producer root alias only when a foreign c binding must
         // remain in scope for opaque descendants. Otherwise retain fixed c output.
-        let root_name = if raw_attributes
-            .iter()
-            .any(|(name, uri)| name == "xmlns:c" && uri != C_NS)
-        {
+        let root_name = if raw_attributes.iter().any(|(name, uri)| {
+            name == "xmlns:c" && !oxml_core::xml::is_same_ooxml_namespace_str(uri, C_NS)
+        }) {
             root_name
         } else {
             "c:legend".to_owned()
@@ -12481,7 +12488,7 @@ fn validate_chart_space_namespace(element: &BytesStart<'_>) -> Result<()> {
     };
     let namespace = attribute_value(element, &declaration)?
         .ok_or_else(|| invalid_attribute("chartSpace", "namespace", "<missing>".to_owned()))?;
-    if namespace != C_NS {
+    if !oxml_core::xml::is_same_ooxml_namespace_str(&namespace, C_NS) {
         return Err(invalid_attribute("chartSpace", "namespace", namespace));
     }
     reject_conflicting_prefix(element, b"c", C_NS)?;
@@ -12604,7 +12611,7 @@ fn reject_conflicting_prefix(
     let mut key = b"xmlns:".to_vec();
     key.extend_from_slice(prefix);
     if let Some(value) = attribute_value(element, &key)?
-        && value != namespace
+        && !oxml_core::xml::is_same_ooxml_namespace_str(&value, namespace)
     {
         return Err(invalid_attribute(
             &element_name(element),
@@ -12674,7 +12681,7 @@ fn element_is_in_namespace(
         .chain(inherited.iter().rev())
         .find(|(candidate, _)| candidate.as_slice() == prefix)
         .map(|(_, namespace)| namespace.as_str());
-    Ok(namespace == Some(expected))
+    Ok(namespace.is_some_and(|uri| oxml_core::xml::is_same_ooxml_namespace_str(uri, expected)))
 }
 
 fn attribute_value(element: &BytesStart<'_>, name: &[u8]) -> Result<Option<String>> {

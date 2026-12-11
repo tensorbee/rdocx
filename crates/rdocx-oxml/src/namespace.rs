@@ -7,16 +7,40 @@ use quick_xml::reader::NsReader;
 
 use crate::error::Result;
 
-/// WordprocessingML main namespace
+/// WordprocessingML main namespace (Transitional).
 pub const W_NS: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+/// WordprocessingML main namespace (ISO/IEC 29500-1 Strict).
+pub const STRICT_W_NS: &str = "http://purl.oclc.org/ooxml/wordprocessingml/main";
 /// WordprocessingML namespace prefix
 pub const W_PREFIX: &[u8] = b"w";
 /// Transitional OfficeMath namespace.
 pub const M_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/math";
+/// ISO/IEC 29500-1 Strict OfficeMath namespace.
+pub const STRICT_M_NS: &str = "http://purl.oclc.org/ooxml/officeDocument/math";
 /// Canonical OfficeMath namespace prefix.
 pub const M_PREFIX: &[u8] = b"m";
 
-pub use oxml_core::xml::{MC_NS, R_NS, matches_local_name};
+pub use oxml_core::xml::{MC_NS, R_NS, STRICT_R_NS, is_rel_namespace, matches_local_name};
+
+/// Return whether `namespace` is the Transitional or Strict WordprocessingML URI.
+pub fn is_word_namespace(namespace: &[u8]) -> bool {
+    namespace == W_NS.as_bytes() || namespace == STRICT_W_NS.as_bytes()
+}
+
+/// Return whether `namespace` is the Transitional or Strict WordprocessingML URI.
+pub fn is_word_namespace_str(namespace: &str) -> bool {
+    namespace == W_NS || namespace == STRICT_W_NS
+}
+
+/// Return whether `namespace` is the Transitional or Strict OfficeMath URI.
+pub fn is_math_namespace(namespace: &[u8]) -> bool {
+    namespace == M_NS.as_bytes() || namespace == STRICT_M_NS.as_bytes()
+}
+
+/// Return whether `namespace` is the Transitional or Strict OfficeMath URI.
+pub fn is_math_namespace_str(namespace: &str) -> bool {
+    namespace == M_NS || namespace == STRICT_M_NS
+}
 
 /// The prefixes that an `mc:Ignorable` or `mc:MustUnderstand` attribute in
 /// `xml` lists without a namespace declaration in scope.

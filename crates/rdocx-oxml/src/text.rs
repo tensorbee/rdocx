@@ -49,8 +49,8 @@ pub(crate) fn validate_word_owner_fragment(xml: &[u8], root: &[u8], checked: boo
     loop {
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
         admit_story_event(&event)?;
-        let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == crate::namespace::W_NS.as_bytes()
-            || std::str::from_utf8(uri).ok().and_then(|uri| quick_xml::escape::unescape(uri).ok()).is_some_and(|uri| uri == crate::namespace::W_NS));
+        let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if crate::namespace::is_word_namespace(uri)
+            || std::str::from_utf8(uri).ok().and_then(|uri| quick_xml::escape::unescape(uri).ok()).is_some_and(|uri| crate::namespace::is_word_namespace_str(uri.as_ref())));
         let mut modeled = word && stack.last().is_none_or(|frame| frame.name.is_some());
         let mut property_leaf = false;
         let mut sdt_owner = stack.last().and_then(|frame| frame.sdt_owner);
@@ -139,11 +139,13 @@ pub(crate) fn validate_word_owner_fragment(xml: &[u8], root: &[u8], checked: boo
                 if checked && modeled {
                     let mut prefixes = Vec::new();
                     for (prefix, namespace) in reader.resolver().bindings() {
-                        if namespace.as_ref() == crate::namespace::W_NS.as_bytes()
+                        if crate::namespace::is_word_namespace(namespace.as_ref())
                             || std::str::from_utf8(namespace.as_ref())
                                 .ok()
                                 .and_then(|uri| quick_xml::escape::unescape(uri).ok())
-                                .is_some_and(|uri| uri == crate::namespace::W_NS)
+                                .is_some_and(|uri| {
+                                    crate::namespace::is_word_namespace_str(uri.as_ref())
+                                })
                         {
                             let prefix = match prefix {
                                 quick_xml::name::PrefixDeclaration::Default => "",
@@ -11674,7 +11676,7 @@ fn close_comment_reference_source(raw: &[u8], prefixes: &[String]) -> Result<Vec
 fn retained_comment_reference_id(raw: &[u8]) -> Option<i32> {
     let mut reader = quick_xml::reader::NsReader::from_reader(raw);
     let (ns, event) = reader.read_resolved_event().ok()?;
-    if !matches!(ns, ResolveResult::Bound(namespace) if namespace.as_ref() == crate::namespace::W_NS.as_bytes())
+    if !matches!(ns, ResolveResult::Bound(namespace) if crate::namespace::is_word_namespace(namespace.as_ref()))
     {
         return None;
     }
@@ -11688,7 +11690,7 @@ fn retained_comment_reference_id(raw: &[u8]) -> Option<i32> {
     element.attributes().find_map(|attr| {
         let attr = attr.ok()?;
         let (ns, local) = reader.resolver().resolve_attribute(attr.key);
-        (matches!(ns, ResolveResult::Bound(namespace) if namespace.as_ref() == crate::namespace::W_NS.as_bytes())
+        (matches!(ns, ResolveResult::Bound(namespace) if crate::namespace::is_word_namespace(namespace.as_ref()))
             && local.as_ref() == b"id").then(|| attr.decoded_and_normalized_value(XmlVersion::Implicit1_0, reader.decoder()).ok()?.parse().ok()).flatten()
     })
 }
@@ -18536,8 +18538,8 @@ fn project_comment_text(xml: &[u8], id: i32, incoming: bool) -> Result<CommentTe
     loop {
         let before = reader.buffer_position() as usize;
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
-        let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == crate::namespace::W_NS.as_bytes()
-            || std::str::from_utf8(uri).ok().and_then(|uri| quick_xml::escape::unescape(uri).ok()).is_some_and(|uri| uri == crate::namespace::W_NS));
+        let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if crate::namespace::is_word_namespace(uri)
+            || std::str::from_utf8(uri).ok().and_then(|uri| quick_xml::escape::unescape(uri).ok()).is_some_and(|uri| crate::namespace::is_word_namespace_str(uri.as_ref())));
         drop(namespace);
         let after = reader.buffer_position() as usize;
         match event {
@@ -20134,8 +20136,8 @@ impl CT_P {
         let mut text = None::<String>;
         loop {
             let (namespace, event) = reader.read_resolved_event()?;
-            let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == crate::namespace::W_NS.as_bytes()
-            || std::str::from_utf8(uri).ok().and_then(|uri| quick_xml::escape::unescape(uri).ok()).is_some_and(|uri| uri == crate::namespace::W_NS));
+            let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if crate::namespace::is_word_namespace(uri)
+            || std::str::from_utf8(uri).ok().and_then(|uri| quick_xml::escape::unescape(uri).ok()).is_some_and(|uri| crate::namespace::is_word_namespace_str(uri.as_ref())));
             drop(namespace);
             match event {
                 Event::Start(element) | Event::Empty(element)

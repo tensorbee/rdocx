@@ -7,7 +7,6 @@ use quick_xml::{Reader, XmlVersion};
 
 use crate::content_control::{CT_Sdt, SdtContent};
 use crate::document::{BodyContent, CT_Document, CT_SectPr};
-use crate::namespace::W_NS;
 use crate::numbering::{parse_scoped_ppr, parse_scoped_rpr, word_prefixes_at};
 use crate::properties::{CT_PPr, CT_RPr, is_word_element};
 use crate::raw_xml::capture_empty_element;
@@ -973,7 +972,7 @@ impl CT_Revision {
         }
         let mut reader = Reader::from_reader(self.raw_xml.as_slice());
         let root = match reader.read_event()? {
-            Event::Start(root) => root,
+            Event::Start(root) | Event::Empty(root) => root,
             _ => {
                 return Err(crate::OxmlError::MissingElement(
                     "revision source root".into(),
@@ -1294,7 +1293,9 @@ impl CT_Revision {
         })?;
         let mut reader = Reader::from_reader(self.raw_xml.as_slice());
         let own_prefixes = match reader.read_event()? {
-            Event::Start(root) => word_prefixes_at(&root, &self.parse_word_prefixes, None)?,
+            Event::Start(root) | Event::Empty(root) => {
+                word_prefixes_at(&root, &self.parse_word_prefixes, None)?
+            }
             _ => {
                 return Err(crate::OxmlError::MissingElement(
                     "revision source root".into(),
@@ -1360,31 +1361,90 @@ impl CT_Revision {
         } else {
             emit(work)?
         };
-        let (content_start, content_end) = revision_content_bounds(&self.raw_xml)?;
-        let capacity = self
-            .raw_xml
-            .len()
-            .checked_sub(content_end - content_start)
-            .and_then(|bytes| bytes.checked_add(paragraph_xml.len()))
-            .ok_or_else(|| {
-                crate::OxmlError::InvalidValue("revision refresh source byte overflow".into())
-            })?;
-        if let Some(emission) = emission {
-            emission.reserve_inner_xml(capacity)?;
-        }
-        let mut updated = Vec::with_capacity(capacity);
-        updated.extend_from_slice(&self.raw_xml[..content_start]);
-        updated.extend_from_slice(&paragraph_xml);
-        updated.extend_from_slice(&self.raw_xml[content_end..]);
+        let span = revision_body_span(&self.raw_xml)?;
+        let updated = match &span {
+            RevisionBodySpan::Delimited {
+                content_start,
+                content_end,
+            } => {
+                let capacity = self
+                    .raw_xml
+                    .len()
+                    .checked_sub(content_end - content_start)
+                    .and_then(|bytes| bytes.checked_add(paragraph_xml.len()))
+                    .ok_or_else(|| {
+                        crate::OxmlError::InvalidValue(
+                            "revision refresh source byte overflow".into(),
+                        )
+                    })?;
+                if let Some(emission) = emission {
+                    emission.reserve_inner_xml(capacity)?;
+                }
+                let mut updated = Vec::with_capacity(capacity);
+                updated.extend_from_slice(&self.raw_xml[..*content_start]);
+                updated.extend_from_slice(&paragraph_xml);
+                updated.extend_from_slice(&self.raw_xml[*content_end..]);
+                updated
+            }
+            RevisionBodySpan::Empty {
+                slash_pos,
+                tag_name,
+            } => {
+                if paragraph_xml.is_empty() {
+                    self.raw_xml.clone()
+                } else {
+                    let capacity = slash_pos
+                        .checked_add(1)
+                        .and_then(|bytes| bytes.checked_add(paragraph_xml.len()))
+                        .and_then(|bytes| bytes.checked_add(tag_name.len() + 3))
+                        .ok_or_else(|| {
+                            crate::OxmlError::InvalidValue(
+                                "revision refresh source byte overflow".into(),
+                            )
+                        })?;
+                    if let Some(emission) = emission {
+                        emission.reserve_inner_xml(capacity)?;
+                    }
+                    let mut updated = Vec::with_capacity(capacity);
+                    updated.extend_from_slice(&self.raw_xml[..*slash_pos]);
+                    updated.push(b'>');
+                    updated.extend_from_slice(&paragraph_xml);
+                    updated.extend_from_slice(b"</");
+                    updated.extend_from_slice(tag_name);
+                    updated.push(b'>');
+                    updated
+                }
+            }
+        };
         let prefixes = self.parse_word_prefixes.clone();
         let require_author = self.require_author;
         let mut read_maps = crate::text::WordBlockSourceMaps::default();
         let mapped = if let (Some(body_map), Some(original_map)) = (paragraph_map, original_map) {
-            let map = crate::document::WordSourceMap::concat(&[
-                original_map.slice(0..content_start)?,
-                body_map,
-                original_map.slice(content_end..self.raw_xml.len())?,
-            ])?;
+            let map = match &span {
+                RevisionBodySpan::Delimited {
+                    content_start,
+                    content_end,
+                } => crate::document::WordSourceMap::concat(&[
+                    original_map.slice(0..*content_start)?,
+                    body_map,
+                    original_map.slice(*content_end..self.raw_xml.len())?,
+                ])?,
+                RevisionBodySpan::Empty {
+                    slash_pos,
+                    tag_name,
+                } => {
+                    if paragraph_xml.is_empty() {
+                        original_map.slice(0..self.raw_xml.len())?
+                    } else {
+                        crate::document::WordSourceMap::concat(&[
+                            original_map.slice(0..*slash_pos)?,
+                            crate::document::WordSourceMap::generated(1),
+                            body_map,
+                            crate::document::WordSourceMap::generated(tag_name.len() + 3),
+                        ])?
+                    }
+                }
+            };
             Some(crate::document::WordFieldInput::produced(
                 map,
                 Arc::clone(&work.field_origins),
@@ -2043,7 +2103,7 @@ fn parse_accepted_revision_content(
     let (content_start, content_end) = revision_content_bounds(raw_xml)?;
     let mut root_reader = Reader::from_reader(raw_xml);
     let prefixes = match root_reader.read_event()? {
-        Event::Start(root) => word_prefixes_at(&root, word_prefixes, None)?,
+        Event::Start(root) | Event::Empty(root) => word_prefixes_at(&root, word_prefixes, None)?,
         _ => {
             return Err(crate::OxmlError::MissingElement(
                 "revision source root".into(),
@@ -2053,7 +2113,7 @@ fn parse_accepted_revision_content(
     let bindings = crate::text::field_scope_bindings(&prefixes);
     let prefix = bindings
         .iter()
-        .find_map(|(prefix, uri)| (*uri == W_NS).then_some(*prefix))
+        .find_map(|(prefix, uri)| crate::namespace::is_word_namespace_str(uri).then_some(*prefix))
         .ok_or_else(|| crate::OxmlError::MissingElement("revision Word namespace".into()))?;
     let name = if prefix.is_empty() {
         "p".to_owned()
@@ -2175,13 +2235,37 @@ fn parse_revision_content_with_facts(
     }
 }
 
-fn revision_content_bounds(raw_xml: &[u8]) -> crate::Result<(usize, usize)> {
+enum RevisionBodySpan {
+    Delimited {
+        content_start: usize,
+        content_end: usize,
+    },
+    Empty {
+        slash_pos: usize,
+        tag_name: Vec<u8>,
+    },
+}
+
+fn revision_body_span(raw_xml: &[u8]) -> crate::Result<RevisionBodySpan> {
     let mut reader = Reader::from_reader(raw_xml);
     reader.config_mut().trim_text(false);
     let mut buffer = Vec::new();
     let content_start = loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(_) => break reader.buffer_position() as usize,
+            Event::Empty(empty) => {
+                let end_pos = reader.buffer_position() as usize;
+                let slash_pos = raw_xml[..end_pos]
+                    .iter()
+                    .rposition(|&byte| byte == b'/')
+                    .ok_or_else(|| {
+                        crate::OxmlError::MissingElement("insertion close tag".to_owned())
+                    })?;
+                return Ok(RevisionBodySpan::Empty {
+                    slash_pos,
+                    tag_name: empty.name().as_ref().to_vec(),
+                });
+            }
             Event::Eof => {
                 return Err(crate::OxmlError::MissingElement(
                     "insertion element".to_owned(),
@@ -2197,14 +2281,27 @@ fn revision_content_bounds(raw_xml: &[u8]) -> crate::Result<(usize, usize)> {
         .rev()
         .find_map(|(index, byte)| (*byte == b'<').then_some(index))
         .ok_or_else(|| crate::OxmlError::MissingElement("insertion close tag".to_owned()))?;
-    Ok((content_start, content_end))
+    Ok(RevisionBodySpan::Delimited {
+        content_start,
+        content_end,
+    })
+}
+
+fn revision_content_bounds(raw_xml: &[u8]) -> crate::Result<(usize, usize)> {
+    match revision_body_span(raw_xml)? {
+        RevisionBodySpan::Delimited {
+            content_start,
+            content_end,
+        } => Ok((content_start, content_end)),
+        RevisionBodySpan::Empty { .. } => Ok((0, 0)),
+    }
 }
 
 fn ensure_revision_word_prefix_is_mutable(raw_xml: &[u8]) -> crate::Result<()> {
     let mut reader = Reader::from_reader(raw_xml);
     let mut buffer = Vec::new();
     let root = match reader.read_event_into(&mut buffer)? {
-        Event::Start(root) => root,
+        Event::Start(root) | Event::Empty(root) => root,
         _ => {
             return Err(crate::OxmlError::MissingElement(
                 "revision start".to_owned(),
@@ -2218,7 +2315,7 @@ fn ensure_revision_word_prefix_is_mutable(raw_xml: &[u8]) -> crate::Result<()> {
         }
         let namespace =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, root.decoder())?;
-        if namespace.as_ref() != W_NS {
+        if !crate::namespace::is_word_namespace_str(namespace.as_ref()) {
             return Err(crate::OxmlError::InvalidValue(
                 "revision binds the reserved w prefix to a foreign namespace".to_owned(),
             ));
@@ -4968,5 +5065,37 @@ mod tests {
         let after = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
         assert_eq!((after.full, after.hits), (before.full + 1, before.hits));
         drop(scope);
+    }
+
+    #[test]
+    fn self_closing_revision_expands_cleanly_on_refresh() {
+        let raw = format!(
+            r#"<w:ins xmlns:w="{W_NS}" w:id="10" w:author="Author" w:date="2026-01-01T00:00:00Z"/>"#
+        );
+        let mut revision = CT_Revision::from_raw(raw.as_bytes().to_vec(), &[]).unwrap();
+        let paragraph = revision.physical_content_paragraph_mut().unwrap().unwrap();
+        assert!(paragraph.runs.is_empty());
+
+        // Empty refresh preserves self-closing tag verbatim.
+        revision.refresh_accepted_content().unwrap();
+        let still_empty = std::str::from_utf8(revision.retained_xml()).unwrap();
+        assert!(
+            still_empty.ends_with("/>"),
+            "expected self-closing tag, got: {still_empty}"
+        );
+
+        // Non-empty mutation expands <w:ins .../> into <w:ins ...>...</w:ins>.
+        let paragraph = revision.physical_content_paragraph_mut().unwrap().unwrap();
+        paragraph.add_run("Expanded");
+        revision.refresh_accepted_content().unwrap();
+        let expanded = std::str::from_utf8(revision.retained_xml())
+            .unwrap()
+            .to_owned();
+        assert!(expanded.starts_with("<w:ins "), "{expanded}");
+        assert!(expanded.ends_with("</w:ins>"), "{expanded}");
+        assert!(expanded.contains("Expanded"), "{expanded}");
+
+        let reopened = CT_Revision::from_raw(expanded.into_bytes(), &[]).unwrap();
+        assert_eq!(reopened.content_paragraph().unwrap().text(), "Expanded");
     }
 }

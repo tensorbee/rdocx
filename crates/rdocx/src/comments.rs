@@ -1372,8 +1372,10 @@ impl Document {
                     .into_iter()
                     .flat_map(|relations| &relations.items)
                     .find(|relationship| {
-                        relationship.rel_type == kind
-                            && crate::document::relationship_is_internal(relationship)
+                        oxml_opc::relationship::rel_types::is_same_relationship_type(
+                            &relationship.rel_type,
+                            kind,
+                        ) && crate::document::relationship_is_internal(relationship)
                     })
                     .map(|relationship| {
                         OpcPackage::resolve_rel_target(owner, &relationship.target)
@@ -1386,8 +1388,10 @@ impl Document {
                             continue;
                         }
                         if relationships.items.iter().any(|relationship| {
-                            relationship.rel_type == kind
-                                && crate::document::relationship_is_internal(relationship)
+                            oxml_opc::relationship::rel_types::is_same_relationship_type(
+                                &relationship.rel_type,
+                                kind,
+                            ) && crate::document::relationship_is_internal(relationship)
                                 && crate::document::part_name_identity(
                                     &OpcPackage::resolve_rel_target(
                                         other_owner,
@@ -3450,8 +3454,10 @@ fn remove_owned_part(document: &mut Document, part: &str, relationship_type: &st
     let mut removed_relationship_ids = Vec::new();
     if let Some(relationships) = document.package.get_part_rels_mut(&owner) {
         relationships.items.retain(|relationship| {
-            let targets_part = relationship.rel_type == relationship_type
-                && crate::document::relationship_is_internal(relationship)
+            let targets_part = oxml_opc::relationship::rel_types::is_same_relationship_type(
+                &relationship.rel_type,
+                relationship_type,
+            ) && crate::document::relationship_is_internal(relationship)
                 && OpcPackage::resolve_rel_target(&owner, &relationship.target) == part;
             let remove = targets_part
                 && !document
@@ -4776,7 +4782,10 @@ impl Document {
                     comment_owner_edges: 1,
                     ..Default::default()
                 });
-                relationship.rel_type == relationship_type
+                oxml_opc::relationship::rel_types::is_same_relationship_type(
+                    &relationship.rel_type,
+                    relationship_type,
+                )
             })
         {
             if !crate::document::relationship_is_internal(relationship) || target.is_some() {

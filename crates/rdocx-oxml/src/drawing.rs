@@ -221,7 +221,7 @@ fn read_doc_pr_decorative(reader: &mut NsReader<&[u8]>) -> Result<bool> {
                     element,
                     path.len(),
                     path.last().copied().unwrap_or(true),
-                    matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == drawing_ns::A.as_bytes()),
+                    matches!(namespace, ResolveResult::Bound(Namespace(uri)) if oxml_core::xml::is_same_ooxml_namespace(uri, drawing_ns::A)),
                     matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == DECORATIVE_NAMESPACE.as_bytes()),
                     reader.decoder(),
                 )?;
@@ -1872,7 +1872,10 @@ fn graphic_data_uri_is_chart(element: &BytesStart<'_>) -> Result<bool> {
     for attribute in element.attributes() {
         let attribute = attribute?;
         if attribute.key.as_ref() == b"uri" {
-            return Ok(attribute.value.as_ref() == drawing_ns::C.as_bytes());
+            return Ok(oxml_core::xml::is_same_ooxml_namespace(
+                attribute.value.as_ref(),
+                drawing_ns::C,
+            ));
         }
     }
     Ok(false)
@@ -1882,7 +1885,10 @@ fn graphic_data_uri_is_picture(element: &BytesStart<'_>) -> Result<bool> {
     for attribute in element.attributes() {
         let attribute = attribute?;
         if attribute.key.as_ref() == b"uri" {
-            return Ok(attribute.value.as_ref() == drawing_ns::PIC.as_bytes());
+            return Ok(oxml_core::xml::is_same_ooxml_namespace(
+                attribute.value.as_ref(),
+                drawing_ns::PIC,
+            ));
         }
     }
     Ok(false)
@@ -1908,7 +1914,9 @@ fn chart_element_relationship_id(
 
 fn namespace_matches(namespace: &ResolveResult<'_>, expected: &str, _conventional: &[u8]) -> bool {
     match namespace {
-        ResolveResult::Bound(Namespace(uri)) => *uri == expected.as_bytes(),
+        ResolveResult::Bound(Namespace(uri)) => {
+            oxml_core::xml::is_same_ooxml_namespace(uri, expected)
+        }
         ResolveResult::Unknown(_) => false,
         ResolveResult::Unbound => false,
     }

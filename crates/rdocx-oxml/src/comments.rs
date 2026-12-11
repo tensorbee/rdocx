@@ -532,7 +532,7 @@ fn validate_writer_bindings(attributes: &[(String, String)], location: &str) -> 
             "xmlns:w14" => W14_NS,
             _ => continue,
         };
-        if value != required {
+        if !oxml_core::xml::is_same_ooxml_namespace_str(value, required) {
             return Err(OxmlError::InvalidValue(format!(
                 "{location}: fixed writer prefix {} has foreign namespace {value}",
                 name.trim_start_matches("xmlns:")
@@ -568,7 +568,7 @@ fn namespace_prefixes_at(
         prefixes.retain(|candidate| candidate != &prefix);
         let value =
             attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-        if value.as_ref() == namespace {
+        if oxml_core::xml::is_same_ooxml_namespace_str(value.as_ref(), namespace) {
             prefixes.push(prefix);
         }
     }

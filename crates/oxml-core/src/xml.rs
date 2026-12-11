@@ -440,8 +440,84 @@ fn validate_processing_instruction(target: &[u8]) -> std::result::Result<(), Xml
     Ok(())
 }
 
-/// Relationships namespace.
+/// Relationships namespace (Transitional).
 pub const R_NS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+
+/// Relationships namespace (ISO/IEC 29500-1 Strict).
+pub const STRICT_R_NS: &str = "http://purl.oclc.org/ooxml/officeDocument/relationships";
+
+/// Return whether `namespace` is the Transitional or ISO/IEC 29500-1 Strict relationships URI.
+pub fn is_rel_namespace(namespace: &[u8]) -> bool {
+    namespace == R_NS.as_bytes() || namespace == STRICT_R_NS.as_bytes()
+}
+
+const OOXML_NAMESPACE_PAIRS: [(&str, &str); 13] = [
+    (
+        "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+        "http://purl.oclc.org/ooxml/wordprocessingml/main",
+    ),
+    (
+        "http://schemas.openxmlformats.org/officeDocument/2006/math",
+        "http://purl.oclc.org/ooxml/officeDocument/math",
+    ),
+    (R_NS, STRICT_R_NS),
+    (
+        "http://schemas.openxmlformats.org/drawingml/2006/main",
+        "http://purl.oclc.org/ooxml/drawingml/main",
+    ),
+    (
+        "http://schemas.openxmlformats.org/drawingml/2006/chart",
+        "http://purl.oclc.org/ooxml/drawingml/chart",
+    ),
+    (
+        "http://schemas.openxmlformats.org/drawingml/2006/picture",
+        "http://purl.oclc.org/ooxml/drawingml/picture",
+    ),
+    (
+        "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+        "http://purl.oclc.org/ooxml/drawingml/wordprocessingDrawing",
+    ),
+    (
+        "http://schemas.openxmlformats.org/drawingml/2006/diagram",
+        "http://purl.oclc.org/ooxml/drawingml/diagram",
+    ),
+    (
+        "http://schemas.openxmlformats.org/presentationml/2006/main",
+        "http://purl.oclc.org/ooxml/presentationml/main",
+    ),
+    (
+        "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+        "http://purl.oclc.org/ooxml/spreadsheetml/main",
+    ),
+    (
+        "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties",
+        "http://purl.oclc.org/ooxml/officeDocument/extendedProperties",
+    ),
+    (
+        "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties",
+        "http://purl.oclc.org/ooxml/officeDocument/customProperties",
+    ),
+    (
+        "http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes",
+        "http://purl.oclc.org/ooxml/officeDocument/docPropsVTypes",
+    ),
+];
+
+/// Return whether `actual` matches `expected` directly or as its ISO/IEC 29500-1 Strict counterpart.
+pub fn is_same_ooxml_namespace(actual: &[u8], expected: &str) -> bool {
+    if actual == expected.as_bytes() {
+        return true;
+    }
+    OOXML_NAMESPACE_PAIRS.iter().any(|(transitional, strict)| {
+        (expected == *transitional && actual == strict.as_bytes())
+            || (expected == *strict && actual == transitional.as_bytes())
+    })
+}
+
+/// String-slice variant of [`is_same_ooxml_namespace`].
+pub fn is_same_ooxml_namespace_str(actual: &str, expected: &str) -> bool {
+    is_same_ooxml_namespace(actual.as_bytes(), expected)
+}
 
 /// Markup Compatibility namespace.
 pub const MC_NS: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";

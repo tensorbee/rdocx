@@ -524,7 +524,7 @@ impl CT_SdtPr {
             matches!(namespace, quick_xml::name::ResolveResult::Bound(ns)
                 if std::str::from_utf8(ns.as_ref()).ok()
                     .and_then(|uri| quick_xml::escape::unescape(uri).ok())
-                    .is_some_and(|uri| uri == W_NS))
+                    .is_some_and(|uri| crate::namespace::is_word_namespace_str(&uri)))
         };
         loop {
             let (namespace, event) = reader.read_resolved_event()?;

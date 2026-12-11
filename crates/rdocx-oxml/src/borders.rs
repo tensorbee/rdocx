@@ -115,7 +115,7 @@ impl CT_BorderEdge {
         for attribute in root.attributes() {
             let attribute = attribute?;
             let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
-            if matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == W_NS.as_bytes())
+            if matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if crate::namespace::is_word_namespace(namespace.as_ref()))
                 && matches!(local.as_ref(), b"themeColor" | b"themeTint" | b"themeShade")
             {
                 remove.push(std::str::from_utf8(attribute.key.as_ref())?.to_owned());
