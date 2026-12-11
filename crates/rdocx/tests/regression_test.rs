@@ -429756,3 +429756,737 @@ fn fx418_word_thumbnail_grid_generates_contact_sheet() {
     assert!(doc.render_thumbnail_grid(2, 2, f64::NAN).is_err());
     assert!(doc.render_thumbnail_grid(20, 20, 72.0).is_err());
 }
+
+fn fx421_docx_with_body_and_notes(body_inner: &str, footnotes_inner: Option<&str>) -> Document {
+    use oxml_opc::OpcPackage;
+    use oxml_opc::content_types;
+    use oxml_opc::relationship::rel_types;
+    let mut package = OpcPackage::with_main_part("word/document.xml", content_types::WORD_DOCUMENT);
+    let doc_xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="{W_NS}"><w:body>{body_inner}<w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"#
+    );
+    package.set_part("/word/document.xml", doc_xml.into_bytes());
+    if let Some(notes_inner) = footnotes_inner {
+        let notes_xml = format!(
+            r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="{W_NS}"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote>{notes_inner}</w:footnotes>"#
+        );
+        package.set_part("/word/footnotes.xml", notes_xml.into_bytes());
+        package.content_types.add_override(
+            "/word/footnotes.xml",
+            "application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml",
+        );
+        package
+            .get_or_create_part_rels("/word/document.xml")
+            .add_with_id("rIdFootnotes", rel_types::FOOTNOTES, "footnotes.xml");
+    }
+    let mut bytes = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut bytes).unwrap();
+    Document::from_bytes(bytes.get_ref()).unwrap()
+}
+
+fn fx421_paragraph_texts(doc: &Document) -> Vec<String> {
+    doc.paragraphs()
+        .iter()
+        .map(|p| p.text().trim().to_owned())
+        .collect()
+}
+
+fn fx421_main_xml(doc: &mut Document) -> String {
+    let bytes = doc.to_bytes().unwrap();
+    let package = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&bytes)).unwrap();
+    String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap()
+}
+
+fn fx421_bookmark_pairs(doc: &mut Document) -> (Vec<(i32, String)>, Vec<i32>) {
+    let xml = fx421_main_xml(doc);
+    let mut reader = XmlReader::from_str(&xml);
+    let mut starts = Vec::new();
+    let mut ends = Vec::new();
+    loop {
+        match reader.read_event().unwrap() {
+            XmlEvent::Start(e) | XmlEvent::Empty(e) => {
+                let local = e.local_name();
+                if local.as_ref() == b"bookmarkStart" {
+                    let mut id = None;
+                    let mut name = None;
+                    for attr in e.attributes().flatten() {
+                        let key = attr.key.local_name();
+                        let val = std::str::from_utf8(attr.value.as_ref()).unwrap().to_owned();
+                        if key.as_ref() == b"id" {
+                            id = val.parse::<i32>().ok();
+                        } else if key.as_ref() == b"name" {
+                            name = Some(val);
+                        }
+                    }
+                    if let (Some(id), Some(name)) = (id, name) {
+                        starts.push((id, name));
+                    }
+                } else if local.as_ref() == b"bookmarkEnd" {
+                    for attr in e.attributes().flatten() {
+                        if attr.key.local_name().as_ref() == b"id"
+                            && let Ok(val) = std::str::from_utf8(attr.value.as_ref())
+                            && let Ok(id) = val.parse::<i32>()
+                        {
+                            ends.push(id);
+                        }
+                    }
+                }
+            }
+            XmlEvent::Eof => break,
+            _ => {}
+        }
+    }
+    (starts, ends)
+}
+
+#[test]
+fn fx421_compare_handles_renumbered_toc_bookmarks() {
+    use rdocx::{ComparisonGranularity, ComparisonOptions};
+
+    let heading = |text: &str, id: i32, name: &str| {
+        format!(
+            r#"<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:bookmarkStart w:id="{id}" w:name="{name}"/><w:r><w:t>{text}</w:t></w:r><w:bookmarkEnd w:id="{id}"/></w:p>"#
+        )
+    };
+    let para = |text: &str| format!(r#"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"#);
+
+    // Case 1 (A1): Insert "Intro" (_Toc1) before "Alpha" (_Toc1 -> _Toc2) and "Beta" (_Toc2 -> _Toc3).
+    let doc_a_body = format!(
+        "{}{}{}{}",
+        heading("Alpha", 1, "_Toc1"),
+        para("First body."),
+        heading("Beta", 2, "_Toc2"),
+        para("Second body."),
+    );
+    let doc_b_body = format!(
+        "{}{}{}{}{}{}",
+        heading("Intro", 1, "_Toc1"),
+        para("Intro body."),
+        heading("Alpha", 2, "_Toc2"),
+        para("First body."),
+        heading("Beta", 3, "_Toc3"),
+        para("Second body."),
+    );
+
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = fx421_docx_with_body_and_notes(&doc_a_body, None);
+        let edited = fx421_docx_with_body_and_notes(&doc_b_body, None);
+        let options = ComparisonOptions {
+            granularity,
+            ..Default::default()
+        };
+        let diagnostics = original
+            .compare_with_options(&edited, "F-X421", "2026-12-11T00:00:00Z", &options)
+            .unwrap_or_else(|e| panic!("granularity={granularity:?} compare failed: {e}"));
+        assert!(diagnostics.is_empty(), "granularity={granularity:?}");
+
+        let report = original.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "granularity={granularity:?} redline validate failed: {:?}",
+            report.findings
+        );
+
+        let redline_bytes = original.to_bytes().unwrap();
+
+        // accept_all reproduces Doc B text and valid unique bookmarks.
+        let mut accepted = Document::from_bytes(&redline_bytes).unwrap();
+        assert!(accepted.accept_all().unwrap() > 0);
+        let accept_report = accepted.validate().unwrap();
+        assert!(
+            accept_report.is_valid(),
+            "granularity={granularity:?} accept_all validate failed: {:?}",
+            accept_report.findings
+        );
+        assert_eq!(
+            fx421_paragraph_texts(&accepted),
+            vec![
+                "Intro",
+                "Intro body.",
+                "Alpha",
+                "First body.",
+                "Beta",
+                "Second body."
+            ],
+            "granularity={granularity:?} accept_all text"
+        );
+        let (acc_starts, acc_ends) = fx421_bookmark_pairs(&mut accepted);
+        assert_eq!(acc_starts.len(), 3, "granularity={granularity:?}");
+        assert_eq!(acc_ends.len(), 3, "granularity={granularity:?}");
+        let start_ids: HashSet<i32> = acc_starts.iter().map(|(id, _)| *id).collect();
+        let end_ids: HashSet<i32> = acc_ends.iter().copied().collect();
+        let start_names: HashSet<&str> = acc_starts.iter().map(|(_, n)| n.as_str()).collect();
+        assert_eq!(start_ids.len(), 3);
+        assert_eq!(start_ids, end_ids);
+        assert_eq!(start_names.len(), 3);
+
+        // reject_all reproduces Doc A text and original bookmarks.
+        let mut rejected = Document::from_bytes(&redline_bytes).unwrap();
+        assert!(rejected.reject_all().unwrap() > 0);
+        let reject_report = rejected.validate().unwrap();
+        assert!(
+            reject_report.is_valid(),
+            "granularity={granularity:?} reject_all validate failed: {:?}",
+            reject_report.findings
+        );
+        assert_eq!(
+            fx421_paragraph_texts(&rejected),
+            vec!["Alpha", "First body.", "Beta", "Second body."],
+            "granularity={granularity:?} reject_all text"
+        );
+        let (rej_starts, rej_ends) = fx421_bookmark_pairs(&mut rejected);
+        assert_eq!(
+            rej_starts,
+            vec![(1, "_Toc1".to_owned()), (2, "_Toc2".to_owned())],
+            "granularity={granularity:?} reject_all bookmarks"
+        );
+        assert_eq!(rej_ends, vec![1, 2]);
+    }
+
+    // Case 2: Delete first heading so "Beta" shifts _Toc2 -> _Toc1, and _Ref renumbering.
+    let del_a = format!(
+        "{}{}{}",
+        heading("Alpha", 1, "_Toc1"),
+        heading("Beta", 2, "_Toc2"),
+        r#"<w:p><w:bookmarkStart w:id="10" w:name="_Ref1"/><w:r><w:t>Ref target A</w:t></w:r><w:bookmarkEnd w:id="10"/></w:p>"#,
+    );
+    let del_b = format!(
+        "{}{}{}",
+        heading("Beta", 1, "_Toc1"),
+        r#"<w:p><w:bookmarkStart w:id="10" w:name="_Ref1"/><w:r><w:t>New ref target</w:t></w:r><w:bookmarkEnd w:id="10"/></w:p>"#,
+        r#"<w:p><w:bookmarkStart w:id="11" w:name="_Ref2"/><w:r><w:t>Ref target A</w:t></w:r><w:bookmarkEnd w:id="11"/></w:p>"#,
+    );
+    let mut del_orig = fx421_docx_with_body_and_notes(&del_a, None);
+    let del_edit = fx421_docx_with_body_and_notes(&del_b, None);
+    del_orig
+        .compare_with_options(
+            &del_edit,
+            "F-X421",
+            "2026-12-11T00:00:00Z",
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Word,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(del_orig.validate().unwrap().is_valid());
+    let del_bytes = del_orig.to_bytes().unwrap();
+    let mut del_acc = Document::from_bytes(&del_bytes).unwrap();
+    del_acc.accept_all().unwrap();
+    assert!(del_acc.validate().unwrap().is_valid());
+    assert_eq!(
+        fx421_paragraph_texts(&del_acc),
+        vec!["Beta", "New ref target", "Ref target A"]
+    );
+    let mut del_rej = Document::from_bytes(&del_bytes).unwrap();
+    del_rej.reject_all().unwrap();
+    assert!(del_rej.validate().unwrap().is_valid());
+    assert_eq!(
+        fx421_paragraph_texts(&del_rej),
+        vec!["Alpha", "Beta", "Ref target A"]
+    );
+
+    // Case 3: Real TOC complex field (Word/rdocx shape: first entry in begin/separate paragraph,
+    // end marker on final entry) with w:hyperlink/@w:anchor and PAGEREF keeps all targets valid
+    // after accept_all and reject_all.
+    let toc_link = |anchor: &str, label: &str, page: &str| {
+        format!(
+            r#"<w:hyperlink w:anchor="{anchor}"><w:r><w:t>{label}</w:t></w:r><w:r><w:tab/></w:r><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> PAGEREF {anchor} \h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>{page}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:hyperlink>"#
+        )
+    };
+    let toc_first = |anchor: &str, label: &str, page: &str| {
+        format!(
+            r#"<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \o "1-3" \h </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{}</w:p>"#,
+            toc_link(anchor, label, page)
+        )
+    };
+    let toc_mid = |anchor: &str, label: &str, page: &str| {
+        format!(r#"<w:p>{}</w:p>"#, toc_link(anchor, label, page))
+    };
+    let toc_last = |anchor: &str, label: &str, page: &str| {
+        format!(
+            r#"<w:p>{}<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>"#,
+            toc_link(anchor, label, page)
+        )
+    };
+    let toc_a = format!(
+        "{}{}{}{}",
+        toc_first("_Toc1", "Alpha", "1"),
+        toc_last("_Toc2", "Beta", "2"),
+        heading("Alpha", 1, "_Toc1"),
+        heading("Beta", 2, "_Toc2"),
+    );
+    let toc_b = format!(
+        "{}{}{}{}{}{}{}{}",
+        toc_first("_Toc1", "Intro", "1"),
+        toc_mid("_Toc2", "Alpha", "2"),
+        toc_mid("_Toc3", "Beta", "3"),
+        toc_last("_Toc4", "Gamma", "4"),
+        heading("Intro", 1, "_Toc1"),
+        heading("Alpha", 2, "_Toc2"),
+        heading("Beta", 3, "_Toc3"),
+        heading("Gamma", 4, "_Toc4"),
+    );
+    let mut toc_orig = fx421_docx_with_body_and_notes(&toc_a, None);
+    let toc_edit = fx421_docx_with_body_and_notes(&toc_b, None);
+    toc_orig
+        .compare(&toc_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap();
+    let toc_report = toc_orig.validate().unwrap();
+    assert!(
+        toc_report.is_valid(),
+        "TOC redline validate failed: {:?}",
+        toc_report.findings
+    );
+    let toc_redline = toc_orig.to_bytes().unwrap();
+    let mut toc_acc = Document::from_bytes(&toc_redline).unwrap();
+    toc_acc.accept_all().unwrap();
+    let toc_acc_report = toc_acc.validate().unwrap();
+    assert!(
+        toc_acc_report.is_valid(),
+        "TOC accept_all validate failed: {:?}",
+        toc_acc_report.findings
+    );
+    let (toc_starts, toc_ends) = fx421_bookmark_pairs(&mut toc_acc);
+    assert_eq!(toc_starts.len(), 4);
+    assert_eq!(toc_ends.len(), 4);
+    let toc_xml = fx421_main_xml(&mut toc_acc);
+    let heading_bookmark = |heading_text: &str| -> String {
+        let mut bm = None;
+        for (_, name) in &toc_starts {
+            if toc_xml.contains(&format!(
+                r#"w:name="{name}"/><w:r><w:t>{heading_text}</w:t>"#
+            )) {
+                bm = Some(name.clone());
+                break;
+            }
+        }
+        bm.unwrap_or_else(|| panic!("missing heading bookmark for {heading_text} in {toc_xml}"))
+    };
+    let intro_bm = heading_bookmark("Intro");
+    let alpha_bm = heading_bookmark("Alpha");
+    let beta_bm = heading_bookmark("Beta");
+    let gamma_bm = heading_bookmark("Gamma");
+    for bm in [&intro_bm, &alpha_bm, &beta_bm, &gamma_bm] {
+        assert!(toc_xml.contains(&format!(r#"w:anchor="{bm}""#)));
+        assert!(toc_xml.contains(&format!(r#"PAGEREF {bm} \h"#)));
+    }
+    let mut toc_rej = Document::from_bytes(&toc_redline).unwrap();
+    toc_rej.reject_all().unwrap();
+    let toc_rej_report = toc_rej.validate().unwrap();
+    assert!(
+        toc_rej_report.is_valid(),
+        "TOC reject_all validate failed: {:?}",
+        toc_rej_report.findings
+    );
+    let (toc_rej_starts, toc_rej_ends) = fx421_bookmark_pairs(&mut toc_rej);
+    assert_eq!(
+        toc_rej_starts,
+        vec![(1, "_Toc1".to_owned()), (2, "_Toc2".to_owned())]
+    );
+    assert_eq!(toc_rej_ends, vec![1, 2]);
+
+    // Negative controls (A3):
+    // 1. Duplicate bookmark ID inside a single document remains refused.
+    let dup_single = format!(
+        "{}{}",
+        heading("Alpha", 1, "_Toc1"),
+        heading("Beta", 1, "_Toc2"),
+    );
+    let mut dup_orig = fx421_docx_with_body_and_notes(&doc_a_body, None);
+    let dup_edit = fx421_docx_with_body_and_notes(&dup_single, None);
+    assert!(
+        dup_orig
+            .compare(&dup_edit, "F-X421", "2026-12-11T00:00:00Z")
+            .is_err(),
+        "duplicate bookmark ID inside one document must remain refused"
+    );
+
+    // 2. Non-generated custom bookmark ID collision across documents remains refused.
+    let custom_a = format!(
+        "{}{}{}{}",
+        heading("Alpha", 1, "UserSection1"),
+        para("First body."),
+        heading("Beta", 2, "UserSection2"),
+        para("Second body."),
+    );
+    let custom_b = format!(
+        "{}{}{}{}{}{}",
+        heading("Intro", 1, "UserSection1"),
+        para("Intro body."),
+        heading("Alpha", 2, "UserSection2"),
+        para("First body."),
+        heading("Beta", 3, "UserSection3"),
+        para("Second body."),
+    );
+    let mut custom_orig = fx421_docx_with_body_and_notes(&custom_a, None);
+    let custom_edit = fx421_docx_with_body_and_notes(&custom_b, None);
+    assert!(
+        custom_orig
+            .compare(&custom_edit, "F-X421", "2026-12-11T00:00:00Z")
+            .is_err(),
+        "colliding custom non-generated bookmarks must remain refused"
+    );
+
+    // 3. Fixed non-generated bookmark in edited occupying target original ID refuses cleanly (D1 guard).
+    let fixed_collision_b = format!(
+        "{}{}{}{}{}",
+        heading("UserNote", 1, "UserFixed"),
+        heading("Alpha", 2, "_Toc2"),
+        para("First body."),
+        heading("Beta", 3, "_Toc3"),
+        para("Second body."),
+    );
+    let mut fixed_orig = fx421_docx_with_body_and_notes(&doc_a_body, None);
+    let fixed_edit = fx421_docx_with_body_and_notes(&fixed_collision_b, None);
+    assert!(
+        fixed_orig
+            .compare(&fixed_edit, "F-X421", "2026-12-11T00:00:00Z")
+            .is_err(),
+        "fixed custom bookmark occupying target original ID must not be overwritten"
+    );
+}
+
+#[test]
+fn fx421_compare_handles_shifted_footnote_ids() {
+    use rdocx::{ComparisonGranularity, ComparisonOptions};
+
+    let p_note = |text: &str, id: i32| {
+        format!(
+            r#"<w:p><w:r><w:t>{text}</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="{id}"/></w:r></w:p>"#
+        )
+    };
+    let fn_owner = |id: i32, text: &str| {
+        format!(
+            r#"<w:footnote w:id="{id}"><w:p><w:pPr><w:pStyle w:val="FootnoteText"/></w:pPr><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteRef/></w:r><w:r><w:t xml:space="preserve"> {text}</w:t></w:r></w:p></w:footnote>"#
+        )
+    };
+    let note_texts = |doc: &Document| -> Vec<String> {
+        doc.footnotes()
+            .into_iter()
+            .map(|(_, text)| text.trim().to_owned())
+            .collect()
+    };
+
+    // Case 1 (A2): Insert "First note" (id=1) before "Original note" (shifted 1 -> 2).
+    let a_body = p_note("Body original.", 1);
+    let a_notes = fn_owner(1, "Original note");
+    let b_body = format!(
+        "{}{}",
+        p_note("Body first.", 1),
+        p_note("Body original.", 2)
+    );
+    let b_notes = format!(
+        "{}{}",
+        fn_owner(1, "First note"),
+        fn_owner(2, "Original note")
+    );
+
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+        let edited = fx421_docx_with_body_and_notes(&b_body, Some(&b_notes));
+        let options = ComparisonOptions {
+            granularity,
+            ..Default::default()
+        };
+        let diagnostics = original
+            .compare_with_options(&edited, "F-X421", "2026-12-11T00:00:00Z", &options)
+            .unwrap_or_else(|e| panic!("granularity={granularity:?} compare failed: {e}"));
+        assert!(diagnostics.is_empty(), "granularity={granularity:?}");
+
+        let report = original.validate().unwrap();
+        assert!(
+            report.is_valid(),
+            "granularity={granularity:?} redline validate failed: {:?}",
+            report.findings
+        );
+
+        let redline_bytes = original.to_bytes().unwrap();
+
+        let mut accepted = Document::from_bytes(&redline_bytes).unwrap();
+        assert!(accepted.accept_all().unwrap() > 0);
+        let acc_report = accepted.validate().unwrap();
+        assert!(
+            acc_report.is_valid(),
+            "granularity={granularity:?} accept_all validate failed: {:?}",
+            acc_report.findings
+        );
+        assert_eq!(
+            fx421_paragraph_texts(&accepted),
+            vec!["Body first.", "Body original."],
+            "granularity={granularity:?} accept_all body"
+        );
+        assert_eq!(
+            note_texts(&accepted),
+            vec!["First note", "Original note"],
+            "granularity={granularity:?} accept_all footnotes"
+        );
+
+        let mut rejected = Document::from_bytes(&redline_bytes).unwrap();
+        assert!(rejected.reject_all().unwrap() > 0);
+        let rej_report = rejected.validate().unwrap();
+        assert!(
+            rej_report.is_valid(),
+            "granularity={granularity:?} reject_all validate failed: {:?}",
+            rej_report.findings
+        );
+        assert_eq!(
+            fx421_paragraph_texts(&rejected),
+            vec!["Body original."],
+            "granularity={granularity:?} reject_all body"
+        );
+        assert_eq!(
+            note_texts(&rejected),
+            vec!["Original note"],
+            "granularity={granularity:?} reject_all footnotes"
+        );
+        assert_eq!(rejected.footnotes()[0].0, 1);
+    }
+
+    // Case 2 (C2): Delete first footnote shifting 2 -> 1.
+    let del_a_body = format!("{}{}", p_note("Body first.", 1), p_note("Body second.", 2));
+    let del_a_notes = format!(
+        "{}{}",
+        fn_owner(1, "First note"),
+        fn_owner(2, "Second note")
+    );
+    let del_b_body = p_note("Body second.", 1);
+    let del_b_notes = fn_owner(1, "Second note");
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = fx421_docx_with_body_and_notes(&del_a_body, Some(&del_a_notes));
+        let edited = fx421_docx_with_body_and_notes(&del_b_body, Some(&del_b_notes));
+        original
+            .compare_with_options(
+                &edited,
+                "F-X421",
+                "2026-12-11T00:00:00Z",
+                &ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(original.validate().unwrap().is_valid());
+        let bytes = original.to_bytes().unwrap();
+
+        let mut accepted = Document::from_bytes(&bytes).unwrap();
+        accepted.accept_all().unwrap();
+        assert!(accepted.validate().unwrap().is_valid());
+        assert_eq!(fx421_paragraph_texts(&accepted), vec!["Body second."]);
+        assert_eq!(note_texts(&accepted), vec!["Second note"]);
+
+        let mut rejected = Document::from_bytes(&bytes).unwrap();
+        rejected.reject_all().unwrap();
+        assert!(rejected.validate().unwrap().is_valid());
+        assert_eq!(
+            fx421_paragraph_texts(&rejected),
+            vec!["Body first.", "Body second."]
+        );
+        assert_eq!(note_texts(&rejected), vec!["First note", "Second note"]);
+    }
+
+    // Case 3 (C2): Insert TWO new notes before existing (shifting 1 -> 3).
+    let two_b_body = format!(
+        "{}{}{}",
+        p_note("Body first.", 1),
+        p_note("Body second.", 2),
+        p_note("Body original.", 3)
+    );
+    let two_b_notes = format!(
+        "{}{}{}",
+        fn_owner(1, "First note"),
+        fn_owner(2, "Second note"),
+        fn_owner(3, "Original note")
+    );
+    for granularity in [
+        ComparisonGranularity::Run,
+        ComparisonGranularity::Word,
+        ComparisonGranularity::Character,
+    ] {
+        let mut original = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+        let edited = fx421_docx_with_body_and_notes(&two_b_body, Some(&two_b_notes));
+        original
+            .compare_with_options(
+                &edited,
+                "F-X421",
+                "2026-12-11T00:00:00Z",
+                &ComparisonOptions {
+                    granularity,
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        assert!(original.validate().unwrap().is_valid());
+        let bytes = original.to_bytes().unwrap();
+
+        let mut accepted = Document::from_bytes(&bytes).unwrap();
+        accepted.accept_all().unwrap();
+        assert!(accepted.validate().unwrap().is_valid());
+        assert_eq!(
+            note_texts(&accepted),
+            vec!["First note", "Second note", "Original note"]
+        );
+
+        let mut rejected = Document::from_bytes(&bytes).unwrap();
+        rejected.reject_all().unwrap();
+        assert!(rejected.validate().unwrap().is_valid());
+        assert_eq!(note_texts(&rejected), vec!["Original note"]);
+    }
+
+    // Case 4: Same-paragraph insertion before an existing footnote (shifting 1 -> 2).
+    let same_a = r#"<w:p><w:r><w:t>Lead sentence. Tail sentence</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="1"/></w:r><w:r><w:t>.</w:t></w:r></w:p>"#;
+    let same_b = r#"<w:p><w:r><w:t>Lead sentence</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="1"/></w:r><w:r><w:t>. Tail sentence</w:t></w:r><w:r><w:rPr><w:rStyle w:val="FootnoteReference"/></w:rPr><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p>"#;
+    let mut same_orig = fx421_docx_with_body_and_notes(same_a, Some(&a_notes));
+    let same_edit = fx421_docx_with_body_and_notes(same_b, Some(&b_notes));
+    same_orig
+        .compare_with_options(
+            &same_edit,
+            "F-X421",
+            "2026-12-11T00:00:00Z",
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Word,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(same_orig.validate().unwrap().is_valid());
+    let same_bytes = same_orig.to_bytes().unwrap();
+    let mut same_acc = Document::from_bytes(&same_bytes).unwrap();
+    same_acc.accept_all().unwrap();
+    assert!(same_acc.validate().unwrap().is_valid());
+    assert_eq!(note_texts(&same_acc), vec!["First note", "Original note"]);
+    let mut same_rej = Document::from_bytes(&same_bytes).unwrap();
+    same_rej.reject_all().unwrap();
+    assert!(same_rej.validate().unwrap().is_valid());
+    assert_eq!(note_texts(&same_rej), vec!["Original note"]);
+
+    // Case 5: Shifted footnote whose own body text was also edited (Pass 2 anchor-paragraph match).
+    let edited_b_notes = format!(
+        "{}{}",
+        fn_owner(1, "First note"),
+        fn_owner(2, "Original note revised")
+    );
+    let mut anchor_orig = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+    let anchor_edit = fx421_docx_with_body_and_notes(&b_body, Some(&edited_b_notes));
+    anchor_orig
+        .compare_with_options(
+            &anchor_edit,
+            "F-X421",
+            "2026-12-11T00:00:00Z",
+            &ComparisonOptions {
+                granularity: ComparisonGranularity::Word,
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert!(anchor_orig.validate().unwrap().is_valid());
+    let anchor_bytes = anchor_orig.to_bytes().unwrap();
+    let mut anchor_acc = Document::from_bytes(&anchor_bytes).unwrap();
+    anchor_acc.accept_all().unwrap();
+    assert!(anchor_acc.validate().unwrap().is_valid());
+    assert_eq!(
+        note_texts(&anchor_acc),
+        vec!["First note", "Original note revised"]
+    );
+    let mut anchor_rej = Document::from_bytes(&anchor_bytes).unwrap();
+    anchor_rej.reject_all().unwrap();
+    assert!(anchor_rej.validate().unwrap().is_valid());
+    assert_eq!(note_texts(&anchor_rej), vec!["Original note"]);
+
+    // Negative controls (A3):
+    // 1. Dangling footnote reference remains refused.
+    let dangling_body = p_note("Dangling ref.", 9);
+    let mut dang_orig = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+    let dang_edit = fx421_docx_with_body_and_notes(&dangling_body, Some(&a_notes));
+    let err = dang_orig
+        .compare(&dang_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("has no owner"),
+        "expected dangling footnote refusal, got: {err}"
+    );
+
+    // 2. Duplicate footnote ID within a single document remains refused.
+    let dup_notes = format!(
+        "{}{}",
+        fn_owner(1, "First copy"),
+        fn_owner(1, "Second copy")
+    );
+    let mut dup_orig = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+    let dup_edit = fx421_docx_with_body_and_notes(&a_body, Some(&dup_notes));
+    let err = dup_orig
+        .compare(&dup_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("ambiguous duplicate footnote owner"),
+        "expected duplicate footnote refusal, got: {err}"
+    );
+
+    // 3. Swapping two existing footnote paragraphs without renumbering still refuses (F-X392).
+    let swap_a_body = format!(
+        "{}{}{}{}",
+        r#"<w:p><w:r><w:t>Lead sentinel.</w:t></w:r></w:p>"#,
+        p_note("Sentence A.", 2),
+        p_note("Sentence B.", 3),
+        r#"<w:p><w:r><w:t>Tail sentinel.</w:t></w:r></w:p>"#,
+    );
+    let swap_b_body = format!(
+        "{}{}{}{}",
+        r#"<w:p><w:r><w:t>Lead sentinel.</w:t></w:r></w:p>"#,
+        p_note("Sentence B.", 3),
+        p_note("Sentence A.", 2),
+        r#"<w:p><w:r><w:t>Tail sentinel.</w:t></w:r></w:p>"#,
+    );
+    let swap_notes = format!("{}{}", fn_owner(2, "Note A"), fn_owner(3, "Note B"));
+    let mut swap_orig = fx421_docx_with_body_and_notes(&swap_a_body, Some(&swap_notes));
+    let swap_edit = fx421_docx_with_body_and_notes(&swap_b_body, Some(&swap_notes));
+    let err = swap_orig
+        .compare(&swap_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap_err()
+        .to_string();
+    assert_eq!(
+        err,
+        "comparison cannot safely move an existing footnote reference"
+    );
+
+    // 4. Unreferenced fixed footnote in edited occupying target original ID is never overwritten
+    // or duplicated (D2 guard): compare preserves distinct owners 1 and 2 cleanly.
+    let unused_b_body = p_note("Body original.", 2);
+    let unused_b_notes = format!(
+        "{}{}",
+        fn_owner(1, "Unused orphan note"),
+        fn_owner(2, "Original note")
+    );
+    let mut unused_orig = fx421_docx_with_body_and_notes(&a_body, Some(&a_notes));
+    let unused_edit = fx421_docx_with_body_and_notes(&unused_b_body, Some(&unused_b_notes));
+    unused_orig
+        .compare(&unused_edit, "F-X421", "2026-12-11T00:00:00Z")
+        .unwrap();
+    assert!(unused_orig.validate().unwrap().is_valid());
+    let unused_bytes = unused_orig.to_bytes().unwrap();
+    let mut unused_acc = Document::from_bytes(&unused_bytes).unwrap();
+    unused_acc.accept_all().unwrap();
+    assert!(unused_acc.validate().unwrap().is_valid());
+    assert_eq!(
+        note_texts(&unused_acc),
+        vec!["Unused orphan note", "Original note"]
+    );
+    let mut unused_rej = Document::from_bytes(&unused_bytes).unwrap();
+    unused_rej.reject_all().unwrap();
+    assert!(unused_rej.validate().unwrap().is_valid());
+    assert_eq!(note_texts(&unused_rej), vec!["Original note"]);
+}

@@ -2597,6 +2597,12 @@ impl Document {
             &edited,
             story_ignored(options, ComparisonStoryKind::Footnote),
         )?;
+        if !story_ignored(options, ComparisonStoryKind::Footnote) {
+            reconcile_shifted_footnote_ids(&original, &mut edited)?;
+        }
+        if !story_ignored(options, ComparisonStoryKind::Main) {
+            reconcile_renumbered_generated_bookmarks(&original, &mut edited)?;
+        }
         if original.package.contains_part(COMMENT_COMPARISON_PART)
             || edited.package.contains_part(COMMENT_COMPARISON_PART)
         {
@@ -9604,6 +9610,1135 @@ fn retire_completed_footnote_inputs(original: &mut Document, edited: &mut Docume
         if !footnote_work_pending(document)? {
             retire_note_markers(document, &units, None, None)?;
         }
+    }
+    Ok(())
+}
+
+fn apply_byte_edits(source: &[u8], mut edits: Vec<(Range<usize>, Vec<u8>)>) -> Result<Vec<u8>> {
+    edits.sort_by_key(|(range, _)| (range.start, range.end));
+    let mut prev_end = 0usize;
+    for (range, _) in &edits {
+        if range.start > range.end || range.end > source.len() || range.start < prev_end {
+            return Err(Error::Other(
+                "overlapping or out-of-bounds reconciliation edit".into(),
+            ));
+        }
+        prev_end = range.end;
+    }
+    let mut bytes = source.to_vec();
+    for (range, replacement) in edits.into_iter().rev() {
+        bytes.splice(range, replacement);
+    }
+    Ok(bytes)
+}
+
+fn word_attribute_value_span(
+    source: &[u8],
+    tree: &crate::revision::XmlTree<'_>,
+    index: usize,
+    wanted: &str,
+) -> Result<Option<Range<usize>>> {
+    let node = &tree.elements[index];
+    let slice = source
+        .get(node.start..node.open_end)
+        .ok_or_else(|| Error::Other("element opening span out of bounds".into()))?;
+    let mut reader = Reader::from_reader(slice);
+    let (Event::Start(start) | Event::Empty(start)) = reader
+        .read_event()
+        .map_err(|error| Error::Other(error.to_string()))?
+    else {
+        return Ok(None);
+    };
+    let scope = tree
+        .source_scope(index)
+        .into_iter()
+        .collect::<BTreeMap<_, _>>();
+    let opening: &[u8] = start.as_ref();
+    let base = opening.as_ptr() as usize;
+    let mut found = None;
+    for attribute in start.attributes() {
+        let attribute = attribute.map_err(|error| Error::Other(error.to_string()))?;
+        let key = std::str::from_utf8(attribute.key.as_ref()).map_err(utf8_error)?;
+        let is_wanted = key.split_once(':').is_some_and(|(prefix, local)| {
+            local == wanted && scope.get(prefix).is_some_and(|uri| uri == W_NS)
+        });
+        if !is_wanted {
+            continue;
+        }
+        let pointer = attribute.value.as_ptr() as usize;
+        let relative = pointer
+            .checked_sub(base)
+            .ok_or_else(|| Error::Other("attribute value outside element opening".into()))?;
+        let start_at = node
+            .start
+            .checked_add(1)
+            .and_then(|offset| offset.checked_add(relative))
+            .ok_or_else(|| Error::Other("attribute offset overflow".into()))?;
+        let end_at = start_at
+            .checked_add(attribute.value.len())
+            .ok_or_else(|| Error::Other("attribute offset overflow".into()))?;
+        if source.get(start_at..end_at) != Some(attribute.value.as_ref()) {
+            return Err(Error::Other("unproved attribute source range".into()));
+        }
+        if found.replace(start_at..end_at).is_some() {
+            return Err(Error::Other(format!("duplicate Word attribute {wanted}")));
+        }
+    }
+    Ok(found)
+}
+
+fn lcs_pairs(left: &[String], right: &[String]) -> Vec<(usize, usize)> {
+    let n = left.len();
+    let m = right.len();
+    if n == 0 || m == 0 {
+        return Vec::new();
+    }
+    let mut dp = vec![vec![0usize; m + 1]; n + 1];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            dp[i][j] = if left[i] == right[j] {
+                1 + dp[i + 1][j + 1]
+            } else {
+                dp[i + 1][j].max(dp[i][j + 1])
+            };
+        }
+    }
+    let mut pairs = Vec::new();
+    let (mut i, mut j) = (0usize, 0usize);
+    while i < n && j < m {
+        if left[i] == right[j] {
+            pairs.push((i, j));
+            i += 1;
+            j += 1;
+        } else if dp[i + 1][j] >= dp[i][j + 1] {
+            i += 1;
+        } else {
+            j += 1;
+        }
+    }
+    pairs
+}
+
+fn extract_subtree_visible_text(
+    xml: &str,
+    tree: &crate::revision::XmlTree<'_>,
+    root: usize,
+) -> String {
+    let mut out = String::new();
+    let mut stack = vec![root];
+    let mut saw_paragraph = false;
+    while let Some(index) = stack.pop() {
+        let node = &tree.elements[index];
+        if node.word {
+            match node.local.as_str() {
+                "pPr" | "rPr" | "instrText" | "delInstrText" | "delText" | "fldChar"
+                | "bookmarkStart" | "bookmarkEnd" | "footnoteReference" | "endnoteReference"
+                | "commentReference" | "footnoteRef" | "endnoteRef" => continue,
+                "p" => {
+                    if index != root && saw_paragraph && !out.is_empty() {
+                        out.push('\n');
+                    }
+                    saw_paragraph = true;
+                }
+                "t" => {
+                    if !node.empty
+                        && let Some(raw) = xml.get(node.open_end..node.close_start)
+                    {
+                        match quick_xml::escape::unescape(raw) {
+                            Ok(decoded) => out.push_str(&decoded),
+                            Err(_) => out.push_str(raw),
+                        }
+                    }
+                    continue;
+                }
+                "tab" => {
+                    out.push('\t');
+                    continue;
+                }
+                "br" | "cr" => {
+                    out.push(' ');
+                    continue;
+                }
+                _ => {}
+            }
+        }
+        for &child in node.children.iter().rev() {
+            stack.push(child);
+        }
+    }
+    out.trim().to_owned()
+}
+
+fn node_has_revision_ancestor(tree: &crate::revision::XmlTree<'_>, index: usize) -> bool {
+    let mut current = Some(index);
+    while let Some(at) = current {
+        if tree.elements[at].revision.is_some() {
+            return true;
+        }
+        current = tree.elements[at].parent;
+    }
+    false
+}
+
+fn nearest_modeled_paragraph(tree: &crate::revision::XmlTree<'_>, index: usize) -> Option<usize> {
+    let mut current = tree.elements[index].parent;
+    while let Some(at) = current {
+        let node = &tree.elements[at];
+        if node.word && node.local == "p" && node.modeled {
+            return Some(at);
+        }
+        current = node.parent;
+    }
+    None
+}
+
+fn paragraph_style_val(
+    tree: &crate::revision::XmlTree<'_>,
+    p_index: usize,
+) -> Result<Option<String>> {
+    for &child in &tree.elements[p_index].children {
+        let node = &tree.elements[child];
+        if node.word && node.local == "pPr" {
+            for &prop in &node.children {
+                let prop_node = &tree.elements[prop];
+                if prop_node.word && prop_node.local == "pStyle" {
+                    return tree.word_attribute(prop, "val");
+                }
+            }
+            break;
+        }
+    }
+    Ok(None)
+}
+
+fn generated_bookmark_prefix(name: &str) -> Option<&'static str> {
+    for prefix in ["_Toc", "_Ref"] {
+        if let Some(rest) = name.strip_prefix(prefix)
+            && !rest.is_empty()
+            && rest
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        {
+            return Some(prefix);
+        }
+    }
+    None
+}
+
+struct GeneratedBookmarkRecord {
+    id: i32,
+    name: String,
+    prefix: &'static str,
+    paragraph_key: (Option<String>, String),
+    start_index: usize,
+    end_index: usize,
+}
+
+struct MainBookmarkInventory {
+    all_ids: HashSet<i32>,
+    all_names: HashSet<String>,
+    generated: Vec<GeneratedBookmarkRecord>,
+    valid: bool,
+}
+
+fn collect_main_bookmark_inventory(
+    bytes: &[u8],
+    tree: &crate::revision::XmlTree<'_>,
+) -> Result<MainBookmarkInventory> {
+    let xml = std::str::from_utf8(bytes).map_err(utf8_error)?;
+    let admitted = tree.admitted_story_elements(StoryKind::Body)?;
+    let mut all_ids = HashSet::new();
+    let mut all_names = HashSet::new();
+    let mut start_by_id: HashMap<i32, (usize, String)> = HashMap::new();
+    let mut end_by_id: HashMap<i32, usize> = HashMap::new();
+    let mut start_order: Vec<i32> = Vec::new();
+    let mut generated_names = HashSet::new();
+
+    for (index, element) in tree.elements.iter().enumerate() {
+        if !element.word || !element.parent.is_some_and(|parent| admitted[parent]) {
+            continue;
+        }
+        match element.local.as_str() {
+            "bookmarkStart" => {
+                let Some(id) = tree
+                    .word_attribute(index, "id")?
+                    .and_then(|value| value.trim().parse::<i32>().ok())
+                else {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                };
+                let Some(name) = tree
+                    .word_attribute(index, "name")?
+                    .filter(|value| !value.is_empty())
+                else {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                };
+                if start_by_id.contains_key(&id) {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                }
+                if generated_bookmark_prefix(&name).is_some()
+                    && !generated_names.insert(name.clone())
+                {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                }
+                all_ids.insert(id);
+                all_names.insert(name.clone());
+                start_by_id.insert(id, (index, name));
+                start_order.push(id);
+            }
+            "bookmarkEnd" => {
+                let Some(id) = tree
+                    .word_attribute(index, "id")?
+                    .and_then(|value| value.trim().parse::<i32>().ok())
+                else {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                };
+                if end_by_id.contains_key(&id) {
+                    return Ok(MainBookmarkInventory {
+                        all_ids,
+                        all_names,
+                        generated: Vec::new(),
+                        valid: false,
+                    });
+                }
+                all_ids.insert(id);
+                end_by_id.insert(id, index);
+            }
+            _ => {}
+        }
+    }
+
+    let mut generated = Vec::new();
+    for id in start_order {
+        let Some((start_index, name)) = start_by_id.get(&id) else {
+            continue;
+        };
+        let Some(prefix) = generated_bookmark_prefix(name) else {
+            continue;
+        };
+        let Some(&end_index) = end_by_id.get(&id) else {
+            return Ok(MainBookmarkInventory {
+                all_ids,
+                all_names,
+                generated: Vec::new(),
+                valid: false,
+            });
+        };
+        if node_has_revision_ancestor(tree, *start_index)
+            || node_has_revision_ancestor(tree, end_index)
+        {
+            continue;
+        }
+        let Some(start_p) = nearest_modeled_paragraph(tree, *start_index) else {
+            continue;
+        };
+        let Some(end_p) = nearest_modeled_paragraph(tree, end_index) else {
+            continue;
+        };
+        if start_p != end_p {
+            continue;
+        }
+        let style = paragraph_style_val(tree, start_p)?;
+        let text = extract_subtree_visible_text(xml, tree, start_p);
+        generated.push(GeneratedBookmarkRecord {
+            id,
+            name: name.clone(),
+            prefix,
+            paragraph_key: (style, text),
+            start_index: *start_index,
+            end_index,
+        });
+    }
+
+    Ok(MainBookmarkInventory {
+        all_ids,
+        all_names,
+        generated,
+        valid: true,
+    })
+}
+
+fn collect_related_bookmark_keys(
+    document: &Document,
+    ids: &mut HashSet<i32>,
+    names: &mut HashSet<String>,
+) -> Result<()> {
+    for (_, part) in revision_story_parts(document)? {
+        if part == document.doc_part_name {
+            continue;
+        }
+        let Some(bytes) = document.package.get_part(&part) else {
+            continue;
+        };
+        if !bytes.windows(13).any(|window| window == b"bookmarkStart")
+            && !bytes.windows(11).any(|window| window == b"bookmarkEnd")
+        {
+            continue;
+        }
+        let tree = crate::revision::XmlTree::parse(bytes)?;
+        for (index, element) in tree.elements.iter().enumerate() {
+            if !element.word {
+                continue;
+            }
+            if matches!(element.local.as_str(), "bookmarkStart" | "bookmarkEnd") {
+                if let Some(id) = tree
+                    .word_attribute(index, "id")?
+                    .and_then(|value| value.trim().parse::<i32>().ok())
+                {
+                    ids.insert(id);
+                }
+                if element.local == "bookmarkStart"
+                    && let Some(name) = tree.word_attribute(index, "name")?
+                {
+                    names.insert(name);
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
+fn rewrite_bookmark_tokens_in_raw(
+    raw: &[u8],
+    name_map: &HashMap<String, String>,
+) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(raw.len());
+    let mut changed = false;
+    let mut i = 0usize;
+    while i < raw.len() {
+        if raw[i] == b'&' {
+            let mut end = i + 1;
+            while end < raw.len()
+                && (raw[end].is_ascii_alphanumeric() || raw[end] == b'#')
+                && end - i < 16
+            {
+                end += 1;
+            }
+            if end < raw.len() && raw[end] == b';' {
+                end += 1;
+            }
+            out.extend_from_slice(&raw[i..end]);
+            i = end;
+            continue;
+        }
+        if raw[i].is_ascii_alphanumeric() || raw[i] == b'_' {
+            let mut end = i + 1;
+            while end < raw.len() && (raw[end].is_ascii_alphanumeric() || raw[end] == b'_') {
+                end += 1;
+            }
+            if let Ok(token) = std::str::from_utf8(&raw[i..end])
+                && let Some(replacement) = name_map.get(token)
+            {
+                out.extend_from_slice(replacement.as_bytes());
+                changed = true;
+            } else {
+                out.extend_from_slice(&raw[i..end]);
+            }
+            i = end;
+            continue;
+        }
+        out.push(raw[i]);
+        i += 1;
+    }
+    changed.then_some(out)
+}
+
+fn collect_bookmark_reference_edits(
+    bytes: &[u8],
+    tree: &crate::revision::XmlTree<'_>,
+    admitted: &[bool],
+    name_map: &HashMap<String, String>,
+    edits: &mut Vec<(Range<usize>, Vec<u8>)>,
+) -> Result<()> {
+    for (index, element) in tree.elements.iter().enumerate() {
+        if !element.word || node_has_revision_ancestor(tree, index) {
+            continue;
+        }
+        match element.local.as_str() {
+            "hyperlink" if admitted[index] => {
+                if let Some(anchor) = tree.word_attribute(index, "anchor")?
+                    && let Some(mapped) = name_map.get(&anchor)
+                    && let Some(span) = word_attribute_value_span(bytes, tree, index, "anchor")?
+                {
+                    edits.push((span, mapped.as_bytes().to_vec()));
+                }
+            }
+            "fldSimple" if admitted[index] => {
+                if let Some(span) = word_attribute_value_span(bytes, tree, index, "instr")?
+                    && let Some(raw) = bytes.get(span.clone())
+                    && let Some(rewritten) = rewrite_bookmark_tokens_in_raw(raw, name_map)
+                {
+                    edits.push((span, rewritten));
+                }
+            }
+            "instrText"
+                if !element.empty
+                    && element.parent.is_some_and(|parent| {
+                        tree.elements[parent].word
+                            && tree.elements[parent].local == "r"
+                            && admitted[parent]
+                    }) =>
+            {
+                let span = element.open_end..element.close_start;
+                if let Some(raw) = bytes.get(span.clone())
+                    && let Some(rewritten) = rewrite_bookmark_tokens_in_raw(raw, name_map)
+                {
+                    edits.push((span, rewritten));
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+fn reconcile_renumbered_generated_bookmarks(
+    original: &Document,
+    edited: &mut Document,
+) -> Result<()> {
+    let Some(original_bytes) = original.package.get_part(&original.doc_part_name) else {
+        return Ok(());
+    };
+    let Some(edited_bytes) = edited.package.get_part(&edited.doc_part_name) else {
+        return Ok(());
+    };
+    if !original_bytes
+        .windows(13)
+        .any(|window| window == b"bookmarkStart")
+        || !edited_bytes
+            .windows(13)
+            .any(|window| window == b"bookmarkStart")
+    {
+        return Ok(());
+    }
+    let original_tree = crate::revision::XmlTree::parse(original_bytes)?;
+    let edited_tree = crate::revision::XmlTree::parse(edited_bytes)?;
+    let orig_inv = collect_main_bookmark_inventory(original_bytes, &original_tree)?;
+    let edit_inv = collect_main_bookmark_inventory(edited_bytes, &edited_tree)?;
+    if !orig_inv.valid
+        || !edit_inv.valid
+        || orig_inv.generated.is_empty()
+        || edit_inv.generated.is_empty()
+    {
+        return Ok(());
+    }
+
+    let mut matched_by_edit_idx: HashMap<usize, usize> = HashMap::new();
+    let mut shifted_prefixes: HashSet<&'static str> = HashSet::new();
+    for prefix in ["_Toc", "_Ref"] {
+        let orig_indices: Vec<usize> = orig_inv
+            .generated
+            .iter()
+            .enumerate()
+            .filter_map(|(i, rec)| (rec.prefix == prefix).then_some(i))
+            .collect();
+        let edit_indices: Vec<usize> = edit_inv
+            .generated
+            .iter()
+            .enumerate()
+            .filter_map(|(i, rec)| (rec.prefix == prefix).then_some(i))
+            .collect();
+        if orig_indices.is_empty() || edit_indices.is_empty() {
+            continue;
+        }
+        let orig_nonempty: Vec<usize> = orig_indices
+            .iter()
+            .copied()
+            .filter(|&i| !orig_inv.generated[i].paragraph_key.1.is_empty())
+            .collect();
+        let edit_nonempty: Vec<usize> = edit_indices
+            .iter()
+            .copied()
+            .filter(|&i| !edit_inv.generated[i].paragraph_key.1.is_empty())
+            .collect();
+        let orig_keys: Vec<String> = orig_nonempty
+            .iter()
+            .map(|&i| {
+                let (style, text) = &orig_inv.generated[i].paragraph_key;
+                format!("{}\0{text}", style.as_deref().unwrap_or(""))
+            })
+            .collect();
+        let edit_keys: Vec<String> = edit_nonempty
+            .iter()
+            .map(|&i| {
+                let (style, text) = &edit_inv.generated[i].paragraph_key;
+                format!("{}\0{text}", style.as_deref().unwrap_or(""))
+            })
+            .collect();
+        let pairs = lcs_pairs(&orig_keys, &edit_keys);
+        let mut prefix_shifted = false;
+        let mut matched_edit = HashSet::new();
+        for (oi_pos, ei_pos) in pairs {
+            let oi = orig_nonempty[oi_pos];
+            let ei = edit_nonempty[ei_pos];
+            matched_by_edit_idx.insert(ei, oi);
+            matched_edit.insert(ei);
+            if orig_inv.generated[oi].id != edit_inv.generated[ei].id
+                || orig_inv.generated[oi].name != edit_inv.generated[ei].name
+            {
+                prefix_shifted = true;
+            }
+        }
+        if !prefix_shifted && orig_indices.len() != edit_indices.len() {
+            for &ei in &edit_indices {
+                if matched_edit.contains(&ei) {
+                    continue;
+                }
+                let edit_rec = &edit_inv.generated[ei];
+                let collides_different = orig_indices.iter().any(|&oi| {
+                    let orig_rec = &orig_inv.generated[oi];
+                    (orig_rec.id == edit_rec.id || orig_rec.name == edit_rec.name)
+                        && orig_rec.paragraph_key != edit_rec.paragraph_key
+                });
+                if collides_different {
+                    prefix_shifted = true;
+                    break;
+                }
+            }
+        }
+        if prefix_shifted {
+            shifted_prefixes.insert(prefix);
+        }
+    }
+    if shifted_prefixes.is_empty() {
+        return Ok(());
+    }
+
+    let mut reserved_ids = orig_inv.all_ids.clone();
+    let mut reserved_names = orig_inv.all_names.clone();
+    collect_related_bookmark_keys(original, &mut reserved_ids, &mut reserved_names)?;
+
+    let mut fixed_edit_ids = HashSet::new();
+    let mut fixed_edit_names = HashSet::new();
+    collect_related_bookmark_keys(edited, &mut fixed_edit_ids, &mut fixed_edit_names)?;
+
+    let remappable_edit_ids: HashSet<i32> = edit_inv
+        .generated
+        .iter()
+        .filter(|rec| shifted_prefixes.contains(rec.prefix))
+        .map(|rec| rec.id)
+        .collect();
+    let remappable_edit_names: HashSet<&str> = edit_inv
+        .generated
+        .iter()
+        .filter(|rec| shifted_prefixes.contains(rec.prefix))
+        .map(|rec| rec.name.as_str())
+        .collect();
+    for &id in &edit_inv.all_ids {
+        if !remappable_edit_ids.contains(&id) {
+            fixed_edit_ids.insert(id);
+        }
+    }
+    for name in &edit_inv.all_names {
+        if !remappable_edit_names.contains(name.as_str()) {
+            fixed_edit_names.insert(name.clone());
+        }
+    }
+    reserved_ids.extend(fixed_edit_ids.iter().copied());
+    reserved_names.extend(fixed_edit_names.iter().cloned());
+
+    for (ei, rec) in edit_inv.generated.iter().enumerate() {
+        if !shifted_prefixes.contains(rec.prefix) {
+            continue;
+        }
+        if let Some(&oi) = matched_by_edit_idx.get(&ei) {
+            let target = &orig_inv.generated[oi];
+            if fixed_edit_ids.contains(&target.id) || fixed_edit_names.contains(&target.name) {
+                return Ok(());
+            }
+        }
+    }
+
+    let mut id_map: HashMap<i32, i32> = HashMap::new();
+    let mut name_map: HashMap<String, String> = HashMap::new();
+    let mut unmatched_indices: Vec<usize> = Vec::new();
+    for (ei, rec) in edit_inv.generated.iter().enumerate() {
+        if !shifted_prefixes.contains(rec.prefix) {
+            continue;
+        }
+        if let Some(&oi) = matched_by_edit_idx.get(&ei) {
+            let target = &orig_inv.generated[oi];
+            id_map.insert(rec.id, target.id);
+            name_map.insert(rec.name.clone(), target.name.clone());
+            reserved_ids.insert(target.id);
+            reserved_names.insert(target.name.clone());
+        } else {
+            unmatched_indices.push(ei);
+        }
+    }
+    let mut kept_unmatched_ids = HashSet::new();
+    let mut kept_unmatched_names = HashSet::new();
+    for &ei in &unmatched_indices {
+        let rec = &edit_inv.generated[ei];
+        if !reserved_ids.contains(&rec.id) {
+            reserved_ids.insert(rec.id);
+            kept_unmatched_ids.insert(ei);
+        }
+        if !reserved_names.contains(&rec.name) {
+            reserved_names.insert(rec.name.clone());
+            kept_unmatched_names.insert(ei);
+        }
+    }
+    let mut next_id = 1i32;
+    let mut next_suffix: HashMap<&'static str, u64> = HashMap::new();
+    for &ei in &unmatched_indices {
+        let rec = &edit_inv.generated[ei];
+        if !kept_unmatched_ids.contains(&ei) {
+            while reserved_ids.contains(&next_id) {
+                next_id = next_id
+                    .checked_add(1)
+                    .ok_or_else(|| Error::Other("bookmark id space exhausted".into()))?;
+            }
+            reserved_ids.insert(next_id);
+            id_map.insert(rec.id, next_id);
+        }
+        if !kept_unmatched_names.contains(&ei) {
+            let counter = next_suffix.entry(rec.prefix).or_insert(1);
+            let candidate = loop {
+                let candidate = format!("{}{}", rec.prefix, *counter);
+                *counter = counter.checked_add(1).ok_or_else(|| {
+                    Error::Other("generated bookmark name space exhausted".into())
+                })?;
+                if !reserved_names.contains(&candidate) {
+                    break candidate;
+                }
+            };
+            reserved_names.insert(candidate.clone());
+            name_map.insert(rec.name.clone(), candidate);
+        }
+    }
+
+    id_map.retain(|old, new| old != new);
+    name_map.retain(|old, new| old != new);
+    if id_map.is_empty() && name_map.is_empty() {
+        return Ok(());
+    }
+
+    let edited_admitted = edited_tree.admitted_story_elements(StoryKind::Body)?;
+    let mut main_edits = Vec::new();
+    for rec in &edit_inv.generated {
+        if !shifted_prefixes.contains(rec.prefix) {
+            continue;
+        }
+        if let Some(&new_id) = id_map.get(&rec.id) {
+            let encoded = new_id.to_string().into_bytes();
+            if let Some(span) =
+                word_attribute_value_span(edited_bytes, &edited_tree, rec.start_index, "id")?
+            {
+                main_edits.push((span, encoded.clone()));
+            }
+            if let Some(span) =
+                word_attribute_value_span(edited_bytes, &edited_tree, rec.end_index, "id")?
+            {
+                main_edits.push((span, encoded));
+            }
+        }
+        if let Some(new_name) = name_map.get(&rec.name)
+            && let Some(span) =
+                word_attribute_value_span(edited_bytes, &edited_tree, rec.start_index, "name")?
+        {
+            main_edits.push((span, new_name.as_bytes().to_vec()));
+        }
+    }
+    if !name_map.is_empty() {
+        collect_bookmark_reference_edits(
+            edited_bytes,
+            &edited_tree,
+            &edited_admitted,
+            &name_map,
+            &mut main_edits,
+        )?;
+    }
+    let updated_main = apply_byte_edits(edited_bytes, main_edits)?;
+    let doc_part_name = edited.doc_part_name.clone();
+    edited.package.set_part(&doc_part_name, updated_main);
+    let refreshed = edited
+        .package
+        .get_part(&doc_part_name)
+        .ok_or_else(|| Error::Other(format!("missing main story {doc_part_name}")))?;
+    edited.document = crate::document::DocumentModel::unproved(CT_Document::from_xml(refreshed)?);
+
+    if !name_map.is_empty() {
+        for (kind, part) in revision_story_parts(edited)? {
+            if part == doc_part_name {
+                continue;
+            }
+            let Some(bytes) = edited.package.get_part(&part) else {
+                continue;
+            };
+            let tree = crate::revision::XmlTree::parse(bytes)?;
+            let admitted = tree.admitted_story_elements(kind)?;
+            let mut edits = Vec::new();
+            collect_bookmark_reference_edits(bytes, &tree, &admitted, &name_map, &mut edits)?;
+            if !edits.is_empty() {
+                let updated = apply_byte_edits(bytes, edits)?;
+                edited.package.set_part(&part, updated);
+            }
+        }
+    }
+    Ok(())
+}
+
+struct OrderedNoteInfo {
+    id: i32,
+    body_text: String,
+    anchor_text: String,
+}
+
+fn ordered_referenced_normal_notes(
+    document: &Document,
+    part: &FootnotePart,
+    sites: &[FootnoteReferenceSite],
+) -> Result<Vec<OrderedNoteInfo>> {
+    let normal = part.normal();
+    let note_tree = crate::revision::XmlTree::parse(part.xml.as_bytes())?;
+    let mut body_by_id: HashMap<i32, String> = HashMap::new();
+    for &child in &note_tree.elements[note_tree.root].children {
+        let node = &note_tree.elements[child];
+        if !node.word || node.local != "footnote" {
+            continue;
+        }
+        if let Some(id) = note_tree
+            .word_attribute(child, "id")?
+            .and_then(|value| value.parse::<i32>().ok())
+            && normal.contains_key(&id)
+        {
+            body_by_id.insert(
+                id,
+                extract_subtree_visible_text(&part.xml, &note_tree, child),
+            );
+        }
+    }
+
+    let mut part_trees: HashMap<String, (&str, crate::revision::XmlTree<'_>)> = HashMap::new();
+    let mut seen = HashSet::new();
+    let mut ordered = Vec::new();
+    for site in sites {
+        if !normal.contains_key(&site.id) || !seen.insert(site.id) {
+            continue;
+        }
+        let body_text = body_by_id.get(&site.id).cloned().unwrap_or_default();
+        let anchor_text = if let Some(bytes) = document.package.get_part(&site.part) {
+            if !part_trees.contains_key(&site.part) {
+                let xml = std::str::from_utf8(bytes).map_err(utf8_error)?;
+                let tree = crate::revision::XmlTree::parse(bytes)?;
+                part_trees.insert(site.part.clone(), (xml, tree));
+            }
+            let (xml, tree) = &part_trees[&site.part];
+            tree.elements
+                .iter()
+                .position(|node| {
+                    node.word
+                        && node.local == "p"
+                        && node.start == site.paragraph.start
+                        && node.end == site.paragraph.end
+                })
+                .map(|p_idx| extract_subtree_visible_text(xml, tree, p_idx))
+                .unwrap_or_default()
+        } else {
+            String::new()
+        };
+        ordered.push(OrderedNoteInfo {
+            id: site.id,
+            body_text,
+            anchor_text,
+        });
+    }
+    Ok(ordered)
+}
+
+fn reconcile_shifted_footnote_ids(original: &Document, edited: &mut Document) -> Result<()> {
+    let (Some(left), Some(right)) = (FootnotePart::of(original)?, FootnotePart::of(edited)?) else {
+        return Ok(());
+    };
+    if left.name != right.name
+        || left.retained_shell()? != right.retained_shell()?
+        || left.retained_records()? != right.retained_records()?
+    {
+        return Ok(());
+    }
+    if !validate_footnote_custody(original, &crate::revision::RevisionScope::All)?.is_empty()
+        || !validate_footnote_custody(edited, &crate::revision::RevisionScope::All)?.is_empty()
+    {
+        return Ok(());
+    }
+    let default_options = ComparisonOptions::default();
+    if modeled_revision_count_with_options(left.xml.as_bytes(), &default_options)? > 0
+        || modeled_revision_count_with_options(right.xml.as_bytes(), &default_options)? > 0
+    {
+        return Ok(());
+    }
+    let left_refs = footnote_reference_sites(original, None)?;
+    let right_refs = footnote_reference_sites(edited, None)?;
+    if left_refs.iter().any(|site| site.revision.is_some())
+        || right_refs.iter().any(|site| site.revision.is_some())
+    {
+        return Ok(());
+    }
+
+    let orig_notes = ordered_referenced_normal_notes(original, &left, &left_refs)?;
+    let edit_notes = ordered_referenced_normal_notes(edited, &right, &right_refs)?;
+    if orig_notes.is_empty() || edit_notes.is_empty() {
+        return Ok(());
+    }
+
+    let orig_body_by_id: HashMap<i32, &str> = orig_notes
+        .iter()
+        .map(|note| (note.id, note.body_text.as_str()))
+        .collect();
+    if edit_notes.iter().all(|note| {
+        orig_body_by_id
+            .get(&note.id)
+            .is_none_or(|orig_body| *orig_body == note.body_text.as_str())
+    }) {
+        return Ok(());
+    }
+
+    // Pass 1: order-preserving LCS on non-empty footnote body text.
+    let orig_nonempty: Vec<usize> = orig_notes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, note)| (!note.body_text.is_empty()).then_some(i))
+        .collect();
+    let edit_nonempty: Vec<usize> = edit_notes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, note)| (!note.body_text.is_empty()).then_some(i))
+        .collect();
+    let orig_bodies: Vec<String> = orig_nonempty
+        .iter()
+        .map(|&i| orig_notes[i].body_text.clone())
+        .collect();
+    let edit_bodies: Vec<String> = edit_nonempty
+        .iter()
+        .map(|&i| edit_notes[i].body_text.clone())
+        .collect();
+    let pass1: Vec<(usize, usize)> = lcs_pairs(&orig_bodies, &edit_bodies)
+        .into_iter()
+        .map(|(oi, ei)| (orig_nonempty[oi], edit_nonempty[ei]))
+        .collect();
+
+    // Pass 2: match remaining notes inside Pass-1 gaps by non-empty anchor paragraph text.
+    let mut matched: Vec<(usize, usize)> = Vec::new();
+    let mut orig_start = 0usize;
+    let mut edit_start = 0usize;
+    for &(oi_end, ei_end) in pass1
+        .iter()
+        .chain(std::iter::once(&(orig_notes.len(), edit_notes.len())))
+    {
+        let gap_orig: Vec<usize> = (orig_start..oi_end)
+            .filter(|&i| !orig_notes[i].anchor_text.is_empty())
+            .collect();
+        let gap_edit: Vec<usize> = (edit_start..ei_end)
+            .filter(|&i| !edit_notes[i].anchor_text.is_empty())
+            .collect();
+        if !gap_orig.is_empty() && !gap_edit.is_empty() {
+            let orig_anchors: Vec<String> = gap_orig
+                .iter()
+                .map(|&i| orig_notes[i].anchor_text.clone())
+                .collect();
+            let edit_anchors: Vec<String> = gap_edit
+                .iter()
+                .map(|&i| edit_notes[i].anchor_text.clone())
+                .collect();
+            for (go, ge) in lcs_pairs(&orig_anchors, &edit_anchors) {
+                matched.push((gap_orig[go], gap_edit[ge]));
+            }
+        }
+        if oi_end < orig_notes.len() && ei_end < edit_notes.len() {
+            matched.push((oi_end, ei_end));
+            orig_start = oi_end + 1;
+            edit_start = ei_end + 1;
+        }
+    }
+
+    if !matched
+        .iter()
+        .any(|&(oi, ei)| orig_notes[oi].id != edit_notes[ei].id)
+    {
+        return Ok(());
+    }
+
+    // Verify that matched owners appear in the same relative order in word/footnotes.xml.
+    let matched_orig_for_edit: HashMap<i32, i32> = matched
+        .iter()
+        .map(|&(oi, ei)| (edit_notes[ei].id, orig_notes[oi].id))
+        .collect();
+    let matched_orig_ids: HashSet<i32> = matched_orig_for_edit.values().copied().collect();
+    let left_matched_order: Vec<i32> = left
+        .owners
+        .iter()
+        .filter_map(|owner| owner.id.filter(|id| matched_orig_ids.contains(id)))
+        .collect();
+    let right_matched_order: Vec<i32> = right
+        .owners
+        .iter()
+        .filter_map(|owner| {
+            owner
+                .id
+                .and_then(|id| matched_orig_for_edit.get(&id).copied())
+        })
+        .collect();
+    if left_matched_order != right_matched_order {
+        return Ok(());
+    }
+
+    let referenced_edit_ids: HashSet<i32> = edit_notes.iter().map(|note| note.id).collect();
+    let fixed_edit_ids: HashSet<i32> = right
+        .owners
+        .iter()
+        .filter_map(|owner| owner.id.filter(|id| !referenced_edit_ids.contains(id)))
+        .collect();
+    if matched_orig_for_edit
+        .values()
+        .any(|orig_id| fixed_edit_ids.contains(orig_id))
+    {
+        return Ok(());
+    }
+    let mut reserved_ids: HashSet<i32> = left.owners.iter().filter_map(|owner| owner.id).collect();
+    reserved_ids.extend(fixed_edit_ids.iter().copied());
+
+    let mut id_map: HashMap<i32, i32> = HashMap::new();
+    let mut unmatched_edit_ids: Vec<i32> = Vec::new();
+    for note in &edit_notes {
+        if let Some(&orig_id) = matched_orig_for_edit.get(&note.id) {
+            id_map.insert(note.id, orig_id);
+            reserved_ids.insert(orig_id);
+        } else {
+            unmatched_edit_ids.push(note.id);
+        }
+    }
+    let mut kept_unmatched = HashSet::new();
+    for &edit_id in &unmatched_edit_ids {
+        if !reserved_ids.contains(&edit_id) {
+            reserved_ids.insert(edit_id);
+            kept_unmatched.insert(edit_id);
+        }
+    }
+    let mut next_id = 1i32;
+    for edit_id in unmatched_edit_ids {
+        if kept_unmatched.contains(&edit_id) {
+            continue;
+        }
+        while reserved_ids.contains(&next_id) {
+            next_id = next_id
+                .checked_add(1)
+                .ok_or_else(|| Error::Other("footnote id space exhausted".into()))?;
+        }
+        reserved_ids.insert(next_id);
+        id_map.insert(edit_id, next_id);
+    }
+
+    id_map.retain(|old, new| old != new);
+    if id_map.is_empty() {
+        return Ok(());
+    }
+
+    // Rewrite word/footnotes.xml normal footnote IDs simultaneously.
+    let right_normal = right.normal();
+    let note_bytes = right.xml.as_bytes();
+    let note_tree = crate::revision::XmlTree::parse(note_bytes)?;
+    let mut note_edits = Vec::new();
+    for &child in &note_tree.elements[note_tree.root].children {
+        let node = &note_tree.elements[child];
+        if !node.word || node.local != "footnote" {
+            continue;
+        }
+        if let Some(id) = note_tree
+            .word_attribute(child, "id")?
+            .and_then(|value| value.parse::<i32>().ok())
+            && right_normal.contains_key(&id)
+            && let Some(&new_id) = id_map.get(&id)
+            && let Some(span) = word_attribute_value_span(note_bytes, &note_tree, child, "id")?
+        {
+            note_edits.push((span, new_id.to_string().into_bytes()));
+        }
+    }
+    let updated_notes = apply_byte_edits(note_bytes, note_edits)?;
+    edited.package.set_part(&right.name, updated_notes);
+
+    // Rewrite all admitted <w:footnoteReference w:id="..."/> in every reference story part.
+    let mut parts = vec![(StoryKind::Body, edited.doc_part_name.clone())];
+    parts.extend(
+        revision_story_parts(edited)?
+            .into_iter()
+            .filter(|(kind, _)| !matches!(kind, StoryKind::Footnote | StoryKind::Endnote)),
+    );
+    parts.sort_by(|left_part, right_part| left_part.1.cmp(&right_part.1));
+    parts.dedup_by(|left_part, right_part| left_part.1 == right_part.1);
+
+    let doc_part_name = edited.doc_part_name.clone();
+    let mut main_updated = false;
+    for (kind, part) in parts {
+        let Some(bytes) = edited.package.get_part(&part) else {
+            continue;
+        };
+        if !bytes
+            .windows(17)
+            .any(|window| window == b"footnoteReference")
+        {
+            continue;
+        }
+        let tree = crate::revision::XmlTree::parse(bytes)?;
+        let admitted = tree.admitted_story_elements(kind)?;
+        let mut edits = Vec::new();
+        for (index, element) in tree.elements.iter().enumerate() {
+            if !element.word || element.local != "footnoteReference" {
+                continue;
+            }
+            let Some(_run_index) = element.parent.filter(|&parent| {
+                tree.elements[parent].word && tree.elements[parent].local == "r" && admitted[parent]
+            }) else {
+                continue;
+            };
+            if let Some(id) = tree
+                .word_attribute(index, "id")?
+                .and_then(|value| value.parse::<i32>().ok())
+                && let Some(&new_id) = id_map.get(&id)
+                && let Some(span) = word_attribute_value_span(bytes, &tree, index, "id")?
+            {
+                edits.push((span, new_id.to_string().into_bytes()));
+            }
+        }
+        if !edits.is_empty() {
+            let updated = apply_byte_edits(bytes, edits)?;
+            edited.package.set_part(&part, updated);
+            if part == doc_part_name {
+                main_updated = true;
+            }
+        }
+    }
+    if main_updated {
+        let refreshed = edited
+            .package
+            .get_part(&doc_part_name)
+            .ok_or_else(|| Error::Other(format!("missing main story {doc_part_name}")))?;
+        edited.document =
+            crate::document::DocumentModel::unproved(CT_Document::from_xml(refreshed)?);
     }
     Ok(())
 }
@@ -75280,20 +76415,22 @@ mod tests {
                 "<w:p><w:r><w:t xml:space='preserve'>{prefix}</w:t></w:r><w:hyperlink w:anchor='target'><w:r><w:t>the site</w:t></w:r></w:hyperlink></w:p>"
             )
         };
+        // Generated `_Toc*`/`_Ref*` heading renumbering is reconciled by F-X421;
+        // non-generated custom bookmark renumbering still refuses atomically.
         let left = format!(
             "{}{}{}{}",
-            h("Alpha", 1, "_Toc1"),
+            h("Alpha", 1, "Custom1"),
             p("First body."),
-            h("Beta", 2, "_Toc2"),
+            h("Beta", 2, "Custom2"),
             p("Second body.")
         );
         let right = format!(
             "{}{}{}{}{}{}",
-            h("New", 1, "_Toc1"),
+            h("New", 1, "Custom1"),
             p("New body."),
-            h("Alpha", 2, "_Toc2"),
+            h("Alpha", 2, "Custom2"),
             p("First body."),
-            h("Beta", 3, "_Toc3"),
+            h("Beta", 3, "Custom3"),
             p("Second body.")
         );
         let mut cases = vec![("producer-renumbered".to_owned(), left, right, None)];

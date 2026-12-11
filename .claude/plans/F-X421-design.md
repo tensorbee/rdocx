@@ -89,10 +89,10 @@ Expected unchanged (`49/49` hashes identical).
 
 ## Implementation checklist
 
-- [ ] Implement renumbered generated heading bookmark reconciliation (`#453`) in `crates/rdocx/src/comparison.rs`.
-- [ ] Implement shifted footnote ID reconciliation (`#430`) in `crates/rdocx/src/comparison.rs`.
-- [ ] Add `fx421_*` tests covering both cases, all granularities, `accept_all`/`reject_all`, validation and negative controls.
-- [ ] Update HLD03 and HLD12, run `/microscope F-X421 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X421`.
+- [x] Implement renumbered generated heading bookmark reconciliation (`#453`) in `crates/rdocx/src/comparison.rs`.
+- [x] Implement shifted footnote ID reconciliation (`#430`) in `crates/rdocx/src/comparison.rs`.
+- [x] Add `fx421_*` tests covering both cases, all granularities, `accept_all`/`reject_all`, validation and negative controls.
+- [x] Update HLD03 and HLD12, run `/microscope F-X421 --working` (including `hygiene`) to `0/0/0` and `/verify --scoped F-X421`.
 
 ## Open questions
 
