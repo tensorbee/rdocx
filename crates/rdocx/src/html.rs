@@ -572,9 +572,68 @@ struct MarkdownHtmlProjection {
     source_elements: Vec<(&'static str, Range<usize>)>,
 }
 
+fn markdown_emphasis(text: &str) -> Option<(pulldown_cmark::TagEnd, bool)> {
+    use pulldown_cmark::TagEnd;
+    match text {
+        "<strong>" => Some((TagEnd::Strong, true)),
+        "</strong>" => Some((TagEnd::Strong, false)),
+        "<em>" => Some((TagEnd::Emphasis, true)),
+        "</em>" => Some((TagEnd::Emphasis, false)),
+        "<del>" => Some((TagEnd::Strikethrough, true)),
+        "</del>" => Some((TagEnd::Strikethrough, false)),
+        _ => None,
+    }
+}
+
+fn markdown_drop(
+    diagnostics: &mut Vec<HtmlDiagnostic>,
+    range: &Range<usize>,
+    limit: usize,
+) -> Result<()> {
+    if diagnostics.len() >= limit {
+        return Err(html_error("input", "Markdown exceeds its diagnostic limit"));
+    }
+    diagnostics.push(HtmlDiagnostic {
+        location: format!("bytes {}..{}", range.start, range.end),
+        property: None,
+        message: "dropped raw Markdown HTML".to_owned(),
+    });
+    Ok(())
+}
+
+// The flag identifies only a still-live exact opening. At a hard scan cut its
+// eventual pair is unknown, so it cannot contribute a guessed drop diagnostic.
+fn markdown_segment_diagnostics(
+    segment: &[(pulldown_cmark::Event<'_>, Range<usize>, bool)],
+    diagnostics: &mut Vec<HtmlDiagnostic>,
+    limit: usize,
+) -> Result<()> {
+    for (event, range, unresolved) in segment {
+        if !unresolved
+            && matches!(
+                event,
+                pulldown_cmark::Event::Html(_) | pulldown_cmark::Event::InlineHtml(_)
+            )
+        {
+            markdown_drop(diagnostics, range, limit)?;
+        }
+    }
+    Ok(())
+}
+
+// Test-only observations are taken after the original charge and before any
+// conversion or cut arbitration. They do not request another parser event.
+#[cfg(test)]
+type F351Visit = (usize, Range<usize>, usize, bool);
+#[cfg(test)]
+std::thread_local! {
+    static F351_MARKDOWN_VISITS: std::cell::RefCell<Option<Vec<F351Visit>>> = const {
+        std::cell::RefCell::new(None)
+    };
+}
+
 fn project_markdown(markdown: &str, limits: Limits) -> Result<MarkdownHtmlProjection> {
     use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
-
     if markdown.len() > limits.input_bytes {
         return Err(html_error("input", "Markdown input exceeds its byte limit"));
     }
@@ -584,41 +643,61 @@ fn project_markdown(markdown: &str, limits: Limits) -> Result<MarkdownHtmlProjec
     let mut retained_text = 0_usize;
     let mut event_count = 0_usize;
     let mut image_depth = 0_usize;
+    let mut break_context = 0_usize;
     let mut source_elements = Vec::new();
+    let mut parents = Vec::new();
+    let mut segment: Vec<(Event<'_>, Range<usize>, bool)> = Vec::new();
+    let mut openings: Vec<(usize, usize, TagEnd)> = Vec::new();
     let options = Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH;
-    for (event, range) in Parser::new_ext(markdown, options).into_offset_iter() {
-        event_count = event_count
-            .checked_add(1)
-            .ok_or_else(|| html_error("input", "Markdown event count overflowed"))?;
-        if event_count > limits.nodes {
-            return Err(html_error("input", "Markdown exceeds its event limit"));
-        }
-        match &event {
-            Event::Start(_) => {
-                depth = depth
-                    .checked_add(1)
-                    .ok_or_else(|| html_error("input", "Markdown nesting overflowed"))?;
-                if depth > limits.depth {
-                    return Err(html_error("input", "Markdown exceeds its nesting limit"));
+    for (mut event, range) in Parser::new_ext(markdown, options).into_offset_iter() {
+        let scanned: Result<()> = (|| {
+            event_count = event_count
+                .checked_add(1)
+                .ok_or_else(|| html_error("input", "Markdown event count overflowed"))?;
+            if event_count > limits.nodes {
+                return Err(html_error("input", "Markdown exceeds its event limit"));
+            }
+            match &event {
+                Event::Start(_) => {
+                    depth = depth
+                        .checked_add(1)
+                        .ok_or_else(|| html_error("input", "Markdown nesting overflowed"))?;
+                    if depth > limits.depth {
+                        return Err(html_error("input", "Markdown exceeds its nesting limit"));
+                    }
                 }
-            }
-            Event::End(_) => {
-                depth = depth
-                    .checked_sub(1)
-                    .ok_or_else(|| html_error("input", "Markdown event nesting is unbalanced"))?;
-            }
-            Event::Text(text) | Event::Code(text) | Event::Html(text) | Event::InlineHtml(text) => {
-                retained_text = retained_text
-                    .checked_add(text.len())
-                    .ok_or_else(|| html_error("input", "Markdown retained text overflowed"))?;
-                if retained_text > limits.retained_text {
-                    return Err(html_error(
-                        "input",
-                        "Markdown exceeds its retained text limit",
-                    ));
+                Event::End(_) => {
+                    depth = depth.checked_sub(1).ok_or_else(|| {
+                        html_error("input", "Markdown event nesting is unbalanced")
+                    })?;
                 }
+                Event::Text(text)
+                | Event::Code(text)
+                | Event::Html(text)
+                | Event::InlineHtml(text) => {
+                    retained_text = retained_text
+                        .checked_add(text.len())
+                        .ok_or_else(|| html_error("input", "Markdown retained text overflowed"))?;
+                    if retained_text > limits.retained_text {
+                        return Err(html_error(
+                            "input",
+                            "Markdown exceeds its retained text limit",
+                        ));
+                    }
+                }
+                _ => {}
             }
-            _ => {}
+            Ok(())
+        })();
+        #[cfg(test)]
+        F351_MARKDOWN_VISITS.with(|visits| {
+            if let Some(visits) = visits.borrow_mut().as_mut() {
+                visits.push((event_count, range.clone(), retained_text, scanned.is_err()));
+            }
+        });
+        if let Err(error) = scanned {
+            markdown_segment_diagnostics(&segment, &mut diagnostics, limits.diagnostics)?;
+            return Err(error);
         }
         match &event {
             Event::Start(Tag::Image { .. }) => {
@@ -633,19 +712,88 @@ fn project_markdown(markdown: &str, limits: Limits) -> Result<MarkdownHtmlProjec
             }
             _ => {}
         }
-        if matches!(event, Event::Html(_) | Event::InlineHtml(_)) {
-            if diagnostics.len() >= limits.diagnostics {
-                return Err(html_error("input", "Markdown exceeds its diagnostic limit"));
+        // Charge the original raw event before admitting only the writer's
+        // exact heading/cell spelling. A break never changes the tag stack.
+        match &event {
+            Event::Start(Tag::Heading { .. } | Tag::TableCell) => {
+                break_context = break_context
+                    .checked_add(1)
+                    .ok_or_else(|| html_error("input", "Markdown nesting overflowed"))?;
             }
-            diagnostics.push(HtmlDiagnostic {
-                location: format!("bytes {}..{}", range.start, range.end),
-                property: None,
-                message: "dropped raw Markdown HTML".to_owned(),
-            });
+            Event::End(TagEnd::Heading(_) | TagEnd::TableCell) => {
+                break_context = break_context
+                    .checked_sub(1)
+                    .ok_or_else(|| html_error("input", "Markdown event nesting is unbalanced"))?;
+            }
+            Event::InlineHtml(text)
+                if text.as_ref() == "<br>" && break_context > 0 && image_depth == 0 =>
+            {
+                event = Event::HardBreak;
+            }
+            _ => {}
+        }
+        match &event {
+            Event::Start(_) => parents.push(event_count),
+            Event::End(_) => {
+                if let Some(parent) = parents.pop() {
+                    while openings
+                        .last()
+                        .is_some_and(|(owner, _, _)| *owner == parent)
+                    {
+                        let (_, index, _) = openings.pop().expect("checked live opening");
+                        segment[index].2 = false;
+                    }
+                }
+            }
+            _ => {}
+        }
+        let candidate = match &event {
+            Event::InlineHtml(text) => markdown_emphasis(text),
+            _ => None,
+        };
+        if !segment.is_empty() || candidate.is_some_and(|(_, opening)| opening) {
+            let parent = parents.last().copied().unwrap_or(0);
+            let mut unresolved = false;
+            if let Some((mark, opening)) = candidate {
+                if opening {
+                    unresolved = true;
+                    openings.push((parent, segment.len(), mark));
+                } else if openings
+                    .last()
+                    .is_some_and(|(owner, _, expected)| *owner == parent && *expected == mark)
+                {
+                    let (_, index, _) = openings.pop().expect("checked matching opening");
+                    let start = match mark {
+                        TagEnd::Strong => Tag::Strong,
+                        TagEnd::Emphasis => Tag::Emphasis,
+                        TagEnd::Strikethrough => Tag::Strikethrough,
+                        _ => unreachable!("only exact emphasis candidates"),
+                    };
+                    segment[index].0 = Event::Start(start);
+                    segment[index].2 = false;
+                    event = Event::End(mark);
+                }
+            }
+            segment.push((event, range, unresolved));
+            if openings.is_empty() {
+                markdown_segment_diagnostics(&segment, &mut diagnostics, limits.diagnostics)?;
+                events.extend(segment.drain(..).filter_map(|(event, _, _)| {
+                    (!matches!(event, Event::Html(_) | Event::InlineHtml(_))).then_some(event)
+                }));
+            }
+        } else if matches!(event, Event::Html(_) | Event::InlineHtml(_)) {
+            markdown_drop(&mut diagnostics, &range, limits.diagnostics)?;
         } else {
             events.push(event);
         }
     }
+    for (_, index, _) in openings {
+        segment[index].2 = false;
+    }
+    markdown_segment_diagnostics(&segment, &mut diagnostics, limits.diagnostics)?;
+    events.extend(segment.into_iter().filter_map(|(event, _, _)| {
+        (!matches!(event, Event::Html(_) | Event::InlineHtml(_))).then_some(event)
+    }));
     if depth != 0 {
         return Err(html_error("input", "Markdown event nesting is unbalanced"));
     }
@@ -1285,24 +1433,26 @@ fn paragraph_mhtml_losses(
             ParagraphItemRef::CommentRangeEnd { .. } => "dropped Word comment range end",
             ParagraphItemRef::BookmarkStart { .. } => "dropped Word bookmark start",
             ParagraphItemRef::BookmarkEnd { .. } => "dropped Word bookmark end",
-            ParagraphItemRef::UnsupportedXml(raw) => match CT_P::raw_run_wrapper_content(raw) {
-                Some(content) => {
-                    let location = format!("{location}/item[{index}]");
-                    push_mhtml_loss(
-                        diagnostics,
-                        location.clone(),
-                        "flattened Word smart tag or custom XML element",
-                    )?;
-                    paragraph_mhtml_losses(
-                        document,
-                        ParagraphRef { inner: &content },
-                        &format!("{location}/paragraph"),
-                        diagnostics,
-                    )?;
-                    continue;
+            ParagraphItemRef::UnsupportedXml(raw) => {
+                match paragraph.inner.raw_run_wrapper_content_in(raw) {
+                    Some(content) => {
+                        let location = format!("{location}/item[{index}]");
+                        push_mhtml_loss(
+                            diagnostics,
+                            location.clone(),
+                            "flattened Word smart tag or custom XML element",
+                        )?;
+                        paragraph_mhtml_losses(
+                            document,
+                            ParagraphRef { inner: &content },
+                            &format!("{location}/paragraph"),
+                            diagnostics,
+                        )?;
+                        continue;
+                    }
+                    None => "dropped unsupported Word paragraph XML",
                 }
-                None => "dropped unsupported Word paragraph XML",
-            },
+            }
         };
         push_mhtml_loss(diagnostics, format!("{location}/item[{index}]"), message)?;
     }
@@ -1710,7 +1860,7 @@ fn to_mhtml_with_limits(document: &Document, limits: MhtmlLimits) -> Result<Mhtm
         diagnostics: _,
     } = from_mhtml_with_limits(&output, limits)?;
     let bytes = document.to_bytes()?;
-    Document::from_bytes(&bytes)?;
+    Document::validate_bytes(&bytes)?;
     Ok(MhtmlWriteResult {
         bytes: output,
         diagnostics,
@@ -3318,18 +3468,21 @@ impl Importer<'_> {
             ));
         }
         let ordered = list.value().name() == "ol";
-        let list_id = list_id.unwrap_or_else(|| {
-            let levels: Vec<_> = (0..9)
-                .map(|_| {
-                    if ordered {
-                        ListLevel::decimal()
-                    } else {
-                        ListLevel::bullet()
-                    }
-                })
-                .collect();
-            self.document.add_list_definition(&levels)
-        });
+        let list_id = match list_id {
+            Some(id) => id,
+            None => {
+                let levels: Vec<_> = (0..9)
+                    .map(|_| {
+                        if ordered {
+                            ListLevel::decimal()
+                        } else {
+                            ListLevel::bullet()
+                        }
+                    })
+                    .collect();
+                self.document.stage_list_definition(&levels)?
+            }
+        };
         let mut spec = if ordered {
             ListLevel::decimal()
         } else {
@@ -3715,7 +3868,15 @@ impl Importer<'_> {
                 let mut cell = CT_Tc::new();
                 cell.content.clear();
                 {
-                    let mut facade = Cell { inner: &mut cell };
+                    let mut facade = Cell {
+                        inner: &mut cell,
+                        styles: &self.document.styles,
+                        default_table_style: self
+                            .document
+                            .settings
+                            .as_deref()
+                            .and_then(|settings| settings.default_table_style()),
+                    };
                     if model_cell.span > 1 {
                         facade.set_grid_span(model_cell.span as u32);
                     }
@@ -3967,7 +4128,7 @@ impl Importer<'_> {
                             )?
                         } else {
                             self.document
-                                .embed_image(&resource.bytes, &resource.filename)
+                                .stage_embedded_image(&resource.bytes, &resource.filename)?
                         };
                         self.embedded_images
                             .insert(source.to_owned(), rel_id.clone());
@@ -4141,7 +4302,7 @@ impl Importer<'_> {
                     self.document
                         .add_html_hyperlink_relationship_to_story(story, url)?
                 } else {
-                    self.document.add_hyperlink_relationship(url)
+                    self.document.stage_hyperlink_relationship(url)?
                 };
                 hyperlink_ids.insert(url.clone(), relationship_id);
             }
@@ -4340,7 +4501,12 @@ impl Importer<'_> {
     }
 
     fn finish(mut self) -> Result<HtmlReadResult> {
-        self.document.document.body.content.append(&mut self.output);
+        // The fragment-owned output is wrapped as it is installed.
+        self.document
+            .document
+            .body
+            .content
+            .extend(self.output.drain(..).map(std::sync::Arc::new));
         let bytes = self.document.to_bytes()?;
         let document = Document::from_bytes(&bytes)?;
         Ok(HtmlReadResult {
@@ -5406,7 +5572,7 @@ mod tests {
                 );
             }
         }
-        let numbering = reopened.numbering.as_ref().unwrap();
+        let numbering = reopened.numbering.as_deref().unwrap();
         for definition in &old_numbering.abstract_nums {
             assert!(numbering.abstract_nums.contains(definition));
         }
@@ -5470,14 +5636,14 @@ mod tests {
             "Cell"
         );
         assert!(matches!(
-            imported.document.body.content[2],
+            imported.document.body.content[2].as_ref(),
             BodyContent::Table(_)
         ));
         assert_eq!(imported.tables().len(), 1);
-        let BodyContent::Paragraph(first) = &imported.document.body.content[0] else {
+        let BodyContent::Paragraph(first) = imported.document.body.content[0].as_ref() else {
             panic!("first item")
         };
-        let BodyContent::Paragraph(second) = &imported.document.body.content[1] else {
+        let BodyContent::Paragraph(second) = imported.document.body.content[1].as_ref() else {
             panic!("continuation")
         };
         assert!(
@@ -5520,7 +5686,8 @@ mod tests {
         .document;
         assert_eq!(imported.document.body.content.len(), 3);
         for (index, expected) in [(0, "CustomHeading"), (1, "CustomQuote")] {
-            let BodyContent::Paragraph(paragraph) = &imported.document.body.content[index] else {
+            let BodyContent::Paragraph(paragraph) = imported.document.body.content[index].as_ref()
+            else {
                 panic!("paragraph expected")
             };
             assert_eq!(
@@ -6324,5 +6491,1443 @@ mod tests {
             )
             .is_ok()
         );
+    }
+
+    #[test]
+    fn f344_priority15_original_event_premises_and_errors() {
+        use pulldown_cmark::{Event, Options, Parser};
+        let d = "Markdown exceeds its diagnostic limit";
+        let r = "Markdown exceeds its retained text limit";
+        let ev = "Markdown exceeds its event limit";
+        let out = "Markdown HTML projection exceeds its byte limit";
+        let input_error = "Markdown input exceeds its byte limit";
+        let base = Limits::default();
+        let rows = [
+            (
+                "P1",
+                "<b>x</b>abcdefghij",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 8,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P2",
+                "<b>x</b>abcdefghij",
+                Limits {
+                    diagnostics: 1,
+                    retained_text: 8,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P3",
+                "<b>x",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 2,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P4",
+                "<b>x",
+                Limits {
+                    diagnostics: 0,
+                    nodes: 1,
+                    ..base
+                },
+                ev,
+            ),
+            (
+                "P5",
+                "<b>x</b> *y*",
+                Limits {
+                    diagnostics: 0,
+                    depth: 1,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P6",
+                "<em>x</em>abcdefghij",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 10,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P7",
+                "<em>abcdefghij",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 4,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P8",
+                "<em>abcdefghij</em>",
+                Limits {
+                    diagnostics: 0,
+                    retained_text: 4,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P9",
+                "<em><b>abcdefghij",
+                Limits {
+                    diagnostics: 1,
+                    retained_text: 7,
+                    ..base
+                },
+                r,
+            ),
+            (
+                "P10",
+                "<em>x",
+                Limits {
+                    diagnostics: 0,
+                    nodes: 2,
+                    ..base
+                },
+                ev,
+            ),
+            (
+                "P11",
+                "<em>x",
+                Limits {
+                    diagnostics: 0,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P12",
+                "<em>x\n\ny</em>",
+                Limits {
+                    diagnostics: 1,
+                    ..base
+                },
+                d,
+            ),
+            (
+                "P13",
+                "<b>x</b>",
+                Limits {
+                    input_bytes: 8,
+                    diagnostics: 2,
+                    retained_text: 8,
+                    ..base
+                },
+                out,
+            ),
+            (
+                "P14",
+                "<em>x</em>",
+                Limits {
+                    input_bytes: 10,
+                    diagnostics: 0,
+                    retained_text: 10,
+                    ..base
+                },
+                out,
+            ),
+            (
+                "P15",
+                "<em>x</em>",
+                Limits {
+                    input_bytes: 9,
+                    diagnostics: 0,
+                    ..base
+                },
+                input_error,
+            ),
+        ];
+        let mut wrong = Vec::new();
+        for (id, input, limits, expected) in rows {
+            let events = Parser::new_ext(
+                input,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+            )
+            .into_offset_iter()
+            .collect::<Vec<_>>();
+            let raw = events
+                .iter()
+                .filter_map(|(event, range)| match event {
+                    Event::InlineHtml(s) => Some((s.as_ref(), range.clone())),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            assert!(
+                !raw.is_empty(),
+                "{id} must have actual InlineHtml membership"
+            );
+            for (text, range) in &raw {
+                assert_eq!(&input[range.clone()], *text, "{id}");
+            }
+            assert!(matches!(events[0].0, Event::Start(_)));
+            println!("F344_PRIORITY_PREMISE {id} input={input:?} raw={raw:?} events={events:?}");
+            let actual = super::project_markdown(input, limits)
+                .err()
+                .map(|e| match e {
+                    crate::Error::Html { location, message } => (location, message),
+                    other => panic!("{id}: unexpected {other}"),
+                });
+            println!("F344_PRIORITY {id} actual={actual:?} expected={expected}");
+            if actual != Some(("input".to_owned(), expected.to_owned())) {
+                wrong.push((id, actual, expected));
+            }
+        }
+        assert!(wrong.is_empty(), "F344 priority mismatches {wrong:?}");
+    }
+
+    #[test]
+    fn f344_public_combined_fixture_has_real_separate_producer_counts() {
+        use pulldown_cmark::{Event, Options, Parser};
+        for count in [9999, 10000] {
+            let input = format!("x{}![alt](missing.png)", "<!--c-->".repeat(count));
+            let events = Parser::new_ext(
+                &input,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+            )
+            .collect::<Vec<_>>();
+            assert_eq!(
+                events
+                    .iter()
+                    .filter(|e| matches!(e, Event::InlineHtml(_)))
+                    .count(),
+                count
+            );
+            assert!(events.len() < Limits::default().nodes);
+            let projected = super::project_markdown(&input, Limits::default()).unwrap();
+            assert_eq!(projected.diagnostics.len(), count);
+            let imported = Document::from_html_with_options(&projected.html, None, &[]).unwrap();
+            assert_eq!(imported.diagnostics.len(), 1);
+            assert!(
+                imported.diagnostics[0]
+                    .message
+                    .contains("unresolved HTML image")
+            );
+            println!(
+                "F344_COMBINED_PREMISE raw={count} events={} projection_diagnostics={} actual_html_diagnostics={}",
+                events.len(),
+                projected.diagnostics.len(),
+                imported.diagnostics.len()
+            );
+        }
+    }
+
+    #[test]
+    fn f344_projection_exact_spellings_and_container_boundaries() {
+        for (input, html, drops) in [
+            ("<strong>a</strong>", "<p><strong>a</strong></p>\n", 0),
+            ("<em>a</em>", "<p><em>a</em></p>\n", 0),
+            ("<del>a</del>", "<p><del>a</del></p>\n", 0),
+            ("<STRONG>a</STRONG>", "<p>a</p>\n", 2),
+            ("<b>a</b>", "<p>a</p>\n", 2),
+            ("<strong class=\"x\">a</strong>", "<p>a</p>\n", 2),
+            ("<strong>a", "<p>a</p>\n", 1),
+            ("*<strong>a*</strong>", "<p><em>a</em></p>\n", 2),
+            ("<strong>*a</strong>*", "<p><em>a</em></p>\n", 2),
+            ("<strong><em>a</strong></em>", "<p><em>a</em></p>\n", 2),
+            ("<em>a\n\nb</em>", "<p>a</p>\n<p>b</p>\n", 2),
+            ("x<strong></strong>y", "<p>x<strong></strong>y</p>\n", 0),
+        ] {
+            let projected = super::project_markdown(input, Limits::default()).unwrap();
+            println!(
+                "F344_PROJECTION input={input:?} html={:?} diagnostics={:?}",
+                projected.html, projected.diagnostics
+            );
+            assert_eq!(projected.html, html, "{input}");
+            assert_eq!(projected.diagnostics.len(), drops, "{input}");
+        }
+        let input = "é<b>x</b><em>y</em>![a](missing.png)";
+        let imported = Document::from_markdown(input).unwrap();
+        assert_eq!(
+            imported
+                .diagnostics
+                .iter()
+                .map(|d| d.location.as_str())
+                .collect::<Vec<_>>(),
+            ["bytes 2..5", "bytes 6..10", "bytes 20..37"]
+        );
+        assert_eq!(imported.diagnostics[0].message, "dropped raw Markdown HTML");
+        assert_eq!(imported.diagnostics[1].message, "dropped raw Markdown HTML");
+        assert!(
+            imported.diagnostics[2]
+                .message
+                .contains("unresolved HTML image")
+        );
+    }
+
+    #[test]
+    fn f344_real_dom_boundary_and_default_deep_refusal() {
+        let nested = |n| format!("{}a{}", "<em>".repeat(n), "</em>".repeat(n));
+        let sample = super::project_markdown(&nested(250), Limits::default()).unwrap();
+        let dom = scraper::Html::parse_fragment(&sample.html);
+        let actual_depth = dom
+            .tree
+            .nodes()
+            .map(|node| node.ancestors().count() + 1)
+            .max()
+            .unwrap();
+        assert!(actual_depth <= Limits::default().depth);
+        let near = 250 + Limits::default().depth - actual_depth;
+        let html = super::project_markdown(&nested(near), Limits::default()).unwrap();
+        let dom = scraper::Html::parse_fragment(&html.html);
+        assert_eq!(
+            dom.tree
+                .nodes()
+                .map(|node| node.ancestors().count() + 1)
+                .max()
+                .unwrap(),
+            Limits::default().depth
+        );
+        assert!(Document::from_markdown(&nested(near)).is_ok());
+        let over = Document::from_markdown(&nested(near + 1));
+        println!(
+            "F344_DOM near={near} actual_depth={} over={:?}",
+            Limits::default().depth,
+            over.as_ref()
+                .map(|r| r.diagnostics.len())
+                .map_err(|e| e.to_string())
+        );
+        assert!(matches!(over, Err(crate::Error::Html { .. })));
+        assert!(matches!(
+            Document::from_markdown(&nested(300)),
+            Err(crate::Error::Html { .. })
+        ));
+    }
+
+    #[test]
+    fn f344_options_images_files_and_template_error_order() {
+        let png = one_pixel_png();
+        let images = [super::HtmlImageResource {
+            source: "pixel.png",
+            bytes: &png,
+            filename: "pixel.png",
+        }];
+        let mut template = Document::new();
+        template.add_paragraph("Template content");
+        template.add_hyperlink_relationship("https://example.com/template");
+        let before = template.to_bytes().unwrap();
+        let held = template.paragraph(0).unwrap();
+        let direct = Document::from_markdown_with_options(
+            "<strong>a</strong> ![pixel](pixel.png)",
+            Some(&template),
+            &images,
+        )
+        .unwrap();
+        assert!(direct.diagnostics.is_empty());
+        assert_eq!(held.text(), "Template content");
+        assert!(
+            direct
+                .document
+                .to_markdown()
+                .contains("![pixel](data:image/png;base64,")
+        );
+        assert_eq!(template.to_bytes().unwrap(), before);
+        let invalid = [super::HtmlImageResource {
+            source: "pixel.png",
+            bytes: b"invalid",
+            filename: "pixel.png",
+        }];
+        assert!(matches!(
+            Document::from_markdown_with_options(
+                "<em>a</em> ![pixel](pixel.png)",
+                Some(&template),
+                &invalid
+            ),
+            Err(crate::Error::Html { .. })
+        ));
+        assert_eq!(template.to_bytes().unwrap(), before);
+        let root = std::env::temp_dir().join(format!("rdocx-f344-image-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let path = root.join("input.md");
+        std::fs::write(root.join("pixel.png"), png).unwrap();
+        std::fs::write(&path, "<strong>a</strong> ![pixel](pixel.png)").unwrap();
+        let imported = Document::open_markdown_with_local_images(&path, Some(&template)).unwrap();
+        assert!(imported.diagnostics.is_empty());
+        assert!(
+            imported
+                .document
+                .paragraph(0)
+                .unwrap()
+                .runs()
+                .any(|r| r.text() == "a" && r.is_bold())
+        );
+        let missing = Document::open_markdown(&path).unwrap();
+        assert_eq!(missing.diagnostics.len(), 1);
+        assert!(
+            missing.diagnostics[0]
+                .message
+                .contains("unresolved HTML image")
+        );
+        std::fs::write(&path, "<em>a</em> ![escape](../escape.png)").unwrap();
+        let traversal = Document::open_markdown_with_local_images(&path, Some(&template));
+        assert!(matches!(traversal, Err(crate::Error::Html { .. })));
+        assert_eq!(template.to_bytes().unwrap(), before);
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_file(root.join("pixel.png")).unwrap();
+        std::fs::remove_dir(root).unwrap();
+    }
+
+    #[test]
+    fn f344_retired_container_drop_precedes_a_later_resource_cut() {
+        use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+        let input = "<em>x\n\nabcdefghij";
+        let events = Parser::new_ext(
+            input,
+            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+        )
+        .into_offset_iter()
+        .collect::<Vec<_>>();
+        println!("F344_RETIRE_PREMISE input={input:?} events={events:?}");
+        assert_eq!(
+            events
+                .iter()
+                .filter(|(e, _)| matches!(e, Event::Start(Tag::Paragraph)))
+                .count(),
+            2
+        );
+        let opener = events
+            .iter()
+            .position(|(e, r)| {
+                matches!(e, Event::InlineHtml(text) if text.as_ref() == "<em>") && *r == (0..4)
+            })
+            .unwrap();
+        let end = events
+            .iter()
+            .position(|(e, _)| *e == Event::End(TagEnd::Paragraph))
+            .unwrap();
+        let later = events
+            .iter()
+            .position(|(e, r)| {
+                matches!(e, Event::Text(text) if text.as_ref() == "abcdefghij") && *r == (7..17)
+            })
+            .unwrap();
+        assert!(opener < end && end < later);
+        let limits = Limits {
+            diagnostics: 0,
+            retained_text: 5,
+            ..Limits::default()
+        };
+        for (name, source, expected) in [
+            (
+                "retired-before-later-text",
+                input,
+                "Markdown exceeds its diagnostic limit",
+            ),
+            (
+                "still-live-at-cut",
+                "<em>abcdefghij",
+                "Markdown exceeds its retained text limit",
+            ),
+        ] {
+            let actual = super::project_markdown(source, limits)
+                .err()
+                .map(|error| match error {
+                    crate::Error::Html { location, message } => (location, message),
+                    other => panic!("unexpected {other}"),
+                });
+            println!("F344_RETIRE_RESULT {name} actual={actual:?} expected={expected}");
+            assert_eq!(
+                actual,
+                Some(("input".to_owned(), expected.to_owned())),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn f351_scoped_br_contexts_and_completed_pairs() {
+        let mut rows: Vec<(String, usize)> = (1..=6)
+            .map(|n| (format!("{} a<br>b<br>c", "#".repeat(n)), 2))
+            .collect();
+        rows.extend([
+            ("| a<br>b |\n|---|\n| c<br>d |".into(), 2),
+            ("> # <em>x<br>y</em>".into(), 1),
+            ("- # **x<br>y**".into(), 1),
+            ("# [x<br>y](https://example.com/)".into(), 1),
+            ("# <strong><em>x<br>y</em></strong>".into(), 1),
+            ("| h |\n|---|\n| <em>x<br>y</em> |".into(), 1),
+            ("# é&amp;中<br>z".into(), 1),
+        ]);
+        let mut wrong = Vec::new();
+        for (input, expected) in rows {
+            let projection = super::project_markdown(&input, Limits::default()).unwrap();
+            let actual = projection.html.matches("<br").count();
+            println!(
+                "F351_CONTEXT input={input:?} html={:?} breaks={actual} diagnostics={:?} sources={:?}",
+                projection.html, projection.diagnostics, projection.source_elements
+            );
+            if actual != expected || !projection.diagnostics.is_empty() {
+                wrong.push((input, actual, expected, projection.diagnostics));
+            }
+        }
+        assert!(wrong.is_empty(), "scoped break mismatches {wrong:#?}");
+    }
+
+    #[test]
+    fn f351_noneligible_forms_literals_and_context_reset() {
+        use pulldown_cmark::{Event, Options, Parser};
+        let rows = [
+            ("# a<BR>b", 0, 1),
+            ("# a<br/>b", 0, 1),
+            ("# a<br />b", 0, 1),
+            ("# a<br >b", 0, 1),
+            ("# a<br class=\"x\">b", 0, 1),
+            ("# a</br>b", 0, 1),
+            ("a<br>b", 0, 1),
+            ("- a<br>b", 0, 1),
+            ("<br>\n", 0, 1),
+            ("# `a<br>b`", 0, 0),
+            ("# a\\<br>b", 0, 0),
+            ("# ![a<br>b](missing.png)", 0, 1),
+            ("# [a](https://example.com/a%3Cbr%3Eb)", 0, 0),
+        ];
+        let mut wrong = Vec::new();
+        for (input, expected_breaks, expected_drops) in rows {
+            let events = Parser::new_ext(
+                input,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+            )
+            .into_offset_iter()
+            .collect::<Vec<_>>();
+            let raw = events
+                .iter()
+                .filter_map(|(e, r)| match e {
+                    Event::Html(_) | Event::InlineHtml(_) => Some(r.clone()),
+                    _ => None,
+                })
+                .collect::<Vec<_>>();
+            let projection = super::project_markdown(input, Limits::default()).unwrap();
+            let actual = (
+                projection.html.matches("<br").count(),
+                projection.diagnostics.len(),
+            );
+            let expected = (expected_breaks, expected_drops);
+            println!(
+                "F351_NEGATIVE input={input:?} raw={raw:?} result={actual:?} sources={:?}",
+                projection.source_elements
+            );
+            assert_eq!(raw.len(), expected_drops, "parser premise {input:?}");
+            for (d, r) in projection.diagnostics.iter().zip(&raw) {
+                assert_eq!(d.location, format!("bytes {}..{}", r.start, r.end));
+                assert_eq!(d.message, "dropped raw Markdown HTML");
+            }
+            if actual != expected {
+                wrong.push(format!("{input:?}: {actual:?} != {expected:?}"));
+            }
+        }
+        // A heading and table cell may not grant their following paragraph permission.
+        for input in ["# a<br>b\n\nc<br>d", "| a<br>b |\n|---|\n| c |\n\nd<br>e"] {
+            let projection = super::project_markdown(input, Limits::default()).unwrap();
+            let drops = projection
+                .diagnostics
+                .iter()
+                .map(|d| d.location.clone())
+                .collect::<Vec<_>>();
+            let last = input.rfind("<br>").unwrap();
+            println!(
+                "F351_RESET input={input:?} html={:?} drops={drops:?}",
+                projection.html
+            );
+            if projection.html.matches("<br").count() != 1
+                || drops != [format!("bytes {last}..{}", last + 4)]
+            {
+                wrong.push(format!(
+                    "context reset {input:?}: {:?} {drops:?}",
+                    projection.html
+                ));
+            }
+        }
+        assert!(wrong.is_empty(), "negative/context mismatches {wrong:#?}");
+    }
+
+    #[test]
+    fn f351_brp_original_charges_and_actual_cut_visits() {
+        use pulldown_cmark::{Event, Options, Parser, Tag};
+        let mut wrong = Vec::new();
+        for (id, input, cap, failed_range, charge) in [
+            ("BRP1", "# <em>x<br>abcdefghij", 9, 11..21, 19),
+            ("BRP2", "# <em>x<br>abcdefghij</em>", 9, 11..21, 19),
+            ("BRP3", "# <em>x<br>abcdefghij", 5, 7..11, 9),
+            (
+                "BRP4-open",
+                "| h |\n|---|\n| <em>x<br>abcdefghij |",
+                10,
+                23..33,
+                20,
+            ),
+            (
+                "BRP4-close",
+                "| h |\n|---|\n| <em>x<br>abcdefghij</em> |",
+                10,
+                23..33,
+                20,
+            ),
+            (
+                "BRP4-current",
+                "| h |\n|---|\n| <em>x<br>abcdefghij |",
+                6,
+                19..23,
+                10,
+            ),
+        ] {
+            let events = Parser::new_ext(
+                input,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+            )
+            .into_offset_iter()
+            .collect::<Vec<_>>();
+            let failure = events
+                .iter()
+                .position(|(e, r)| {
+                    *r == failed_range && matches!(e, Event::Text(_) | Event::InlineHtml(_))
+                })
+                .unwrap();
+            assert!(
+                events[..failure]
+                    .iter()
+                    .any(|(e, _)| matches!(e, Event::Start(Tag::Heading { .. } | Tag::TableCell)))
+            );
+            let mut retained = 0;
+            for (index, (event, range)) in events[..=failure].iter().enumerate() {
+                if let Event::Text(t) | Event::Code(t) | Event::Html(t) | Event::InlineHtml(t) =
+                    event
+                {
+                    retained += t.len();
+                }
+                assert_eq!(
+                    retained > cap,
+                    index == failure,
+                    "{id} first original failure {range:?}"
+                );
+                if let Event::InlineHtml(t) = event {
+                    assert_eq!(&input[range.clone()], t.as_ref());
+                }
+            }
+            assert_eq!(retained, charge, "{id} cumulative original bytes");
+            super::F351_MARKDOWN_VISITS.with(|trace| *trace.borrow_mut() = Some(Vec::new()));
+            let result = super::project_markdown(
+                input,
+                Limits {
+                    diagnostics: 0,
+                    retained_text: cap,
+                    ..Limits::default()
+                },
+            );
+            let visited =
+                super::F351_MARKDOWN_VISITS.with(|trace| trace.borrow_mut().take().unwrap());
+            let observed = result.err().map(|e| match e {
+                crate::Error::Html { location, message } => (location, message),
+                other => panic!("{id} {other:?}"),
+            });
+            println!(
+                "F351_BRP {id} input={input:?} events={events:?} failed={failure} actual_visits={visited:?} result={observed:?}"
+            );
+            assert_eq!(visited.len(), failure + 1, "{id} no suffix request");
+            assert_eq!(
+                visited.iter().map(|v| v.1.clone()).collect::<Vec<_>>(),
+                events[..=failure]
+                    .iter()
+                    .map(|(_, r)| r.clone())
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                visited.last().unwrap(),
+                &(failure + 1, failed_range, charge, true)
+            );
+            assert!(visited[..failure].iter().all(|v| !v.3));
+            let expected = Some((
+                "input".to_owned(),
+                "Markdown exceeds its retained text limit".to_owned(),
+            ));
+            if observed != expected {
+                wrong.push((id, observed));
+            }
+        }
+        assert!(wrong.is_empty(), "BRP eligible cut arbitration {wrong:#?}");
+    }
+
+    #[test]
+    fn f351_brp_noneligible_definite_drops_keep_priority() {
+        use pulldown_cmark::{Event, Options, Parser, Tag, TagEnd};
+        for (id, input, cap, raw) in [
+            ("BRP6-upper", "# <em>x<BR>abcdefghij", 9, "<BR>"),
+            (
+                "BRP6-attribute",
+                "# <em>x<br class=\"x\">abcdefghij",
+                19,
+                "<br class=\"x\">",
+            ),
+            (
+                "BRP6-image",
+                "# <em>x![a<br>b](missing.png)abcdefghij",
+                11,
+                "<br>",
+            ),
+        ] {
+            let events = Parser::new_ext(
+                input,
+                Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+            )
+            .into_offset_iter()
+            .collect::<Vec<_>>();
+            let mut image_depth = 0;
+            let mut seen = false;
+            for (event, range) in &events {
+                match event {
+                    Event::Start(Tag::Image { .. }) => image_depth += 1,
+                    Event::End(TagEnd::Image) => image_depth -= 1,
+                    Event::InlineHtml(t) if t.as_ref() == raw => {
+                        seen = true;
+                        assert_eq!(&input[range.clone()], raw);
+                        assert_eq!(image_depth > 0, id == "BRP6-image");
+                    }
+                    _ => {}
+                }
+            }
+            assert!(seen, "{id} actual raw event");
+            super::F351_MARKDOWN_VISITS.with(|trace| *trace.borrow_mut() = Some(Vec::new()));
+            let result = super::project_markdown(
+                input,
+                Limits {
+                    diagnostics: 0,
+                    retained_text: cap,
+                    ..Limits::default()
+                },
+            );
+            let visited =
+                super::F351_MARKDOWN_VISITS.with(|trace| trace.borrow_mut().take().unwrap());
+            println!(
+                "F351_BRP6 {id} events={events:?} visits={visited:?} error={:?}",
+                result.as_ref().err()
+            );
+            assert!(
+                visited.last().unwrap().3,
+                "{id} actual later original guard"
+            );
+            let failing = visited.last().unwrap().1.clone();
+            assert_eq!(&input[failing], "abcdefghij");
+            assert!(
+                matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="input" && message=="Markdown exceeds its diagnostic limit")
+            );
+        }
+    }
+
+    #[test]
+    fn f351_typed_completed_pairs_marks_and_links() {
+        use crate::run::BreakKind;
+        type Marks = (bool, bool, bool);
+        type Marked = Vec<(char, Marks, Option<String>)>;
+        fn observe(document: &Document, row: Option<usize>) -> (String, Vec<BreakKind>, Marked) {
+            let read = |p: &crate::ParagraphRef<'_>| {
+                let spans = p.hyperlink_spans();
+                let mut chars = Vec::new();
+                let mut breaks = Vec::new();
+                for (index, run) in p.runs().enumerate() {
+                    let url = spans
+                        .iter()
+                        .find(|(start, end, _)| *start <= index && index < *end)
+                        .and_then(|(_, _, id)| id.and_then(|id| document.hyperlink_url(id)));
+                    for item in run.items() {
+                        if let crate::RunItemRef::Break(kind) = item {
+                            breaks.push(kind);
+                        }
+                    }
+                    for c in run.text().chars() {
+                        if c != '\n' {
+                            chars.push((
+                                c,
+                                (run.is_bold(), run.is_italic(), run.is_strike()),
+                                url.clone(),
+                            ));
+                        }
+                    }
+                }
+                (p.text(), breaks, chars)
+            };
+            if let Some(row) = row {
+                let table = document.table(0).unwrap();
+                let cell = table.cell(row, 0).unwrap();
+                let paragraphs = cell.paragraphs().collect::<Vec<_>>();
+                assert_eq!(paragraphs.len(), 1);
+                read(&paragraphs[0])
+            } else {
+                assert_eq!(document.paragraph_count(), 1);
+                read(&document.paragraph(0).unwrap())
+            }
+        }
+        let rows = [
+            (
+                "em",
+                "# <em>x<br>y</em>",
+                None,
+                "x\ny",
+                "xy",
+                (false, true, false),
+                "",
+                None,
+            ),
+            (
+                "head-cell",
+                "| <em>x<br>y</em> |\n|---|\n| z |",
+                Some(0),
+                "x\ny",
+                "xy",
+                (false, true, false),
+                "",
+                None,
+            ),
+            (
+                "body-cell",
+                "| h |\n|---|\n| <em>x<br>y</em> |",
+                Some(1),
+                "x\ny",
+                "xy",
+                (false, true, false),
+                "",
+                None,
+            ),
+            (
+                "bold-adjacent",
+                "# <strong>a<br>b</strong>c",
+                None,
+                "a\nbc",
+                "ab",
+                (true, false, false),
+                "c",
+                None,
+            ),
+            (
+                "delimiter",
+                "# *x<br>y*",
+                None,
+                "x\ny",
+                "xy",
+                (false, true, false),
+                "",
+                None,
+            ),
+            (
+                "link",
+                "# [x<br>y](https://example.com/)",
+                None,
+                "x\ny",
+                "xy",
+                (false, false, false),
+                "",
+                Some("https://example.com/"),
+            ),
+            (
+                "pipe-entity",
+                "| é&amp;中\\|q<br>z |\n|---|\n| n |",
+                Some(0),
+                "é&中|q\nz",
+                "é&中|qz",
+                (false, false, false),
+                "",
+                None,
+            ),
+        ];
+        for (id, input, row, text, core, marks, tail, url) in rows {
+            let projection = super::project_markdown(input, Limits::default()).unwrap();
+            println!(
+                "F351_TYPED_PREMISE {id} input={input:?} html={:?} source={:?}",
+                projection.html, projection.source_elements
+            );
+            assert_eq!(projection.html.matches("<br").count(), 1);
+            assert!(projection.diagnostics.is_empty());
+            let mut expected: Marked = core
+                .chars()
+                .map(|c| (c, marks, url.map(str::to_owned)))
+                .collect();
+            expected.extend(tail.chars().map(|c| (c, (false, false, false), None)));
+            let mut imported = Document::from_markdown(input).unwrap();
+            assert!(imported.diagnostics.is_empty());
+            for stage in ["import", "reopen", "reexport-import"] {
+                let actual = observe(&imported.document, row);
+                println!(
+                    "F351_TYPED {id} {stage} actual={actual:?} expected={text:?}/{expected:?}"
+                );
+                assert_eq!(
+                    actual,
+                    (text.to_owned(), vec![BreakKind::Line], expected.clone()),
+                    "{id}/{stage}"
+                );
+                if stage == "import" {
+                    imported.document =
+                        Document::from_bytes(&imported.document.to_bytes().unwrap()).unwrap();
+                } else if stage == "reopen" {
+                    let markdown = imported.document.to_markdown();
+                    imported = Document::from_markdown(&markdown).unwrap();
+                    assert!(imported.diagnostics.is_empty());
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn f351_unicode_ranges_and_source_element_maps() {
+        use pulldown_cmark::{Event, Options, Parser, Tag};
+        let input = "# é<br><b>x</b> ![alt](missing.png) [go](https://example.com/)";
+        assert_eq!(input.len(), 63);
+        let events = Parser::new_ext(
+            input,
+            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+        )
+        .into_offset_iter()
+        .collect::<Vec<_>>();
+        println!("F351_UNICODE_PREMISE input={input:?} events={events:?}");
+        for (text, expected) in [("<br>", 4..8), ("<b>", 8..11), ("</b>", 12..16)] {
+            assert_eq!(&input[expected.clone()], text);
+            assert!(events.iter().any(
+                |(e, r)| matches!(e,Event::InlineHtml(t) if t.as_ref()==text) && *r == expected
+            ));
+        }
+        assert!(
+            events
+                .iter()
+                .any(|(e, r)| matches!(e, Event::Start(Tag::Image { .. })) && *r == (17..36))
+        );
+        assert!(
+            events
+                .iter()
+                .any(|(e, r)| matches!(e, Event::Start(Tag::Link { .. })) && *r == (37..63))
+        );
+        let projection = super::project_markdown(input, Limits::default()).unwrap();
+        assert_eq!(
+            projection.source_elements,
+            vec![("img", 17..36), ("a", 37..63)]
+        );
+        let parsed = Document::from_markdown(input).unwrap();
+        println!("F351_UNICODE actual={:?}", parsed.diagnostics);
+        assert_eq!(
+            parsed
+                .diagnostics
+                .iter()
+                .map(|d| d.location.as_str())
+                .collect::<Vec<_>>(),
+            ["bytes 8..11", "bytes 12..16", "bytes 17..36"]
+        );
+        for d in &parsed.diagnostics[..2] {
+            assert_eq!(d.message, "dropped raw Markdown HTML");
+            assert_eq!(d.property, None);
+        }
+        assert!(
+            parsed.diagnostics[2]
+                .message
+                .contains("unresolved HTML image")
+        );
+        let p = parsed.document.paragraph(0).unwrap();
+        let breaks = p
+            .runs()
+            .map(|r| {
+                r.items()
+                    .filter(|i| matches!(i, crate::RunItemRef::Break(crate::run::BreakKind::Line)))
+                    .count()
+            })
+            .sum::<usize>();
+        assert_eq!(breaks, 1);
+        let spans = p.hyperlink_spans();
+        assert_eq!(spans.len(), 1);
+        assert_eq!(
+            parsed
+                .document
+                .hyperlink_url(spans[0].2.unwrap())
+                .as_deref(),
+            Some("https://example.com/")
+        );
+    }
+
+    #[test]
+    fn f351_original_budget_boundaries() {
+        use pulldown_cmark::{Event, Options, Parser};
+        let input = "# a<br>b<br>c";
+        let html = "<h1>a<br />\nb<br />\nc</h1>\n";
+        let events = Parser::new_ext(
+            input,
+            Options::ENABLE_TABLES | Options::ENABLE_STRIKETHROUGH,
+        )
+        .into_offset_iter()
+        .collect::<Vec<_>>();
+        let retained = events
+            .iter()
+            .map(|(event, _)| match event {
+                Event::Text(t) | Event::Code(t) | Event::Html(t) | Event::InlineHtml(t) => t.len(),
+                _ => 0,
+            })
+            .sum::<usize>();
+        println!(
+            "F351_BUDGET_PREMISE input={input:?} events={events:?} retained={retained} html={html:?}"
+        );
+        assert_eq!(
+            (input.len(), events.len(), retained, html.len()),
+            (13, 7, 11, 27)
+        );
+        assert_eq!(
+            super::project_markdown(input, Limits::default())
+                .unwrap()
+                .html,
+            html
+        );
+        let mut rows = Vec::new();
+        for n in [6, 7, 8] {
+            rows.push((
+                format!("events/{n}"),
+                Limits {
+                    nodes: n,
+                    ..Limits::default()
+                },
+                (n == 6).then_some("Markdown exceeds its event limit"),
+            ));
+        }
+        for n in [10, 11, 12] {
+            rows.push((
+                format!("text/{n}"),
+                Limits {
+                    retained_text: n,
+                    ..Limits::default()
+                },
+                (n == 10).then_some("Markdown exceeds its retained text limit"),
+            ));
+        }
+        for n in [0, 1, 2] {
+            rows.push((
+                format!("depth/{n}"),
+                Limits {
+                    depth: n,
+                    ..Limits::default()
+                },
+                (n == 0).then_some("Markdown exceeds its nesting limit"),
+            ));
+        }
+        for n in [26, 27, 28] {
+            rows.push((
+                format!("output/{n}"),
+                Limits {
+                    input_bytes: n,
+                    ..Limits::default()
+                },
+                (n == 26).then_some("Markdown HTML projection exceeds its byte limit"),
+            ));
+        }
+        for (id, limits, expected) in rows {
+            super::F351_MARKDOWN_VISITS.with(|t| *t.borrow_mut() = Some(Vec::new()));
+            let result = super::project_markdown(input, limits);
+            let visits = super::F351_MARKDOWN_VISITS.with(|t| t.borrow_mut().take().unwrap());
+            println!(
+                "F351_BUDGET {id} visits={visits:?} actual_error={:?}",
+                result.as_ref().err()
+            );
+            if let Some(expected) = expected {
+                assert!(
+                    matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="input" && message==expected),
+                    "{id}"
+                );
+                if id.starts_with("events/") || id.starts_with("text/") || id.starts_with("depth/")
+                {
+                    assert!(visits.last().unwrap().3);
+                }
+            } else {
+                let projection = result.unwrap();
+                assert_eq!(projection.html, html);
+                assert!(projection.diagnostics.is_empty());
+                assert!(projection.source_elements.is_empty());
+            }
+        }
+        let padded = "# a<br>b<br>c<!--paddingpadding-->";
+        assert_eq!(padded.len(), 34);
+        for n in [33, 34, 35] {
+            super::F351_MARKDOWN_VISITS.with(|t| *t.borrow_mut() = Some(Vec::new()));
+            let result = super::project_markdown(
+                padded,
+                Limits {
+                    input_bytes: n,
+                    ..Limits::default()
+                },
+            );
+            let visits = super::F351_MARKDOWN_VISITS.with(|t| t.borrow_mut().take().unwrap());
+            println!(
+                "F351_INPUT cap={n} error={:?} actual_visits={visits:?}",
+                result.as_ref().err()
+            );
+            if n == 33 {
+                assert!(visits.is_empty());
+                assert!(
+                    matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="input"&&message=="Markdown input exceeds its byte limit")
+                );
+            } else {
+                let projection = result.unwrap();
+                assert_eq!(projection.html, html);
+                assert_eq!(projection.diagnostics.len(), 1);
+            }
+        }
+    }
+
+    #[test]
+    fn f351_dom_and_publication_budget_boundaries() {
+        let input = "# a<br>b<br>c";
+        let html = super::project_markdown(input, Limits::default())
+            .unwrap()
+            .html;
+        assert_eq!(html, "<h1>a<br />\nb<br />\nc</h1>\n");
+        let dom = scraper::Html::parse_fragment(&html);
+        let nodes = dom.tree.nodes().count();
+        let depth = dom
+            .tree
+            .nodes()
+            .map(|n| n.ancestors().count() + 1)
+            .max()
+            .unwrap();
+        let brs = scraper::Selector::parse("h1 > br").unwrap();
+        assert_eq!(dom.select(&brs).count(), 2);
+        println!(
+            "F351_DOM_PREMISE nodes={nodes} depth={depth} topology={:?}",
+            dom.tree
+                .nodes()
+                .map(|n| format!("{:?}", n.value()))
+                .collect::<Vec<_>>()
+        );
+        assert!(nodes > 2 && nodes <= 10 && depth > 1);
+        for cap in [nodes - 1, nodes, nodes + 1] {
+            let result = super::validate_dom(
+                &dom,
+                Limits {
+                    nodes: cap,
+                    ..Limits::default()
+                },
+            );
+            println!("F351_DOM_NODES cap={cap} error={:?}", result.as_ref().err());
+            if cap < nodes {
+                assert!(
+                    matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="html"&&message=="HTML DOM exceeds the node limit")
+                );
+            } else {
+                result.unwrap();
+            }
+        }
+        for cap in [depth - 1, depth, depth + 1] {
+            let result = super::validate_dom(
+                &dom,
+                Limits {
+                    depth: cap,
+                    ..Limits::default()
+                },
+            );
+            println!("F351_DOM_DEPTH cap={cap} error={:?}", result.as_ref().err());
+            if cap < depth {
+                assert!(
+                    matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="html"&&message=="HTML DOM exceeds the depth limit")
+                );
+            } else {
+                result.unwrap();
+            }
+        }
+        for cap in [9, 10, 11] {
+            let result = super::preflight_markup(
+                &html,
+                Limits {
+                    nodes: cap,
+                    ..Limits::default()
+                },
+            );
+            println!("F351_PREFLIGHT cap={cap} error={:?}", result.as_ref().err());
+            assert_eq!(result.is_ok(), cap >= 10);
+            let result = super::from_html_with_limits(
+                &html,
+                Limits {
+                    nodes: cap,
+                    ..Limits::default()
+                },
+            );
+            assert_eq!(result.is_ok(), cap >= 10);
+        }
+        let parsed = super::from_html_with_limits(&html, Limits::default()).unwrap();
+        let p = parsed.document.paragraph(0).unwrap();
+        assert_eq!(p.text(), "a\nb\nc");
+        assert_eq!(p.run_count(), 5);
+        for cap in [4, 5, 6] {
+            let result = super::from_html_with_limits(
+                &html,
+                Limits {
+                    runs: cap,
+                    ..Limits::default()
+                },
+            );
+            println!("F351_RUNS cap={cap} error={:?}", result.as_ref().err());
+            if cap == 4 {
+                assert!(
+                    matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="html"&&message=="HTML exceeds the run limit")
+                );
+            } else {
+                assert!(result.is_ok());
+            }
+        }
+        for cap in [0, 1, 2] {
+            let result = super::from_html_with_limits(
+                &html,
+                Limits {
+                    blocks: cap,
+                    ..Limits::default()
+                },
+            );
+            println!("F351_BLOCKS cap={cap} error={:?}", result.as_ref().err());
+            if cap == 0 {
+                assert!(
+                    matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="html"&&message=="HTML exceeds the projected block limit")
+                );
+            } else {
+                assert!(result.is_ok());
+            }
+        }
+        let table =
+            super::project_markdown("| a<br>b | c |\n|---|---|\n| d | e |", Limits::default())
+                .unwrap();
+        let parsed = super::from_html_with_limits(&table.html, Limits::default()).unwrap();
+        let t = parsed.document.table(0).unwrap();
+        assert_eq!((t.row_count(), t.column_count()), (2, 2));
+        assert_eq!(t.cell(0, 0).unwrap().text(), "a\nb");
+        for (id, limits, expected) in [
+            (
+                "rows-over",
+                Limits {
+                    rows: 1,
+                    ..Limits::default()
+                },
+                Some("HTML tables exceed the row limit"),
+            ),
+            (
+                "rows-at",
+                Limits {
+                    rows: 2,
+                    ..Limits::default()
+                },
+                None,
+            ),
+            (
+                "rows-near",
+                Limits {
+                    rows: 3,
+                    ..Limits::default()
+                },
+                None,
+            ),
+            (
+                "columns-over",
+                Limits {
+                    columns: 1,
+                    ..Limits::default()
+                },
+                Some("HTML table exceeds the column limit"),
+            ),
+            (
+                "columns-at",
+                Limits {
+                    columns: 2,
+                    ..Limits::default()
+                },
+                None,
+            ),
+            (
+                "columns-near",
+                Limits {
+                    columns: 3,
+                    ..Limits::default()
+                },
+                None,
+            ),
+            (
+                "cells-over",
+                Limits {
+                    cells: 3,
+                    ..Limits::default()
+                },
+                Some("HTML tables exceed the cell limit"),
+            ),
+            (
+                "cells-at",
+                Limits {
+                    cells: 4,
+                    ..Limits::default()
+                },
+                None,
+            ),
+            (
+                "cells-near",
+                Limits {
+                    cells: 5,
+                    ..Limits::default()
+                },
+                None,
+            ),
+            (
+                "table-blocks-over",
+                Limits {
+                    blocks: 4,
+                    ..Limits::default()
+                },
+                Some("HTML exceeds the projected block limit"),
+            ),
+            (
+                "table-blocks-at",
+                Limits {
+                    blocks: 5,
+                    ..Limits::default()
+                },
+                None,
+            ),
+        ] {
+            let result = super::from_html_with_limits(&table.html, limits);
+            println!("F351_TABLE_BUDGET {id} error={:?}", result.as_ref().err());
+            if let Some(expected) = expected {
+                assert!(
+                    matches!(result,Err(crate::Error::Html{ref message,..}) if message==expected),
+                    "{id}"
+                );
+            } else {
+                assert!(result.is_ok(), "{id}");
+            }
+        }
+    }
+
+    #[test]
+    fn f351_four_routes_images_and_atomic_template() {
+        let png = one_pixel_png();
+        let images = [super::HtmlImageResource {
+            source: "pixel.png",
+            bytes: &png,
+            filename: "pixel.png",
+        }];
+        let input = "# <em>x<br>y</em> ![pixel](pixel.png)";
+        let root =
+            std::env::temp_dir().join(format!("rdocx-s961-f351-files-{}", std::process::id()));
+        std::fs::create_dir(&root).unwrap();
+        let path = root.join("input.md");
+        let image_path = root.join("pixel.png");
+        std::fs::write(&path, input).unwrap();
+        std::fs::write(&image_path, &png).unwrap();
+        let mut template = Document::new();
+        template.add_paragraph("held template");
+        let before = template.to_bytes().unwrap();
+        for (id, has_image) in [
+            ("from", false),
+            ("options-none", false),
+            ("options-template-image", true),
+            ("open", false),
+            ("open-local", true),
+        ] {
+            let held = template.paragraph(0).unwrap();
+            let parsed = match id {
+                "from" => Document::from_markdown(input),
+                "options-none" => Document::from_markdown_with_options(input, None, &[]),
+                "options-template-image" => {
+                    Document::from_markdown_with_options(input, Some(&template), &images)
+                }
+                "open" => Document::open_markdown(&path),
+                "open-local" => Document::open_markdown_with_local_images(&path, Some(&template)),
+                _ => unreachable!(),
+            }
+            .unwrap();
+            assert_eq!(held.text(), "held template");
+            let p = parsed.document.paragraph(0).unwrap();
+            let text = p.text();
+            let breaks = p
+                .runs()
+                .map(|r| {
+                    r.items()
+                        .filter(|i| {
+                            matches!(i, crate::RunItemRef::Break(crate::run::BreakKind::Line))
+                        })
+                        .count()
+                })
+                .sum::<usize>();
+            let drawings = p
+                .runs()
+                .map(|r| {
+                    r.items()
+                        .filter(|i| matches!(i, crate::RunItemRef::Drawing(_)))
+                        .count()
+                })
+                .sum::<usize>();
+            let marks = p
+                .runs()
+                .flat_map(|r| {
+                    r.text()
+                        .chars()
+                        .map(|c| (c, r.is_italic()))
+                        .collect::<Vec<_>>()
+                })
+                .take(3)
+                .filter(|(c, _)| *c == 'x' || *c == 'y')
+                .collect::<Vec<_>>();
+            println!(
+                "F351_ROUTE {id} text={text:?} breaks={breaks} drawings={drawings} diagnostics={:?}",
+                parsed.diagnostics
+            );
+            assert_eq!(text, if has_image { "x\ny" } else { "x\ny pixel" });
+            assert_eq!(breaks, 1);
+            assert_eq!(drawings, usize::from(has_image));
+            assert_eq!(marks, [('x', true), ('y', true)]);
+            assert_eq!(parsed.diagnostics.len(), usize::from(!has_image));
+            if !has_image {
+                assert!(
+                    parsed.diagnostics[0]
+                        .message
+                        .contains("unresolved HTML image")
+                );
+            }
+            assert_eq!(template.to_bytes().unwrap(), before);
+        }
+        let invalid = [super::HtmlImageResource {
+            source: "pixel.png",
+            bytes: b"invalid",
+            filename: "pixel.png",
+        }];
+        let held = template.paragraph(0).unwrap();
+        let invalid_result = Document::from_markdown_with_options(input, Some(&template), &invalid);
+        assert_eq!(held.text(), "held template");
+        assert!(matches!(invalid_result, Err(crate::Error::Html { .. })));
+        assert_eq!(template.to_bytes().unwrap(), before);
+        std::fs::write(&path, [0xff, 0xfe]).unwrap();
+        for (result, expected) in [
+            (
+                Document::open_markdown(&path),
+                "Markdown input is not UTF-8",
+            ),
+            (
+                Document::open_markdown_with_local_images(&path, Some(&template)),
+                "text input must be UTF-8",
+            ),
+        ] {
+            assert!(
+                matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="input"&&message==expected)
+            );
+        }
+        std::fs::write(&path, "# x<br>y ![escape](../escape.png)").unwrap();
+        let result = Document::open_markdown_with_local_images(&path, Some(&template));
+        println!("F351_UNSAFE error={:?}", result.as_ref().err());
+        assert!(
+            matches!(result,Err(crate::Error::Html{ref location,ref message}) if location=="images/../escape.png"&&message=="only relative image files within the input directory are allowed")
+        );
+        assert_eq!(template.to_bytes().unwrap(), before);
+        let direct = Document::from_html("<p>x<br>y</p>").unwrap();
+        assert_eq!(direct.document.paragraph(0).unwrap().text(), "x\ny");
+        std::fs::remove_file(&path).unwrap();
+        std::fs::remove_file(&image_path).unwrap();
+        std::fs::remove_dir(&root).unwrap();
     }
 }

@@ -1,0 +1,11 @@
+# F-X358 Q2411 cfgtest diagnostic source pass1
+
+Independent review by Root of the different author's unapplied diagnostic candidate. Defects: 0. Smells: 0. Nitpicks: 0.
+
+Read HANDOVER first, full proposed forward diff including the paragraph dispatch segment, reproduction and restore instructions, and original first-loss diagnosis. Manifest members authenticate. The candidate is diagnostic feedback only and remains unapplied and uncompiled at this assessment.
+
+The original non-test expressions remain under mutually exclusive cfg branches. At candidate text.rs24854 the test branch retains lazy prefix, paragraph and selected-source evaluation, each once. At24938 selected prior and installation calls remain at their original reached seats, followed by the same sticky-work refusal and loan release. Pair creation at89391 distinguishes the original ordered refusal operands without rerunning them. Emitted root selection at89508 preserves its original work calls, owner/path/range comparisons, selection uniqueness and single current comparison. It reports scalar stage outcomes without source identities, XML or private values.
+
+The existing Run, paragraph and Field comparators retain their predicates, entered scopes, restore calls, Result priority, work updates and old assertions. Added cfgtest output reports reached return sites and already borrowed scalar counts or completed comparisons. The paragraph raw equation branch still invokes its actual Math comparator once. No comparison is replaced by a favorable value, no old assertion changes and no new parser, registry lookup, ownership authority or work budget appears. Test IO has actual time and storage cost and cannot qualify ordinary resource acceptance.
+
+The unchanged third revision test may still fail before its callback. This candidate does not implement Q2412 or claim a root materialization remedy. Full original document and tests remain unchanged. A different actual source phase, bounded three-body diagnostic build, separate diagnostic artifact purpose and exact full normal-source restoration remain Root obligations. No actual compilation, reached diagnostic value, source fix, M11 pass or final acceptance is inferred. Only this review file was written by the review pass. Review ENDED.

@@ -84,7 +84,7 @@ impl RevisionSourceFacts {
             Event::Start(root) | Event::Empty(root) => root,
             _ => return Ok(()),
         };
-        let prefixes = word_prefixes_at(&root, &revision.parse_word_prefixes)?;
+        let prefixes = word_prefixes_at(&root, &revision.parse_word_prefixes, None)?;
         if optional_word_attribute(&root, b"author", &prefixes)?.is_none() {
             return Ok(());
         }
@@ -217,7 +217,7 @@ impl RevisionSourceFacts {
             Event::Start(root) => root,
             _ => return Ok(()),
         };
-        let prefixes = word_prefixes_at(&root, prefixes)?;
+        let prefixes = word_prefixes_at(&root, prefixes, None)?;
         parse_run_content_container(
             &mut reader,
             b"hyperlink",
@@ -370,15 +370,180 @@ impl std::fmt::Debug for RevisionReadContext {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static F366_PARAGRAPH_OPERAND_PAIRS: std::cell::RefCell<Option<Vec<(usize, usize)>>> = const { std::cell::RefCell::new(None) };
+}
+
+#[cfg(test)]
+fn f366_record_paragraph_operand(left: &Option<Arc<CT_P>>, right: &Option<Arc<CT_P>>) {
+    if let (Some(left), Some(right)) = (left, right) {
+        F366_PARAGRAPH_OPERAND_PAIRS.with(|state| {
+            if let Some(pairs) = state.borrow_mut().as_mut() {
+                pairs.push((Arc::as_ptr(left) as usize, Arc::as_ptr(right) as usize));
+            }
+        });
+    }
+}
+
+// Completed results belong only to one immutable recursive revision comparison.
+#[derive(Default)]
+struct RevisionComparisonContext {
+    depth: std::cell::Cell<usize>,
+    bypass: std::cell::Cell<usize>,
+    completed: std::cell::RefCell<std::collections::HashMap<(usize, usize), bool>>,
+}
+
+thread_local! {
+    static REVISION_COMPARISON_CONTEXT: RevisionComparisonContext = RevisionComparisonContext::default();
+}
+
+struct RevisionComparisonScope {
+    active: bool,
+}
+
+impl RevisionComparisonScope {
+    fn enter() -> Self {
+        let active = REVISION_COMPARISON_CONTEXT
+            .try_with(|context| {
+                if context.bypass.get() != 0 {
+                    context.bypass.set(context.bypass.get().saturating_add(1));
+                    return false;
+                }
+                let Ok(mut completed) = context.completed.try_borrow_mut() else {
+                    context.bypass.set(1);
+                    return false;
+                };
+                let Some(depth) = context.depth.get().checked_add(1) else {
+                    context.bypass.set(1);
+                    return false;
+                };
+                if context.depth.get() == 0 {
+                    *completed = std::collections::HashMap::new();
+                }
+                context.depth.set(depth);
+                true
+            })
+            .unwrap_or(false);
+        Self { active }
+    }
+
+    fn paragraphs_equal(&self, left: &Option<Arc<CT_P>>, right: &Option<Arc<CT_P>>) -> bool {
+        let (Some(left_paragraph), Some(right_paragraph)) = (left, right) else {
+            return !(left != right);
+        };
+        if !self.active {
+            #[cfg(test)]
+            revision_comparison_test_full();
+            #[cfg(test)]
+            f366_record_paragraph_operand(left, right);
+            return !(left != right);
+        }
+        let pair = (
+            Arc::as_ptr(left_paragraph) as usize,
+            Arc::as_ptr(right_paragraph) as usize,
+        );
+        let prior = REVISION_COMPARISON_CONTEXT
+            .try_with(|context| {
+                context
+                    .completed
+                    .try_borrow()
+                    .map(|completed| completed.get(&pair).copied())
+                    .map_err(|_| ())
+            })
+            .unwrap_or(Err(()));
+        match prior {
+            Ok(Some(result)) => {
+                #[cfg(test)]
+                REVISION_COMPARISON_TEST.with(|state| state.borrow_mut().hits += 1);
+                return result;
+            }
+            Err(()) => {
+                #[cfg(test)]
+                revision_comparison_test_full();
+                #[cfg(test)]
+                f366_record_paragraph_operand(left, right);
+                return !(left != right);
+            }
+            Ok(None) => {}
+        }
+        #[cfg(test)]
+        revision_comparison_test_full();
+        #[cfg(test)]
+        f366_record_paragraph_operand(left, right);
+        let result = !(left != right);
+        let _ = REVISION_COMPARISON_CONTEXT.try_with(|context| {
+            let Ok(mut completed) = context.completed.try_borrow_mut() else {
+                return;
+            };
+            #[cfg(not(test))]
+            let additional = 1;
+            #[cfg(test)]
+            let additional =
+                REVISION_COMPARISON_NEXT_RESERVE.with(|value| value.take().unwrap_or(1));
+            if completed.try_reserve(additional).is_err() {
+                #[cfg(test)]
+                REVISION_COMPARISON_TEST.with(|state| state.borrow_mut().reserve_failures += 1);
+                return;
+            }
+            completed.insert(pair, result);
+            #[cfg(test)]
+            REVISION_COMPARISON_TEST.with(|state| {
+                let mut state = state.borrow_mut();
+                state.maximum_keys = state.maximum_keys.max(completed.len());
+            });
+        });
+        result
+    }
+}
+
+impl Drop for RevisionComparisonScope {
+    fn drop(&mut self) {
+        let _ = REVISION_COMPARISON_CONTEXT.try_with(|context| {
+            if self.active {
+                let depth = context.depth.get().saturating_sub(1);
+                context.depth.set(depth);
+                if depth == 0 {
+                    // Private code never lends this metadata borrow to equality.
+                    if let Ok(mut completed) = context.completed.try_borrow_mut() {
+                        *completed = std::collections::HashMap::new();
+                    }
+                }
+            } else {
+                context.bypass.set(context.bypass.get().saturating_sub(1));
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+#[derive(Default, Clone, Copy)]
+struct RevisionComparisonTestObservation {
+    full: usize,
+    hits: usize,
+    maximum_keys: usize,
+    reserve_failures: usize,
+}
+#[cfg(test)]
+thread_local! {
+    static REVISION_COMPARISON_TEST: std::cell::RefCell<RevisionComparisonTestObservation> = std::cell::RefCell::new(RevisionComparisonTestObservation::default());
+    static REVISION_COMPARISON_NEXT_RESERVE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+#[cfg(test)]
+fn revision_comparison_test_full() {
+    REVISION_COMPARISON_TEST.with(|state| state.borrow_mut().full += 1);
+}
+
 impl PartialEq for CT_Revision {
     fn eq(&self, other: &Self) -> bool {
+        let comparison = RevisionComparisonScope::enter();
         if self.kind != other.kind
             || self.id != other.id
             || self.author != other.author
             || self.timestamp != other.timestamp
             || self.raw_xml != other.raw_xml
             || self.content != other.content
-            || self.content_paragraph != other.content_paragraph
+            || !comparison.paragraphs_equal(&self.content_paragraph, &other.content_paragraph)
             || self.nested_revisions != other.nested_revisions
             || self.require_author != other.require_author
         {
@@ -550,7 +715,7 @@ impl CT_Revision {
             let empty = matches!(event, Event::Empty(_));
             match event {
                 Event::Start(start) | Event::Empty(start) => {
-                    let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                    let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                     let RevisionHeader {
                         kind,
                         id,
@@ -815,7 +980,7 @@ impl CT_Revision {
                 ));
             }
         };
-        let local = crate::text::raw_namespace_declarations(&root)?;
+        let local = crate::text::raw_namespace_declarations(&root, None)?;
         let mut context = crate::text::field_scope_bindings(&self.parse_word_prefixes);
         for (prefix, uri) in &local {
             context.retain(|(known, _)| *known != prefix);
@@ -1129,7 +1294,7 @@ impl CT_Revision {
         })?;
         let mut reader = Reader::from_reader(self.raw_xml.as_slice());
         let own_prefixes = match reader.read_event()? {
-            Event::Start(root) => word_prefixes_at(&root, &self.parse_word_prefixes)?,
+            Event::Start(root) => word_prefixes_at(&root, &self.parse_word_prefixes, None)?,
             _ => {
                 return Err(crate::OxmlError::MissingElement(
                     "revision source root".into(),
@@ -1278,11 +1443,20 @@ impl CT_Revision {
         &self,
         writer: &mut quick_xml::Writer<W>,
         role: crate::text::XmlWriteRole,
-        _source_context: Option<&[(&str, &str)]>,
+        source_context: Option<&[(&str, &str)]>,
         work: &mut crate::text::WordOperationWork,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> crate::Result<()> {
         if role == crate::text::XmlWriteRole::Source {
+            let emitted = crate::text::emitted_bindings();
+            let destination =
+                emitted.source_destination_bindings_for(&self.raw_xml, source_context);
+            let closure = crate::text::plan_retained_revision_source_root(
+                &self.raw_xml,
+                &self.parse_word_prefixes,
+                &destination,
+                source_context.is_some(),
+            )?;
             let _transport = work.retained_revision_transport(&self.raw_xml)?;
             let map = if work.template_word_capture().is_some() {
                 self.read_context_for(work)
@@ -1293,11 +1467,20 @@ impl CT_Revision {
             let _mapped = map
                 .map(|map| work.mapped_source_record(&self.raw_xml, map))
                 .transpose()?;
-            writer.get_mut().write_all(&self.raw_xml)?;
+            if let Some(closure) = closure {
+                crate::text::write_retained_revision_source_root(
+                    writer,
+                    &self.raw_xml,
+                    &closure,
+                    emission,
+                )?;
+            } else {
+                writer.get_mut().write_all(&self.raw_xml)?;
+            }
             Ok(())
         } else {
             let destination = crate::text::emitted_bindings();
-            let bindings = destination.bindings_for(&self.raw_xml);
+            let bindings = destination.retained_raw_bindings_for(&self.raw_xml);
             let budget =
                 crate::text::retained_owner_work(self.raw_xml.len(), &self.parse_word_prefixes, 0)?;
             let plan = crate::text::retained_root_plan(
@@ -1351,7 +1534,7 @@ impl CT_Revision {
         }
 
         let destination = crate::text::emitted_bindings();
-        let mut bindings = destination.bindings_for(&self.raw_xml);
+        let mut bindings = destination.retained_raw_bindings_for(&self.raw_xml);
         if let Some(namespace) = foreign_word_namespace {
             bindings.retain(|(prefix, _)| *prefix != "w");
             bindings.push(("w", namespace));
@@ -1366,11 +1549,16 @@ impl CT_Revision {
         )?;
         let (produced, prepaid) =
             crate::text::emit_retained_roots_in(&self.raw_xml, plan, emission)?;
+        let stripped = if foreign_word_namespace.is_none() {
+            crate::text::without_publication_redundant_declarations(&produced, role)?
+        } else {
+            std::borrow::Cow::Borrowed(produced.as_ref())
+        };
         let _transport = emission
             .filter(|_| prepaid)
-            .map(|emission| emission.prepaid_xml_transport(&produced))
+            .map(|emission| emission.prepaid_xml_transport(&stripped))
             .transpose()?;
-        writer.get_mut().write_all(&produced)?;
+        writer.get_mut().write_all(&stripped)?;
         Ok(())
     }
 }
@@ -1767,9 +1955,75 @@ fn prepare_semantic_cell_projection(value: &mut CT_Tc) -> crate::Result<()> {
     Ok(())
 }
 
-fn prepare_semantic_body_projection(values: &mut [BodyContent]) -> crate::Result<()> {
+/// Whether `prepare_semantic_body_projection` can change a slot. It changes only revisions, which it
+/// reaches through paragraphs, controls, tables, rows, cells and the text
+/// bodies of run drawings and alternate drawings. A slot holding no revision
+/// and no drawing is left exactly as it is, and no error is possible there.
+fn semantic_projection_may_touch(content: &BodyContent) -> bool {
+    fn paragraph(value: &CT_P) -> bool {
+        !value.revisions.is_empty()
+            || value
+                .content_controls
+                .iter()
+                .any(|(_, _, _, value)| control(value))
+            || value.runs.iter().any(run)
+    }
+    fn run(value: &CT_R) -> bool {
+        !value.alt_drawings.is_empty()
+            || value
+                .content
+                .iter()
+                .any(|content| matches!(content, crate::text::RunContent::Drawing(_)))
+    }
+    fn control(value: &CT_Sdt) -> bool {
+        !value.revisions().is_empty()
+            || value.content.iter().any(|content| match content {
+                SdtContent::Paragraph(value) => paragraph(value),
+                SdtContent::Table(value) => table(value),
+                SdtContent::Row(value) => row(value),
+                SdtContent::Cell(value) => cell(value),
+                SdtContent::Run(value) => run(value),
+                SdtContent::ContentControl(value) => control(value),
+                SdtContent::RawXml(_) => false,
+            })
+    }
+    fn table(value: &CT_Tbl) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.rows.iter().any(row)
+    }
+    fn row(value: &CT_Row) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.cells.iter().any(cell)
+    }
+    fn cell(value: &CT_Tc) -> bool {
+        value.content.iter().any(|content| match content {
+            CellContent::Paragraph(value) => paragraph(value),
+            CellContent::Table(value) => table(value),
+            CellContent::ContentControl(value) => control(value),
+        })
+    }
+    match content {
+        BodyContent::Paragraph(value) => paragraph(value),
+        BodyContent::Table(value) => table(value),
+        BodyContent::ContentControl(value) => control(value),
+        BodyContent::RawXml(_) => false,
+    }
+}
+
+fn prepare_semantic_body_projection(
+    values: &mut [std::sync::Arc<BodyContent>],
+) -> crate::Result<()> {
     for value in values {
-        match value {
+        if !semantic_projection_may_touch(value) {
+            continue;
+        }
+        match std::sync::Arc::make_mut(value) {
             BodyContent::Paragraph(p) => prepare_semantic_paragraph_projection(p)?,
             BodyContent::Table(t) => prepare_semantic_table_projection(t)?,
             BodyContent::ContentControl(c) => prepare_semantic_control_projection(c)?,
@@ -1789,7 +2043,7 @@ fn parse_accepted_revision_content(
     let (content_start, content_end) = revision_content_bounds(raw_xml)?;
     let mut root_reader = Reader::from_reader(raw_xml);
     let prefixes = match root_reader.read_event()? {
-        Event::Start(root) => word_prefixes_at(&root, word_prefixes)?,
+        Event::Start(root) => word_prefixes_at(&root, word_prefixes, None)?,
         _ => {
             return Err(crate::OxmlError::MissingElement(
                 "revision source root".into(),
@@ -2017,7 +2271,7 @@ fn parse_content(
         let event_start = reader.buffer_position();
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 let name = start.name();
                 let local = start.local_name();
                 let action = RevisionContentAction::for_names(
@@ -2085,8 +2339,11 @@ fn parse_content(
                         nested_revisions,
                     ));
                 } else if action == RevisionContentAction::PriorSectionProperties {
-                    let owner_bindings =
-                        crate::numbering::local_namespace_overrides(&start, word_prefixes)?;
+                    let local_bindings = crate::numbering::local_namespace_overrides(&start, &[])?;
+                    let owner_bindings = crate::numbering::merged_owner_bindings(
+                        &crate::numbering::namespace_bindings(word_prefixes),
+                        &local_bindings,
+                    );
                     return Ok((
                         RevisionContent::PriorSectionProperties(Box::new(
                             CT_SectPr::from_xml_with_prefixes_owner_bindings_and_root(
@@ -2094,6 +2351,7 @@ fn parse_content(
                                 &prefixes,
                                 &owner_bindings,
                                 Some(&start),
+                                None,
                             )?,
                         )),
                         nested_revisions,
@@ -2103,7 +2361,7 @@ fn parse_content(
                 }
             }
             Event::Empty(start) => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 let local = start.local_name();
                 if RevisionContentAction::for_names(
                     Some(kind),
@@ -2150,7 +2408,9 @@ fn revision_scope_at(
         let attribute = attribute?;
         let name = attribute.key.as_ref();
         if name == b"xmlns" || name.starts_with(b"xmlns:") {
-            return Ok(Arc::new(word_prefixes_at(start, inherited)?.into_owned()));
+            return Ok(Arc::new(
+                word_prefixes_at(start, inherited, None)?.into_owned(),
+            ));
         }
     }
     Ok(Arc::clone(inherited))
@@ -2291,6 +2551,301 @@ mod tests {
     use super::*;
     use crate::namespace::W_NS;
     use crate::text::RunContent;
+
+    // Shared by the three exact revision-closure oracle tests below.
+    fn assert_revision_raw_owner(
+        output: &str,
+        expected: &str,
+        expected_namespace: &str,
+        owner: &[&str],
+    ) -> std::ops::Range<usize> {
+        assert_eq!(output.matches(expected).count(), 1, "{output}");
+        let offset = output.match_indices(expected).next().unwrap().0;
+        let mut reader = quick_xml::NsReader::from_str(output);
+        let mut path: Vec<(bool, String)> = Vec::new();
+        let mut selected_depth = None;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let word = matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == W_NS.as_bytes());
+            let selected_namespace = matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == expected_namespace.as_bytes());
+            let start = matches!(&event, quick_xml::events::Event::Start(_));
+            match event {
+                quick_xml::events::Event::Start(element)
+                | quick_xml::events::Event::Empty(element) => {
+                    if before == offset {
+                        assert!(selected_namespace, "{expected}");
+                        assert_eq!(
+                            path,
+                            owner
+                                .iter()
+                                .map(|local| (true, (*local).to_owned()))
+                                .collect::<Vec<_>>()
+                        );
+                        assert_eq!(start, !expected.ends_with("/>"));
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let key = attribute.key.as_ref();
+                            if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                                continue;
+                            }
+                            let (namespace, _) = reader.resolver().resolve_attribute(attribute.key);
+                            assert!(
+                                matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == expected_namespace.as_bytes()),
+                                "{expected}"
+                            );
+                        }
+                        if !start {
+                            let end = reader.buffer_position() as usize;
+                            assert_eq!(&output[offset..end], expected);
+                            return offset..end;
+                        }
+                        selected_depth = Some(path.len());
+                    }
+                    if start {
+                        path.push((
+                            word,
+                            String::from_utf8(element.local_name().as_ref().to_vec()).unwrap(),
+                        ));
+                    }
+                }
+                quick_xml::events::Event::End(_) => {
+                    path.pop().unwrap();
+                    if selected_depth == Some(path.len()) {
+                        assert!(selected_namespace, "{expected}");
+                        let end = reader.buffer_position() as usize;
+                        assert_eq!(&output[offset..end], expected);
+                        return offset..end;
+                    }
+                }
+                quick_xml::events::Event::Eof => {
+                    panic!("missing qualified physical operand: {expected}")
+                }
+                _ => {}
+            }
+        }
+    }
+
+    #[test]
+    fn prior_section_properties_preserve_inherited_opaque_names_when_serialized() {
+        use quick_xml::{name::ResolveResult, reader::NsReader};
+        let relationships = crate::namespace::R_NS;
+        let mut observations = 0;
+        for (label, section_attributes, expected_uri) in [
+            ("inherited", "", "urn:prior"),
+            ("local", " xmlns:x='urn:section'", "urn:section"),
+            (
+                "root_attributes",
+                " x:root='a&amp;b' plain='unqualified'",
+                "urn:prior",
+            ),
+        ] {
+            let raw = format!(
+                "<w:sectPrChange xmlns:w='{W_NS}' xmlns:x='urn:prior' xmlns:rel='{relationships}' w:id='401' w:author='Ada'><w:sectPr{section_attributes}><x:headerReference x:type='default' rel:id='decoy'/><w:headerReference w:type='default' rel:id='h1'/><x:payload keep='a&amp;b'><x:inner xmlns:x='urn:child' x:flag='local'/><x:inner x:flag='parent'/></x:payload><x:footerReference x:type='even' rel:id='decoy'/></w:sectPr></w:sectPrChange>"
+            );
+            let revision = CT_Revision::from_raw(raw.as_bytes().to_vec(), &[])
+                .expect("F401 prior fixture must return Some on OLD before any semantic RED");
+            assert_eq!(revision.kind(), RevisionKind::SectionPropertyChange);
+            assert_eq!(revision.id(), 401);
+            assert_eq!(revision.author(), "Ada");
+            assert_eq!(revision.retained_xml(), raw.as_bytes());
+            let RevisionContent::PriorSectionProperties(properties) = revision.content() else {
+                panic!("F401 prior fixture must genuinely admit PriorSectionProperties on OLD")
+            };
+            assert_eq!(properties.header_refs.len(), 1);
+            assert_eq!(properties.header_refs[0].rel_id, "h1");
+            assert!(properties.footer_refs.is_empty());
+            eprintln!(
+                "F401_PRIOR_ADMITTED case={label} some=true variant=PriorSectionProperties raw_exact=true"
+            );
+            let mut section = properties.as_ref().clone();
+            for epoch in ["projected", "ordinary_reopen"] {
+                assert_eq!(
+                    section
+                        .header_refs
+                        .iter()
+                        .map(|reference| (
+                            reference.hdr_ftr_type.to_str(),
+                            reference.rel_id.as_str()
+                        ))
+                        .collect::<Vec<_>>(),
+                    [("default", "h1")],
+                    "{label}/{epoch}"
+                );
+                assert!(section.footer_refs.is_empty(), "{label}/{epoch}");
+                let mut writer = quick_xml::Writer::new(Vec::new());
+                section.to_xml(&mut writer).unwrap();
+                let output = writer.into_inner();
+                let wrapped = format!(
+                    "<w:document xmlns:w='{W_NS}' xmlns:r='{relationships}'><w:body>{}</w:body></w:document>",
+                    String::from_utf8_lossy(&output)
+                );
+                let mut reader = NsReader::from_reader(wrapped.as_bytes());
+                let mut facts = Vec::new();
+                loop {
+                    match reader.read_event().unwrap() {
+                        quick_xml::events::Event::Start(element)
+                        | quick_xml::events::Event::Empty(element) => {
+                            let local = element.local_name();
+                            if !matches!(
+                                local.as_ref(),
+                                b"sectPr"
+                                    | b"headerReference"
+                                    | b"footerReference"
+                                    | b"payload"
+                                    | b"inner"
+                            ) {
+                                continue;
+                            }
+                            let uri = match reader.resolver().resolve_element(element.name()).0 {
+                                ResolveResult::Bound(namespace) => {
+                                    String::from_utf8(namespace.as_ref().to_vec()).unwrap()
+                                }
+                                namespace => panic!(
+                                    "{label}/{epoch}: lost projected element namespace {element:?}: {namespace:?}"
+                                ),
+                            };
+                            let mut attributes = Vec::new();
+                            for attribute in element.attributes() {
+                                let attribute = attribute.unwrap();
+                                let key = attribute.key.as_ref();
+                                if key == b"xmlns" || key.starts_with(b"xmlns:") {
+                                    continue;
+                                }
+                                let (namespace, name) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                let namespace = match namespace {
+                                    ResolveResult::Bound(namespace) => {
+                                        String::from_utf8(namespace.as_ref().to_vec()).unwrap()
+                                    }
+                                    ResolveResult::Unbound => String::new(),
+                                    namespace => panic!(
+                                        "{label}/{epoch}: lost projected attribute namespace {attribute:?}: {namespace:?}"
+                                    ),
+                                };
+                                attributes.push((
+                                    namespace,
+                                    String::from_utf8(name.as_ref().to_vec()).unwrap(),
+                                    attribute
+                                        .decoded_and_normalized_value(
+                                            quick_xml::XmlVersion::Implicit1_0,
+                                            element.decoder(),
+                                        )
+                                        .unwrap()
+                                        .into_owned(),
+                                ));
+                            }
+                            attributes.sort();
+                            facts.push((
+                                String::from_utf8(local.as_ref().to_vec()).unwrap(),
+                                uri,
+                                attributes,
+                            ));
+                        }
+                        quick_xml::events::Event::Eof => break,
+                        _ => {}
+                    }
+                }
+                let root_attributes = if label == "root_attributes" {
+                    vec![
+                        (String::new(), "plain".to_owned(), "unqualified".to_owned()),
+                        (expected_uri.to_owned(), "root".to_owned(), "a&b".to_owned()),
+                    ]
+                } else {
+                    vec![]
+                };
+                assert_eq!(
+                    facts,
+                    vec![
+                        ("sectPr".into(), W_NS.into(), root_attributes),
+                        (
+                            "headerReference".into(),
+                            expected_uri.into(),
+                            vec![
+                                (relationships.into(), "id".into(), "decoy".into()),
+                                (expected_uri.into(), "type".into(), "default".into()),
+                            ]
+                        ),
+                        (
+                            "headerReference".into(),
+                            W_NS.into(),
+                            vec![
+                                (relationships.into(), "id".into(), "h1".into()),
+                                (W_NS.into(), "type".into(), "default".into()),
+                            ]
+                        ),
+                        (
+                            "payload".into(),
+                            expected_uri.into(),
+                            vec![(String::new(), "keep".into(), "a&b".into())]
+                        ),
+                        (
+                            "inner".into(),
+                            "urn:child".into(),
+                            vec![("urn:child".into(), "flag".into(), "local".into())]
+                        ),
+                        (
+                            "inner".into(),
+                            expected_uri.into(),
+                            vec![(expected_uri.into(), "flag".into(), "parent".into())]
+                        ),
+                        (
+                            "footerReference".into(),
+                            expected_uri.into(),
+                            vec![
+                                (relationships.into(), "id".into(), "decoy".into()),
+                                (expected_uri.into(), "type".into(), "even".into()),
+                            ]
+                        ),
+                    ],
+                    "{label}/{epoch}: exact projected names/attributes/count/order"
+                );
+                let text = String::from_utf8_lossy(&output);
+                assert!(text.contains("keep='a&amp;b'"), "{label}/{epoch}: {text}");
+                assert!(
+                    text.contains(
+                        "<x:inner xmlns:x='urn:child' x:flag='local'/><x:inner x:flag='parent'/>"
+                    ),
+                    "{label}/{epoch}: {text}"
+                );
+                assert_eq!(
+                    revision.retained_xml(),
+                    raw.as_bytes(),
+                    "projection write changes no retained revision bytes"
+                );
+                observations += 1;
+                if epoch == "projected" {
+                    section = CT_Document::from_xml(wrapped.as_bytes())
+                        .unwrap()
+                        .body
+                        .sect_pr
+                        .unwrap();
+                }
+            }
+        }
+        assert_eq!(observations, 6);
+        println!(
+            "F401_PRIOR cases=3 epochs=2 observations=6 admitted=true raw_exact=true projected_custody=true"
+        );
+    }
+
+    // F-X298 stage 2g, review pass 4 D1: the text-box body projection inside
+    // revision content detaches only a slot it can change.
+    #[test]
+    fn fx298_semantic_body_projection_detaches_only_revision_slots() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body>{}</w:body></w:document>"#,
+            r#"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:ins w:id="1" w:author="R" w:date="2024-01-01T00:00:00Z"><w:r><w:t>b</w:t></w:r></w:ins></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p><w:p><w:r><w:t>d</w:t></w:r></w:p>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let mut copy = document.body.content.clone();
+        prepare_semantic_body_projection(&mut copy).unwrap();
+        let detached = (0..copy.len())
+            .filter(|slot| !Arc::ptr_eq(&copy[*slot], &document.body.content[*slot]))
+            .collect::<Vec<_>>();
+        eprintln!("FX298_REVISION_PROJECTION_SEMANTIC_READY {detached:?}");
+        assert_eq!(detached, vec![1], "only the revision slot detaches");
+    }
 
     fn revision_identity_context() -> Vec<String> {
         vec![
@@ -2652,9 +3207,28 @@ mod tests {
         assert_eq!(document.revisions().len(), 1);
         assert_eq!(document.revisions()[0].id(), 10);
         let output = String::from_utf8(document.to_xml().expect("document writes")).unwrap();
-        assert!(output.contains(r#"<word:pPrChange word:id="10" word:author="Gia">"#));
-        assert!(output.contains(r#"<x:pPrChange x:id="11" x:author="No"/>"#));
-        assert!(output.contains(r#"<word:pPrChange word:id="12"/>"#));
+        for (raw, prefix, expected_namespace) in [
+            (
+                r#"<word:pPrChange word:id="10" word:author="Gia"><word:pPr><word:jc word:val="right"/></word:pPr></word:pPrChange>"#,
+                "word",
+                W_NS,
+            ),
+            (
+                r#"<x:pPrChange x:id="11" x:author="No"/>"#,
+                "x",
+                "urn:not-word",
+            ),
+            (r#"<word:pPrChange word:id="12"/>"#, "word", W_NS),
+        ] {
+            let declaration = format!(r#" xmlns:{prefix}="{expected_namespace}""#);
+            let raw_head = raw[..raw.find('>').unwrap()].trim_end_matches('/');
+            assert!(
+                !output.contains(&format!(r#"{raw_head}{declaration}"#)),
+                "unexpected redundant declaration {declaration} in {output}"
+            );
+            let owner = &["document", "body", "p", "pPr"];
+            assert_revision_raw_owner(&output, raw, expected_namespace, owner);
+        }
 
         let collision_xml = format!(
             r#"<word:document xmlns:word="{W_NS}" xmlns:x="urn:not-word"><word:body>
@@ -2937,7 +3511,9 @@ mod tests {
         );
         let mut document = CT_Document::from_xml(xml.as_bytes()).expect("document parses");
         {
-            let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.body.content[0])
+            else {
                 panic!("expected paragraph");
             };
             paragraph.runs[0]
@@ -2951,7 +3527,9 @@ mod tests {
         assert!(output.find("<x:raw").unwrap() < output.find("<w:rPrChange").unwrap());
 
         {
-            let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.body.content[0])
+            else {
                 panic!("expected paragraph");
             };
             paragraph.runs[0]
@@ -2964,7 +3542,9 @@ mod tests {
         let output = String::from_utf8(document.to_xml().expect("fallback writes")).unwrap();
         assert!(output.find("<x:raw").unwrap() < output.find("<w:rPrChange").unwrap());
 
-        let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         paragraph.runs[0]
@@ -3261,16 +3841,33 @@ mod tests {
                 "missing exact subtree {raw} in {output}"
             );
         }
-        for raw in [
-            r#"<w:rPrChange w:id="6" w:author="Fox"><w:rPr><w:i/></w:rPr></w:rPrChange>"#,
-            r#"<w:tblPrChange w:id="7" w:author="Gia"><w:tblPr><w:jc w:val="center"/></w:tblPr></w:tblPrChange>"#,
-            r#"<w:pPrChange w:id="9" w:author="Ivy"><w:pPr><w:jc w:val="right"/></w:pPr></w:pPrChange>"#,
-            r#"<w:sectPrChange w:id="10" w:author="Jay"><w:sectPr><w:titlePg/></w:sectPr></w:sectPrChange>"#,
+        for (raw, owner) in [
+            (
+                r#"<w:rPrChange w:id="6" w:author="Fox"><w:rPr><w:i/></w:rPr></w:rPrChange>"#,
+                &["document", "body", "p", "r", "rPr"][..],
+            ),
+            (
+                r#"<w:tblPrChange w:id="7" w:author="Gia"><w:tblPr><w:jc w:val="center"/></w:tblPr></w:tblPrChange>"#,
+                &["document", "body", "tbl", "tblPr"][..],
+            ),
+            (
+                r#"<w:pPrChange w:id="9" w:author="Ivy"><w:pPr><w:jc w:val="right"/></w:pPr></w:pPrChange>"#,
+                &["document", "body", "tbl", "tr", "tc", "p", "pPr"][..],
+            ),
+            (
+                r#"<w:sectPrChange w:id="10" w:author="Jay"><w:sectPr><w:titlePg/></w:sectPr></w:sectPrChange>"#,
+                &["document", "body", "sectPr"][..],
+            ),
         ] {
+            let declaration = format!(r#" xmlns:w="{W_NS}""#);
+            let mut redundant = raw.to_owned();
+            redundant.insert_str(raw.find('>').unwrap(), &declaration);
             assert!(
-                output.contains(raw),
-                "missing exact subtree {raw} in {output}"
+                !output.contains(&redundant),
+                "unexpected redundant declaration in {output}"
             );
+            let expected_namespace = W_NS;
+            assert_revision_raw_owner(&output, raw, expected_namespace, owner);
         }
         assert!(output.contains(r#"<x:ins xmlns:x="urn:not-word" x:id="99" x:author="No"/>"#));
         let reopened = CT_Document::from_xml(output.as_bytes()).expect("output reparses");
@@ -3437,9 +4034,19 @@ mod tests {
         assert_eq!(output.matches(nested_word).count(), 1);
         assert!(output.contains(raw_at_boundary));
         assert!(output.contains(&format!(r#"<w:r xmlns:w="{W_NS}">"#)));
+        let expected = "<wx:rStyle><wx:opaque/></wx:rStyle>";
+        let redundant = format!(r#"<wx:rStyle xmlns:wx="{W_NS}"><wx:opaque/></wx:rStyle>"#);
+        assert!(
+            !output.contains(&redundant),
+            "unexpected redundant wx declaration in {output}"
+        );
+        let owner = &["document", "body", "p", "hyperlink", "r", "rPr"];
+        let expected_namespace = W_NS;
+        let span = assert_revision_raw_owner(&output, expected, expected_namespace, owner);
+        assert_eq!(&output[span], expected);
         let positions = [
             output.find(foreign_run_properties).unwrap(),
-            output.find("<wx:rStyle>").unwrap(),
+            output.find(expected).unwrap(),
             output.find(foreign_before_property).unwrap(),
             output.find(foreign_between_duplicate).unwrap(),
             output.find("<w:b/>").unwrap(),
@@ -3579,10 +4186,30 @@ mod tests {
             3,
             "one physical run fact plus the inner revision and its legacy run cache"
         );
+        // The legacy copy holds the original wrapper and a namespace-closed
+        // typed property revision in separate buffers.
+        let closed_prior = prior.replacen("><w:rPr>", &format!(" xmlns:w=\"{W_NS}\"><w:rPr>"), 1);
+        let revisions = model.revisions();
+        let copied = revisions
+            .iter()
+            .find(|revision| revision.id() == 81)
+            .unwrap();
+        assert_eq!(copied.raw_xml, inner.as_bytes());
+        let RevisionContent::Runs(runs) = copied.content() else {
+            panic!("the legacy copy retains the actual run");
+        };
+        let [run] = runs.as_slice() else {
+            panic!("the legacy copy retains exactly one direct run");
+        };
+        let properties = run.properties.as_ref().unwrap();
+        let change = properties.change.as_ref().unwrap();
+        assert_eq!(change.id(), 82);
+        assert_eq!(change.raw_xml, closed_prior.as_bytes());
+        assert!(properties.revision_xml.is_empty());
         assert_eq!(
             ORDERED_DIAGNOSTIC_SECONDARY_VISIBLE_RAW_BYTES.get() - visible_before,
-            inner.len() + prior.len(),
-            "visible copied buffers include run-property revision raw, beyond the wrapper raw"
+            inner.len() + closed_prior.len(),
+            "count the copied wrapper and the separately closed property revision buffer"
         );
         assert!(
             ORDERED_DIAGNOSTIC_SECONDARY_CHARGED_SOURCE_BYTES.get() - charged_before
@@ -3695,5 +4322,651 @@ mod tests {
                 .any(|piece| piece == b"SEQ foreign")
         }));
         assert_eq!(revision.into_raw_xml(), raw.as_bytes());
+    }
+
+    fn f366_oracle_observe(label: &str, actual: bool, expected: bool) {
+        eprintln!("F366_OLD_EQ case={label} actual={actual} expected={expected}");
+        assert_eq!(actual, expected, "{label}");
+    }
+
+    #[test]
+    fn f366_original_eq_oracle_shallow_documents() {
+        for depth in [0, 1, 2, 4, 8, 12] {
+            let mut payload = String::new();
+            for _ in 0..depth {
+                payload.push_str("<w:ins w:id=\"81\" w:author=\"Fixture\">");
+            }
+            payload.push_str("<w:r><w:t>visible</w:t></w:r>");
+            for _ in 0..depth {
+                payload.push_str("</w:ins>");
+            }
+            let xml = format!(
+                "<w:document xmlns:w=\"{W_NS}\"><w:body><w:p>{payload}</w:p></w:body></w:document>"
+            );
+            let left = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let cloned = left.clone();
+            let independent = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let changed =
+                CT_Document::from_xml(xml.replace("visible", "changed").as_bytes()).unwrap();
+            f366_oracle_observe(&format!("depth{depth}_clone"), left == cloned, true);
+            f366_oracle_observe(
+                &format!("depth{depth}_independent"),
+                left == independent,
+                true,
+            );
+            f366_oracle_observe(&format!("depth{depth}_deep_text"), left == changed, false);
+        }
+    }
+
+    #[test]
+    fn f366_original_eq_oracle_revision_metadata_and_exclusions() {
+        let context = revision_identity_context();
+        let base = CT_Revision::from_raw(nested_insertions(3), &context).unwrap();
+        let mut cases = Vec::new();
+        let mut value = base.clone();
+        value.kind = RevisionKind::MoveTo;
+        cases.push(("kind", value, false));
+        let mut value = base.clone();
+        value.id += 1;
+        cases.push(("id", value, false));
+        let mut value = base.clone();
+        value.author.push_str("other");
+        cases.push(("author", value, false));
+        let mut value = base.clone();
+        value.timestamp = Some("2026-01-01T00:00:00Z".into());
+        cases.push(("timestamp", value, false));
+        let mut value = base.clone();
+        value.raw_xml.push(b' ');
+        cases.push(("raw", value, false));
+        let mut value = base.clone();
+        value.content = RevisionContent::Runs(vec![CT_R::new("changed-content")]);
+        cases.push(("content", value, false));
+        let mut value = base.clone();
+        value.require_author = !value.require_author;
+        cases.push(("require_author", value, false));
+        let mut value = base.clone();
+        value.accepted_fields_pending = !value.accepted_fields_pending;
+        cases.push(("excluded_fields_pending", value, true));
+        let mut value = base.clone();
+        value.accepted_payload_pending = !value.accepted_payload_pending;
+        cases.push(("excluded_payload_pending", value, true));
+        let mut value = base.clone();
+        value.semantic_fields_pending = !value.semantic_fields_pending;
+        cases.push(("excluded_semantic_pending", value, true));
+        let mut value = base.clone();
+        value.read_context = Some(Arc::new(RevisionReadContext {
+            registry: std::sync::Weak::new(),
+            raw_map: crate::document::WordSourceMap::generated(0),
+            maps: crate::text::WordBlockSourceMaps::default(),
+        }));
+        cases.push(("excluded_read_context_inert_metadata", value, true));
+        for (label, value, expected) in cases {
+            f366_oracle_observe(label, base == value, expected);
+        }
+        let mut reordered = context.clone();
+        reordered.reverse();
+        let other = CT_Revision::from_raw(nested_insertions(3), &reordered).unwrap();
+        f366_oracle_observe("prefix_order", base == other, true);
+        let mut value = base.clone();
+        value.parse_word_prefixes.push(context[2].clone());
+        f366_oracle_observe("prefix_multiplicity", base == value, false);
+        let mut value = base.clone();
+        value.parse_word_prefixes[2] = crate::numbering::namespace_binding("v", "urn:changed");
+        f366_oracle_observe("prefix_value", base == value, false);
+        let mut value = base.clone();
+        value.parse_word_prefixes[3] = crate::numbering::namespace_binding("", "urn:default");
+        f366_oracle_observe("prefix_default", base == value, false);
+    }
+
+    #[test]
+    fn f366_original_eq_oracle_canonical_and_legacy_projection() {
+        let base =
+            CT_Revision::from_raw(nested_insertions(4), &revision_identity_context()).unwrap();
+        let mut current = base.clone();
+        let mut owner = &mut current;
+        loop {
+            let paragraph = Arc::make_mut(owner.content_paragraph.as_mut().unwrap());
+            if paragraph.revisions.is_empty() {
+                paragraph.runs[0] = CT_R::new("physical-only");
+                break;
+            }
+            owner = &mut paragraph.revisions[0].2;
+        }
+        assert_eq!(base.raw_xml, current.raw_xml);
+        assert_eq!(base.nested_revisions, current.nested_revisions);
+        f366_oracle_observe("deep_physical_text_same_raw", base == current, false);
+        let mut current = base.clone();
+        let paragraph = Arc::make_mut(current.content_paragraph.as_mut().unwrap());
+        paragraph.properties.get_or_insert_default().style_id = Some("ChangedStyle".into());
+        assert_eq!(base.raw_xml, current.raw_xml);
+        f366_oracle_observe("physical_property_same_raw", base == current, false);
+        let mut legacy = base.clone();
+        assert!(!legacy.nested_revisions.is_empty());
+        legacy.nested_revisions[0].1.id += 1;
+        assert_eq!(base.content_paragraph, legacy.content_paragraph);
+        assert_eq!(base.raw_xml, legacy.raw_xml);
+        f366_oracle_observe("legacy_only_id", base == legacy, false);
+        let mut legacy = base.clone();
+        legacy.nested_revisions[0].0 += 1;
+        f366_oracle_observe("legacy_only_slot", base == legacy, false);
+        let mut no_paragraph = base.clone();
+        no_paragraph.content_paragraph = None;
+        f366_oracle_observe("paragraph_option_shape", base == no_paragraph, false);
+    }
+
+    #[test]
+    fn f366_original_eq_oracle_field_and_comment_private_policy() {
+        use crate::text::CommentRangeMarker;
+        let mut reference = CT_R::new("");
+        reference.content = vec![RunContent::CommentReference {
+            id: 7,
+            raw_before: 0,
+        }];
+        let base_runs = vec![CT_R::new("cached"), reference];
+        let base_ranges = vec![
+            CommentRangeMarker::Start {
+                id: 7,
+                run_index: 0,
+                raw_before: 0,
+                has_child_content: false,
+            },
+            CommentRangeMarker::End {
+                id: 7,
+                run_index: 1,
+                raw_before: 0,
+                has_child_content: false,
+            },
+        ];
+        assert_eq!(base_runs.len(), 2);
+        assert!(matches!(
+            base_runs[1].content.as_slice(),
+            [RunContent::CommentReference {
+                id: 7,
+                raw_before: 0
+            }]
+        ));
+        let mut base =
+            CT_Revision::from_raw(nested_insertions(1), &revision_identity_context()).unwrap();
+        let mut run = CT_R::new("");
+        let mut field = crate::text::Field::new("REF Loop", "cached");
+        field
+            .set_cached_runs_with_comment_ranges(base_runs.clone(), base_ranges.clone())
+            .unwrap();
+        assert_eq!(field.cached_result, "cached");
+        assert_eq!(field.cached_result_runs(), Some(base_runs.as_slice()));
+        assert_eq!(field.cached_result_comment_ranges(), base_ranges.as_slice());
+        run.content = vec![RunContent::Field(field)];
+        Arc::make_mut(base.content_paragraph.as_mut().unwrap()).runs = vec![run];
+        f366_oracle_observe("field_clone", base == base.clone(), true);
+        for change in ["cache", "dirty", "locked", "cached_runs", "comment_ranges"] {
+            let mut changed = base.clone();
+            let paragraph = Arc::make_mut(changed.content_paragraph.as_mut().unwrap());
+            let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
+                panic!("Field");
+            };
+            match change {
+                "cache" => field.cached_result = "override".into(),
+                "dirty" => field.dirty = Some(true),
+                "locked" => field.set_locked(Some(true)),
+                "cached_runs" => {
+                    let mut runs = base_runs.clone();
+                    runs[0].properties.get_or_insert_default().bold = Some(true);
+                    field
+                        .set_cached_runs_with_comment_ranges(runs, base_ranges.clone())
+                        .unwrap();
+                    assert_eq!(field.cached_result_comment_ranges(), base_ranges.as_slice());
+                }
+                "comment_ranges" => {
+                    let mut ranges = base_ranges.clone();
+                    let CommentRangeMarker::Start { run_index, .. } = &mut ranges[0] else {
+                        panic!("start");
+                    };
+                    *run_index = 1;
+                    assert!(matches!(
+                        ranges.as_slice(),
+                        [
+                            CommentRangeMarker::Start {
+                                id: 7,
+                                run_index: 1,
+                                raw_before: 0,
+                                has_child_content: false
+                            },
+                            CommentRangeMarker::End {
+                                id: 7,
+                                run_index: 1,
+                                raw_before: 0,
+                                has_child_content: false
+                            }
+                        ]
+                    ));
+                    field
+                        .set_cached_runs_with_comment_ranges(base_runs.clone(), ranges.clone())
+                        .unwrap();
+                    assert_eq!(field.cached_result_runs(), Some(base_runs.as_slice()));
+                    assert_eq!(field.cached_result_comment_ranges(), ranges.as_slice());
+                }
+                _ => unreachable!(),
+            }
+            assert_eq!(base.raw_xml, changed.raw_xml);
+            f366_oracle_observe(change, base == changed, false);
+        }
+    }
+
+    #[test]
+    fn f366_original_eq_oracle_bookmark_private_boundaries() {
+        let raw = b"<w:ins w:id=\"1\" w:author=\"A\"><w:r><w:t>one</w:t></w:r><w:bookmarkStart w:id=\"7\" w:name=\"Here\"/><w:r><w:t>two</w:t></w:r></w:ins>";
+        let moved = b"<w:ins w:id=\"1\" w:author=\"A\"><w:bookmarkStart w:id=\"7\" w:name=\"Here\"/><w:r><w:t>one</w:t></w:r><w:r><w:t>two</w:t></w:r></w:ins>";
+        let base = CT_Revision::from_raw(raw.to_vec(), &revision_identity_context()).unwrap();
+        let other = CT_Revision::from_raw(moved.to_vec(), &revision_identity_context()).unwrap();
+        assert_eq!(base.content_paragraph().unwrap().bookmark_markers.len(), 1);
+        assert_eq!(other.content_paragraph().unwrap().bookmark_markers.len(), 1);
+        let mut changed = base.clone();
+        Arc::make_mut(changed.content_paragraph.as_mut().unwrap()).bookmark_markers =
+            other.content_paragraph().unwrap().bookmark_markers.clone();
+        assert_eq!(base.raw_xml, changed.raw_xml);
+        f366_oracle_observe(
+            "bookmark_projection_boundary_same_raw",
+            base == changed,
+            false,
+        );
+    }
+
+    // Restricted fixture inventory, not an equality implementation. The
+    // insertion-only fixture has paragraph revisions, legacy revisions and text.
+    fn f366_fixture_paragraph_pairs(
+        left: &CT_Revision,
+        right: &CT_Revision,
+    ) -> std::collections::BTreeSet<(usize, usize)> {
+        let mut pairs = std::collections::BTreeSet::new();
+        let mut visited = std::collections::BTreeSet::new();
+        let mut pending = vec![(left, right)];
+        while let Some((left, right)) = pending.pop() {
+            if !visited.insert((
+                left as *const CT_Revision as usize,
+                right as *const CT_Revision as usize,
+            )) {
+                continue;
+            }
+            assert_eq!(left.kind(), right.kind());
+            match (&left.content_paragraph, &right.content_paragraph) {
+                (Some(a), Some(b)) => {
+                    pairs.insert((Arc::as_ptr(a) as usize, Arc::as_ptr(b) as usize));
+                    assert!(a.content_controls.is_empty() && b.content_controls.is_empty());
+                    assert!(a.rubies.is_empty() && b.rubies.is_empty());
+                    assert_eq!(a.revisions.len(), b.revisions.len());
+                    for ((_, _, a), (_, _, b)) in a.revisions.iter().zip(&b.revisions) {
+                        pending.push((a, b));
+                    }
+                }
+                (None, None) => {}
+                _ => panic!("fixture paragraph shape mismatch"),
+            }
+            assert_eq!(left.nested_revisions.len(), right.nested_revisions.len());
+            for ((a_slot, a), (b_slot, b)) in
+                left.nested_revisions.iter().zip(&right.nested_revisions)
+            {
+                assert_eq!(a_slot, b_slot);
+                pending.push((a, b));
+            }
+        }
+        pairs
+    }
+
+    #[test]
+    fn f366_current_work_compares_each_actual_paragraph_pair_once() {
+        let raw = nested_insertions(8);
+        assert_eq!(
+            raw.windows(b"<w:ins".len())
+                .filter(|part| *part == b"<w:ins")
+                .count(),
+            8
+        );
+        let left = CT_Revision::from_raw(raw, &revision_identity_context()).unwrap();
+        let right = left.clone();
+        let inventory = f366_fixture_paragraph_pairs(&left, &right);
+        assert_eq!(
+            inventory.len(),
+            8,
+            "eight actual typed paragraph-pair levels"
+        );
+        F366_PARAGRAPH_OPERAND_PAIRS.with(|state| *state.borrow_mut() = Some(Vec::new()));
+        let actual = left == right;
+        let entered = F366_PARAGRAPH_OPERAND_PAIRS.with(|state| state.borrow_mut().take().unwrap());
+        assert!(
+            actual,
+            "actual original equality of cloned insertion fixture"
+        );
+        assert_eq!(
+            entered
+                .iter()
+                .copied()
+                .collect::<std::collections::BTreeSet<_>>(),
+            inventory
+        );
+        eprintln!(
+            "F366_CURRENT_WORK entered={} independent_pairs={}",
+            entered.len(),
+            inventory.len()
+        );
+        assert_eq!(
+            entered.len(),
+            inventory.len(),
+            "each actual directional paragraph pair must execute its original operand once"
+        );
+    }
+
+    fn f366_candidate_reset() {
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            assert_eq!(context.depth.get(), 0);
+            assert_eq!(context.bypass.get(), 0);
+            assert!(context.completed.borrow().is_empty());
+        });
+        REVISION_COMPARISON_TEST
+            .with(|state| *state.borrow_mut() = RevisionComparisonTestObservation::default());
+        REVISION_COMPARISON_NEXT_RESERVE.with(|value| value.set(None));
+    }
+
+    #[test]
+    fn f366_candidate_scope_completed_directional_false_and_lifetime() {
+        f366_candidate_reset();
+        let left = Some(Arc::new(CT_P::new()));
+        let equal = Some(Arc::new(CT_P::new()));
+        let mut changed = CT_P::new();
+        changed.runs.push(CT_R::new("different"));
+        let different = Some(Arc::new(changed));
+        {
+            let scope = RevisionComparisonScope::enter();
+            assert!(scope.active);
+            assert!(scope.paragraphs_equal(&left, &equal));
+            assert!(scope.paragraphs_equal(&left, &equal));
+            assert!(scope.paragraphs_equal(&equal, &left));
+            assert!(!scope.paragraphs_equal(&left, &different));
+            assert!(!scope.paragraphs_equal(&left, &different));
+            assert!(scope.paragraphs_equal(&left, &left));
+            assert!(scope.paragraphs_equal(&None, &None));
+            assert!(!scope.paragraphs_equal(&left, &None));
+            let work = REVISION_COMPARISON_TEST.with(|state| *state.borrow());
+            assert_eq!((work.full, work.hits, work.maximum_keys), (4, 2, 4));
+        }
+        REVISION_COMPARISON_CONTEXT.with(|context| assert!(context.completed.borrow().is_empty()));
+        let mut unique = Some(Arc::new(CT_P::new()));
+        let address = Arc::as_ptr(unique.as_ref().unwrap());
+        {
+            let scope = RevisionComparisonScope::enter();
+            assert!(scope.paragraphs_equal(&unique, &equal));
+        }
+        Arc::get_mut(unique.as_mut().unwrap())
+            .unwrap()
+            .runs
+            .push(CT_R::new("edited"));
+        assert_eq!(address, Arc::as_ptr(unique.as_ref().unwrap()));
+        {
+            let scope = RevisionComparisonScope::enter();
+            assert!(!scope.paragraphs_equal(&unique, &equal));
+        }
+        let mut cow = left.clone();
+        Arc::make_mut(cow.as_mut().unwrap())
+            .runs
+            .push(CT_R::new("COW"));
+        let scope = RevisionComparisonScope::enter();
+        assert!(scope.paragraphs_equal(&left, &equal));
+        assert!(!scope.paragraphs_equal(&cow, &equal));
+    }
+
+    #[test]
+    fn f366_candidate_scope_unwind_threads_nested_and_borrow_fallback() {
+        f366_candidate_reset();
+        let caught = std::panic::catch_unwind(|| {
+            let scope = RevisionComparisonScope::enter();
+            let owner = Some(Arc::new(CT_P::new()));
+            assert!(scope.paragraphs_equal(&owner, &owner));
+            panic!("owned unwind discriminator");
+        });
+        assert!(caught.is_err());
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            assert_eq!(context.depth.get(), 0);
+            assert!(context.completed.borrow().is_empty());
+            let held = context.completed.borrow_mut();
+            let inactive = RevisionComparisonScope::enter();
+            assert!(!inactive.active);
+            let owner = Some(Arc::new(CT_P::new()));
+            assert!(inactive.paragraphs_equal(&owner, &owner));
+            drop(held);
+            // Descendants and the original inactive scope must not use a cache.
+            let child = RevisionComparisonScope::enter();
+            assert!(!child.active);
+            drop(child);
+            drop(inactive);
+            assert_eq!(context.bypass.get(), 0);
+        });
+        let outer = RevisionComparisonScope::enter();
+        let inner = RevisionComparisonScope::enter();
+        assert!(outer.active && inner.active);
+        std::thread::spawn(|| {
+            f366_candidate_reset();
+            let scope = RevisionComparisonScope::enter();
+            let owner = Some(Arc::new(CT_P::new()));
+            assert!(scope.paragraphs_equal(&owner, &owner));
+            let work = REVISION_COMPARISON_TEST.with(|state| *state.borrow());
+            assert_eq!((work.full, work.hits), (1, 0));
+        })
+        .join()
+        .unwrap();
+        drop(inner);
+        drop(outer);
+        let revision =
+            CT_Revision::from_raw(nested_insertions(8), &revision_identity_context()).unwrap();
+        assert!(revision == revision.clone());
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            assert_eq!(context.depth.get(), 0);
+            assert!(context.completed.borrow().is_empty());
+        });
+    }
+
+    #[test]
+    fn f366_candidate_scope_actual_reserve_error_preserves_bool() {
+        f366_candidate_reset();
+        let left = Some(Arc::new(CT_P::new()));
+        let mut paragraph = CT_P::new();
+        paragraph.runs.push(CT_R::new("different"));
+        let right = Some(Arc::new(paragraph));
+        let scope = RevisionComparisonScope::enter();
+        REVISION_COMPARISON_NEXT_RESERVE.with(|value| value.set(Some(usize::MAX)));
+        assert!(!scope.paragraphs_equal(&left, &right));
+        REVISION_COMPARISON_CONTEXT.with(|context| assert!(context.completed.borrow().is_empty()));
+        let work = REVISION_COMPARISON_TEST.with(|state| *state.borrow());
+        assert_eq!((work.full, work.hits, work.reserve_failures), (1, 0, 1));
+        assert!(!scope.paragraphs_equal(&left, &right));
+        assert!(!scope.paragraphs_equal(&left, &right));
+        let work = REVISION_COMPARISON_TEST.with(|state| *state.borrow());
+        assert_eq!((work.full, work.hits, work.reserve_failures), (2, 1, 1));
+    }
+
+    #[test]
+    fn f366_candidate_scope_nested31_entered_work() {
+        f366_candidate_reset();
+        let raw = nested_insertions(31);
+        assert_eq!(
+            raw.windows(b"<w:ins".len())
+                .filter(|piece| *piece == b"<w:ins")
+                .count(),
+            31
+        );
+        assert_eq!(
+            raw.windows(b"visible".len())
+                .filter(|piece| *piece == b"visible")
+                .count(),
+            1
+        );
+        let revision = CT_Revision::from_raw(raw, &revision_identity_context()).unwrap();
+        let cloned = revision.clone();
+        assert!(revision == cloned);
+        let work = REVISION_COMPARISON_TEST.with(|state| *state.borrow());
+        eprintln!(
+            "F366_CANDIDATE_WORK depth=31 bytes={} full={} hits={} maximum_keys={} reserve_failures={}",
+            revision.raw_xml.len(),
+            work.full,
+            work.hits,
+            work.maximum_keys,
+            work.reserve_failures
+        );
+        assert_eq!(work.full, 31);
+        assert_eq!(work.maximum_keys, 31);
+        assert!(work.hits > 0);
+        assert_eq!(work.reserve_failures, 0);
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            assert_eq!(context.depth.get(), 0);
+            assert!(context.completed.borrow().is_empty());
+        });
+    }
+
+    #[test]
+    fn f366_scope_true_reserve_error_recomputes_then_hits() {
+        f366_candidate_reset();
+        let mut a = CT_P::new();
+        a.runs.push(CT_R::new("equal"));
+        let mut b = CT_P::new();
+        b.runs.push(CT_R::new("equal"));
+        let left = Some(Arc::new(a));
+        let right = Some(Arc::new(b));
+        let scope = RevisionComparisonScope::enter();
+        assert!(scope.active);
+        REVISION_COMPARISON_NEXT_RESERVE.with(|value| value.set(Some(usize::MAX)));
+        assert!(scope.paragraphs_equal(&left, &right));
+        REVISION_COMPARISON_CONTEXT.with(|context| assert!(context.completed.borrow().is_empty()));
+        let work = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert_eq!(
+            (
+                work.full,
+                work.hits,
+                work.reserve_failures,
+                work.maximum_keys
+            ),
+            (1, 0, 1, 0)
+        );
+        assert!(scope.paragraphs_equal(&left, &right));
+        let work = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert_eq!(
+            (
+                work.full,
+                work.hits,
+                work.reserve_failures,
+                work.maximum_keys
+            ),
+            (2, 0, 1, 1)
+        );
+        assert!(scope.paragraphs_equal(&left, &right));
+        let work = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert_eq!((work.full, work.hits, work.reserve_failures), (2, 1, 1));
+        drop(scope);
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            assert_eq!((context.depth.get(), context.bypass.get()), (0, 0));
+            assert!(context.completed.borrow().is_empty());
+        });
+    }
+
+    #[test]
+    fn f366_scope_active_lookup_borrow_preserves_parent_cache() {
+        f366_candidate_reset();
+        let seed_left = Some(Arc::new(CT_P::new()));
+        let seed_right = Some(Arc::new(CT_P::new()));
+        let left_root =
+            CT_Revision::from_raw(nested_insertions(3), &revision_identity_context()).unwrap();
+        let right_root =
+            CT_Revision::from_raw(nested_insertions(3), &revision_identity_context()).unwrap();
+        let left = left_root.content_paragraph.clone();
+        let right = right_root.content_paragraph.clone();
+        assert!(left.is_some() && right.is_some());
+        let scope = RevisionComparisonScope::enter();
+        assert!(scope.paragraphs_equal(&seed_left, &seed_right));
+        let before = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            let held = context.completed.borrow_mut();
+            assert_eq!(held.len(), 1);
+            assert!(scope.paragraphs_equal(&left, &right));
+            let after = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+            assert!(after.full > before.full);
+            assert_eq!(after.hits, before.hits);
+            assert_eq!(held.len(), 1);
+            assert_eq!((context.depth.get(), context.bypass.get()), (1, 0));
+            drop(held);
+        });
+        let before = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert!(scope.paragraphs_equal(&seed_left, &seed_right));
+        let after = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert_eq!((after.full, after.hits), (before.full, before.hits + 1));
+        assert!(scope.paragraphs_equal(&left, &right));
+        let before = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert!(scope.paragraphs_equal(&left, &right));
+        let after = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert_eq!((after.full, after.hits), (before.full, before.hits + 1));
+        drop(scope);
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            assert_eq!((context.depth.get(), context.bypass.get()), (0, 0));
+            assert!(context.completed.borrow().is_empty());
+        });
+    }
+
+    #[test]
+    fn f366_scope_nested_unwind_and_thread_preserve_parent_root() {
+        f366_candidate_reset();
+        let left = Some(Arc::new(CT_P::new()));
+        let mut changed = CT_P::new();
+        changed.runs.push(CT_R::new("different"));
+        let right = Some(Arc::new(changed));
+        let inner_left = Some(Arc::new(CT_P::new()));
+        let inner_right = Some(Arc::new(CT_P::new()));
+        let outer = RevisionComparisonScope::enter();
+        assert!(!outer.paragraphs_equal(&left, &right));
+        let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let inner = RevisionComparisonScope::enter();
+            assert!(inner.active);
+            assert!(inner.paragraphs_equal(&inner_left, &inner_right));
+            panic!("nested entered scope unwind");
+        }));
+        assert!(caught.is_err());
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            assert_eq!((context.depth.get(), context.bypass.get()), (1, 0));
+            assert_eq!(context.completed.borrow().len(), 2);
+        });
+        let before = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert!(!outer.paragraphs_equal(&left, &right));
+        let after = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert_eq!((after.full, after.hits), (before.full, before.hits + 1));
+        std::thread::spawn(|| {
+            f366_candidate_reset();
+            let left = Some(Arc::new(CT_P::new()));
+            let right = Some(Arc::new(CT_P::new()));
+            let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                let outer = RevisionComparisonScope::enter();
+                let inner = RevisionComparisonScope::enter();
+                assert!(outer.paragraphs_equal(&left, &right));
+                assert!(inner.paragraphs_equal(&left, &right));
+                panic!("child nested scope unwind");
+            }));
+            assert!(caught.is_err());
+            REVISION_COMPARISON_CONTEXT.with(|context| {
+                assert_eq!((context.depth.get(), context.bypass.get()), (0, 0));
+                assert!(context.completed.borrow().is_empty());
+            });
+        })
+        .join()
+        .unwrap();
+        let before = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert!(!outer.paragraphs_equal(&left, &right));
+        let after = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert_eq!((after.full, after.hits), (before.full, before.hits + 1));
+        REVISION_COMPARISON_CONTEXT.with(|context| assert_eq!(context.depth.get(), 1));
+        drop(outer);
+        REVISION_COMPARISON_CONTEXT.with(|context| {
+            assert_eq!((context.depth.get(), context.bypass.get()), (0, 0));
+            assert!(context.completed.borrow().is_empty());
+        });
+        let scope = RevisionComparisonScope::enter();
+        let before = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert!(!scope.paragraphs_equal(&left, &right));
+        let after = REVISION_COMPARISON_TEST.with(|value| *value.borrow());
+        assert_eq!((after.full, after.hits), (before.full + 1, before.hits));
+        drop(scope);
     }
 }

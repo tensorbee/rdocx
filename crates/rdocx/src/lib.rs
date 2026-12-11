@@ -32,6 +32,7 @@ mod epub;
 mod error;
 mod field;
 mod flat_opc;
+#[cfg(feature = "html-import")]
 mod html;
 mod math;
 mod odt;
@@ -108,6 +109,7 @@ pub use field::{
     TableOfFiguresOptions, TcField, TocEntrySelection, TocField, TocRebuildReport,
     validate_mail_merge_external_uri,
 };
+#[cfg(feature = "html-import")]
 pub use html::{
     HtmlDiagnostic, HtmlFragmentInsertResult, HtmlImageResource, HtmlReadResult, MhtmlDiagnostic,
     MhtmlReadResult, MhtmlWriteResult,
@@ -129,6 +131,11 @@ pub use oxml_opc::{
     CoveredRelationship, SignatureIssue, SignatureReport, SignerCertificateIdentity,
 };
 pub use oxml_pdf::{PdfConformance, RasterFormat, RasterOptions, RasterOutput};
+
+pub(crate) fn is_xmlns_attribute(key: &[u8]) -> bool {
+    key == b"xmlns" || key.starts_with(b"xmlns:")
+}
+
 pub use paragraph::{
     Alignment, BorderStyle, DropCap, FrameAnchor, FrameWrap, HyperlinkItemRef, HyperlinkRef,
     Paragraph, ParagraphBorderEdge, ParagraphBorderRef, ParagraphFrame, ParagraphItemRef,
@@ -177,11 +184,23 @@ pub use table::{
     TableTextDistance, TableWidth, VMerge, VerticalAlignment,
 };
 
+/// Escapes a Word part attribute value: the pinned quick-xml escape, then tab,
+/// line feed and carriage return as decimal references, because attribute
+/// value normalization on read turns each literal one into a space. F-X312
+/// writes relationship values the same way.
+pub(crate) fn escape_word_attribute(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+}
+
 #[cfg(test)]
 mod tests {
     use super::Length;
 
     #[test]
+    #[cfg(feature = "html-import")]
     fn html_import_collapses_whitespace_without_losing_inline_order() {
         let parsed = crate::Document::from_html(
             "direct <p> one  <strong>two</strong><br>three </p><pre> a  b\n c </pre>",
@@ -194,6 +213,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "html-import")]
     fn html_import_restores_nested_inline_and_css_formatting() {
         let parsed = crate::Document::from_html(
             r#"<style>

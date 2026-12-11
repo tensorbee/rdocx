@@ -1,18 +1,19 @@
 //! Bounded HTML and CSS import into the native Presentation facade.
 
-#[cfg(feature = "default-template")]
+use std::borrow::Cow;
+#[cfg(feature = "html-import")]
 use std::cmp::Ordering;
 use std::collections::{HashMap, HashSet};
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 use std::io::Read;
 use std::path::Path;
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 use oxml_drawing::text::{
     CT_RegularTextRun, CT_TextCharacterProperties, CT_TextLineBreak, CT_TextParagraphProperties,
     TextAlignment, TextFont, TextHyperlink, TextRun, TextStrike, TextUnderline,
 };
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 use scraper::{ElementRef, Html, Node, Selector};
 
 use super::*;
@@ -110,6 +111,17 @@ struct SemanticExporter<'a> {
     resources: HashMap<String, usize>,
     list_levels: Vec<(u8, bool, usize)>,
     numbers: HashMap<u8, (String, u32)>,
+    /// Successful derived picture text keyed by the selected part name.
+    picture_text: HashMap<String, PictureDerivedText<'a>>,
+}
+
+/// One validated picture's inline base64 or asset SHA-256 text. A row is
+/// reused only for the same mode, MIME and immutable bytes.
+struct PictureDerivedText<'a> {
+    bytes: &'a [u8],
+    content_type: String,
+    inline: bool,
+    text: String,
 }
 
 impl Presentation {
@@ -170,6 +182,7 @@ impl<'a> SemanticExporter<'a> {
             resources: HashMap::new(),
             list_levels: Vec::new(),
             numbers: HashMap::new(),
+            picture_text: HashMap::new(),
         }
     }
     fn diagnostic(&mut self, path: &str, message: &str) {
@@ -635,8 +648,55 @@ impl<'a> SemanticExporter<'a> {
         }
         Ok(Some(rel.target.clone()))
     }
-    fn picture(&mut self, index: usize, shape: ShapeRef<'_>, path: &str) -> Result<()> {
+    /// Inline base64 or asset hash text for a picture that has passed every
+    /// current admission check. Inline mode computes no unused hash.
+    fn picture_derived_text<'m>(&'m mut self, image: &PictureImage<'a>) -> Cow<'m, str> {
         use sha2::{Digest, Sha256};
+        let inline = self.options.inline_images;
+        let reusable = self.picture_text.get(&image.part_name).is_some_and(|row| {
+            row.inline == inline
+                && row.content_type == image.content_type
+                && ((std::ptr::eq(row.bytes.as_ptr(), image.bytes.as_ptr())
+                    && row.bytes.len() == image.bytes.len())
+                    || row.bytes == image.bytes)
+        });
+        if reusable {
+            return Cow::Borrowed(self.picture_text[&image.part_name].text.as_str());
+        }
+        let text = if inline {
+            semantic_base64(image.bytes)
+        } else {
+            #[cfg(test)]
+            crate::FX301_SEMANTIC_SHA_BYTES
+                .with(|bytes| bytes.set(bytes.get() + image.bytes.len()));
+            Sha256::digest(image.bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>()
+        };
+        #[cfg(test)]
+        let declined = crate::FX301_DECLINE_PICTURE_TEXT.with(std::cell::Cell::get);
+        #[cfg(not(test))]
+        let declined = false;
+        if declined || self.picture_text.try_reserve(1).is_err() {
+            return Cow::Owned(text);
+        }
+        let row = PictureDerivedText {
+            bytes: image.bytes,
+            content_type: image.content_type.clone(),
+            inline,
+            text,
+        };
+        let stored = match self.picture_text.entry(image.part_name.clone()) {
+            std::collections::hash_map::Entry::Occupied(mut slot) => {
+                slot.insert(row);
+                slot.into_mut()
+            }
+            std::collections::hash_map::Entry::Vacant(slot) => slot.insert(row),
+        };
+        Cow::Borrowed(stored.text.as_str())
+    }
+    fn picture(&mut self, index: usize, shape: ShapeRef<'_>, path: &str) -> Result<()> {
         let id = shape
             .non_visual_id()
             .ok_or_else(|| semantic_error(path, "picture has no owned id"))?;
@@ -659,18 +719,19 @@ impl<'a> SemanticExporter<'a> {
         }
         validate_semantic_picture(image.bytes, detected)
             .map_err(|message| semantic_error(path, message))?;
-        let hash = Sha256::digest(image.bytes)
-            .iter()
-            .map(|byte| format!("{byte:02x}"))
-            .collect::<String>();
-        let destination = if self.options.inline_images {
-            format!(
-                "data:{};base64,{}",
-                image.content_type,
-                semantic_base64(image.bytes)
-            )
+        let inline = self.options.inline_images;
+        let destination = {
+            let derived = self.picture_derived_text(&image);
+            if inline {
+                format!("data:{};base64,{derived}", image.content_type)
+            } else {
+                format!("image-{derived}.{extension}")
+            }
+        };
+        let destination = if inline {
+            destination
         } else {
-            let name = format!("image-{hash}.{extension}");
+            let name = destination;
             if !self.resources.contains_key(&name) {
                 self.resources
                     .insert(name.clone(), self.result.assets.len());
@@ -722,8 +783,8 @@ impl<'a> SemanticExporter<'a> {
             {
                 return Err("chart target has an invalid content type".to_owned());
             }
-            let bytes =
-                required_part(&self.deck.package, &part).map_err(|error| error.to_string())?;
+            let bytes = required_part(&self.deck.package, None, &part)
+                .map_err(|error| error.to_string())?;
             let (_, data) =
                 oxml_chart::read_chart_data(bytes).map_err(|error| error.to_string())?;
             let title = oxml_chart::chart_plain_title(bytes).map_err(|error| error.to_string())?;
@@ -1124,7 +1185,7 @@ fn semantic_table_style(
         })
         .map(|rel| OpcPackage::resolve_rel_target(&deck.presentation_part, &rel.target))
         .map(|part| {
-            CT_TableStyleList::from_xml(required_part(&deck.package, &part)?)
+            CT_TableStyleList::from_xml(required_part(&deck.package, None, &part)?)
                 .map_err(|error| semantic_error("table style", error.to_string()))
         })
         .transpose()?;
@@ -1420,6 +1481,8 @@ fn semantic_md_preserved(text: &str, content_start: bool, newline: MdNewline) ->
     semantic_md_chars(&raw, content_start, true, newline).concat()
 }
 fn semantic_base64(bytes: &[u8]) -> String {
+    #[cfg(test)]
+    crate::FX301_SEMANTIC_BASE64_BYTES.with(|count| count.set(count.get() + bytes.len()));
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::new();
     for chunk in bytes.chunks(3) {
@@ -1504,18 +1567,18 @@ fn publish_semantic_export(path: &Path, result: &PresentationTextExport) -> Resu
     operation
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 const VIEWPORT_WIDTH_PX: i64 = 1_280;
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 const VIEWPORT_HEIGHT_PX: i64 = 720;
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 const EMU_PER_CSS_PIXEL: i64 = 9_525;
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 const MAX_INPUT_BYTES: usize = 64 * 1024 * 1024;
 
 /// One caller-owned image available to the HTML importer.
 #[derive(Clone, Copy, Debug)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 pub struct HtmlImageResource<'a> {
     pub source: &'a str,
     pub bytes: &'a [u8],
@@ -1524,7 +1587,7 @@ pub struct HtmlImageResource<'a> {
 
 /// One stable path-aware loss report at the HTML conversion boundary.
 #[derive(Clone, Debug, Eq, PartialEq)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 pub struct HtmlDiagnostic {
     pub path: String,
     pub property: Option<String>,
@@ -1532,14 +1595,14 @@ pub struct HtmlDiagnostic {
 }
 
 /// A freshly converted editable presentation and its ordered diagnostics.
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 pub struct HtmlReadResult {
     pub presentation: Presentation,
     pub diagnostics: Vec<HtmlDiagnostic>,
 }
 
 #[derive(Clone, Copy, Debug)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 struct Limits {
     input_bytes: usize,
     depth: usize,
@@ -1557,7 +1620,7 @@ struct Limits {
     slides: usize,
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 impl Default for Limits {
     fn default() -> Self {
         Self {
@@ -1580,7 +1643,7 @@ impl Default for Limits {
 }
 
 #[derive(Clone, Debug, Default)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 struct ComputedStyle {
     position_absolute: bool,
     left: Option<Emu>,
@@ -1600,7 +1663,7 @@ struct ComputedStyle {
     alignment: Option<TextAlignment>,
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 impl ComputedStyle {
     fn inherited(&self) -> Self {
         Self {
@@ -1618,7 +1681,7 @@ impl ComputedStyle {
 }
 
 #[derive(Clone, Debug)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 enum StyleChange {
     PositionAbsolute(bool),
     Left(Emu),
@@ -1638,7 +1701,7 @@ enum StyleChange {
     Alignment(TextAlignment),
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 impl StyleChange {
     fn apply(&self, style: &mut ComputedStyle) {
         match self {
@@ -1663,7 +1726,7 @@ impl StyleChange {
 }
 
 #[derive(Debug)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 struct CssRule {
     selector: Selector,
     specificity: (u32, u32, u32),
@@ -1672,7 +1735,7 @@ struct CssRule {
 }
 
 #[derive(Clone, Debug)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 enum InlinePiece {
     Text {
         text: String,
@@ -1683,14 +1746,14 @@ enum InlinePiece {
 }
 
 #[derive(Clone, Debug)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 struct ParagraphModel {
     pieces: Vec<InlinePiece>,
     style: ComputedStyle,
 }
 
 #[derive(Clone, Copy, Debug)]
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 struct Geometry {
     left: Emu,
     top: Emu,
@@ -1698,7 +1761,7 @@ struct Geometry {
     height: Emu,
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 struct Importer<'a> {
     dom: &'a Html,
     presentation: Presentation,
@@ -1715,7 +1778,7 @@ struct Importer<'a> {
     selector_matches: usize,
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 impl Presentation {
     /// Converts one bounded HTML document or fragment into a fresh editable deck.
     pub fn from_html(html: &str, images: &[HtmlImageResource<'_>]) -> Result<HtmlReadResult> {
@@ -1737,7 +1800,7 @@ impl Presentation {
     }
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn from_html_with_limits<'a>(
     html: &str,
     images: &[HtmlImageResource<'a>],
@@ -1783,7 +1846,7 @@ fn from_html_with_limits<'a>(
     importer.finish()
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn validate_images<'a>(
     images: &[HtmlImageResource<'a>],
     limits: Limits,
@@ -1810,7 +1873,7 @@ fn validate_images<'a>(
     Ok(map)
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn validate_dom(dom: &Html, limits: Limits) -> Result<()> {
     let mut nodes = 0_usize;
     let mut text_bytes = 0_usize;
@@ -1844,7 +1907,7 @@ fn validate_dom(dom: &Html, limits: Limits) -> Result<()> {
     Ok(())
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 impl Importer<'_> {
     fn record_parser_repairs(&mut self) -> Result<()> {
         for error in &self.dom.errors {
@@ -2536,9 +2599,7 @@ impl Importer<'_> {
         paragraphs: Vec<ParagraphModel>,
     ) -> Result<Vec<ParagraphModel>> {
         let slide_part = self.presentation.slides[slide_index].part_name.clone();
-        let relationships = self
-            .presentation
-            .package
+        let relationships = Arc::make_mut(&mut self.presentation.package)
             .part_rels
             .entry(slide_part)
             .or_default();
@@ -2643,7 +2704,7 @@ impl Importer<'_> {
     }
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn write_paragraphs(frame: &mut TextFrame<'_>, paragraphs: &[ParagraphModel]) -> Result<()> {
     frame.set_text("");
     let count = paragraphs.len().max(1);
@@ -2750,7 +2811,7 @@ fn write_paragraphs(frame: &mut TextFrame<'_>, paragraphs: &[ParagraphModel]) ->
     Ok(())
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn character_properties(style: &ComputedStyle) -> Result<CT_TextCharacterProperties> {
     let font_size = style.font_size_points.map(|points| (points * 100.0) as i32);
     let latin = style
@@ -2784,7 +2845,7 @@ fn character_properties(style: &ComputedStyle) -> Result<CT_TextCharacterPropert
     Ok(properties)
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn solid_fill(color: &str) -> Result<Fill> {
     let xml = format!(
         r#"<a:solidFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:srgbClr val="{color}"/></a:solidFill>"#
@@ -2792,7 +2853,7 @@ fn solid_fill(color: &str) -> Result<Fill> {
     Fill::from_xml(xml.as_bytes()).map_err(|error| html_error("css", error.to_string()))
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn solid_line(width: Emu, color: &str) -> Result<CT_LineProperties> {
     let width = u32::try_from(width.0)
         .map_err(|_| html_error("css", "border width is outside DrawingML range"))?;
@@ -2803,7 +2864,7 @@ fn solid_line(width: Emu, color: &str) -> Result<CT_LineProperties> {
         .map_err(|error| html_error("css", error.to_string()))
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn geometry(
     style: &ComputedStyle,
     parent_left: Emu,
@@ -2838,7 +2899,7 @@ fn geometry(
     })
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn parse_style_changes(
     property: &str,
     value: &str,
@@ -2929,7 +2990,7 @@ fn parse_style_changes(
     Ok(changes)
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn parse_border(value: &str) -> std::result::Result<Vec<StyleChange>, String> {
     if value.trim().eq_ignore_ascii_case("none") {
         return Ok(vec![StyleChange::BorderWidth(Emu(0))]);
@@ -2952,7 +3013,7 @@ fn parse_border(value: &str) -> std::result::Result<Vec<StyleChange>, String> {
     Ok(changes)
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn parse_css_length(value: &str, signed: bool) -> std::result::Result<Emu, String> {
     let value = value.trim().to_ascii_lowercase();
     if value == "0" {
@@ -2985,7 +3046,7 @@ fn parse_css_length(value: &str, signed: bool) -> std::result::Result<Emu, Strin
     Ok(Emu(emu as i64))
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn parse_font_points(value: &str) -> std::result::Result<f64, String> {
     let emu = parse_css_length(value, false)?;
     let points = emu.0 as f64 / 12_700.0;
@@ -2997,7 +3058,7 @@ fn parse_font_points(value: &str) -> std::result::Result<f64, String> {
     Ok(points)
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn parse_color(value: &str) -> std::result::Result<String, String> {
     let lower = value.trim().to_ascii_lowercase();
     let color = match lower.as_str() {
@@ -3025,7 +3086,7 @@ fn parse_color(value: &str) -> std::result::Result<String, String> {
     Ok(color)
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn safe_link_target(target: &str) -> bool {
     let trimmed = target.trim();
     if trimmed.is_empty() {
@@ -3042,7 +3103,7 @@ fn safe_link_target(target: &str) -> bool {
         .is_some_and(|prefix| prefix.contains(':'))
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn supported_selector(selector: &str) -> bool {
     !selector.is_empty()
         && !selector
@@ -3056,7 +3117,7 @@ fn supported_selector(selector: &str) -> bool {
         && !selector.contains(">>")
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn specificity(selector: &str) -> (u32, u32, u32) {
     let ids = selector.bytes().filter(|byte| *byte == b'#').count() as u32;
     let classes = selector.bytes().filter(|byte| *byte == b'.').count() as u32;
@@ -3071,7 +3132,7 @@ fn specificity(selector: &str) -> (u32, u32, u32) {
     (ids, classes, types)
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn compare_specificity(left: (u32, u32, u32), right: (u32, u32, u32)) -> Ordering {
     left.0
         .cmp(&right.0)
@@ -3079,7 +3140,7 @@ fn compare_specificity(left: (u32, u32, u32), right: (u32, u32, u32)) -> Orderin
         .then_with(|| left.2.cmp(&right.2))
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn is_supported_structure(name: &str) -> bool {
     matches!(
         name,
@@ -3114,7 +3175,7 @@ fn is_supported_structure(name: &str) -> bool {
     )
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn is_block_element(name: &str) -> bool {
     matches!(
         name,
@@ -3122,7 +3183,7 @@ fn is_block_element(name: &str) -> bool {
     )
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn element_has_visible_content(element: ElementRef<'_>) -> bool {
     element.value().name() == "img"
         || element.text().any(|text| {
@@ -3132,7 +3193,7 @@ fn element_has_visible_content(element: ElementRef<'_>) -> bool {
         })
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn unsupported_element_has_presence(element: ElementRef<'_>, style: &ComputedStyle) -> bool {
     style.position_absolute
         || element.text().any(|text| {
@@ -3167,12 +3228,12 @@ fn unsupported_element_has_presence(element: ElementRef<'_>, style: &ComputedSty
         .any(|attribute| element.attr(attribute).is_some())
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn element_key(element: ElementRef<'_>) -> usize {
     element.value() as *const _ as usize
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn nearest_ancestor_named<'a>(element: ElementRef<'a>, name: &str) -> Option<ElementRef<'a>> {
     let mut ancestor = element.parent();
     while let Some(node) = ancestor {
@@ -3186,7 +3247,7 @@ fn nearest_ancestor_named<'a>(element: ElementRef<'a>, name: &str) -> Option<Ele
     None
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn element_path(element: ElementRef<'_>) -> String {
     let mut segments = Vec::new();
     let mut current = Some(*element);
@@ -3224,7 +3285,7 @@ fn element_path(element: ElementRef<'_>) -> String {
     segments.join("/")
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn strip_css_comments(css: &str) -> String {
     let mut output = String::with_capacity(css.len());
     let mut remainder = css;
@@ -3240,7 +3301,7 @@ fn strip_css_comments(css: &str) -> String {
     output
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn collapse_text(text: &str, pending_space: &mut bool, emitted: bool) -> String {
     let mut output = String::new();
     let mut emitted = emitted;
@@ -3259,7 +3320,7 @@ fn collapse_text(text: &str, pending_space: &mut bool, emitted: bool) -> String 
     output
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn contains_ascii_case_insensitive(haystack: &str, needle: &[u8]) -> bool {
     haystack
         .as_bytes()
@@ -3267,7 +3328,7 @@ fn contains_ascii_case_insensitive(haystack: &str, needle: &[u8]) -> bool {
         .any(|window| window.eq_ignore_ascii_case(needle))
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn read_bounded<R: Read>(reader: &mut R, expected: usize, limit: usize) -> Result<Vec<u8>> {
     let read_limit = u64::try_from(limit)
         .ok()
@@ -3284,7 +3345,7 @@ fn read_bounded<R: Read>(reader: &mut R, expected: usize, limit: usize) -> Resul
     Ok(bytes)
 }
 
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 fn html_error(path: impl Into<String>, message: impl Into<String>) -> Error {
     Error::Html {
         path: path.into(),
@@ -3292,7 +3353,7 @@ fn html_error(path: impl Into<String>, message: impl Into<String>) -> Error {
     }
 }
 
-#[cfg(all(test, feature = "default-template"))]
+#[cfg(all(test, feature = "html-import"))]
 mod tests {
     #[cfg(feature = "render")]
     #[test]
@@ -3371,7 +3432,7 @@ mod tests {
                         "<c:formatCode></c:formatCode>",
                     );
                 assert_ne!(imported, original);
-                deck.package.set_part(&part, imported.into_bytes());
+                Arc::make_mut(&mut deck.package).set_part(&part, imported.into_bytes());
             }
             let (_, layout) = deck.render_deterministic_with_fonts(&[]).unwrap();
             let diagnostics = layout.diagnostics;
@@ -3425,9 +3486,9 @@ mod tests {
         let title = "<c:title><c:tx><c:rich><a:p><a:r><a:t>Quarter</a:t></a:r></a:p></c:rich></c:tx></c:title>";
         let titled = original.replace("<c:chart>", &format!("<c:chart>{title}"));
         assert_ne!(titled, original);
-        deck.package.set_part(&part, titled.as_bytes().to_vec());
+        Arc::make_mut(&mut deck.package).set_part(&part, titled.as_bytes().to_vec());
         // Semantic cache projection needs no workbook relationship.
-        deck.package
+        Arc::make_mut(&mut deck.package)
             .set_part_rels(&part, oxml_opc::relationship::Relationships::new());
         let frame = deck.slides[0]
             .slide
@@ -3475,7 +3536,7 @@ mod tests {
         assert_eq!(deck.package.get_part(&part).unwrap(), titled.as_bytes());
         let sparse = titled.replace("<c:pt idx=\"1\"><c:v>1820</c:v></c:pt>", "");
         assert_ne!(sparse, titled);
-        deck.package.set_part(&part, sparse.as_bytes().to_vec());
+        Arc::make_mut(&mut deck.package).set_part(&part, sparse.as_bytes().to_vec());
         let output = deck.to_html().unwrap();
         assert!(output.text.contains("1150") && !output.text.contains("NaN"));
         assert_eq!(
@@ -3486,7 +3547,7 @@ mod tests {
                 .count(),
             1
         );
-        deck.package.set_part(&part, b"<malformed".to_vec());
+        Arc::make_mut(&mut deck.package).set_part(&part, b"<malformed".to_vec());
         for output in [deck.to_html().unwrap(), deck.to_markdown().unwrap()] {
             assert!(!output.text.contains("chart-data") && !output.text.contains("Zeta region"));
             assert_eq!(
@@ -4013,5 +4074,246 @@ mod tests {
             reference,
             ("text", 100 * EMU_PER_CSS_PIXEL, 113)
         ));
+    }
+
+    fn fx301_png(width: u32, height: u32, red: u8) -> Vec<u8> {
+        let mut pixmap = tiny_skia::Pixmap::new(width, height).unwrap();
+        pixmap.fill(tiny_skia::Color::from_rgba8(red, 20, 30, 255));
+        pixmap.encode_png().unwrap()
+    }
+
+    fn fx301_fnv(bytes: &[u8]) -> u64 {
+        bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    }
+
+    fn fx301_export_digest(export: &PresentationTextExport) -> u64 {
+        let mut bytes = export.text.as_bytes().to_vec();
+        for (name, asset) in &export.assets {
+            bytes.extend_from_slice(name.as_bytes());
+            bytes.extend_from_slice(asset);
+        }
+        for diagnostic in &export.diagnostics {
+            bytes.extend_from_slice(diagnostic.as_bytes());
+        }
+        fx301_fnv(&bytes)
+    }
+
+    /// Logo A on slide 0 twice and on slide 1 once, then image B once.
+    fn fx301_repeated_picture_deck() -> (Presentation, usize, usize) {
+        let logo = fx301_png(2, 1, 200);
+        let other = fx301_png(1, 2, 10);
+        let mut deck = Presentation::new().unwrap();
+        deck.add_slide(6).unwrap();
+        deck.add_slide(6).unwrap();
+        for (slide, bytes, name) in [
+            (0, &logo, "logo.png"),
+            (0, &logo, "logo.png"),
+            (1, &logo, "logo.png"),
+            (1, &other, "other.png"),
+        ] {
+            deck.add_picture(slide, bytes, name, Emu(0), Emu(0), None, None)
+                .unwrap();
+        }
+        (deck, logo.len(), other.len())
+    }
+
+    fn fx301_take(counter: &'static std::thread::LocalKey<std::cell::Cell<usize>>) -> usize {
+        counter.with(|count| count.replace(0))
+    }
+
+    const FX301_EXPORT_DIGESTS: [u64; 4] = [
+        158781640965080709,
+        369310455309294070,
+        9356084130495330217,
+        3781415056908157424,
+    ];
+
+    #[test]
+    fn fx301_semantic_text_memo_does_not_admit_a_picture() {
+        crate::FX301_DECLINE_PICTURE_TEXT.with(|decline| decline.set(false));
+        let (deck, logo, other) = fx301_repeated_picture_deck();
+        let inline = PresentationTextExportOptions::default();
+        let assets = PresentationTextExportOptions {
+            inline_images: false,
+            ..PresentationTextExportOptions::default()
+        };
+        let mut digests = Vec::new();
+        let mut work = Vec::new();
+        for options in [&inline, &assets] {
+            for markdown in [false, true] {
+                fx301_take(&crate::FX301_SEMANTIC_SHA_BYTES);
+                fx301_take(&crate::FX301_SEMANTIC_BASE64_BYTES);
+                fx301_take(&crate::FX301_CRC_TABLE_FOLDS);
+                let export = if markdown {
+                    deck.to_markdown_with_options(options).unwrap()
+                } else {
+                    deck.to_html_with_options(options).unwrap()
+                };
+                // Every occurrence keeps its own element, and assets keep
+                // their first-name order and exact bytes.
+                let elements = if markdown {
+                    export.text.matches("![").count()
+                } else {
+                    export.text.matches("<img ").count()
+                };
+                assert_eq!(elements, 4);
+                if options.inline_images {
+                    assert!(export.assets.is_empty());
+                } else {
+                    assert_eq!(export.assets.len(), 2);
+                    assert_eq!(export.assets[0].1.len(), logo);
+                    assert_eq!(export.assets[1].1.len(), other);
+                }
+                digests.push(fx301_export_digest(&export));
+                work.push((
+                    fx301_take(&crate::FX301_SEMANTIC_SHA_BYTES),
+                    fx301_take(&crate::FX301_SEMANTIC_BASE64_BYTES),
+                ));
+            }
+        }
+        assert_eq!(digests, FX301_EXPORT_DIGESTS);
+        // Inline computes no unused SHA and encodes each selected part once.
+        // Assets hash each selected part once and never encode base64.
+        assert_eq!(
+            work,
+            vec![
+                (0, logo + other),
+                (0, logo + other),
+                (logo + other, 0),
+                (logo + other, 0),
+            ]
+        );
+
+        // A declined reservation repeats the real work with the same output.
+        crate::FX301_DECLINE_PICTURE_TEXT.with(|decline| decline.set(true));
+        let declined = deck.to_html_with_options(&assets).unwrap();
+        assert_eq!(fx301_export_digest(&declined), FX301_EXPORT_DIGESTS[2]);
+        assert_eq!(
+            fx301_take(&crate::FX301_SEMANTIC_SHA_BYTES),
+            3 * logo + other
+        );
+        crate::FX301_DECLINE_PICTURE_TEXT.with(|decline| decline.set(false));
+
+        // A valid repeated picture never admits a later corrupt body. The
+        // corrupt part fails its CRC on its own occurrence.
+        let mut package =
+            oxml_opc::OpcPackage::from_reader(Cursor::new(deck.to_bytes().unwrap())).unwrap();
+        let other_bytes = fx301_png(1, 2, 10);
+        let part = package
+            .parts
+            .iter()
+            .find(|(name, data)| name.starts_with("/ppt/media/") && ***data == other_bytes)
+            .map(|(name, _)| name.clone())
+            .unwrap();
+        let mut corrupt = other_bytes.clone();
+        let last = corrupt.len() - 1;
+        corrupt[last] ^= 1;
+        package.set_part(&part, corrupt);
+        let mut output = Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        let corrupted = Presentation::from_bytes(&output.into_inner()).unwrap();
+        for options in [&inline, &assets] {
+            let html = corrupted
+                .to_html_with_options(options)
+                .unwrap_err()
+                .to_string();
+            let markdown = corrupted
+                .to_markdown_with_options(options)
+                .unwrap_err()
+                .to_string();
+            assert!(
+                html.contains("invalid or unsupported picture body"),
+                "{html}"
+            );
+            assert_eq!(html, markdown);
+        }
+    }
+
+    fn fx301_bitwise_crc(chunks: &[&[u8]]) -> (u32, usize) {
+        let mut crc = !0u32;
+        let mut steps = 0;
+        for chunk in chunks {
+            for byte in *chunk {
+                crc ^= u32::from(*byte);
+                for _ in 0..8 {
+                    crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
+                    steps += 1;
+                }
+            }
+        }
+        (!crc, steps)
+    }
+
+    #[test]
+    fn fx301_crc_table_keeps_exact_chunk_ranges() {
+        // Every single-byte seed and a real chunk split agree with the
+        // captured bitwise fold.
+        for value in 0..=255u8 {
+            assert_eq!(
+                crate::semantic_png_crc32(&[value]),
+                fx301_bitwise_crc(&[&[value]]).0
+            );
+        }
+        let png = fx301_png(3, 2, 77);
+        let mut position = 8;
+        let mut processed = 0;
+        while position < png.len() {
+            let length =
+                u32::from_be_bytes(png[position..position + 4].try_into().unwrap()) as usize;
+            let end = position + 12 + length;
+            let stored = u32::from_be_bytes(png[end - 4..end].try_into().unwrap());
+            let range = &png[position + 4..end - 4];
+            assert_eq!(crate::semantic_png_crc32(range), stored);
+            assert_eq!(fx301_bitwise_crc(&[&range[..4], &range[4..]]).0, stored);
+            processed += range.len();
+            position = end;
+        }
+
+        // A complete body folds each checked byte once through the table.
+        fx301_take(&crate::FX301_CRC_TABLE_FOLDS);
+        assert_eq!(
+            crate::validate_semantic_picture(&png, oxml_media::ImageFormat::Png),
+            Ok(())
+        );
+        assert_eq!(fx301_take(&crate::FX301_CRC_TABLE_FOLDS), processed);
+
+        // Corrupt chunks keep their exact first error and check order.
+        let chunk_starts = {
+            let mut starts = Vec::new();
+            let mut position = 8;
+            while position < png.len() {
+                starts.push(position);
+                let length =
+                    u32::from_be_bytes(png[position..position + 4].try_into().unwrap()) as usize;
+                position += 12 + length;
+            }
+            starts
+        };
+        for start in chunk_starts {
+            let mut corrupt = png.clone();
+            corrupt[start + 8 - 1] ^= 0x10;
+            assert_eq!(
+                crate::validate_semantic_picture(&corrupt, oxml_media::ImageFormat::Png),
+                Err("invalid or unsupported picture body"),
+                "chunk at {start}"
+            );
+        }
+        let mut trailing = png.clone();
+        trailing.push(0);
+        assert_eq!(
+            crate::validate_semantic_picture(&trailing, oxml_media::ImageFormat::Png),
+            Err("invalid or unsupported picture body")
+        );
+        let mut animated = png[..33].to_vec();
+        animated.extend_from_slice(&[0, 0, 0, 8]);
+        animated.extend_from_slice(b"acTL");
+        animated.extend_from_slice(&[0; 12]);
+        animated.extend_from_slice(&png[33..]);
+        assert_eq!(
+            crate::validate_semantic_picture(&animated, oxml_media::ImageFormat::Png),
+            Err("animated PNG body is unsupported")
+        );
     }
 }

@@ -1,0 +1,13 @@
+# F-X390 Q1158 lint source, affected pass 1
+
+Verdict: 0 defects, 0 smells and 0 nitpicks in the two refusal-assertion substitutions. Renewed strict Clippy and the affected native batch remain unperformed here.
+
+Read the sealed HANDOVER first. Independently authenticated all18 payloads against manifest4195233c8e040fd5a2d64f699154a309bf76f5f68d7fbc43329c4bb046f7c3ef. Exact comparison before is3ef0baa2738cb41586f8b8f0787dd2b5e2113b765b2ed802e6fe540a03caa02c and current after is5c47edfec331bb155c2702b4113c57056f8ebec23d806c17d59f2614002fe2ed. All234 current source/build/contract/HLD roles match their ordinary bytes and hashes. The complete independently checked inverse of the two substitutions recovers the entire before file.
+
+`crates/rdocx/src/comparison.rs:53216` replaces the later actual Result<String> err/expect chain with expect_err. The second replacement at `comparison.rs:53238` does the same for the independently invoked cell Result. Existing refusal messages, to_string conversion and inequality/equality against the real old-provider error remain exact. An actual Err yields the same owned error and deciding comparison. An unexpected Ok still fails the test. The successful String implements Debug, so the new assertion can report that unexpected value without a public type or API change. No fixture, branch, source ownership or error acceptance predicate is weakened.
+
+The full diff is exactly these two substitutions. No product code, shared helper, selector, literal XML, marker/property/graph expectation, suppression or module-wide import changes. Pinned comparison-only formatter/check records exit0 with no additional source delta. The only governing metadata delta is the exact canonical Q1158 append. Document328, revision092, worker field9535 and all five HLD roles retain their prior identities. Canonical integrated field18db reconciliation remains separate future work.
+
+The failed strict epochs and unrun native8 preparation remain immutable. Formatter success is not Clippy success. Root must obtain the renewed strict result and final exact source/controller rebind before executing the unchanged fifteen-command affected protocol. Earlier full microscope and source/runtime applicability keep their recorded scope, and this pass does not replay them or grant final acceptance.
+
+END. Only this assigned canonical affected source review report was written and prose-checked. No worker/source/plan/scratch/progress edit, target query, runner import, formatter, Cargo/native/helper/Source execution, compiler rerun or remediation occurred. Report-only lease released to INT.

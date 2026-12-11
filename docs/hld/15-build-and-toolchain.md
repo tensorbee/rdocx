@@ -43,11 +43,14 @@ impl FontManager {
 }
 ```
 
-The constructor starts with a fresh font database and loads only the checked-in
-bundled font bytes. It never calls system-font discovery or clones the normal
-process snapshot. Document-embedded fonts remain explicit layout inputs, so
-they are deterministic too. Caller-font construction starts from an empty
-database and likewise cannot observe bundled or system fonts.
+The constructor clones the metadata of one immutable process bundled database.
+That base registers only the checked-in bundled faces, from checked-in metadata
+over lazily inflated compressed assets, and is built once per process. The
+constructor never calls system-font discovery or clones the normal process
+snapshot.
+Document-embedded fonts remain explicit layout inputs, so they are
+deterministic too. Caller-font construction starts from an empty database and
+likewise cannot observe bundled or system fonts.
 
 Word font authoring takes bytes directly from the caller and stores the
 obfuscated bytes as document package parts. The font-table relationship and
@@ -55,11 +58,18 @@ OOXML font key are the only source for deterministic deobfuscation. The font
 record name becomes the layout alias for the loaded face before bundled
 fallback. No authoring or render path discovers a host font for embedding.
 
+The optional `parallel` export window changes scheduling only. Deterministic
+output bytes and checked errors are identical with the feature on and off, so
+baselines are recorded once for both.
+
 `Engine::new_deterministic()` and `layout_document_deterministic()` carry that
 database through layout. The public facade exposes
 `Document::render_page_to_png_deterministic()`,
 `Document::to_pdf_deterministic()`, and deterministic SVG page export. All
-three reuse the separate cached bundled-font-only layout. The PDF facade passes
+three reuse the separate cached bundled-font-only layout. Each document
+retains one deterministic engine for the misses of that cache after edits.
+Warm and cold layouts publish the same result-local font IDs and output, so
+engine history never reaches a baseline. The PDF facade passes
 that layout directly to
 `oxml_pdf::render_to_pdf_checked`, which gives the golden-PNG gate
 deterministic PDF input and refuses failed selected-font preparation before
@@ -334,10 +344,19 @@ weight400-versus700 discrimination. It establishes no general browser result.
 | `rdocx` | `system-fonts` | on | Forwards through the complete native layout graph |
 | `rpptx-render` | `system-fonts` | on | Preserves host discovery for normal presentation rendering |
 | `rpptx` | `system-fonts` | on | Preserves native presentation font resolution |
-| `rpptx` | `default-template` | on | The bundled `default.pptx` and private bounded HTML importer |
+| `rpptx` | `default-template` | on | The bundled `default.pptx`, `Presentation::new` and ODP |
+| `rpptx` | `html-import` | on | The bounded HTML importer and `scraper`. Enables `default-template` |
+| `rdocx` | `render` | on | The 29 PDF, PNG and raster output methods. Layout, SVG and the layout image classifier stay unconditional |
+| `rdocx` | `html-import` | on | The `html` module, `scraper` and `pulldown-cmark`: HTML, Markdown and MHTML import, MHTML export and `insert_html_fragment` |
+| `rdocx-wasm` | `render` | on | `toPdf`. A local reduced artifact built without it omits only `toPdf` |
 | `rpptx` | `render` | on | Pulls in `rpptx-render`, `oxml-pdf`, and the private bounded PDF importer |
 | `rpptx-wasm` | `render` | off | Adds `toPdf` through the deterministic facade renderer |
 | `rdocx-py`, `rpptx-py` | `extension-module` | off | Must stay off for `cargo test` |
+| `oxml-pdf` | `parallel` | off | Bounded two-job PDF and raster export work. Sequential on wasm32 |
+| `rdocx` | `parallel` | off | Forwards to `oxml-pdf/parallel` |
+| `rpptx` | `parallel` | off | Forwards to `oxml-pdf?/parallel` when `render` is selected |
+| `rdocx-cli`, `rpptx-cli` | `parallel` | off | Explicit opt-in CLI recipe through the facade |
+| `rdocx-py`, `rpptx-py` | `parallel` | off | Explicit opt-in wheel recipe through the facade |
 
 The workspace dependency entries for `oxml-layout`, `oxml-pdf`,
 `rdocx-layout`, and `rdocx` are default-off so a member can select the exact
@@ -356,6 +375,28 @@ The unpublished Python support crate has a mandatory signature-enabled OPC
 edge for its two concrete binding consumers. Isolated CLI-support default and
 no-default graphs exclude OPC and crypto. Native defaults and WASM do not
 select signing. Python, WASM and CLI manifests do not select agile-encryption.
+
+The all-features workspace lint turns `default-template` on, so it cannot see
+code that is dead without it. `/verify` and the CI clippy job therefore also
+lint the reduced `rpptx` library graph with `--no-default-features` and the
+ordinary `rpptx-cli` graph, which selects `render` and `digital-signatures`
+without the template. The clippy job also lints the `rpptx` integration test
+binary with only `default-template`, so a test helper that only `render` code
+uses cannot stay ungated.
+
+The `parallel` feature adds no dependency and no runtime switch. Its only
+consumers are the two facades, the two CLIs and the two binding crates, and no
+default or standard distribution recipe selects it. `rdocx-wasm` and
+`rpptx-wasm` do not forward it, and the code takes the sequential route on
+wasm32 even when feature unification enables the name. The opt-in CLI recipe
+is `cargo build --release --locked --package <rdocx-cli|rpptx-cli> --target
+<target> --features parallel`, keeping each package's default features. The
+musl route keeps `--no-default-features` and adds `--features parallel`. The
+opt-in wheel recipe uses the existing binding directory, interpreter and
+pinned maturin producer with both `extension-module` and `parallel` enabled.
+The ordinary wheel keeps the existing pyproject feature list. Each artifact
+records its target and effective feature graph. Standard distribution
+enablement requires the bounded-memory and deterministic qualification first.
 
 Raster encoding dependencies are intentionally narrow. `jpeg-encoder` and
 `tiff` are direct `oxml-pdf` dependencies with default features disabled,
@@ -408,6 +449,7 @@ manifest inventory:
 include = [
     "src/**/*",
     "fonts/*.ttf",
+    "fonts/*.ttf.zlib",
     "fonts/LICENSE-*",
     "fonts/NOTICE-*",
     "fonts/SUBSET-*.md",
@@ -415,9 +457,10 @@ include = [
 ```
 
 The dedicated package CI job compares `cargo package -p oxml-layout --list`
-against all 27 TTFs, the four family licence files, the Caladea and Noto
-notices. The manifest also includes the Simplified Chinese, Hebrew, Korean and
-Japanese subset records. The job then runs verified packaging without
+against all 32 TTFs, the six family licence files and the Caladea, Gelasio,
+Noto and Selawik notices. It also requires one `fonts/<original>.ttf.zlib`
+built-in asset beside each packaged TTF. The manifest also includes the
+Simplified Chinese, Hebrew, Korean and Japanese subset records. The job then runs verified packaging without
 `--no-verify` and rejects a missing archive or one larger than the crates.io
 10 MiB limit. `oxml-layout` is a published 0.1.2 package, while the release
 workflow remains the authority for every later publication.
@@ -680,10 +723,13 @@ that inherit `[workspace.package].version`, including the unpublished
 `rdocx-wasm`, `rdocx-py`, and `oxml-py-support` packages, use cargo-release's
 effective `workspace` shared-version group and the `v{{version}}` tag template.
 That shared-version group, the `rdocx` Python project, and rdocx WASM
-contract literals are prepared at0.17.0, together with the exact seven-package
-stable family and its `v0.17.0` release notes. The prepared stable packages
-require shared OOXML0.15.0. The previous complete unified stable release is
-immutable `v0.16.4` at24af95d3d94c25e95f61a75e7e21f18fa95b6363. The historical
+contract literals remain at `0.17.0` during S96.1 after `v0.17.0` and
+`rpptx-v0.15.0` were published at reviewed main `eb980e94c`. Carried `F-X321`
+(bumping the stable family to `0.18.0` and the shared and PowerPoint family to
+`0.16.0`) moves to S96.2 and must land before any `/release`. The current
+`0.17.0` manifests require shared OOXML `0.15.0`. Earlier complete unified
+stable releases, including immutable `v0.16.4` at
+`24af95d3d94c25e95f61a75e7e21f18fa95b6363`, remain available. The historical
 S73 family retains its immutable annotated `v0.14.0` tag at reviewed SHA
 `58ca5a279277f7cd8de0b8f250fb4650de14371b`. Its published archives
 require shared 0.12.1. The unpublished 0.13.2 crates.io train is superseded
@@ -701,11 +747,14 @@ immutable registry releases, including the complete 0.12.0 family, remain
 available. No binding, WASM, Python, npm, or
 incubating package gained publication authority from the stable release.
 The 15 publishable `oxml-*` and `rpptx*` package manifests and the unpublished
-`rpptx-py` binding crate use explicit version0.15.0, the named `incubating`
-group, and the `rpptx-v{{version}}` template. The unpublished `rpptx-wasm`
+`rpptx-py` binding crate currently remain at explicit version `0.15.0` (already
+published as `rpptx-v0.15.0` at `eb980e94c`), using the named `incubating`
+group and the `rpptx-v{{version}}` template until carried `F-X321` bumps them
+to `0.16.0` before any `/release`. The unpublished `rpptx-wasm`
 crate remains at 0.12.1 with its separate npm boundary. The crates.io
-allowlist remains exactly15 packages. The previous complete unified family is
-immutable `rpptx-v0.14.4` at24af95d3d94c25e95f61a75e7e21f18fa95b6363. The
+allowlist remains exactly 15 packages. Earlier complete unified releases,
+including immutable `rpptx-v0.14.4` at `24af95d3d94c25e95f61a75e7e21f18fa95b6363`,
+remain available. The
 historical S73 family retains the immutable `rpptx-v0.12.1` release at reviewed SHA
 `58ca5a279277f7cd8de0b8f250fb4650de14371b`, and earlier registry releases
 remain available. The stable 0.10.1 historical graph proof authenticates the
@@ -726,8 +775,10 @@ and source distributions for both families run clean Python3.9/3.12 runtime and
 Python3.12 typing checks. Both WASM bindings and current npm carrier contracts
 retain their existing separate authority. Final integrated full verification,
 sprint review and SHA-bound hosted build-only rehearsal remain mandatory before
-close. The shared0.15.0 family publishes before Word0.17.0 where the verified
-internal pins require it, each with its own approval at reviewed main.
+close. Before any future `/release`, carried `F-X321` must bump the shared
+family to `0.16.0` and the Word family to `0.18.0`, and the shared family
+publishes before Word where the verified internal pins require it, each with
+its own approval at reviewed main.
 External release actions remain owned by `/release`.
 
 Strict SemVer runs in three fixed native jobs on Linux x86_64, Mac arm64 and
@@ -904,13 +955,15 @@ inputs of `test`, `msrv`, `wasm`, `python-bindings`,
 `prose`. Every filter also covers the CI workflow itself. The detector alone receives
 `pull-requests: read` in addition to repository content read.
 
-The `ci-gate` job always runs and depends on change detection plus every
-filtered job. It fails unless selected jobs succeeded and unselected jobs were
-skipped. This includes failure, cancellation, unexpected-skip, and
-change-detector failure paths. A documentation-only change runs prose while
-the filtered product jobs skip, yet the same stable aggregate gate reports.
-The scheduled path skips change detection and requires supply-chain success.
-Unfiltered jobs retain their ordinary triggers.
+The `ci-gate` job always runs and needs every other job of the workflow. It
+fails unless every job its mode selects succeeded and every other job was
+skipped. This includes failure, cancellation, unexpected-skip, empty-result
+and change-detector failure paths. A documentation-only change runs prose
+while the filtered product jobs skip, yet the same stable aggregate gate
+reports. The scheduled path skips change detection and requires supply-chain
+success. The six unfiltered jobs keep their ordinary triggers, and the gate
+requires their success in every mode except owner-only, where they are
+skipped.
 
 **Original Linux font entry points.** The Ubuntu Test job runs the original
 Issue433 DejaVu Sans fixture through a freshly built release CLI and installed
@@ -1002,6 +1055,10 @@ unresolved-symbol link failure that is easy to misdiagnose as something else.
 
 **A dedicated no-default-features job.** It runs `cargo test -p oxml-layout
 --no-default-features`, which exercises the font-isolation path used by WASM.
+It then sets up the pinned uv 0.10.2, fetches the pinned presentation corpus
+and runs the `rpptx` integration suite with only `default-template`, with the
+8 MiB Rust test-thread stack and an isolated uv cache, so render-only test code
+stays gated to `render`.
 
 **The golden-PNG gate in the test job.** After the full workspace suite, the
 same Ubuntu 24.04 job runs `python3 scripts/golden_png_harness.py --check` with
@@ -1168,8 +1225,25 @@ owned negative controls. The runner is removed after its one job.
 The existing sprint workflow script authenticates the frozen100 executable
 closure, a separately admitted two-input native revision, clean Git identity,
 the unchanged compiled provider graph and both installed distributions. A
-finite process group runs each unchanged specimen once. The job retains all
-saved files locally and waits for independent current-attempt qualification.
+finite process group runs each unchanged specimen once. Its supervisor opens an
+exclusive no-follow lease before launch and flushes the actual child PID and
+requested launch facts before fallible identity observers. The requested group
+is not observed ownership. The supervisor preserves the original signal state
+and does not add a blocked TERM to the child. A caller that already blocks TERM
+refuses before launch. Parent TERM may be deferred through the primary receipt
+and cleanup. Every captured stop is honored after restoring the original handler,
+including one captured during final persistence or close. An earlier error stays
+primary.
+
+Cleanup signals only a freshly qualified owned, unreaped child group with TERM,
+then waits for at most20seconds of separate grace. It never escalates to KILL
+or signals an already waited child. Every launch reaches an actual finally-wait
+attempt. Missing identity, incomplete waits or surviving groups retain an unsafe
+lease. Earlier errors remain primary and later cleanup errors remain evidence.
+Only expiry of the actual case-child wait produces the expected timeout outcome.
+An identity observer timeout remains its original primary exception. Case exit,
+timeout and cleanup are distinct from compatibility acceptance.
+The job retains all saved files locally and waits for independent current-attempt qualification.
 Only bounded counts and source/run identities enter its summary. No Office
 font, media, saved document or captured specimen output is uploaded. A pending
 native fact cannot produce a final correct-file metric.
@@ -1332,7 +1406,12 @@ under the existing exact member inventory, 64 byte compression allowance and
 
 `deny.toml` keeps the unused ZIP codec bans (`zstd`, `bzip2`, `lzma-rust2`, and
 `ppmd-rust`) across the workspace, since `zip` is in every graph through
-`oxml-opc`. AES, CBC, CFB, HMAC, SHA, and operating-system randomness
+`oxml-opc`. Compressed-entry reuse uses only the locked zip 9.0.3 raw read and
+raw copy API and adds no dependency or feature. Its retained `Arc` charge is
+computed from the pinned standard library's `repr(C, align(2))` counter layout
+and is qualified only for 64-bit aarch64 macOS. Other targets, including
+`wasm32`, decline retention and keep ordinary output.
+AES, CBC, CFB, HMAC, SHA, and operating-system randomness
 dependencies have the named
 default-off `oxml-opc/agile-encryption` consumer and do not enter ordinary,
 Python, WASM, or CLI graphs.
@@ -1376,6 +1455,17 @@ hyphens, `icu_segmenter` 2.3 with compiled data for complex-script boundaries,
 and `unicode-bidi` 0.3.18 for paragraph levels and line-local visual order.
 These edges remain format-neutral and compile in the no-default-features and
 wasm32 graphs.
+
+`oxml-layout` also takes the existing workspace `miniz_oxide` 0.9.1 edge as the
+fixed decoder of its compressed built-in fonts. Each decode uses a fresh
+decompressor, an initialized output of the exact original length, a
+non-wrapping buffer and zlib header and Adler-32 validation, and succeeds only
+on `Done` with every input byte consumed and the exact length produced. Its
+tests decode all 32 assets to the original bytes and refuse checksum,
+truncation, trailing-byte and wrong-length controls. The `flate2` constraint
+still selects `miniz_oxide` 0.8.9, so both locked versions remain. Unifying
+them on 0.8.9 is a separate candidate that needs identical output, error and
+fixed-font proofs before adoption.
 
 The private native Word SVG renderer is the direct runtime consumer of
 `base64`, which embeds exact layout font bytes and page image bytes into
@@ -1449,6 +1539,44 @@ measured hash attribution before any exclusive baseline update. The asset
 remains packaged under rpptx/assets and every archive measurement uses actual
 current source members.
 
+## Compressed built-in fonts and build profiles
+
+The 32 built-in faces ship as zlib streams, `fonts/<original>.ttf.zlib`, beside
+their original TTF files, licences, notices and subset records, which stay in
+the package for custody. The encoded assets total 4,784,354 bytes for
+9,344,052 decoded bytes. The release binaries embed only the encoded assets.
+`bundled_fonts.rs` registers checked-in face metadata, so a manager inflates a
+face only when its bytes are requested, and the public `bundled_font_data` keeps
+its `&'static [u8]` signature by borrowing the permanent decoded owners. The
+assets are fixed inputs. The decode test admits all 32 on every host that runs
+it, and a reviewed wasm32 probe decoded the same assets with the same flags and
+`miniz_oxide` 0.9.1, so a failed decode of a shipped asset is not expected. A
+decode of the shipping wasm32 build remains a final gate. A new or changed face
+needs a new admitted asset, its parsed metadata and the exhaustive decode test,
+never an extended table alone.
+
+The verified `oxml-layout` 0.15.0 crate archive is 9,721,279 bytes,
+leaving 764,481 bytes under the 10,485,760-byte crates.io limit.
+The roughly 4.8 MB archive growth over the prior release comes from retaining
+the original TTF files beside the encoded `.ttf.zlib` assets in the published
+crate tarball for custody. Account for this headroom when adding a bundled face.
+
+The workspace keeps the ordinary `release` profile for every library, wheel,
+cdylib and WASM package, so wheels keep unwinding at the FFI boundary. Two
+opt-in profiles inherit it and change one setting each:
+
+| Profile | Change | Only consumer |
+|---|---|---|
+| `release-cli` | `panic = "abort"` | `cargo build --locked --profile release-cli --package rdocx-cli` or `--package rpptx-cli`, with the existing target and feature arguments |
+| `wasm-size` | `opt-level = "s"` | A raw `cargo build --profile wasm-size --target wasm32-unknown-unknown` candidate, followed by the same pinned wasm-bindgen and `wasm-opt` flags |
+
+Neither profile replaces an existing release recipe. `release-cli` output lives
+under `target/<target>/release-cli/`. Ordinary CLI user errors keep their
+`Result` path and exit status. Adopting either profile in a release recipe
+requires its paired size, startup and render receipts. The musl-only CLI
+allocator, the `miniz_oxide` unification and PGO remain
+evidence-conditioned studies with no hidden flag.
+
 ## Embedded font inputs and consumer recipes
 
 Embedding reads caller-owned licensed font bytes, with no network discovery,
@@ -1520,3 +1648,34 @@ Matched ordinary wheel and CLI size deltas include this approved dependency migr
 ZIP9 also selects its upstream macOS/BSD-only nix0.31.3 dependency with fs and
 disabled defaults, plus cfg_aliases0.2.2 for that dependency build. They do not
 add a ZIP codec and remain subject to actual target, license and MSRV checks.
+
+
+### Work-provider CI selection
+
+The ordinary Test job collects exact F295 Native libtest membership before its
+existing full workspace execution. Collection is not execution. That single
+workspace child supplies actual selected PASS outcomes, and the same validator
+rejects missing, duplicate, failed or ignored required members. No second Native
+execution is added. The Python
+binding job builds and runs the four selected embedded Word libtests without
+extension-module before building the installed extension. Its original debug
+assertion and overflow-check profile remains enabled. The full installed PPT
+suite retains its two required work controls, and a JUnit guard rejects missing,
+duplicate, failed or skipped selected outcomes without running them twice.
+
+The finite producer records actual Cargo JSON artifact/profile/features, source
+identity, actual child PID/wait exit and raw paths. Completed-child custody is
+written atomically before fallible hashes or postguards. Failure stops dependent
+work and never falls back to an older binary. All inherited optional binding237
+profile input is rejected for count runs. Existing filtered-job aggregate guards
+still reject selected failures and accept only genuinely unselected skips.
+
+Catalogue recipes and audits use the explicit `f295_final_growth` pytest marker.
+Ordinary functional CI excludes only that final-campaign marker and keeps its
+full existing functional scope. Static AST/ordered-ID/custody and routing mutation
+checks reject missing source coverage, weakened producer/member proof or early
+selection of final clocks. A complete raw final report can contain real failures
+and is not a numerical pass. No new hosted dispatch is a LOCAL prerequisite.
+The consolidated ordinary-release campaign and original sampling, platform,
+profile, hash/pixel, memory/native/SDK/schema, package and typing requirements
+remain separate final acceptance gates.

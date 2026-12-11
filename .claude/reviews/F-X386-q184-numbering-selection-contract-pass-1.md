@@ -1,0 +1,19 @@
+# F-X386 Q184 numbering selection, bounded contract assessment
+
+Verdict: 1 contract defect, 0 smells, 0 nitpicks. Preserve the existing grammar and correct the unshipped callability claim, rather than making numPr/del newly modeled.
+
+## D1, Q184 overclaims a selected direct numPr deletion consumer
+
+`.claude/plans/F-X386-design.md:198`
+
+The statement that both numPr ins/Reject and del/Accept use render_rejected_numbering_owner is inconsistent with actual qualification. C11 repeats that claim (`:282`). Current modeled_child requires parent.modeled and qualified Word identity, then admits only ins under numPr (`/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x386-codex/crates/rdocx/src/revision.rs:3870`, `:3918`). push_element constructs revision metadata only for modeled elements (`:3745`, `:3765`). Therefore a direct qualified numPr/del has no revision metadata and cannot become one of selected_owner_markers, whose filter requires that metadata (`:3507`, `:3529`). The unchanged retained-revision grammar also recognizes only ins under numPr (`:4026`). Both numPr grammar clauses are identical at the worker Base8905ebad.
+
+The generic removes_content predicate does include del/Accept, but cannot confer missing semantic selection (`:4167`). The numbering-owner branch is reached only when an actual selected owner marker removes content (`:2754`, `:2768`). Hence the callable direct numbering removal case is ins/Reject, not the claimed direct del/Accept case. Widening modeled_child would create behavior outside the approved preserved-grammar constraint.
+
+Recommendation: amend only this unshipped overclaim and the corresponding required-test description. Keep actual ins/Reject controls for empty and nonempty retained output, owned wrong-placement refusal, ordinary/foreign/unknown-version positives and earlier retained-child failure. In the direct helper, existing resolved insertion and descendant validation, namespace preparation and retained-child rendering precede the new selected-state validation, which still precedes both return forms (`:3232`). That actual error order remains binding.
+
+Add the precise zero-selected preserved numPr/del control after actual public input admission: coherent qualified numeric properties plus a direct del, with a distinguishing raw payload and optionally an owned-looking malformed state attribute. Both resolution directions must select zero revisions and preserve immediate-input bytes/model/held state and the opaque del. Do not call an initial load/admission refusal a passing zero-selection control. The source resolver returns zero before live publication when nothing resolves (`:751`). No eager state validation may be introduced on this opaque element merely to satisfy the old description.
+
+No valid deletion consumer is removed by this correction. Paragraph/hyperlink/fldSimple wrappers, run/tr property markers and supported control-content contexts still admit del through their existing qualified modeled_child alternatives (`:3883`, `:3893`, `:3896`, `:3901`). Their selected deletion metadata, generic del/Accept removal and selected_run_property_state checks remain intact (`:2709`, `:2780`). Selected contextual markers use the existing direct selected-marker path (`:2805`), while retained-content and removed-content noncontextual paths preserve their existing rendering/descendant errors before the new helper (`:2810`). Do not relabel all del as opaque or delete those tests. Actual malformed selected state and valid generic deletion coverage remain A9/A10 obligations.
+
+This finite assessment reads only qualification/selection/caller and error-return seams. No source edit, runtime, compiler, process, controller or held-tree access occurred. The recommended corrected controls remain unperformed until separately authored and executed.

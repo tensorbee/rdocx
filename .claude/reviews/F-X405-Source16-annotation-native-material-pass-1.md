@@ -1,0 +1,7 @@
+# F-X405 Source16 annotation capture material pass1
+
+Integrator material assessment. Defects0, smells0, nitpicks0. Authenticated helper12, Source16 fixture packet18, actual latest Source15 Field68 and historical CHECK17, current355 bytes/modes/configuration30/HLD5, both plans, Base/branch/progress and all bound receipts. Fourteen generic utilities match the qualified Source15 capture. The ended different fixture assessmentac2d0c3b has zero findings and the causal report establishes the old missing-reference requirement.
+
+Read the complete request and main. Exact finite3: fresh default lower LIB build, one sole exact catalogue, then only the corrected annotation body. Actual executable/profile/features/freshness and copied/target hashes are checked. The two unchanged passing bodies are not rerun. Prior actual BUILD0 and ended outer1 with2PASS/1unsupported-setup failure justify same owned target reuse. All old source and failed captures remain immutable. See .claude/scratch/F-X405-Source16-annotation-native-preparation1-20261201/RUN.py:222.
+
+Setup/compiler/guard/catalogue/abnormal failures stop. An ordinary101 retains its real first assertion and unvisited tails, without automatic retry or semantic RED. Only BODY0 qualifies the corrected positive and full refusal/locked tail. No source change, quota, diagnostic ENV, extra probe or broader gate is included. Actual child and owned outer wait and log readback precede lane release. No LOCAL/provider acceptance follows. Review ended here.

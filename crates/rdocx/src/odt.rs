@@ -707,7 +707,7 @@ impl<'a> OdtWriter<'a> {
             }
             self.diagnose(
                 &format!("{path}/raw[{index}]"),
-                if CT_P::raw_run_wrapper_content(raw).is_some() {
+                if paragraph.raw_run_wrapper_content_in(raw).is_some() {
                     "smart tag or custom XML wrapper was flattened during ODT export"
                 } else {
                     "unmodelled paragraph XML was dropped during ODT export"
@@ -1169,7 +1169,7 @@ impl<'a> OdtWriter<'a> {
     fn list_level_has_producer_format(&self, num_id: u32, level: u32) -> bool {
         self.document
             .numbering
-            .as_ref()
+            .as_deref()
             .and_then(|numbering| numbering.get_abstract_num_for(num_id))
             .and_then(|abstract_num| {
                 abstract_num
@@ -1230,7 +1230,7 @@ impl<'a> OdtWriter<'a> {
         if self
             .document
             .numbering
-            .as_ref()
+            .as_deref()
             .and_then(|numbering| numbering.get_abstract_num_for(num_id))
             .is_none()
         {
@@ -1248,7 +1248,7 @@ impl<'a> OdtWriter<'a> {
     }
 
     fn scan_numbering_container_losses(&mut self, num_id: u32) -> Result<()> {
-        let Some(numbering) = self.document.numbering.as_ref() else {
+        let Some(numbering) = self.document.numbering.as_deref() else {
             return Ok(());
         };
         let instance = numbering
@@ -1315,7 +1315,7 @@ impl<'a> OdtWriter<'a> {
         let definition = self
             .document
             .numbering
-            .as_ref()
+            .as_deref()
             .and_then(|numbering| numbering.get_abstract_num_for(num_id))
             .and_then(|abstract_num| {
                 abstract_num
@@ -1692,7 +1692,7 @@ impl<'a> OdtWriter<'a> {
         let abstract_num = self
             .document
             .numbering
-            .as_ref()
+            .as_deref()
             .and_then(|numbering| numbering.get_abstract_num_for(num_id));
         let level_definition = abstract_num
             .and_then(|abstract_num| abstract_num.levels.iter().find(|item| item.ilvl == level));
@@ -2055,6 +2055,10 @@ fn validate_font_family_projection(font: &str, path: &str) -> Result<()> {
 
 fn final_section_has_unsupported_properties(section: &rdocx_oxml::document::CT_SectPr) -> bool {
     let mut projected = section.clone();
+    if projected.retains_only_canonical_page_geometry() {
+        projected.extra_xml.clear();
+        projected.extra_xml_positions.clear();
+    }
     projected.header_refs.clear();
     projected.footer_refs.clear();
     // The section writer omits explicit portrait. Reopening that same source
@@ -3566,7 +3570,7 @@ impl<'a> Importer<'a> {
         self.document.document.body.content.extend(
             paragraphs
                 .into_iter()
-                .map(|paragraph| BodyContent::Paragraph(Box::new(paragraph))),
+                .map(|paragraph| std::sync::Arc::new(BodyContent::Paragraph(Box::new(paragraph)))),
         );
         Ok(())
     }
@@ -3680,7 +3684,9 @@ impl<'a> Importer<'a> {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(paragraph)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
         Ok(())
     }
 
@@ -4025,7 +4031,7 @@ impl<'a> Importer<'a> {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(tbl)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(tbl))));
         Ok(())
     }
 
@@ -5315,7 +5321,9 @@ mod tests {
             table.cell(1, 0).unwrap().set_v_merge_restart();
             table.cell(2, 0).unwrap().set_v_merge_continue();
         }
-        let BodyContent::Table(table) = document.document.body.content.last_mut().unwrap() else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(document.document.body.content.last_mut().unwrap())
+        else {
             unreachable!();
         };
         table.rows[0].cells.remove(1);
@@ -5468,7 +5476,9 @@ mod tests {
     fn odt_writer_flattens_simple_field_cached_display() {
         let mut document = Document::new();
         document.add_paragraph("");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         paragraph.runs.push({
@@ -5516,7 +5526,9 @@ mod tests {
         ] {
             let mut document = Document::new();
             document.add_paragraph("unrepresentable");
-            let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.document.body.content[0])
+            else {
                 unreachable!();
             };
             paragraph.properties = Some(properties);
@@ -5539,7 +5551,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    paragraph,
+                ))));
         }
 
         let reopened = Document::from_odt_bytes(&document.to_odt_bytes().unwrap().bytes)
@@ -5547,7 +5561,8 @@ mod tests {
             .document;
         assert_eq!(reopened.document.body.content.len(), 24_000);
         for (index, expected) in (1..=24_000).enumerate() {
-            let BodyContent::Paragraph(paragraph) = &reopened.document.body.content[index] else {
+            let BodyContent::Paragraph(paragraph) = reopened.document.body.content[index].as_ref()
+            else {
                 unreachable!();
             };
             assert_eq!(
@@ -5564,7 +5579,9 @@ mod tests {
     fn odt_writer_preserves_inclusive_paragraph_length_boundaries() {
         let mut document = Document::new();
         document.add_paragraph("maximum paragraph lengths");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         paragraph.properties = Some(CT_PPr {
@@ -5652,14 +5669,18 @@ mod tests {
         let number = document.add_list_definition(&[ListLevel::decimal()]);
         let abstract_id = document
             .numbering
-            .as_ref()
+            .as_deref()
             .unwrap()
             .nums
             .iter()
             .find(|item| item.num_id == number)
             .unwrap()
             .abstract_num_id;
-        let numbering = document.numbering.as_mut().unwrap();
+        let numbering = document
+            .numbering
+            .as_mut()
+            .map(std::sync::Arc::make_mut)
+            .unwrap();
         numbering
             .root_attributes
             .push(("xmlns:x".to_owned(), "urn:producer".to_owned()));
@@ -5725,7 +5746,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
 
         let written = document.to_odt_bytes().unwrap();
         let mut archive = ZipArchive::new(Cursor::new(&written.bytes)).unwrap();
@@ -5826,7 +5847,7 @@ mod tests {
                 ("repeated producer marker".to_owned(), None),
             ]
         );
-        let BodyContent::Table(table) = &reopened.document.body.content[2] else {
+        let BodyContent::Table(table) = reopened.document.body.content[2].as_ref() else {
             unreachable!();
         };
         let CellContent::Paragraph(cell_paragraph) = &table.rows[0].cells[0].content[0] else {
@@ -5916,7 +5937,9 @@ mod tests {
             Length::emu(12_700_000_000),
         );
         maximum.add_paragraph("").add_run("maximum font");
-        let BodyContent::Paragraph(paragraph) = &mut maximum.document.body.content[1] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut maximum.document.body.content[1])
+        else {
             unreachable!();
         };
         paragraph.runs[0].properties = Some(CT_RPr {
@@ -5952,7 +5975,9 @@ mod tests {
         for size in [0, 2_000_001] {
             let mut invalid = Document::new();
             invalid.add_paragraph("invalid font");
-            let BodyContent::Paragraph(paragraph) = &mut invalid.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut invalid.document.body.content[0])
+            else {
                 unreachable!();
             };
             paragraph.runs[0].properties = Some(CT_RPr {
@@ -6020,7 +6045,9 @@ mod tests {
 
         let mut synthetic = Document::new();
         synthetic.add_table(1, 1);
-        let BodyContent::Table(table) = &mut synthetic.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut synthetic.document.body.content[0])
+        else {
             unreachable!();
         };
         table.rows[0].cells[0].content.clear();
@@ -6089,7 +6116,9 @@ mod tests {
 
         let mut field = Document::new();
         field.add_paragraph("");
-        let BodyContent::Paragraph(paragraph) = &mut field.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut field.document.body.content[0])
+        else {
             unreachable!();
         };
         let mut field_run = CT_R::new("");
@@ -6185,7 +6214,9 @@ mod tests {
 
         let mut field = Document::new();
         field.add_paragraph("");
-        let BodyContent::Paragraph(paragraph) = &mut field.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut field.document.body.content[0])
+        else {
             unreachable!();
         };
         paragraph.runs.push({
@@ -6206,7 +6237,9 @@ mod tests {
 
         let mut outline = Document::new();
         outline.add_paragraph("outline");
-        let BodyContent::Paragraph(paragraph) = &mut outline.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut outline.document.body.content[0])
+        else {
             unreachable!();
         };
         paragraph.properties = Some(CT_PPr {
@@ -6262,7 +6295,9 @@ mod tests {
     fn odt_writer_rejects_vertical_continuation_after_an_overlapping_cell() {
         let mut document = Document::new();
         document.add_table(4, 2);
-        let BodyContent::Table(table) = &mut document.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         table.rows[0].cells[1].properties = Some(CT_TcPr {
@@ -6303,7 +6338,9 @@ mod tests {
                 .to_vec(),
         );
         document.add_paragraph("losses");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         paragraph.runs[0].properties = Some(CT_RPr {
@@ -6410,7 +6447,9 @@ mod tests {
 
         let mut invalid_field = Document::new();
         invalid_field.add_paragraph("");
-        let BodyContent::Paragraph(paragraph) = &mut invalid_field.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut invalid_field.document.body.content[0])
+        else {
             unreachable!();
         };
         paragraph.runs.push({
@@ -6454,7 +6493,9 @@ mod tests {
     fn odt_writer_diagnoses_every_unsupported_vertical_alignment() {
         let mut document = Document::new();
         document.add_paragraph("");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         for (text, alignment) in [("baseline", "baseline"), ("malformed", "sideways")] {
@@ -6484,7 +6525,9 @@ mod tests {
     fn odt_writer_diagnoses_empty_drawing_without_dropping_text_siblings() {
         let mut document = Document::new();
         document.add_paragraph("");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         let mut run = CT_R::new("");
@@ -6521,7 +6564,9 @@ mod tests {
             )
             .unwrap();
         document.add_paragraph("direct");
-        let BodyContent::Paragraph(direct) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(direct) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         direct.properties = Some(CT_PPr {
@@ -6704,7 +6749,9 @@ mod tests {
             table.cell(2, 0).unwrap().set_v_merge_continue();
             table.cell(2, 1).unwrap().set_text("bottom");
         }
-        let BodyContent::Table(table) = document.document.body.content.last_mut().unwrap() else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(document.document.body.content.last_mut().unwrap())
+        else {
             unreachable!();
         };
         table.rows[0].cells.remove(1);
@@ -6815,7 +6862,11 @@ mod tests {
     fn odt_writer_preserves_cell_deep_and_inherited_lists() {
         let mut deep = Document::new();
         let deep_list = deep.add_list_definition(&[ListLevel::bullet()]);
-        let numbering = deep.numbering.as_mut().unwrap();
+        let numbering = deep
+            .numbering
+            .as_mut()
+            .map(std::sync::Arc::make_mut)
+            .unwrap();
         let abstract_num_id = numbering
             .nums
             .iter()
@@ -6869,7 +6920,9 @@ mod tests {
             .cell(0, 0)
             .unwrap()
             .set_text("cell item");
-        let BodyContent::Table(table) = &mut cell_document.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut cell_document.document.body.content[0])
+        else {
             unreachable!();
         };
         let CellContent::Paragraph(paragraph) = &mut table.rows[0].cells[0].content[0] else {
@@ -6903,7 +6956,9 @@ mod tests {
                 .add_picture(&relationship, Length::emu(1), Length::emu(1));
             table.cell(1, 0).unwrap().set_v_merge_continue();
         }
-        let BodyContent::Table(table) = &mut document.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         table.rows[0].properties = Some(rdocx_oxml::table::CT_TrPr {
@@ -6991,7 +7046,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         assert!(document.to_odt_bytes().is_err());
     }
 
@@ -7037,7 +7092,9 @@ mod tests {
         defaults.font_cs = Some("Calibri".to_owned());
 
         document.add_paragraph("before");
-        let BodyContent::Paragraph(paragraph) = &mut document.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[0])
+        else {
             unreachable!();
         };
         paragraph.properties = Some(CT_PPr {
@@ -7139,18 +7196,22 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(revision_paragraph())));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                revision_paragraph(),
+            ))));
         document
             .document
             .body
             .content
-            .push(BodyContent::RawXml(Box::new(b"<w:custom/>".to_vec())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<w:custom/>".to_vec(),
+            ))));
         document
             .document
             .body
             .content
-            .push(BodyContent::ContentControl(Box::new(content_control(
-                "body control",
+            .push(std::sync::Arc::new(BodyContent::ContentControl(Box::new(
+                content_control("body control"),
             ))));
         {
             let mut table = document.add_table(1, 1);
@@ -7158,7 +7219,9 @@ mod tests {
             table.cell(0, 0).unwrap().set_width(Length::twips(1_500));
             table.cell(0, 0).unwrap().set_no_wrap();
         }
-        let BodyContent::Table(table) = &mut document.document.body.content[4] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[4])
+        else {
             unreachable!();
         };
         table.extra_xml.push((0, b"<w:tableRaw/>".to_vec()));
@@ -7183,7 +7246,8 @@ mod tests {
             Length::emu(12_700),
             Length::emu(12_700),
         );
-        let BodyContent::Paragraph(unsupported_image) = &mut document.document.body.content[6]
+        let BodyContent::Paragraph(unsupported_image) =
+            std::sync::Arc::make_mut(&mut document.document.body.content[6])
         else {
             unreachable!();
         };
@@ -7411,7 +7475,11 @@ mod tests {
                 ListLevel::new(crate::document::ListNumberFormat::UpperRoman).start(3),
             ]);
         numbered.add_paragraph("roman").set_numbering(list, 0);
-        let numbering = numbered.numbering.as_mut().unwrap();
+        let numbering = numbered
+            .numbering
+            .as_mut()
+            .map(std::sync::Arc::make_mut)
+            .unwrap();
         numbering
             .root_attributes
             .push(("xmlns:retained".to_string(), "urn:retained".to_string()));
@@ -7565,7 +7633,7 @@ mod tests {
     }
     #[test]
     fn odt_default_portrait_source_roundtrip_keeps_loss_diagnostics() {
-        use rdocx_oxml::document::CT_SectPr;
+        use rdocx_oxml::document::{CT_SectPr, CT_SectPrRawPosition::Schema};
         use rdocx_oxml::shared::ST_PageOrientation;
         let mut document = Document::new();
         document.add_paragraph("default portrait");
@@ -7575,7 +7643,55 @@ mod tests {
         let reopened = Document::from_bytes(&source).unwrap();
         let parsed = reopened.document.body.sect_pr.as_ref().unwrap();
         assert_eq!(parsed.orientation, None);
+        let [size_record, margin_record] = parsed.extra_xml.as_slice() else {
+            panic!("expected the canonical page size and page margin");
+        };
+        assert!(matches!(
+            parsed.extra_xml_positions.as_slice(),
+            [
+                Schema {
+                    slot: 4,
+                    occurrence: usize::MAX
+                },
+                Schema {
+                    slot: 5,
+                    occurrence: usize::MAX
+                }
+            ]
+        ));
+        let size = br#"<w:pgSz w:w="12240" w:h="15840"/>"#;
+        let margin = br#"<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:gutter="0" w:header="720" w:footer="720"/>"#;
+        let original_package =
+            oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(&source)).unwrap();
+        let original_main = original_package.get_part("/word/document.xml").unwrap();
+        for token in [size.as_slice(), margin.as_slice()] {
+            assert_eq!(
+                original_main
+                    .windows(token.len())
+                    .filter(|part| *part == token)
+                    .count(),
+                1
+            );
+        }
+        assert_eq!(
+            size_record
+                .windows(size.len())
+                .filter(|part| *part == size)
+                .count(),
+            1
+        );
+        assert_eq!(
+            margin_record
+                .windows(margin.len())
+                .filter(|part| *part == margin)
+                .count(),
+            1
+        );
+        assert!(!parsed.retains_only_canonical_page_size());
+        assert!(parsed.retains_only_canonical_page_geometry());
         let mut explicit = parsed.clone();
+        explicit.extra_xml.clear();
+        explicit.extra_xml_positions.clear();
         explicit.orientation = Some(ST_PageOrientation::Portrait);
         assert_eq!(&explicit, section);
         assert!(!final_section_has_unsupported_properties(section));
@@ -7611,6 +7727,12 @@ mod tests {
             );
             assert_eq!(candidate.to_bytes().unwrap(), original);
             let reparsed = Document::from_bytes(&original).unwrap();
+            if changed == "margin" {
+                let section = reparsed.document.body.sect_pr.as_ref().unwrap();
+                assert_eq!(section.margin_left, Some(Twips(1441)));
+                assert!(section.retains_only_canonical_page_geometry());
+                assert!(final_section_has_unsupported_properties(section));
+            }
             assert_eq!(
                 reparsed.to_odt_bytes().unwrap().diagnostics,
                 written.diagnostics

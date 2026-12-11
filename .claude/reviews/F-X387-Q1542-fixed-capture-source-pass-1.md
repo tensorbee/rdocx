@@ -1,0 +1,15 @@
+# F-X387 Q1542 FIXED capture source pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Independent affected helper assessment, not a new product review or execution. Authenticated all11 proposal payloads under7168d7ddabb671f5126982bed809f8b4546c772f82ab7a85786e8eb8748eebdf and helper91eeccf41f60fc5a8d899ab18d12d33dc421369f8864b6c4bc22e4244cbb25b4. All14 generic functions are source-byte-exact to the independently assessed OLD helper3ae56e7f. No helper import, compiler, Cargo, Native, target, source/progress or UI action occurred.
+
+`.claude/scratch/F-X387-Q1542-fixed-capture1-20261130/RUN.py:168` now binds the actual Source5 checkpoint58eec137cb6bd388a49a9cdad3d8f6f40779f5328e15506ecca9a0a087aa829c. All14 checkpoint payloads independently authenticate, and the member-count change17 to14 matches its actual envelope. Source5 comparison is6c50f5c13f89a363bd165fd0d66e9998ff3c7db73ec6983b7c335c11921dcefa. Source material assessment35b4af24 remains separate. The complete Q1542 block and every trailing test byte are exact to Source4, consistent with the checkpoint's all-test preservation evidence. No expectation or qualifier has changed to fit FIXED output.
+
+`RUN.py:185-209` retains all7109 source, configuration30, worker679d, governing Root7617, live progress, tool/configuration/environment, own bundle and copied-artifact guards. The corrected historical CHECK3 binding remains exact. The complete helper diff from OLD changes only the checkpoint/envelope binding and FIXED terminal predicates and records. The five children, all-features fresh actual Cargo artifact selection, owned copy and fully waited sole catalogue before BODY remain unchanged. The shared failure envelope continues to preserve actual exits and stop dependent calls without retry.
+
+`RUN.py:245-248` now requires actual BODY0 and the one-passed-test footer, exactly one original setup receipt, exactly one later strict/G/payload completion receipt and no panic or OLD assertion message. The unchanged test can emit that later receipt only after its independent full-span, gap, Generated, actual Namespace, G payload and unchanged-package/model assertions. Requiring the whole test to pass additionally reaches its unchanged older tail. A later unexpected failure therefore cannot receive partial full-carrier success from the earlier marker. No future output supplies the expected oracle.
+
+The active REQUEST phase and source_sha256 explicitly bind applied Source5 and prospective FIXED execution. Its source4_* fields and OLD_qualified_frontier are labelled historical baseline facts and remain true, rather than claiming Source4 is the active shipping candidate. The separate OLD runtime560f7789 and its unvisited tails remain preserved. `HANDOVER.md:7` discloses that the new helper is unexecuted and requires a separate Root grant. ROOT-GRANT.json is absent.
+
+No concrete defect, smell or nitpick is established within this affected helper scope. A new exact-manifest grant and actual fresh results are still necessary. No focused GREEN, full Native27/14/2134/work/resource, HLD, LOCAL or final result is supplied here. END.

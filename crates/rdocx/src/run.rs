@@ -1813,7 +1813,9 @@ mod tests {
             r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r>{inner_xml}</w:r></w:p></w:body></w:document>"#
         );
         let mut document = CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let BodyContent::Paragraph(mut paragraph) = document.body.content.remove(0) else {
+        let BodyContent::Paragraph(mut paragraph) =
+            std::sync::Arc::unwrap_or_clone(document.body.content.remove(0))
+        else {
             panic!("expected paragraph");
         };
         paragraph.runs.remove(0)
@@ -1824,7 +1826,9 @@ mod tests {
             r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p>{inner_xml}</w:p></w:body></w:document>"#
         );
         let mut document = CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let BodyContent::Paragraph(mut paragraph) = document.body.content.remove(0) else {
+        let BodyContent::Paragraph(mut paragraph) =
+            std::sync::Arc::unwrap_or_clone(document.body.content.remove(0))
+        else {
             panic!("expected paragraph");
         };
         paragraph.runs.remove(0)

@@ -18,6 +18,7 @@ use crate::revision::CT_Revision;
 use crate::table::{CT_Row, CT_Tbl, CT_Tc};
 use crate::text::{
     AcceptedRunPath, AcceptedRunPathSegment, CT_P, CT_R, Field, LegacyFormFieldValue, RunContent,
+    push_attribute_value,
 };
 
 #[cfg(test)]
@@ -99,7 +100,7 @@ pub struct CT_DataBinding {
 
 impl CT_DataBinding {
     fn parse(start: &BytesStart<'_>, inherited: &[String]) -> Result<Self> {
-        let prefixes = word_prefixes_at(start, inherited)?;
+        let prefixes = word_prefixes_at(start, inherited, None)?;
         let mut binding = Self::default();
         for attribute in start.attributes() {
             let attribute = attribute?;
@@ -356,9 +357,9 @@ impl CT_SdtPr {
             })?;
             let mut start = BytesStart::new(element.name.as_str());
             for (name, value) in &element.attributes {
-                start.push_attribute((name.as_str(), value.as_str()));
+                push_attribute_value(&mut start, name.as_str(), value.as_str());
             }
-            let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
+            let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
             let matching: Vec<_> = element
                 .attributes
                 .iter()
@@ -385,9 +386,9 @@ impl CT_SdtPr {
             .map(|element| -> Result<Option<String>> {
                 let mut start = BytesStart::new(element.name.as_str());
                 for (name, value) in &element.attributes {
-                    start.push_attribute((name.as_str(), value.as_str()));
+                    push_attribute_value(&mut start, name.as_str(), value.as_str());
                 }
-                let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
+                let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
                 let local = element
                     .control_type
                     .element_name()
@@ -423,7 +424,7 @@ impl CT_SdtPr {
             if let PropertySlot::Raw(raw) = slot {
                 let mut reader = Reader::from_reader(raw.as_slice());
                 if let Event::Start(start) | Event::Empty(start) = reader.read_event()? {
-                    let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
+                    let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
                     if is_word_element(start.name().as_ref(), b"showingPlcHdr", &prefixes) {
                         remove.push(index);
                     }
@@ -503,7 +504,7 @@ impl CT_SdtPr {
             if let PropertySlot::Raw(raw) = slot {
                 let mut reader = Reader::from_reader(raw.as_slice());
                 if let Event::Start(start) | Event::Empty(start) = reader.read_event()? {
-                    let prefixes = word_prefixes_at(&start, &self.source_prefixes)?;
+                    let prefixes = word_prefixes_at(&start, &self.source_prefixes, None)?;
                     let local = start.local_name();
                     if is_supported_type_element(start.name().as_ref(), local.as_ref(), &prefixes)
                         && SdtType::from_element(local.as_ref()).is_some()
@@ -744,7 +745,7 @@ impl CT_SdtPr {
         start: &BytesStart<'_>,
         inherited: &[String],
     ) -> Result<Self> {
-        let prefixes = word_prefixes_at(start, inherited)?;
+        let prefixes = word_prefixes_at(start, inherited, None)?;
         let mut properties = Self {
             extra_attributes: capture_attributes(start, &prefixes, &[])?,
             source_prefixes: prefixes.to_vec(),
@@ -754,7 +755,7 @@ impl CT_SdtPr {
         loop {
             match reader.read_event_into(&mut buffer) {
                 Ok(Event::Start(child)) => {
-                    let child_prefixes = word_prefixes_at(&child, &prefixes)?;
+                    let child_prefixes = word_prefixes_at(&child, &prefixes, None)?;
                     if properties.parse_modelled(&child, &child_prefixes)? {
                         if let (Some(control_type), Some(PropertySlot::Type)) =
                             (properties.control_type, properties.slots.last())
@@ -788,7 +789,7 @@ impl CT_SdtPr {
                     }
                 }
                 Ok(Event::Empty(child)) => {
-                    let child_prefixes = word_prefixes_at(&child, &prefixes)?;
+                    let child_prefixes = word_prefixes_at(&child, &prefixes, None)?;
                     if properties.parse_modelled(&child, &child_prefixes)? {
                         if let (Some(control_type), Some(PropertySlot::Type)) =
                             (properties.control_type, properties.slots.last())
@@ -873,7 +874,7 @@ impl CT_SdtPr {
             {
                 let mut root = BytesStart::new("w:sdtPr");
                 for (name, value) in &self.extra_attributes {
-                    root.push_attribute((name.as_str(), value.as_str()));
+                    push_attribute_value(&mut root, name.as_str(), value.as_str());
                 }
                 root
             },
@@ -908,7 +909,7 @@ impl CT_SdtPr {
         {
             let mut start = BytesStart::new(element.name.as_str());
             for (name, value) in &element.attributes {
-                start.push_attribute((name.as_str(), value.as_str()));
+                push_attribute_value(&mut start, name.as_str(), value.as_str());
             }
             let mut writer = Writer::new(Vec::new());
             if element.children.is_empty() {
@@ -933,7 +934,7 @@ impl CT_SdtPr {
             crate::text::retained_binding_plan(
                 &bytes,
                 &bindings,
-                &destination.bindings_for(&bytes),
+                &destination.retained_raw_bindings_for(&bytes),
                 type_budget,
             )?;
         }
@@ -1104,7 +1105,7 @@ impl CT_SdtPr {
             let plan = crate::text::retained_binding_plan(
                 &raw,
                 &bindings,
-                &destination.bindings_for(&raw),
+                &destination.retained_raw_bindings_for(&raw),
                 budget,
             )?;
             let (produced, prepaid) = crate::text::emit_retained_roots_in(&raw, plan, emission)?;
@@ -1172,7 +1173,7 @@ impl CT_SdtPr {
                 let bindings = if role == XmlWriteRole::Source {
                     crate::text::field_scope_bindings(&self.source_prefixes)
                 } else {
-                    destination.bindings_for(if binding.0 == "w14" {
+                    destination.retained_raw_bindings_for(if binding.0 == "w14" {
                         b"<w14:checkbox/>"
                     } else {
                         b"<w15:repeatingSection/>"
@@ -1535,8 +1536,11 @@ impl CT_Sdt {
                                         (reader.buffer_position() as usize).saturating_sub(2)
                                             ..reader.buffer_position() as usize,
                                     ) == Some(b"/>");
-                                    let scope =
-                                        word_prefixes_at(&child, &self.content_word_prefixes)?;
+                                    let scope = word_prefixes_at(
+                                        &child,
+                                        &self.content_word_prefixes,
+                                        None,
+                                    )?;
                                     let raw = if empty {
                                         capture_empty_element(&child)?
                                     } else {
@@ -1838,7 +1842,7 @@ impl CT_Sdt {
                 let plan = crate::text::retained_root_plan(
                     &source.raw_xml,
                     &self.content_word_prefixes,
-                    &destination.bindings_for(&source.raw_xml),
+                    &destination.retained_raw_bindings_for(&source.raw_xml),
                     budget,
                 )?;
                 let map = work
@@ -2414,6 +2418,18 @@ impl CT_Sdt {
         }
     }
 
+    /// Whether [`Self::remap_authored_bookmark_ids`] would change a marker.
+    pub(crate) fn authored_bookmark_remap_changes(
+        &self,
+        remap: &std::collections::HashMap<i32, i32>,
+    ) -> bool {
+        self.content.iter().any(|content| match content {
+            SdtContent::RawXml(raw) => crate::text::bookmark_marker_remap_changes(raw, remap),
+            SdtContent::ContentControl(control) => control.authored_bookmark_remap_changes(remap),
+            _ => false,
+        })
+    }
+
     /// Remove one content child, keeping the revisions and the source bytes
     /// of the later runs at their content index.
     pub(crate) fn remove_content(&mut self, index: usize) {
@@ -2439,9 +2455,13 @@ impl CT_Sdt {
         &self.word_prefixes
     }
 
+    pub(crate) fn content_word_prefixes(&self) -> &[String] {
+        &self.content_word_prefixes
+    }
+
     /// Parse a content control at the reader's current `w:sdt` start.
     pub fn from_xml(reader: &mut Reader<&[u8]>, start: &BytesStart<'_>) -> Result<Self> {
-        let prefixes = word_prefixes_at(start, &["w".to_owned()])?.into_owned();
+        let prefixes = word_prefixes_at(start, &["w".to_owned()], None)?.into_owned();
         crate::document::admit_word_reader(
             reader,
             &prefixes,
@@ -2499,7 +2519,27 @@ impl CT_Sdt {
         owner: SdtOwner,
         parent_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
         captured_map: Option<std::sync::Arc<crate::document::WordSourceMap>>,
+        source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+    ) -> Option<Self> {
+        Self::from_raw_with_reference_order(
+            raw,
+            inherited,
+            owner,
+            parent_facts,
+            captured_map,
+            source_maps,
+            None,
+        )
+    }
+
+    pub(crate) fn from_raw_with_reference_order(
+        raw: &[u8],
+        inherited: &[String],
+        owner: SdtOwner,
+        parent_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
+        captured_map: Option<std::sync::Arc<crate::document::WordSourceMap>>,
         mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+        mut reference_order: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
     ) -> Option<Self> {
         let resource_registry = parent_facts
             .as_deref()
@@ -2553,6 +2593,7 @@ impl CT_Sdt {
                         owner,
                         child_facts.as_mut(),
                         pending.as_mut(),
+                        reference_order.as_deref_mut(),
                     )
                     .ok()?;
                     if let (Some(output), Some(pending)) = (source_maps.as_deref_mut(), pending) {
@@ -2578,7 +2619,15 @@ impl CT_Sdt {
         owner: SdtOwner,
         control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
     ) -> Result<Self> {
-        Self::from_xml_with_prefixes_and_maps(reader, start, inherited, owner, control_facts, None)
+        Self::from_xml_with_prefixes_and_maps(
+            reader,
+            start,
+            inherited,
+            owner,
+            control_facts,
+            None,
+            None,
+        )
     }
 
     fn from_xml_with_prefixes_and_maps(
@@ -2588,8 +2637,9 @@ impl CT_Sdt {
         owner: SdtOwner,
         mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
         mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+        mut reference_order: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
     ) -> Result<Self> {
-        let prefixes = word_prefixes_at(start, inherited)?;
+        let prefixes = word_prefixes_at(start, inherited, None)?;
         let mut sdt = Self {
             properties: None,
             content: Vec::new(),
@@ -2606,7 +2656,7 @@ impl CT_Sdt {
         loop {
             match reader.read_event_into(&mut buffer) {
                 Ok(Event::Start(child)) => {
-                    let child_prefixes = word_prefixes_at(&child, &prefixes)?;
+                    let child_prefixes = word_prefixes_at(&child, &prefixes, None)?;
                     if is_word_element(child.name().as_ref(), b"sdtPr", &child_prefixes)
                         && sdt.properties.is_none()
                     {
@@ -2632,6 +2682,7 @@ impl CT_Sdt {
                             owner,
                             control_facts.as_deref_mut(),
                             source_maps.as_deref_mut(),
+                            reference_order.as_deref_mut(),
                         )?;
                         sdt.slots.push(RootSlot::Content);
                     } else {
@@ -2775,7 +2826,7 @@ impl CT_Sdt {
             {
                 let mut root = BytesStart::new("w:sdt");
                 for (name, value) in &self.extra_attributes {
-                    root.push_attribute((name.as_str(), value.as_str()));
+                    push_attribute_value(&mut root, name.as_str(), value.as_str());
                 }
                 root
             },
@@ -2792,7 +2843,7 @@ impl CT_Sdt {
             {
                 let mut root = BytesStart::new("w:sdtContent");
                 for (name, value) in &self.content_attributes {
-                    root.push_attribute((name.as_str(), value.as_str()));
+                    push_attribute_value(&mut root, name.as_str(), value.as_str());
                 }
                 root
             },
@@ -2852,8 +2903,23 @@ impl CT_Sdt {
         work: &mut crate::text::WordOperationWork,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        let emitted_parent = crate::text::emitted_bindings();
+        let parent_bindings = emitted_parent
+            .source_destination_bindings_for(&[], source_context)
+            .into_iter()
+            .map(|(prefix, uri)| (prefix.to_owned(), uri.to_owned()))
+            .collect::<Vec<_>>();
         let _source_scope =
             (role == XmlWriteRole::Source).then(|| crate::text::root_binding_scope(0));
+        let _source_parent_scope = if role == XmlWriteRole::Source {
+            let mut scope = crate::text::emitted_ancestor_scope(&parent_bindings)?;
+            if let Some(frame) = emitted_parent.paragraph_frame() {
+                scope.retain_paragraph_frame(frame.clone());
+            }
+            Some(scope)
+        } else {
+            None
+        };
         crate::document::admit_word_model(crate::document::WordOwner::Control(self))?;
         let budget = if role == XmlWriteRole::Publication {
             self.publication_budget(work)?
@@ -3137,7 +3203,7 @@ fn parse_inline_run_with_property(
         let empty = matches!(event, Event::Empty(_));
         match event {
             Event::Start(start) | Event::Empty(start) => {
-                let prefixes = word_prefixes_at(&start, inherited)?;
+                let prefixes = word_prefixes_at(&start, inherited, None)?;
                 if is_word_element(start.name().as_ref(), b"fldSimple", &prefixes) {
                     return crate::text::parse_simple_field(xml, &prefixes, None)?
                         .map(|field| crate::text::field_run(field, None))
@@ -3204,8 +3270,9 @@ fn append_modeled_content_child(
     inline_run_sources: &mut Vec<InlineRunSource>,
     mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
     mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+    reference_order_output: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
 ) -> Result<()> {
-    let prefixes = word_prefixes_at(child, inherited)?;
+    let prefixes = word_prefixes_at(child, inherited, None)?;
     match (child.local_name().as_ref(), empty) {
         (b"p", false) => {
             let mut maps = source_maps.as_ref().map(|_| Vec::new());
@@ -3218,6 +3285,10 @@ fn append_modeled_content_child(
                 .is_some_and(|maps| maps.collect_properties);
             let mut ordinary = Vec::new();
             let mut nested = crate::text::WordBlockSourceMaps::default();
+            let observe_order = reference_order_output
+                .as_ref()
+                .is_some_and(|order| order.is_none());
+            let mut reference_order = None;
             let paragraph = CT_P::from_xml_with_read_output(
                 reader,
                 &prefixes,
@@ -3228,6 +3299,7 @@ fn append_modeled_content_child(
                     text_facts: collect_word.then_some(&mut word_texts),
                     ordinary: collect_properties.then_some(&mut ordinary),
                     nested_maps: collect_word.then_some(&mut nested),
+                    reference_order: observe_order.then_some(&mut reference_order),
                     ..Default::default()
                 },
             )?;
@@ -3251,6 +3323,9 @@ fn append_modeled_content_child(
                     crate::text::WordBlockComponent::SdtContent(content.len()),
                     parsed,
                 );
+            }
+            if let (Some(output), Some(order)) = (reference_order_output, reference_order) {
+                *output = Some((content.len(), order));
             }
             content.push(SdtContent::Paragraph(paragraph));
         }
@@ -3646,6 +3721,7 @@ fn project_complete_inline_fields(
     Ok(())
 }
 
+#[allow(clippy::too_many_arguments)]
 fn parse_content(
     reader: &mut Reader<&[u8]>,
     inherited: &[String],
@@ -3654,6 +3730,7 @@ fn parse_content(
     owner: SdtOwner,
     mut control_facts: Option<&mut crate::document::ControlSourceCursor<'_>>,
     mut source_maps: Option<&mut crate::text::WordBlockSourceMaps>,
+    mut reference_order: Option<&mut Option<(usize, crate::document::SectionReferenceOrder)>>,
 ) -> Result<Vec<SdtContent>> {
     let physical_source = *reader.get_ref();
     let source_origin = reader.buffer_position() as usize;
@@ -3673,7 +3750,7 @@ fn parse_content(
         let content_before = content.len();
         match reader.read_event_into(&mut buffer) {
             Ok(Event::Start(child)) => {
-                let prefixes = word_prefixes_at(&child, inherited)?;
+                let prefixes = word_prefixes_at(&child, inherited, None)?;
                 let owned_word_child = [
                     b"p".as_slice(),
                     b"tbl".as_slice(),
@@ -3701,6 +3778,7 @@ fn parse_content(
                         inline_run_sources,
                         control_facts.as_deref_mut(),
                         source_maps.as_deref_mut(),
+                        reference_order.as_deref_mut(),
                     )?;
                 } else if is_word_element(child.name().as_ref(), b"sdt", &prefixes) {
                     let raw = capture_element(reader, &child)?;
@@ -3774,7 +3852,7 @@ fn parse_content(
                 }
             }
             Ok(Event::Empty(child)) => {
-                let prefixes = word_prefixes_at(&child, inherited)?;
+                let prefixes = word_prefixes_at(&child, inherited, None)?;
                 let owned_word_child = [
                     b"p".as_slice(),
                     b"tbl".as_slice(),
@@ -3798,6 +3876,7 @@ fn parse_content(
                         inline_run_sources,
                         control_facts.as_deref_mut(),
                         source_maps.as_deref_mut(),
+                        None,
                     )?;
                 } else {
                     let raw = capture_empty_element(&child)?;
@@ -3896,7 +3975,7 @@ fn preflight_owned_raw(
 ) -> Result<usize> {
     let destination = crate::text::emitted_bindings();
     for raw in raw {
-        let bindings = destination.bindings_for(raw);
+        let bindings = destination.retained_raw_bindings_for(raw);
         let plan = crate::text::retained_root_plan(raw, original, &bindings, budget)?;
         projected = projected
             .checked_add(plan.added_bytes(raw))
@@ -3919,6 +3998,12 @@ fn write_owned_raw_in<W: Write>(
     emission: Option<&crate::text::FieldXmlEmission>,
 ) -> Result<()> {
     if role == XmlWriteRole::Source {
+        let destination = crate::text::emitted_bindings();
+        crate::text::check_raw_namespace_meaning(
+            raw,
+            &crate::text::field_scope_bindings(original),
+            &destination.source_destination_bindings_for(raw, None),
+        )?;
         if let Some(emission) = emission {
             emission.write_copy(writer, raw)?;
         } else {
@@ -3926,8 +4011,12 @@ fn write_owned_raw_in<W: Write>(
         }
     } else {
         let destination = crate::text::emitted_bindings();
-        let plan =
-            crate::text::retained_root_plan(raw, original, &destination.bindings_for(raw), budget)?;
+        let plan = crate::text::retained_root_plan(
+            raw,
+            original,
+            &destination.retained_raw_bindings_for(raw),
+            budget,
+        )?;
         let (produced, prepaid) = crate::text::emit_retained_roots_in(raw, plan, emission)?;
         if let Some(emission) = emission {
             if prepaid {
@@ -4140,6 +4229,78 @@ pub(crate) fn source_modeled_attributes(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn q3232_fresh_control_content_markers_have_real_local_word_scope() {
+        let control = CT_Sdt {
+            properties: None,
+            content: ["A", "B", "C"]
+                .into_iter()
+                .map(|text| SdtContent::Run(CT_R::new(text)))
+                .collect(),
+            revisions: Vec::new(),
+            extra_attributes: Vec::new(),
+            content_attributes: Vec::new(),
+            slots: Vec::new(),
+            word_prefixes: Vec::new(),
+            content_word_prefixes: Vec::new(),
+            inline_run_sources: Vec::new(),
+            pending_inline_field_edits: Vec::new(),
+        };
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("before");
+        paragraph.add_run("after");
+        paragraph.content_controls.push((1, 0, 0, control));
+        assert_eq!(paragraph.accepted_run_paths().len(), 5);
+        paragraph
+            .anchor_accepted_range(
+                Some(2),
+                Some(3),
+                crate::text::RangeAnchor::Bookmark {
+                    id: 81,
+                    name: "fresh",
+                },
+            )
+            .unwrap();
+        let control = &paragraph.content_controls[0].3;
+        assert!(control.content_word_prefixes().is_empty());
+        let markers = control
+            .content
+            .iter()
+            .filter_map(|child| match child {
+                SdtContent::RawXml(raw) if raw.starts_with(b"<w:bookmark") => Some(raw),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(markers.len(), 2);
+        for raw in markers {
+            assert!(
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains(&format!("xmlns:w=\"{W_NS}\""))
+            );
+        }
+        let mut output = Writer::new(Vec::new());
+        paragraph.to_xml(&mut output).unwrap();
+        let paragraph_xml = String::from_utf8(output.into_inner()).unwrap();
+        let document = parse_document(&paragraph_xml);
+        let reopened = document
+            .body
+            .paragraphs()
+            .next()
+            .expect("reopened paragraph");
+        let [start, end] = reopened.bookmark_markers.as_slice() else {
+            panic!("expected the two reopened bookmark endpoints");
+        };
+        assert!(start.is_start() && !end.is_start());
+        assert_eq!((start.id(), end.id()), (Some(81), Some(81)));
+        assert_eq!(start.name(), Some("fresh"));
+        assert_eq!(
+            (start.projected_run_index(), end.projected_run_index()),
+            (2, 3)
+        );
+        assert_eq!(reopened.accepted_bookmark_runs()[2].text(), "B");
+    }
+
     #[test]
     fn negative_certificate_does_not_promote_a_binding_marker_without_word_alias() {
         let source = b"<q:sdt><q:sdtContent><q:p><q:r><q:rPr><q:sz q:val=\"bad\"/></q:rPr></q:r></q:p></q:sdtContent></q:sdt>";
@@ -4858,7 +5019,7 @@ mod tests {
         let document = parse_document(
             r#"<x:sdt xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><x:sdtPr><x:alias x:val="Customer"/><x:dataBinding x:storeItemID="{A}" x:xpath="/root/name" x:prefixMappings="xmlns:n='urn:x'"/><x:id x:val="42"/><x:tag x:val="customer"/><x:text/><x:temporary x:val="1"/></x:sdtPr><x:sdtContent><x:p/></x:sdtContent></x:sdt>"#,
         );
-        let BodyContent::ContentControl(sdt) = &document.body.content[0] else {
+        let BodyContent::ContentControl(sdt) = document.body.content[0].as_ref() else {
             panic!("content control remains opaque");
         };
         assert_eq!(document.body.paragraphs().count(), 1);
@@ -5036,7 +5197,10 @@ mod tests {
         let malformed = parse_document(
             r#"<w:sdt><w:sdtPr><w:id w:val="not-an-integer"/></w:sdtPr><w:sdtContent><w:p/></w:sdtContent></w:sdt>"#,
         );
-        assert!(matches!(malformed.body.content[0], BodyContent::RawXml(_)));
+        assert!(matches!(
+            malformed.body.content[0].as_ref(),
+            BodyContent::RawXml(_)
+        ));
     }
 
     #[test]

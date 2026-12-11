@@ -225,6 +225,90 @@ fn write_extras_at<W: std::io::Write>(
     Ok(())
 }
 
+// MAX is public assigning-occurrence DATA at this owner only, never Source proof.
+fn write_cnf_style_occurrences<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    extra_xml: &[(usize, Vec<u8>)],
+    value: Option<&str>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    prefix: &str,
+    family: crate::styles::StylesLayerFamily,
+    mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+) -> Result<()> {
+    let selected = extra_xml.iter().rposition(|(at, _)| *at == usize::MAX);
+    let mut occurrence = 0usize;
+    for (index, (at, raw)) in extra_xml.iter().enumerate() {
+        if *at != 0 && *at != usize::MAX {
+            continue;
+        }
+        if *at == usize::MAX {
+            let frame = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    family,
+                    0,
+                    occurrence,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            let written = crate::properties::write_cnf_style_source(
+                writer,
+                raw,
+                value,
+                context,
+                family,
+                value.is_some() && Some(index) != selected,
+            );
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), frame) {
+                observer.layer.finish_property(
+                    frame,
+                    Some(observer.position.get()),
+                    written.is_ok(),
+                    true,
+                );
+            }
+            written?;
+        } else {
+            // Unmarked public DATA keeps the original direct raw contract.
+            writer.get_mut().write_all(raw)?;
+        }
+        occurrence = occurrence
+            .checked_add(1)
+            .ok_or_else(|| OxmlError::InvalidValue("cnfStyle source occurrence overflow".into()))?;
+    }
+    if selected.is_none()
+        && let Some(value) = value
+    {
+        let frame = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                family,
+                0,
+                occurrence,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
+        let written = (|| -> Result<()> {
+            let mut element =
+                crate::text::FieldXmlStart::word(prefix, "cnfStyle", context.emission)?;
+            element.push_word(prefix, "val", value)?;
+            element.write(writer, true)
+        })();
+        if let (Some(observer), Some(frame)) = (styles, frame) {
+            observer.layer.finish_property(
+                frame,
+                Some(observer.position.get()),
+                written.is_ok(),
+                true,
+            );
+        }
+        written?;
+    }
+    Ok(())
+}
+
 #[allow(clippy::too_many_arguments)] // Preserve the actual boundary and inherited emission contexts.
 fn write_boundary<W: std::io::Write>(
     writer: &mut Writer<W>,
@@ -287,36 +371,62 @@ impl CT_TblBorders {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
     ) -> Result<Self> {
+        Self::from_xml_with_styles_observation(reader, word_prefixes, owner_bindings, None)
+    }
+
+    pub(crate) fn from_xml_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<Self> {
         let mut borders = CT_TblBorders::default();
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
 
         loop {
-            match reader.read_event_into(&mut buf) {
+            let styles_start = usize::try_from(reader.buffer_position()).ok();
+            let occurrence = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
+            let event = reader.read_event_into(&mut buf);
+            match event {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"top", &prefixes) {
                         borders.top =
                             Some(CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_slot = Some(0);
                     } else if is_word_element(name.as_ref(), b"bottom", &prefixes) {
                         borders.bottom =
                             Some(CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_slot = Some(1);
                     } else if is_word_element(name.as_ref(), b"left", &prefixes)
                         || is_word_element(name.as_ref(), b"start", &prefixes)
                     {
                         borders.left =
                             Some(CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_slot = Some(2);
                     } else if is_word_element(name.as_ref(), b"right", &prefixes)
                         || is_word_element(name.as_ref(), b"end", &prefixes)
                     {
                         borders.right =
                             Some(CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_slot = Some(3);
                     } else if is_word_element(name.as_ref(), b"insideH", &prefixes) {
                         borders.inside_h =
                             Some(CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_slot = Some(4);
                     } else if is_word_element(name.as_ref(), b"insideV", &prefixes) {
                         borders.inside_v =
                             Some(CT_BorderEdge::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_slot = Some(5);
                     } else {
                         borders
                             .extra_xml
@@ -344,6 +454,21 @@ impl CT_TblBorders {
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
+            if let (Some(observation), Some(slot), Some(start), Ok(end)) = (
+                styles.as_deref_mut(),
+                styles_slot,
+                styles_start,
+                usize::try_from(reader.buffer_position()),
+            ) {
+                observation.assigned(
+                    crate::styles::StylesLayerFamily::TableBorders,
+                    slot,
+                    occurrence,
+                    None,
+                    start..end,
+                    crate::styles::StylesSelection::Selected,
+                );
+            }
             buf.clear();
         }
 
@@ -362,6 +487,28 @@ impl CT_TblBorders {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_observed(writer, tag, role, source_context, emission, None)
+    }
+
+    fn write_xml_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        tag: &str,
+        role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
+        let styles_frame = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::TableBorders,
+                u8::MAX,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         let source = role == XmlWriteRole::Source;
         let mut root = crate::text::FieldXmlStart::new(tag, emission)?;
         let prefix = if source {
@@ -370,21 +517,32 @@ impl CT_TblBorders {
             None
         };
         root.write(writer, false)?;
-        for (local, qualified, edge) in [
+        for (slot, (local, qualified, edge)) in [
             ("top", "w:top", &self.top),
             ("left", "w:left", &self.left),
             ("bottom", "w:bottom", &self.bottom),
             ("right", "w:right", &self.right),
             ("insideH", "w:insideH", &self.inside_h),
             ("insideV", "w:insideV", &self.inside_v),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             if let Some(edge) = edge {
-                edge.write_xml_in(
+                let slot = [0, 2, 1, 3, 4, 5][slot];
+                edge.write_xml_in_observed(
                     writer,
-                    if source { local } else { qualified },
+                    (if source { local } else { qualified }, None),
                     role,
                     source_context,
                     emission,
+                    styles.as_deref_mut().map(|observer| {
+                        (
+                            observer,
+                            crate::styles::StylesLayerFamily::TableBorders,
+                            slot,
+                        )
+                    }),
                 )?;
             }
         }
@@ -402,6 +560,11 @@ impl CT_TblBorders {
             emission.write_end_name(writer, tag)?;
         } else {
             writer.write_event(Event::End(BytesEnd::new(tag)))?;
+        }
+        if let (Some(observer), Some(frame)) = (styles, styles_frame) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         Ok(())
     }
@@ -447,26 +610,52 @@ impl CT_TblCellMar {
         reader: &mut Reader<&[u8]>,
         word_prefixes: &[String],
     ) -> Result<Self> {
+        Self::from_xml_with_styles_observation(reader, word_prefixes, None)
+    }
+
+    pub(crate) fn from_xml_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<Self> {
         let mut mar = CT_TblCellMar::default();
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
+        let mut styles_depth = 0usize;
 
         loop {
-            match reader.read_event_into(&mut buf) {
+            let styles_start = usize::try_from(reader.buffer_position()).ok();
+            let occurrence = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
+            let event = reader.read_event_into(&mut buf);
+            let styles_enter = matches!(&event, Ok(Event::Start(_)));
+            let styles_leave = matches!(&event, Ok(Event::End(_)));
+            match event {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"top", &prefixes) {
                         mar.top = Self::parse_edge(e, &prefixes)?;
+                        styles_slot = Some(0);
                     } else if is_word_element(name.as_ref(), b"bottom", &prefixes) {
                         mar.bottom = Self::parse_edge(e, &prefixes)?;
+                        styles_slot = Some(1);
                     } else if is_word_element(name.as_ref(), b"left", &prefixes)
                         || is_word_element(name.as_ref(), b"start", &prefixes)
                     {
                         mar.left = Self::parse_edge(e, &prefixes)?;
+                        styles_slot = Some(2);
                     } else if is_word_element(name.as_ref(), b"right", &prefixes)
                         || is_word_element(name.as_ref(), b"end", &prefixes)
                     {
                         mar.right = Self::parse_edge(e, &prefixes)?;
+                        styles_slot = Some(3);
                     }
                 }
                 Ok(Event::End(ref e))
@@ -479,9 +668,48 @@ impl CT_TblCellMar {
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
+            if let (Some(observation), Some(slot), Some(start), Ok(end)) = (
+                styles.as_deref_mut(),
+                styles_slot,
+                styles_start,
+                usize::try_from(reader.buffer_position()),
+            ) {
+                observation.assigned(
+                    crate::styles::StylesLayerFamily::Margins,
+                    slot,
+                    occurrence,
+                    None,
+                    start..end,
+                    if styles_depth == 0 {
+                        crate::styles::StylesSelection::Selected
+                    } else {
+                        crate::styles::StylesSelection::Unproved
+                    },
+                );
+            }
+            // Only observation tracks permissive legacy nesting. The old
+            // reader and its assignments remain untouched.
+            if styles.is_some() {
+                if styles_enter {
+                    match styles_depth.checked_add(1) {
+                        Some(next) => styles_depth = next,
+                        None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                    }
+                } else if styles_leave {
+                    match styles_depth.checked_sub(1) {
+                        Some(next) => styles_depth = next,
+                        None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                    }
+                }
+            }
             buf.clear();
         }
 
+        if styles_depth != 0
+            && let Some(observation) = styles
+        {
+            observation.decline();
+        }
         Ok(mar)
     }
 
@@ -499,6 +727,26 @@ impl CT_TblCellMar {
         tag: &str,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_observed(writer, tag, emission, None)
+    }
+
+    fn write_xml_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        tag: &str,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
+        let styles_frame = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Margins,
+                u8::MAX,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         crate::text::FieldXmlStart::new(tag, emission)?.write(writer, false)?;
 
         fn write_edge<W: std::io::Write>(
@@ -516,22 +764,67 @@ impl CT_TblCellMar {
         }
 
         if let Some(t) = self.top {
+            let start = styles.as_ref().map(|observer| observer.position.get());
             write_edge(writer, "w:top", t, emission)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Margins,
+                    0,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
         }
         if let Some(l) = self.left {
+            let start = styles.as_ref().map(|observer| observer.position.get());
             write_edge(writer, "w:left", l, emission)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Margins,
+                    2,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
         }
         if let Some(b) = self.bottom {
+            let start = styles.as_ref().map(|observer| observer.position.get());
             write_edge(writer, "w:bottom", b, emission)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Margins,
+                    1,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
         }
         if let Some(r) = self.right {
+            let start = styles.as_ref().map(|observer| observer.position.get());
             write_edge(writer, "w:right", r, emission)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Margins,
+                    3,
+                    None,
+                    start,
+                    observer.position.get(),
+                );
+            }
         }
 
         if let Some(emission) = emission {
             emission.write_end_name(writer, tag)?;
         } else {
             writer.write_event(Event::End(BytesEnd::new(tag)))?;
+        }
+        if let (Some(observer), Some(frame)) = (styles, styles_frame) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         Ok(())
     }
@@ -571,7 +864,7 @@ impl CT_TblWidth {
     }
 
     pub fn from_xml_attrs(e: &BytesStart) -> Result<Self> {
-        let word_prefixes = word_prefixes_at(e, &["w".to_owned()])?.into_owned();
+        let word_prefixes = word_prefixes_at(e, &["w".to_owned()], None)?.into_owned();
         Self::from_xml_attrs_with_prefixes(e, &word_prefixes)
     }
 
@@ -626,21 +919,6 @@ impl CT_TblWidth {
 pub struct CT_TblGridCol {
     /// Column width in twips
     pub width: Twips,
-}
-
-/// Read a `w:val` attribute that carries free text rather than a token.
-///
-/// `get_word_val_attr` returns the attribute exactly as written, which is
-/// right for an enumeration or an identifier and wrong for prose. A caption
-/// or a description can contain `&` or `<`, so the writer escapes it and the
-/// reader has to put it back. A malformed entity is kept verbatim rather than
-/// failing the parse.
-fn unescaped_word_val_attr(e: &BytesStart, word_prefixes: &[String]) -> Result<Option<String>> {
-    Ok(get_word_val_attr(e, word_prefixes)?.map(|value| {
-        quick_xml::escape::unescape(&value)
-            .map(|unescaped| unescaped.into_owned())
-            .unwrap_or(value)
-    }))
 }
 
 // ---- Floating table position ----
@@ -1049,49 +1327,85 @@ impl CT_TblPr {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
     ) -> Result<Self> {
+        Self::from_xml_with_styles_observation(reader, word_prefixes, owner_bindings, None, None)
+    }
+
+    pub(crate) fn from_xml_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        mut completed_end: Option<(&[u8], &mut Option<usize>)>,
+    ) -> Result<Self> {
         let mut pr = CT_TblPr::default();
         let mut change_raw_index = 0usize;
         let mut boundary = 0usize;
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
 
         loop {
+            let styles_start = usize::try_from(reader.buffer_position()).ok();
+            let current_styles_event = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
+            let mut styles_assigned = false;
+            let mut styles_composite = false;
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tbl_pr_raw_boundary(name.as_ref(), boundary, &prefixes);
+                    styles_slot = u8::try_from(at).ok();
                     if is_word_element(name.as_ref(), b"tblStyle", &prefixes) {
                         pr.style_id = get_word_val_attr(e, &prefixes)?;
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblpPr", &prefixes) {
                         pr.float_position = Some(Box::new(
                             CT_TblPPr::from_xml_attrs_with_prefixes(e, &prefixes)?,
                         ));
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblOverlap", &prefixes) {
                         pr.overlap = get_word_val_attr(e, &prefixes)?
                             .as_deref()
                             .and_then(ST_TblOverlap::parse);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"bidiVisual", &prefixes) {
                         pr.bidi_visual = Some(parse_word_toggle(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblCellSpacing", &prefixes) {
                         pr.cell_spacing =
                             Some(CT_TblWidth::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblCaption", &prefixes) {
-                        pr.caption = unescaped_word_val_attr(e, &prefixes)?;
+                        // Free text, decoded once. A malformed entity is kept
+                        // verbatim rather than failing the parse.
+                        pr.caption = get_word_val_attr(e, &prefixes)?;
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblDescription", &prefixes) {
-                        pr.description = unescaped_word_val_attr(e, &prefixes)?;
+                        pr.description = get_word_val_attr(e, &prefixes)?;
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblStyleRowBandSize", &prefixes) {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
                             pr.row_band_size = Some(TableScalar::Unsigned.unsigned(&val)?);
+                            styles_assigned = true;
                         }
                     } else if is_word_element(name.as_ref(), b"tblStyleColBandSize", &prefixes) {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
                             pr.column_band_size = Some(TableScalar::Unsigned.unsigned(&val)?);
+                            styles_assigned = true;
                         }
                     } else if is_word_element(name.as_ref(), b"tblW", &prefixes) {
                         pr.width = Some(CT_TblWidth::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"jc", &prefixes) {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
                             pr.jc = ST_Jc::from_str(&val).ok();
+                            styles_assigned = true;
                         }
                     } else if is_word_element(name.as_ref(), b"tblLayout", &prefixes) {
                         for attribute in e.attributes() {
@@ -1099,15 +1413,19 @@ impl CT_TblPr {
                             if is_word_attribute(attribute.key.as_ref(), b"type", &prefixes) {
                                 pr.layout =
                                     Some(std::str::from_utf8(&attribute.value)?.to_string());
+                                styles_assigned = true;
                                 break;
                             }
                         }
                     } else if is_word_element(name.as_ref(), b"tblInd", &prefixes) {
                         pr.indent = Some(CT_TblWidth::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"shd", &prefixes) {
                         pr.shading = Some(CT_Shd::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblLook", &prefixes) {
                         pr.look = Some(CT_TblLook::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblPrChange", &prefixes) {
                         let raw = crate::text::raw_with_external_bindings(
                             &capture_empty_element(e)?,
@@ -1141,25 +1459,74 @@ impl CT_TblPr {
                 }
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tbl_pr_raw_boundary(name.as_ref(), boundary, &prefixes);
+                    styles_slot = u8::try_from(at).ok();
                     if is_word_element(name.as_ref(), b"bidiVisual", &prefixes) {
                         // A toggle a producer wrote with an explicit end tag.
                         pr.bidi_visual = Some(parse_word_toggle(e, &prefixes)?);
+                        styles_assigned = true;
                         reader.read_to_end_into(e.name(), &mut Vec::new())?;
                     } else if is_word_element(name.as_ref(), b"tblBorders", &prefixes) {
                         let local_bindings = local_namespace_overrides(e, word_prefixes)?;
                         let border_bindings =
                             merged_owner_bindings(owner_bindings, &local_bindings);
-                        pr.borders =
-                            Some(CT_TblBorders::from_xml_with_prefixes_and_owner_bindings(
-                                reader,
-                                &prefixes,
-                                &border_bindings,
-                            )?);
+                        let frame = styles.as_deref_mut().and_then(|observation| {
+                            styles_start.map(|start| {
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Table,
+                                    10,
+                                    current_styles_event,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            })
+                        });
+                        let parsed = CT_TblBorders::from_xml_with_styles_observation(
+                            reader,
+                            &prefixes,
+                            &border_bindings,
+                            styles.as_deref_mut(),
+                        );
+                        if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame) {
+                            observation.finish_property(
+                                frame,
+                                usize::try_from(reader.buffer_position()).ok(),
+                                parsed.is_ok(),
+                                false,
+                            );
+                        }
+                        pr.borders = Some(parsed?);
+                        styles_assigned = true;
+                        styles_composite = styles.is_some();
                     } else if is_word_element(name.as_ref(), b"tblCellMar", &prefixes) {
-                        pr.cell_margin =
-                            Some(CT_TblCellMar::from_xml_with_prefixes(reader, &prefixes)?);
+                        let frame = styles.as_deref_mut().and_then(|observation| {
+                            styles_start.map(|start| {
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Table,
+                                    13,
+                                    current_styles_event,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            })
+                        });
+                        let parsed = CT_TblCellMar::from_xml_with_styles_observation(
+                            reader,
+                            &prefixes,
+                            styles.as_deref_mut(),
+                        );
+                        if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame) {
+                            observation.finish_property(
+                                frame,
+                                usize::try_from(reader.buffer_position()).ok(),
+                                parsed.is_ok(),
+                                false,
+                            );
+                        }
+                        pr.cell_margin = Some(parsed?);
+                        styles_assigned = true;
+                        styles_composite = styles.is_some();
                     } else if is_word_element(name.as_ref(), b"tblPrChange", &prefixes) {
                         let raw = crate::text::raw_with_external_bindings(
                             &capture_element(reader, e)?,
@@ -1192,11 +1559,37 @@ impl CT_TblPr {
                     boundary = next;
                 }
                 Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), b"tblPr") => {
+                    if let Some((expected, completed)) = completed_end.as_mut()
+                        && e.name().as_ref() == *expected
+                    {
+                        **completed = usize::try_from(reader.buffer_position()).ok();
+                    }
                     break;
                 }
                 Ok(Event::Eof) => break,
                 Err(e) => return Err(e.into()),
                 _ => {}
+            }
+            if styles_assigned
+                && !styles_composite
+                && let Some(observation) = styles.as_deref_mut()
+            {
+                if let (Some(slot), Some(start), Ok(end)) = (
+                    styles_slot,
+                    styles_start,
+                    usize::try_from(reader.buffer_position()),
+                ) {
+                    observation.assigned(
+                        crate::styles::StylesLayerFamily::Table,
+                        slot,
+                        current_styles_event,
+                        None,
+                        start..end,
+                        crate::styles::StylesSelection::Selected,
+                    );
+                } else {
+                    observation.invalid_coordinates();
+                }
             }
             buf.clear();
         }
@@ -1224,6 +1617,27 @@ impl CT_TblPr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_role_observed(writer, role, source_context, emission, None)
+    }
+
+    pub(crate) fn write_xml_role_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
+        let styles_root = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                u8::MAX,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         let mut root = crate::text::FieldXmlStart::new("w:tblPr", emission)?;
         let prefix = if role == XmlWriteRole::Source {
             root.qualify(&[], role, source_context)?
@@ -1233,25 +1647,80 @@ impl CT_TblPr {
         root.write(writer, false)?;
 
         write_extras_at(writer, &self.extra_xml, 0)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                0,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref style_id) = self.style_id {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "tblStyle", emission)?;
             e.push_word(&prefix, "val", style_id.as_str())?;
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 1)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                1,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(position) = &self.float_position {
             position.write_xml_role_in(writer, role, source_context, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 2)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                2,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(overlap) = self.overlap {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "tblOverlap", emission)?;
             e.push_word(&prefix, "val", overlap.to_str())?;
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 3)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                3,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(bidi) = self.bidi_visual {
             crate::run_properties::write_word_toggle(
                 writer,
@@ -1260,10 +1729,26 @@ impl CT_TblPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 4)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                4,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(size) = self.row_band_size {
             let mut buffer = itoa::Buffer::new();
             let mut e = crate::text::FieldXmlStart::word(&prefix, "tblStyleRowBandSize", emission)?;
@@ -1271,7 +1756,22 @@ impl CT_TblPr {
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 5)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                5,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(size) = self.column_band_size {
             let mut buffer = itoa::Buffer::new();
             let mut e = crate::text::FieldXmlStart::word(&prefix, "tblStyleColBandSize", emission)?;
@@ -1279,36 +1779,133 @@ impl CT_TblPr {
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 6)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                6,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref width) = self.width {
             width.write_xml_core(writer, "w:tblW", role, source_context, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 7)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                7,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(jc) = self.jc {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "jc", emission)?;
             e.push_word(&prefix, "val", jc.to_str())?;
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 8)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                8,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref spacing) = self.cell_spacing {
             spacing.write_xml_core(writer, "w:tblCellSpacing", role, source_context, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 9)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                9,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref indent) = self.indent {
             indent.write_xml_core(writer, "w:tblInd", role, source_context, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 10)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                10,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref borders) = self.borders
             && !borders.is_empty()
         {
-            borders.write_xml_core(writer, "w:tblBorders", role, source_context, emission)?;
+            borders.write_xml_observed(
+                writer,
+                "w:tblBorders",
+                role,
+                source_context,
+                emission,
+                styles.as_deref_mut(),
+            )?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 11)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                11,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref shd) = self.shading {
             if role == XmlWriteRole::Source {
                 shd.write_xml_in(writer, "shd", role, source_context, emission)?;
@@ -1317,37 +1914,122 @@ impl CT_TblPr {
             }
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 12)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                12,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref layout) = self.layout {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "tblLayout", emission)?;
             e.push_word(&prefix, "type", layout.as_str())?;
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 13)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                13,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref cell_margin) = self.cell_margin {
-            cell_margin.write_xml_in(writer, "w:tblCellMar", emission)?;
+            cell_margin.write_xml_observed(
+                writer,
+                "w:tblCellMar",
+                emission,
+                styles.as_deref_mut(),
+            )?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 14)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                14,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref look) = self.look {
             look.write_xml_in(writer, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 15)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                15,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref caption) = self.caption {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "tblCaption", emission)?;
             e.push_word(&prefix, "val", caption.as_str())?;
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 16)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Table,
+                16,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref description) = self.description {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "tblDescription", emission)?;
             e.push_word(&prefix, "val", description.as_str())?;
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 17)?;
         write_extras_at(writer, &self.extra_xml, 18)?;
         for raw in &self.revision_xml {
@@ -1361,6 +2043,11 @@ impl CT_TblPr {
             emission.write_word_end(writer, &prefix, "tblPr")?;
         } else {
             writer.write_event(Event::End(BytesEnd::new(format!("{prefix}:tblPr"))))?;
+        }
+        if let (Some(observer), Some(frame)) = (styles, styles_root) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         Ok(())
     }
@@ -1428,7 +2115,7 @@ impl CT_TblGrid {
         loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(e.name().as_ref(), b"gridCol", &prefixes) {
                         columns.push(Self::parse_grid_column(e, &prefixes)?);
                     } else {
@@ -1440,7 +2127,7 @@ impl CT_TblGrid {
                     }
                 }
                 Ok(Event::Start(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(e.name().as_ref(), b"gridCol", &prefixes) {
                         columns.push(Self::parse_grid_column(e, &prefixes)?);
                         capture_element(reader, e)?;
@@ -1602,6 +2289,10 @@ pub struct CT_TrPr {
     #[doc(hidden)]
     pub revision_xml_positions: Vec<usize>,
     /// Other row properties retained at their schema insertion slots.
+    /// Position `usize::MAX` marks an assigning Empty Word `cnfStyle` carrier.
+    /// Its original XML is retained, with only Word `val` owned by `cnf_style`.
+    /// Valid caller-built marks have the same DATA semantics. Malformed or
+    /// non-Word marks refuse serialization and never supply Source authority.
     pub extra_xml: Vec<(usize, Vec<u8>)>,
     /// Whether `extra_xml` holds a Word `w:moveFrom` marker with an id and an
     /// author, which `Document::accept_all` removes the row for.
@@ -1615,28 +2306,42 @@ impl CT_TrPr {
         Self::from_xml_with_prefixes_and_owner_bindings(reader, &["w".to_owned()], &[])
     }
 
-    pub(crate) fn from_xml_with_prefixes(
-        reader: &mut Reader<&[u8]>,
-        word_prefixes: &[String],
-    ) -> Result<Self> {
-        Self::from_xml_with_prefixes_and_owner_bindings(reader, word_prefixes, &[])
-    }
-
     fn from_xml_with_prefixes_and_owner_bindings(
         reader: &mut Reader<&[u8]>,
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
     ) -> Result<Self> {
+        Self::from_xml_with_styles_observation(reader, word_prefixes, owner_bindings, None)
+    }
+
+    pub(crate) fn from_xml_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<Self> {
         let mut pr = CT_TrPr::default();
         let mut boundary = 0usize;
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
 
         loop {
+            let styles_start = usize::try_from(reader.buffer_position()).ok();
+            let current_styles_event = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
+            let mut styles_assigned = false;
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tr_pr_raw_boundary(name.as_ref(), boundary, &prefixes);
+                    styles_slot = u8::try_from(at).ok();
                     if is_word_element(name.as_ref(), b"trHeight", &prefixes) {
                         for attr in e.attributes() {
                             let attr = attr?;
@@ -1648,39 +2353,58 @@ impl CT_TrPr {
                                     key,
                                     val,
                                 )?));
+                                styles_assigned = true;
                             } else if is_word_attribute(key, b"hRule", &prefixes) {
                                 pr.height_rule = Some(val.to_string());
+                                styles_assigned = true;
                             }
                         }
                     } else if is_word_element(name.as_ref(), b"tblHeader", &prefixes) {
                         pr.header = Some(parse_word_toggle(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"jc", &prefixes) {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
                             pr.jc = ST_Jc::from_str(&val).ok();
+                            styles_assigned = true;
                         }
                     } else if is_word_element(name.as_ref(), b"gridBefore", &prefixes) {
                         pr.grid_before = get_word_val_attr(e, &prefixes)?
                             .map(|value| TableScalar::Unsigned.unsigned(&value))
                             .transpose()?;
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"gridAfter", &prefixes) {
                         pr.grid_after = get_word_val_attr(e, &prefixes)?
                             .map(|value| TableScalar::Unsigned.unsigned(&value))
                             .transpose()?;
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"wBefore", &prefixes) {
                         pr.width_before =
                             Some(CT_TblWidth::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"wAfter", &prefixes) {
                         pr.width_after =
                             Some(CT_TblWidth::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"tblCellSpacing", &prefixes) {
                         pr.cell_spacing =
                             Some(CT_TblWidth::from_xml_attrs_with_prefixes(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"hidden", &prefixes) {
                         pr.hidden = Some(parse_word_toggle(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"cnfStyle", &prefixes) {
                         pr.cnf_style = get_word_val_attr(e, &prefixes)?;
+                        pr.extra_xml.push((
+                            usize::MAX,
+                            crate::text::raw_with_external_bindings(
+                                &capture_empty_element(e)?,
+                                owner_bindings,
+                            )?,
+                        ));
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"cantSplit", &prefixes) {
                         pr.cant_split = Some(parse_word_toggle(e, &prefixes)?);
+                        styles_assigned = true;
                     } else if is_word_element(name.as_ref(), b"ins", &prefixes)
                         || is_word_element(name.as_ref(), b"del", &prefixes)
                     {
@@ -1706,16 +2430,20 @@ impl CT_TrPr {
                     boundary = next;
                 }
                 Ok(Event::Start(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tr_pr_raw_boundary(e.name().as_ref(), boundary, &prefixes);
+                    styles_slot = u8::try_from(at).ok();
                     if is_word_element(e.name().as_ref(), b"tblHeader", &prefixes) {
                         pr.header = Some(parse_word_toggle(e, &prefixes)?);
+                        styles_assigned = true;
                         reader.read_to_end_into(e.name(), &mut Vec::new())?;
                     } else if is_word_element(e.name().as_ref(), b"cantSplit", &prefixes) {
                         pr.cant_split = Some(parse_word_toggle(e, &prefixes)?);
+                        styles_assigned = true;
                         reader.read_to_end_into(e.name(), &mut Vec::new())?;
                     } else if is_word_element(e.name().as_ref(), b"hidden", &prefixes) {
                         pr.hidden = Some(parse_word_toggle(e, &prefixes)?);
+                        styles_assigned = true;
                         reader.read_to_end_into(e.name(), &mut Vec::new())?;
                     } else if is_word_element(e.name().as_ref(), b"ins", &prefixes)
                         || is_word_element(e.name().as_ref(), b"del", &prefixes)
@@ -1748,6 +2476,24 @@ impl CT_TrPr {
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
+            if styles_assigned && let Some(observation) = styles.as_deref_mut() {
+                if let (Some(slot), Some(start), Ok(end)) = (
+                    styles_slot,
+                    styles_start,
+                    usize::try_from(reader.buffer_position()),
+                ) {
+                    observation.assigned(
+                        crate::styles::StylesLayerFamily::Row,
+                        slot,
+                        current_styles_event,
+                        None,
+                        start..end,
+                        crate::styles::StylesSelection::Selected,
+                    );
+                } else {
+                    observation.invalid_coordinates();
+                }
+            }
             buf.clear();
         }
 
@@ -1774,12 +2520,33 @@ impl CT_TrPr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_role_observed(writer, role, source_context, emission, None)
+    }
+
+    pub(crate) fn write_xml_role_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
         let _source_scope =
             (role == XmlWriteRole::Source).then(|| crate::text::root_binding_scope(0));
         if self.is_empty() {
             return Ok(());
         }
 
+        let styles_root = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                u8::MAX,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         let mut root = crate::text::FieldXmlStart::new("w:trPr", emission)?;
         let prefix = if role == XmlWriteRole::Source {
             root.qualify(&[], role, source_context)?
@@ -1789,15 +2556,32 @@ impl CT_TrPr {
         root.write(writer, false)?;
 
         // cnfStyle comes first in the schema sequence for both trPr and tcPr.
-        write_extras_at(writer, &self.extra_xml, 0)?;
-        if let Some(ref cnf) = self.cnf_style {
-            let mut e = crate::text::FieldXmlStart::word(&prefix, "cnfStyle", emission)?;
-            e.push_word(&prefix, "val", cnf.as_str())?;
-            e.write(writer, true)?;
-        }
-
+        write_cnf_style_occurrences(
+            writer,
+            &self.extra_xml,
+            self.cnf_style.as_deref(),
+            &crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission,
+            },
+            &prefix,
+            crate::styles::StylesLayerFamily::Row,
+            styles.as_deref_mut(),
+        )?;
         write_extras_at(writer, &self.extra_xml, 1)?;
         write_extras_at(writer, &self.extra_xml, 2)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                2,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(grid_before) = self.grid_before {
             let mut buffer = itoa::Buffer::new();
             let mut e = crate::text::FieldXmlStart::word(&prefix, "gridBefore", emission)?;
@@ -1805,7 +2589,22 @@ impl CT_TrPr {
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 3)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                3,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(grid_after) = self.grid_after {
             let mut buffer = itoa::Buffer::new();
             let mut e = crate::text::FieldXmlStart::word(&prefix, "gridAfter", emission)?;
@@ -1813,17 +2612,62 @@ impl CT_TrPr {
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 4)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                4,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref width) = self.width_before {
             width.write_xml_core(writer, "w:wBefore", role, source_context, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 5)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                5,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref width) = self.width_after {
             width.write_xml_core(writer, "w:wAfter", role, source_context, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 6)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                6,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(cant_split) = self.cant_split {
             crate::run_properties::write_word_toggle(
                 writer,
@@ -1832,10 +2676,26 @@ impl CT_TrPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 7)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                7,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(height) = self.height {
             let mut buf = itoa::Buffer::new();
             let mut e = crate::text::FieldXmlStart::word(&prefix, "trHeight", emission)?;
@@ -1846,7 +2706,22 @@ impl CT_TrPr {
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 8)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                8,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(header) = self.header {
             crate::run_properties::write_word_toggle(
                 writer,
@@ -1855,22 +2730,68 @@ impl CT_TrPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 9)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                9,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref spacing) = self.cell_spacing {
             spacing.write_xml_core(writer, "w:tblCellSpacing", role, source_context, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 10)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                10,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(jc) = self.jc {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "jc", emission)?;
             e.push_word(&prefix, "val", jc.to_str())?;
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 11)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Row,
+                11,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(hidden) = self.hidden {
             crate::run_properties::write_word_toggle(
                 writer,
@@ -1879,9 +2800,15 @@ impl CT_TrPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 12)?;
         self.write_revision_xml_at(writer, 12)?;
         for revision in self
@@ -1920,6 +2847,11 @@ impl CT_TrPr {
             emission.write_word_end(writer, &prefix, "trPr")?;
         } else {
             writer.write_event(Event::End(BytesEnd::new(format!("{prefix}:trPr"))))?;
+        }
+        if let (Some(observer), Some(frame)) = (styles, styles_root) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         Ok(())
     }
@@ -2048,6 +2980,10 @@ pub struct CT_TcPr {
     /// `w:cnfStyle` — which conditional parts of the table style this cell is.
     pub cnf_style: Option<String>,
     /// Unmodelled property children retained at their schema insertion slots.
+    /// Position `usize::MAX` marks an assigning Empty or Start Word `cnfStyle`
+    /// carrier. Its children and opaque attributes remain original XML, while
+    /// `cnf_style` owns only Word `val`. Valid caller-built marks have the same
+    /// DATA semantics. Invalid marks refuse and never supply Source authority.
     #[doc(hidden)]
     pub extra_xml: Vec<(usize, Vec<u8>)>,
 }
@@ -2058,28 +2994,58 @@ impl CT_TcPr {
         Self::from_xml_with_prefixes_and_owner_bindings(reader, &["w".to_owned()], &[])
     }
 
-    pub(crate) fn from_xml_with_prefixes(
-        reader: &mut Reader<&[u8]>,
-        word_prefixes: &[String],
-    ) -> Result<Self> {
-        Self::from_xml_with_prefixes_and_owner_bindings(reader, word_prefixes, &[])
-    }
-
     fn from_xml_with_prefixes_and_owner_bindings(
         reader: &mut Reader<&[u8]>,
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
     ) -> Result<Self> {
+        Self::from_xml_with_styles_observation(reader, word_prefixes, owner_bindings, None)
+    }
+
+    pub(crate) fn from_xml_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<Self> {
         let mut pr = CT_TcPr::default();
         let mut boundary = 0;
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
 
         loop {
+            let styles_start = usize::try_from(reader.buffer_position()).ok();
+            let current_styles_event = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
+            let mut styles_assigned = false;
+            let mut styles_composite = false;
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tc_pr_raw_boundary(e.name().as_ref(), boundary, &prefixes);
-                    if Self::parse_property_element(e, &mut pr, &prefixes)? {
+                    styles_slot = u8::try_from(at).ok();
+                    if is_word_element(e.name().as_ref(), b"cnfStyle", &prefixes) {
+                        Self::parse_property_element(e, &mut pr, &prefixes, &mut styles_assigned)?;
+                        pr.extra_xml.push((
+                            usize::MAX,
+                            crate::text::raw_with_external_bindings(
+                                &capture_empty_element(e)?,
+                                owner_bindings,
+                            )?,
+                        ));
+                        boundary = next;
+                    } else if Self::parse_property_element(
+                        e,
+                        &mut pr,
+                        &prefixes,
+                        &mut styles_assigned,
+                    )? {
                         boundary = next;
                     } else {
                         pr.extra_xml.push((
@@ -2094,24 +3060,87 @@ impl CT_TcPr {
                 }
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let (at, next) = tc_pr_raw_boundary(name.as_ref(), boundary, &prefixes);
+                    styles_slot = u8::try_from(at).ok();
                     if is_word_element(name.as_ref(), b"tcBorders", &prefixes) {
                         let local_bindings = local_namespace_overrides(e, word_prefixes)?;
                         let border_bindings =
                             merged_owner_bindings(owner_bindings, &local_bindings);
-                        pr.borders =
-                            Some(CT_TblBorders::from_xml_with_prefixes_and_owner_bindings(
-                                reader,
-                                &prefixes,
-                                &border_bindings,
-                            )?);
+                        let frame = styles.as_deref_mut().and_then(|observation| {
+                            styles_start.map(|start| {
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Cell,
+                                    5,
+                                    current_styles_event,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            })
+                        });
+                        let parsed = CT_TblBorders::from_xml_with_styles_observation(
+                            reader,
+                            &prefixes,
+                            &border_bindings,
+                            styles.as_deref_mut(),
+                        );
+                        if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame) {
+                            observation.finish_property(
+                                frame,
+                                usize::try_from(reader.buffer_position()).ok(),
+                                parsed.is_ok(),
+                                false,
+                            );
+                        }
+                        pr.borders = Some(parsed?);
+                        styles_assigned = true;
+                        styles_composite = styles.is_some();
                         boundary = next;
                     } else if is_word_element(name.as_ref(), b"tcMar", &prefixes) {
-                        pr.cell_margin =
-                            Some(CT_TblCellMar::from_xml_with_prefixes(reader, &prefixes)?);
+                        let frame = styles.as_deref_mut().and_then(|observation| {
+                            styles_start.map(|start| {
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Cell,
+                                    8,
+                                    current_styles_event,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            })
+                        });
+                        let parsed = CT_TblCellMar::from_xml_with_styles_observation(
+                            reader,
+                            &prefixes,
+                            styles.as_deref_mut(),
+                        );
+                        if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame) {
+                            observation.finish_property(
+                                frame,
+                                usize::try_from(reader.buffer_position()).ok(),
+                                parsed.is_ok(),
+                                false,
+                            );
+                        }
+                        pr.cell_margin = Some(parsed?);
+                        styles_assigned = true;
+                        styles_composite = styles.is_some();
                         boundary = next;
-                    } else if Self::parse_property_element(e, &mut pr, &prefixes)? {
+                    } else if is_word_element(name.as_ref(), b"cnfStyle", &prefixes) {
+                        Self::parse_property_element(e, &mut pr, &prefixes, &mut styles_assigned)?;
+                        pr.extra_xml.push((
+                            usize::MAX,
+                            crate::text::raw_with_external_bindings(
+                                &capture_element(reader, e)?,
+                                owner_bindings,
+                            )?,
+                        ));
+                        boundary = next;
+                    } else if Self::parse_property_element(
+                        e,
+                        &mut pr,
+                        &prefixes,
+                        &mut styles_assigned,
+                    )? {
                         reader.read_to_end_into(name, &mut Vec::new())?;
                         boundary = next;
                     } else {
@@ -2132,6 +3161,27 @@ impl CT_TcPr {
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
+            if styles_assigned
+                && !styles_composite
+                && let Some(observation) = styles.as_deref_mut()
+            {
+                if let (Some(slot), Some(start), Ok(end)) = (
+                    styles_slot,
+                    styles_start,
+                    usize::try_from(reader.buffer_position()),
+                ) {
+                    observation.assigned(
+                        crate::styles::StylesLayerFamily::Cell,
+                        slot,
+                        current_styles_event,
+                        None,
+                        start..end,
+                        crate::styles::StylesSelection::Selected,
+                    );
+                } else {
+                    observation.invalid_coordinates();
+                }
+            }
             buf.clear();
         }
 
@@ -2142,31 +3192,40 @@ impl CT_TcPr {
         e: &BytesStart<'_>,
         pr: &mut Self,
         word_prefixes: &[String],
+        styles_assigned: &mut bool,
     ) -> Result<bool> {
         let name = e.name();
         if is_word_element(name.as_ref(), b"tcW", word_prefixes) {
             pr.width = Some(CT_TblWidth::from_xml_attrs_with_prefixes(e, word_prefixes)?);
+            *styles_assigned = true;
         } else if is_word_element(name.as_ref(), b"gridSpan", word_prefixes) {
             if let Some(val) = get_word_val_attr(e, word_prefixes)? {
                 let span = TableScalar::PositiveSpan.unsigned(&val)?;
                 pr.grid_span = Some(span);
+                *styles_assigned = true;
             }
         } else if is_word_element(name.as_ref(), b"hMerge", word_prefixes) {
             pr.h_merge = Some(get_word_val_attr(e, word_prefixes)?.unwrap_or_default());
+            *styles_assigned = true;
         } else if is_word_element(name.as_ref(), b"vMerge", word_prefixes) {
             pr.v_merge = Some(TableScalar::merge(
                 get_word_val_attr(e, word_prefixes)?.as_deref(),
             )?);
+            *styles_assigned = true;
         } else if is_word_element(name.as_ref(), b"vAlign", word_prefixes) {
             if let Some(val) = get_word_val_attr(e, word_prefixes)? {
                 pr.v_align = Some(ST_VerticalJc::from_str(&val));
+                *styles_assigned = true;
             }
         } else if is_word_element(name.as_ref(), b"shd", word_prefixes) {
             pr.shading = Some(CT_Shd::from_xml_attrs_with_prefixes(e, word_prefixes)?);
+            *styles_assigned = true;
         } else if is_word_element(name.as_ref(), b"cnfStyle", word_prefixes) {
             pr.cnf_style = get_word_val_attr(e, word_prefixes)?;
+            *styles_assigned = true;
         } else if is_word_element(name.as_ref(), b"noWrap", word_prefixes) {
             pr.no_wrap = Some(parse_word_toggle(e, word_prefixes)?);
+            *styles_assigned = true;
         } else if is_word_element(name.as_ref(), b"tcMar", word_prefixes) {
             // This leaf path handles self-closing containers. Keep genuine
             // unknown attributes raw rather than hiding them behind a default.
@@ -2178,10 +3237,12 @@ impl CT_TcPr {
                 }
             }
             pr.cell_margin = Some(CT_TblCellMar::default());
+            *styles_assigned = true;
         } else if is_word_element(name.as_ref(), b"textDirection", word_prefixes)
             && let Some(val) = get_word_val_attr(e, word_prefixes)?
         {
             pr.text_direction = Some(val);
+            *styles_assigned = true;
         } else {
             return Ok(false);
         }
@@ -2208,10 +3269,31 @@ impl CT_TcPr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
+        self.write_xml_role_observed(writer, role, source_context, emission, None)
+    }
+
+    pub(crate) fn write_xml_role_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
         if self.is_empty() {
             return Ok(());
         }
 
+        let styles_root = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                u8::MAX,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         let mut start = crate::text::FieldXmlStart::new("w:tcPr", emission)?;
         let prefix = if role == XmlWriteRole::Source {
             start.qualify(&[], role, source_context)?
@@ -2221,19 +3303,51 @@ impl CT_TcPr {
 
         start.write(writer, false)?;
 
-        write_extras_at(writer, &self.extra_xml, 0)?;
-        if let Some(ref cnf) = self.cnf_style {
-            let mut e = crate::text::FieldXmlStart::word(&prefix, "cnfStyle", emission)?;
-            e.push_word(&prefix, "val", cnf.as_str())?;
-            e.write(writer, true)?;
-        }
-
+        write_cnf_style_occurrences(
+            writer,
+            &self.extra_xml,
+            self.cnf_style.as_deref(),
+            &crate::text::PropertyReplayContext {
+                role,
+                original: source_context,
+                foreign_word_namespace: None,
+                emission,
+            },
+            &prefix,
+            crate::styles::StylesLayerFamily::Cell,
+            styles.as_deref_mut(),
+        )?;
         write_extras_at(writer, &self.extra_xml, 1)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                1,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref width) = self.width {
             width.write_xml_core(writer, "w:tcW", role, source_context, emission)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 2)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                2,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(grid_span) = self.grid_span
             && grid_span > 1
         {
@@ -2244,7 +3358,22 @@ impl CT_TcPr {
         }
 
         // Unmodelled w:hMerge is preserved at boundary 3.
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 3)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                3,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(h_merge) = &self.h_merge {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "hMerge", emission)?;
             if !h_merge.is_empty() {
@@ -2252,7 +3381,22 @@ impl CT_TcPr {
             }
             e.write(writer, true)?;
         }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 4)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                4,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref vm) = self.v_merge {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "vMerge", emission)?;
             match vm {
@@ -2262,14 +3406,51 @@ impl CT_TcPr {
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 5)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                5,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref borders) = self.borders
             && !borders.is_empty()
         {
-            borders.write_xml_core(writer, "w:tcBorders", role, source_context, emission)?;
+            borders.write_xml_observed(
+                writer,
+                "w:tcBorders",
+                role,
+                source_context,
+                emission,
+                styles.as_deref_mut(),
+            )?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 6)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                6,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref shd) = self.shading {
             if role == XmlWriteRole::Source {
                 shd.write_xml_in(writer, "shd", role, source_context, emission)?;
@@ -2278,7 +3459,22 @@ impl CT_TcPr {
             }
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 7)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                7,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(no_wrap) = self.no_wrap {
             crate::run_properties::write_word_toggle(
                 writer,
@@ -2287,14 +3483,45 @@ impl CT_TcPr {
                 role,
                 source_context,
                 emission,
+                &[],
             )?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 8)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                8,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref cell_margin) = self.cell_margin {
-            cell_margin.write_xml_in(writer, "w:tcMar", emission)?;
+            cell_margin.write_xml_observed(writer, "w:tcMar", emission, styles.as_deref_mut())?;
+        }
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         write_extras_at(writer, &self.extra_xml, 9)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                9,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref td) = self.text_direction {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "textDirection", emission)?;
             e.push_word(&prefix, "val", td.as_str())?;
@@ -2302,14 +3529,34 @@ impl CT_TcPr {
         }
 
         // Unmodelled w:tcFitText is preserved at boundary 10.
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         write_extras_at(writer, &self.extra_xml, 10)?;
         write_extras_at(writer, &self.extra_xml, 11)?;
+        let styles_field = styles.as_deref_mut().map(|observer| {
+            let start = observer.position.get();
+            observer.layer.begin_property(
+                crate::styles::StylesLayerFamily::Cell,
+                11,
+                0,
+                start..start.saturating_add(1),
+                false,
+            )
+        });
         if let Some(ref va) = self.v_align {
             let mut e = crate::text::FieldXmlStart::word(&prefix, "vAlign", emission)?;
             e.push_word(&prefix, "val", va.to_str())?;
             e.write(writer, true)?;
         }
 
+        if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
+        }
         // The remaining standard Word children occupy boundaries 12 to 17.
         for boundary in 12..=18 {
             write_extras_at(writer, &self.extra_xml, boundary)?;
@@ -2319,6 +3566,11 @@ impl CT_TcPr {
             emission.write_word_end(writer, &prefix, "tcPr")?;
         } else {
             writer.write_event(Event::End(BytesEnd::new(format!("{prefix}:tcPr"))))?;
+        }
+        if let (Some(observer), Some(frame)) = (styles, styles_root) {
+            observer
+                .layer
+                .finish_property(frame, Some(observer.position.get()), true, true);
         }
         Ok(())
     }
@@ -2407,6 +3659,12 @@ pub struct CT_Tc {
 
 #[allow(non_snake_case)]
 impl CT_Tc {
+    /// Report whether one raw cell carrier retains root attributes.
+    #[doc(hidden)]
+    pub fn raw_is_root_attributes(position: usize, raw: &[u8]) -> bool {
+        position == ROOT_ATTRIBUTES_POSITION && is_root_attribute_record(raw)
+    }
+
     /// Parse one namespace-complete checked tc owner before staging.
     #[doc(hidden)]
     pub fn from_xml_fragment_checked(xml: &[u8]) -> Result<Self> {
@@ -2417,7 +3675,7 @@ impl CT_Tc {
         loop {
             match reader.read_event()? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     let bindings = local_namespace_overrides(&root, &[])?;
                     let mut model = Self::from_xml_with_prefixes_and_owner_bindings_at_depth(
                         &mut reader,
@@ -2431,7 +3689,7 @@ impl CT_Tc {
                     return Ok(model);
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     let mut model = Self::new();
                     model.retain_root_attributes(&root, &prefixes)?;
                     return Ok(model);
@@ -2557,7 +3815,7 @@ impl CT_Tc {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"tcPr", &prefixes) {
                         let local_bindings = local_namespace_overrides(e, word_prefixes)?;
                         let property_bindings =
@@ -2703,7 +3961,7 @@ impl CT_Tc {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"p", &prefixes) {
                         let paragraph = CT_P::from_empty_root(e, &prefixes)?;
                         if let Some(output) = source_maps.as_deref_mut() {
@@ -2793,7 +4051,7 @@ impl CT_Tc {
         crate::document::admit_word_model(crate::document::WordOwner::Cell(self))?;
         let mut start = crate::text::FieldXmlStart::new("w:tc", emission)?;
         for (position, raw) in &self.extra_xml {
-            if *position == ROOT_ATTRIBUTES_POSITION && is_root_attribute_record(raw) {
+            if Self::raw_is_root_attributes(*position, raw) {
                 start.root_record(raw, None, role)?;
             }
         }
@@ -2803,7 +4061,7 @@ impl CT_Tc {
             start.restore_word_binding()?;
             "w".to_owned()
         };
-        let local = crate::text::raw_namespace_declarations(start.element())?;
+        let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
         for (name, uri) in &local {
             context.retain(|(known, _)| *known != name);
@@ -3014,7 +4272,7 @@ impl CT_Row {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"tblPrEx", &prefixes)
                         && table_property_exception.is_none()
                     {
@@ -3125,7 +4383,7 @@ impl CT_Row {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"tblPrEx", &prefixes)
                         && table_property_exception.is_none()
                     {
@@ -3249,7 +4507,7 @@ impl CT_Row {
             start.restore_word_binding()?;
             "w".to_owned()
         };
-        let local = crate::text::raw_namespace_declarations(start.element())?;
+        let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
         for (name, uri) in &local {
             context.retain(|(known, _)| *known != name);
@@ -3396,7 +4654,7 @@ impl CT_Tbl {
         loop {
             match reader.read_event()? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     let bindings = local_namespace_overrides(&root, &[])?;
                     let mut model =
                         Self::from_xml_with_prefixes_and_owner_bindings_at_depth_and_maps(
@@ -3412,7 +4670,7 @@ impl CT_Tbl {
                     return Ok(model);
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     let mut model = Self::new();
                     model.retain_root_attributes(&root, &prefixes)?;
                     return Ok(model);
@@ -3568,7 +4826,7 @@ impl CT_Tbl {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"tblPr", &prefixes) {
                         let local_bindings = local_namespace_overrides(e, word_prefixes)?;
                         let property_bindings =
@@ -3681,7 +4939,7 @@ impl CT_Tbl {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     // tblPr and tblGrid have fixed positions ahead of the rows,
                     // so a self-closing one must not be re-emitted from here.
                     if is_word_element(name.as_ref(), b"tblPr", &prefixes) {
@@ -3784,7 +5042,7 @@ impl CT_Tbl {
             start.restore_word_binding()?;
             "w".to_owned()
         };
-        let local = crate::text::raw_namespace_declarations(start.element())?;
+        let local = crate::text::raw_namespace_declarations(start.element(), None)?;
         let mut context = source_context.unwrap_or(&[]).to_vec();
         for (name, uri) in &local {
             context.retain(|(known, _)| *known != name);
@@ -4013,6 +5271,390 @@ pub(crate) fn source_value_is_modeled(
 mod tests {
     use super::*;
 
+    #[test]
+    fn cnf_style_insertion_reserves_absent_mc_value_prefixes_with_none_partner() {
+        let raw = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006' mc:Ignorable='w rdocxW'/>"#;
+        for value in [Some("100000000000"), None] {
+            let context = crate::text::PropertyReplayContext {
+                role: XmlWriteRole::Source,
+                original: None,
+                foreign_word_namespace: None,
+                emission: None,
+            };
+            let mut output = Writer::new(Vec::new());
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                raw,
+                value,
+                &context,
+                crate::styles::StylesLayerFamily::Row,
+                false,
+            )
+            .unwrap();
+            let bytes = output.into_inner();
+            if value.is_none() {
+                assert_eq!(
+                    bytes, raw,
+                    "None preserves the entire original opaque carrier"
+                );
+            } else {
+                let xml = std::str::from_utf8(&bytes).unwrap();
+                assert!(xml.contains("mc:Ignorable='w rdocxW'"), "{xml}");
+                assert!(
+                    !xml.contains("xmlns:w=") && !xml.contains("xmlns:rdocxW="),
+                    "unknown token bindings remain absent: {xml}"
+                );
+                assert!(xml.contains("xmlns:rdocxW1=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\""), "{xml}");
+                assert!(xml.contains("rdocxW1:val=\"100000000000\""), "{xml}");
+            }
+        }
+    }
+
+    #[test]
+    fn cnf_style_insertion_reserves_descendant_uses_in_actual_scopes_with_none_partner() {
+        let raw = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main' xmlns:mc='http://schemas.openxmlformats.org/markup-compatibility/2006'><w:leaf mc:ProcessContent='rdocxW:item'/><!--keep--><?keep data?></cnfStyle>"#;
+        for value in [Some("001000000001"), None] {
+            let context = crate::text::PropertyReplayContext {
+                role: XmlWriteRole::Source,
+                original: None,
+                foreign_word_namespace: None,
+                emission: None,
+            };
+            let mut output = Writer::new(Vec::new());
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                raw,
+                value,
+                &context,
+                crate::styles::StylesLayerFamily::Cell,
+                false,
+            )
+            .unwrap();
+            let bytes = output.into_inner();
+            if value.is_none() {
+                assert_eq!(
+                    bytes, raw,
+                    "None retains the original whole expanded carrier"
+                );
+            } else {
+                let xml = std::str::from_utf8(&bytes).unwrap();
+                assert!(xml.contains("<w:leaf mc:ProcessContent='rdocxW:item'/><!--keep--><?keep data?></cnfStyle>"), "{xml}");
+                assert!(
+                    !xml.contains("xmlns:w=") && !xml.contains("xmlns:rdocxW="),
+                    "neither descendant name nor QName-value meaning changes: {xml}"
+                );
+                assert!(xml.contains("rdocxW1:val=\"001000000001\""), "{xml}");
+            }
+        }
+        let scoped = br#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:leaf xmlns:w='urn:local'/></cnfStyle>"#;
+        let context = crate::text::PropertyReplayContext {
+            role: XmlWriteRole::Source,
+            original: None,
+            foreign_word_namespace: None,
+            emission: None,
+        };
+        let mut output = Writer::new(Vec::new());
+        crate::properties::write_cnf_style_source(
+            &mut output,
+            scoped,
+            Some("100000000000"),
+            &context,
+            crate::styles::StylesLayerFamily::Cell,
+            false,
+        )
+        .unwrap();
+        let bytes = output.into_inner();
+        let xml = std::str::from_utf8(&bytes).unwrap();
+        assert!(
+            xml.contains("w:val=\"100000000000\""),
+            "local child shadow does not occupy a root-only fresh binding: {xml}"
+        );
+        assert!(
+            xml.contains("<w:leaf xmlns:w='urn:local'/></cnfStyle>"),
+            "{xml}"
+        );
+    }
+
+    #[test]
+    fn cnf_style_row_start_stays_raw_and_cell_none_owns_only_word_val() {
+        let expanded =
+            r#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep'><x:leaf/></w:cnfStyle>"#;
+        let table = parse_table(&format!(
+            r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:trPr>{expanded}</w:trPr><w:tc><w:p/></w:tc></w:tr>"#
+        ));
+        assert!(
+            table.rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .is_none()
+        );
+        assert!(table_to_xml(&table).contains(expanded));
+        let raw = r#"<cnfStyle xmlns='http://schemas.openxmlformats.org/wordprocessingml/2006/main' val='unowned' xmlns:x='urn:keep' x:flag='&nbsp;'><x:leaf/></cnfStyle>"#;
+        let mut cell = CT_TcPr::default();
+        cell.extra_xml.push((usize::MAX, raw.as_bytes().to_vec()));
+        cell.cnf_style = Some("001000000001".into());
+        let mut writer = Writer::new(Vec::new());
+        cell.to_xml(&mut writer).unwrap();
+        let output = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(
+            output.contains("val='unowned'") && output.contains("x:flag='&nbsp;'"),
+            "{output}"
+        );
+        assert!(
+            output.contains(":val=\"001000000001\""),
+            "new owned attribute is qualified: {output}"
+        );
+        assert!(output.contains("<x:leaf/></cnfStyle>"));
+        cell.cnf_style = None;
+        let mut writer = Writer::new(Vec::new());
+        cell.to_xml(&mut writer).unwrap();
+        let cleared = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(
+            cleared.contains(raw),
+            "val-less Word carrier keeps unqualified value and opaque bytes: {cleared}"
+        );
+    }
+
+    #[test]
+    fn cnf_style_table_ordinary_publication_uses_the_emitted_word_frame() {
+        use crate::styles::StylesLayerFamily;
+
+        let mut parent = BytesStart::new("q:owner");
+        parent.push_attribute(("xmlns:q", crate::namespace::W_NS));
+        parent.push_attribute(("xmlns:w", "urn:foreign"));
+        parent.push_attribute(("xmlns:ext", "urn:foreign"));
+        let _scope = crate::text::emitted_binding_scope(&parent, false, false).unwrap();
+        let original = [
+            ("q", crate::namespace::W_NS),
+            ("w", "urn:foreign"),
+            ("ext", "urn:foreign"),
+        ];
+        let genuine = br#"<q:cnfStyle q:val='100000000000' w:val='KEEP'/>"#.as_slice();
+        let patched = br#"<q:cnfStyle q:val='010000000000' w:val='KEEP'/>"#.as_slice();
+        for family in [StylesLayerFamily::Row, StylesLayerFamily::Cell] {
+            for (role, original, raw, expected) in [
+                (XmlWriteRole::Publication, None, genuine, Some(patched)),
+                (
+                    XmlWriteRole::Publication,
+                    None,
+                    br#"<ext:cnfStyle ext:val='100000000000'/>"#.as_slice(),
+                    None,
+                ),
+                (
+                    XmlWriteRole::Publication,
+                    None,
+                    br#"<w:cnfStyle w:val='100000000000'/>"#.as_slice(),
+                    None,
+                ),
+                (
+                    XmlWriteRole::Publication,
+                    None,
+                    br#"<q:cnfStyle xmlns:q='urn:shadow' q:val='100000000000'/>"#.as_slice(),
+                    None,
+                ),
+                (XmlWriteRole::Source, None, genuine, None),
+                (
+                    XmlWriteRole::Source,
+                    Some(original.as_slice()),
+                    genuine,
+                    Some(patched),
+                ),
+            ] {
+                let context = crate::text::PropertyReplayContext {
+                    role,
+                    original,
+                    foreign_word_namespace: None,
+                    emission: None,
+                };
+                let mut output = Writer::new(Vec::new());
+                output.write_event(Event::Start(parent.borrow())).unwrap();
+                let boundary = output.get_ref().len();
+                let result = crate::properties::write_cnf_style_source(
+                    &mut output,
+                    raw,
+                    Some("010000000000"),
+                    &context,
+                    family,
+                    false,
+                );
+                match expected {
+                    Some(bytes) => {
+                        result.unwrap();
+                        assert_eq!(&output.get_ref()[boundary..], bytes);
+                    }
+                    None => {
+                        assert!(matches!(
+                            result,
+                            Err(OxmlError::InvalidValue(message))
+                                if message == "cnfStyle scalar source bounds missing"
+                        ));
+                        assert_eq!(output.get_ref().len(), boundary);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn cnf_style_table_source_publication_alias_and_shadow_controls() {
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let xml = format!(
+            r#"<q:trPr xmlns:q='{W}' xmlns:w='urn:foreign' xmlns:x='urn:keep'><q:cnfStyle q:val='100000000001' x:flag='KEEP'/></q:trPr>"#
+        );
+        for role in [XmlWriteRole::Publication, XmlWriteRole::Source] {
+            for value in [Some("100000000001"), Some("010000000100"), None] {
+                let mut reader = Reader::from_str(&xml);
+                assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+                let prefixes = vec![
+                    "q".into(),
+                    crate::numbering::namespace_binding("q", W),
+                    crate::numbering::namespace_binding("w", "urn:foreign"),
+                    crate::numbering::namespace_binding("x", "urn:keep"),
+                ];
+                let owners = vec![
+                    ("q".into(), W.into()),
+                    ("w".into(), "urn:foreign".into()),
+                    ("x".into(), "urn:keep".into()),
+                ];
+                let mut row = CT_TrPr::from_xml_with_styles_observation(
+                    &mut reader,
+                    &prefixes,
+                    &owners,
+                    None,
+                )
+                .unwrap();
+                assert_eq!(row.cnf_style.as_deref(), Some("100000000001"));
+                row.cnf_style = value.map(str::to_owned);
+                let scope = [("q", W), ("w", "urn:foreign"), ("x", "urn:keep")];
+                let mut output = Writer::new(Vec::new());
+                row.write_xml_role_in(&mut output, role, Some(&scope), None)
+                    .unwrap();
+                let text = String::from_utf8(output.into_inner()).unwrap();
+                assert!(text.contains("x:flag='KEEP'"), "{text}");
+                assert_eq!(text.matches("cnfStyle").count(), 1);
+                let mut reader = Reader::from_str(&text);
+                assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+                let reopened = CT_TrPr::from_xml_with_styles_observation(
+                    &mut reader,
+                    &prefixes,
+                    &owners,
+                    None,
+                )
+                .unwrap();
+                assert_eq!(reopened.cnf_style.as_deref(), value);
+            }
+        }
+        let mut destination = BytesStart::new("w:destination");
+        destination.push_attribute(("xmlns:w", W));
+        destination.push_attribute(("xmlns:x", "urn:shadow"));
+        let _scope = crate::text::emitted_binding_scope(&destination, false, false).unwrap();
+        let original = [("w", W), ("x", "urn:keep")];
+        let context = crate::text::PropertyReplayContext {
+            role: XmlWriteRole::Publication,
+            original: Some(&original),
+            foreign_word_namespace: None,
+            emission: None,
+        };
+        let mut refused = Writer::new(Vec::new());
+        assert!(
+            crate::properties::write_cnf_style_source(
+                &mut refused,
+                br#"<w:cnfStyle w:val='100000000000' x:flag='KEEP'/>"#,
+                None,
+                &context,
+                crate::styles::StylesLayerFamily::Row,
+                false
+            )
+            .is_err()
+        );
+        assert!(refused.into_inner().is_empty());
+        let mut admitted = Writer::new(Vec::new());
+        crate::properties::write_cnf_style_source(
+            &mut admitted,
+            br#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep' x:flag='KEEP'/>"#,
+            None,
+            &context,
+            crate::styles::StylesLayerFamily::Row,
+            false,
+        )
+        .unwrap();
+        assert!(
+            String::from_utf8(admitted.into_inner())
+                .unwrap()
+                .contains("x:flag='KEEP'")
+        );
+    }
+
+    #[test]
+    fn cnf_style_table_styles_observation_keeps_actual_none_assignments() {
+        use crate::styles::CT_Styles;
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        let xml = format!(
+            "<w:styles xmlns:w='{W}'><w:style w:type='table' w:styleId='Carrier'><w:trPr><w:cnfStyle w:val='100000000000' xmlns:x='urn:keep' x:first='R'/><w:cnfStyle xmlns:x='urn:keep' x:last='R'/></w:trPr><w:tcPr><w:cnfStyle w:val='001000000000' xmlns:x='urn:keep' x:cell='C'><x:leaf/></w:cnfStyle></w:tcPr></w:style></w:styles>"
+        );
+        for value in [None, Some("010000000001")] {
+            let mut model = CT_Styles::from_xml(xml.as_bytes()).unwrap();
+            assert!(
+                model.styles[0]
+                    .table_row_properties
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .is_none()
+            );
+            model.styles[0]
+                .table_row_properties
+                .as_mut()
+                .unwrap()
+                .cnf_style = value.map(str::to_owned);
+            model.styles[0]
+                .table_cell_properties
+                .as_mut()
+                .unwrap()
+                .cnf_style = value.map(str::to_owned);
+            let plan = model.full_publication_plan().unwrap();
+            let output = plan.conservative_xml().to_vec();
+            let text = std::str::from_utf8(&output).unwrap();
+            assert!(
+                text.contains("x:first='R'")
+                    && text.contains("x:last='R'")
+                    && text.contains("x:cell='C'"),
+                "{text}"
+            );
+            assert!(text.contains("<x:leaf/></w:cnfStyle>"), "{text}");
+            let reopened = CT_Styles::from_xml(&output).unwrap();
+            assert_eq!(
+                reopened.styles[0]
+                    .table_row_properties
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .as_deref(),
+                value
+            );
+            assert_eq!(
+                reopened.styles[0]
+                    .table_cell_properties
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .as_deref(),
+                value
+            );
+            let (selected, namespace_qualification) = plan.into_namespace_plan(None);
+            let ranges = namespace_qualification
+                .expect("healthy Row/Cell Some and actual None assignment observation");
+            assert!(
+                ranges
+                    .iter()
+                    .all(|range| range.start <= range.end && range.end <= selected.len())
+            );
+            assert_eq!(selected, output);
+        }
+    }
+
     fn parse_table_result(xml: &str) -> Result<CT_Tbl> {
         let full = format!("<w:tbl>{xml}</w:tbl>");
         let mut reader = Reader::from_str(&full);
@@ -4032,6 +5674,240 @@ mod tests {
         parse_table_result(xml).unwrap()
     }
 
+    #[test]
+    fn cnf_style_row_payload_survives_dirty_property_write_and_clear() {
+        let raw = r#"<w:cnfStyle w:val='100000000001' w:firstRow='1' xmlns:x='urn:keep' x:flag='a&amp;b'/>"#;
+        let mut table = parse_table(&format!(
+            r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:trPr>{raw}<w:hidden w:val="0"/></w:trPr><w:tc><w:p/></w:tc></w:tr>"#
+        ));
+        let held = table.clone();
+        assert_eq!(
+            table.rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .as_deref(),
+            Some("100000000001")
+        );
+        let written = table_to_xml(&table);
+        assert!(
+            written.contains(raw),
+            "unchanged qualified row carrier and lexical payload: {written}"
+        );
+        assert_eq!(written.matches("<w:cnfStyle").count(), 1);
+        table.rows[0].properties.as_mut().unwrap().cnf_style = Some("001000000010".into());
+        let changed = table_to_xml(&table);
+        assert!(changed.contains("w:val='001000000010'"), "{changed}");
+        assert!(
+            changed.contains("w:firstRow='1' xmlns:x='urn:keep' x:flag='a&amp;b'"),
+            "{changed}"
+        );
+        assert_eq!(
+            parse_table_result(
+                changed
+                    .strip_prefix("<w:tbl>")
+                    .unwrap()
+                    .strip_suffix("</w:tbl>")
+                    .unwrap()
+            )
+            .unwrap()
+            .rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .as_deref(),
+            Some("001000000010")
+        );
+        assert_eq!(
+            held.rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .as_deref(),
+            Some("100000000001")
+        );
+        table.rows[0].properties.as_mut().unwrap().cnf_style = None;
+        let cleared = table_to_xml(&table);
+        assert!(
+            !cleared.contains("w:val='100000000001'") && !cleared.contains("w:val='001000000010'"),
+            "{cleared}"
+        );
+        assert!(
+            cleared.contains("w:firstRow='1' xmlns:x='urn:keep' x:flag='a&amp;b'"),
+            "{cleared}"
+        );
+        assert_eq!(cleared.matches("<w:cnfStyle").count(), 1);
+        assert!(
+            cleared.contains(r#"<w:hidden w:val="false"/>"#),
+            "genuine Boolean neighbor: {cleared}"
+        );
+    }
+
+    #[test]
+    fn cnf_style_cell_payload_and_children_survive_dirty_write() {
+        for expanded in [false, true] {
+            let raw = if expanded {
+                r#"<w:cnfStyle w:val='001000000001' xmlns:x='urn:keep' x:flag='a&amp;b'><x:payload x:v='KEEP'/><!--keep--><?keep data?></w:cnfStyle>"#
+            } else {
+                r#"<w:cnfStyle w:val='001000000001' xmlns:x='urn:keep' x:flag='a&amp;b'/>"#
+            };
+            let mut table = parse_table(&format!(
+                r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:tc><w:tcPr>{raw}<w:noWrap w:val="0"/></w:tcPr><w:p/></w:tc></w:tr>"#
+            ));
+            assert_eq!(
+                table.rows[0].cells[0]
+                    .properties
+                    .as_ref()
+                    .unwrap()
+                    .cnf_style
+                    .as_deref(),
+                Some("001000000001")
+            );
+            let unchanged = table_to_xml(&table);
+            assert!(
+                unchanged.contains(raw),
+                "actual Cell Empty/Start carrier: {unchanged}"
+            );
+            table.rows[0].cells[0]
+                .properties
+                .as_mut()
+                .unwrap()
+                .cnf_style = Some("010000000100".into());
+            let changed = table_to_xml(&table);
+            assert!(changed.contains("w:val='010000000100'"), "{changed}");
+            assert!(changed.contains("x:flag='a&amp;b'"), "{changed}");
+            if expanded {
+                assert!(
+                    changed
+                        .contains("<x:payload x:v='KEEP'/><!--keep--><?keep data?></w:cnfStyle>"),
+                    "{changed}"
+                );
+            }
+            table.rows[0].cells[0]
+                .properties
+                .as_mut()
+                .unwrap()
+                .cnf_style = None;
+            let cleared = table_to_xml(&table);
+            assert!(cleared.contains("x:flag='a&amp;b'"), "{cleared}");
+            assert!(
+                !cleared.contains("w:val='001000000001'")
+                    && !cleared.contains("w:val='010000000100'"),
+                "{cleared}"
+            );
+            assert_eq!(cleared.matches("<w:cnfStyle").count(), 1);
+        }
+    }
+
+    #[test]
+    fn cnf_style_assigning_none_and_public_mark_keep_real_occurrence_order() {
+        let first = r#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep' x:id='first'/>"#;
+        let last = r#"<w:cnfStyle xmlns:x='urn:keep' x:id='last'/>"#;
+        let mut table = parse_table(&format!(
+            r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:trPr>{first}{last}</w:trPr><w:tc><w:p/></w:tc></w:tr>"#
+        ));
+        assert!(
+            table.rows[0]
+                .properties
+                .as_ref()
+                .unwrap()
+                .cnf_style
+                .is_none(),
+            "last real Empty row assigns None"
+        );
+        let cleared = table_to_xml(&table);
+        assert!(
+            cleared.contains("x:id='first'") && cleared.contains("x:id='last'"),
+            "{cleared}"
+        );
+        assert!(
+            !cleared.contains("w:val='100000000000'"),
+            "earlier assignment cannot revive: {cleared}"
+        );
+        assert!(cleared.find("x:id='first'") < cleared.find("x:id='last'"));
+        table.rows[0].properties.as_mut().unwrap().cnf_style = Some("010000000001".into());
+        let changed = table_to_xml(&table);
+        assert_eq!(changed.matches("<w:cnfStyle").count(), 2);
+        assert!(
+            changed.contains("w:val='100000000000'"),
+            "earlier Some remains raw: {changed}"
+        );
+        assert!(
+            changed.contains(r#"w:val="010000000001""#),
+            "last val-less carrier receives current Some: {changed}"
+        );
+        let mut properties = CT_TrPr {
+            cnf_style: Some("001000000001".into()),
+            ..Default::default()
+        };
+        properties.extra_xml.push((usize::MAX, br#"<q:cnfStyle xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:x="urn:keep" x:id="caller"/>"#.to_vec()));
+        let mut output = Vec::new();
+        properties.to_xml(&mut Writer::new(&mut output)).unwrap();
+        let output = String::from_utf8(output).unwrap();
+        assert!(
+            output.contains(r#"x:id="caller""#),
+            "caller-built marked DATA is emitted without source authority: {output}"
+        );
+        assert!(
+            output.contains(r#"q:val="001000000001""#),
+            "genuine bound nonempty Word alias: {output}"
+        );
+        assert_eq!(output.matches("cnfStyle").count(), 1);
+    }
+
+    #[test]
+    fn cnf_style_marked_foreign_or_trailing_payload_refuses() {
+        for raw in [
+            br#"<x:cnfStyle xmlns:x="urn:foreign"/>"#.as_slice(),
+            br#"<w:cnfStyle/><w:cnfStyle/>"#.as_slice(),
+            br#"<w:hidden/>"#.as_slice(),
+        ] {
+            let mut properties = CT_TrPr::default();
+            properties.extra_xml.push((usize::MAX, raw.to_vec()));
+            let mut output = Vec::new();
+            assert!(
+                properties.to_xml(&mut Writer::new(&mut output)).is_err(),
+                "invalid public assigning mark must not be silently ignored"
+            );
+        }
+    }
+
+    // F-X314 A4. The table style reference decodes once, the caption is not
+    // decoded twice, and a malformed caption keeps its raw text.
+    #[test]
+    fn table_style_and_caption_decode_once() {
+        let tbl = parse_table(concat!(
+            r#"<w:tblPr><w:tblStyle w:val="T&amp;S"/>"#,
+            r#"<w:tblCaption w:val="a&amp;amp;b"/><w:tblDescription w:val="c&#9;d"/></w:tblPr>"#,
+            r#"<w:tblGrid><w:gridCol w:w="2500"/></w:tblGrid>"#,
+            r#"<w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc></w:tr>"#,
+        ));
+        let properties = tbl.properties.unwrap();
+        assert_eq!(properties.caption.as_deref(), Some("a&amp;b"));
+        assert_eq!(properties.description.as_deref(), Some("c\td"));
+        assert_eq!(properties.style_id.as_deref(), Some("T&S"));
+        let mut output = Vec::new();
+        properties.to_xml(&mut Writer::new(&mut output)).unwrap();
+        let written = String::from_utf8(output).unwrap();
+        for expected in [
+            r#"<w:tblStyle w:val="T&amp;S"/>"#,
+            r#"<w:tblCaption w:val="a&amp;amp;b"/>"#,
+            r#"<w:tblDescription w:val="c&#9;d"/>"#,
+        ] {
+            assert!(written.contains(expected), "{expected} in {written}");
+        }
+
+        let tbl = parse_table(concat!(
+            r#"<w:tblPr><w:tblCaption w:val="m&nbsp;n"/></w:tblPr>"#,
+            r#"<w:tblGrid><w:gridCol w:w="2500"/></w:tblGrid>"#,
+            r#"<w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc></w:tr>"#,
+        ));
+        assert_eq!(tbl.properties.unwrap().caption.as_deref(), Some("m&nbsp;n"));
+    }
+
     fn parse_scoped_table(xml: &str) -> Result<CT_Tbl> {
         let mut reader = Reader::from_str(xml);
         reader.config_mut().trim_text(true);
@@ -4039,7 +5915,7 @@ mod tests {
         loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref element)) if element.local_name().as_ref() == b"tbl" => {
-                    let prefixes = word_prefixes_at(element, &["w".to_owned()])?.into_owned();
+                    let prefixes = word_prefixes_at(element, &["w".to_owned()], None)?.into_owned();
                     let owner_bindings = local_namespace_overrides(element, &["w".to_owned()])?;
                     return CT_Tbl::from_xml_with_prefixes_and_owner_bindings(
                         &mut reader,
@@ -4418,7 +6294,7 @@ mod tests {
         let table = loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref element)) if element.local_name().as_ref() == b"tbl" => {
-                    let prefixes = word_prefixes_at(element, &[]).unwrap();
+                    let prefixes = word_prefixes_at(element, &[], None).unwrap();
                     break CT_Tbl::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
                 }
                 Ok(Event::Eof) => panic!("missing table"),
@@ -4448,7 +6324,7 @@ mod tests {
         let table = loop {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref element)) if element.local_name().as_ref() == b"tbl" => {
-                    let prefixes = word_prefixes_at(element, &[]).unwrap();
+                    let prefixes = word_prefixes_at(element, &[], None).unwrap();
                     break CT_Tbl::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
                 }
                 Ok(Event::Eof) => panic!("missing table"),
@@ -4635,7 +6511,7 @@ mod tests {
                 Ok(Event::Start(element))
                     if matches_local_name(element.name().as_ref(), b"tbl") =>
                 {
-                    let prefixes = word_prefixes_at(&element, &[]).expect("root bindings");
+                    let prefixes = word_prefixes_at(&element, &[], None).expect("root bindings");
                     break CT_Tbl::from_xml_with_prefixes(&mut reader, &prefixes)
                         .expect("table parses");
                 }
@@ -6126,6 +8002,44 @@ mod tests {
         let absent = parse_table(contents);
         assert!(absent.properties.is_none());
         assert!(!table_to_xml(&absent).contains("<w:tblPr"));
+    }
+
+    #[test]
+    fn cell_root_attribute_classification_keeps_position_and_writer_contract() {
+        let table = parse_table(
+            r#"<w:tblGrid><w:gridCol w:w="100"/></w:tblGrid><w:tr><w:tc xmlns:x="urn:F388" x:keep="yes"><w:p/></w:tc></w:tr>"#,
+        );
+        let cell = &table.rows[0].cells[0];
+        let carriers = cell
+            .extra_xml
+            .iter()
+            .filter(|(position, raw)| CT_Tc::raw_is_root_attributes(*position, raw))
+            .collect::<Vec<_>>();
+        assert_eq!(carriers.len(), 1);
+        let (position, raw) = carriers[0];
+        assert_eq!(*position, ROOT_ATTRIBUTES_POSITION);
+        assert!(is_root_attribute_record(raw));
+        assert!(!CT_Tc::raw_is_root_attributes(0, raw));
+        assert!(!CT_Tc::raw_is_root_attributes(
+            *position,
+            b"<x:rdocxRootAttributes/>"
+        ));
+        assert!(!CT_Tc::raw_is_root_attributes(*position, b"<ordinary/>"));
+        for bytes in [b"<rdocxRootAttributesTrailing/>".as_slice(), raw.as_slice()] {
+            assert_eq!(
+                CT_Tc::raw_is_root_attributes(*position, bytes),
+                is_root_attribute_record(bytes),
+                "existing prefix predicate is not a strict QName validator"
+            );
+        }
+        let written = table_to_xml(&table);
+        assert!(written.contains("x:keep=\"yes\""));
+        assert!(written.contains("xmlns:x=\"urn:F388\""));
+        assert!(!written.contains("rdocxRootAttributes"));
+        let mut reader = Reader::from_str(&written);
+        assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+        let reparsed = CT_Tbl::from_xml(&mut reader).unwrap();
+        assert_eq!(reparsed.rows[0].cells[0].text(), cell.text());
     }
 }
 

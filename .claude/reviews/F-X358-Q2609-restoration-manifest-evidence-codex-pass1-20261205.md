@@ -1,0 +1,17 @@
+# F-X358 Q2609 restoration evidence correction, codex pass 1
+
+**Verdict**: 0 defects, 0 smells, 0 nitpicks in the corrected metadata and accepted receipt. The original manifest defect remains preserved as historical evidence, not silently rewritten.
+
+Independent narrow review of `.claude/scratch/F-X358-FULL51-diagnostic1-preparation1-20261205`, using frozen restoration, execution and Cargo evidence only. No moving worker or held tree was read. This is not product-source review or qualification of a restored worker's later state.
+
+At `NORMAL-RESTORATION1/MANIFEST.json:10`, the preserved original self-entry still claims the empty file. The original file actually has369 bytes and hashcaee27f8f8e95a08e34f026ffc56dfd4b1f8b782a9ac41c7e62ba2f1e47cdcea. Corrected `NORMAL-RESTORATION1/MANIFEST2.json:10` pins that complete actual original while retaining the exact existing BEFORE and END pins. It does not contain a self-entry. All three corrected member hashes were independently authenticated.
+
+`NORMAL-RESTORATION1/BEFORE.json:2` preserves diagnostic Text11dc81c1/progress628c3398 and the actual Root25062 owner/Auth/original-final-manifest pins. `NORMAL-RESTORATION1/END.json:2` records restored Textc1f1/progresscdf19491 and all7806 other tracked files unchanged. The actual Root restoration receipt `EXECUTION1/ROOT-NORMAL-RESTORATION.json:2` identifies continuation88105/f1a710 and preserves the earlier7523/c0f34f denied-before-worker-write disposition. Its restoration END pin agrees exactly. These are frozen restoration claims and actual owned receipt records, not a claim that a later moving worker still has that state.
+
+The corrected `EXECUTION1/ROOT-FINAL-MANIFEST2.json` preserves all23 original final-manifest entries unchanged and adds only six restoration-custody entries: the Root restoration receipt, original final manifest, restoration BEFORE, END and both restoration manifests. All29 selected members were independently authenticated. Neither the original execution manifest nor either original restoration payload was replaced to hide the bad self-entry.
+
+Actual accepted same-F358 and GLOBAL receipts both select ROOT-FINAL-MANIFEST2 and retain25062/50ddca, outer1, diagnostic-only purpose and no normal-role advance. Actual owner, Root Auth and normalized END agree on session, wait and outer. Complete feedback, all planned and actual children END, full postauth, null errors and final_guard equal to Auth.guard are present. BUILD0, catalogue0 and BODY101 remain0PASS1FAIL0ignored. The exact one-case CAT/BODY readbacks retain the real Q2489 failure. Source restoration does not convert this failed diagnostic feedback into normal semantic acceptance.
+
+`EXECUTION1/ARTIFACTS.json:3` retains the actual lower libtest Cargo record. It occurs exactly in BUILD-1.stdout, whose build-finished success is true. The current diagnostic original and custody copy were independently hashed at73881528 bytes SHA25645b700f2eda5c9a39418a36c4727cf82c8a18f7f297835fc23ee76338be70c9c. Their actual selected executable path, crate, manifest, test profile and copy custody agree. The artifact remains temporary diagnostic purpose, not a normal lower role. No executable was run.
+
+No additional evidence-integrity defect, smell or nitpick is established in this correction. No current producer, provider, future source state or feature acceptance is certified. Only this new review file was written. No source, runtime, state, progress or HLD change occurred. Review phase ENDED.

@@ -1,5 +1,7 @@
 # 03, Architecture
 
+Word story source readers keep physical byte coordinates into the exact supplied input. The private Native displacement adapter accounts for the one leading UTF-8 signature consumed but not counted by the locked slice reader. Discovery, namespace scopes, fingerprints, marker spans and revision-tree joins share that coordinate domain. Actual-tag excerpts retain their existing parent-base and namespace-insertion translations exactly once. Python opening still performs its eager fallible owner inventory, and related paragraph edits retain their checked staged publication. This adapter grants no Source, grammar or mutation authority.
+
 An ordinary writer may preserve its existing complete block-vector Arc after every original block actually takes the unchanged reuse branch, exact cardinality and successful assembly under an unchanged final frame. Fresh blocks, frame refresh or fallback prevent preservation. This carries an existing identity without reminting an opening witness or granting Source authority.
 
 Comment anchor preparation may reuse an owned finite paragraph value after the exact fixed standalone reader has proved that complete input equal to existing immutable staged storage. Call-local paragraph and cell hints select advisory value storage, never physical or Source provenance. A direct paragraph retains one complete key. An eligible simple table retains one key per valid physical paragraph selector under one active Weak root, with no second AST or historical root map. Source ancestry is not certified by those hints, including incidental equal-value matches. Staged replacement detaches the current block's cell. Unchanged source traversal, location, flow and marker work remain authoritative.
@@ -8,7 +10,7 @@ Native current and opening model values share a private clone-equality witness o
 
 After the finite opening query qualifies a paragraph, it constructs its text directly from stored Text values in run/content order with a checked exact byte-capacity request. It keeps the ordinary accepted-run paths and retains the original text materializer as a conservative unavailable-size/variant fallback. This changes temporary materialization, not model loans, source authority or retained cache state.
 
-The iterative modeled-resource guard retains each newly enumerated borrowed child vector in its existing Finish step. Nonempty children stay local while standard iterator extension queues the same Enter values above a temporary empty Finish, then one checked installation moves the original vector into that logical slot before any step is processed. Empty children move directly into Finish. Actual enumeration, LIFO traversal, memo and first-refusal order stay unchanged. Original spare child capacity remains live until Finish or refusal, and no summary survives the call.
+The iterative modeled-resource guard retains each newly enumerated borrowed child vector in its existing Finish step. Nonempty children stay local while standard iterator extension queues the same Enter values above a temporary empty Finish, then one checked installation moves the original vector into that logical slot before any step is processed. A newly entered owner with no children records its summary at once, the summary its Finish would compute, without a Finish step (Q4348). Actual enumeration, LIFO traversal, memo and first-refusal order stay unchanged. Original spare child capacity remains live until Finish or refusal, and no summary survives the call.
 
 A proved standalone paragraph hit lends the existing immutable model root and checked paragraph selector through one ephemeral value owner. Literal misses retain their actual parsed paragraph inline. The immutable comment read drops these owners before reply publication, and snapshot reads keep their source alive through projection. Table loans retain the whole existing table root until the last loan drops, without copying it or storing a second AST.
 
@@ -18,6 +20,26 @@ A proved standalone paragraph hit lends the existing immutable model root and ch
 Word typed readers can borrow declaration-free inherited namespace slices during a lexical read. Their distinct scope policies and declaration validation remain local to the existing helpers. Persistent scopes retain owned storage, and laziness omits only pure binding-vector construction with no consumer. This allocation policy does not grant Source or writer authority.
 
 Native story scanner frames store exact p, r, rPr and t names as static byte views and own every other selected name. Resolver-selected and event-local selection remain with their original consumers, including eager Empty projections. Namespace, owner, Field and SDT classification and actual source validation remain independent of name storage. No frame borrows an event buffer or grants Source authority.
+
+## Comparison source and analysis ownership
+
+Comparison retains a source-faithful Word model beside its same-call analysis clone. Mandatory source snapshots and property lookup use original physical paragraph/run pointers. Drawing identity/relationship normalization, guard host projection and signature cleaning affect only derived analysis values. The closed transformation chain preserves the ordinary body/table/control paragraph traversal, without treating equal counts as correspondence authority.
+
+Related signatures retain actual owner-local/root source models and bindings, then normalize a shallow clone against that same physical part graph. Drawing-bearing root payloads can detach through copy-on-write, including a containing table or control payload. Those copies and both mandatory checked reads remain real work. Analysis equality grants no Source, writer, Field or cache authority. Downstream source-dependent publication keeps original or freshly parsed physical models.
+
+Source-qualified text-box host bodies have independent recursive guards. Their recorded host-only projection also clears the duplicate body from the existing formatting-preserving analysis copy. It retains the outer drawing and opaque envelope. Observing hyperlink checks retain their order, while this apply walk neither normalizes links again nor detaches a link-only slot. The formatting-ignored inspection path remains separate.
+
+A main-story unchanged text-box pair can retain its exact supplied publication when current-frame root/run/model ownership, complete physical field and namespace correspondence, positive internal image bytes/content type, and all bytes outside two modeled drawing identifier values agree. Only temporary analysis drawings lose those comparison identities. The proof does not strip Debug text or change Field/source equality and supplies no Source permission. Generic story frames receive no prepared-document operand. After the existing actual paired TextBox projector, the main attributed caller may lend its real source paragraph/run only for a whole singleton-origin reconstruction with complete selections and full clone equality. A separate produced-output proof compares only the qualified outer drawing ID, retaining every nested identity and other byte plus complete post-projection run equality. It returns the existing original publication before outer revision allocation.
+
+For default Run comparison with selected revisions, an already resolved rejection can supply one staged footnote absence fact. The existing normalized rejection must finish successfully after its exact candidate custody and tombstone projection, and its actual staged footnote part lookup must return absence. The fact belongs to that candidate and its selected identifier set. The later rejection destination check consumes it once and performs the original-side physical lookup at its original point. Note-bearing, empty selection, altered policy and unqualified paths keep the complete destination check. The original package equality and publication guards retain their order.
+
+## Ordinary furniture geometry
+
+The Word layout producer stores each furniture paragraph's style-resolved exact line height beside its existing shaped blocks and private paint facts. A complete finite group predicate admits fixed-height ordinary horizontal text frames only after checking all frame properties, each shaped paragraph and actual private field/annotation facts. Namespace declarations remain preserved metadata. Every present anchor lock, unsupported attribute, alignment, content kind or unavailable fact retains the existing path.
+
+Ordinary exact-frame paint uses its authored height directly through a concrete private paint authority. Rotated body paint retains its distinct face-metric authority. Neither mutates the shaped font size, raw line metrics, authored offsets or source XML. A qualified explicit-text footer's positive bottom overflow uses its declared fixed-height rectangle and physical page height. That single prepared rectangle supplies paint, body clearance and its square own-story reservation. The existing bounded stable-state/reflow solver owns origin changes and refuses repeated or unproved states before publication. Other frame, drawing, body and drop-cap policies remain separate.
+
+The private scalar is carried and accounted with existing cached furniture content. Existing source, style, font and notes freshness gates remain authoritative. The mechanism's local controls and original seven-case native qualification are distinct evidence obligations.
 
 ## Shared styles and cell edits
 
@@ -34,6 +56,171 @@ New-document caches also parse their actual emitted bytes once. Unchanged
 writer snapshots retain their live model and require no new parse or write.
 A failed parsed-model proof remains failed and the writer error is retried
 when that parsed model requires it.
+
+Full styles publication records actual successful emitter and retained-copy
+geometry in one fallible active property-layer row vector. Family, schema slot,
+parent generation and real occurrence identify a row. Grouped properties keep
+the last successful assignment, intentional vectors keep distinct item owners,
+and style scalar snapshots retain their existing first-owner policy. Nested
+paragraph, run, table, row, cell and section producers share their actual
+readers and writers. Raw extras gain no initial ownership from a later parse.
+A selected cached table replay performs its optional complete real read only
+after the old raw write succeeds. Unsupported cache input keeps the old bytes
+without optional ownership.
+
+Each complete style or defaults unit has one qualification attempt. Identical
+actual views and effective contexts use one real semantic reader. Distinct
+views or contexts use both real readers and temporary models, whose borrowed
+typed projection and assignment maps must agree. All temporary models and
+observations drop before the next unit. Failed captured reads retire their
+incomplete subtree and restore the previous frame without rebasing incomplete
+geometry or clearing an existing error. These are local reader/lifetime rules,
+not a global one-read, constant-memory or input-budget claim. Existing nested
+reads, numeric scratch, namespace scopes and actual Native parses still cost
+work and storage.
+
+Changed styles first produce the complete conservative bytes and replay the
+actual destination root. Native performs its old conservative read and proof
+and classifies append eligibility against those unchanged bytes before any new
+planning error or compaction can win. Qualified full publication may remove
+only an exactly redundant namespace declaration on the selected modeled unit
+or property root. The actual original producer declaration is eligible under
+that same rule. Unselected, opaque, foreign and direct fragment/Source bytes
+keep their existing preservation policy.
+
+A proved pure append keeps the exact current part and inserts only its new
+style suffix after the last original direct style. The classifier obtains the
+current bytes/model through its cache hit or mandatory read, so cache presence
+never selects output. Its canonical-root, local-style-scope, shape and
+conservative generated-length restrictions remain unchanged. Only omissions
+wholly inside the generated suffix apply. If that changes bytes, Native reads
+and proves the real suffix-compacted reference, then rereads the final append
+and compares it with that reference. Full compaction likewise reads and proves
+its actual final bytes. A mismatch refuses publication. The final read owns
+the cache model. An append has no emitted-model snapshot because its bytes are
+not the full writer's literal emission. Nonappend fallback uses the qualified
+full publication, while unchanged cache/no-op paths schedule no new full plan.
+No observation or cache value grants additional Source or Field authority.
+
+The retained related Word owners share the way the styles owner does. Numbering, footnotes,
+comments, comments-extended, glossary, settings, web settings, theme, font
+table and the whole identifier registry are each held in one `Arc`, so a
+staging clone shares every unchanged part. There is no retained endnotes
+model. Each actual mutable acquisition, including callbacks, local identifier
+transactions and lazy creation, detaches only that owner after its old
+preflight. Owned working copies, such as namespace-closed note and comment
+writers, still copy the payload. Public getters keep their borrowed or owned
+return types. Parsers, Source readers, flush comparisons and reopen carries
+keep their order and error policy. Sharing is never a Source or Field receipt.
+
+The private document root and the public direct body vector share too, and
+they landed together. `DocumentModel` holds `Arc<CT_Document>`. Its mutable
+gateway first retires the opening token and then detaches the root. The
+opening proof stays the separate token, and model equality compares payloads.
+`CT_Body.content` is `Vec<Arc<BodyContent>>`, so a root detach copies only the
+root and its vector of slot handles. Every body payload keeps its address,
+which keeps pointers captured before the existing mutable step valid. A
+root-only `Arc` would not, because it would move every payload. Each mutable
+body route detaches only the slot it changes. A route that republishes the
+main story from its source instead, such as the exact-anchor guard of a
+comment on text, a staged reopen or the field-owned bookmark patch, replaces
+every slot with a newly parsed payload. Whole-slot replacement installs a new
+handle, owned removals unwrap or copy, and discard consumes only unique
+payloads. Read-shaped cell routes keep their old outer mutable model access
+and look up cells through immutable counterparts of the nth cell helpers, with
+the same branch, count and work schedule, so lookup never detaches a slot.
+Fragment-owned vectors stay owned and are wrapped when installed.
+
+Two body slots can hold one payload allocation, for example after the public
+Native append installs the other document's slot handles twice. A slot
+position is the physical occurrence and a payload address is not. Every
+Native body reader therefore selects by occurrence: paragraph and table
+indexes resolve through `CT_Body::paragraph_slots` and `table_slots`, which
+pair each item with its direct body slot, and cell routes key a cell address
+together with its body slot. Pointer comparison stays only inside one slot's
+owned subtree. Template preparation scopes its physical paragraph map to one
+actual body root and slot, and the whole-document template writer registers an
+identical clone-pair group once when one current root and one frozen root
+both repeat, while one current owner related to two frozen identities keeps
+the old refusal. Comparison captures freshly parsed input models, so its
+address maps never meet a shared slot. The legacy text-box form listing walks
+every physical occurrence, in the order its setter counts them. The legacy
+form, text-box and content-control setters count each slot on its borrowed
+payload. They detach the slot that holds their target, and any slot whose
+borrowed count cannot prove that the setter neither reaches its target nor
+fails there. Such a slot runs the unchanged setter.
+
+Whole-model paragraph visitors that usually change nothing read each paragraph
+borrowed, in the same order as the mutable walk, and detach a slot, or the
+footnotes, comments or glossary owner, only when they write a changed value.
+Field normalization, numbering canonicalization and restore, relationship
+remapping, the append numbering remap and authored drawing relationship
+remapping work this way. Body text replacement, literal and regex, checks and
+replaces each paragraph on its borrowed payload, in the same order and with the
+same first error, and detaches only a slot whose paragraph it changes. A
+changed direct paragraph slot that is still shared receives a new handle, so
+its old payload is not copied first. Bookmark
+id canonicalization computes the marker remap and its projection refresh on
+the borrowed paragraph and detaches a slot only when either would change the
+paragraph. A paragraph whose markers came from a document parse still detaches
+on its first refresh. The refresh records the isolated paragraph's Word prefix
+scope in each marker, a field that marker equality ignores and later marker
+reparses read, so it cannot be skipped. An unchanged authored id set keeps
+the identifier owner shared. When a remapped marker sits inside a retained
+legacy form field, canonicalization instead patches the serialized document
+and reparses it. The marked-paragraph prefilter also admits a paragraph that
+holds a raw bookmark record in any raw slot, including one the paragraph
+writer never emits, so the walk stays exact.
+
+The comment anchor walk searches each paragraph borrowed and detaches only
+the anchored slot. Both public comment routes still end with every body slot
+newly parsed, as at Base. `add_comment_on_text` and `move_comment_to_text`
+run the exact-anchor guard, which republishes the main story from its
+namespace-restored source, and moving also reopens the staged document.
+
+Call-local working copies follow the same rule, with one recorded exception.
+The layout input copy detaches only a section paragraph whose even references
+it strips or whose inherited header and footer references change, and its
+semantic and physical projection passes skip every slot that holds no
+revision, raw record, drawing or alternate drawing. The layout engine's
+revision projection over its input clone, and the text-box body projection
+inside revision content, skip every slot that holds no revision and no
+drawing. The comparison cleaning pass detaches only a paragraph holding its
+empty property source record, and the drawing visitor detaches only a slot
+that holds a drawing. The masked story copy used to collect opaque
+relationship ids detaches only a slot that holds a drawing, or whose
+hyperlinks or section references carry a masked relationship. The comparison
+guard records its host and field observations from each original slot without
+a copy. Its inspection copy exists only when formatting is ignored, and only a
+slot whose hyperlink ids or text-box hosts the projection rewrites detaches
+there.
+
+The exception, recorded as INT clarification 1 of the F-X298 plan, is imported
+fragment bodies. Their default preparation inserts paragraph properties where
+a paragraph has none and pins inherited run properties, so it changes nearly
+every paragraph-bearing slot. The fragment keeps its opening model through
+staging, and later fragment reads may consult that retained parse, so every
+slot is shared when the walk starts and the walk copies each one. At Base the
+opening pair copied the whole model when the fragment was opened instead.
+
+Scalar cell paragraph location keeps its staging clone, early physical cell
+selector and real document writer before scanning source owners. It consumes
+the complete initial owner scan and first legacy route, including its required
+typed reader. A call-local effect fact is set before each actual typed control,
+revision, simple-field or complex-field dispatch. Only zero dispatch permits
+later reuse of those exact immutable inventories. An admission that returns
+false does not erase its reader effects. Other paths retain the original
+ordered reader and nth traversal.
+
+Qualified typed address inventories follow physical Table, Row, Cell and
+Control preorder, including nested and equal-boundary control order. Bad
+boundaries, unavailable correspondence or fallible reservation decline the
+optional view. Raw addresses are compared only within the owning staging
+candidate, never dereferenced or retained. The first real mutable gateway
+retires its opening-copy proof at the existing route boundary. Selection still
+reacquires the facade paragraph count, sorts controlled paragraph spans in
+physical order, checks modeled/source cardinality and performs the final
+checked paragraph snapshot. The plural locator remains a distinct operation.
 
 Direct physical cell paragraph edits resolve the immutable reader location and
 require its paragraph count to equal the direct paragraph count. They edit a
@@ -89,9 +276,79 @@ eligibility, including effective inherited or direct outline9 suppression.
 An unavailable owner is an explicit refusal, not a fabricated suppression fact.
 No additional cascade, flag, counter or per-field source scan is introduced.
 
+## Word shaping permission and physical body context
+
+Native Word resolves document compatibility permission before each actual engine
+consumer or transfer. FontManager owns the exact optional pair permission and
+its shaped-work lifetime. Changing it clears shaping memo entries. The Word
+Engine clears retained and pending paragraph, table, furniture and restart work,
+context and result-local scratch before another read. Identical configuration is
+a no-op. Conditional transfer compares the actual donor permission before taking
+it, as well as the existing complete input, aliases and pending-work guards.
+There is no second policy field, capability cache, epoch or retained font proof.
+
+Ordinary body lines take the generic Word metric restoration in initial layout
+and in reflow. No physical hhea ascent and descent redistribution applies to
+them. Paragraph cache keys carry only the singleton script role. Detached and
+unclassified consumers cannot infer body role from equal text.
+
+The finite singleton script route joins current Source affiliation with the
+known one-paragraph reader/writer constructor and the final layout-input owner.
+Native first performs the independent wrapped fragment reader and existing type
+checks. Only the checked sole direct source span, together with the unchanged
+plain constructor chain, permits borrowing the actual final input element.
+Engine requires physical element membership in that same input. Equal cloned
+blocks retain the independent route. No source read, revision projection or
+resource admission is replaced by this ownership proof.
+
+## Immutable font base and retained cache ownership
+
+`oxml-layout` owns one immutable process bundled font base. Its first use
+registers the 32 built-in faces, in their existing order, through
+`fontdb::Database::push_face_info` with checked-in metadata, so it parses and
+inflates nothing. Every deterministic or normal `FontManager` receives a clone
+of the database metadata only. Caller, embedded, alias, system and permission
+state and the shaping memo stay manager-local.
+
+The built-in bytes ship as zlib streams beside their original TTF files. The
+crate-private source registry in `bundled_fonts.rs` holds one lazy source
+allocation per face, typed to reach its decoded slot and erased as the exact
+`Source::Binary` `Arc` that every registered face carries. A face inflates once
+per process, on its first actual byte request, whether that comes from face
+selection, a fontdb `AsRef` request, `Debug` or the public all-face
+`bundled_font_data`, and every later request shares that owner. Face selection
+recognizes a registered source by `Arc` identity only. Recognition reads the
+registry with `get`, so a caller-only lookup never creates it. The base, the
+registry and up to 32 decoded owners are process roots that intentionally
+survive the last document, and memory accounting must count them.
+
+The shaping memo and the Word engine's retained paragraph cache each keep their
+payload queue and gain only a disposable sorted `(fingerprint, ordinal)` index
+over that queue. The index is a collision filter, not a key. It is admitted
+only into unused tier and aggregate space, it never evicts payload, and every
+queue, context, permission, pending or restart headroom mutation drops it
+first. The same drop resets a count of old-scan visits. A lookup builds the
+index only when the queue holds more than the probe length, 24 shaping rows or
+26 paragraph rows, and that count has reached `6 * n * (ilog2(n) + 1)` for n
+rows, a ceiling on the build's rows and sort comparisons proved for the pinned
+toolchain's standard library sort and requalified when that toolchain changes.
+Until then, and after a declined admission, which is tried once per drop,
+lookups use the old scan.
+
+The engine also owns one optional sidecar of sorted `(retained ordinal, Weak)`
+rows for restart body entries. A row is created only after the old identity
+writer, note extraction, complete entry and payload admission succeed for a
+plain paragraph or table owner, and it names that actual input `Arc`. The rows
+are replaced and cleared with the restart record and on permission change.
+Each public layout wrapper binds its complete result and clears only the rows
+on any error, including early preparation and source errors. A `Weak` keeps
+the owner's backing allocation after its last strong reference drops and makes
+a later `make_mut` move the value to a new allocation, so the rows carry an
+explicit charge.
+
 ## Owned publication and causal paths
 
-Checked Word body insertion shares native namespace replay policy across the four Rust `try_` methods and the existing Python insertion publishers. The guard runs before model, layout or owner revision changes. Its cached answer is invalidated before mutable model access that clears layout, and when the main source changes. A cold proof can clone and replay the body. This is not a constant-time claim.
+Checked Word body insertion shares native namespace replay policy across the four Rust `try_` methods and the existing Python insertion publishers. The guard runs before model, layout or owner revision changes. Its cached answer is invalidated before mutable model access that clears layout, and when the main source changes, including a text replacement that rewrites the main part, or only a header or footer part, and re-parses the main part. A cold proof can clone and replay the body. This is not a constant-time claim.
 
 `oxml-py-support` owns captured path authority, owner scopes and prepared
 revision publication. It does not own native presentation objects or keep a
@@ -108,9 +365,11 @@ columns. Candidate revision matching indexes current owner routes and retains
 all admissible parent matches until descendant matching completes. Body-slot
 and projection fallback classes remain distinct because their pairwise match
 relation is not transitive. Earliest matching old ownership determines retained
-scopes. No historical owner registry is introduced. Active Word publication keeps a current `WordPieces` cache of one vector of body blocks and one vector of physical parts. Each record is a concrete `Arc`. Its model value is immutable shared ownership. A qualifying cold plain-paragraph batch lends an existing writer-proved model Arc only after complete current/opening/context and per-slot equality checks. A valid full writer proof without a retained block record keeps the same successful facts and original model copies. It lends no containing record, source bytes, frame, receipt or historical opening. Other producers own their actual cloned values. Retiring a piece therefore releases its value independently of unrelated old source state. Reuse requires the current body context and equal block value. A field, a tab stop or a bookmark excludes that block. A duplicate physical part or a failed piece proof uses the full inventory. Physical part identity compares resolved target names without ASCII case distinctions, matching OPC lookup. A changed existing context uses the full inventory before publication, except that read facts may survive order-only changes to unique retained root namespace declarations and effective body bindings. The part, model namespaces, root attributes, body declarations and edit-eligibility flag stay exact, and every name/value pair is unchanged. Duplicate names, changed bindings or other metadata retain the full fallback. Source and writer equality remain ordered. An initially absent context may build fresh pieces. A changed existing body context uses the old full reader before publication. A document with no cached context remains a cold piece read. A prepared publication installs the pieces assembled for that candidate. An unprepared property install clears that cache. Returned paragraph and table owners read the prepared indexes when they exist and otherwise use the existing native route. The conservative document epoch for regular runs is unchanged. An opened Word package keeps one shared record of that opening. Unchanged main reuse requires the opened bytes, the namespace context, successful serialization equality and cached parsed-model equality. A nonempty pending relationship hold for the current main owner uses the whole canonicalization, which keeps its cleanup for an expired hold, a still-live unreferenced hold, and a now-referenced hold. A checked reopen skips ZIP staging only for literal `PackageReadLimits::UNBOUNDED` on a trusted byte-opened baseline. A new document, an in-memory package, a Flat OPC first commit, a limited reopen and a failure hook keep the checked ZIP path until a later legitimate save and byte open. Reuse copies the current main parse, nested namespace owners and canonicalization, including a cached failure, into a new opening record when the main bytes, name, namespace frame and relationship dependencies match. Relationship facts and identifier categories stay checked for that opening. There is no historical chain of openings. Debug counters record namespace input bytes and reopen input bytes. A changed header story records nonzero identifier input bytes when the main part is unchanged. Child-part staging is not part of this record. Direct body addressing uses the shared document writer. `to_xml_with_body_spans` returns the same bytes and errors as `to_xml`, including the conditional `w14` declaration. The main-body address cache stores XML-only facts. Reuse requires the same head and tail and exact aligned child bytes. A scan is eligible only when one body frame covers the scanned range. A second body, or a raw span that crosses a body child boundary, uses the checked full reader. A split raw paragraph that stays inside one body frame still uses that fallback. Prefix and suffix reuse keeps occurrence and order. `MainBodyScans` is one retained address scan record. It is independent of the parsed opening record and exists for a new document that has no opening record. Both reopen routes carry that address-read memo under an exact current writer frame. Each lookup aligns exact current child bytes before reusing a fact, so a changed child is rescanned while unchanged neighbors remain eligible. A changed partition invalidates the body fingerprint. The carry step uses the existing qualified writer partition. Direct modeled paragraph lookup uses the checked direct-body route, while controlled paragraphs retain their two-segment lookup. There is no history chain. `direct_body_item_location` stays hidden. The piece cache still excludes a field, a tab stop or a bookmark by model. Addressing does not copy those typed facts. Its XML facts come from the fresh serialization. Address-scan facts remain separate from serialization and retained-source proofs. Equality-only writer checks can consume the existing record without assembling a complete output when resource limits, the exact frame, every current child and its private facts qualify. This optional comparison requires an explicit `w14` root declaration. Other cases serialize through the established path. An opening keeps its independently qualified writer record in the existing serialized slot before an older carried record. This is writer provenance and does not supply unread source facts. Owned main output may copy an existing opening normalization only after resource admission, the block-proof switch and complete current writer-byte equality succeed. It returns a writer-only record without retained-source part identity. Every failed or unavailable proof uses the established serializer. No retained output copy is added, and the actual owned-byte copy remains linear work. Each immutable body block also stores the exact case-sensitive field-token substring result for its owned bytes. Constructors compute it, byte replacements create a new block, and frame-only copies retain it with identical bytes. It avoids repeated lexical scans in writer, read, scoped and namespace qualification. It does not replace current mutable-model checks or grant parse, source, writer or namespace authority. The independent whole-item owner scanner remains unchanged. This inline fact belongs to the existing Q22 body-scan memory layer. Picture inventory reuses each current immutable source owner for embedded relationship validation, while the public relationship API still validates the story and fingerprint first. Scoped replacement selects retained physical owners from its already checked canonical view within one immutable candidate phase. Control XML indices assign dense append-position IDs and close elements through checked direct lookup. No historical inventory or cache is added.
+scopes. No historical owner registry is introduced. Active Word publication keeps a current `WordPieces` cache of one vector of body blocks and one vector of physical parts. Each record is a concrete `Arc`. Its model value is immutable shared ownership. A newly constructed body piece holds the current body slot allocation itself and copies no block model. That covers cold and changed pieces, the inserted piece of a prepared body splice, taken from the slot after the Native insertion, and the replacement piece of a local cell edit, taken from the installed slot. A qualifying cold plain-paragraph batch supplies owner facts only, after complete current/opening/context and per-slot equality checks. It lends no model, containing record, source bytes, frame, receipt or historical opening. A retained piece keeps its whole old record. When the current slot holds an equal value in a different allocation, the piece keeps its old allocation and is never rebound to the current slot. Reuse requires the current body context and equal block value. Alignment accepts the same allocation without comparing payloads only for pure primitive data, meaning raw bytes or a paragraph without properties, markers, controls or other typed children whose runs hold only text, tabs, breaks, symbols and special characters. Every other block, and an equal value in a different allocation, runs the payload equality and the old qualification guards. A shared allocation is never a Source, Field or ownership receipt. A field, a tab stop or a bookmark excludes that block. A duplicate physical part or a failed piece proof uses the full inventory. Physical part identity compares resolved target names without ASCII case distinctions, matching OPC lookup. A changed existing context uses the full inventory before publication, except that read facts may survive order-only changes to unique retained root namespace declarations and effective body bindings. The part, model namespaces, root attributes, body declarations and edit-eligibility flag stay exact, and every name/value pair is unchanged. Duplicate names, changed bindings or other metadata retain the full fallback. Source and writer equality remain ordered. An initially absent context may build fresh pieces. A changed existing body context uses the old full reader before publication. A document with no cached context remains a cold piece read. A prepared publication installs the pieces assembled for that candidate. An unprepared property install clears that cache. Returned paragraph and table owners read the prepared indexes when they exist and otherwise use the existing native route. The conservative document epoch for regular runs is unchanged. An opened Word package keeps one shared record of that opening. Unchanged main reuse requires the opened bytes, the namespace context, successful serialization equality and cached parsed-model equality. A nonempty pending relationship hold for the current main owner uses the whole canonicalization, which keeps its cleanup for an expired hold, a still-live unreferenced hold, and a now-referenced hold. A checked reopen skips ZIP staging only for literal `PackageReadLimits::UNBOUNDED` on a trusted byte-opened baseline. A new document, an in-memory package, a Flat OPC first commit, a limited reopen and a failure hook keep the checked ZIP path until a later legitimate save and byte open. Reuse copies the current main parse, nested namespace owners and canonicalization, including a cached failure, into a new opening record when the main bytes, name, namespace frame and relationship dependencies match. Relationship facts and identifier categories stay checked for that opening. There is no historical chain of openings. Debug counters record namespace input bytes and reopen input bytes. A changed header story records nonzero identifier input bytes when the main part is unchanged. Child-part staging is not part of this record. Direct body addressing uses the shared document writer. `to_xml_with_body_spans` returns the same bytes and errors as `to_xml`, including the conditional `w14` declaration. The main-body address cache stores XML-only facts. Reuse requires the same head and tail and exact aligned child bytes. A scan is eligible only when one body frame covers the scanned range. A second body, or a raw span that crosses a body child boundary, uses the checked full reader. A split raw paragraph that stays inside one body frame still uses that fallback. Prefix and suffix reuse keeps occurrence and order. `MainBodyScans` is one retained address scan record. It is independent of the parsed opening record and exists for a new document that has no opening record. Both reopen routes carry that address-read memo under an exact current writer frame. Each lookup aligns exact current child bytes before reusing a fact, so a changed child is rescanned while unchanged neighbors remain eligible. A changed partition invalidates the body fingerprint. The carry step uses the existing qualified writer partition. Direct modeled paragraph lookup uses the checked direct-body route, while controlled paragraphs retain their two-segment lookup. There is no history chain. `direct_body_item_location` stays hidden. The piece cache still excludes a field, a tab stop or a bookmark by model. Addressing does not copy those typed facts. Its XML facts come from the fresh serialization. Address-scan facts remain separate from serialization and retained-source proofs. Equality-only writer checks can consume the existing record without assembling a complete output when resource limits, the exact frame, every current child and its private facts qualify. This optional comparison requires an explicit `w14` root declaration. Other cases serialize through the established path. An opening keeps its independently qualified writer record in the existing serialized slot before an older carried record. This is writer provenance and does not supply unread source facts. Owned main output may copy an existing opening normalization only after resource admission, the block-proof switch and complete current writer-byte equality succeed. It returns a writer-only record without retained-source part identity. Every failed or unavailable proof uses the established serializer. No retained output copy is added, and the actual owned-byte copy remains linear work. Each immutable body block also stores the exact case-sensitive field-token substring result for its owned bytes. Constructors compute it, byte replacements create a new block, and frame-only copies retain it with identical bytes. It avoids repeated lexical scans in writer, read, scoped and namespace qualification. It does not replace current mutable-model checks or grant parse, source, writer or namespace authority. The independent whole-item owner scanner remains unchanged. This inline fact belongs to the existing Q22 body-scan memory layer. Picture inventory reuses each current immutable source owner for embedded relationship validation, while the public relationship API still validates the story and fingerprint first. Scoped replacement selects retained physical owners from its already checked canonical view within one immutable candidate phase. Control XML indices assign dense append-position IDs and close elements through checked direct lookup. No historical inventory or cache is added.
 
-Word checked replacement and configured picture insertion have consuming internal bridges for an already private owned candidate. The borrowing Rust route and consuming bridge share each actual checked transaction body. The bridge retains the real source package and invalidation flag and moves complete engine mutexes into temporary commit authority. Native commit and the bridge use the same signature and engine finalizer. There is no second typed model copy merely to privatize that owned candidate again. The binding still prepares the full conservative revision before installing it. A private borrowed main-read view shares actual canonical bytes, writer facts and checked spans only during the immutable scoped proof and reopened picture selection phases. It cannot cross a model, package, identifier or namespace mutation. No persistent model-success stamp or additional retained cache is introduced. Production read-phase reporting separates current writer calls, normalized opening copies, canonical record copies, namespace replay outputs, normalized retained/current/restored model outputs, masked rewrites and occurrence writers. Only the successful optional proof's audited debug whole-reference comparison is paused. Force-off and private-tab production fallbacks must expose their actual work and are not held to the qualified one-canonical-producer bound. Splice reporting requires actual successful preparation and consumption, counts every mandatory final owner index visit, and separately counts general-publication index visits. Pinned cold/warm 100/1000 six-run controls require one consumed packet, exact post-edit owner cardinality in the mandatory index, and no general-publication index work. An empty reopened document has no body-story owner, so its actual public insertion must decline the packet after classifying the section and expose all three general-publication index visits. Append paragraph and table survivors retain their existing contract while held ordinary runs become stale. Scoped normalization shares only work already executed on identical immutable bytes and frame. The first and second actual writer outputs must both equal the canonical child before repeating the right rounds can be omitted. Only the fresh producer builder can lend an actual checked source read, with complete partition and namespace provenance. Private owners and field-bearing children or frames retain the old rounds because field parsing allocates source identities. No new model cache or binding API is introduced.
+Word checked replacement and configured picture insertion have consuming internal bridges for an already private owned candidate. The borrowing Rust route and consuming bridge share each actual checked transaction body. The bridge retains the real source package and invalidation flag and moves complete engine mutexes into temporary commit authority. Native commit and the bridge use the same signature and engine finalizer. The batch replacement bridge edits the consumed document in place rather than reopening it, so it first drops the completed normal and deterministic layouts, as `clone_for_staging` does, and only the reusable engines carry across. There is no second typed model copy merely to privatize that owned candidate again. The binding still prepares the full conservative revision before installing it. A private borrowed main-read view shares actual canonical bytes, writer facts and checked spans only during the immutable scoped proof and reopened picture selection phases. It cannot cross a model, package, identifier or namespace mutation. No persistent model-success stamp or additional retained cache is introduced. Production read-phase reporting separates current writer calls, normalized opening copies, canonical record copies, namespace replay outputs, normalized retained/current/restored model outputs, masked rewrites and occurrence writers. Only the successful optional proof's audited debug whole-reference comparison is paused. Force-off and private-tab production fallbacks must expose their actual work and are not held to the qualified one-canonical-producer bound. Splice reporting requires actual successful preparation and consumption, counts every mandatory final owner index visit, and separately counts general-publication index visits. Pinned cold/warm 100/1000 six-run controls require one consumed packet, exact post-edit owner cardinality in the mandatory index, and no general-publication index work. An empty reopened document has no body-story owner, so its actual public insertion must decline the packet after classifying the section and expose all three general-publication index visits. Append paragraph and table survivors retain their existing contract while held ordinary runs become stale. Scoped normalization shares only work already executed on identical immutable bytes and frame. The first and second actual writer outputs must both equal the canonical child before repeating the right rounds can be omitted. Only the fresh producer builder can lend an actual checked source read, with complete partition and namespace provenance. Private owners and field-bearing children or frames retain the old rounds because field parsing allocates source identities. No new model cache or binding API is introduced.
+
+The Python Cell picture entry borrows the original document through Native staging and prepares one private candidate. The Native finalizer uses the original package and signature invalidation state with cold layout engine slots. Shared picture preparation supplies the candidate inventory when it succeeds. An explicit preparation decline uses the ordinary inventory once, and a collector error returns directly. The binding prepares the Conservative owner revision before installing the candidate and its inventory. The Python Document picture entry continues through its own consuming staged bridge.
 
 A fresh producer record may avoid normalization only after its complete actual source model equals the current immutable document and its independent canonical record requalifies the current writer against actual writer bytes. Source and writer frames, resource admission, reusable private facts and field absence remain checked. Unavailable or unequal proof retains the existing normalization path. This record supplies actual source reads with staged=None, never a manufactured generic correspondence memo. No retained cache or public interface is added.
 
@@ -170,6 +429,12 @@ preserved raw children are stored in boxes, so a direct removal shifts
 pointers.
 
 Python Word owner lookup uses derived indexes over the current inventory.
+A prepared revision finds its selected owner in that owner's route bucket and
+takes the lowest matching owner index. Local updates can reorder a bucket and
+hash collisions place other routes in it, so every member is compared. A route
+missing from its bucket falls back to the linear search, and debug builds
+compare both answers. Owner placement and the index rebuild after a splice
+still visit the whole inventory.
 Plain paragraph XML prepares only the selected content/property scopes and
 its exact run owners before native mutation. An empty plain paragraph can
 acquire direct runs locally, with newborn scopes, storage and route buckets
@@ -255,6 +520,14 @@ source bytes and captured authority on refusal.
 An isolated legacy field can retain Word's own-name bookmark with its start after the pure begin run and its end after the pure end run. The start remains in the field's physical source, while direct, accepted and tracked bookmark endpoints surround the virtual field run. The exact paragraph namespace frame stays with the projection, and local scopes continue to shadow it. A conflicting generated writer binding or partial or ambiguous interior range keeps the untyped source. Authored bookmark renumbering that reaches a legacy-bearing paragraph uses the whole XML patch and reparse path, preserving both physical markers. One own-bookmarked FORMTEXT TextInput can retain a single complex ordinary TIME, DATE or formula leaf in either its cached result or one direct instruction argument, never both. The instruction variant has no extra literal operand or nested switch argument. A result child follows existing effective display and parent override policy. An instruction child does not replace the outer saved current, including outer5.00 versus inner raw instrText5. Reset metadata and distinct parsed source identities stay unchanged. Candidate bytes decide a same-current no-op, so a missing or custom display can still require canonical repair. A missing physical cache run is materialized before the unchanged pure end-marker run, preserving the admitted own-bookmark boundary and end-run formatting and namespace scope. Non-namespace run owner attributes stay on the original run. Checked publication compares ordered legacy part, ordinal, name and kind before and after reopen, then verifies current value. Ordinary field count may change when a result child is literalized. An explicit different parent assignment writes a literal current, removing a result child but retaining an instruction child and its configuration. Canonical reconstruction that would lose a source-owned bookmark refuses before checked publication. This adds no evaluator, clock or interpretation of inner instrText.
 
 Modern form fill, reset, protect, protection set, and protection remove clone one package candidate, validate it, allocate returned results, and publish once. Read, no-op, and refusal leave the source scope unchanged. A changed owner follows the ordinary staleness policy and is not revived. Private `WordPublication::ModernFormValues` is only that new path. Content-control binding, the legacy form setter, and signing keep their existing publication. `localScopeCommit` keeps the document epoch, so only unproved states retire. Exact `stories` and `story_item_snapshots` stay. The proof serializes and validates the whole package. It does not claim part-local or constant-time publication, and it keeps no second model or retained history.
+
+Binding root ownership stays with the Python root object. Held children borrow
+it through fallible checked guards, so a conflicting access raises the existing
+`RuntimeError` channel rather than panicking. Native open, save, serialization
+and PPT structural candidate edits run detached from the interpreter while the
+root guard of the calling method stays live. Python conversion, callbacks,
+owner preparation, result allocation and publication remain attached and keep
+their order. The native facades gain no lock, and their API is unchanged.
 
 ## Three families, one workspace
 
@@ -771,14 +1044,55 @@ and every unmodelled property remain in their original schema slots. The
 and run properties from the final direct, style, and numbering identities. It
 does not maintain a second reader model.
 
-Checked table merge concatenates substantive cell content in row-major order.
-It drops only a single paragraph with no content beyond properties and root
-attributes. Nontext and opaque children, nested tables and multiple empty
-paragraphs remain content. An all-empty merge keeps the origin paragraph and
-its formatting. New row and column cells continue the source cell's last
-paragraph properties and mark formatting, with direct last-run formatting as
-the fallback for an absent mark. List, section and paragraph revision ownership
-are excluded. New split-cell paragraphs retain their separate default format.
+Checked table merge concatenates retained cell content in row-major order.
+It drops a sole content-empty paragraph only when its current direct properties
+and selected inherited context prove ordinary formatting. Revision, section,
+numbering, unresolved style and opaque source state retain the complete
+paragraph. Nontext children, nested tables and multiple empty paragraphs remain
+content. An all-ordinary-empty merge keeps the origin paragraph and its format.
+Mutable Table, Row and Cell handles borrow the owning document's current styles
+and optional settings table style through every direct, related and nested
+constructor. Merge reads the actual paragraph and selected table at operation
+time, without a cached decision or materialized inherited formatting.
+
+The current finite property guard and selected retained source are independent
+conjuncts. Document defaults, complete default paragraph chains, selected or
+default table chains and conditional layers must all be proved ordinary.
+Qualified source ownership, physical multiplicity and the finite child grammar
+are checked on the existing capsules. Missing or ambiguous proof retains the
+paragraph without adding a merge error. Source-only grammar acceptance never
+waives the unchanged current typed property guard.
+
+Checked span growth and row-omission increases combine their original direct
+cell admission with that same current context proof. Finite formatted span
+admission and exact-default omission admission remain separate. Context is
+read lazily within a consuming edit and discarded on return. Narrowing,
+restoration and no-op edits do not acquire a new context gate.
+
+New row and column cells continue the source cell's last paragraph properties
+and mark formatting, with direct last-run formatting as the fallback for an
+absent mark. List, section and paragraph revision ownership are excluded. New
+split-cell paragraphs retain their separate default format.
+
+Horizontal span growth shares the lone-paragraph payload comparison with
+merge, then applies its narrower ordinary-format property guard. That guard
+classifies every current paragraph and paragraph-mark field explicitly and
+reconstructs qualified nested formatting without source tokens. Indirect
+styles, numbering, sections, revisions and opaque property capsules do not
+qualify. The surviving paragraph is never stripped or normalized. Width-only
+consumed cell metadata remains required. Leading and trailing row omissions
+retain the exact-default paragraph rule. Merge has its own context-aware
+retention policy and does not widen either operation's consumption domain.
+
+The Native table boundary helpers own direct-cell insertion and removal for
+span and row-omission edits. Raw row children and admitted row controls move
+together, including the terminal boundary. Removal concatenates the preceding
+boundary before the following one and offsets following controls by the
+preceding raw count. Explicit insertion ties keep leading children before
+restored leading cells, while span and trailing restoration place cells before
+following children. Existing column and split callers retain their previous
+tie. Content admission, first errors and validated candidate publication remain
+operation-specific.
 
 `CT_PPr` types the complete authored paragraph-property set. Text frame
 placement, line-number suppression, document-grid right indentation, contextual
@@ -1266,8 +1580,23 @@ raw sidecar positions retain exact serialized order. Simple TOC fields inside
 accepted insertions and move-to revisions stay unchanged and contribute one
 diagnostic each.
 
-Rebuild changes no instruction or source paragraph content. Byte-position XML
-edits insert only newly owned bookmark markers and replace only the span after
+Explicit rebuild also admits one adjacent heading-simple TOC in a paragraph
+that is directly in the main body, only when no complex TOC owner is present.
+The original package preparation and complete ownership/diagnostic scans run
+first. A finite qualified source grammar proves the sole field, absent/empty
+or single-spacing paragraph properties and ordinary text cache before a
+fallible fragment reader is called. The instruction requires one explicit
+heading range and optional argument-free h/z switches.
+Unsupported, duplicate, wrapped, locked or unproved shapes retain their old
+cache and diagnostic behavior. Exact adjacency excludes outside whitespace.
+The independent candidate converts only that simple envelope/cache to balanced
+complex markers with an empty result, preserving the decoded instruction,
+paragraph shell and neighbors. Prepared reopening feeds the existing complex
+rebuild pipeline, and only its fully successful final candidate is committed.
+
+Rebuild preserves decoded instructions and heading source content. For complex
+owners, byte-position XML edits insert newly owned bookmarks and replace only
+the span after
 the TOC separator run through the run containing its matching end marker.
 Ownership scanning requires expanded-name Word ancestors, a recognized typed
 paragraph path, and field markers as direct children of typed Word runs.
@@ -1325,8 +1654,9 @@ substituted only at their unique owned result offsets. Bookmark ids and names
 are allocated lazily, including the final representable id when it is the next
 free value.
 Unsupported valid TOCs stay unchanged and append their exact retained-display
-message to the report in physical source order. Simple TOCs contribute the
-same ordered report without mutation. The compatibility diagnostic count is
+message to the report in physical source order. Simple TOCs outside the finite
+adjacent heading form contribute the same ordered report without mutation. The
+compatibility diagnostic count is
 derived from that collection. Malformed ownership, ambiguous bookmarks,
 missing selected bookmarks,
 layout failure, or serialization failure rejects the whole staged operation.
@@ -1475,6 +1805,31 @@ last paragraph, whose mark remains. Resolution stages every affected package par
 selected descendants before their enclosing subtree, reparses the complete
 candidate package, and commits once only after validation succeeds.
 
+Cell comparison keeps the indexed owner algorithm when content counts and
+pairwise child kinds agree. Its complementary route aligns supported paragraph
+changes inside the retained physical cell. Every nested table or typed control
+is paired in order, with no crossing of those barriers to complete a field.
+Both actual source frames qualify the modeled children and interior whitespace.
+The original cell shell, properties, grid context and neighboring owners remain.
+Child leaf publications stay local until terminal paragraph marking finishes.
+An unchanged source-tail proof remaps any changed paragraph prefix, then final
+entry lengths establish each cell-relative byte range exactly once.
+The actual paired run publisher returns its generated deletion arm and allocated
+revision id only while observation is active. Source-qualified original typed
+leaves become observed deleted-text leaves under that same generated wrapper.
+Their physical left owner and scalar interval join the existing action ledger,
+while retained leaves keep their existing publication and coordinate transport.
+Before paired resolution, each deleted observation must belong to its actual
+containing generated deletion selected by that invocation's temporary id set.
+
+The private paired-textbox resolver admits observed paragraph merging only for
+Accept with an explicit id set and a proved contiguous paragraph chain under
+one immediate qualified cell. Every observed item is a qualified text leaf of
+an actual run. Safe gaps, direct property placement and a retained terminating
+paragraph are required before rendering. Only each newly rendered append's
+updates move to its parent frame. Ordinary resolution and all other observer
+scope, parent and publication-root refusals retain their existing policy.
+
 Comparison equality ignores physical partitions of adjacent text runs with equal
 run properties, including their explicit presence. Fields, drawings, markers,
 opaque children and inline shells retain their boundaries and ordering. Equal
@@ -1483,12 +1838,97 @@ granularity. Word alignment follows logical words across those plain runs while
 retaining each scalar's actual source owner. A changed word beside a split
 unchanged word produces only that word's deletion and insertion. Actual edits
 at run and character granularity retain their existing policies.
+Ordinary Word comparison retains that scalar alignment while compacting its
+emission partition. A stretch has one action, shell segment, physical source
+run-owner pair, exact run properties, typed text ordinal and contiguous explicit
+Unicode scalar selections on each participating side. Ignored units, raw
+children, drawings and non-text atoms remain cuts. Joining a text selection
+retains the actual source space policy, adding preservation only for a new
+whitespace edge. It does not combine temporary scalar space flags. Actual
+source selectors and the existing publication and partition validators remain
+authoritative. Whole Word fallback and control or paired-leaf publication keep
+their existing emission policy.
+Selected comparison text fragments use the checked Text or DeletedText model as
+the decoded Unicode scalar authority. A depth-one sequence of Text and
+GeneralRef events can supply that leaf. Selection retains the qualified source
+shell and escapes the selected scalars once, adding xml:space preservation for
+a new whitespace edge. Other mixed events remain outside this selected-leaf
+grammar. Checked parsing precedes shape and scalar-range checks, and physical
+owner publication remains independently qualified.
+
 The protected-owner exception requires actual equal typed content and formatting
 under every caller ignore policy, including zero-width formatting facts. It also
 requires the existing source-residual equality. Only physical run partitions may
 differ when that owner is preserved byte for byte.
 The equality view follows typed table, row, cell and control children, retaining
 exact container shells and ordered child positions.
+
+A physically final matched paragraph may enter a bounded whole-owner
+replacement when exactly one side gains or loses supported hyperlinks. The
+operation retains both actual source strings and inherited scopes by owned
+value before mutable publication. Existing complete-field carriage remains
+first, and shared markers, unproved source, opaque boundary payloads and
+unsupported controls do not gain admission. The deleted owner is immediately
+followed by the inserted final owner. Their existing mark assembly retains the
+final terminator and orders insertion before deletion on the old mark.
+
+The source-qualified cell emitter also consumes this actual optional terminal
+witness. Ordinary structural cell alignment supplies no witness. Each admitted
+side restores its own lexical hyperlink envelope around the generated tracked
+children before concatenation and physical leaf rebasing. The separate private
+Accept/Ids terminal observer admits only a proved final body or block-control
+two-paragraph chain with selected old insertion/deletion marks, retained partner
+and no observed leaf intersecting the pair. Actual preceding observations stay
+intact. Same-cell leaf transport, ordinary empty-observer behavior and other
+scope/refusal guards retain their existing policies.
+
+A disjoint whole-bookmark boundary replacement is a separate operation-local
+operand. Original complete-field ranges take priority. The paired heading owns
+both physical paragraph sources and their namespace bindings by actual owner
+index. A matched paragraph with no markers may replace a paragraph with complete
+nested whole-paragraph bookmarks, or conversely, without carrying an unrelated
+hyperlink or Field. The actual body source frame inventories modeled bookmark
+ids and names across both tracked views once per input. Opposite-story collisions,
+ambiguous unmatched moves, unavailable source and unsupported boundary grammar
+supply no new admission. Existing body, block-control and physical-cell publishers
+consume each selected source once before assembly and leaf-coordinate publication.
+A separate nonterminal Accept/Ids observer admits only a qualified body or inherited
+block-control deletion/insertion pair with a later real owner and no observed
+leaf in the pair. Earlier and later qualified text observations remain attached
+to their actual source occurrences. Terminal and same-cell observer rules remain
+independent.
+
+Drawing comparison signatures are private analysis copies. Actual retained anchor
+XML and recorded namespace context qualify whether a unique nondefault binding
+occurs only in namespace declarations. Such a declaration-only provenance entry
+is omitted only from that analysis copy. Actual opaque lexical and decoded uses,
+default context, duplicate order and unavailable or uncertain raw retain their
+existing identity. No reader receipt or Source authority follows this proof.
+
+A projected typed drawing keeps its original publication when the two actual
+publications differ only in one corresponding qualified direct docPr id value.
+The proof preserves every other publication byte, actual host path and namespace
+meaning. It does not create a whole-run replacement for comparison-only drawing
+identity, duplicate a bookmark, infer equality from models or weaken duplicate
+publication guards. Missing, foreign or ambiguous occurrences retain the old route.
+
+Ordinary complete-field stages and terminal hyperlink parent frames are separate
+private operands over disjoint selected domains. A stage owns its actual physical
+run-group ledger. A terminal pair borrows its actual destination namespace frame.
+Neither operand supplies source authority for the other path. Both paths finalize
+after paragraph-mark mutations and before final leaf-coordinate publication.
+
+Selected old and new emitted paragraph slots retain transient custody through
+all alignment and paragraph-mark edits. Their roots are finalized against each
+actual raw side and destination scope only after the last mark mutation. The
+finalizer proves unchanged child tails, rebases retained leaves by the checked
+prefix delta and refuses missing or duplicate slots. Control offsets derive
+from final entry lengths before physical concatenation.
+
+Drawing comparison equality excludes modeled inline and anchor docPr IDs, which
+publication may renumber to keep the actual package unique. Strict source and
+projected-content correspondence retain those IDs. Geometry, names, namespace
+dependencies, opaque metadata and relationships retain their original policy.
 
 The `rdocx` facade also owns deterministic comparison of those same stories. A
 source index assigns stable public story categories and private owner paths to
@@ -1578,46 +2018,158 @@ remain special. Empty and unknown types keep their legacy read projection, but
 their owner bytes and reference identity must remain unchanged. Classification
 uses each attribute's effective Word namespace, including local prefix shadows.
 
-Added and removed definitions use paired hidden standard bookmarks in the body
-and first note paragraph. Names carry a persistent token and the emitting
-transaction's original and edited part-presence bits. The body pair precedes the
-first actual reference outside its revision wrapper. An added note's pair is
-inside its content insertion. A deleted note's pair stays outside the deletion.
-Tokens and bookmark ids are reserved before allocating new comparison ids.
-A token is identity, independent of every current revision id and token order.
-Listing and id, author and date scopes still operate on revision elements.
-Selection of some, but not all, elements of one definition's custody unit refuses
-atomically. Shared references belong to the same definition unit.
+Before the sole comparison commit, a late compatibility guard rejects a normal
+footnote owner present in both prepared inputs when a newly authored admitted
+move ancestor carries its physical reference. It observes this operation's
+actual new revision IDs in the existing parsed reference tree and preserves
+all old reference-site fields and errors. Added or removed owners, carried
+moves and repeated references without such new ancestry keep their existing
+domain. The original and edited inputs remain unchanged on refusal.
 
-Within the positively admitted custody grammar, resolved units retain zero-width tombstones while any unit remains pending.
-A valid body pair without a note pair has no surviving note-owner identity.
-It stays a tombstone in an open part or completed imported metadata in a settled
-part. A following reference or revision wrapper cannot identify its former owner.
-Collision reconciliation preserves a completed body pair when its token, bits,
-pair id, part and exact source paragraph boundary agree between inputs. This
-does not reconstruct a missing note owner. An unrelated paragraph edit keeps
-that unchanged boundary direct and exact.
-Positively bound units still require exact normal definition and reference
-ownership, matching token and bits, valid pair cardinality and no duplicate
-binding. A note pair without its body pair refuses. Identical bytes can represent
-either a valid removed-note history or missing-note-pair corruption, so complete
-corruption detection is not claimed. Actual revision publication, listing,
-selection and counting use admitted story-owner boundaries. Opaque textbox
-lookalikes remain raw, while genuine textbox structural revisions remain active.
-All open units' bits vote until settlement, including units from earlier
-comparisons and reopened packages. After resolving definitions, the part is
-absent exactly when no normal definition or unowned invalid or opaque record
-remains and an open unit either began without the part or targets its absence.
-Special-only original parts therefore remain when both presence bits are one.
-Creating a part carries the actual edited special inventory, including none.
-Accept restores the edited identities and inventory, and reject restores the
-original. Settlement physically retires library custody pairs. A marker left
-by Word in an already completed part is preserved when untouched and retired
-before editing its owner or part or emitting new custody there. Ignored notes
-retain original bytes and cannot supply a dangling new body reference. Endnote
-topology retains its existing refusal while ordinary text edits remain supported.
+Added and removed normal definitions use versioned standard bookmark endpoints.
+The canonical name `_rdocxCmpN1F<token>P<po><pe>D<do><de>O<owner8><B|N>`
+records an independent persistent token, actual transaction-local part presence,
+actual before/after normal-definition presence, and eight uppercase hexadecimal
+digits of signed owner provenance. Definition additions emit D01 and removals
+D10. A retained originally unused definition acquires neither assertion. O is
+provenance, never a current-owner lookup. Tokens and pair ids use the existing
+reserved allocators and are unrelated to revision selectors or chronology.
 
-Word-save interoperability is qualified only for actual admitted marker layouts. A note-plus-body-text Word save can move the body custody pair inside a revision and drop its note counterpart. Such a package can open, list and no-op serialize while Accept All, Reject All and an unrelated comparison refuse atomically. Some mixed-author Word saves refuse rejection of a remaining author's revisions. On a fully pending mixed input, an earlier successful selective action can retire all custody markers while another author's revisions remain pending. A failing action preserves its immediate pre-action state, not the state before earlier successful calls. Successful return or reopen therefore does not prove the unresolved-marker lifetime for these two native families. These are current Word-save limitations carried to pending F-X287, not a blanket restriction on ordinary note authoring, reading or otherwise admitted comparison. Issue430 remains open and Q-A430-28 remains independently unproved.
+The B endpoints surround exactly one qualified reference-only run inside its
+actual admitted insertion or deletion wrapper. Mixed runs isolate that physical
+reference at its original source position, preserving run properties, attributes,
+namespaces and every other child in order. N remains an empty pair in the first
+actual normal-note paragraph. A surviving N must agree on token, P, D and O.
+After N loss, only a qualified nonempty V1 interval can bind the actual contained
+current reference through the real note relationship to its unique normal owner.
+Current note ids may differ from O. Every positive current-owner binding participates
+in unique physical-definition enforcement, including N-lost V1 intervals. Root
+metadata has no owner and never enters that positive binding set. Missing, reversed, duplicate, overlapping,
+foreign or multi-target intervals cannot acquire ownership. A collapsed B with
+no N has no current owner.
+
+The legacy reader remains separate. An unmatched legacy B never gains ownership
+from an adjacent reference, author, date, insertion shape or token. Its ordinary
+revisions keep their ordinary selectors. Legacy naming and file age alone do
+not cause refusal. Safe read/list/no-op, Accept and unrelated comparison retain
+their existing source checks. Destructive actions needing absent owner or
+baseline proof refuse atomically under Q-S961-02. The retained final-paragraph
+rule still applies to ordinary edits of a retained note.
+
+Ordinary tracked note retirement has a separate operation-local source proof. A
+closed owner grammar requires either selected paragraph marks in every paragraph
+or one wholly tracked paragraph with its first substantive styled note marker.
+Actual normal identity, complete same-direction revision occurrences and zero or
+one selected qualified external reference decide admission. Every reference
+ancestor and a separate complete qualified-reference census remain authoritative.
+Positively bound comparison owners are excluded independently of selection.
+Unsupported or opaque owners retain the existing ordinary renderer and its final
+paragraph rule, without manufactured comparison provenance.
+
+A closed owner with one current reference can also join a complete selected
+paragraph-move pair in the same borrowed tree. Its actual reference run must be
+directly inside the matching MoveFrom or MoveTo wrapper. For a strict closed
+shape, the existing ordinary ancestry proof runs first and retains its errors
+and successful results. Its absent proof can request a lazy pair inventory,
+once per reached part.
+Both pair paragraphs contribute every actual revision occurrence to selection,
+alongside every closed-definition occurrence. Distinct note owners can share a
+pair, while repeated references to one owner retain their existing policy.
+
+When strict note shape is absent, one census-bound direct moved reference can
+first prove its complete selected same-tree pair, then retry the same note
+grammar with qualified Word rsidDel and rsidP paragraph metadata. Values retain
+the eight ASCII hexadecimal digit rule. Ordinary and zero-reference owners keep
+the strict grammar. Direction and complete note selection remain mandatory.
+This narrow route can acquire inventory and temporary pair metadata before an
+unsupported or partly selected note declines. Real work includes both direct
+chain searches, actual candidate scans and failed copies. Storage includes
+retained proofs, one current pair vector and parser scratch, plus overlapping
+source/destination conversion buffers. Discovery is serial and grants no new
+capacity or Source authority. Newly reached parser errors retain the deferred
+discovery boundary after main rendering.
+
+Marked and ordinary retirement share one validated original-coordinate removal
+batch and one note publication update. Physical removed revision occurrences add
+to the actual story renderer count. Actual ordinary removal only prevents an
+unrelated orphan part-presence vote from deleting the incoming part bundle. It
+supplies no creation history or persistent baseline flag. Each later action
+reconstructs proof from its immediate input, so partial resolution orders can
+legitimately retain different shells. Staged validation and the sole final commit
+preserve immediate-input failure atomicity and earlier committed actions.
+
+Actual current reference sites and qualified normal-note revisions define a
+unit's complete selection. Partial selection refuses before publication. Whole
+definition removal requires positive current ownership, a destination-absent D
+assertion for V1, complete selection and no remaining live reference. Special,
+unused, invalid and opaque records, shared relationships and settings retain
+their existing policies. Explicit normal and omitted type remain normal at all
+signed ids. Opaque textbox lookalikes never supply typed revision authority.
+
+Completed V1 intervals may sit directly under an admitted non-note paragraph
+only after their actual owner and reference revision closure is empty. Their N
+remains while the definition remains. Fully selected validated units alone may
+transition from live custody. An unselected live or N-lost unit must retain its
+actual interval, owner and complete binding or the staged action refuses.
+A selected outer row does not select an inner note unit.
+
+When a completed or selected disappearing unit loses its physical container
+while independent work remains, retain only its validated endpoints. Prefer a
+proven surviving original paragraph, then the first admitted non-note paragraph
+in the same story. No paragraph or definition is fabricated. With no eligible
+paragraph, an empty B pair may be a direct child of the main body before final
+section properties. The reader accepts any such valid child boundary, including
+before later appended paragraphs or tables. The writer inserts before final
+section properties or the body close. Zero, one and multiple independent empty
+pairs remain ordered, nonoverlapping and namespace-closed. Root B retains its
+exact legacy or V1 fields, always has no owner, and never gains one from N, O,
+adjacency or payload history. Actual pair and token collisions remap only owned
+metadata and a surviving matching N. Completed metadata has no destructive
+owner authority. Unknown and opaque names retain existing preservation rules.
+
+Root metadata identity retains exact endpoint bytes, complete persisted identity
+and actual expanded element and attribute meanings. Compare effective scopes,
+including endpoint-local shadowing, implicit xml and absent or empty default
+namespace equivalence. Unprefixed attributes have no default namespace. Unknown
+attribute values remain opaque. A changed nonempty prefix is potentially used
+when its spelling occurs anywhere in the decoded value, including operators,
+multiple colons, Unicode and entity forms. A changed default binding remains
+relevant to any nonempty unknown value. Known qualified Word id/name remain
+exact scalar fields. Only declarations excluded by this conservative proof are
+unused. No expression grammar, new namespace admission or owner inference is
+introduced. Real endpoint relocation still closes the complete source scope.
+
+Comparison postconditions retain source-parsed self-closing empty paragraph-mark
+revision records in a separate occurrence-preserving component. Only that fixed
+constructor domain uses the existing complete namespace multiset equality.
+Other properties and nonempty or private revision content keep their complete
+Debug residual. Source snapshots, Field observations, raw revision payload and
+actual destination guards remain independent.
+
+Open lifetime is independent of marker association. Each resolution observes
+actual admitted normal-note and reference-wrapper work before and after its
+staged action. While work remains, resolved markers retain their part-presence
+votes even beside an unbound legacy unit. When a previously open part actually
+settles, cleanup removes only library endpoints and preserves enclosed payload.
+Unrelated body revisions and opaque or special-note lookalikes do not keep note
+custody pending. Already completed imported markers remain exact when untouched
+and retire on the established affected-owner or part comparison path. No cache
+or process-local history supplies ownership or lifetime.
+
+The part is removed only after settlement leaves no normal definition or unowned
+invalid or opaque record and an open transaction vote supplies original or
+edited absence. Special-only original parts with both presence bits set remain.
+New parts carry the edited special inventory without synthesizing entries.
+Ignored notes retain original bytes and cannot supply a dangling reference.
+Endnote topology keeps its existing refusal.
+
+New-output Word-save qualification remains pending F-X287's actual two families,
+maximum37-character name, current public selectors and SDK2019/2021 evidence.
+Original saved-input failures remain retained under the narrow approved legacy
+disposition. Neither successful internal resolution nor schema validation alone
+proves native interoperability. Issue430 remains open, and Q-A430-28 remains an
+independent exact unproved exception. Every refusal preserves the immediate
+pre-action state, including earlier successful actions in the same sequence.
 
 Inputs may hold existing modeled revisions, such as the redline of an
 earlier comparison. A story owner that holds one, a paragraph, table, or
@@ -1655,8 +2207,14 @@ pre-marker snapshots travel through final, moved and controlled paragraphs.
 For an intact shared physical field span, the lower parser's doc-hidden
 `CT_P::field_source_run_fragments_at` supplies ordered outside-run source
 fragments and field slots with exact modeled coverage. The facade uses those
-actual shells for ordinary run-property ownership. It does not infer physical
-owners from field counts or serialize the typed projection as source. Changed
+actual shells for ordinary run-property ownership. Its additive doc-hidden
+observed companion records actual copy ranges during that same materialization.
+The original bytes-only path creates no receipt recorder. Private comparison
+metadata carries the actual selected part and an ordered projection of copied
+raw intervals, keeping the whole physical owner separate from the parser view.
+Generated namespace and replacement bytes cannot supply selected raw origin.
+It does not infer physical owners from field counts or serialize the typed
+projection as source. Changed
 or unproved spans return no source mapping. Control snapshots correlate all
 owned reader events, including raw marker boundaries, in their actual order. Run
 snapshots keep exact physical or materialized templates beside their scoped XML
@@ -1822,7 +2380,18 @@ revision-view cache identity prevents reuse of accepted paragraph blocks.
 `Document::layout_with_fonts` and `Document::layout_with_fonts_and_options`
 construct isolated engines and return owned uncached bundles because arbitrary
 caller font sets have no stable cache key. Deterministic layout also retains
-its separate result cache and never enters the normal engine. PDF, raster, and
+its separate result cache and never enters the normal engine. Each `Document`
+keeps one private deterministic `rdocx-layout::Engine` beside that cache. A
+completed-result miss prepares the layout input first, then takes the retained
+engine or builds a cold one, and puts it back only after the result `Arc` is
+built. A failed or unwinding layout drops the engine it took. Successful staged
+commits carry it with the normal and bundled engines. New, opened and staging
+copies start without one, and the role-specific public transfers do not move
+it. Tracked views and nonempty caller fonts keep their existing separate
+engines. A warm miss may publish retained final page `Arc`s again, so a held
+result can share pages with a newer one. Held results still never change,
+because the engine rewrites a result page only through `Arc::make_mut`, which
+copies a shared page before writing. PDF, raster, and
 cloned page access borrow the backend-neutral `layout` field from the same
 bundle, so external renderers receive the exact font bytes and source table
 used for each glyph run.
@@ -2354,6 +2923,84 @@ controls resolve their enclosing control content. Source and destination keep
 their physical part's relationship scope. Inline items and split owners are
 invalid fragment boundaries.
 
+The shared `rdocx` fragment importer identifies actual selected physical
+owners, including already selected header and footer parts, before closing
+required ordinary note and comment dependencies. Source StoryId, original
+storage, physical ranges, namespace scope and owner-local relationships remain
+separate from generated destination identities. Unselected final-section
+stories are not selected by a matching relationship id or payload.
+
+Original definition and storage handles survive destructive dependency pruning.
+The original import prefix completes its fallible work, Source calls and
+allocations before appended dependencies are merged. Its actual style,
+abstract-numbering, instance, comment, paragraph and marker maps remain the
+prefix of the final results. A conditional continuation allocates only new
+owned dependencies and finalizes affected imported owners once from original
+source keys. An original key equal to an earlier destination value is not a
+second substitution. No body insertion, old allocator or Source producer is
+replayed merely to recover proof.
+
+Selected header/footer style and numbering closure retains original definition
+keys through that complete prefix. Only dependencies absent from its completed
+maps enter the suffix. Their original reference slots are transported through
+actual ordered prefix edits before one simultaneous current-coordinate update.
+Numbering reference keys use their admitted numeric identity while their edits
+retain the actual qualified lexical ranges. Identity mappings preserve an
+unchanged spelling, and style identifiers remain opaque strings. Modeled
+numbering level and override character-style references follow the same final
+style map in the initial prefix, selected-owner suffix and appended dependency
+owner paths. Foreign and unmodelled payload stays outside that traversal.
+An imported owner needing changed final references receives a fresh owned copy
+rather than modifying an equivalent destination part behind existing users.
+Scoped ingress uses the actual original or current shared storage, canonical
+private cache identity and resolved wire spelling. A selected-source census can
+add qualified prior-section targets after projection and relationship remapping.
+An actual copied producer is completed before suffix discovery, including when
+the suffix is empty. This producer work is separate from suffix publication and
+uses the existing operation, lineage and limits without replaying allocators.
+
+Changed scoped comment references use the actual selected typed owner and the same operation's model writer. Edits are derived again in that emitted frame, then an actual scoped read supplies the replacement Field origins. One complete current-comments emission and scalar publication/read updates the current physical Arc and reader source before scoped preparation. General, Bytes and unchanged comments retain their existing paths. Actual writer, census, read and publication costs consume the same operation limits.
+
+Checked owner inventory distinguishes valid package-internal hyperlinks from explicit external URL queries. The actual owner and first relationship ID determine type, exact target mode and internal target membership. Internal inventory keeps the relationship ID, anchor and text with no external URL. Python construction, lazy owner authority, current publication and cached pieces share this policy. Explicit external URL getters remain external-only, and hyperlink ownership supplies no Source authority.
+
+Earlier main/note reference scalars use a bounded original-occurrence handoff
+when a newly selected owner defines their target. The original occurrence,
+actual completed A map and current physical field carrier distinguish an
+original A reference already mapped to B from an original B reference newly
+mapped to C. This is a reference-only conditional update, not a second
+identity pass over provisional output. New correspondence parsing starts only
+after complete A and is absent when there are no appended bookmark names.
+
+General, Python and rich selected modern comment transport consumes the actual completed comment and paragraph maps. Modern relationships resolve from the physical main owner. Qualified selected commentsIds and commentsExtensible rows retain their opaque payload and source order, while existing destination owners remain unchanged outside the selected append. A new container retains its source envelope, and an existing container requires proved retained namespace and relationship equivalence.
+
+One private logical graph walk serves transport and affected template proof. The transport caller requires proof that each excluded modern claim belongs outside its selected closure. Unknown paragraph claims and Extensible rows lacking an owned Ids linkage refuse before publication. A physically retained orphan part is not a mapping witness. The two affected template proof calls retain logical projection behavior, including unrelated unknown rows, and obtain physical counts separately. Strict None reads retain their original inventory and errors, and Some(empty) remains empty. None and Some here are logical selections, separate from actual Source/Bytes authority. Fully resolved selected-only durable collisions reach the existing ordered validation, while mixed or unproved collisions keep their early physical guard. In template replay only, a top-level body `{% for %}` loop may carry a single `[1, 1, 0]` partial comment pair (`commentRangeStart` and `commentRangeEnd` with zero `commentReference` inside the loop) only when its matching original `[0, 0, 1]` `commentReference` survives outside the loop cut in an unchanged direct body paragraph. Unrelated co-located comment markers on that outside reference paragraph are filtered by comment ID during the proof so they do not spuriously reject the valid comment.
+
+General import and Python insertion share ordinary companion transport. Rich
+merge retains its separate external-edge prohibition. Template transport uses
+its actual operation and lineage, with genuine original Source for scoped
+production and the complete final related-part frame for publication. Current
+part bytes check publication state and never create Source authority. Native
+insertion and both append operations consume the same selected companion
+closure and completed owner maps. Native insertion retains effective body
+defaults and equivalent style reuse. Append retains its mandatory bundle/style
+prefix and destination-wins style graph. Both use distinct numbering instances.
+Native caller admission proves the complete selected ordinary comment graph
+and all physical transported atoms, including supported partial descendants.
+Selected modern comment metadata refuses before the outer public commit.
+General, Python and rich callers retain their separate admission policies. Selected header/footer explicit style and list
+dependencies use the shared importer while implicit styling retains its existing
+consumer policy.
+
+General, Python and rich selected modern comment transport consumes the actual
+ordinary importer comment and paragraph maps. Modern relationships resolve
+from the physical source main owner, separately from the comments-definition
+part. Only selected owned rows are copied. Case-equivalent terminal, parent
+and durable keys must have unambiguous physical ownership across selected and
+unselected definitions. Repeated scoped copies consume the current related
+Source frame, with original lineage retained separately. Equal bytes do not
+create Source authority. Native selected-modern refusal remains its distinct
+caller policy.
+
 Import closes only dependencies reachable from selected XML and its required
 note and comment companions. Style and numbering references reach a fixpoint
 across those companions, including cyclic style links and numbering overrides.
@@ -2616,6 +3263,23 @@ id, while undated revisions do not match date ranges. Invalid bounds or a
 malformed selected revision leave the typed document, package bytes, and both
 layout caches unchanged. A successful operation invalidates layout once.
 
+Complete paragraph moves use one private qualification over the current source
+tree. A unique named MoveFrom/MoveTo range pair must own one selected paragraph
+on each side in the same admitted immediate block container. Qualification
+produces operation-local removed/retained paragraph indices, four endpoint
+indices and a scalar occurrence count. Public resolution and observed
+leaf/publication rendering initialize the same policy after their existing
+setup checks. The indices refer only to that borrowed tree and source, and do
+not become a persistent identity, note-owner proof or Source receipt.
+
+A qualified removal validates its actual selected descendants and retires the
+whole owned paragraph without merging a neighbor. Its counterpart retains its
+own shell and namespace context. Actual selected element indices still decide
+public counts. Unknown or partially selected ownership leaves the ordinary
+renderer and its first errors authoritative. Namespace relocation, source
+lifetime, candidate validation and atomic publication remain the existing
+shared mechanisms.
+
 Word comment mutation uses `RunPosition` and half-open `RunRange` values whose
 body indexes select top-level paragraphs and whose run indexes select insertion
 boundaries. Run indexes count the accepted-view runs that `Paragraph::runs`
@@ -2644,27 +3308,98 @@ whole map. Document-wide inventory and ownership failures still fail both
 calls. A known
 orphan returns no range or text, and a reference-only point returns no paired
 range with empty text. Imported replies without anchors retain that shape.
-Reply preparation shares one complete successful comment ownership and
-all-paragraph read between accepted anchor projection and reference-run
-qualification. It preserves unrelated malformed-source admission and every
-physical marker, story, revision and reference-payload guard. The read belongs
-to the already flushed private candidate and is dropped before identifier
-allocation or mutation. Public snapshots retain their private clone and flush.
-This adds no retained cache, Source input or resource allowance, and leaves
-outer staged transactions and later anchor publication unchanged.
-Authored replies require a projectable parent start/end/reference in one story.
-Their start immediately follows the selected parent start, and their end and
-separate reference follow its reference run, preserving crossing order.
-Multi-paragraph ranges keep their actual endpoint owners. Missing or ambiguous
-parent anchors refuse atomically rather than fabricating a range.
-Unknown identities and malformed, ambiguous or unprojectable selected sources
-return errors. Listing validates all owned definitions and companions, while
-raw marker ids proven absent from qualified definitions do not invent records
-or block established comparison reads. Strict deletion and CLI ownership
-validation still reject those undefined markers, and reads preserve their XML. Source-order temporary projections reuse the existing paragraph
-parser and accepted run axis without changing source XML. An interval around
-only a raw wrapper can display text while having zero accepted runs. Such an
-interval is explicitly unsupported when re-anchoring those coordinates cannot
+Reply preparation shares one complete successful comment ownership read, the
+owner and marker scans of every story part, and typed values for the parent's
+range, between accepted anchor projection and reference-run qualification
+(Q4351). The user decided that a reply validates only the parent comment. So
+header, footer and main document body text box paragraphs outside the parent's
+range, including a VML text box and one inside mc:AlternateContent, are not
+validated by the typed read, and a paragraph there that a complete read would
+refuse, for any reason, no longer stops the reply. The parent's range is every
+paragraph of each flow from the first to the last paragraph holding a parent
+marker, every paragraph that starts between its first and last marker, as one
+after a block or row level start does, and every flow whose holder starts inside
+one of those paragraphs, such as a text box with its table cells, listed and
+read whole in one pass. When the parent sits in a text box, the holder paragraph
+holds its markers, so the whole text box flow is read. Footnote, endnote and
+comments parts are always listed and read whole, since a save refuses a typed
+fault in a footnote part, and so that comment content, including a text box
+inside a comment that native opening does not validate, refuses as before.
+Paragraphs are listed only for the owners overlapping the range of the parent's
+markers and closed only inside its bounds. The structural item scan of other
+owners and the namespace closing of paragraphs outside the range are skipped
+too. A part whose marker scan fails lists and closes every paragraph of that
+part. The read keeps three guarantees. I1, everything that refers to the parent
+or lies inside its range refuses exactly as the complete read does, with the
+same first error when no paragraph outside the range also fails, and every
+physical marker, story, revision and reference-payload guard and the whole part
+owner and element scans still refuse what they detect. I2, the raw marker scan
+finds exactly the parent markers the typed read finds. The reply makes the
+complete read of every paragraph value, as a comment anchor read makes it, when
+a story part holds a namespace declaration whose raw value, prefixed or default,
+holds a reference or a literal TAB, LF or CR, which attribute value
+normalization would rewrite, or fails the shared admission check,
+admit_story_xml in rdocx-oxml text.rs. That check's one tokenizer pass over
+every story part also finds the TAB, LF or CR, and a second pass, run only on a
+part holding `&`, finds the reference. That check refuses a part that is not
+valid UTF-8, a tokenizer or namespace binding error, and a document
+type or entity declaration, and per attribute of every element a
+malformed attribute, including a duplicate key or namespace declaration, a value
+that does not decode, an unbound prefix and a second attribute with the same
+expanded name. It compares namespaces by raw declaration value. The typed read
+compares them by normalized value, which differs only in those bytes, so
+together they refuse every duplicate the typed read refuses. The typed read
+applies the same event and attribute rules, admit_story_event and
+admit_element_attributes, to paragraph and run roots. The duplicate expanded
+name check scans linearly below 16 attributes and hashes above, so it stays
+linear in the attribute count. The read also falls back when the
+namespace-restored main bytes differ from the public canonical bytes. The
+listing closes every paragraph inside its bounds, so a paragraph there without a
+source is an internal error, asserted in debug builds and refused in release
+builds. I3, a successful reply always saves, the saved package reopens natively,
+and paragraphs the reply did not read keep their bytes verbatim. A test-only
+differential oracle checks the three over the 60 shapes it lists in eight
+placements, two of them text boxes in the comments part, and requires the reply
+through the parent read to save the same bytes as the reply through the complete
+read whenever both reads succeed. The same read serves reply_to_with_date,
+reply_to_with_initials, staged_reply_with_initials and prepare_reply_candidate,
+which Python reply_to calls, the CLI comment reply and the reply replay of
+document comparison. So a comparison that replays an added reply beside such a
+paragraph succeeds where it refused with a comment graph error when
+ignored_stories names the story that holds the paragraph, Header or Footer, or
+TextBox for a text box both documents hold. Otherwise it still refuses, and the
+first error changes in two cases. A main body text box fault now gives that
+paragraph's own error instead of the comment graph error, except that a fault
+only the original holds keeps the nested text box host shell error with TextBox
+ignored. A header or footer text box fault only the original holds now gives
+that paragraph's own error instead of the nested text box host shell error,
+under default options and under any ignore option that names neither the holding
+story nor Main, Comment or TextBox, such as Footnote or Endnote. Ignoring Main
+or Comment changes no outcome. A header or footer fault both documents hold
+already gave its own error, and a fault only the edited document holds keeps its
+outcome. Python opening validates every story eagerly and refuses these files,
+so Python reply_to and Python compare are unchanged. The read belongs to the
+already flushed private candidate and is dropped before identifier allocation,
+except for the main part's namespace owners and owner spans. Those stay for the
+reply's own comment move, which uses them only while the package holds the
+identical main part allocation, checked by pointer equality on the part the read
+holds. They are dropped when the reply's anchor edit ends. Public snapshots
+retain their private clone and flush. This adds no cache that outlives the call,
+no Source input and no resource allowance, and leaves outer staged transactions
+and later anchor publication unchanged. Authored replies require a projectable
+parent start/end/reference in one story. Their start immediately follows the
+selected parent start, and their end and separate reference follow its reference
+run, preserving crossing order. Multi-paragraph ranges keep their actual
+endpoint owners. Missing or ambiguous parent anchors refuse atomically rather
+than fabricating a range. Unknown identities and malformed, ambiguous or
+unprojectable selected sources return errors. Listing validates all owned
+definitions and companions, while raw marker ids proven absent from qualified
+definitions do not invent records or block established comparison reads. Strict
+deletion and CLI ownership validation still reject those undefined markers, and
+reads preserve their XML. Source-order temporary projections reuse the existing
+paragraph parser and accepted run axis without changing source XML. An interval
+around only a raw wrapper can display text while having zero accepted runs. Such
+an interval is explicitly unsupported when re-anchoring those coordinates cannot
 represent it faithfully. Supported controls, revisions and ordinary field
 caches retain accepted-view semantics. Multi-paragraph insertion qualifies both
 source endpoints before publishing either, retaining stale-owner checks.
@@ -2676,9 +3411,27 @@ mixed-run neighbors in source order. Destination paragraph identity and run
 boundaries rebase after removal. Only newly empty pure Google marker controls
 are pruned. `move_comment_to_text` shares the existing recursive literal finder
 and splitter without allocating a temporary thread.
-Root moves select that comment's qualified markers with their original source
-ordinals, preserving crossing reply anchors. Generic paired-range operations
-retain their strict nesting checks.
+Root movement selects the complete transitive parent graph from qualified
+companion identities. One prepared all-paragraph read validates every selected
+range and reference before source changes. Markerless descendants remain
+markerless, reference-only descendants keep their existing point, and paired
+descendants without references gain none. Every selected ranged descendant
+covers the exact destination, including an imported range that previously
+covered different text. Starts preserve physical source order at the start
+boundary. Ends and references preserve one terminal group's physical order,
+including their interleaving and authored parent-reference inclusion.
+A shared physical reference run is partitioned once. Selected atoms retain
+properties, raw attributes and namespace authority, while unselected references,
+text and opaque children remain at source. Canonical fingerprints and offsets
+remain the coordinate axis, with actual package atoms captured separately.
+Complete closure validation precedes a coherent native no-op. The no-op proof
+uses the actual physical run prefix. Only properties, whitespace and earlier
+selected reference atoms may precede a selected terminal atom. Symbols,
+drawings, fields, note markers, special characters, unrelated references and
+opaque children prevent that shortcut even when their projected text is empty.
+Definition and companion bytes, the full parent graph and physical counts are
+rechecked before one staged publication. Generic paired-range operations retain
+their strict nesting checks.
 Rich comment query restores main-part namespace context once through the existing strict declaration replay. Paired XML events prove that names, non-namespace attributes and payload remain identical, yielding exact physical boundary correspondence. The mapped canonical and restored story-owner inventories must be bijective in physical spans, kind and owner index before canonical paragraph paths receive actual namespace scopes. Additional or reinterpreted owners refuse instead of redirecting a query. The existing checked paragraph span traversal serves both discovery and projection, with paragraph scopes inventoried in a bounded pass. Canonical locations, fingerprints and accepted run indices remain authoritative. Imported paragraph and block-local alias fields retain rich A7B, source-byte purity and usable move/reopen endpoints. Comment destination anchoring replays retained declarations before replacing package authority, while other anchor kinds keep their existing path. Redundant declaration replay is omitted only for a unique exact owner whose complete non-namespace event payload and local declarations match, with identical resolved element and attribute namespace facts throughout that owner. Redundant child declarations on a transported reference do not require global replay to reinterpret its shape. This owner-local proof permits unrelated modeled source normalization. Needed declarations still use the unchanged strict replay. The private pre-removal endpoint probe validates the caller's exact accepted endpoints without publishing destination namespace context, while the real Comment destination always preserves that authority before replacing source. Same-owner modeled alias plus local raw-field fixtures that already fail initial save remain outside this correction. Supported controls include separate unrelated root-bound modeled aliases and normalized properties in the same package.
 `StoryRunPosition` and `StoryRunRange` add checked `ContentLocation` ownership
 for body and table-cell paragraphs without changing `RunPosition`. A body
@@ -2842,6 +3595,113 @@ clone occurs on the qualified path.
 
 ## Shared Word document operations
 
+Python comment reply prepares one detached Native document. The shared Native
+preparation validates inputs, authors the reply and flushes related story
+models. The binding finishes against the borrowed original package with cold
+layout engines, then publishes through the existing Conservative revision.
+Standalone Native reply uses its mutating commit and retains reusable engines.
+
+Recursive revision equality keeps completed paragraph-pair results only within its active borrowed revision root. Ordered actual paragraph addresses identify a prior evaluated Boolean, including false, and never supply pointer-based success. Every original revision field and private comparison remains authoritative. Root return or unwind drops the metadata, and later roots and threads start independently.
+
+Typed owner-fact eligibility uses one local set of existing role-and-address keys per borrowed graph walk. A recorded owner executes its original checks and schedules its original successors once. Checked reservation failure leaves that owner unrecorded and executes the original walk. The set retains no model or Source and confers no publication authority.
+
+Validated Related paragraph text handles use one checked publication. This
+includes rich main-body and physical-cell handles obtained from story items.
+Their text setter skips the speculative selected-table publisher, executes the
+actual paragraph snapshot and second reader once, applies one callback and
+publishes that checked result. The generic Native direct-cell endpoint and
+Body/Cell paragraph, property and cell-text routes retain their distinct
+qualification and error prefixes. No new authority or retained history joins
+this dispatch.
+
+A direct Body Paragraph replacement can move the live locator's owned second
+writer output into its detached Item candidate. The candidate still validates
+resources and runs its own normalized writer proof, compares every offered
+byte, and derives spans from its own writer record before discovering the full
+related source set. A declined offer keeps the original current writer and
+span validation. The Document selector still uses its existing checked Item.
+
+Direct Native paragraph location validates every related story in discovery order. The second writer can reuse the prepared main XML when its original normalized writer check proves identical bytes. Its original record supplies the body spans. The direct finder runs after the writer guard and related-source borrows have ended. A declined proof follows the existing writer assembly, and a controlled paragraph uses the original ordinal lookup. The facade position maps to the selected physical body occurrence.
+
+Comparison normalization keeps its first successful body range and borrows that
+same immutable UTF8 slice for the typed story reader and source guard. Physical
+coordinates, namespace bindings, masking and all other source checks remain.
+Alignment removes only a forced common prefix. Exact unique complete String
+inputs use borrowed sorted views, reverse-rank Fenwick suffix lengths and the
+earliest feasible edited match to preserve the established delete-first tie.
+Duplicate or declined optional metadata uses the original residual dynamic
+program. The positional gap emitter and separate kind-pairing policy remain.
+No signature, Field/source authority, retained cache or public error changes.
+
+The ordinary paired main story comparison keeps the successful body namespace
+bindings for each original and edited source through the late bookmark decision.
+Each fact comes from a complete body read through its selected close on the same
+immutable package part. Candidate staging owns a separate package. The late
+decision still checks each source lookup, UTF-8 and root in original-first order.
+An original root and body mismatch ends the decision before the edited lookup.
+Extraction-only and ignored story paths keep the late body scan.
+
+Each postcondition body projection keeps its validated paragraph property
+results in original paragraph order. Bookmark analysis borrows the raw
+property removal fact from that same vector and snapshot. It still verifies
+pointer uniqueness, original marker authority and the complete retained
+raw slot sequence before changing an analysis copy. The facts belong only
+to that projection and never cross comparison inputs or destinations.
+
+One ordinary save comparison retains four successful scalar metadata reads in
+local slots through its two complete preparations. Exact lookup spelling and
+shared source allocation join the same parser result, and each comparison still
+checks the complete current model. No slot survives the operation. Unsupported
+readers, Field preparation, source qualification, writers and both output
+phases retain their existing work and first-error order.
+
+Internal binding Body owner keys are relative only after the completed physical
+inventory joins. Both full and piece producers and successful paragraph
+projections use that representation. Standalone cell stories and public Native
+locations retain physical identity and strict stale checks. Relative binding
+keys grant no reader, source or publication authority.
+
+
+Ordinary typed-body literal replacement performs the existing paragraph model
+admission before optional work. A qualified paragraph has no controls,
+revisions, raw wrappers or hyperlinks, and each direct run has zero or one Text
+item. The existing successful run walk supplies one original UTF-8 stream.
+A true miss avoids a mutable paragraph candidate and character map. A positive
+call preflights and replays two forward cursor passes over that same stream,
+without a retained match list or copied paths. Selected runs have no direct
+properties, raw metadata or alternate drawing payload. Each actual edit uses
+the existing run clone, shared byte splice, forward sticky whitespace update
+and candidate installation. Unselected rich properties retain their ordinary
+paragraph-clone cost.
+
+The stream uses one fallible exact reservation and is retained only when its
+reported capacity does not exceed its measured byte length. Unproved ranges,
+checked length failures, crossings, unsupported owners and reservation refusal
+drop optional state before the full legacy clone and loop. Eligibility supplies
+no Source or Field authority. Infallible paragraph, header/footer, raw textbox,
+note and no-context scoped block callers retain the explicit legacy literal
+entry. Checked scoped Field, prepared template and regex routes retain their
+existing kernels. Ordered pairs see earlier output, while the existing native
+HashMap surface keeps its own iteration contract.
+The existing debug ledger separately exposes completed rejected-allocation count,
+cumulative request bytes and cumulative returned capacity bytes through one
+ended-window getter. Those three scalars retain no source or model and grant no
+publication authority. The original work and retained-capacity arrays keep their
+existing units.
+
+Reply reference qualification retains the complete source and comment graph,
+and the paragraph read of the parent's bounds (Q4351). A paragraph with no
+typed controls or revisions exposes its actual run vector in the same accepted
+ordinal order, so this scan borrows those runs directly. Any nonempty control
+or revision vector retains recursive accepted-path traversal. Both branches use
+the same reference cardinality, position and metadata checks. Outside a reply,
+no raw marker index selects paragraphs or grants source authority. A reply uses
+the source marker scan only to bound which paragraphs it lists and reads
+(Q4351), and grants it no source authority. The read expires before identifier
+reservation and mutation, except for the main part's namespace owners and owner
+spans, which the reply's comment move uses only for the identical main part
+allocation and drops when its anchor edit ends.
+
 Word source admission owns operation-local constructor occurrences alongside
 capture and weighted-owner facts. Complete-input readers derive their initial
 scope from declarations. Consumed legacy readers and inherited fragments keep
@@ -2862,6 +3722,13 @@ The shared instruction grammar retains a deferred instruction-only scalar sum.
 Initial field admission adds actual cache, scope and legacy terms with the same
 formula. Physical receipt identity does not grant a renewed source allowance.
 
+Native template replay stores one concrete carrier: an operation-bound scoped
+Source or genuinely unscoped owned bytes. Read-only consumers borrow its byte
+view. Actual parser, importer and package outputs retain their independent
+production and checks. Finalization consumes the carrier once through its
+existing operation, or moves the unscoped bytes. A borrowed view grants no new
+reader identity, Field coverage or publication authority.
+
 The native Word facade owns accepted-view text presentation and advisory package validation. Python and CLI callers consume the same TextReport and ValidationReport. The native crate has no CLI dependency. Plain text presentation groups readable related stories in physical inventory order and retains main text with one ordered omission diagnostic if extraction fails. Body counts use accepted content rather than presentation labels.
 
 Python template conversion admits explicit JSON scalar and container types before native mutation. Its existing workspace serde_json dependency edge introduces no separate converter model. Checked fragment publication and property mutation stage complete candidates, preserve the original on refusal and invalidate live handles only after changed publication. Markdown requests recursive physical-owner boundaries from the existing accepted projection. The default accepted view remains unchanged for its other consumers.
@@ -2869,6 +3736,8 @@ Python template conversion admits explicit JSON scalar and container types befor
 Fragment import keeps a main-part relationship id stable until the main story references that id or the id leaves the relationship registry. Loss of an owner part by itself does not drop the hold. Reconciliation intersects the registry before save. An unreferenced id is not promised to survive a fresh reload. Picture bytes stay with the drawing for both insertion orders, the default policy and related-part reuse turned off. Chart, hyperlink, template, building-block and rich-merge publication use that same hold. Native typed insert_document uses the shared fragment importer for body, style and numbering. Its policy preserves source-effective ASCII and high-ANSI fonts and half-point size on ordinary body paragraphs, including table cells and modeled hyperlinks. The source document default is materialized only where the source paragraph, character and bounded nonconditional table style chains do not supply the component. Direct formatting retains priority. Prepared paragraphs name their source paragraph style explicitly, and imported paragraph styles do not replace the destination default. The prepared body bytes remain authoritative through dependency selection, style remapping and saved publication. Omitted insertion policy allocates distinct list instances. Explicit reuse policy and ordinary import_fragment retain their numbering reuse behavior. Native insertion imports no companions or source media relationships. Its unchanged control uses a source and a destination that already share the intended media graph. Python insertion retains its full companion and relationship closure through the same importer.
 
 Style import resolves a repeated style id to its first definition before the dependency closure. Equal first definitions add no copy. A different first definition adds one renamed copy, and that renamed copy is not a default. A later shadowed definition and its dependencies are ignored. Existing target duplicate style XML stays. Outside insertion default preservation, a source default whose id differs from the destination default still refuses as a second default.
+
+Selected ordinary comment entries carry missing namespace declarations from their source comments root in their existing attribute storage. Entry and descendant declarations keep precedence, including an explicit empty default scope when the source has none. Semantic root attributes and unselected root payload stay with that source part. The native importer owns this declaration-only transfer. The lower comments writer installs the actual emitted comment start as a child scope, and the shared hyperlink writer keeps one generated start plan through its matching close. Owning relationships and qualified-id anchor policy remain separate from lexical prefix selection.
 
 ## PowerPoint checked XML ownership
 
@@ -2896,6 +3765,20 @@ or a name a write would normalize, writes the ZIP and reads it back.
 `saves_as` compares exact saved bytes,
 including pending direct edits. Unchanged-since queries report shared
 allocations and may treat equal new allocations as changed.
+
+A presentation holds its package and media store as private `Arc` owners
+that clones share. Each actual write detaches its owner with `Arc::make_mut`
+at that statement, after the checks that already preceded it, so a candidate
+copies the metadata at its first write and a failed candidate leaves the
+shared owners untouched. The picture, run click and chart transactions
+detach local handles and assign them only after their last fallible step. A
+detach can still precede a no-change discovery. The parsed baseline is never
+written, so the first write after an opening copies the metadata while the
+baseline keeps what was read. Staging, reread and reopen keep owned packages,
+and staging still clones the package once. Parsed field ID lists are shared
+only under the exact same-bytes test, and a refused scan stores none. Theme
+records have no populated producer and stay unshared. Shared ownership
+supplies no Source, Field, graph, address or writer authority.
 
 ## Embedded font ownership
 
@@ -2943,6 +3826,12 @@ OXML crate into a facade.
 ## ZIP package dependency
 
 The three direct ZIP consumers are oxml-opc, rdocx and rpptx. They use zip9.0.3 with disabled defaults and the existing Rust Deflate backend. No extra codec or dependency alias is selected. Native OPC errors expose the upstream zip9 error identity. Existing package and ODF validation owns admission after fallible decoded-name access.
+
+`OpcPackage` owns the only compressed-entry cache, a private optional field of
+proved one-entry archives used by its concrete `write_to_buffer`. It uses zip9
+`by_index_raw` and `raw_copy_file`, and it is never Source, Field or resource
+authority. Word and PowerPoint facades reach it only through their existing
+fresh-buffer save paths. No new crate, module, trait or dependency edge exists.
 
 ZIP9 also selects its upstream macOS/BSD-only nix0.31.3 dependency with fs and
 disabled defaults, plus cfg_aliases0.2.2 for that dependency build. They do not
@@ -3563,6 +4452,18 @@ the same operation and actual returned-model Source. Ordinary None paths keep
 the existing parser and writer behavior.
 
 
+Template final publication completes its existing staged preparation and reopen
+before proving affected retained comment ownership. The ordinary renderer and
+Source/Bytes copy helper share that final boundary. A no-change operation skips
+the new proof. Read-only original and prepared views keep main and glossary
+ownership separate. Physical marker decreases select defined affected roots,
+ancestors and retained descendants through the shared logical graph reader.
+Its explicit selection suppresses internal marker inventory only. Physical
+identity aliases remain deciding, while unrelated logical legacy rows do not
+become a global publication gate. The original strict reader mode keeps its
+existing validation and error order. Only a successful final proof permits
+commit, without garbage collection, reanchoring or new Source credit.
+
 The owned picture insertion support bridge can return the complete physical picture inventory from the same immutable prepared read used to reconstruct the inserted location. It shares the substantive pictures collector only for field-free prepared main and related sources. Field-bearing sources use the original fresh collection after staged finish. Ordinary insertion-only APIs do not collect pictures or acquire new inventory errors.
 
 
@@ -3572,7 +4473,7 @@ The owned checked replacement-selector bridge resolves the complete current stor
 The Native Cell literal replacement route shares its actual initial main output between direct-body selection and physical-cell qualification only under the existing exact current writer proof. Related discovery, optional legacy fallback and postflush source admission remain unchanged. No retained binding fingerprint supplies this qualification, and ordinary writer equality grants no scoped input credit.
 
 
-Reply anchoring reuses one successfully qualified source/item for completely equal endpoints. Different endpoints remain independently qualified. After anchoring, complete fresh story discovery and selected-owner qualification share the same actual source buffers. Full unrelated-source errors precede selection. Both transaction staging boundaries and all source/resource checks remain, without an owned public reply bridge or fresh input credit.
+Reply anchoring reuses one successfully qualified source/item for completely equal endpoints. Different endpoints remain independently qualified. After anchoring, complete fresh story discovery and selected-owner qualification share the same actual source buffers. For a direct-run Reply within one direct paragraph of canonical main Body owner zero, discovery lends the successful owners-only layout to strict qualification against those same bytes and spans. The owner and current fingerprint are still checked. Related, recursive, distinct, and unavailable layout cases keep the original acquisition and fallback. Full unrelated-source errors precede selection. Both transaction staging boundaries and all source/resource checks remain, without an owned public reply bridge or fresh input credit.
 
 
 Cell.add_picture resolves an ordinary direct-body table cell through the shared current-source Native qualifier. Its doc-hidden support method is also used by Native Cell replacement. Current typed table identity, writer proof, physical source owner and complete related discovery remain authoritative. Related and nested binding routes retain their full resolver. Held formatting changes never reuse a stored cell fingerprint.
@@ -3581,3 +4482,85 @@ Modeled namespace owner scans use an immutable ordered binding vector per scope.
 
 
 Cold finite body facts schedule complete current/opening model comparison, optional staged-model alignment and finite payload work per physical paragraph. Exhaustive root and section metadata and exact body length remain checked. A later opening mismatch discards any temporary equal-prefix facts before resource fallback. Only a completely matching opening can reach the original unsupported-payload resource guard. Optional models are attached after complete alignment, so a late writer mismatch leaves every model absent. No source authority, cache, revision or input budget changes.
+
+## Optional export work window
+
+The two-job export window is owned by the existing `oxml-pdf` writer, font and
+raster stage functions. It adds no public API, trait, generic scheduler,
+module, global pool or retained cache. Format crates stay sequential through
+layout and hand over a completed immutable `LayoutResult`. Facades, CLIs and
+bindings only forward the default-off `parallel` feature. The rule that
+`oxml-*` never depends on `rdocx-*` or `rpptx-*` is unchanged.
+
+## Neutral input allocation ownership
+
+Raw subtree capture writes each borrowed quick-xml event synchronously before
+reusing the reader buffer. Numeric outer-shadow and custom-dash helpers parse
+the first matching raw attribute while its event is borrowed. Their public
+owned attribute getter, first-match selection and error payloads stay unchanged.
+No event or attribute borrow enters a persistent model.
+
+
+### Debug work observations at actual producers
+
+Explicit debug observation windows measure named callees rather than inferring
+work from a facade entry. Word typed Clone hooks cover the document, body, body
+variant, paragraph, run, Text and paragraph/run properties. Separate Native
+rows cover model/staging clone, physical owner scan, direct item inventory,
+scalar route and modeled cell count/selection. Text and nonempty raw body
+payload lengths are copied-byte units. Property copies and Arc handle copies
+are distinct units, without an inferred allocation or RSS total.
+
+Whole Word writer observations distinguish outer producer from core emitter,
+Whole from Frame and ordinary from staging-paused callers. Pausing classifies
+reached work rather than removing it. Direct Source emission can reach the
+core without its outer producer. Word and PPT parser observations distinguish
+complete facade outcomes from root-core outcomes. OPC observes actual package
+write/read, ZIP construction, entry write/read and finish boundaries, plus
+metadata parsers and the package Clone callee. Presentation has an independent
+Clone ledger. A Presentation clone shares its package, so the package Clone
+callee runs at a write's detach and at each owned stage instead. These nested
+units are nonadditive.
+
+Each ledger is debug-only, doc-hidden and inactive until explicitly begun.
+Nested begin refuses without resetting, end stops the window before inspection
+and missing end, checked overflow or unfinished work prevents credit. Fixed
+counters retain no model, source, owner, path or per-operation history. Release
+Clone derives remain unchanged. The failed owner-reader prefix reuses the
+preexisting A9 position once in libtests. Outside that test context, its absent
+failed-prefix extent makes an active observation invalid, never a claimed zero.
+Instrumentation adds no parse, serializer, namespace lookup or generic I/O query to measure work and does not authorize
+omitting existing Source, Field, resource or first-error checks.
+
+## Shared media and caller-font bytes
+
+`rdocx_layout::ImageData.data`, `oxml_layout::PositionedElement::Image.data`
+and `oxml_layout::FontFile.data` are immutable `Arc<[u8]>` payloads. Word
+package and Python byte ingress build the shared slice directly from the
+selected bytes. Clones of a layout input, a retained context, a revision
+layout or a positioned page share one backing allocation. An edit replaces the
+field or copies on write, so every held result keeps the bytes it owned. The
+PowerPoint renderer's `MediaData.bytes` and the Word HTML `ImageData.data`
+remain separate owned Vec boundaries.
+
+Caller font registration hands fontdb an erased owner that clones the caller's
+slice handle. The manager seeds its selected-face byte map only for the IDs
+that registration returned, and only while the registered Binary source is the
+exact same allocation. Constructor rows survive a source rebuild only with their
+base source and face index. Additional rows follow the current registration,
+and pruning keeps a current caller row even when one layout left it unused.
+
+Each Engine owns at most one retained media registry, the last successful
+operation's complete image-key snapshot plus an immutable mapping base. Every
+layout transaction and detached measurement first compares the complete current
+image map by key, MIME and immutable bytes, then reuses the base with a fresh
+picture-owner capture. A miss runs the complete cold sort, hash and collision
+algorithm. Only a successful operation publishes its stage. A real permission
+change clears the registry, and a transfer keeps its old admission and drops a
+stale registry afterwards. The registry is the lowest priority optional owner in
+the shared 64MiB and 5,216 entry headroom. It yields to old work, to the
+restart owner rows and to the paragraph lookup index, and never raises a limit.
+
+Source-qualified child-free Word bookmark postconditions compare namespace declarations as context provenance. An ordered physical marker, model boundary and retained raw-slot census permits only its analysis copy to carry an internal envelope-plus-complete-frame signature. This origin-neutral rule includes authored declaration spelling and placement. Every other envelope byte and effective binding stays deciding. The actual XML, alignment and output remain literal. Default, duplicate, missing or ambiguous context keeps its literal signature.
+
+A source-qualified ordinary-text paragraph pair can retain its exact original publication when only qualified bookmark declaration placement differs. The current mandatory frame must prove unique owners, exact supplied source, ordinary text runs and complete root/run context. Two temporary paragraph copies substitute only qualified marker identities and require full model equality plus original-source residual equality. Generic alignment, raw boundaries and publishers remain unchanged.

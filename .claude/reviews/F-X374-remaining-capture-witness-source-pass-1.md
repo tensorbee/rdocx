@@ -1,0 +1,19 @@
+# F-X374 remaining capture witness source pass 1
+
+Independent bounded source review. Defects: 0. Smells: 0. Nitpicks: 0.
+
+I did not author these witnesses. I authored earlier removed F374 diagnostics and executed the prior post-remedy batch. This pass assesses only f359's new temporary material against its clean predecessor, not an independent recertification of my historical evidence.
+
+Authenticated all30 members of manifest `6a5e4baeda64c292d560130dfedf7785de48d3ee626c72dfb5279ddf137db05f` and handover `2f01f3f8945cc48a6d5be4f4b128ecc77cda24389b0ad7e6b73b120a283b7926`. Current worker branch is `work/f-x374-codex`, HEAD `dd8df2fe28acc1286d916edd363aa2841e6f97f0`. Current lower document is `6aaee4e34e2b0a360618c987423851851134a1f183abf251e65645ff26d50fe0`, text `7d52ff12f75374c31ade4d869000ff590d61366d663c28874f198a3a277fd166`, governing Root plan75358ca4. All7333/355 current pins match. Only these two lower files differ from the predecessor maps. Native24 and configuration30 are unchanged.
+
+ADMIT retains one current_bytes Result followed by the same retained_owner_work Result, comparison and old refusal. Moving its current_bytes expression into a local does not repeat or reorder any fallible operation. Six fields report the already computed source/needed/allowance/current bytes and existing collection lengths. It adds no Source getter, XML read, scan, reservation or limit. See `crates/rdocx-oxml/src/document.rs:10828` through `:10859`.
+
+SPENT executes only on the existing failed checked subtraction, after the old failed-account early return and before the same refusal. Its ten fields keep requested/remaining/spent/mode, module/line and four existing measurement units distinct. The temporary debug caller propagation is limited to capture/read_bytes/copy_bytes. Actual module0 is explicitly unresolved, not ownership proof. All print blocks additionally require the exact explicit environment gate. See `crates/rdocx-oxml/src/document.rs:3576`, `:3583`, `:3597`, `:3652` and `:3676`.
+
+Four FRAME blocks report cached operands only at existing failed settlements. Empty-grant finish still follows the old strict namespace discovery and closure. Nonempty prior-root finish, failed root debit and failed suffix insertion retain the same executing reader, work owner, Results and ordering. No second parse or new last-frame/global state is introduced. Phase-qualified unavailable fields are documented as placeholders, not zero demand or successful proof. See `crates/rdocx-oxml/src/text.rs:12284`, `:12325`, `:12350`, `:12665` and `.claude/scratch/F-X374-remaining-capture-witness-source1-20261130/REQUEST.json:105`.
+
+Applied both inverse diffs in memory and verified exact restoration of clean lower document aaf62585 and text b50ae296. Both complete old test modules remain byte-exact. Old witness labels are absent. The three new caller attributes, two numeric ADMIT/SPENT blocks and four FRAME blocks are all covered by the cumulative MUST-REMOVE. Removal is mandatory before strict/scoped/prepare/integrate and must preserve any later real repair. See `.claude/scratch/F-X374-remaining-capture-witness-source1-20261130/TEMPORARY-REMOVAL.json:2` and `:20`.
+
+The prospective request is limited to the two actual capture-failing integration selectors and requires the gate only on their BODY, with actual lower dependency debug_assertions mode qualified. No passing lower42/public30/library19, F380, header-vector or stale-story replay is requested. It permits no automatic causal repair or semantic credit. See `.claude/scratch/F-X374-remaining-capture-witness-source1-20261130/REQUEST.json:14` and `:79`.
+
+No compiler or runtime was run in this review. New diagnostics remain uncompiled and unrun. Prior326-member evidence retains its own clean-source identity. These temporary observations cannot qualify a new fixed result or full LOCAL. Review END, no source or progress changes.

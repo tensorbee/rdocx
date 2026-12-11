@@ -68,7 +68,7 @@ impl PyRun {
             |location| Ok(ParagraphLocation::Related(location.clone())),
         )?;
         {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             match document.paragraph_route(&paragraph, None) {
                 Ok(location) => {
                     let (path, owner) = document.capture_owner(
@@ -118,7 +118,7 @@ impl PyRun {
     }
 
     pub(crate) fn validate(&self, py: Python<'_>) -> PyResult<(ParagraphLocation, usize)> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let recovery_hint = if self.related.is_some() {
             "Re-fetch it from the current rich story paragraph's runs.".to_owned()
         } else {
@@ -166,7 +166,7 @@ impl PyRun {
     /// Apply one edit to this run where it lives, in the body or in a cell.
     fn edit(&self, py: Python<'_>, edit: impl FnOnce(&mut rdocx::run::Run<'_>)) -> PyResult<()> {
         let (location, _) = self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         location
             .edit(&mut candidate, |paragraph| {
@@ -190,7 +190,7 @@ impl PyRun {
     #[getter]
     fn xml(&self, py: Python<'_>) -> PyResult<String> {
         self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         let owner = self
             .owner
             .as_ref()
@@ -241,7 +241,7 @@ impl PyRun {
 
     fn replace_xml(&self, py: Python<'_>, xml: &str) -> PyResult<()> {
         self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let owner = self
             .owner
             .as_ref()
@@ -281,7 +281,7 @@ impl PyRun {
     #[getter]
     fn text(&self, py: Python<'_>) -> PyResult<String> {
         let (location, run_index) = self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         location
             .read(&document.inner, |paragraph| {
                 paragraph.run(run_index).map(|run| run.text())
@@ -293,7 +293,7 @@ impl PyRun {
     #[setter]
     fn set_text(&self, py: Python<'_>, text: &str) -> PyResult<()> {
         let (location, _) = self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let publication = match &self.owner {
             Some(owner) => {
                 let (location, path) = document.current_run_owner(owner)?;
@@ -328,7 +328,7 @@ impl PyRun {
             .map(rdocx::Length::emu);
         let height = crate::document::checked_section_length(height, "picture height")?
             .map(rdocx::Length::emu);
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let position = rdocx::StoryRunPosition {
             location: location
                 .native(&document.inner)
@@ -389,7 +389,7 @@ impl PyRun {
         if kind == rdocx::BreakKind::Page {
             let (location, _) = self.validate(py)?;
             if let ParagraphLocation::Related(location) = location {
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 let in_header = document
                     .inner
                     .stories()
@@ -412,7 +412,7 @@ impl PyRun {
     #[pyo3(signature = (instruction, cached_result = ""))]
     fn add_field(&self, py: Python<'_>, instruction: &str, cached_result: &str) -> PyResult<()> {
         let (location, _) = self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         location
             .edit(&mut candidate, |paragraph| {
@@ -440,7 +440,7 @@ impl PyRun {
             .borrow();
         let field = definition.field();
         let (location, _) = self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         location
             .edit(&mut candidate, |paragraph| {
@@ -465,7 +465,7 @@ impl PyRun {
     /// Remove this run from its paragraph, keeping the markers around it.
     fn remove(&self, py: Python<'_>) -> PyResult<()> {
         let (location, run_index) = self.validate(py)?;
-        let mut document = self.document.borrow_mut(py);
+        let mut document = self.document.try_borrow_mut(py)?;
         let mut candidate = document.inner.clone_for_staging();
         location
             .edit(&mut candidate, |paragraph| paragraph.remove_run(run_index))
@@ -511,7 +511,7 @@ impl PyRun {
         self.validate(py)?;
         let path = match &self.owner {
             Some(owner) => {
-                let document = self.document.borrow(py);
+                let document = self.document.try_borrow(py)?;
                 document.capture_current_view(
                     owner,
                     self.path.segs.clone(),
@@ -579,7 +579,7 @@ impl PyRunCollection {
     }
 
     fn validate(&self, py: Python<'_>) -> PyResult<ParagraphLocation> {
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         self.paragraph_path
             .validate_scopes(
                 &document.revisions,
@@ -600,7 +600,7 @@ impl PyRunCollection {
 
     fn len(&self, py: Python<'_>) -> PyResult<usize> {
         let location = self.validate(py)?;
-        let document = self.document.borrow(py);
+        let document = self.document.try_borrow(py)?;
         location
             .read(&document.inner, |paragraph| paragraph.run_count())
             .map_err(|error| crate::rdocx_to_pyerr(py, error))
@@ -609,7 +609,7 @@ impl PyRunCollection {
     fn item(&self, py: Python<'_>, index: usize) -> PyResult<Py<PyRun>> {
         let location = self.validate(py)?;
         let (path, run_path) = {
-            let document = self.document.borrow(py);
+            let document = self.document.try_borrow(py)?;
             let mut segments = self.paragraph_path.segs.clone();
             segments.push(PathSeg::Run(index));
             let run_path = location

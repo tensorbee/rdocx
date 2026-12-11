@@ -1,0 +1,17 @@
+# F-X385 M07S refinement pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0. Actual zero-ID output sensitivity remains pending execution and independent classification.
+
+Read variant and runner HANDOVERs first. Independently authenticated all six variant payloads against manifest `406ea3d016646f46023b0644e5c190235e03d4cb27f0936aa04b7e105d592c5b` and all five runner payloads against `d478b713247139fa71a8eae925b41bb01e83b14584b44cc94a3084ebfe0e37ef`. Variant comparison.rs is `9cf22e54abfa211f39bee61308b9ce0158d9dd6a7a40f120926e41051dfccb19`. Its complete tests remain byte-exact GOOD6a205d33. Runner hash is `6883b76ef9256423d29931b5bf5a2f6d6ef58c7327eafe10a9a0cddab0af8fe5`. AST was parsed without import or execution.
+
+The change begins only after every successful source_qualified_textbox_identity_noop gate and real analysis-model equality at `crates/rdocx/src/comparison.rs:17825`. It obtains the actual existing analysis clone, borrows its qualified outer anchor and inner inline and reads their actual modeled ID values. The helper at comparison.rs:17033 sets these two values0. It does not retry the refused M07R writer, parse another model or claim an analysis serialization.
+
+The original source identity at `comparison.rs:17701` binds frame.paragraphs[key0] to supplied source. The physical qualifier at line17764 derives the two ID value ranges from that same captured paragraph. Existing ordering/bounds and literal residual checks precede success. The variant replaces only those ranges in reverse order using actual analysis values, preserving all other original bytes. Earlier offsets therefore remain valid when digit lengths shrink. It introduces no generic raw waiver, Source operation, forged receipt, changed graph/frame gate or test assertion.
+
+The existing immediate exact-original positive assertion remains the deciding control, before candidate reopening. The unchanged ordinary-data proof query requires an actual Some output/source pair, original-root namespace scope, exactly one qualified WP anchor/docPr and one qualified WP inline/docPr, exactly two total, both output0 versus original positive distinct values. None, malformed XML, writer refusal or formatting-only inequality cannot satisfy that proof. A101 remains pending semantic classification.
+
+Compared with the independently reviewed M07R runner, the new runner changes only variant/runtime/grant identities, latest completed M07R69 warm provenance and corresponding proof filenames. Actual Some-output query, compiler-artifact qualification, exact catalogue/body predicates, direct waits, source240/config/environment guards and known-state restoration remain unchanged. The warm artifact comes from authenticated restored GOOD in M07R, rather than stale original51 or static3 target identity. External grant remains false by default and exact six-command scope is retained.
+
+The normal campaign is one M07S LIB/CAT/BODY then known exact GOOD restoration and fresh GOOD LIB/CAT/same body. Unknown comparison drift refuses overwrite. Other239 paths/config/membership remain exact. Compile/catalogue/guard failures preserve dependent work as unvisited, and finally retains restoration and original outcomes. No additional mutants or controls are replayed.
+
+Original M07 survival, M07R None and M12 derived nonzero-ID sensitivity remain separate historical results. Q1240 cannot close until actual qualified output bytes and restored GOOD succeed. Only this report was written, without source application, plan, scratch, Git, compiler, runtime or target changes.

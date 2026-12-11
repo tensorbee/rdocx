@@ -98,54 +98,63 @@ pub struct ContentTypes {
 impl ContentTypes {
     /// Parse from XML bytes.
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let mut reader = NsReader::from_reader(xml);
-        reader.config_mut().trim_text(true);
+        #[cfg(debug_assertions)]
+        let observation_row = 0;
+        #[cfg(debug_assertions)]
+        let observation = crate::package::enter_metadata_parse(observation_row, xml.len());
+        let result = (|| {
+            let mut reader = NsReader::from_reader(xml);
+            reader.config_mut().trim_text(true);
 
-        let mut defaults = HashMap::new();
-        let mut overrides = HashMap::new();
-        let mut default_identities = HashSet::new();
-        let mut override_identities = HashSet::new();
-        let mut buf = Vec::new();
+            let mut defaults = HashMap::new();
+            let mut overrides = HashMap::new();
+            let mut default_identities = HashSet::new();
+            let mut override_identities = HashSet::new();
+            let mut buf = Vec::new();
 
-        loop {
-            match reader.read_resolved_event_into(&mut buf) {
-                Ok((ResolveResult::Bound(value), Event::Empty(ref e)))
-                    if value.as_ref() == CONTENT_TYPES_NAMESPACE =>
-                {
-                    parse_content_type_entry(
-                        e,
-                        reader.decoder(),
-                        &mut defaults,
-                        &mut overrides,
-                        &mut default_identities,
-                        &mut override_identities,
-                    )?;
-                }
-                Ok((ResolveResult::Bound(value), Event::Start(ref e)))
-                    if value.as_ref() == CONTENT_TYPES_NAMESPACE =>
-                {
-                    if parse_content_type_entry(
-                        e,
-                        reader.decoder(),
-                        &mut defaults,
-                        &mut overrides,
-                        &mut default_identities,
-                        &mut override_identities,
-                    )? {
-                        reader.read_to_end_into(e.name(), &mut Vec::new())?;
+            loop {
+                match reader.read_resolved_event_into(&mut buf) {
+                    Ok((ResolveResult::Bound(value), Event::Empty(ref e)))
+                        if value.as_ref() == CONTENT_TYPES_NAMESPACE =>
+                    {
+                        parse_content_type_entry(
+                            e,
+                            reader.decoder(),
+                            &mut defaults,
+                            &mut overrides,
+                            &mut default_identities,
+                            &mut override_identities,
+                        )?;
                     }
+                    Ok((ResolveResult::Bound(value), Event::Start(ref e)))
+                        if value.as_ref() == CONTENT_TYPES_NAMESPACE =>
+                    {
+                        if parse_content_type_entry(
+                            e,
+                            reader.decoder(),
+                            &mut defaults,
+                            &mut overrides,
+                            &mut default_identities,
+                            &mut override_identities,
+                        )? {
+                            reader.read_to_end_into(e.name(), &mut Vec::new())?;
+                        }
+                    }
+                    Ok((_, Event::Eof)) => break,
+                    Err(e) => return Err(e.into()),
+                    _ => {}
                 }
-                Ok((_, Event::Eof)) => break,
-                Err(e) => return Err(e.into()),
-                _ => {}
+                buf.clear();
             }
-            buf.clear();
-        }
 
-        Ok(ContentTypes {
-            defaults,
-            overrides,
-        })
+            Ok(ContentTypes {
+                defaults,
+                overrides,
+            })
+        })();
+        #[cfg(debug_assertions)]
+        crate::package::leave_metadata_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Serialize to XML bytes.

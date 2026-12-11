@@ -1,0 +1,59 @@
+# F-X285 working microscope pass1
+
+Reviewer: Codex. Independent implementation review on2026-11-09. Implementer: Peer.
+
+Verdict: clean for the approved R1 local repair. Defects0. Smells0. Nitpicks0. This verdict does not complete F-X285 or qualify its numerical acceptance.
+
+## Scope and custody
+
+The reviewed worker is `/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x285-codex`, at Base/HEAD `cfb65b22390890161eb94f2714e64af25f2581e4` with exactly five modified paths. The full working increment has417 inserted and3 removed lines. The approved contract is `.claude/plans/F-X285-design.md`, SHA256 `1f379697d671d466c21d587e64c2b364144ebb49cb6aeb59d3c5fd3b930bc4fc`. Its R1 mechanism and additional acceptance are at lines146 and172, with common-source requirements at lines185 through205 and retained final debt at lines209 through215.
+
+All relative source citations below refer to that worker. Evidence citations refer to `/private/tmp/rdocx-s961-f285-implementation-1`. I inspected the actual source, complete changed tests and HLD paragraphs, raw RED/GREEN and shared-consumer receipts, artifact inventories, and actual package bytes. I ran only read-only inspection and hashing. I did not run a product, test, build, oracle or timing process, or alter any reviewed input.
+
+Final source identities, checked again immediately before writing this report:
+
+| Path | SHA256 |
+|---|---|
+| `crates/rdocx/src/comments.rs` | `a660d085b8bfe8c929c6f24c252ade424f3ea4c99bcb49bbc26bb75a042ec3cc` |
+| `crates/rdocx-py/tests/test_core.py` | `b54939352b2bf65842b732de56e1eaf2b79d14f255807adf1edef0cda089f442` |
+| `crates/rdocx-cli/tests/integration.rs` | `f2c05957aebc328bf06a8bbc875798f2f2d67d4897a1a4df4222cc803c950e05` |
+| `docs/hld/03-architecture.md` | `7eb55b300400f6c4b4336b06e0830ea6ef0f4acd93d6c04b9887580b0908a898` |
+| `docs/hld/12-testing-strategy.md` | `b449e537a00b542ef4164bf4749423d449ea7d3e652a18724d358e423e2a6dde` |
+
+The sealed implementation report SHA256 is `74daf824aa1e1aa91b1c7789f7f811b2d129cbf8c31ae5276eac034818fb93c3`. `FINAL_BOUNDARY.json` is `0a888e1964d0edc5217ce295a6ba71fc85f98216b6068044681cf4506d54e344`. `FINAL_INCREMENT.patch` is `3a75c58b1472c7ab4d8178b37ebf715369cf709c2649183a88434d8a9a3331f7`. The retained patch equals the actual working diff. All233 declared ordinary artifact build inputs match the reviewed current files. This is the recorded build input scope, not an assertion of an exhaustive host inventory.
+
+## Six review aspects
+
+1. **Correctness: zero findings.** `crates/rdocx/src/comments.rs:3286` requires both actual typed vectors to be empty. The direct loop borrows actual stored runs in order. `crates/rdocx-oxml/src/text.rs:17268` and `crates/rdocx-oxml/src/text.rs:17907` establish why the accepted path terminal runs have the same order in this exact branch. Wrapper-only boundaries add no accepted run. `crates/rdocx-oxml/src/text.rs:18596` resolves each terminal path to the same run. Any nonempty typed vector retains the recursive path loop, including vectors whose boundary is not visited. The shared closure at `crates/rdocx/src/comments.rs:3264` preserves selected reference detection, duplicate/location/ordinal refusal, metadata qualification and owned result construction in their original order. The test counter records actual completed path-builder calls only.
+
+2. **Contract and shared consumers: zero findings.** Full comment graph, source-marker and all-paragraph admission remain in `crates/rdocx/src/comments.rs:3087` before the traversal change. `crates/rdocx/src/comments.rs:3227` retains complete marker cardinality and same-story processing. The implementation introduces no raw-marker shortcut or source allowance. Ten function spans authenticated in `UNCHANGED_MECHANISMS.json` are byte-identical to Base, including graph projection, source markers, authoring, metadata admission and public staged publication. Native public staging at `crates/rdocx/src/comments.rs:1923`, Python delegation at `crates/rdocx-py/src/document.rs:16757` and CLI delegation at `crates/rdocx-cli/src/commands.rs:1716` retain their interfaces and publication policy. Removed non-authoritative wrapper probes are within the explicit R1 contract. No Source-read credit or allocation-failure equivalence is claimed.
+
+3. **Panics, ownership and lifetime: zero findings.** The branch adds no unsafe operation, retained run loan, cache or untrusted index access. Enumeration and successor boundary construction operate on the actual run vector, with the same boundary arithmetic as the old loop. The closure returns only the existing owned location/index. `crates/rdocx/src/comments.rs:2036` explicitly drops the read before identifier reservation and mutation. Borrowing and candidate publication remain operation-local. Existing first-error and refusal tests exercise the unchanged staged owner.
+
+4. **OOXML and output preservation: zero findings.** This repair changes reference qualification, not a writer or schema placement. `crates/rdocx/src/comments.rs:2413` retains actual selected-run metadata/source qualification. The configured common input yields identical complete member names and uncompressed bytes across Native, Python and CLI, with independent graph and actual reopen assertions. The12-member output ZIPs also have the same complete SHA256 `065d2ec298ffaac5528029768dff93bdcd2bbc09772fd6de8ca4ea649ab5f147`. This finite equality does not establish native Word parity or discharge final schema riders.
+
+5. **Tests and evidence applicability: zero findings.** The work assertion follows successful public reply, complete semantic checks and save/reopen in `crates/rdocx/src/comments.rs:6754`. The separate real recursive control and four-revision fixture at `crates/rdocx/src/comments.rs:6877` retains positive builder work. Namespace and date-first-error controls preserve atomic outcomes. Python at `crates/rdocx-py/tests/test_core.py:17869` separately tests fresh common-source, held-success and held-refusal states. CLI at `crates/rdocx-cli/tests/integration.rs:9196` checks common-source publication and an existing output sentinel. The controller configures all three actual consumers with the same immutable source and arguments. Independent self-created carrier runs are not substituted for that check.
+
+6. **Structure, layering and HLD: zero findings.** The local concrete closure holds the previously duplicated qualification body beside the two traversal branches. No module, trait, generic, feature, public diagnostic, cache or forwarding layer is added. Test instrumentation is cfg(test) only. `docs/hld/03-architecture.md:2856` accurately describes the exact branch and lifetime. `docs/hld/12-testing-strategy.md:4534` distinguishes local work/output controls from the original final qualification. These are exactly the two approved HLD files.
+
+## Authenticated local evidence and limitations
+
+`PREDECESSOR_RESULT.json` and `predecessor.log` retain an actual ordinary predecessor child exit101 after successful semantic/reopen assertions. The intended work failure is actual completed counts `[2,0]` versus zero eligible calls. Only the first zero-neighbor variant reached this assertion on the predecessor. Later1/9 variants are not credited as old execution. Its source, binary hash and raw log survive. The predecessor binary bytes were not retained before target reuse, and no reproduction is claimed.
+
+`GREEN_NATIVE_MEMBERSHIP.json`, `green-native.log` and `GREEN_CHECK_RESULTS.json` bind15 unique passing Native cases at canonical `RUST_MIN_STACK=8388608`, actual child0 and stable source. The direct test executes zero/one/nine-neighbor variants with zero eligible builder calls. Recursive builder work remains positive. Existing source, first-error, header, cell, aliases, reference payload and parent controls are actual named members. The namespace discriminator returns the same actual no-range error before and after with bytes unchanged. It does not claim a later duplicate stage or admission of all candidate namespace fixtures.
+
+The initial observer wrapper1 after Native child0 remains in `GREEN_COLLECTION_FAILURE.json`. The source correction in `resume-checks.py:5` requires child0, exact15/0/0 summary and complete unique membership, including the actually interleaved title. `COLLECTOR_CONTROLS.json` retains clean/interleaved positives and missing/duplicate/nonzero-child/failed-summary negatives. The same raw Native run was consumed without a favorable rerun. Initial preparation failure and release dead-code warning also remain recorded.
+
+`ARTIFACT_BUILD_INPUTS.json` and `ARTIFACT_BUILD_RESULTS.json` bind the actual locked/offline ordinary release wheel build0, fresh install0 and isolated import0. Wheel SHA256 is `84d0f9818d5f496a8a5fa7371ec93a63cb2647e726c8a4bd285756590efeeb83`, native payload `67c49221a79f624f5b53a02bfff8df59b54f8057bd26e49c3a2308268033348c`. All14 wheel members have RECORD coverage,13 hashed rows validate and only RECORD itself is unhashed. All18 installed RECORD rows and all10 installed runtime/native/stub/typed payloads validate. The9 Python/stub/typed source payloads match current source. Ordinary release profile and actual build input hashes are retained, without a private policy overlay or relabeled old build hash.
+
+The actual ordinary debug CLI functional binary is `5d159d42590349241c0f8481865d264e39d675f238742c6cb3a940d5f3ee5c81`. CLI test binary is `a41807961ad4d447efad6856b9f01fce922cf4912f97aa77c9599a595f5d5d5f`. Native GREEN/shared test binary is `afe6a31e588abe14037f03af2d349c7b86bc92d8f3d04d5a2348abd553ce4411`. Actual current retained binary bytes match their receipts. Their retention copies are not claimed as relocated executions. Debug CLI functional results do not qualify release/Linux/Issue445 timing.
+
+`shared-source/S0.docx` has SHA256 `4ed1b0a6c34e0d57fd059508f249fccfea01f7df7e8a7db890c3ba0760280a69`. Its one untimed authenticated factory execution used the earlier ordinary F291 wheel, with that producer identity preserved. `run-shared-consumers.py` and `shared-results` bind one actual controller run: Native1 configured case, installed Python21 unique passes and CLI2 passes, each actual child0. Native1 is the same named case already in the Native15 union, not a sixteenth unique test. The same original S0 hash stays unchanged before and after every lane. `shared-results/PACKAGE_GRAPH_JOIN.json` binds full package equality, exact six marker events, reply1/parent0, one/two paragraph texts, anchor thirty and metadata. Consumer assertions separately establish public reopened projections, exact missing-parent errors and atomicity. Python held views and CLI sentinel are explicit companions. The CLI sentinel and inner refusal assertions executed inside the test, and are not misrepresented as separately retained raw inner process streams or surviving sentinel files.
+
+`REMAINING_CHECK_RESULTS.json` records affected Native/CLI/binding all-target/all-feature check0 and strict Clippy0. `FINAL_CHEAP_CHECKS.json` records format, prose, adapter and diff checks0, with stable source. These receipts were inspected, not rerun during review.
+
+## Final debt and disposition
+
+The local R1 source and evidence are review-clean. F-X285 remains incomplete. Original79 flat,5 linear, both407 protocols, Issue437/445 and the full seven-route F276 protocol remain due on the final integrated ordinary source. Source/resource/ownership, final performance and memory, schema/native, installed/typing, WASM, hash/pixel, archive and hosted obligations remain governed by their existing contracts. There is no elapsed, allocation-byte, RSS or full native-parity claim from these builder counts or finite package comparisons. Issues437/445 remain open. No baseline, threshold, source limit, status, dependency, capacity or review cap changes follow from this review.
+
+No remediation was performed. Review pass ends with this file.

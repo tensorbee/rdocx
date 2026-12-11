@@ -7,9 +7,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 #[cfg(feature = "system-fonts")]
 use std::path::{Path, PathBuf};
-#[cfg(feature = "system-fonts")]
-use std::sync::OnceLock;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -18,12 +16,36 @@ use crate::line::TextSegment;
 use crate::output::{Diagnostic, FontId, SourceSpan};
 
 /// Font data provided by the user or extracted from an OOXML file.
+///
+/// The font bytes are an immutable shared slice.
+///
+/// ```
+/// use std::sync::Arc;
+/// let borrowed = oxml_layout::FontFile {
+///     family: "Family".into(),
+///     data: Arc::from(&b"font"[..]),
+/// };
+/// let owned = oxml_layout::FontFile {
+///     family: "Family".into(),
+///     data: b"font".to_vec().into(),
+/// };
+/// assert_eq!(borrowed, owned);
+/// ```
+///
+/// The earlier `Vec<u8>` construction no longer compiles.
+///
+/// ```compile_fail
+/// let font = oxml_layout::FontFile {
+///     family: "Family".into(),
+///     data: b"font".to_vec(),
+/// };
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FontFile {
     /// Font family name (e.g., "Calibri", "Arial").
     pub family: String,
-    /// Raw font file bytes (TTF/OTF).
-    pub data: Vec<u8>,
+    /// Raw font file bytes (TTF/OTF), shared immutably.
+    pub data: Arc<[u8]>,
 }
 
 impl FontFile {
@@ -74,7 +96,10 @@ impl FontFile {
                     ))
                 })?
                 .to_owned();
-            fonts.push(Self { family, data });
+            fonts.push(Self {
+                family,
+                data: data.into(),
+            });
         }
         Ok(fonts)
     }
@@ -590,6 +615,10 @@ struct ShapingKey {
 }
 
 struct ShapingMemo {
+    // Complete sorted ordinals, or an empty declined index, for this queue only.
+    lookup_index: Option<Vec<(u64, usize)>>,
+    // Old-route scan visits since the last drop. They fund an index build.
+    scan_visits_since_drop: usize,
     entries: VecDeque<(ShapingKey, ShapedText, usize, u64)>,
     bytes: usize,
     #[cfg(test)]
@@ -602,6 +631,8 @@ impl ShapingMemo {
     fn new() -> Self {
         Self {
             entries: VecDeque::new(),
+            lookup_index: None,
+            scan_visits_since_drop: 0,
             bytes: 0,
             #[cfg(test)]
             hits: 0,
@@ -611,6 +642,7 @@ impl ShapingMemo {
     }
 
     fn clear(&mut self) {
+        self.discard_lookup_index();
         self.entries.clear();
         self.bytes = 0;
         #[cfg(test)]
@@ -620,7 +652,75 @@ impl ShapingMemo {
         }
     }
 
+    fn discard_lookup_index(&mut self) {
+        // Drop the actual allocation, including capacity, before a queue mutation.
+        self.lookup_index = None;
+        self.scan_visits_since_drop = 0;
+    }
+
+    fn prepare_lookup_index(&mut self) {
+        if self.lookup_index.is_some() {
+            return;
+        }
+        self.lookup_index = Some(Vec::new());
+        let pair_bytes = std::mem::size_of::<(u64, usize)>();
+        if !self
+            .entries
+            .len()
+            .checked_mul(pair_bytes)
+            .and_then(|bytes| self.bytes.checked_add(bytes))
+            .is_some_and(|bytes| bytes <= SHAPING_CACHE_MAX_BYTES)
+        {
+            return;
+        }
+        let mut index = Vec::new();
+        let request = self.entries.len();
+        #[cfg(test)]
+        let request = if tests::FX300_FAIL_INDEX_RESERVE.get() {
+            usize::MAX
+        } else {
+            request
+        };
+        if index.try_reserve_exact(request).is_err() {
+            #[cfg(test)]
+            tests::FX300_INDEX_RESERVE_ERRORS.set(
+                tests::FX300_INDEX_RESERVE_ERRORS
+                    .get()
+                    .checked_add(1)
+                    .unwrap(),
+            );
+            return;
+        }
+        if !index
+            .capacity()
+            .checked_mul(pair_bytes)
+            .and_then(|bytes| self.bytes.checked_add(bytes))
+            .is_some_and(|bytes| bytes <= SHAPING_CACHE_MAX_BYTES)
+        {
+            return;
+        }
+        for (ordinal, (_, _, _, fingerprint)) in self.entries.iter().enumerate() {
+            #[cfg(test)]
+            tests::FX300_INDEX_BUILD_ROWS
+                .set(tests::FX300_INDEX_BUILD_ROWS.get().checked_add(1).unwrap());
+            index.push((*fingerprint, ordinal));
+        }
+        index.sort_unstable_by(|left, right| {
+            #[cfg(test)]
+            tests::FX300_INDEX_SORT_COMPARISONS.set(
+                tests::FX300_INDEX_SORT_COMPARISONS
+                    .get()
+                    .checked_add(1)
+                    .unwrap(),
+            );
+            left.cmp(right)
+        });
+        self.lookup_index = Some(index);
+    }
+
     fn insert(&mut self, key: ShapingKey, shaped: ShapedText) {
+        // Payload admission and FIFO always see the original available space.
+        self.discard_lookup_index();
         let entry_bytes = std::mem::size_of::<(ShapingKey, ShapedText, usize, u64)>()
             + key.text.len()
             + shaped.glyph_ids.len() * std::mem::size_of::<u16>()
@@ -655,6 +755,20 @@ fn shaping_fingerprint(font_id: FontId, text: &str, size_bits: u64, kerning: Opt
 }
 
 const SHAPING_CACHE_MAX_ENTRIES: usize = 2_048;
+/// The newest entries visited in the old order before an indexed search. It
+/// covers the two binary searches over the largest queue.
+const SHAPING_INDEX_PROBE_LEN: usize = 24;
+const _: () = assert!(
+    SHAPING_INDEX_PROBE_LEN
+        >= 2 * (SHAPING_CACHE_MAX_ENTRIES.next_power_of_two().ilog2() as usize + 1)
+);
+
+/// `6 * n * (floor(log2 n) + 1)`, a ceiling on one index build's rows plus
+/// actual sort comparisons, proved for the pinned toolchain's standard
+/// library sort and requalified when that toolchain changes.
+fn index_build_budget(rows: usize) -> usize {
+    rows.saturating_mul(6 * (rows.ilog2() as usize + 1))
+}
 const SHAPING_CACHE_MAX_BYTES: usize = 16 * 1024 * 1024;
 
 #[cfg(feature = "system-fonts")]
@@ -715,6 +829,429 @@ struct LoadedFont {
     shaper_instance: Option<harfrust::ShaperInstance>,
     synthetic_bold: bool,
     synthetic_italic: bool,
+}
+
+// Optional request admission. These borrowed table readers never alter font acceptance.
+fn optional_pair_u16(data: &[u8], at: usize) -> Option<u16> {
+    Some(u16::from_be_bytes(
+        data.get(at..at.checked_add(2)?)?.try_into().ok()?,
+    ))
+}
+
+fn optional_pair_u32(data: &[u8], at: usize) -> Option<u32> {
+    Some(u32::from_be_bytes(
+        data.get(at..at.checked_add(4)?)?.try_into().ok()?,
+    ))
+}
+
+fn optional_pair_child(data: &[u8], at: usize, minimum: usize) -> Option<&[u8]> {
+    let offset = usize::from(optional_pair_u16(data, at)?);
+    (offset >= minimum).then_some(())?;
+    data.get(offset..)
+}
+
+fn optional_pair_coverage(data: &[u8], glyphs: u16) -> Option<usize> {
+    let count = usize::from(optional_pair_u16(data, 2)?);
+    let mut previous = None;
+    match optional_pair_u16(data, 0)? {
+        1 => {
+            data.get(4..4usize.checked_add(count.checked_mul(2)?)?)?;
+            for index in 0..count {
+                let glyph = optional_pair_u16(data, 4 + index * 2)?;
+                if glyph >= glyphs || previous.is_some_and(|value| glyph <= value) {
+                    return None;
+                }
+                previous = Some(glyph);
+            }
+            Some(count)
+        }
+        2 => {
+            data.get(4..4usize.checked_add(count.checked_mul(6)?)?)?;
+            let mut covered = 0usize;
+            for index in 0..count {
+                let at = 4 + index * 6;
+                let start = optional_pair_u16(data, at)?;
+                let end = optional_pair_u16(data, at + 2)?;
+                if start > end
+                    || end >= glyphs
+                    || previous.is_some_and(|value| start <= value)
+                    || usize::from(optional_pair_u16(data, at + 4)?) != covered
+                {
+                    return None;
+                }
+                covered = covered.checked_add(usize::from(end - start) + 1)?;
+                previous = Some(end);
+            }
+            Some(covered)
+        }
+        _ => None,
+    }
+}
+
+fn optional_pair_classes(data: &[u8], glyphs: u16, classes: u16) -> Option<()> {
+    match optional_pair_u16(data, 0)? {
+        1 => {
+            let start = optional_pair_u16(data, 2)?;
+            let count = usize::from(optional_pair_u16(data, 4)?);
+            if usize::from(start).checked_add(count)? > usize::from(glyphs) {
+                return None;
+            }
+            data.get(6..6usize.checked_add(count.checked_mul(2)?)?)?;
+            for index in 0..count {
+                if optional_pair_u16(data, 6 + index * 2)? >= classes {
+                    return None;
+                }
+            }
+        }
+        2 => {
+            let count = usize::from(optional_pair_u16(data, 2)?);
+            data.get(4..4usize.checked_add(count.checked_mul(6)?)?)?;
+            let mut previous = None;
+            for index in 0..count {
+                let at = 4 + index * 6;
+                let start = optional_pair_u16(data, at)?;
+                let end = optional_pair_u16(data, at + 2)?;
+                if start > end
+                    || end >= glyphs
+                    || previous.is_some_and(|value| start <= value)
+                    || optional_pair_u16(data, at + 4)? >= classes
+                {
+                    return None;
+                }
+                previous = Some(end);
+            }
+        }
+        _ => return None,
+    }
+    Some(())
+}
+
+fn optional_pair_gdef(data: &[u8], glyphs: u16) -> Option<()> {
+    if optional_pair_u32(data, 0)? != 0x0001_0000 {
+        return None;
+    }
+    data.get(..12)?;
+    for (at, limit) in [(4, 5), (10, 256)] {
+        if optional_pair_u16(data, at)? != 0 {
+            optional_pair_classes(optional_pair_child(data, at, 12)?, glyphs, limit)?;
+        }
+    }
+    for (at, caret) in [(6, false), (8, true)] {
+        if optional_pair_u16(data, at)? == 0 {
+            continue;
+        }
+        let list = optional_pair_child(data, at, 12)?;
+        let count = usize::from(optional_pair_u16(list, 2)?);
+        let header = 4usize.checked_add(count.checked_mul(2)?)?;
+        list.get(..header)?;
+        if optional_pair_coverage(optional_pair_child(list, 0, header)?, glyphs)? != count {
+            return None;
+        }
+        for index in 0..count {
+            let record = optional_pair_child(list, 4 + index * 2, header)?;
+            let points = usize::from(optional_pair_u16(record, 0)?);
+            let end = 2usize.checked_add(points.checked_mul(2)?)?;
+            record.get(..end)?;
+            let mut previous = None;
+            for point in 0..points {
+                if caret {
+                    let value = optional_pair_child(record, 2 + point * 2, end)?;
+                    match optional_pair_u16(value, 0)? {
+                        1 | 2 => {
+                            optional_pair_u16(value, 2)?;
+                        }
+                        _ => return None,
+                    }
+                } else {
+                    let value = optional_pair_u16(record, 2 + point * 2)?;
+                    if previous.is_some_and(|old| value <= old) {
+                        return None;
+                    }
+                    previous = Some(value);
+                }
+            }
+        }
+    }
+    Some(())
+}
+
+fn optional_pair_position(data: &[u8], pair: bool, glyphs: u16) -> Option<()> {
+    if pair {
+        if optional_pair_u16(data, 0)? != 2
+            || optional_pair_u16(data, 4)? != 0x0004
+            || optional_pair_u16(data, 6)? != 0
+        {
+            return None;
+        }
+        let first = optional_pair_u16(data, 12)?;
+        let second = optional_pair_u16(data, 14)?;
+        if first == 0 || second == 0 {
+            return None;
+        }
+        let matrix_end = 16usize.checked_add(
+            usize::from(first)
+                .checked_mul(usize::from(second))?
+                .checked_mul(2)?,
+        )?;
+        // Every matrix cell is exactly one signed xAdvance. Bounds prove every value readable.
+        data.get(..matrix_end)?;
+        if optional_pair_coverage(optional_pair_child(data, 2, matrix_end)?, glyphs)? == 0 {
+            return None;
+        }
+        optional_pair_classes(optional_pair_child(data, 8, matrix_end)?, glyphs, first)?;
+        optional_pair_classes(optional_pair_child(data, 10, matrix_end)?, glyphs, second)?;
+    } else {
+        let format = optional_pair_u16(data, 0)?;
+        let values = optional_pair_u16(data, 4)?;
+        if values & !0x000f != 0 {
+            return None;
+        }
+        let width = usize::try_from(values.count_ones()).ok()?.checked_mul(2)?;
+        let (count, header) = match format {
+            1 => (1, 6usize),
+            2 => (usize::from(optional_pair_u16(data, 6)?), 8usize),
+            _ => return None,
+        };
+        let end = header.checked_add(count.checked_mul(width)?)?;
+        data.get(..end)?;
+        let coverage = optional_pair_coverage(optional_pair_child(data, 2, end)?, glyphs)?;
+        if coverage == 0 || (format == 2 && coverage != count) {
+            return None;
+        }
+    }
+    Some(())
+}
+
+fn optional_pair_language(data: &[u8], features: &[bool]) -> Option<bool> {
+    if optional_pair_u16(data, 0)? != 0 || optional_pair_u16(data, 2)? != u16::MAX {
+        return None;
+    }
+    let count = usize::from(optional_pair_u16(data, 4)?);
+    data.get(6..6usize.checked_add(count.checked_mul(2)?)?)?;
+    let mut selected_kern = false;
+    let mut previous = None;
+    for index in 0..count {
+        let feature = optional_pair_u16(data, 6 + index * 2)?;
+        if previous.is_some_and(|old| feature <= old) {
+            return None;
+        }
+        selected_kern |= *features.get(usize::from(feature))?;
+        previous = Some(feature);
+    }
+    Some(selected_kern)
+}
+
+fn optional_pair_layout(data: &[u8], positioning: bool, glyphs: u16) -> Option<bool> {
+    if optional_pair_u32(data, 0)? != 0x0001_0000 {
+        return None;
+    }
+    let scripts = optional_pair_child(data, 4, 10)?;
+    let features = optional_pair_child(data, 6, 10)?;
+    let lookups = optional_pair_child(data, 8, 10)?;
+    let lookup_count = usize::from(optional_pair_u16(lookups, 0)?);
+    let lookup_header = 2usize.checked_add(lookup_count.checked_mul(2)?)?;
+    lookups.get(..lookup_header)?;
+    let feature_count = usize::from(optional_pair_u16(features, 0)?);
+    let feature_header = 2usize.checked_add(feature_count.checked_mul(6)?)?;
+    features.get(..feature_header)?;
+    let mut references = vec![0u8; lookup_count];
+    let mut kern_features = Vec::with_capacity(feature_count);
+    let mut previous = None;
+    for index in 0..feature_count {
+        let at = 2 + index * 6;
+        let tag = optional_pair_u32(features, at)?;
+        if previous.is_some_and(|old| tag < old) {
+            return None;
+        }
+        previous = Some(tag);
+        let kern = tag == u32::from_be_bytes(*b"kern");
+        if !positioning && (kern || tag == u32::from_be_bytes(*b"vkrn")) {
+            return None;
+        }
+        let feature = optional_pair_child(features, at + 4, feature_header)?;
+        if optional_pair_u16(feature, 0)? != 0 {
+            return None;
+        }
+        let count = usize::from(optional_pair_u16(feature, 2)?);
+        feature.get(4..4usize.checked_add(count.checked_mul(2)?)?)?;
+        if kern && count == 0 {
+            return None;
+        }
+        for entry in 0..count {
+            let target = usize::from(optional_pair_u16(feature, 4 + entry * 2)?);
+            *references.get_mut(target)? |= if kern { 1 } else { 2 };
+        }
+        kern_features.push(kern);
+    }
+    let script_count = usize::from(optional_pair_u16(scripts, 0)?);
+    let script_header = 2usize.checked_add(script_count.checked_mul(6)?)?;
+    scripts.get(..script_header)?;
+    let mut latin_kern = false;
+    let mut previous = None;
+    for index in 0..script_count {
+        let at = 2 + index * 6;
+        let tag = optional_pair_u32(scripts, at)?;
+        if previous.is_some_and(|old| tag <= old) {
+            return None;
+        }
+        previous = Some(tag);
+        let script = optional_pair_child(scripts, at + 4, script_header)?;
+        let count = usize::from(optional_pair_u16(script, 2)?);
+        let header = 4usize.checked_add(count.checked_mul(6)?)?;
+        script.get(..header)?;
+        if optional_pair_u16(script, 0)? != 0 {
+            let selected =
+                optional_pair_language(optional_pair_child(script, 0, header)?, &kern_features)?;
+            if tag == u32::from_be_bytes(*b"latn") {
+                latin_kern = selected;
+            }
+        }
+        let mut previous_language = None;
+        for language in 0..count {
+            let at = 4 + language * 6;
+            let tag = optional_pair_u32(script, at)?;
+            if previous_language.is_some_and(|old| tag <= old) {
+                return None;
+            }
+            previous_language = Some(tag);
+            optional_pair_language(optional_pair_child(script, at + 4, header)?, &kern_features)?;
+        }
+    }
+    for (index, reference) in references.into_iter().enumerate() {
+        let lookup = optional_pair_child(lookups, 2 + index * 2, lookup_header)?;
+        let kind = optional_pair_u16(lookup, 0)?;
+        let flags = optional_pair_u16(lookup, 2)?;
+        let count = usize::from(optional_pair_u16(lookup, 4)?);
+        let header = 6usize.checked_add(count.checked_mul(2)?)?;
+        lookup.get(..header)?;
+        if count == 0 || flags & 0x00f0 != 0 || (positioning && flags != 0) || reference == 3 {
+            return None;
+        }
+        for subtable in 0..count {
+            let data = optional_pair_child(lookup, 6 + subtable * 2, header)?;
+            if positioning {
+                if reference == 1 {
+                    let pair = match kind {
+                        2 => data,
+                        9 if optional_pair_u16(data, 0)? == 1
+                            && optional_pair_u16(data, 2)? == 2 =>
+                        {
+                            let offset = usize::try_from(optional_pair_u32(data, 4)?).ok()?;
+                            (offset >= 8).then_some(())?;
+                            data.get(offset..)?
+                        }
+                        _ => return None,
+                    };
+                    optional_pair_position(pair, true, glyphs)?;
+                } else {
+                    if kind != 1 {
+                        return None;
+                    }
+                    optional_pair_position(data, false, glyphs)?;
+                }
+            }
+        }
+    }
+    Some(!positioning || latin_kern)
+}
+
+fn optional_gpos_pair_request_is_supported(
+    font: &LoadedFont,
+    text: &str,
+    buffer: &harfrust::UnicodeBuffer,
+) -> bool {
+    if text.is_empty()
+        || !text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphabetic() || byte == b' ')
+        || !text.bytes().any(|byte| byte.is_ascii_alphabetic())
+        || buffer.direction() != harfrust::Direction::LeftToRight
+        || buffer.script() != harfrust::script::LATIN
+        || buffer.language().is_some()
+        || !font.variations.is_empty()
+        || font.synthetic_bold
+        || font.synthetic_italic
+    {
+        return false;
+    }
+    let Some(face) = ttf_parser::Face::parse(&font.data, font.face_index).ok() else {
+        return false;
+    };
+    let raw = face.raw_face();
+    let mut previous = None;
+    let mut ranges = Vec::with_capacity(usize::from(raw.table_records.len()));
+    for index in 0..raw.table_records.len() {
+        let Some(record) = raw.table_records.get(index) else {
+            return false;
+        };
+        if previous.is_some_and(|tag| record.tag <= tag) {
+            return false;
+        }
+        previous = Some(record.tag);
+        if [
+            b"kern", b"kerx", b"morx", b"mort", b"trak", b"fvar", b"gvar", b"avar", b"HVAR",
+            b"VVAR", b"MVAR", b"STAT", b"CFF2",
+        ]
+        .iter()
+        .any(|tag| record.tag == ttf_parser::Tag::from_bytes(tag))
+        {
+            return false;
+        }
+        let (Ok(start), Ok(length)) = (
+            usize::try_from(record.offset),
+            usize::try_from(record.length),
+        ) else {
+            return false;
+        };
+        let Some(end) = start.checked_add(length) else {
+            return false;
+        };
+        if raw.data.get(start..end).is_none() {
+            return false;
+        }
+        if length != 0 {
+            ranges.push(start..end);
+        }
+    }
+    ranges.sort_unstable_by_key(|range| range.start);
+    if ranges.windows(2).any(|pair| pair[0].end > pair[1].start) {
+        return false;
+    }
+    let glyphs = face.number_of_glyphs();
+    if let Some(gdef) = raw.table(ttf_parser::Tag::from_bytes(b"GDEF"))
+        && optional_pair_gdef(gdef, glyphs).is_none()
+    {
+        return false;
+    }
+    let Some(gpos) = raw.table(ttf_parser::Tag::from_bytes(b"GPOS")) else {
+        return false;
+    };
+    if optional_pair_layout(gpos, true, glyphs) != Some(true) {
+        return false;
+    }
+    if let Some(gsub) = raw.table(ttf_parser::Tag::from_bytes(b"GSUB")) {
+        if optional_pair_layout(gsub, false, glyphs) != Some(true) {
+            return false;
+        }
+        let Some(layout) = face.tables().gsub else {
+            return false;
+        };
+        for index in 0..layout.lookups.len() {
+            let Some(lookup) = layout.lookups.get(index) else {
+                return false;
+            };
+            for subtable in 0..lookup.subtables.len() {
+                if lookup
+                    .subtables
+                    .get::<ttf_parser::gsub::SubstitutionSubtable<'_>>(subtable)
+                    .is_none()
+                {
+                    return false;
+                }
+            }
+        }
+    }
+    true
 }
 
 /// Preserve defaults unless a style was explicitly requested. Keep restricted
@@ -903,6 +1440,8 @@ pub struct FontManager {
     explicit_alias_map: HashMap<String, String>,
     /// Bounded exact-key shaping results.
     shaping_memo: Mutex<ShapingMemo>,
+    /// Explicit request-local optional GPOS pair permission, fixed between memo clears.
+    optional_gpos_pair_kerning_permission: Option<bool>,
     /// Exact resolution events for one cache-candidate paragraph.
     paragraph_font_trace: Option<ParagraphFontTrace>,
     /// Distinct current-layout fonts in first-resolution order.
@@ -1008,6 +1547,26 @@ impl Default for FontManager {
 }
 
 impl FontManager {
+    /// Configure optional GPOS pair kerning for explicit nominal kerning requests.
+    /// Unconfigured and permitted requests retain the existing shaping policy.
+    pub fn set_optional_gpos_pair_kerning_permission(&mut self, permission: Option<bool>) -> bool {
+        if self.optional_gpos_pair_kerning_permission == permission {
+            return false;
+        }
+        self.optional_gpos_pair_kerning_permission = permission;
+        self.shaping_memo.clear_poison();
+        self.shaping_memo
+            .get_mut()
+            .expect("shaping cache poison was cleared")
+            .clear();
+        true
+    }
+
+    /// Return the exact permission associated with this manager's shaping work.
+    pub fn optional_gpos_pair_kerning_permission(&self) -> Option<bool> {
+        self.optional_gpos_pair_kerning_permission
+    }
+
     fn from_base_database(db: fontdb::Database) -> Self {
         Self {
             base_db: db.clone(),
@@ -1028,6 +1587,7 @@ impl FontManager {
             explicit_aliases: Vec::new(),
             explicit_alias_map: HashMap::new(),
             shaping_memo: Mutex::new(ShapingMemo::new()),
+            optional_gpos_pair_kerning_permission: None,
             paragraph_font_trace: None,
             layout_fonts: Vec::new(),
             layout_font_diagnostics: Vec::new(),
@@ -1197,13 +1757,45 @@ impl FontManager {
         }
         let mut caller_aliases = self.base_caller_aliases.clone();
         let mut caller_families = self.base_caller_families.clone();
+        // Constructor rows survive only while the new database still holds
+        // the exact base Binary source and face index that produced them.
+        let base_caller_ids = self
+            .base_caller_aliases
+            .values()
+            .chain(self.base_caller_families.values())
+            .flatten()
+            .copied()
+            .collect::<HashSet<_>>();
+        let mut memory = HashMap::new();
+        for (id, owner) in &self.memory_face_data {
+            if !base_caller_ids.contains(id) {
+                continue;
+            }
+            let (Some(current), Some(base)) = (self.db.face(*id), self.base_db.face(*id)) else {
+                continue;
+            };
+            let same_source = match (&current.source, &base.source) {
+                (fontdb::Source::Binary(current), fontdb::Source::Binary(base)) => {
+                    Arc::ptr_eq(current, base)
+                }
+                #[allow(unreachable_patterns)]
+                _ => false,
+            };
+            if same_source
+                && current.index == base.index
+                && binary_source_owns_bytes(&self.base_db, *id, owner)
+            {
+                memory.insert(*id, Arc::clone(owner));
+            }
+        }
         for font_file in font_files {
             Self::load_caller_font(
                 &mut db,
                 &mut caller_aliases,
                 &mut caller_families,
+                &mut memory,
                 &font_file.family,
-                font_file.data.clone(),
+                Arc::clone(&font_file.data),
             );
         }
         // CSS ranking still compares every face. On an equal rank, retain
@@ -1227,7 +1819,7 @@ impl FontManager {
         self.caller_families = caller_families;
         self.embedded_aliases = embedded_aliases;
         self.cache.clear();
-        self.memory_face_data.clear();
+        self.memory_face_data = memory;
         self.fonts.clear();
         self.next_id = 0;
         self.coverage_fallbacks.clear();
@@ -1252,16 +1844,19 @@ impl FontManager {
         let mut db = fontdb::Database::new();
         let mut caller_aliases = HashMap::new();
         let mut caller_families = HashMap::new();
-        for (family, data) in &fonts {
+        let mut memory = HashMap::new();
+        for (family, data) in fonts {
             Self::load_caller_font(
                 &mut db,
                 &mut caller_aliases,
                 &mut caller_families,
-                family,
-                data.clone(),
+                &mut memory,
+                &family,
+                data.into(),
             );
         }
         let mut manager = Self::from_base_database(db);
+        manager.memory_face_data = memory;
         manager.base_caller_aliases = caller_aliases.clone();
         manager.base_caller_families = caller_families.clone();
         manager.caller_aliases = caller_aliases;
@@ -1301,11 +1896,19 @@ impl FontManager {
         db: &mut fontdb::Database,
         aliases: &mut HashMap<String, Vec<fontdb::ID>>,
         families: &mut HashMap<String, Vec<fontdb::ID>>,
+        memory: &mut HashMap<fontdb::ID, Arc<[u8]>>,
         family: &str,
-        data: Vec<u8>,
+        data: Arc<[u8]>,
     ) {
         let before = db.len();
-        db.load_font_data(data);
+        // The erased source owns a clone of the caller's slice handle, so the
+        // registered faces and the selected-face bytes share one payload.
+        let registered = db.load_font_source(fontdb::Source::Binary(Arc::new(Arc::clone(&data))));
+        for id in registered {
+            if binary_source_owns_bytes(db, id, &data) {
+                memory.insert(id, Arc::clone(&data));
+            }
+        }
         let loaded_faces = db
             .faces()
             .skip(before)
@@ -1805,13 +2408,26 @@ impl FontManager {
             .iter()
             .map(|font| font.db_id)
             .collect::<HashSet<_>>();
-        self.memory_face_data
-            .retain(|db_id, _| active_db_ids.contains(db_id));
+        // A registered caller face keeps its producer-seeded byte owner while
+        // its exact Binary source is current, even when this layout left it unused.
+        let caller_ids = self
+            .caller_aliases
+            .values()
+            .chain(self.caller_families.values())
+            .flatten()
+            .copied()
+            .collect::<HashSet<_>>();
+        let db = &self.db;
+        self.memory_face_data.retain(|db_id, owner| {
+            active_db_ids.contains(db_id)
+                || (caller_ids.contains(db_id) && binary_source_owns_bytes(db, *db_id, owner))
+        });
 
         let memo = self
             .shaping_memo
             .get_mut()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        memo.discard_lookup_index();
         memo.entries
             .retain(|(key, _, _, _)| current.contains(&key.font_id));
         memo.bytes = memo.entries.iter().map(|(_, _, bytes, _)| bytes).sum();
@@ -2689,15 +3305,92 @@ impl FontManager {
                 memo
             }
         };
-        if let Some(shaped) = memo
-            .entries
-            .iter()
-            .rev()
-            .find(|(candidate, _, _, candidate_fingerprint)| {
-                *candidate_fingerprint == fingerprint && candidate == &key
-            })
-            .map(|(_, shaped, _, _)| shaped.clone())
+        if memo.entries.len() > SHAPING_INDEX_PROBE_LEN
+            && memo.scan_visits_since_drop >= index_build_budget(memo.entries.len())
         {
+            memo.prepare_lookup_index();
+        }
+        let shaped = if let Some(index) =
+            memo.lookup_index.as_ref().filter(|index| !index.is_empty())
+        {
+            // An old-order probe of the newest entries runs first, then
+            // only same-fingerprint ordinals older than that window.
+            let rows = memo.entries.len();
+            let probe = SHAPING_INDEX_PROBE_LEN.min(rows);
+            let probed = memo.entries.iter().enumerate().rev().take(probe).find_map(
+                |(_ordinal, (candidate, shaped, _, candidate_fingerprint))| {
+                    let same_fingerprint = *candidate_fingerprint == fingerprint;
+                    #[cfg(test)]
+                    if tests::FX300_TRACE_ENABLED.get() {
+                        tests::FX300_SHAPING_TRACE
+                            .with(|trace| trace.borrow_mut().push((_ordinal, same_fingerprint)));
+                    }
+                    (same_fingerprint && candidate == &key).then(|| shaped.clone())
+                },
+            );
+            let window = rows - probe;
+            probed.or_else(|| {
+                let first = index.partition_point(|(candidate, _)| {
+                    #[cfg(test)]
+                    tests::FX300_INDEX_SEARCH_COMPARISONS.set(
+                        tests::FX300_INDEX_SEARCH_COMPARISONS
+                            .get()
+                            .checked_add(1)
+                            .unwrap(),
+                    );
+                    *candidate < fingerprint
+                });
+                let last = index.partition_point(|&(candidate, ordinal)| {
+                    #[cfg(test)]
+                    tests::FX300_INDEX_SEARCH_COMPARISONS.set(
+                        tests::FX300_INDEX_SEARCH_COMPARISONS
+                            .get()
+                            .checked_add(1)
+                            .unwrap(),
+                    );
+                    (candidate, ordinal) < (fingerprint, window)
+                });
+                index[first..last].iter().rev().find_map(|(_, ordinal)| {
+                    let (candidate, shaped, _, candidate_fingerprint) = &memo.entries[*ordinal];
+                    let same_fingerprint = *candidate_fingerprint == fingerprint;
+                    #[cfg(test)]
+                    if tests::FX300_TRACE_ENABLED.get() {
+                        tests::FX300_SHAPING_TRACE
+                            .with(|trace| trace.borrow_mut().push((*ordinal, same_fingerprint)));
+                    }
+                    (same_fingerprint && candidate == &key).then(|| shaped.clone())
+                })
+            })
+        } else {
+            #[cfg(test)]
+            let mut fx300_reverse_ordinal = memo.entries.len();
+            let mut visits = 0usize;
+            let shaped = memo
+                .entries
+                .iter()
+                .rev()
+                .find(|(candidate, _, _, candidate_fingerprint)| {
+                    visits += 1;
+                    let same_fingerprint = *candidate_fingerprint == fingerprint;
+                    #[cfg(test)]
+                    {
+                        fx300_reverse_ordinal -= 1;
+                        if tests::FX300_TRACE_ENABLED.get() {
+                            tests::FX300_SHAPING_TRACE.with(|trace| {
+                                trace
+                                    .borrow_mut()
+                                    .push((fx300_reverse_ordinal, same_fingerprint));
+                            });
+                        }
+                    }
+                    same_fingerprint && candidate == &key
+                })
+                .map(|(_, shaped, _, _)| shaped.clone());
+            // The old route's actual visits fund a later index build.
+            memo.scan_visits_since_drop = memo.scan_visits_since_drop.saturating_add(visits);
+            shaped
+        };
+        if let Some(shaped) = shaped {
             #[cfg(test)]
             {
                 memo.hits += 1;
@@ -3381,6 +4074,14 @@ impl FontManager {
         let mut buffer = harfrust::UnicodeBuffer::new();
         buffer.push_str(text);
         buffer.guess_segment_properties();
+        let kerning = match (kerning, self.optional_gpos_pair_kerning_permission) {
+            (Some(true), Some(false))
+                if optional_gpos_pair_request_is_supported(font, text, &buffer) =>
+            {
+                Some(false)
+            }
+            _ => kerning,
+        };
         let feature = kerning.map(|enabled| {
             harfrust::Feature::new(harfrust::Tag::new(b"kern"), u32::from(enabled), ..)
         });
@@ -3470,6 +4171,14 @@ impl FontManager {
         if let Some(language) = language.and_then(harfrust::Language::new) {
             buffer.set_language(language);
         }
+        let kerning = match (kerning, self.optional_gpos_pair_kerning_permission) {
+            (Some(true), Some(false))
+                if optional_gpos_pair_request_is_supported(font, text, &buffer) =>
+            {
+                Some(false)
+            }
+            _ => kerning,
+        };
         let mut features = Vec::with_capacity(2);
         if small_caps {
             features.push(harfrust::Feature::new(harfrust::Tag::new(b"smcp"), 1, ..));
@@ -3685,15 +4394,28 @@ fn multilingual_break_opportunities(text: &str) -> HashSet<usize> {
                 == unicode_linebreak::BreakClass::ComplexContext
         })
     };
-    let mut opportunities = icu_segmenter::WordSegmenter::new_auto(Default::default())
-        .segment_str(text)
-        .filter(|offset| {
-            *offset > 0
-                && *offset < text.len()
-                && complex_context(text[..*offset].chars().next_back())
-                && complex_context(text[*offset..].chars().next())
-        })
-        .collect::<HashSet<_>>();
+    let mut opportunities = if text
+        .chars()
+        .any(|character| complex_context(Some(character)))
+    {
+        #[cfg(test)]
+        tests::FX300_ICU_CALLS.set(tests::FX300_ICU_CALLS.get().checked_add(1).unwrap());
+        // Only boundaries between two Thai, Lao, Khmer or Myanmar characters
+        // survive the filter below, so the Chinese and Japanese dictionary of
+        // `new_auto` never decides an opportunity. `fx308_segmenter_boundary_equivalence`
+        // pins the exact old vectors.
+        icu_segmenter::WordSegmenter::new_lstm(Default::default())
+            .segment_str(text)
+            .filter(|offset| {
+                *offset > 0
+                    && *offset < text.len()
+                    && complex_context(text[..*offset].chars().next_back())
+                    && complex_context(text[*offset..].chars().next())
+            })
+            .collect::<HashSet<_>>()
+    } else {
+        HashSet::new()
+    };
     for (offset, _) in unicode_linebreak::linebreaks(text) {
         if offset > 0 {
             opportunities.insert(offset);
@@ -3772,12 +4494,39 @@ fn best_caller_face(
         .find_map(|(candidate, original)| (candidate == selected).then_some(original))
 }
 
+// The immutable process base registers built-in metadata only. Selected
+// bytes come from the built-in source registry in `bundled_fonts`.
+static BUNDLED_FONT_DATABASE: OnceLock<fontdb::Database> = OnceLock::new();
+
 fn bundled_font_database() -> fontdb::Database {
-    let mut db = fontdb::Database::new();
-    for (_family, data) in crate::bundled_fonts::bundled_font_data() {
-        db.load_font_data(data.to_vec());
+    BUNDLED_FONT_DATABASE
+        .get_or_init(|| {
+            let mut db = fontdb::Database::new();
+            crate::bundled_fonts::register_bundled_faces(&mut db);
+            #[cfg(test)]
+            tests::FX300_BUNDLED_REGISTRATIONS.fetch_add(db.len(), Ordering::Relaxed);
+            db
+        })
+        .clone()
+}
+
+/// Whether `owner` is the exact borrowed byte view of face `id`'s current
+/// Binary source. Address and length together identify that one allocation.
+fn binary_source_owns_bytes(db: &fontdb::Database, id: fontdb::ID, owner: &Arc<[u8]>) -> bool {
+    if owner.is_empty() {
+        return false;
     }
-    db
+    let Some(face) = db.face(id) else {
+        return false;
+    };
+    match &face.source {
+        fontdb::Source::Binary(source) => {
+            let bytes = source.as_ref().as_ref();
+            std::ptr::eq(bytes.as_ptr(), owner.as_ptr()) && bytes.len() == owner.len()
+        }
+        #[allow(unreachable_patterns)]
+        _ => false,
+    }
 }
 
 fn font_data_for_face(
@@ -3799,8 +4548,20 @@ fn font_data_for_face(
                     }
                     _ => None,
                 });
-                let data: Arc<[u8]> =
-                    shared.unwrap_or_else(|| Arc::from(data.as_ref().as_ref().to_vec()));
+                // A registered built-in source shares its one process owner.
+                let bundled = || {
+                    crate::bundled_fonts::registered_bundled_ordinal(data)
+                        .and_then(crate::bundled_fonts::bundled_font_source)
+                };
+                let data: Arc<[u8]> = shared.or_else(bundled).unwrap_or_else(|| {
+                    #[cfg(test)]
+                    tests::FX300_SELECTED_COPY_BYTES
+                        .fetch_add(data.as_ref().as_ref().len(), Ordering::Relaxed);
+                    #[cfg(test)]
+                    tests::FX301_SELECTED_COPY_BYTES
+                        .with(|bytes| bytes.set(bytes.get() + data.as_ref().as_ref().len()));
+                    Arc::from(data.as_ref().as_ref().to_vec())
+                });
                 memory_face_data.insert(id, Arc::clone(&data));
                 Some((data, face_index))
             }
@@ -3914,6 +4675,1459 @@ mod tests {
     use crate::Color;
     use crate::bundled_fonts::bundled_font_data;
 
+    pub(super) static FX300_BUNDLED_REGISTRATIONS: AtomicUsize = AtomicUsize::new(0);
+    pub(super) static FX300_SELECTED_COPY_BYTES: AtomicUsize = AtomicUsize::new(0);
+    thread_local! {
+        /// Bytes of the unseeded fallback copy in `font_data_for_face`, seen by
+        /// this test thread only. Built-in faces share their process owner and
+        /// never reach it.
+        pub(super) static FX301_SELECTED_COPY_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        pub(super) static FX300_TRACE_ENABLED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        pub(super) static FX300_SHAPING_TRACE: std::cell::RefCell<Vec<(usize, bool)>> = const { std::cell::RefCell::new(Vec::new()) };
+        pub(super) static FX300_ICU_CALLS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        pub(super) static FX300_FAIL_INDEX_RESERVE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        pub(super) static FX300_INDEX_RESERVE_ERRORS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        pub(super) static FX300_INDEX_BUILD_ROWS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        pub(super) static FX300_INDEX_SORT_COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        pub(super) static FX300_INDEX_SEARCH_COMPARISONS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn fx301_caller_font_registration_seeds_selected_face_owner() {
+        let carlito: &[u8] = include_bytes!("../fonts/Carlito-Regular.ttf");
+        let caladea: &[u8] = include_bytes!("../fonts/Caladea-Regular.ttf");
+        let gelasio: &[u8] = include_bytes!("../fonts/Gelasio-Regular.ttf");
+        FX301_SELECTED_COPY_BYTES.with(|bytes| bytes.set(0));
+        // Constructor registration: exact bytes, face and priority first.
+        let mut manager = FontManager::new_with_fonts(vec![("Caller".into(), carlito.to_vec())]);
+        let constructor = manager.resolve_font(Some("Caller"), false, false).unwrap();
+        let constructor_data = manager.font_data(constructor).unwrap();
+        assert_eq!(constructor_data.data.as_ref(), carlito);
+        assert_eq!(constructor_data.face_index, 0);
+        // Old selection copied the registered caller payload again.
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+
+        // Additional registration shares the caller's own owner.
+        let extra: Arc<[u8]> = Arc::from(caladea);
+        let files = [FontFile {
+            family: "Extra".into(),
+            data: Arc::clone(&extra),
+        }];
+        assert!(manager.load_additional_fonts(&files));
+        let added = manager.resolve_font(Some("Extra"), false, false).unwrap();
+        let held = manager.font_data(added).unwrap();
+        assert_eq!(held.data.as_ref(), caladea);
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+        assert!(Arc::ptr_eq(&held.data, &extra));
+        // The constructor row survived that rebuild with its base source.
+        let constructor = manager.resolve_font(Some("Caller"), false, false).unwrap();
+        assert_eq!(
+            manager.font_data(constructor).unwrap().data.as_ref(),
+            carlito
+        );
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+
+        // A registered caller left unused by one layout keeps its row.
+        manager.begin_layout();
+        manager.resolve_font(Some("Caller"), false, false).unwrap();
+        manager.retain_current_fonts();
+        let added = manager.resolve_font(Some("Extra"), false, false).unwrap();
+        assert!(Arc::ptr_eq(&manager.font_data(added).unwrap().data, &extra));
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+
+        // An equal-value new allocation is the existing no-op.
+        let equal = [FontFile {
+            family: "Extra".into(),
+            data: Arc::from(caladea),
+        }];
+        assert!(!manager.load_additional_fonts(&equal));
+        // A replaced source never returns the old payload, and the held
+        // result keeps its own owner.
+        let replaced = [FontFile {
+            family: "Extra".into(),
+            data: Arc::from(gelasio),
+        }];
+        assert!(manager.load_additional_fonts(&replaced));
+        let added = manager.resolve_font(Some("Extra"), false, false).unwrap();
+        let current = manager.font_data(added).unwrap();
+        assert_eq!(current.data.as_ref(), gelasio);
+        assert!(Arc::ptr_eq(&current.data, &replaced[0].data));
+        assert_eq!(held.data.as_ref(), caladea);
+        drop(files);
+        assert_eq!(Arc::strong_count(&extra), 2, "held result and local only");
+        assert_eq!(FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get), 0);
+
+        // An unrelated manager's colliding IDs grant nothing.
+        let other = FontManager::new_with_fonts(vec![("Caller".into(), caladea.to_vec())]);
+        let first = manager.db.faces().next().unwrap().id;
+        assert!(!binary_source_owns_bytes(&other.db, first, &extra));
+        assert!(!binary_source_owns_bytes(
+            &manager.db,
+            first,
+            &Arc::from(&[][..])
+        ));
+    }
+
+    fn fx300_assert_shape(actual: &ShapedText, expected: &ShapedText) {
+        assert_eq!(actual.glyph_ids, expected.glyph_ids);
+        assert_eq!(actual.advances, expected.advances);
+        assert_eq!(actual.width.to_bits(), expected.width.to_bits());
+    }
+
+    #[test]
+    fn fx300_bundled_base_and_selected_owners_preserve_isolated_sources() {
+        const NAME: &str =
+            "font::tests::fx300_bundled_base_and_selected_owners_preserve_isolated_sources";
+        const GUARD: &str = "OXML_FX300_COLD_FONT_CHILD";
+        if std::env::var_os(GUARD).as_deref() != Some(std::ffi::OsStr::new("1")) {
+            let executable = std::env::current_exe().unwrap();
+            let directory =
+                std::env::temp_dir().join(format!("fx300-font-cold-{}", std::process::id()));
+            std::fs::create_dir(&directory).expect("fresh cold-child output directory, no retry");
+            let stdout_path = directory.join("child.stdout");
+            let stderr_path = directory.join("child.stderr");
+            let stdout = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&stdout_path)
+                .unwrap();
+            let stderr = std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&stderr_path)
+                .unwrap();
+            let argv = ["--exact", NAME, "--nocapture", "--test-threads=1"];
+            let mut child = std::process::Command::new(&executable)
+                .args(argv)
+                .env(GUARD, "1")
+                .stdout(std::process::Stdio::from(stdout))
+                .stderr(std::process::Stdio::from(stderr))
+                .spawn()
+                .unwrap();
+            let pid = child.id();
+            eprintln!(
+                "FX300_COLD_CHILD pid={pid} executable={executable:?} argv={argv:?} stdout={stdout_path:?} stderr={stderr_path:?}"
+            );
+            let status = child.wait().unwrap();
+            std::fs::write(
+                directory.join("child-result.txt"),
+                format!("pid={pid}\nexecutable={executable:?}\nargv={argv:?}\nstatus={status}\n"),
+            )
+            .unwrap();
+            assert!(
+                status.success(),
+                "cold child {status}, retained at {directory:?}"
+            );
+            return;
+        }
+        assert_eq!(
+            FX300_BUNDLED_REGISTRATIONS.load(Ordering::Relaxed),
+            0,
+            "actual cold product registration"
+        );
+        let sources = bundled_font_data();
+        assert_eq!(sources.len(), 32);
+        let bytes_total = sources.iter().map(|(_, data)| data.len()).sum::<usize>();
+        let mut caller =
+            FontManager::new_with_fonts(vec![("FX300 caller".into(), sources[0].1.to_vec())]);
+        let caller_face = caller.db.faces().next().unwrap().id;
+        let (caller_bytes, caller_index) =
+            font_data_for_face(&caller.db, caller_face, &mut caller.memory_face_data).unwrap();
+        assert_eq!(caller_bytes.as_ref(), sources[0].1);
+        assert_eq!(caller_index, 0);
+        assert_eq!(
+            FX300_BUNDLED_REGISTRATIONS.load(Ordering::Relaxed),
+            0,
+            "caller-only lookup did not initialize bundled source"
+        );
+        FX300_SELECTED_COPY_BYTES.store(0, Ordering::Relaxed);
+        let mut first = FontManager::new_deterministic().unwrap();
+        let mut second = FontManager::new_deterministic().unwrap();
+        // This independent primary-library reference is not a product base count.
+        let mut reference = fontdb::Database::new();
+        for (_, bytes) in &sources {
+            reference.load_font_data(bytes.to_vec());
+        }
+        let first_faces = first.db.faces().cloned().collect::<Vec<_>>();
+        let second_faces = second.db.faces().cloned().collect::<Vec<_>>();
+        let reference_faces = reference.faces().cloned().collect::<Vec<_>>();
+        assert_eq!(first_faces.len(), 32);
+        assert_eq!(second_faces.len(), 32);
+        assert_eq!(reference_faces.len(), 32);
+        let mut ownership_misses = Vec::new();
+        for (ordinal, (((a, b), expected), (_, raw))) in first_faces
+            .iter()
+            .zip(&second_faces)
+            .zip(&reference_faces)
+            .zip(&sources)
+            .enumerate()
+        {
+            for actual in [a, b] {
+                assert_eq!(
+                    (
+                        actual.id,
+                        actual.index,
+                        &actual.families,
+                        &actual.post_script_name,
+                        actual.style,
+                        actual.weight,
+                        actual.stretch,
+                        actual.monospaced
+                    ),
+                    (
+                        expected.id,
+                        expected.index,
+                        &expected.families,
+                        &expected.post_script_name,
+                        expected.style,
+                        expected.weight,
+                        expected.stretch,
+                        expected.monospaced
+                    )
+                );
+            }
+            // Without system fonts, fontdb's Source has only the Binary variant.
+            #[allow(irrefutable_let_patterns)]
+            let (fontdb::Source::Binary(a_source), fontdb::Source::Binary(b_source)) =
+                (&a.source, &b.source)
+            else {
+                panic!("bundled source must be Binary");
+            };
+            assert_eq!(a_source.as_ref().as_ref(), *raw);
+            assert_eq!(b_source.as_ref().as_ref(), *raw);
+            let (a_bytes, a_index) =
+                font_data_for_face(&first.db, a.id, &mut first.memory_face_data).unwrap();
+            let (b_bytes, b_index) =
+                font_data_for_face(&second.db, b.id, &mut second.memory_face_data).unwrap();
+            assert_eq!((a_bytes.as_ref(), a_index), (*raw, expected.index));
+            assert_eq!((b_bytes.as_ref(), b_index), (*raw, expected.index));
+            let again = font_data_for_face(&first.db, a.id, &mut first.memory_face_data)
+                .unwrap()
+                .0;
+            assert!(Arc::ptr_eq(&a_bytes, &again));
+            assert!(
+                !Arc::ptr_eq(&a_bytes, &caller_bytes),
+                "independent caller Binary is not a bundled owner"
+            );
+            if !Arc::ptr_eq(a_source, b_source) || !Arc::ptr_eq(&a_bytes, &b_bytes) {
+                ownership_misses.push(ordinal);
+            }
+            eprintln!(
+                "FX300_FONT_ROW ordinal={ordinal} id={:?} index={} families={:?} post_script_name={:?} style={:?} weight={:?} stretch={:?} monospaced={} bytes={}",
+                a.id,
+                a_index,
+                a.families,
+                a.post_script_name,
+                a.style,
+                a.weight,
+                a.stretch,
+                a.monospaced,
+                raw.len()
+            );
+        }
+        for family in [
+            fontdb::Family::Serif,
+            fontdb::Family::SansSerif,
+            fontdb::Family::Cursive,
+            fontdb::Family::Fantasy,
+            fontdb::Family::Monospace,
+        ] {
+            assert_eq!(
+                first.db.family_name(&family),
+                reference.family_name(&family)
+            );
+            assert_eq!(
+                second.db.family_name(&family),
+                reference.family_name(&family)
+            );
+        }
+        let registrations = FX300_BUNDLED_REGISTRATIONS.load(Ordering::Relaxed);
+        let selected = FX300_SELECTED_COPY_BYTES.load(Ordering::Relaxed);
+        let mut later_caller =
+            FontManager::new_with_fonts(vec![("FX300 later caller".into(), sources[0].1.to_vec())]);
+        let later_id = later_caller.db.faces().next().unwrap().id;
+        assert_eq!(
+            later_id, first_faces[0].id,
+            "actual producer-returned ID collision premise"
+        );
+        let later_bytes = font_data_for_face(
+            &later_caller.db,
+            later_id,
+            &mut later_caller.memory_face_data,
+        )
+        .unwrap()
+        .0;
+        assert_eq!(later_bytes.as_ref(), sources[0].1);
+        assert!(
+            !Arc::ptr_eq(
+                &later_bytes,
+                first.memory_face_data.get(&first_faces[0].id).unwrap()
+            ),
+            "equal bytes and reused face ID cannot grant built-in owner identity"
+        );
+        let overlay = FontFile {
+            family: "FX300 overlay".into(),
+            data: sources[1].1.to_vec().into(),
+        };
+        assert!(first.load_additional_fonts(std::slice::from_ref(&overlay)));
+        assert_eq!(first.db.faces().count(), 33);
+        assert_eq!(second.db.faces().count(), 32);
+        let overlay_id = first
+            .resolve_font(Some("FX300 overlay"), false, false)
+            .unwrap();
+        assert_eq!(
+            first.font_data(overlay_id).unwrap().data.as_ref(),
+            sources[1].1
+        );
+        assert!(
+            first
+                .load_embedded_fonts(&[(vec!["FX300 embedded".into()], Arc::from(sources[2].1))])
+                .unwrap()
+        );
+        assert_eq!(first.db.faces().count(), 34);
+        assert_eq!(second.db.faces().count(), 32);
+        let embedded_id = first
+            .resolve_font(Some("FX300 embedded"), false, false)
+            .unwrap();
+        assert_eq!(
+            first.font_data(embedded_id).unwrap().data.as_ref(),
+            sources[2].1
+        );
+        assert!(first.set_caller_aliases(&[("FX300 requested".into(), "FX300 overlay".into())]));
+        let alias_id = first
+            .resolve_font(Some("FX300 requested"), false, false)
+            .unwrap();
+        assert_eq!(
+            first.font_data(alias_id).unwrap().data.as_ref(),
+            sources[1].1
+        );
+        assert!(first.set_optional_gpos_pair_kerning_permission(Some(false)));
+        assert_eq!(second.optional_gpos_pair_kerning_permission(), None);
+        assert!(first.load_additional_fonts(&[]));
+        assert!(first.load_embedded_fonts(&[]).unwrap());
+        assert_eq!(first.db.faces().count(), 32);
+        // Semantic and isolation assertions precede the intended owner/work RED.
+        #[cfg(feature = "system-fonts")]
+        {
+            assert_eq!(SYSTEM_FONT_DISCOVERY_RUNS.load(Ordering::Relaxed), 0);
+            let normal = FontManager::new();
+            let normal_again = FontManager::new();
+            assert_eq!(SYSTEM_FONT_DISCOVERY_RUNS.load(Ordering::Relaxed), 1);
+            assert!(normal.db.faces().count() >= 32);
+            assert_eq!(normal.db.faces().count(), normal_again.db.faces().count());
+            assert_eq!(second.db.faces().count(), 32);
+            assert_eq!(second.optional_gpos_pair_kerning_permission(), None);
+        }
+        eprintln!(
+            "FX300_FONT_WORK registrations={registrations} selected_copy_bytes={selected} expected_selected={bytes_total} ownership_misses={ownership_misses:?}"
+        );
+        // F-X308 composition: selected built-in bytes are the decoded registry
+        // owners shared with the public all-face API, so no selected copy runs.
+        assert!(
+            ownership_misses.is_empty() && registrations == 32 && selected == 0,
+            "authentic process base/selected owners must be shared after semantic success"
+        );
+    }
+
+    fn fx308_registry_initialized() -> bool {
+        crate::bundled_fonts::tests::fx308_registry_initialized()
+    }
+
+    fn fx308_source(ordinal: usize) -> Option<Arc<[u8]>> {
+        crate::bundled_fonts::bundled_font_source(ordinal)
+    }
+
+    /// Run `name` again in a fresh child process, so process roots start cold.
+    /// Returns true inside the child.
+    fn fx308_in_cold_child(name: &str, guard: &str) -> bool {
+        if std::env::var_os(guard).as_deref() == Some(std::ffi::OsStr::new("1")) {
+            return true;
+        }
+        let executable = std::env::current_exe().unwrap();
+        let directory = std::env::temp_dir().join(format!(
+            "fx308-cold-{}-{}",
+            name.rsplit("::").next().unwrap(),
+            std::process::id()
+        ));
+        std::fs::create_dir(&directory).expect("fresh cold-child output directory, no retry");
+        let stdout_path = directory.join("child.stdout");
+        let stderr_path = directory.join("child.stderr");
+        let open = |path: &std::path::Path| {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(path)
+                .unwrap()
+        };
+        let argv = ["--exact", name, "--nocapture", "--test-threads=1"];
+        let mut child = std::process::Command::new(&executable)
+            .args(argv)
+            .env(guard, "1")
+            .stdout(std::process::Stdio::from(open(&stdout_path)))
+            .stderr(std::process::Stdio::from(open(&stderr_path)))
+            .spawn()
+            .unwrap();
+        let pid = child.id();
+        let status = child.wait().unwrap();
+        let stderr = std::fs::read_to_string(&stderr_path).unwrap_or_default();
+        eprintln!(
+            "FX308_COLD_CHILD pid={pid} argv={argv:?} status={status} stderr={stderr_path:?}\n{stderr}"
+        );
+        assert!(
+            status.success(),
+            "cold child {status}, retained at {directory:?}"
+        );
+        false
+    }
+
+    #[test]
+    fn fx308_builtins_are_exact_and_lazily_owned() {
+        use crate::bundled_fonts::tests::{FX308_DECODES, FX308_PAYLOAD_REQUESTS, fx308_originals};
+        const NAME: &str = "font::tests::fx308_builtins_are_exact_and_lazily_owned";
+        if !fx308_in_cold_child(NAME, "OXML_FX308_COLD_FONT_CHILD") {
+            return;
+        }
+        let decodes = || {
+            FX308_DECODES
+                .iter()
+                .map(|count| count.load(Ordering::Relaxed))
+                .collect::<Vec<_>>()
+        };
+        let only = |ordinals: &[usize]| {
+            (0..32)
+                .map(|ordinal| usize::from(ordinals.contains(&ordinal)))
+                .collect::<Vec<_>>()
+        };
+        let originals = fx308_originals();
+        assert!(!fx308_registry_initialized());
+
+        // Caller-only work and an invalid ordinal leave every built-in root cold.
+        let mut caller =
+            FontManager::new_with_fonts(vec![("FX308 caller".into(), originals[0].clone())]);
+        let caller_face = caller.db.faces().next().unwrap().id;
+        // F-X301 seeds each registered caller face's owner at construction,
+        // which would answer this lookup before the registry decision. Drop
+        // that row so an unseeded caller Binary source reaches
+        // registered_bundled_ordinal and then the fallback copy.
+        assert!(caller.memory_face_data.remove(&caller_face).is_some());
+        FX301_SELECTED_COPY_BYTES.with(|bytes| bytes.set(0));
+        let (caller_bytes, caller_index) =
+            font_data_for_face(&caller.db, caller_face, &mut caller.memory_face_data).unwrap();
+        assert_eq!(
+            (caller_bytes.as_ref(), caller_index),
+            (originals[0].as_slice(), 0)
+        );
+        assert_eq!(
+            FX301_SELECTED_COPY_BYTES.with(std::cell::Cell::get),
+            originals[0].len(),
+            "the unseeded lookup passed the registry decision to the fallback"
+        );
+        assert!(fx308_source(32).is_none());
+        assert!(
+            !fx308_registry_initialized(),
+            "caller-only lookup and an invalid ordinal must not create built-in roots"
+        );
+
+        // The actual original parser is the metadata reference.
+        let mut reference = fontdb::Database::new();
+        for original in &originals {
+            reference.load_font_data(original.clone());
+        }
+        let reference_faces = reference.faces().cloned().collect::<Vec<_>>();
+        let mut first = FontManager::new_deterministic().unwrap();
+        let first_faces = first.db.faces().cloned().collect::<Vec<_>>();
+        assert_eq!(reference_faces.len(), 32);
+        assert_eq!(first_faces.len(), 32);
+        for (ordinal, (actual, expected)) in first_faces.iter().zip(&reference_faces).enumerate() {
+            assert_eq!(
+                (
+                    actual.id,
+                    actual.index,
+                    &actual.families,
+                    &actual.post_script_name,
+                    actual.style,
+                    actual.weight,
+                    actual.stretch,
+                    actual.monospaced
+                ),
+                (
+                    expected.id,
+                    expected.index,
+                    &expected.families,
+                    &expected.post_script_name,
+                    expected.style,
+                    expected.weight,
+                    expected.stretch,
+                    expected.monospaced
+                ),
+                "face metadata {ordinal}"
+            );
+        }
+        for family in [
+            fontdb::Family::Serif,
+            fontdb::Family::SansSerif,
+            fontdb::Family::Cursive,
+            fontdb::Family::Fantasy,
+            fontdb::Family::Monospace,
+        ] {
+            assert_eq!(
+                first.db.family_name(&family),
+                reference.family_name(&family)
+            );
+        }
+
+        // Work, after semantic success. Construction requests no payload bytes.
+        let requests = FX308_PAYLOAD_REQUESTS.load(Ordering::Relaxed);
+        eprintln!(
+            "FX308_CONSTRUCTION payload_requests={requests} decodes={:?}",
+            decodes()
+        );
+        assert_eq!(
+            (requests, decodes()),
+            (0, only(&[])),
+            "manager construction must not request or decode built-in payloads"
+        );
+
+        // First face demand decodes exactly that face, once, for the process.
+        let (selected, selected_index) =
+            font_data_for_face(&first.db, first_faces[4].id, &mut first.memory_face_data).unwrap();
+        assert_eq!(
+            (selected.as_ref(), selected_index),
+            (originals[4].as_slice(), 0)
+        );
+        assert_eq!(decodes(), only(&[4]));
+        let again = font_data_for_face(&first.db, first_faces[4].id, &mut first.memory_face_data)
+            .unwrap()
+            .0;
+        assert!(Arc::ptr_eq(&selected, &again));
+        let mut second = FontManager::new_deterministic().unwrap();
+        let second_face = second.db.faces().nth(4).unwrap().id;
+        let shared = font_data_for_face(&second.db, second_face, &mut second.memory_face_data)
+            .unwrap()
+            .0;
+        assert!(
+            Arc::ptr_eq(&selected, &shared),
+            "one process owner per face"
+        );
+        assert!(Arc::ptr_eq(&selected, &fx308_source(4).unwrap()));
+        assert_eq!(decodes(), only(&[4]));
+        assert_eq!(FX308_PAYLOAD_REQUESTS.load(Ordering::Relaxed), 0);
+        assert!(!Arc::ptr_eq(&selected, &caller_bytes));
+
+        // Public resolution and its output edge use the same owner.
+        let carlito = first.resolve_font(Some("Carlito"), false, false).unwrap();
+        let output = first.font_data(carlito).unwrap();
+        assert_eq!(output.data.as_ref(), originals[0].as_slice());
+        assert!(Arc::ptr_eq(&output.data, &fx308_source(0).unwrap()));
+        assert_eq!(decodes(), only(&[0, 4]));
+
+        // Debug is a genuine payload request.
+        struct Counted(usize);
+        impl std::fmt::Write for Counted {
+            fn write_str(&mut self, text: &str) -> std::fmt::Result {
+                self.0 += text.len();
+                Ok(())
+            }
+        }
+        let mut debug = Counted(0);
+        std::fmt::Write::write_fmt(&mut debug, format_args!("{:?}", first_faces[8].source))
+            .unwrap();
+        assert!(debug.0 > originals[8].len());
+        assert_eq!(decodes(), only(&[0, 4, 8]));
+        assert!(FX308_PAYLOAD_REQUESTS.load(Ordering::Relaxed) >= 1);
+
+        // The explicit public all-face API materializes every face once.
+        let public = bundled_font_data();
+        assert_eq!(public.len(), 32);
+        for (ordinal, ((_, bytes), original)) in public.iter().zip(&originals).enumerate() {
+            assert!(*bytes == original.as_slice(), "public bytes {ordinal}");
+            assert_eq!(
+                bytes.as_ptr(),
+                fx308_source(ordinal).unwrap().as_ptr(),
+                "public slice {ordinal} borrows its process owner"
+            );
+        }
+        let _ = bundled_font_data();
+        assert_eq!(decodes(), vec![1; 32]);
+
+        // A caller overlay with built-in bytes stays an independent owner.
+        let overlay = FontFile {
+            family: "FX308 overlay".into(),
+            data: originals[1].clone().into(),
+        };
+        assert!(first.load_additional_fonts(std::slice::from_ref(&overlay)));
+        let overlay_id = first
+            .resolve_font(Some("FX308 overlay"), false, false)
+            .unwrap();
+        let overlay_data = first.font_data(overlay_id).unwrap();
+        assert_eq!(overlay_data.data.as_ref(), originals[1].as_slice());
+        assert!(!Arc::ptr_eq(&overlay_data.data, &fx308_source(1).unwrap()));
+        assert!(Arc::ptr_eq(&overlay_data.data, &overlay.data));
+        assert_eq!(decodes(), vec![1; 32]);
+    }
+
+    #[test]
+    fn fx308_segmenter_boundary_equivalence() {
+        fn effective(text: &str, raw: &[usize]) -> Vec<usize> {
+            let sa = |c: Option<char>| {
+                c.is_some_and(|c| {
+                    unicode_linebreak::break_property(c as u32)
+                        == unicode_linebreak::BreakClass::ComplexContext
+                })
+            };
+            let mut result = if text.chars().any(|c| sa(Some(c))) {
+                raw.iter()
+                    .copied()
+                    .filter(|offset| {
+                        *offset > 0
+                            && *offset < text.len()
+                            && sa(text[..*offset].chars().next_back())
+                            && sa(text[*offset..].chars().next())
+                    })
+                    .collect::<HashSet<_>>()
+            } else {
+                HashSet::new()
+            };
+            for (offset, _) in unicode_linebreak::linebreaks(text) {
+                if offset > 0 {
+                    result.insert(offset);
+                }
+            }
+            result.retain(|offset| {
+                let before = text[..*offset].chars().next_back();
+                let after = text[*offset..].chars().next();
+                before
+                    .zip(after)
+                    .is_none_or(|(b, a)| crate::line::multilingual_break_allowed(b, a))
+            });
+            let mut result = result.into_iter().collect::<Vec<_>>();
+            result.sort_unstable();
+            result
+        }
+        let samples = [
+            "ภาษาไทยเป็นภาษาที่ไม่มีการเว้นวรรคระหว่างคำ",
+            "ພາສາລາວເປັນພາສາທີ່ສວຍງາມຫຼາຍ",
+            "ភាសាខ្មែរគឺជាភាសាផ្លូវការរបស់ប្រទេសកម្ពុជា",
+            "မြန်မာဘာသာစကားသည်မြန်မာနိုင်ငံ၏ရုံးသုံးဘာသာစကားဖြစ်သည်",
+            "日本語の文章は単語の間に空白がありません。",
+            "中文分词测试没有空格的句子",
+            "한국어 문장은 띄어쓰기를 합니다",
+            "The quick brown fox, jumped-over the lazy dog.",
+            "Hello ไทย 日本語ภาษาไทย, test",
+            "ไทย日本ไทย中文ລາວ",
+            "ไทยABCไทย123ไทย",
+            "ก็ไม่ได้ทำอะไรผิดนี่นา",
+            "ไทย,ไทย.ไทย!ไทย?ไทย",
+            "ไทย-ไทย ไทย\u{00a0}ไทย\u{200b}ไทย\u{2060}ไทย",
+            "𝓐ไทย😀ไทย👍🏽ไทย",
+            "ไทย\u{0e47}\u{0e48}ไทย\u{0301}ไทย",
+            "(ไทย)「日本」[ລາວ]",
+            "",
+            "ไ",
+        ];
+        let mut mismatches = Vec::new();
+        for text in samples {
+            let auto = icu_segmenter::WordSegmenter::new_auto(Default::default())
+                .segment_str(text)
+                .collect::<Vec<_>>();
+            let lstm = icu_segmenter::WordSegmenter::new_lstm(Default::default())
+                .segment_str(text)
+                .collect::<Vec<_>>();
+            let old = effective(text, &auto);
+            let candidate = effective(text, &lstm);
+            let mut production = multilingual_break_opportunities(text)
+                .into_iter()
+                .collect::<Vec<_>>();
+            production.sort_unstable();
+            eprintln!(
+                "FX308_SEGMENT text={text:?} raw_equal={} auto={auto:?} lstm={lstm:?} effective_old={old:?} effective_lstm={candidate:?} production={production:?}",
+                auto == lstm
+            );
+            assert_eq!(production, old, "production keeps the exact old vector");
+            if candidate != old {
+                mismatches.push(text);
+            }
+        }
+        eprintln!("FX308_SEGMENT_MISMATCHES {mismatches:?}");
+        assert!(
+            mismatches.is_empty(),
+            "LSTM-only effective opportunities differ: {mismatches:?}"
+        );
+    }
+
+    #[test]
+    fn fx300_shaping_index_preserves_candidate_order_and_payload_bounds() {
+        let mut failed = Vec::new();
+        fx300_leg(&mut failed, "existing", fx300_shaping_existing_leg);
+        fx300_leg(&mut failed, "S1", fx300_shaping_leg_s1);
+        fx300_leg(&mut failed, "S2", fx300_shaping_leg_s2);
+        fx300_leg(&mut failed, "S3", fx300_shaping_leg_s3);
+        fx300_leg(&mut failed, "S4", fx300_shaping_leg_s4);
+        assert!(failed.is_empty(), "failed legs {failed:?}");
+    }
+
+    fn fx300_shaping_existing_leg() {
+        struct Restore(bool, bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                FX300_TRACE_ENABLED.set(self.0);
+                FX300_FAIL_INDEX_RESERVE.set(self.1);
+            }
+        }
+        let _restore = Restore(
+            FX300_TRACE_ENABLED.replace(false),
+            FX300_FAIL_INDEX_RESERVE.replace(false),
+        );
+        let mut fm = FontManager::new_deterministic().unwrap();
+        let id = fm.resolve_font(Some("Carlito"), false, false).unwrap();
+        let empty = fm.shape_text(id, "", 11.0).unwrap();
+        assert!(empty.glyph_ids.is_empty());
+        assert_eq!(fm.shaping_memo_counts(), (0, 0, 0, 0));
+        let mut outputs = Vec::new();
+        for ordinal in 0..64 {
+            outputs.push(
+                fm.shape_text(id, &format!("source key {ordinal}"), 11.0)
+                    .unwrap(),
+            );
+        }
+        let fingerprint = shaping_fingerprint(id, "source key 0", 11.0f64.to_bits(), None);
+        let expected_eq_ordinals = {
+            let mut memo = fm.shaping_memo.lock().unwrap();
+            memo.discard_lookup_index();
+            memo.entries[17].3 = fingerprint;
+            memo.entries[39].3 = fingerprint;
+            memo.entries
+                .iter()
+                .enumerate()
+                .rev()
+                .filter_map(|(ordinal, entry)| (entry.3 == fingerprint).then_some(ordinal))
+                .collect::<Vec<_>>()
+        };
+        assert!(
+            expected_eq_ordinals.len() < 64,
+            "fingerprint-discriminating setup, not an assumed hash uniqueness"
+        );
+        // Semantic precondition, then the 64-miss prelude: no build.
+        fx300_assert_shaping_semantics(
+            &fm,
+            (0, 0),
+            (0, 64),
+            &[
+                ("source key 0".to_owned(), outputs[0].clone()),
+                ("source key 63".to_owned(), outputs[63].clone()),
+            ],
+        );
+        assert_eq!(
+            (
+                FX300_INDEX_BUILD_ROWS.get(),
+                FX300_INDEX_SORT_COMPARISONS.get(),
+                FX300_INDEX_SEARCH_COMPARISONS.get(),
+                fm.shaping_memo.lock().unwrap().scan_visits_since_drop
+            ),
+            (0, 0, 0, 0)
+        );
+        FX300_TRACE_ENABLED.set(true);
+        FX300_SHAPING_TRACE.with(|trace| trace.borrow_mut().clear());
+        fx300_assert_shape(
+            &fm.shape_text(id, "source key 0", 11.0).unwrap(),
+            &outputs[0],
+        );
+        let trace = FX300_SHAPING_TRACE.with(|trace| trace.borrow().clone());
+        assert_eq!(FX300_INDEX_BUILD_ROWS.get(), 0);
+        assert_eq!(FX300_INDEX_SORT_COMPARISONS.get(), 0);
+        assert_eq!(FX300_INDEX_SEARCH_COMPARISONS.get(), 0);
+        let built_sort = FX300_INDEX_SORT_COMPARISONS.get();
+        {
+            let memo = fm.shaping_memo.lock().unwrap();
+            assert!(memo.lookup_index.is_none());
+            assert_eq!(memo.scan_visits_since_drop, 64);
+        }
+        assert_eq!(trace.len(), 64);
+        assert_eq!(
+            trace
+                .iter()
+                .filter_map(|(ordinal, equal)| equal.then_some(*ordinal))
+                .collect::<Vec<_>>(),
+            expected_eq_ordinals
+        );
+        // A second same-state query measures search after any first index build.
+        FX300_SHAPING_TRACE.with(|trace| trace.borrow_mut().clear());
+        fx300_assert_shape(
+            &fm.shape_text(id, "source key 0", 11.0).unwrap(),
+            &outputs[0],
+        );
+        let repeated_visits = FX300_SHAPING_TRACE.with(|trace| trace.borrow().len());
+        assert_eq!(FX300_INDEX_BUILD_ROWS.get(), 0, "below the budget");
+        assert_eq!(FX300_INDEX_SORT_COMPARISONS.get(), built_sort);
+        assert_eq!(FX300_INDEX_SEARCH_COMPARISONS.get(), 0);
+        assert_eq!(fm.shaping_memo.lock().unwrap().scan_visits_since_drop, 128);
+        let old_payload = fm.shaping_memo.lock().unwrap().bytes;
+        FX300_FAIL_INDEX_RESERVE.set(true);
+        FX300_INDEX_RESERVE_ERRORS.set(0);
+        fm.shaping_memo.lock().unwrap().discard_lookup_index();
+        for _ in 0..2 {
+            FX300_SHAPING_TRACE.with(|trace| trace.borrow_mut().clear());
+            fx300_assert_shape(
+                &fm.shape_text(id, "source key 0", 11.0).unwrap(),
+                &outputs[0],
+            );
+            let fallback = FX300_SHAPING_TRACE.with(|trace| trace.borrow().clone());
+            assert_eq!(
+                fallback.len(),
+                64,
+                "actual old scan on optional reserve refusal"
+            );
+            assert_eq!(
+                fallback
+                    .iter()
+                    .filter_map(|(ordinal, equal)| equal.then_some(*ordinal))
+                    .collect::<Vec<_>>(),
+                expected_eq_ordinals
+            );
+            let memo = fm.shaping_memo.lock().unwrap();
+            assert_eq!(memo.bytes, old_payload);
+            assert_eq!(memo.entries.len(), 64);
+            assert!(memo.lookup_index.is_none());
+        }
+        assert_eq!(
+            FX300_INDEX_RESERVE_ERRORS.get(),
+            0,
+            "below the budget no reservation is attempted"
+        );
+        FX300_FAIL_INDEX_RESERVE.set(false);
+        fm.shaping_memo.lock().unwrap().discard_lookup_index();
+        {
+            let mut memo = fm.shaping_memo.lock().unwrap();
+            let key = memo.entries[0].0.clone();
+            memo.insert(key, outputs[0].clone());
+            assert!(
+                memo.lookup_index.is_none(),
+                "mutation drops actual index capacity"
+            );
+        }
+        FX300_SHAPING_TRACE.with(|trace| trace.borrow_mut().clear());
+        fx300_assert_shape(
+            &fm.shape_text(id, "source key 0", 11.0).unwrap(),
+            &outputs[0],
+        );
+        assert_eq!(
+            FX300_SHAPING_TRACE.with(|trace| trace.borrow().clone()),
+            [(64, true)],
+            "newest successful duplicate"
+        );
+        FX300_TRACE_ENABLED.set(false);
+        let before_alias = fm.shaping_memo_counts();
+        assert_eq!(fm.shaping_memo.lock().unwrap().scan_visits_since_drop, 1);
+        assert!(fm.set_caller_aliases(&[("a".into(), "Carlito".into())]));
+        assert_eq!(fm.shaping_memo_counts(), before_alias);
+        {
+            let memo = fm.shaping_memo.lock().unwrap();
+            assert!(memo.lookup_index.is_none());
+            assert_eq!(memo.scan_visits_since_drop, 1, "alias keeps the count");
+        }
+        assert!(fm.set_optional_gpos_pair_kerning_permission(Some(false)));
+        assert_eq!(fm.shaping_memo_counts(), (0, 0, 0, 0));
+        assert!(fm.shaping_memo.lock().unwrap().lookup_index.is_none());
+        assert_eq!(fm.shaping_memo.lock().unwrap().scan_visits_since_drop, 0);
+        let current = fm.resolve_font(Some("Carlito"), false, false).unwrap();
+        fx300_assert_shape(
+            &fm.shape_text(current, "after permission", 11.0).unwrap(),
+            &fm.shape_text(current, "after permission", 11.0).unwrap(),
+        );
+        assert_eq!(fm.shaping_memo.lock().unwrap().scan_visits_since_drop, 1);
+        assert!(fm.load_additional_fonts(&[FontFile {
+            family: "isolated".into(),
+            data: bundled_font_data()[0].1.to_vec().into()
+        }]));
+        assert_eq!(fm.shaping_memo_counts(), (0, 0, 0, 0));
+        assert!(fm.shaping_memo.lock().unwrap().lookup_index.is_none());
+        assert_eq!(fm.shaping_memo.lock().unwrap().scan_visits_since_drop, 0);
+        let quota_font = fm.resolve_font(Some("Carlito"), false, false).unwrap();
+        let mut memo = ShapingMemo::new();
+        for ordinal in 0..=SHAPING_CACHE_MAX_ENTRIES {
+            let text = format!("quota {ordinal}");
+            let shaped = fm.shape_text(quota_font, &text, 11.0).unwrap();
+            memo.insert(
+                ShapingKey {
+                    font_id: quota_font,
+                    text,
+                    size_bits: 11.0f64.to_bits(),
+                    kerning: None,
+                },
+                shaped,
+            );
+        }
+        assert_eq!(memo.entries.len(), SHAPING_CACHE_MAX_ENTRIES);
+        assert_eq!(memo.entries.front().unwrap().0.text, "quota 1");
+        assert!(memo.bytes <= SHAPING_CACHE_MAX_BYTES);
+        memo.scan_visits_since_drop = 7;
+        memo.clear();
+        assert!(memo.entries.is_empty());
+        assert_eq!(memo.bytes, 0);
+        assert!(memo.lookup_index.is_none());
+        assert_eq!(memo.scan_visits_since_drop, 0, "clear resets the count");
+        memo.scan_visits_since_drop = 7;
+        memo.discard_lookup_index();
+        assert_eq!(memo.scan_visits_since_drop, 0, "the discard body resets");
+
+        // Unit insertion/accounting operands, not fabricated glyph/source proof.
+        // The actual insertion charge reaches the precise old byte cap.
+        let tuple_bytes = std::mem::size_of::<(ShapingKey, ShapedText, usize, u64)>();
+        let pair_bytes = std::mem::size_of::<(u64, usize)>();
+        for slack in [0, pair_bytes] {
+            let mut full = ShapingMemo::new();
+            full.insert(
+                ShapingKey {
+                    font_id: quota_font,
+                    text: "q".repeat(SHAPING_CACHE_MAX_BYTES - tuple_bytes - slack),
+                    size_bits: 11.0f64.to_bits(),
+                    kerning: None,
+                },
+                ShapedText {
+                    glyph_ids: Vec::new(),
+                    advances: Vec::new(),
+                    width: 0.0,
+                },
+            );
+            assert_eq!(full.bytes, SHAPING_CACHE_MAX_BYTES - slack);
+            full.prepare_lookup_index();
+            let index = full.lookup_index.as_ref().unwrap();
+            if slack == 0 {
+                assert!(index.is_empty());
+            } else {
+                assert_eq!(index.len(), 1);
+                assert!(full.bytes + index.capacity() * pair_bytes <= SHAPING_CACHE_MAX_BYTES);
+            }
+            assert_eq!(full.entries.len(), 1, "no payload eviction for metadata");
+            let next = "actual new payload";
+            full.insert(
+                ShapingKey {
+                    font_id: quota_font,
+                    text: next.into(),
+                    size_bits: 11.0f64.to_bits(),
+                    kerning: None,
+                },
+                fm.shape_text(quota_font, next, 11.0).unwrap(),
+            );
+            assert_eq!(full.entries.len(), 1, "old payload-first FIFO admission");
+            assert_eq!(full.entries.front().unwrap().0.text, next);
+            assert!(full.lookup_index.is_none());
+        }
+        // Reached production retention invalidates every ordinal before filtering.
+        let bold = fm.resolve_font(Some("Carlito"), true, false).unwrap();
+        let held = fm.shape_text(bold, "previous bold", 11.0).unwrap();
+        fm.shape_text(bold, "previous bold", 11.0).unwrap();
+        assert!(fm.shaping_memo.lock().unwrap().lookup_index.is_none());
+        assert_eq!(fm.shaping_memo.lock().unwrap().scan_visits_since_drop, 1);
+        fm.begin_layout();
+        assert_eq!(
+            fm.resolve_font(Some("Carlito"), false, false).unwrap(),
+            quota_font
+        );
+        fm.retain_current_fonts();
+        {
+            let retained = fm.shaping_memo.lock().unwrap();
+            assert!(retained.lookup_index.is_none());
+            assert_eq!(retained.scan_visits_since_drop, 0);
+            assert!(
+                retained
+                    .entries
+                    .iter()
+                    .all(|(key, _, _, _)| key.font_id == quota_font)
+            );
+        }
+        assert!(!held.glyph_ids.is_empty());
+        let fm = Arc::new(fm);
+        let poison = Arc::clone(&fm);
+        assert!(
+            std::thread::spawn(move || {
+                let _memo = poison.shaping_memo.lock().unwrap();
+                panic!("F300 real shaping memo poison");
+            })
+            .join()
+            .is_err()
+        );
+        let first = fm.shape_text(quota_font, "after poison", 11.0).unwrap();
+        fx300_assert_shape(
+            &fm.shape_text(quota_font, "after poison", 11.0).unwrap(),
+            &first,
+        );
+        assert_eq!(fm.shaping_memo_counts().0, 1);
+        assert_eq!(fm.shaping_memo_counts().1, 1);
+        eprintln!(
+            "FX300_INDEX_STORAGE owner={} optional_slot={} build_rows={} sort_comparisons={} search_comparisons={}",
+            std::mem::size_of::<ShapingMemo>(),
+            std::mem::size_of::<Option<Vec<(u64, usize)>>>(),
+            FX300_INDEX_BUILD_ROWS.get(),
+            FX300_INDEX_SORT_COMPARISONS.get(),
+            FX300_INDEX_SEARCH_COMPARISONS.get()
+        );
+        eprintln!(
+            "FX300_SHAPING_WORK same_fingerprint_candidates={} repeated_visits={repeated_visits}",
+            expected_eq_ordinals.len()
+        );
+        assert_eq!(repeated_visits, 64, "the old scan below the budget");
+    }
+
+    /// Run one leg with zeroed counters and trace. A failed leg is recorded
+    /// and the next leg still runs, so one run reports every leg.
+    fn fx300_leg(failed: &mut Vec<&'static str>, name: &'static str, leg: impl FnOnce()) {
+        FX300_INDEX_BUILD_ROWS.set(0);
+        FX300_INDEX_SORT_COMPARISONS.set(0);
+        FX300_INDEX_SEARCH_COMPARISONS.set(0);
+        FX300_INDEX_RESERVE_ERRORS.set(0);
+        FX300_FAIL_INDEX_RESERVE.set(false);
+        FX300_TRACE_ENABLED.set(true);
+        FX300_SHAPING_TRACE.with(|trace| trace.borrow_mut().clear());
+        let ok = std::panic::catch_unwind(std::panic::AssertUnwindSafe(leg)).is_ok();
+        FX300_FAIL_INDEX_RESERVE.set(false);
+        FX300_TRACE_ENABLED.set(false);
+        eprintln!("FX300_LEG {name} {}", if ok { "ok" } else { "FAILED" });
+        if !ok {
+            failed.push(name);
+        }
+    }
+
+    fn fx300_take_shaping_trace() -> Vec<(usize, bool)> {
+        FX300_SHAPING_TRACE.with(|trace| std::mem::take(&mut *trace.borrow_mut()))
+    }
+
+    /// (build rows, sort comparisons, search comparisons) so far in the leg.
+    fn fx300_shaping_counters() -> (usize, usize, usize) {
+        (
+            FX300_INDEX_BUILD_ROWS.get(),
+            FX300_INDEX_SORT_COMPARISONS.get(),
+            FX300_INDEX_SEARCH_COMPARISONS.get(),
+        )
+    }
+
+    fn fx300_scan_count(fm: &FontManager) -> usize {
+        fm.shaping_memo.lock().unwrap().scan_visits_since_drop
+    }
+
+    fn fx300_budget_text(index: usize) -> String {
+        format!("fx300 budget {index}")
+    }
+
+    /// The old newest-first route's visits for one lookup on the current
+    /// queue, computed independently of the production lookup.
+    fn fx300_old_shaping_visits(fm: &FontManager, id: FontId, text: &str) -> usize {
+        let key = ShapingKey {
+            font_id: id,
+            text: text.to_owned(),
+            size_bits: 11.0f64.to_bits(),
+            kerning: None,
+        };
+        let fingerprint = shaping_fingerprint(id, text, key.size_bits, None);
+        let memo = fm.shaping_memo.lock().unwrap();
+        memo.entries
+            .iter()
+            .rev()
+            .position(|(candidate, _, _, candidate_fingerprint)| {
+                *candidate_fingerprint == fingerprint && *candidate == key
+            })
+            .map_or(memo.entries.len(), |position| position + 1)
+    }
+
+    /// The Lemma 1 ceiling on one build's rows plus sort comparisons.
+    fn fx300_build_ceiling(rows: usize) -> usize {
+        let f = rows.ilog2() as usize;
+        2 * rows - 1 + (43 * f * rows).div_ceil(8)
+    }
+
+    fn fx300_assert_sort(sort: usize, rows: usize) {
+        assert!(
+            rows - 1 <= sort && sort <= fx300_build_ceiling(rows) - rows,
+            "sort {sort} for {rows} rows"
+        );
+    }
+
+    /// Semantic precondition: the memo's hit and miss deltas, then each
+    /// returned shape equals a fresh manager's shaping of the same text. The
+    /// reference runs with tracing off, so it does not touch the trace.
+    fn fx300_assert_shaping_semantics(
+        fm: &FontManager,
+        before: (usize, usize),
+        hits_misses: (usize, usize),
+        returned: &[(String, ShapedText)],
+    ) {
+        let after = fm.shaping_memo_counts();
+        assert_eq!((after.0 - before.0, after.1 - before.1), hits_misses);
+        // The reference's own index work, if any, is not the leg's work.
+        let traced = FX300_TRACE_ENABLED.replace(false);
+        let (rows, sort, search) = fx300_shaping_counters();
+        let errors = FX300_INDEX_RESERVE_ERRORS.get();
+        let mut reference = FontManager::new_deterministic().unwrap();
+        let id = reference
+            .resolve_font(Some("Carlito"), false, false)
+            .unwrap();
+        for (text, shaped) in returned {
+            fx300_assert_shape(shaped, &reference.shape_text(id, text, 11.0).unwrap());
+        }
+        FX300_INDEX_BUILD_ROWS.set(rows);
+        FX300_INDEX_SORT_COMPARISONS.set(sort);
+        FX300_INDEX_SEARCH_COMPARISONS.set(search);
+        FX300_INDEX_RESERVE_ERRORS.set(errors);
+        FX300_TRACE_ENABLED.set(traced);
+    }
+
+    fn fx300_budget_manager(fill: usize) -> (FontManager, FontId, Vec<ShapedText>) {
+        let mut fm = FontManager::new_deterministic().unwrap();
+        let id = fm.resolve_font(Some("Carlito"), false, false).unwrap();
+        let outputs = (0..fill)
+            .map(|index| fm.shape_text(id, &fx300_budget_text(index), 11.0).unwrap())
+            .collect::<Vec<_>>();
+        (fm, id, outputs)
+    }
+
+    /// The first and last filled shapes, for the semantic precondition.
+    fn fx300_filled_ends(outputs: &[ShapedText]) -> Vec<(String, ShapedText)> {
+        [0, outputs.len() - 1]
+            .into_iter()
+            .map(|index| (fx300_budget_text(index), outputs[index].clone()))
+            .collect()
+    }
+
+    fn fx300_shaping_leg_s1() {
+        let (mut fm, id, outputs) = fx300_budget_manager(64);
+        let t = fx300_budget_text;
+        // 1. 64 misses scan 0 to 63 entries, the gate never builds.
+        fx300_assert_shaping_semantics(&fm, (0, 0), (0, 64), &fx300_filled_ends(&outputs));
+        assert_eq!(fx300_take_shaping_trace().len(), 2_016);
+        assert_eq!(fx300_shaping_counters(), (0, 0, 0));
+        assert_eq!(fx300_scan_count(&fm), 0);
+        // 2. Distinct real fingerprints, then two forged collisions.
+        let fingerprint =
+            |index: usize| shaping_fingerprint(id, &t(index), 11.0f64.to_bits(), None);
+        assert_eq!((0..64).map(fingerprint).collect::<HashSet<_>>().len(), 64);
+        {
+            let mut memo = fm.shaping_memo.lock().unwrap();
+            memo.discard_lookup_index();
+            memo.entries[50].3 = fingerprint(0);
+            memo.entries[17].3 = fingerprint(0);
+        }
+        // 3. One visit below B(64).
+        let (mut old, mut trace_total) = (0, 0);
+        for _ in 0..41 {
+            old += fx300_old_shaping_visits(&fm, id, &t(0));
+            fx300_assert_shape(&fm.shape_text(id, &t(0), 11.0).unwrap(), &outputs[0]);
+            let trace = fx300_take_shaping_trace();
+            assert_eq!(trace.len(), 64);
+            assert_eq!(
+                trace
+                    .iter()
+                    .filter_map(|(ordinal, equal)| equal.then_some(*ordinal))
+                    .collect::<Vec<_>>(),
+                [50, 17, 0]
+            );
+            trace_total += trace.len();
+        }
+        for _ in 0..63 {
+            old += fx300_old_shaping_visits(&fm, id, &t(63));
+            fm.shape_text(id, &t(63), 11.0).unwrap();
+            let trace = fx300_take_shaping_trace();
+            assert_eq!(trace, [(63, true)]);
+            trace_total += trace.len();
+        }
+        assert_eq!(fx300_scan_count(&fm), 2_687);
+        assert_eq!(index_build_budget(64), 2_688);
+        // 4. A miss at B - 1 does not build, and the insert resets.
+        old += fx300_old_shaping_visits(&fm, id, &t(64));
+        fm.shape_text(id, &t(64), 11.0).unwrap();
+        let trace = fx300_take_shaping_trace();
+        assert_eq!(trace.len(), 64);
+        trace_total += trace.len();
+        assert_eq!(fx300_shaping_counters(), (0, 0, 0));
+        {
+            let memo = fm.shaping_memo.lock().unwrap();
+            assert_eq!(memo.entries.len(), 65);
+            assert_eq!(memo.scan_visits_since_drop, 0);
+            assert!(memo.lookup_index.is_none());
+        }
+        // 5 and 6. Exactly B(65) visits, still no build.
+        for expected in [65, 130] {
+            old += fx300_old_shaping_visits(&fm, id, &t(0));
+            fm.shape_text(id, &t(0), 11.0).unwrap();
+            let trace = fx300_take_shaping_trace();
+            assert_eq!(trace.len(), 65);
+            trace_total += trace.len();
+            assert_eq!(fx300_scan_count(&fm), expected);
+        }
+        for _ in 0..40 {
+            old += fx300_old_shaping_visits(&fm, id, &t(0));
+            fm.shape_text(id, &t(0), 11.0).unwrap();
+            trace_total += fx300_take_shaping_trace().len();
+        }
+        assert_eq!(fx300_shaping_counters(), (0, 0, 0));
+        assert_eq!(fx300_scan_count(&fm), 2_730);
+        assert_eq!(index_build_budget(65), 2_730);
+        // 7. The funded lookup builds, probes 24 newest, then the bucket.
+        old += fx300_old_shaping_visits(&fm, id, &t(0));
+        fx300_assert_shape(&fm.shape_text(id, &t(0), 11.0).unwrap(), &outputs[0]);
+        let trace = fx300_take_shaping_trace();
+        trace_total += trace.len();
+        let mut expected = (41..65)
+            .rev()
+            .map(|ordinal| (ordinal, ordinal == 50))
+            .collect::<Vec<_>>();
+        expected.extend([(17, true), (0, true)]);
+        assert_eq!(trace, expected);
+        let (rows, sort, search) = fx300_shaping_counters();
+        assert_eq!((rows, search), (65, 16));
+        fx300_assert_sort(sort, 65);
+        // 7b. An alias change is resolution only.
+        let before = {
+            let memo = fm.shaping_memo.lock().unwrap();
+            (
+                memo.lookup_index.as_ref().unwrap().as_ptr(),
+                memo.scan_visits_since_drop,
+            )
+        };
+        let counts = fm.shaping_memo_counts();
+        assert!(fm.set_caller_aliases(&[("fx300 alias".into(), "Carlito".into())]));
+        assert_eq!(fm.shaping_memo_counts(), counts);
+        {
+            let memo = fm.shaping_memo.lock().unwrap();
+            assert_eq!(
+                (
+                    memo.lookup_index.as_ref().unwrap().as_ptr(),
+                    memo.scan_visits_since_drop
+                ),
+                before
+            );
+        }
+        // 8. Probe hits at depth 1 and 24 search nothing, depth 25 searches.
+        old += fx300_old_shaping_visits(&fm, id, &t(64));
+        fm.shape_text(id, &t(64), 11.0).unwrap();
+        let trace = fx300_take_shaping_trace();
+        assert_eq!(trace, [(64, true)]);
+        trace_total += trace.len();
+        old += fx300_old_shaping_visits(&fm, id, &t(41));
+        fm.shape_text(id, &t(41), 11.0).unwrap();
+        let trace = fx300_take_shaping_trace();
+        assert_eq!((trace.len(), trace.last().copied()), (24, Some((41, true))));
+        trace_total += trace.len();
+        assert_eq!(fx300_shaping_counters().2, 16);
+        old += fx300_old_shaping_visits(&fm, id, &t(40));
+        fm.shape_text(id, &t(40), 11.0).unwrap();
+        let trace = fx300_take_shaping_trace();
+        assert_eq!((trace.len(), trace.last().copied()), (25, Some((40, true))));
+        trace_total += trace.len();
+        assert_eq!(fx300_shaping_counters().2, 32);
+        // Work control for steps 3 to 8.
+        assert_eq!((old, trace_total), (5_596, 5_557));
+        let (rows, sort, search) = fx300_shaping_counters();
+        assert!(trace_total + rows + sort + search <= 2 * old);
+        // 9. A lookup-heavy run strictly reduces work.
+        let (mut old, mut new) = (0, 0);
+        for _ in 0..100 {
+            old += fx300_old_shaping_visits(&fm, id, &t(0));
+            let before = fx300_shaping_counters();
+            fx300_assert_shape(&fm.shape_text(id, &t(0), 11.0).unwrap(), &outputs[0]);
+            let trace = fx300_take_shaping_trace().len();
+            let after = fx300_shaping_counters();
+            let (rows, sort, search) = (after.0 - before.0, after.1 - before.1, after.2 - before.2);
+            assert_eq!((trace, rows, sort, search), (26, 0, 0, 16));
+            new += trace + rows + sort + search;
+        }
+        assert_eq!((new, old), (4_200, 6_500));
+        assert!(new < old);
+        // 10. Caller decline is attempted once per phase.
+        fm.shape_text(id, &t(65), 11.0).unwrap();
+        fx300_take_shaping_trace();
+        {
+            let memo = fm.shaping_memo.lock().unwrap();
+            assert_eq!((memo.entries.len(), memo.scan_visits_since_drop), (66, 0));
+            assert!(memo.lookup_index.is_none());
+        }
+        for _ in 0..42 {
+            fm.shape_text(id, &t(0), 11.0).unwrap();
+        }
+        fx300_take_shaping_trace();
+        assert_eq!(fx300_scan_count(&fm), 2_772);
+        assert_eq!(index_build_budget(66), 2_772);
+        let rows_before = fx300_shaping_counters().0;
+        FX300_FAIL_INDEX_RESERVE.set(true);
+        FX300_INDEX_RESERVE_ERRORS.set(0);
+        for _ in 0..3 {
+            fx300_assert_shape(&fm.shape_text(id, &t(0), 11.0).unwrap(), &outputs[0]);
+            assert_eq!(fx300_take_shaping_trace().len(), 66);
+            assert_eq!(FX300_INDEX_RESERVE_ERRORS.get(), 1);
+            assert_eq!(
+                fm.shaping_memo.lock().unwrap().lookup_index.as_deref(),
+                Some(&[][..])
+            );
+            assert_eq!(fx300_shaping_counters().0, rows_before);
+        }
+        FX300_FAIL_INDEX_RESERVE.set(false);
+        let counts = fm.shaping_memo_counts();
+        fm.shape_text(id, &t(66), 11.0).unwrap();
+        assert_eq!(fm.shaping_memo_counts().1, counts.1 + 1, "t66 misses");
+        assert_eq!(fx300_take_shaping_trace().len(), 66, "declined phase scans");
+        assert_eq!(fx300_shaping_counters().0, rows_before);
+        let memo = fm.shaping_memo.lock().unwrap();
+        assert!(memo.lookup_index.is_none());
+        assert_eq!(memo.scan_visits_since_drop, 0);
+    }
+
+    fn fx300_shaping_leg_s2() {
+        let (fm, id, outputs) = fx300_budget_manager(100);
+        let t = fx300_budget_text;
+        fx300_assert_shaping_semantics(&fm, (0, 0), (0, 100), &fx300_filled_ends(&outputs));
+        assert_eq!(fx300_take_shaping_trace().len(), 4_950);
+        for _ in 0..41 {
+            fm.shape_text(id, &t(0), 11.0).unwrap();
+        }
+        for _ in 0..99 {
+            fm.shape_text(id, &t(99), 11.0).unwrap();
+        }
+        fx300_take_shaping_trace();
+        assert_eq!(fx300_scan_count(&fm), 4_199);
+        assert_eq!(index_build_budget(100), 4_200);
+        let counts = fm.shaping_memo_counts();
+        fm.shape_text(id, &t(100), 11.0).unwrap();
+        assert_eq!(fm.shaping_memo_counts().1, counts.1 + 1, "t100 misses");
+        assert_eq!(fx300_take_shaping_trace().len(), 100);
+        assert_eq!(fx300_shaping_counters(), (0, 0, 0));
+        for _ in 0..42 {
+            fm.shape_text(id, &t(0), 11.0).unwrap();
+        }
+        fx300_take_shaping_trace();
+        assert_eq!(fx300_scan_count(&fm), 4_242);
+        assert_eq!(index_build_budget(101), 4_242);
+        assert_eq!(fx300_shaping_counters(), (0, 0, 0));
+        fm.shape_text(id, &t(0), 11.0).unwrap();
+        assert_eq!(fx300_take_shaping_trace().len(), 25);
+        let (rows, sort, search) = fx300_shaping_counters();
+        assert_eq!((rows, search), (101, 16));
+        fx300_assert_sort(sort, 101);
+        fm.shape_text(id, &t(100), 11.0).unwrap();
+        assert_eq!(fx300_take_shaping_trace().len(), 1);
+        fm.shape_text(id, &t(77), 11.0).unwrap();
+        assert_eq!(fx300_take_shaping_trace().len(), 24);
+        assert_eq!(fx300_shaping_counters().2, 16);
+        fm.shape_text(id, &t(76), 11.0).unwrap();
+        assert_eq!(fx300_take_shaping_trace().len(), 25);
+        let (tail_rows, tail_sort, tail_search) = fx300_shaping_counters();
+        assert_eq!((tail_rows, tail_sort, tail_search), (101, sort, 32));
+    }
+
+    fn fx300_shaping_leg_s3() {
+        let (fm, id, outputs) = fx300_budget_manager(24);
+        let t = fx300_budget_text;
+        fx300_assert_shaping_semantics(&fm, (0, 0), (0, 24), &fx300_filled_ends(&outputs));
+        assert_eq!(fx300_take_shaping_trace().len(), 276);
+        for _ in 0..31 {
+            fm.shape_text(id, &t(0), 11.0).unwrap();
+        }
+        assert_eq!(fx300_scan_count(&fm), 744);
+        assert!(744 >= index_build_budget(24));
+        assert_eq!(fx300_shaping_counters(), (0, 0, 0), "no build at n = 24");
+        let counts = fm.shaping_memo_counts();
+        fm.shape_text(id, &t(24), 11.0).unwrap();
+        assert_eq!(fm.shaping_memo_counts().1, counts.1 + 1, "t24 misses");
+        for _ in 0..30 {
+            fm.shape_text(id, &t(0), 11.0).unwrap();
+        }
+        fx300_take_shaping_trace();
+        assert_eq!(fx300_scan_count(&fm), 750);
+        assert_eq!(index_build_budget(25), 750);
+        assert_eq!(fx300_shaping_counters(), (0, 0, 0));
+        fm.shape_text(id, &t(0), 11.0).unwrap();
+        assert_eq!(fx300_take_shaping_trace().len(), 25);
+        let (rows, sort, search) = fx300_shaping_counters();
+        assert_eq!((rows, search), (25, 12));
+        fx300_assert_sort(sort, 25);
+    }
+
+    fn fx300_shaping_leg_s4() {
+        let (fm, id, outputs) = fx300_budget_manager(SHAPING_CACHE_MAX_ENTRIES);
+        let t = fx300_budget_text;
+        fx300_assert_shaping_semantics(
+            &fm,
+            (0, 0),
+            (0, SHAPING_CACHE_MAX_ENTRIES),
+            &fx300_filled_ends(&outputs),
+        );
+        assert_eq!(fx300_take_shaping_trace().len(), 2_096_128);
+        let mut trace = 0;
+        for next in (SHAPING_CACHE_MAX_ENTRIES..).take(8) {
+            for _ in 0..13 {
+                fm.shape_text(id, &t(next - 1), 11.0).unwrap();
+            }
+            fm.shape_text(id, &t(next), 11.0).unwrap();
+            trace += fx300_take_shaping_trace().len();
+            assert_eq!(fx300_scan_count(&fm), 0);
+        }
+        assert_eq!(trace, 16_488);
+        assert_eq!(fx300_shaping_counters(), (0, 0, 0));
+    }
+
+    #[test]
+    fn fx300_sa_prefilter_preserves_breaks_and_counts_actual_segmenter_calls() {
+        fn old_breaks(text: &str) -> HashSet<usize> {
+            let sa = |c: Option<char>| {
+                c.is_some_and(|c| {
+                    unicode_linebreak::break_property(c as u32)
+                        == unicode_linebreak::BreakClass::ComplexContext
+                })
+            };
+            let mut result = icu_segmenter::WordSegmenter::new_auto(Default::default())
+                .segment_str(text)
+                .filter(|offset| {
+                    *offset > 0
+                        && *offset < text.len()
+                        && sa(text[..*offset].chars().next_back())
+                        && sa(text[*offset..].chars().next())
+                })
+                .collect::<HashSet<_>>();
+            for (offset, _) in unicode_linebreak::linebreaks(text) {
+                if offset > 0 {
+                    result.insert(offset);
+                }
+            }
+            result.retain(|offset| {
+                text[..*offset]
+                    .chars()
+                    .next_back()
+                    .zip(text[*offset..].chars().next())
+                    .is_none_or(|(a, b)| crate::line::multilingual_break_allowed(a, b))
+            });
+            result
+        }
+        let mut work_failures = Vec::new();
+        for text in [
+            "",
+            "Latin words here",
+            "漢字かな",
+            "a\u{301} b",
+            "אבג العربية",
+            "ภาษาไทยภาษา",
+            "Aภาษาไทย!",
+            "กA",
+            "Aก",
+            "ก",
+        ] {
+            let expected = old_breaks(text);
+            let needs_icu = text.chars().any(|c| {
+                unicode_linebreak::break_property(c as u32)
+                    == unicode_linebreak::BreakClass::ComplexContext
+            });
+            FX300_ICU_CALLS.set(0);
+            let actual = multilingual_break_opportunities(text);
+            assert_eq!(actual, expected, "full old break set for {text:?}");
+            let calls = FX300_ICU_CALLS.get();
+            eprintln!("FX300_SA_ROW text={text:?} actual_icu_calls={calls} required={needs_icu}");
+            if calls != usize::from(needs_icu) {
+                work_failures.push((text, calls, needs_icu));
+            }
+        }
+        assert!(
+            work_failures.is_empty(),
+            "actual ICU construction after semantic success: {work_failures:?}"
+        );
+    }
+
     // Independent hb-subset/hb-shape 14.4.0 static instances, 1000 upem.
     // The S91 oracle receipt pins original bytes, commands and rounding limits.
     #[test]
@@ -3933,11 +6147,7 @@ mod tests {
                 .collect::<Vec<_>>(),
             ["a", "z"]
         );
-        assert!(
-            fonts
-                .iter()
-                .all(|font| font.data.as_slice() == bytes.as_slice())
-        );
+        assert!(fonts.iter().all(|font| &*font.data == bytes.as_slice()));
         assert!(FontFile::from_dir(&path.join("z.ttf")).is_err());
         std::fs::write(path.join("bad.otf"), b"invalid font").unwrap();
         assert!(FontFile::from_dir(&path).is_err());
@@ -4172,7 +6382,7 @@ mod tests {
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[FontFile {
             family: "F206 private smcp oracle".to_owned(),
-            data,
+            data: data.into(),
         }]);
         let text = "Small caps Straße";
         let mut seed = multilingual_test_segment(&mut fonts, text, 24.0, None);
@@ -4399,7 +6609,7 @@ for feature in ['smcp=0','smcp=1']:
                 };
                 manager.load_additional_fonts(&[FontFile {
                     family: label.into(),
-                    data: data.clone(),
+                    data: data.clone().into(),
                 }]);
                 let id = manager.resolve_font(Some(label), false, false).unwrap();
                 assert_eq!(
@@ -4486,7 +6696,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut manager = FontManager::new_deterministic().unwrap();
         manager.load_additional_fonts(&[FontFile {
             family: "Missing OS2".into(),
-            data: missing,
+            data: missing.into(),
         }]);
         let id = manager
             .resolve_font(Some("Missing OS2"), false, false)
@@ -4555,11 +6765,11 @@ for feature in ['smcp=0','smcp=1']:
         manager.load_additional_fonts(&[
             FontFile {
                 family: "Document Serif".to_owned(),
-                data: caladea.to_vec(),
+                data: caladea.to_vec().into(),
             },
             FontFile {
                 family: "Carlito".to_owned(),
-                data: caladea.to_vec(),
+                data: caladea.to_vec().into(),
             },
         ]);
 
@@ -4592,7 +6802,7 @@ for feature in ['smcp=0','smcp=1']:
 
         manager.load_additional_fonts(&[FontFile {
             family: "Caladea".to_owned(),
-            data: caladea.to_vec(),
+            data: caladea.to_vec().into(),
         }]);
         assert!(manager.caller_aliases.is_empty());
 
@@ -4630,7 +6840,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut manager = FontManager::new_deterministic().expect("bundled fonts load");
         manager.load_additional_fonts(&[FontFile {
             family: "Caladea".to_owned(),
-            data: caladea.to_vec(),
+            data: caladea.to_vec().into(),
         }]);
         let aliases = vec![
             ("Document Serif A".to_owned(), "Caladea".to_owned()),
@@ -4716,7 +6926,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut manager = FontManager::new_deterministic().expect("bundled fonts load");
         manager.load_additional_fonts(&[FontFile {
             family: "Document Serif".to_owned(),
-            data: caller.clone(),
+            data: caller.clone().into(),
         }]);
 
         let resolved = manager
@@ -4740,7 +6950,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut manager = FontManager::new_deterministic().expect("bundled fonts load");
         manager.load_additional_fonts(&[FontFile {
             family: "caladea".to_owned(),
-            data: caller.clone(),
+            data: caller.clone().into(),
         }]);
 
         let resolved = manager
@@ -4770,7 +6980,7 @@ for feature in ['smcp=0','smcp=1']:
 
         manager.load_additional_fonts(&[FontFile {
             family: "Additional Sans".to_owned(),
-            data: carlito.to_vec(),
+            data: carlito.to_vec().into(),
         }]);
 
         let resolved = manager
@@ -4797,7 +7007,7 @@ for feature in ['smcp=0','smcp=1']:
 
         manager.load_additional_fonts(&[FontFile {
             family: "Caladea".to_owned(),
-            data: replacement,
+            data: replacement.into(),
         }]);
 
         let resolved = manager
@@ -4935,7 +7145,7 @@ for feature in ['smcp=0','smcp=1']:
         let caller = include_bytes!("../fonts/Carlito-Regular.ttf").to_vec();
         manager.load_additional_fonts(&[FontFile {
             family: "FX220 Alias 1999".to_owned(),
-            data: caller.clone(),
+            data: caller.clone().into(),
         }]);
         let id = manager
             .resolve_font(Some("FX220 Alias 1999"), false, false)
@@ -4985,7 +7195,7 @@ for feature in ['smcp=0','smcp=1']:
         assert_eq!(constructor.font_data(id).unwrap().data.as_ref(), caller);
         manager.load_additional_fonts(&[FontFile {
             family: "Embedded FX220".to_owned(),
-            data: caller.clone(),
+            data: caller.clone().into(),
         }]);
         let id = manager
             .resolve_font(Some("Embedded FX220"), false, false)
@@ -5009,7 +7219,7 @@ for feature in ['smcp=0','smcp=1']:
                 FontManager::new_with_fonts(vec![(family.to_owned(), constructor.clone())]);
             let files = vec![FontFile {
                 family: family.to_owned(),
-                data: additional,
+                data: additional.into(),
             }];
             assert!(manager.load_additional_fonts(&files));
             let id = manager.resolve_font(Some(family), false, false).unwrap();
@@ -5022,15 +7232,15 @@ for feature in ['smcp=0','smcp=1']:
             assert!(manager.load_additional_fonts(&[
                 FontFile {
                     family: family.to_owned(),
-                    data: bold.clone()
+                    data: bold.clone().into()
                 },
                 FontFile {
                     family: family.to_owned(),
-                    data: italic.clone()
+                    data: italic.clone().into()
                 },
                 FontFile {
                     family: family.to_owned(),
-                    data: bold_italic.clone()
+                    data: bold_italic.clone().into()
                 },
             ]));
             for (is_bold, is_italic, expected) in [
@@ -5055,7 +7265,7 @@ for feature in ['smcp=0','smcp=1']:
                     .into_iter()
                     .map(|data| FontFile {
                         family: family.to_owned(),
-                        data,
+                        data: data.into(),
                     })
                     .collect::<Vec<_>>(),
             );
@@ -5099,7 +7309,7 @@ for feature in ['smcp=0','smcp=1']:
         }
         assert!(constructor.load_additional_fonts(&[FontFile {
             family: family.to_owned(),
-            data: second.clone(),
+            data: second.clone().into(),
         }]));
         for requested in [family, "Constructor Alias"] {
             let selected = constructor
@@ -5114,11 +7324,11 @@ for feature in ['smcp=0','smcp=1']:
         let mut files = vec![
             FontFile {
                 family: family.to_owned(),
-                data: first.clone(),
+                data: first.clone().into(),
             },
             FontFile {
                 family: family.to_owned(),
-                data: second.clone(),
+                data: second.clone().into(),
             },
         ];
         assert!(manager.load_additional_fonts(&files));
@@ -5140,7 +7350,7 @@ for feature in ['smcp=0','smcp=1']:
         let bold = font_with_family(include_bytes!("../fonts/Carlito-Bold.ttf"), family);
         assert!(constructor.load_additional_fonts(&[FontFile {
             family: family.to_owned(),
-            data: bold.clone(),
+            data: bold.clone().into(),
         }]));
         let selected = constructor.resolve_font(Some(family), true, false).unwrap();
         assert_eq!(constructor.font_data(selected).unwrap().data.as_ref(), bold);
@@ -5148,11 +7358,11 @@ for feature in ['smcp=0','smcp=1']:
         assert!(manager.load_additional_fonts(&[
             FontFile {
                 family: family.to_owned(),
-                data: bold.clone(),
+                data: bold.clone().into(),
             },
             FontFile {
                 family: family.to_owned(),
-                data: second.clone(),
+                data: second.clone().into(),
             },
         ]));
         let selected = manager.resolve_font(Some(family), true, false).unwrap();
@@ -5334,6 +7544,291 @@ for feature in ['smcp=0','smcp=1']:
     }
 
     #[test]
+    fn issue290_pair_permission_is_exact_and_invalidates_only_changed_work() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        assert_eq!(manager.optional_gpos_pair_kerning_permission(), None);
+        let font = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let enabled = manager
+            .shape_text_with_kerning(font, "AVATAR To", 11.0, true)
+            .unwrap();
+        let disabled = manager
+            .shape_text_with_kerning(font, "AVATAR To", 11.0, false)
+            .unwrap();
+        assert_ne!(enabled.advances, disabled.advances);
+        let before = manager.shaping_memo_counts();
+        assert!(!manager.set_optional_gpos_pair_kerning_permission(None));
+        assert_eq!(manager.shaping_memo_counts(), before);
+        assert!(manager.set_optional_gpos_pair_kerning_permission(Some(false)));
+        assert_eq!(manager.shaping_memo_counts(), (0, 0, 0, 0));
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(font, "AVATAR To", 11.0, true)
+                .unwrap()
+                .advances,
+            disabled.advances
+        );
+        let count = manager.shaping_memo_counts();
+        assert!(!manager.set_optional_gpos_pair_kerning_permission(Some(false)));
+        assert_eq!(manager.shaping_memo_counts(), count);
+        assert!(manager.set_optional_gpos_pair_kerning_permission(Some(true)));
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(font, "AVATAR To", 11.0, true)
+                .unwrap()
+                .advances,
+            enabled.advances
+        );
+        assert!(manager.set_optional_gpos_pair_kerning_permission(Some(false)));
+        manager.load_additional_fonts(&[FontFile {
+            family: "Carlito".into(),
+            data: include_bytes!("../fonts/Carlito-Regular.ttf")
+                .to_vec()
+                .into(),
+        }]);
+        assert_eq!(manager.optional_gpos_pair_kerning_permission(), Some(false));
+        assert_eq!(manager.shaping_memo_counts(), (0, 0, 0, 0));
+        let replacement = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(replacement, "AVATAR To", 11.0, true)
+                .unwrap()
+                .advances,
+            disabled.advances
+        );
+    }
+
+    #[test]
+    fn issue290_pair_gate_binds_actual_text_and_segment_properties() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        let id = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let font = manager.get_font(id).unwrap();
+        for (text, expected) in [
+            ("AVATAR To", true),
+            ("A", true),
+            (" A ", true),
+            ("", false),
+            ("   ", false),
+            ("AVATAR\tTo", false),
+            ("AVATAR Τo", false),
+            ("AVATAR To!", false),
+            ("ÁVATAR To", false),
+        ] {
+            let mut buffer = harfrust::UnicodeBuffer::new();
+            buffer.push_str(text);
+            buffer.guess_segment_properties();
+            assert_eq!(
+                optional_gpos_pair_request_is_supported(font, text, &buffer),
+                expected,
+                "{text:?}"
+            );
+        }
+        let mut initialized = Vec::new();
+        for text in ["AVATAR To", "AVATAR Τo"] {
+            let mut buffer = harfrust::UnicodeBuffer::new();
+            buffer.push_str(text);
+            buffer.guess_segment_properties();
+            assert_eq!(text.chars().count(), 9);
+            assert_eq!(buffer.script(), harfrust::script::LATIN);
+            assert_eq!(buffer.direction(), harfrust::Direction::LeftToRight);
+            assert!(buffer.language().is_none());
+            initialized.push(optional_gpos_pair_request_is_supported(font, text, &buffer));
+        }
+        assert_eq!(initialized, [true, false]);
+        for override_kind in 0..3 {
+            let mut buffer = harfrust::UnicodeBuffer::new();
+            buffer.push_str("AVATAR To");
+            buffer.guess_segment_properties();
+            match override_kind {
+                0 => buffer.set_direction(harfrust::Direction::RightToLeft),
+                1 => buffer.set_script(harfrust::script::GREEK),
+                _ => buffer.set_language("en".parse().unwrap()),
+            }
+            assert!(!optional_gpos_pair_request_is_supported(
+                font,
+                "AVATAR To",
+                &buffer
+            ));
+        }
+        let greek = manager
+            .shape_text_with_kerning(id, "AVATAR Τo", 11.0, true)
+            .unwrap();
+        manager.set_optional_gpos_pair_kerning_permission(Some(false));
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(id, "AVATAR Τo", 11.0, true)
+                .unwrap()
+                .advances,
+            greek.advances
+        );
+        assert_eq!(
+            manager.shape_text(id, "AVATAR To", 11.0).unwrap().advances,
+            {
+                manager.set_optional_gpos_pair_kerning_permission(None);
+                manager.shape_text(id, "AVATAR To", 11.0).unwrap().advances
+            }
+        );
+    }
+
+    // Real borrowed reader input with a complete Latin default kern feature,
+    // one exclusive PairPos2, one class per side and a readable matrix cell.
+    fn issue290_pair_layout(shared: bool) -> Vec<u8> {
+        let mut scripts = vec![
+            0, 1, b'l', b'a', b't', b'n', 0, 8, 0, 4, 0, 0, 0, 0, 255, 255, 0, 1, 0, 0,
+        ];
+        let mut features = if shared {
+            vec![
+                0, 2, b'k', b'e', b'r', b'n', 0, 14, b'x', b'x', b'x', b'x', 0, 20,
+            ]
+        } else {
+            vec![0, 1, b'k', b'e', b'r', b'n', 0, 8]
+        };
+        features.extend([0, 0, 0, 1, 0, 0]);
+        if shared {
+            features.extend([0, 0, 0, 1, 0, 0]);
+        }
+        let lookups = [
+            0, 1, 0, 4, 0, 2, 0, 0, 0, 1, 0, 8, 0, 2, 0, 18, 0, 4, 0, 0, 0, 24, 0, 24, 0, 1, 0, 1,
+            255, 246, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 0,
+        ];
+        let feature_at = 10 + scripts.len();
+        let lookup_at = feature_at + features.len();
+        let mut data = vec![0, 1, 0, 0, 0, 10];
+        data.extend((feature_at as u16).to_be_bytes());
+        data.extend((lookup_at as u16).to_be_bytes());
+        data.append(&mut scripts);
+        data.extend(features);
+        data.extend(lookups);
+        data
+    }
+
+    #[test]
+    fn issue290_pair_metadata_rejects_incomplete_or_nonexclusive_programs() {
+        let valid = issue290_pair_layout(false);
+        assert_eq!(optional_pair_layout(&valid, true, 3), Some(true));
+        assert_eq!(
+            optional_pair_layout(&issue290_pair_layout(true), true, 3),
+            None
+        );
+        let lookup = usize::from(optional_pair_u16(&valid, 8).unwrap());
+        let pair = lookup + 12;
+        for (at, value) in [
+            (0, 2),
+            (22, 1),
+            (24, 0),         // version, LookupOrder, required feature
+            (lookup + 6, 1), // lookup flags
+            (pair, 1),
+            (pair + 4, 0x44),
+            (pair + 6, 4), // format, device, value2
+            (pair + 12, 0),
+            (pair + 16, 255), // zero classes, still valid signed matrix differs
+            (pair + 20, 99),
+            (pair + 30, 1),
+        ] {
+            // glyph and class bounds
+            let mut changed = valid.clone();
+            changed[at..at + 2].copy_from_slice(&(value as u16).to_be_bytes());
+            if at == pair + 16 {
+                assert_eq!(optional_pair_layout(&changed, true, 3), Some(true));
+            } else {
+                assert_eq!(optional_pair_layout(&changed, true, 3), None, "offset {at}");
+            }
+        }
+        let mut extension = valid.clone();
+        extension[lookup + 4..lookup + 6].copy_from_slice(&9u16.to_be_bytes());
+        extension.splice(pair..pair, [0, 1, 0, 2, 0, 0, 0, 8]);
+        assert_eq!(optional_pair_layout(&extension, true, 3), Some(true));
+        extension[pair + 2..pair + 4].copy_from_slice(&9u16.to_be_bytes());
+        assert_eq!(
+            optional_pair_layout(&extension, true, 3),
+            None,
+            "extensions cannot chain"
+        );
+        for end in [0, 9, lookup, pair + 17, valid.len() - 1] {
+            assert_eq!(optional_pair_layout(&valid[..end], true, 3), None);
+        }
+        assert_eq!(
+            optional_pair_layout(&valid, false, 3),
+            None,
+            "GSUB kern is never optional positioning authority"
+        );
+        for bytes in [vec![0, 1, 0, 0], vec![0, 1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]] {
+            assert_eq!(optional_pair_gdef(&bytes, 3), None);
+        }
+    }
+
+    #[test]
+    fn issue290_both_real_shapers_preserve_other_features_and_unknown_faces() {
+        let mut manager = FontManager::new_deterministic().unwrap();
+        let font = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let properties = (TextScript::Latin, None, TextDirection::LeftToRight);
+        for small_caps in [false, true] {
+            let enabled = manager
+                .shape_explicit_with_small_caps(
+                    font,
+                    "Avatar To",
+                    11.0,
+                    properties,
+                    small_caps,
+                    Some(true),
+                )
+                .unwrap();
+            let disabled = manager
+                .shape_explicit_with_small_caps(
+                    font,
+                    "Avatar To",
+                    11.0,
+                    properties,
+                    small_caps,
+                    Some(false),
+                )
+                .unwrap();
+            assert_ne!(enabled.x_advances, disabled.x_advances);
+            manager.set_optional_gpos_pair_kerning_permission(Some(false));
+            let actual = manager
+                .shape_explicit_with_small_caps(
+                    font,
+                    "Avatar To",
+                    11.0,
+                    properties,
+                    small_caps,
+                    Some(true),
+                )
+                .unwrap();
+            assert_eq!(actual.glyph_ids, disabled.glyph_ids);
+            assert_eq!(actual.x_advances, disabled.x_advances);
+            assert_eq!(actual.y_advances, disabled.y_advances);
+            assert_eq!(actual.x_offsets, disabled.x_offsets);
+            assert_eq!(actual.y_offsets, disabled.y_offsets);
+            assert_eq!(actual.clusters, disabled.clusters);
+            manager.set_optional_gpos_pair_kerning_permission(None);
+        }
+        let old = manager
+            .resolve_font(Some("Liberation Sans"), false, false)
+            .unwrap();
+        let face = ttf_parser::Face::parse(&manager.get_font(old).unwrap().data, 0).unwrap();
+        assert!(
+            face.raw_face()
+                .table(ttf_parser::Tag::from_bytes(b"kern"))
+                .is_some()
+        );
+        let on = manager
+            .shape_text_with_kerning(old, "AVATAR To", 11.0, true)
+            .unwrap();
+        let off = manager
+            .shape_text_with_kerning(old, "AVATAR To", 11.0, false)
+            .unwrap();
+        assert_ne!(on.advances, off.advances);
+        manager.set_optional_gpos_pair_kerning_permission(Some(false));
+        assert_eq!(
+            manager
+                .shape_text_with_kerning(old, "AVATAR To", 11.0, true)
+                .unwrap()
+                .advances,
+            on.advances
+        );
+    }
+
+    #[test]
     fn shaping_memo_uses_complete_text_size_and_font_identity() {
         let mut fm = FontManager::new_deterministic().expect("bundled fonts should load");
         let regular = fm.resolve_font(Some("Carlito"), false, false).unwrap();
@@ -5351,7 +7846,7 @@ for feature in ['smcp=0','smcp=1']:
 
         let replacement = FontFile {
             family: "Carlito".to_owned(),
-            data: bundled_font_data()[1].1.to_vec(),
+            data: bundled_font_data()[1].1.to_vec().into(),
         };
         fm.load_additional_fonts(&[replacement]);
         assert_eq!(fm.shaping_memo_counts(), (0, 0, 0, 0));
@@ -5995,7 +8490,11 @@ for feature in ['smcp=0','smcp=1']:
             .unwrap();
         let forced =
             shaping_fingerprint(font, "second collision candidate", 11.0f64.to_bits(), None);
-        fm.shaping_memo.lock().unwrap().entries[0].3 = forced;
+        {
+            let mut memo = fm.shaping_memo.lock().unwrap();
+            memo.discard_lookup_index();
+            memo.entries[0].3 = forced;
+        }
 
         fm.shape_text(font, "second collision candidate", 11.0)
             .unwrap();
@@ -6738,13 +9237,13 @@ for feature in ['smcp=0','smcp=1']:
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[FontFile {
             family: "Wingdings".to_owned(),
-            data: source.to_vec(),
+            data: source.to_vec().into(),
         }]);
         let alias = fonts.resolve_font(Some("Wingdings"), false, false).unwrap();
         assert!(!fonts.has_original_symbol_coverage(alias, Some("Wingdings"), "ÿ"));
         fonts.load_additional_fonts(&[FontFile {
             family: "Wingdings".to_owned(),
-            data: font_with_family(source, "Wingdings"),
+            data: font_with_family(source, "Wingdings").into(),
         }]);
         let actual = fonts.resolve_font(Some("Wingdings"), false, false).unwrap();
         assert!(fonts.has_original_symbol_coverage(actual, Some("Wingdings"), "ÿ"));
@@ -6966,7 +9465,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[FontFile {
             family: "Aptos".to_owned(),
-            data: source.to_vec(),
+            data: source.to_vec().into(),
         }]);
         fonts.begin_layout();
         let selected = fonts.resolve_font(Some("Aptos"), false, false).unwrap();
@@ -7002,7 +9501,7 @@ for feature in ['smcp=0','smcp=1']:
 
         fonts.load_additional_fonts(&[FontFile {
             family: "Wingdings".to_owned(),
-            data: source.to_vec(),
+            data: source.to_vec().into(),
         }]);
         let aliased = fonts.resolve_font(Some("Wingdings"), false, false).unwrap();
         let index = fonts.index_of(aliased).unwrap();
@@ -7054,7 +9553,7 @@ for feature in ['smcp=0','smcp=1']:
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[FontFile {
             family: "Two physical families".to_owned(),
-            data: collection.clone(),
+            data: collection.clone().into(),
         }]);
         let selected = fonts.resolve_font(Some("Carlito"), false, false).unwrap();
         let index = fonts.index_of(selected).unwrap();

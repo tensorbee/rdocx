@@ -23,6 +23,12 @@ wasm-opt = ["-Oz", "--enable-bulk-memory", "--enable-nontrapping-float-to-int"]
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+# The ordinary package keeps every export. A local reduced artifact built with
+# --no-default-features omits only toPdf.
+[features]
+default = ["render"]
+render = ["rdocx/render"]
+
 [dependencies]
 rdocx = { workspace = true, default-features = false }
 wasm-bindgen = { workspace = true }

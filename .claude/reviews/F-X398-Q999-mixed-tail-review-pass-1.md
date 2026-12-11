@@ -1,0 +1,29 @@
+# F-X398 Q999 mixed tail proposal review, pass 1
+
+Verdict: 0 defects, 0 smells, 0 nitpicks in this exact bounded proposal. Approval covers the first unchanged BODY2 verification sequence. Broader move/property/leaf controls remain required before feature acceptance.
+
+Authenticated all11 ordinary members of active398 F-X398-Q999-mixed-tail-proposal1-20261125, MANIFEST SHA-256 `99295de44c73f216ca8af31c1d6f6368f3813d7626957549b5c5c51e5559b9f0`. Independently verified live shipping13 and unchanged candidate other12. Read full before/candidate source and complete diffs. The unique old/new literal transforms entire d788dc6c5a59fcd8f080724a4199003811ebea1135389023ce53116e35d42798 to7617bd1815c806ebe3b9e8a9afa2b8d990749a9f578c3a4e4e009f2a0a8ed6e9 and reverses exactly. Complete generated forward/inverse contents match retained diffs. The inverse uses the same descriptive filename labels as the forward, but its content is the exact candidate-to-before equation. Tests, final helper and all donor bytes remain unchanged. Evidence: FORWARD.diff:1, INVERSE.diff:1, LITERAL.json:1 and source pin files.
+
+## Concrete branch and source contract
+
+The sole change is the body moved-to nonterminal branch at baseline comparison.rs:12863. Its exact old EmittedOwner::of and moved_body_content expressions execute once, in their original left-to-right order, into a local tuple. Existing current-move failure precedence therefore remains before new boundary work. The tuple is not appended until after the boundary, so previous_mark_position still refers to the prior emitted owner, not the newly moved prefix.
+
+The new condition requires actual first trailing insertion position and an actual last aligned edited-only owner. That terminal owner must have no move ID, belong to carried.edited and be an actual paragraph admitted by ordinary_whole_owner. These are the existing later final-publisher selection facts, not source authority inferred from text or Field ID. The first position is unique. Ordinary first-tail insertion still takes its unchanged branch, pure move tails fail the last nonmove check, nonterminal moves fail the trailing-start check, and a terminal None-stage owner fails carried/ordinary qualification. Actual final move handling remains byte-exact.
+
+The existing held-owner refusal runs for the selected prior slot before marking it. mark_previous_paragraph at comparison.rs:15109 adds the actual ordinary insertion boundary and returns its rejected PropertySide. The proposal stores that result in trailing_merged for the unchanged final_paragraph insertion side choice at:15224. It retains the moved prefix's own moveTo marker/ID and the final story terminator. This directly addresses the actual missing-boundary interval in cause report053dba29. No empty paragraph deletion, F389 import, copied old subtree, acceptance filter or source-policy change appears.
+
+## Actual leaf ownership and checked suffix transport
+
+At the new site, prior completed entries have corresponding owner_leaves vectors because baseline comparison.rs:12932 appends one vector per completed output entry. The current moved tuple has not been pushed, and its newly generated leaves still reside in metadata until the unchanged split_off at loop end. previous_mark_position returns only a previously emitted slot. Thus indexing owner_leaves[slot] addresses that actual prior owner's publications, not the current move's observations or an alignment ordinal.
+
+LeafPublication at comparison.rs:13767 stores range separately from owner, ordinal, source, context, physical occurrence, domains and actions. The proposal retains the ENTIRE existing suffix from the earliest actual leaf start, marks only that same owner, then requires exact ends_with identity of that complete suffix. It derives the new start from actual final length minus retained suffix length. This is a measured location of an unchanged suffix, not a search for equal text or a guessed prefix delta. Only those same prior publications shift through existing checked shift_leaf_publications at:13813. Source/owner/physical fields remain unchanged. A suffix change refuses rather than inventing correspondence.
+
+This local rebase precedes existing Whole finalization and interleave_story_source. The latter shifts each actual owner vector after final root spelling at comparison.rs:13250. Empty prior leaf vectors require no transport. A selected Whole entry with unexpected in-entry leaves still encounters its unchanged refusal. No borrowed source-frame reference crosses mutable ID generation, and no raw/source owner is created. A real leaf suffix, held error and property control are still prospective tests, not established runtime results from source reasoning.
+
+## Caller affectedness and finite limits
+
+Read the actual cell/control alignment regions at baseline comparison.rs:20890 and:21430. Neither contains pair_moves or moves dispatch before its trailing branch. The body-specific bypass is absent there. Their scopes, slot/whitespace bookkeeping and finalizers remain unchanged. No shared final_paragraph or standalone None path is edited. This does not discharge their independent nested-hook/leaf coverage debt.
+
+BATCH.json:1 proposes scoped CHECK, fresh Native LIB, exact positive catalogue and sole unchanged BODY2 once, with source13 and required environment joins. No application or runtime has occurred. Preserve the earlier actual rejection as history and stop on each new frontier. Distinct previous/terminal properties, pure/nonterminal moves, None-stage contrast, real prior leaf transport and held-owner first-error/input atomicity remain named later obligations. Pinned rustfmt0 is retained author evidence in PROOF.md:1, not a new reviewer execution. Full microscope, mutants, scoped/HLD and final union remain pending.
+
+Defects: 0. Smells: 0. Nitpicks: 0. End of this review pass. No source, progress, runtime, Cargo or executable operation was performed.

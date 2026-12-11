@@ -1,0 +1,49 @@
+# F358 Q370 publication and work, source pass 1
+
+Defects: 1. Smells: 0. Nitpicks: 0.
+
+Disposition: return for the reached-retirement selection correction below. The one-record output guard and actual extra-copy handoff have substantive source provenance. No Fixed runtime, whole source/resource correspondence, Q370 or B1-B4 closure follows. The reviewer authored neither the source nor its controls. This pass audits frozen packet code only and changes no product source.
+
+## D1: retirement can treat an unselected original source child as locked
+
+`.claude/scratch/F-X358-q370-core-source-20261120/prepared/text.rs:2498` checks descendant locks using a scalar heuristic followed by cached_fields_in_source_order at2509. That accessor can fall back to FieldSource::New's original cached_runs at8039 after the current typed cache stops matching. It is not the actual current output-selection function.
+
+A concrete current-API construction demonstrates the mismatch without manufacturing a Field owner. Create an unlocked New complex middle Field whose original cached runs contain a locked complex child displaying A. Use set_cached_runs to install a different unlocked child displaying B. That method retains the original source, sets typed_cached_runs and sets cached_result and derived_parent_cache to B. Then edit the new typed child through cached_field_mut so it displays C, without refreshing the middle scalar. The middle cached_result remains B and equals derived_parent_cache. These are existing public/model operations. Evidence: prepared/text.rs:6815, :6861, :8060 and :8080 in this packet.
+
+The actual writer rejects the typed cache because its display C no longer equals B. Its new_result_runs branch also rejects the original source cache because the current typed projection C does not equal B. The writer therefore emits scalar B through its existing fallback. The original locked A child is not selected for that output. Evidence: prepared/text.rs:7708, :7714, :7731, :28983, :28994 and :29051.
+
+Retirement instead skips descendants only when cached_result differs from derived_parent_cache. Here B equals B, so it calls the broader storage accessor. That rejects the mismatching typed cache and falls back to the original source runs containing locked A, then returns true for that unselected lock. When such a complete authored middle Field is the current Ruby child under an actual ordered parent, scalar retirement can therefore refuse with the new locked-cached-Field error although the locked original alternative is not selected. The ordinary normalization before this action does not correct a nonordered middle scalar/cache state: normalize_cached_result_owner_in returns when there is no ordered owner. Evidence: prepared/text.rs:2503, :2506, :2509, :7065, :8025 and :12886.
+
+This is a source-derived counterexample, not an executed test or a claim that the newly supplied direct-lock body has run. It violates the selected v3 requirement to inspect only selected cached descendants and exclude baseline/unselected alternatives. Evidence: `.claude/scratch/F-X358-ordinary-native-closure-20261120/Q370-CONCRETE-CALLABLE-SUPPLEMENT-v3.md:320` and `.claude/plans/F-X358-design.md:846`.
+
+Factor the actual selected cached-result mechanism for this reached action instead of using the general storage accessor plus a separate heuristic. Preserve root-lock checking, rt-before-base order, earlier errors and the action's pending-state atomicity. Do not weaken cached_fields_in_source_order globally merely to make the predicate pass. Add a discriminator with a locked original source alternative and an unlocked current alternative that becomes a scalar-selected output, plus a positive control where the actually selected descendant is locked. Retain a genuine ordered-owner premise for an action-level control. No synthetic ordered_result, preview serialization or new operation/allowance should finance the predicate.
+
+## Authenticated scope and preparation
+
+Authenticated all86 packet members against manifest5865ef0cb284ec6e1f84288c886522a416e898c517913921cbe7216db45fd0a6. All12 before/prepared source images match their pins. Independently reconstructed all six complete prepared sources from their retained forward diffs. The5567-entry before/current input rosters have identical paths and differ in exactly the six selected existing lower files. All six prepared sources equal the final check4 frozen images. Evidence: `.claude/scratch/F-X358-q370-core-source-20261120/MANIFEST.json:1`, BEFORE-PINS.json:1, PREPARED-PINS.json:1 and INPUT-COMPARISON.json:1.
+
+The actual final check4 receipt records session49697, terminal8e2af2, exit0 with five warnings. The warnings retain the explicitly deferred inert lexical-custody/comparator path and legacy private convenience callers. This is successful check feedback, not clean diagnostics, a test result or proof that the deferred path works. Evidence: iterations/check-4/RESULT.json:1 and WARNING-DISPOSITION.md:1 in the packet. No compiler, discovery or executable ran during this review.
+
+## Actual publication selection and one-record guard
+
+Ordinary Run work initializes lazily at the actual inner Field action from the real frozen root's Ruby children. Parent callers borrow their actual work. Role does not select operation authority, and direct outer RunContent::Field keeps its existing paragraph-owned disposition. Fieldless/raw paths do not call field_work. Source root/property/context actions precede the Ruby Field action. Evidence: prepared/text.rs:3207, :3213, :11192 and :11418.
+
+The Ruby container selects an unchanged shared span once and advances to its real end. Changed or direct Fields use existing per-Field preparation and existing mixed-segment emission, including preceding physical content before lazy initialization. CT_P retains its separate paragraph boundary exclusions around the factored span owner. Evidence: prepared/text.rs:23688, :23744, :23761 and :23854. This is substantive shared/direct/mixed source routing, not a loop blindly emitting every logical carrier.
+
+write_ruby_field_record invokes the selected existing publisher into one actual FieldXmlRecord. It does not serialize a preview and repeat it. Existing run_field_for_write and ordered preparation remain the real selection/detach owners. The guard reads the resulting bytes with inherited and actual local namespace bindings, accepting only qualified immediate Word run roots and rejecting selected simple/wrapper roots before copying the record into the container. It checks emitted shape rather than stored FieldForm alone. Existing Field preparation/producer errors remain earlier. Evidence: prepared/text.rs:23778, :23812, :23825, :23837, :23916, :24004 and :24632.
+
+The ordinary standalone writer may have already emitted a prefix on error. The candidate does not promise rollback of an arbitrary Writer buffer. Checked authored-run/candidate callers continue to validate through actual writer paths before assignment. Opaque/partial import preservation remains outside this typed Field guard, without a second parser manufacturing new Fields from output.
+
+## Map, copy and operation accounting
+
+The guard's record uses the existing actual output collector, not a generated fallback map added for this route. The same produced buffer yields its word_only map. Its materialized publication ranges determine copied Field bytes. A nonempty record without observed publication coverage refuses. reserve_publication_copy pays the extra actual copy, mapped_source_record transports the same real map/allocation, and the prepaid lease prevents charging that already reserved handoff again. Neither lease constructs another Source operation or grants input credit. Evidence: prepared/text.rs:23837 through line23850.
+
+The underlying record output temporarily isolates prior prepaid transport, records actual mapped/Word payloads and publication scopes, strips Original roles on word_only conversion and restores scoped leases. Existing New/simple complete-publication ownership and parsed-complex physical publication ranges remain distinct. The existing publisher retains its earlier source/normalization/receipt logic. No allowance formula changes appear in this selected delta. Evidence: prepared/text.rs:4054, :4148, :5132, :5168, :5585, :5687, :6317 and :24645.
+
+These source mechanisms do not prove that unchanged envelopes fund every new direct, retained, changed, mixed and shared-span case. Actual scoped output/map membership, foreign/sticky refusal, constructor/copy demand and aggregate funding remain runtime obligations. A successful check cannot substitute for them.
+
+## New controls and remaining limits
+
+The new COW control uses the existing prepare_template_in producer and explicitly requires a nonempty receipt before real detach. The role/simple control uses actual ordinary and borrowed operations without interpreting Source role as scoped authority. The scalar control requires a genuine parsed ordered owner, rather than installing one privately. The witness control uses an actual operation/source and complete current record/cardinality negatives. They are meaningful source setups with unqualified execution, not common old-Base RED evidence. Evidence: prepared/text.rs:33051, :33093, :33124 and CONTROLS.md:1 in the packet. The scalar control does not cover D1's unselected original alternative.
+
+The unchanged common three-body generation retains its separate actual Before evidence. No Fixed result is inferred here. Complete parser/fact correspondence is independently reviewed in the other pass. Native/export, lexical replay, complete opaque correspondence, lifecycle/default/geometry, source/resource/funding and all formal/final gates remain pending. Only this fresh report was written. Review ends without remediation.

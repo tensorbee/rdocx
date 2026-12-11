@@ -30,6 +30,7 @@ pkg-fmt = "zip"
 [features]
 default = ["system-fonts"]
 system-fonts = ["rpptx/system-fonts"]
+parallel = ["rpptx/parallel"]
 
 [[bin]]
 name = "rpptx"

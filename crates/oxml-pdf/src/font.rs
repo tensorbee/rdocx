@@ -411,16 +411,111 @@ pub(crate) fn prepare_fonts(
         .iter()
         .map(|font| (font.id, font))
         .collect::<HashMap<_, _>>();
+    let window = crate::two_job_window();
     let mut prepared = BTreeMap::new();
-    for (id, usage) in &mut usage {
-        let source = fonts
-            .get(id)
-            .ok_or(crate::PdfError::MissingEmbeddedFont { font_id: id.0 })?;
-        let font = prepare_font(source, usage)
-            .ok_or(crate::PdfError::MissingEmbeddedFont { font_id: id.0 })?;
-        prepared.insert(*id, font);
+    let mut jobs = usage.iter_mut();
+    while let Some((&id, usage)) = jobs.next() {
+        // A pair takes the next distinct value loan in BTree order. The
+        // iterator advances again only after both outcomes are consumed.
+        let later = if window { jobs.next() } else { None };
+        let Some((&later_id, later_usage)) = later else {
+            prepared.insert(id, prepare_job(&fonts, id, usage)?);
+            #[cfg(test)]
+            crate::fx305_consumed("font", id.0 as usize);
+            continue;
+        };
+        match prepare_pair(&fonts, (id, &mut *usage), (later_id, &mut *later_usage)) {
+            Some((earlier, later)) => {
+                prepared.insert(id, earlier?);
+                #[cfg(test)]
+                crate::fx305_consumed("font", id.0 as usize);
+                let later = later.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+                prepared.insert(later_id, later?);
+            }
+            None => {
+                // Worker creation failed before either job started.
+                prepared.insert(id, prepare_job(&fonts, id, usage)?);
+                #[cfg(test)]
+                crate::fx305_consumed("font", id.0 as usize);
+                prepared.insert(later_id, prepare_job(&fonts, later_id, later_usage)?);
+            }
+        }
+        #[cfg(test)]
+        crate::fx305_consumed("font", later_id.0 as usize);
     }
     Ok(prepared)
+}
+
+/// One font's actual source lookup and complete preparation.
+fn prepare_job(
+    fonts: &HashMap<FontId, &FontData>,
+    id: FontId,
+    usage: &mut FontUsage,
+) -> Result<PreparedFont, crate::PdfError> {
+    #[cfg(test)]
+    let job = crate::fx305_job("font", id.0 as usize);
+    let source = fonts
+        .get(&id)
+        .ok_or(crate::PdfError::MissingEmbeddedFont { font_id: id.0 })?;
+    let font = prepare_font(source, usage)
+        .ok_or(crate::PdfError::MissingEmbeddedFont { font_id: id.0 })?;
+    #[cfg(test)]
+    job.done(
+        font.subset_bytes.capacity()
+            + font.cmap_bytes.capacity()
+            + font.widths.capacity() * std::mem::size_of::<(u16, f64)>(),
+    );
+    Ok(font)
+}
+
+/// Prepare two fonts, the later on the one worker and the earlier on the
+/// caller, each with its own exclusive usage loan.
+///
+/// `None` means the worker was not created and neither job started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has consumed the earlier one.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+#[allow(clippy::type_complexity)]
+fn prepare_pair(
+    fonts: &HashMap<FontId, &FontData>,
+    earlier: (FontId, &mut FontUsage),
+    later: (FontId, &mut FontUsage),
+) -> Option<(
+    Result<PreparedFont, crate::PdfError>,
+    std::thread::Result<Result<PreparedFont, crate::PdfError>>,
+)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let (later_id, later_usage) = later;
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                prepare_job(fonts, later_id, later_usage)
+            })
+            .ok()?;
+        let (earlier_id, earlier_usage) = earlier;
+        let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            prepare_job(fonts, earlier_id, earlier_usage)
+        }));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+#[allow(clippy::type_complexity)]
+fn prepare_pair(
+    _: &HashMap<FontId, &FontData>,
+    _: (FontId, &mut FontUsage),
+    _: (FontId, &mut FontUsage),
+) -> Option<(
+    Result<PreparedFont, crate::PdfError>,
+    std::thread::Result<Result<PreparedFont, crate::PdfError>>,
+)> {
+    None
 }
 
 /// Subset a font and prepare it for PDF embedding.
@@ -1222,5 +1317,258 @@ mod tests {
         drawn.sort_unstable();
         drawn.dedup();
         assert_eq!(prepared.widths.len(), drawn.len());
+    }
+
+    fn fx305_two_font_layout() -> (LayoutResult, FontId, FontId) {
+        let mut fonts = FontManager::new_deterministic().unwrap();
+        let regular = fonts.resolve_font(Some("Carlito"), false, false).unwrap();
+        let bold = fonts.resolve_font(Some("Carlito"), true, false).unwrap();
+        assert!(regular.0 < bold.0, "BTree preparation order");
+        let layout = layout_of(
+            &fonts,
+            vec![
+                crate::tests::fx305_text(&fonts, regular, "Earlier font", 10.0),
+                crate::tests::fx305_text(&fonts, bold, "Later font", 30.0),
+            ],
+        );
+        (layout, regular, bold)
+    }
+
+    #[test]
+    fn fx305_font_failure_and_frontier() {
+        use crate::tests::{fx305_expect_parallel, fx305_panic, fx305_run};
+        use crate::{Fx305Probe, PdfError, render_to_pdf, render_to_pdf_checked};
+        let (valid, regular, bold) = fx305_two_font_layout();
+        let sequential = Fx305Probe {
+            force_sequential: true,
+            ..Fx305Probe::default()
+        };
+        let (expected, _) = fx305_run(sequential, || prepare_fonts(&valid).unwrap());
+        let (prepared, probe) = fx305_run(Fx305Probe::default(), || prepare_fonts(&valid).unwrap());
+        // Exact subset, CMap, widths and order before any activation predicate.
+        assert_eq!(
+            prepared.keys().collect::<Vec<_>>(),
+            expected.keys().collect::<Vec<_>>()
+        );
+        for (font, expected) in prepared.values().zip(expected.values()) {
+            assert_eq!(font.subset_bytes, expected.subset_bytes);
+            assert_eq!(font.cmap_bytes, expected.cmap_bytes);
+            assert_eq!(font.widths, expected.widths);
+        }
+        assert_eq!(
+            render_to_pdf_checked(&valid).unwrap(),
+            fx305_run(
+                Fx305Probe {
+                    force_sequential: true,
+                    ..Fx305Probe::default()
+                },
+                || render_to_pdf_checked(&valid).unwrap()
+            )
+            .0
+        );
+        {
+            let state = probe.state.lock().unwrap();
+            let completed = state
+                .completed
+                .iter()
+                .filter(|(stage, _, _)| *stage == "font")
+                .collect::<Vec<_>>();
+            assert_eq!(completed.len(), 2, "two real completed preparations");
+            let on_worker = completed.iter().filter(|(_, _, worker)| *worker).count();
+            assert_eq!(on_worker, usize::from(fx305_expect_parallel()));
+            // The bound holds. Overlap in time depends on scheduling.
+            if fx305_expect_parallel() {
+                assert!((1..=2).contains(&state.max_active));
+            } else {
+                assert_eq!(state.max_active, 1);
+            }
+            assert_eq!(
+                state.consumed,
+                vec![("font", regular.0 as usize), ("font", bold.0 as usize)]
+            );
+        }
+
+        // Earlier missing font versus a later unembeddable font, and versus
+        // a later valid font whose real preparation completes and then panics.
+        let mut missing = valid.clone();
+        missing.fonts.retain(|font| font.id != regular);
+        let mut unembeddable = missing.clone();
+        for font in &mut unembeddable.fonts {
+            font.data = std::sync::Arc::from(&b"not a font"[..]);
+        }
+        let earlier = PdfError::MissingEmbeddedFont { font_id: regular.0 };
+        let later_panic = vec![("font", bold.0 as usize)];
+        for force_sequential in [true, false] {
+            let probe = Fx305Probe {
+                force_sequential,
+                ..Fx305Probe::default()
+            };
+            let (result, _) = fx305_run(probe, || render_to_pdf_checked(&unembeddable));
+            assert_eq!(result, Err(earlier.clone()));
+            let probe = Fx305Probe {
+                force_sequential,
+                panic_job: later_panic.clone(),
+                ..Fx305Probe::default()
+            };
+            let (result, probe) = fx305_run(probe, || render_to_pdf_checked(&missing));
+            assert_eq!(result, Err(earlier.clone()));
+            // The injected panic fires after the later job's real completion,
+            // which the probe records first. It is dropped unpublished.
+            let fired =
+                probe
+                    .state
+                    .lock()
+                    .unwrap()
+                    .completed
+                    .contains(&("font", bold.0 as usize, true));
+            assert_eq!(fired, !force_sequential && fx305_expect_parallel());
+            let probe = Fx305Probe {
+                force_sequential,
+                panic_job: later_panic.clone(),
+                ..Fx305Probe::default()
+            };
+            let (legacy, probe) = fx305_run(probe, || render_to_pdf(&missing));
+            assert!(legacy.is_empty(), "legacy empty-Vec channel");
+            let fired =
+                probe
+                    .state
+                    .lock()
+                    .unwrap()
+                    .completed
+                    .contains(&("font", bold.0 as usize, true));
+            assert_eq!(fired, !force_sequential && fx305_expect_parallel());
+        }
+
+        // An earlier consumer panic precedes a later job panic, and a later
+        // panic is raised only after the earlier font was consumed.
+        for force_sequential in [true, false] {
+            let probe = Fx305Probe {
+                force_sequential,
+                panic_job: vec![("font", bold.0 as usize)],
+                panic_consumer: vec![("font", regular.0 as usize)],
+                ..Fx305Probe::default()
+            };
+            let (message, _) = fx305_panic(probe, || prepare_fonts(&valid));
+            assert_eq!(
+                message.as_deref(),
+                Some(format!("fx305 injected consumer panic font {}", regular.0).as_str())
+            );
+            let probe = Fx305Probe {
+                force_sequential,
+                panic_job: vec![("font", bold.0 as usize)],
+                ..Fx305Probe::default()
+            };
+            let (message, probe) = fx305_panic(probe, || prepare_fonts(&valid));
+            assert_eq!(
+                message.as_deref(),
+                Some(format!("fx305 injected job panic font {}", bold.0).as_str())
+            );
+            assert_eq!(
+                probe.state.lock().unwrap().consumed,
+                vec![("font", regular.0 as usize)]
+            );
+        }
+    }
+
+    #[test]
+    fn fx305_variable_instance_and_regular_face_pair_with_composite_or_variable_neighbours() {
+        use crate::tests::{fx305_expect_parallel, fx305_run};
+        use crate::{Fx305Probe, render_to_pdf_checked};
+        let mut fonts = FontManager::new_deterministic().unwrap();
+        let carlito = fonts.resolve_font(Some("Carlito"), false, false).unwrap();
+        let thai_bold = fonts
+            .resolve_font(Some("Noto Sans Thai"), true, false)
+            .unwrap();
+        let thai_regular = fonts
+            .resolve_font(Some("Noto Sans Thai"), false, false)
+            .unwrap();
+        assert!(carlito.0 < thai_bold.0 && thai_bold.0 < thai_regular.0);
+        // The accented Carlito neighbour draws composite glyf outlines.
+        let data = fonts.font_data(carlito).unwrap();
+        let face = ttf_parser::Face::parse(&data.data, data.face_index).unwrap();
+        let table = |tag: &[u8; 4]| {
+            face.raw_face()
+                .table(ttf_parser::Tag::from_bytes(tag))
+                .unwrap()
+        };
+        let long_offsets = table(b"head")[50..52] == [0, 1];
+        let (loca, glyf) = (table(b"loca"), table(b"glyf"));
+        let composite = |gid: u16| {
+            let index = gid as usize;
+            let offset = if long_offsets {
+                u32::from_be_bytes(loca[index * 4..index * 4 + 4].try_into().unwrap()) as usize
+            } else {
+                u16::from_be_bytes(loca[index * 2..index * 2 + 2].try_into().unwrap()) as usize * 2
+            };
+            i16::from_be_bytes(glyf[offset..offset + 2].try_into().unwrap()) < 0
+        };
+        for text in ["é", "ï", "Å", "å"] {
+            let shaped = fonts.shape_text(carlito, text, 10.0).unwrap();
+            assert!(
+                shaped.glyph_ids.iter().any(|gid| composite(*gid)),
+                "{text} is drawn by a composite glyph"
+            );
+        }
+        // Case 1: composite-bearing Carlito on the caller, the variable bold
+        // Thai instance on the worker. Case 2: the variable bold instance on
+        // the caller, the regular Thai face on the worker.
+        let cases = [
+            (
+                carlito,
+                thai_bold,
+                layout_of(
+                    &fonts,
+                    vec![
+                        crate::tests::fx305_text(&fonts, carlito, "Café naïve façade Åå", 10.0),
+                        crate::tests::fx305_text(&fonts, thai_bold, "ภาษาไทยยินดี", 30.0),
+                    ],
+                ),
+            ),
+            (
+                thai_bold,
+                thai_regular,
+                layout_of(
+                    &fonts,
+                    vec![
+                        crate::tests::fx305_text(&fonts, thai_bold, "ภาษาไทย", 10.0),
+                        crate::tests::fx305_text(&fonts, thai_regular, "ยินดีต้อนรับ", 30.0),
+                    ],
+                ),
+            ),
+        ];
+        for (earlier, later, layout) in cases {
+            let sequential = Fx305Probe {
+                force_sequential: true,
+                ..Fx305Probe::default()
+            };
+            let (expected, _) = fx305_run(sequential, || prepare_fonts(&layout).unwrap());
+            let (prepared, probe) =
+                fx305_run(Fx305Probe::default(), || prepare_fonts(&layout).unwrap());
+            assert_eq!(prepared.keys().collect::<Vec<_>>(), vec![&earlier, &later]);
+            for (font, expected) in prepared.values().zip(expected.values()) {
+                assert_eq!(font.subset_bytes, expected.subset_bytes);
+                assert_eq!(font.cmap_bytes, expected.cmap_bytes);
+                assert_eq!(font.widths, expected.widths);
+                assert_eq!(font.font_data.variations, expected.font_data.variations);
+            }
+            assert!(
+                !prepared[&thai_bold].font_data.variations.is_empty(),
+                "the bold Thai face is a variable instance"
+            );
+            let sequential = Fx305Probe {
+                force_sequential: true,
+                ..Fx305Probe::default()
+            };
+            let (expected_pdf, _) =
+                fx305_run(sequential, || render_to_pdf_checked(&layout).unwrap());
+            assert!(render_to_pdf_checked(&layout).unwrap() == expected_pdf);
+            let completed = probe.state.lock().unwrap().completed.clone();
+            assert_eq!(
+                completed.contains(&("font", later.0 as usize, true)),
+                fx305_expect_parallel(),
+                "{completed:?}"
+            );
+            assert!(completed.contains(&("font", earlier.0 as usize, false)));
+        }
     }
 }

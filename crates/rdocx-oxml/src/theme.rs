@@ -5,6 +5,7 @@ use quick_xml::events::Event;
 
 use crate::error::Result;
 use crate::namespace::matches_local_name;
+use crate::properties::attribute_text;
 
 /// Parsed theme information from `word/theme/theme1.xml`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -185,7 +186,11 @@ fn parse_font_scheme(reader: &mut Reader<&[u8]>, end_tag: &[u8]) -> Result<Optio
         match reader.read_event_into(&mut buf) {
             Ok(Event::Empty(ref e)) => {
                 if matches_local_name(e.name().as_ref(), b"latin") {
-                    latin_font = get_attr(e, b"typeface");
+                    latin_font = e
+                        .attributes()
+                        .flatten()
+                        .find(|attr| local_name(attr.key.as_ref()) == b"typeface")
+                        .and_then(|attr| attribute_text(&attr, e.decoder()).ok());
                 }
             }
             Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), end_tag) => break,
@@ -325,6 +330,43 @@ mod tests {
         }
         assert_eq!(projected.major_font, legacy.major_font);
         assert_eq!(projected.minor_font, legacy.minor_font);
+
+        // F-X314 A5. A reference-only typeface reads the same on both paths.
+        let reference_only = oxml_drawing::theme::OFFICE_DEFAULT_XML.replacen(
+            r#"<a:latin typeface="Aptos" "#,
+            r#"<a:latin typeface="R&amp;D" "#,
+            1,
+        );
+        assert_ne!(reference_only, oxml_drawing::theme::OFFICE_DEFAULT_XML);
+        let shared =
+            oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(reference_only.as_bytes()).unwrap();
+        let legacy = Theme::from_xml(reference_only.as_bytes()).unwrap();
+        let projected = Theme::from(&shared);
+        for slot in [
+            "dk1", "dk2", "lt1", "lt2", "accent1", "accent2", "accent3", "accent4", "accent5",
+            "accent6", "hlink", "folHlink",
+        ] {
+            assert_eq!(projected.colors.get(slot), legacy.colors.get(slot));
+        }
+        assert_eq!(projected.major_font, legacy.major_font);
+        assert_eq!(projected.minor_font.as_deref(), Some("R&D"));
+        assert_eq!(projected.minor_font, legacy.minor_font);
+    }
+
+    // F-X314 A5. The legacy public reader decodes the latin typeface once and
+    // keeps the raw text of a value that cannot be decoded.
+    #[test]
+    fn theme_latin_typeface_decodes_references() {
+        let xml = concat!(
+            r#"<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="T">"#,
+            r#"<a:themeElements><a:fontScheme name="T">"#,
+            r#"<a:majorFont><a:latin typeface="a&nbsp;b"/></a:majorFont>"#,
+            r#"<a:minorFont><a:latin typeface="R&amp;D"/></a:minorFont>"#,
+            r#"</a:fontScheme></a:themeElements></a:theme>"#,
+        );
+        let theme = Theme::from_xml(xml.as_bytes()).unwrap();
+        assert_eq!(theme.minor_font.as_deref(), Some("R&D"));
+        assert_eq!(theme.major_font.as_deref(), Some("a&nbsp;b"));
     }
 
     #[test]

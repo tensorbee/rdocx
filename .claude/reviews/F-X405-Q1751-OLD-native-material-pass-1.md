@@ -1,0 +1,7 @@
+# F-X405 Q1751 OLD capture material pass1
+
+Integrator material assessment. Defects0, smells0, nitpicks0. Authenticated helper12, deliberate OLD packet19, prior actual Source10 CHECK17 and current355/full modes/config30/HLD5/plans/progress. The OLD variant changes only the three saved parent operands, with corrected compiler callers and unchanged fixed-source tests. It is not yet semantic RED. The preserved fixed image remains a separate later restoration authority.
+
+Read the complete finite7 main and request. Fourteen generic utility ASTs match actual Source10 CHECK. One fresh default lower lib build precedes all three exact positive catalogues and all three independent bodies. Actual manifest/source/features/profile/freshness and copied artifact hashes are checked. Qualified ordinary101 partners continue. Other setup/compiler/guard/abnormal outcomes stop, with no retry or source edit. See .claude/scratch/F-X405-Q1751-OLD-native-preparation1-20261201/RUN.py:160.
+
+The helper requires the named first payment panic at document17068, actual left0/right98 and its message. Frozen sequential typed-owner setup precedes that predicate. This supports only a candidate classification until Root reads actual private logs and source. Arbitrary101, unsupported setup or a survivor cannot qualify. All actual child and external outer waits must precede lane release. No source restoration occurs inside capture, and no LOCAL/provider credit follows. Review ended here.

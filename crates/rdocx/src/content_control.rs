@@ -304,9 +304,22 @@ fn replace_document_controls(
     replacements: &HashMap<usize, ControlValue>,
 ) -> Result<()> {
     let expected_count = body.content_controls().len();
+    let selected = replacements
+        .keys()
+        .copied()
+        .collect::<std::collections::BTreeSet<_>>();
     let mut index = 0usize;
     for content in &mut body.content {
-        match content {
+        // Count the slot's controls on its borrowed payload in this walk's own
+        // order. A slot holding no selected index keeps its shared payload.
+        let mut end = index;
+        if count_slot_controls(content, &mut end).is_ok()
+            && selected.range(index..end).next().is_none()
+        {
+            index = end;
+            continue;
+        }
+        match std::sync::Arc::make_mut(content) {
             BodyContent::Paragraph(paragraph) => {
                 replace_paragraph_controls(paragraph, replacements, &mut index)?
             }
@@ -321,6 +334,91 @@ fn replace_document_controls(
         return Err(Error::Other(
             "content-control traversal changed during staged mutation".to_owned(),
         ));
+    }
+    Ok(())
+}
+
+// Borrowed mirror of the replacement walk below, counting the controls it
+// visits. The end-of-walk total check still compares this walk's own count
+// with the collector inventory.
+fn count_slot_controls(content: &BodyContent, index: &mut usize) -> Result<()> {
+    match content {
+        BodyContent::Paragraph(paragraph) => count_paragraph_controls(paragraph, index),
+        BodyContent::Table(table) => count_table_controls(table, index),
+        BodyContent::ContentControl(control) => count_one_control(control, index),
+        BodyContent::RawXml(_) => Ok(()),
+    }
+}
+
+fn count_one_control(control: &CT_Sdt, index: &mut usize) -> Result<()> {
+    *index = index
+        .checked_add(1)
+        .ok_or_else(|| Error::Other("content-control count overflow".to_owned()))?;
+    for content in &control.content {
+        match content {
+            SdtContent::Paragraph(paragraph) => count_paragraph_controls(paragraph, index)?,
+            SdtContent::Table(table) => count_table_controls(table, index)?,
+            SdtContent::Row(row) => count_row_controls(row, index)?,
+            SdtContent::Cell(cell) => count_cell_controls(cell, index)?,
+            SdtContent::ContentControl(nested) => count_one_control(nested, index)?,
+            SdtContent::Run(_) | SdtContent::RawXml(_) => {}
+        }
+    }
+    Ok(())
+}
+
+fn count_paragraph_controls(paragraph: &CT_P, index: &mut usize) -> Result<()> {
+    for position in 0..=paragraph.runs.len() {
+        for (_, _, _, control) in paragraph
+            .content_controls
+            .iter()
+            .filter(|(at, _, _, _)| *at == position)
+        {
+            count_one_control(control, index)?;
+        }
+    }
+    Ok(())
+}
+
+fn count_table_controls(table: &CT_Tbl, index: &mut usize) -> Result<()> {
+    for position in 0..=table.rows.len() {
+        for (_, _, control) in table
+            .content_controls
+            .iter()
+            .filter(|(at, _, _)| *at == position)
+        {
+            count_one_control(control, index)?;
+        }
+        if let Some(row) = table.rows.get(position) {
+            count_row_controls(row, index)?;
+        }
+    }
+    Ok(())
+}
+
+fn count_row_controls(row: &CT_Row, index: &mut usize) -> Result<()> {
+    for position in 0..=row.cells.len() {
+        for (_, _, control) in row
+            .content_controls
+            .iter()
+            .filter(|(at, _, _)| *at == position)
+        {
+            count_one_control(control, index)?;
+        }
+        if let Some(cell) = row.cells.get(position) {
+            count_cell_controls(cell, index)?;
+        }
+    }
+    Ok(())
+}
+
+fn count_cell_controls(cell: &CT_Tc, index: &mut usize) -> Result<()> {
+    for content in &cell.content {
+        match content {
+            CellContent::Paragraph(paragraph) => count_paragraph_controls(paragraph, index)?,
+            CellContent::Table(table) => count_table_controls(table, index)?,
+            CellContent::ContentControl(control) => count_one_control(control, index)?,
+        }
     }
     Ok(())
 }
@@ -1381,7 +1479,7 @@ impl Document {
         let id = self.smallest_content_control_id()?;
         let shell = control_shell(&spec, id, kind_name)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         match spec.placement {
             ContentControlPlacement::Block | ContentControlPlacement::Paragraph => {
                 require_block_parent(&candidate, destination)?;
@@ -1437,7 +1535,7 @@ impl Document {
             oxml_core::xml::reject_non_xml_characters("custom XML schema URI", uri)?;
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let staged =
             crate::bibliography::stage_custom_xml_store(&mut candidate, item_xml, schema_uris)?;
         let mut reopened = candidate.reopen_prepared_staged().map_err(control_fault)?;
@@ -1460,7 +1558,7 @@ impl Document {
     ) -> Result<()> {
         let mappings_text = prefix_mappings.filter(|value| !value.is_empty());
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let mappings = parse_prefix_mappings(mappings_text.unwrap_or(""))?;
         let steps = parse_xpath(xpath, &mappings)?;
         let part_name =
@@ -1547,7 +1645,7 @@ impl Document {
     ) -> Result<()> {
         validate_type_payload(&payload)?;
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut xml, mut range, _) = control_item(&candidate, location)?;
         validate_repeating_type_change(&xml, &range, &payload)?;
         match &payload {
@@ -1591,7 +1689,7 @@ impl Document {
     /// Clone the first repeating item inside a repeating section and append it.
     pub fn repeat_content_control(&mut self, location: &ContentLocation) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut xml, range, _) = control_item(&candidate, location)?;
         let elems = index_elements(&xml)?;
         let section = element_at(&elems, &range)?;
@@ -1681,7 +1779,7 @@ impl Document {
             .ok_or_else(|| Error::Other("content control bytes are missing".to_owned()))?
             .to_vec();
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut updated, source_range, _) = control_item(&candidate, source)?;
         let dest = nested_destination(&candidate, destination)?;
         if part != dest.part {
@@ -1732,7 +1830,7 @@ impl Document {
             .ok_or_else(|| Error::Other("content control bytes are missing".to_owned()))?
             .to_vec();
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (_, source_xml, source_range, _) = control_item(&candidate, source)?;
         let dest = nested_destination(&candidate, destination)?;
         destination_accepts_control(&dest.xml, &dest.range, &source_xml, &source_range)?;
@@ -1772,7 +1870,7 @@ impl Document {
         edit: PropertyEdit,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut xml, range, _) = control_item(&candidate, location)?;
         let updated = edit_sdt_property(&xml, &range, edit)?;
         let _ = xml.splice(range, updated);
@@ -1786,7 +1884,7 @@ impl Document {
         rewrite: ControlRewrite,
     ) -> Result<()> {
         let mut candidate = self.clone_for_staging();
-        candidate.flush_to_package()?;
+        candidate.flush_to_package(None)?;
         let (part, mut xml, range, _) = control_item(&candidate, location)?;
         let replacement = match rewrite {
             ControlRewrite::Remove => {
@@ -2240,6 +2338,9 @@ fn xml_attr(value: &str) -> String {
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('"', "&quot;")
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
 }
 
 fn parse_control(xml: &str) -> Result<CT_Sdt> {
@@ -4254,7 +4355,7 @@ fn form_fault(message: impl Into<String>) -> Error {
 
 fn flushed_form_document(document: &Document) -> Result<Document> {
     let mut staged = document.clone_for_staging();
-    staged.flush_to_package()?;
+    staged.flush_to_package(None)?;
     Ok(staged)
 }
 
@@ -5776,7 +5877,7 @@ fn apply_form_plan(candidate: &mut Document, state: &FormState, plan: &FormPlan)
     for write in &plan.legacy {
         candidate.set_legacy_form_field_value(&write.part, write.ordinal, write.value.clone())?;
     }
-    candidate.flush_to_package()?;
+    candidate.flush_to_package(None)?;
     let fresh = read_form_state(candidate)?;
     let mut buffers: Vec<(String, Vec<u8>)> = Vec::new();
     let mut located = Vec::new();
@@ -6415,4 +6516,189 @@ fn find_sdt(elems: &[XmlElem], start: usize) -> Result<&XmlElem> {
         .iter()
         .find(|elem| elem.word && elem.local == b"sdt" && elem.range.start == start)
         .ok_or_else(|| form_fault("stale form target"))
+}
+
+// F-X298 stage 2d, review pass 2 S5 and error ordering for the borrowed
+// control count mirror of the content-control replacement walk.
+#[cfg(test)]
+fn fx298_body(blocks: &str) -> CT_Body {
+    let xml = format!(
+        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{blocks}</w:body></w:document>"#
+    );
+    rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes())
+        .unwrap_or_else(|error| panic!("{error}: {blocks}"))
+        .body
+}
+
+#[cfg(test)]
+fn fx298_control(blocks: &str) -> String {
+    format!("<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{blocks}</w:sdtContent></w:sdt>")
+}
+
+#[cfg(test)]
+fn fx298_cell(blocks: &str) -> String {
+    format!(
+        r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid><w:tr><w:tc>{blocks}<w:p/></w:tc></w:tr></w:tbl>"#
+    )
+}
+
+/// The mutable twin of `count_slot_controls`: the replacement walk's
+/// slot dispatch.
+#[cfg(test)]
+fn fx298_replace_slot(
+    content: &mut BodyContent,
+    replacements: &HashMap<usize, ControlValue>,
+    index: &mut usize,
+) -> Result<()> {
+    match content {
+        BodyContent::Paragraph(paragraph) => {
+            replace_paragraph_controls(paragraph, replacements, index)
+        }
+        BodyContent::Table(table) => replace_table_controls(table, replacements, index),
+        BodyContent::ContentControl(control) => replace_one_control(control, replacements, index),
+        BodyContent::RawXml(_) => Ok(()),
+    }
+}
+
+/// Check every slot's mirrored count against the controls its twin
+/// visits, and the total against the collector inventory.
+#[cfg(test)]
+fn fx298_cross_check(label: &str, body: &CT_Body) -> usize {
+    let mut total = 0;
+    for (slot_index, slot) in body.content.iter().enumerate() {
+        let mut mirrored = total;
+        count_slot_controls(slot, &mut mirrored).unwrap();
+        let mut visited = total;
+        let mut scratch = slot.as_ref().clone();
+        fx298_replace_slot(&mut scratch, &HashMap::new(), &mut visited).unwrap();
+        assert_eq!(mirrored, visited, "{label}, slot {slot_index}");
+        total = visited;
+    }
+    assert_eq!(total, body.content_controls().len(), "{label}: inventory");
+    total
+}
+
+#[test]
+fn fx298_control_count_mirror_matches_its_replacement_walk() {
+    let run = |text: &str| format!("<w:r><w:t>{text}</w:t></w:r>");
+    let inline = |text: &str| {
+        format!(
+            "<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent>{}</w:sdtContent></w:sdt>",
+            run(text)
+        )
+    };
+    let paragraph = |inner: &str| format!("<w:p>{inner}</w:p>");
+    let atoms = [
+        paragraph(&inline("a")),
+        paragraph(&format!(
+            "{}{}{}{}{}",
+            inline("a"),
+            run("b"),
+            inline("c"),
+            inline("d"),
+            run("e")
+        )),
+        fx298_control(&paragraph(&run("a"))),
+        fx298_control(&fx298_control(&paragraph(&inline("a")))),
+        fx298_cell(&paragraph(&inline("a"))),
+        fx298_cell(&fx298_control(&paragraph(&run("a")))),
+        fx298_cell(&fx298_cell(&paragraph(&inline("a")))),
+        format!(
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>{}<w:tr><w:tc>{}</w:tc></w:tr>{}</w:tbl>"#,
+            fx298_control(&format!(
+                "<w:tr><w:tc>{}</w:tc></w:tr>",
+                paragraph(&inline("a"))
+            )),
+            paragraph(&run("b")),
+            fx298_control(&format!(
+                "<w:tr><w:tc>{}</w:tc></w:tr>",
+                paragraph(&run("c"))
+            )),
+        ),
+        format!(
+            r#"<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/><w:gridCol w:w="2000"/></w:tblGrid><w:tr>{}<w:tc>{}</w:tc></w:tr></w:tbl>"#,
+            fx298_control(&format!("<w:tc>{}</w:tc>", paragraph(&inline("a")))),
+            paragraph(&run("b")),
+        ),
+        fx298_control(&fx298_cell(&paragraph(&inline("a")))),
+        paragraph(&run("plain")),
+    ];
+    let contexts = [
+        (
+            "direct",
+            (|atom: &str| atom.to_owned()) as fn(&str) -> String,
+        ),
+        ("control", fx298_control),
+        ("cell", fx298_cell),
+        ("control cell", |atom| fx298_control(&fx298_cell(atom))),
+    ];
+    let mut fixtures = 0;
+    let mut total = 0;
+    for (atom_index, atom) in atoms.iter().enumerate() {
+        for (context, wrap) in &contexts {
+            let label = format!("atom {atom_index} in {context}");
+            total += fx298_cross_check(&label, &fx298_body(&format!("{}{}", wrap(atom), atoms[1])));
+            fixtures += 1;
+        }
+    }
+    total += fx298_cross_check("every atom", &fx298_body(&atoms.concat()));
+    eprintln!("FX298_CONTROL_MIRROR_CROSS_CHECK fixtures={fixtures} total={total}");
+    assert!(total > 0);
+}
+
+/// The replacement walk without the mirror skip.
+#[cfg(test)]
+fn fx298_eager_replace(
+    body: &mut CT_Body,
+    replacements: &HashMap<usize, ControlValue>,
+) -> Result<()> {
+    let expected_count = body.content_controls().len();
+    let mut index = 0usize;
+    for content in &mut body.content {
+        fx298_replace_slot(std::sync::Arc::make_mut(content), replacements, &mut index)?;
+    }
+    if index != expected_count || replacements.keys().any(|selected| *selected >= index) {
+        return Err(Error::Other(
+            "content-control traversal changed during staged mutation".to_owned(),
+        ));
+    }
+    Ok(())
+}
+
+// F-X298 stage 2d error ordering: a paragraph control placed past its
+// runs is listed by the collector but reached by neither walk, so both
+// walks return the same traversal error.
+#[test]
+fn fx298_control_replacement_keeps_the_first_error() {
+    let paragraph = |inner: &str| format!("<w:p>{inner}</w:p>");
+    let inline = "<w:sdt><w:sdtPr><w:text/></w:sdtPr><w:sdtContent><w:r><w:t>i</w:t></w:r></w:sdtContent></w:sdt>";
+    let mut body = fx298_body(&format!(
+        "{}{}{}",
+        fx298_control(&paragraph("<w:r><w:t>a</w:t></w:r>")),
+        paragraph(&format!("<w:r><w:t>b</w:t></w:r>{inline}")),
+        fx298_control(&paragraph("<w:r><w:t>c</w:t></w:r>")),
+    ));
+    let BodyContent::Paragraph(stray) = std::sync::Arc::make_mut(&mut body.content[1]) else {
+        panic!("slot 1 is a paragraph");
+    };
+    stray.content_controls[0].0 = 9;
+    let controls = body.content_controls();
+    assert_eq!(controls.len(), 3);
+    let mut outcomes = Vec::new();
+    for selected in [0, 2] {
+        let value = prepare_control_value(controls[selected], "v").unwrap();
+        let replacements = HashMap::from([(selected, value)]);
+        let skipped = replace_document_controls(&mut body.clone(), &replacements)
+            .map_err(|error| error.to_string());
+        let eager = fx298_eager_replace(&mut body.clone(), &replacements)
+            .map_err(|error| error.to_string());
+        assert_eq!(skipped, eager, "selected control {selected}");
+        outcomes.push(skipped);
+    }
+    eprintln!("FX298_CONTROL_ERROR_ORDER {outcomes:?}");
+    assert!(outcomes.iter().all(|outcome| {
+        outcome
+            .as_ref()
+            .is_err_and(|error| error.contains("traversal"))
+    }));
 }

@@ -431,17 +431,26 @@ impl<'a> RtfWriter<'a> {
         let mut occurrences = BTreeMap::<usize, usize>::new();
         for (index, raw) in &properties.extra_xml {
             let occurrence = occurrences.entry(*index).or_insert(0);
-            let suffix = if *occurrence == 0 {
+            let raw_ordinal = *occurrence;
+            *occurrence += 1;
+            if *index == usize::MAX
+                && properties
+                    .cnf_style
+                    .as_deref()
+                    .is_some_and(|value| raw_matches_conditional_style(raw, value))
+            {
+                continue;
+            }
+            let suffix = if raw_ordinal == 0 {
                 String::new()
             } else {
-                format!("#{occurrence}")
+                format!("#{raw_ordinal}")
             };
             let item_name = raw_xml_item_name(raw).unwrap_or("unknown");
             self.diagnose(
                 &format!("{location}/trPr/raw[{index}]{suffix}"),
                 &format!("unmodelled table-row property {item_name} was dropped during RTF export"),
             );
-            *occurrence += 1;
         }
     }
 
@@ -504,10 +513,20 @@ impl<'a> RtfWriter<'a> {
         let mut occurrences = BTreeMap::<usize, usize>::new();
         for (index, raw) in &properties.extra_xml {
             let occurrence = occurrences.entry(*index).or_insert(0);
-            let suffix = if *occurrence == 0 {
+            let raw_ordinal = *occurrence;
+            *occurrence += 1;
+            if *index == usize::MAX
+                && properties
+                    .cnf_style
+                    .as_deref()
+                    .is_some_and(|value| raw_matches_conditional_style(raw, value))
+            {
+                continue;
+            }
+            let suffix = if raw_ordinal == 0 {
                 String::new()
             } else {
-                format!("#{occurrence}")
+                format!("#{raw_ordinal}")
             };
             let item_name = raw_xml_item_name(raw).unwrap_or("unknown");
             self.diagnose(
@@ -516,7 +535,6 @@ impl<'a> RtfWriter<'a> {
                     "unmodelled table-cell property {item_name} was dropped during RTF export"
                 ),
             );
-            *occurrence += 1;
         }
     }
 
@@ -566,7 +584,7 @@ impl<'a> RtfWriter<'a> {
             if marker_raw_positions.contains(index) || raw_is_typed_revision(paragraph, raw_index) {
                 continue;
             }
-            if CT_P::raw_run_wrapper_content(raw).is_some() {
+            if paragraph.raw_run_wrapper_content_in(raw).is_some() {
                 self.diagnose(
                     &format!("{location}/raw[{index}]"),
                     "smart tag or custom XML wrapper was flattened during RTF export",
@@ -1280,7 +1298,7 @@ impl<'a> RtfWriter<'a> {
         if let Some(abstract_num) = self
             .document
             .numbering
-            .as_ref()
+            .as_deref()
             .and_then(|numbering| numbering.get_abstract_num_for(num_id))
         {
             for level_index in 0..9_u32 {
@@ -1501,6 +1519,54 @@ fn row_grid_span_end(row: &CT_Row, cell_index: usize) -> Option<usize> {
     Some(grid_index)
 }
 
+fn raw_matches_conditional_style(raw: &[u8], value: &str) -> bool {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    use quick_xml::{NsReader, XmlVersion};
+    const WORD: Namespace<'static> =
+        Namespace(b"http://schemas.openxmlformats.org/wordprocessingml/2006/main");
+
+    let mut reader = NsReader::from_reader(raw);
+    let Ok(Event::Empty(element)) = reader.read_event() else {
+        return false;
+    };
+    let (namespace, name) = reader.resolver().resolve_element(element.name());
+    // Only a caller-checked assigning carrier can reach this check. Canonical
+    // inherited Word bindings can be omitted from its retained XML.
+    let inherited_word = matches!(&namespace, ResolveResult::Unknown(prefix) if *prefix == b"w");
+    if name.as_ref() != b"cnfStyle" || (namespace != ResolveResult::Bound(WORD) && !inherited_word)
+    {
+        return false;
+    }
+    let mut matched = false;
+    for attribute in element.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let key = attribute.key.as_ref();
+        if key == b"xmlns:w" && inherited_word {
+            return false;
+        }
+        if crate::is_xmlns_attribute(key) {
+            continue;
+        }
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        let inherited_value = inherited_word
+            && matches!(&namespace, ResolveResult::Unknown(prefix) if *prefix == b"w");
+        if matched
+            || (namespace != ResolveResult::Bound(WORD) && !inherited_value)
+            || local.as_ref() != b"val"
+            || !attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+                .is_ok_and(|actual| actual == value)
+        {
+            return false;
+        }
+        matched = true;
+    }
+    matched && matches!(reader.read_event(), Ok(Event::Eof))
+}
+
 fn raw_xml_item_name(raw: &[u8]) -> Option<&str> {
     let start = raw.iter().position(|byte| *byte == b'<')? + 1;
     let name_start = start + usize::from(raw.get(start) == Some(&b'/'));
@@ -1645,13 +1711,11 @@ mod writer_tests {
         let mut document = Document::new();
         document.document.body.content.clear();
         for index in 0..(MAX_DIAGNOSTICS + 1) {
-            document
-                .document
-                .body
-                .content
-                .push(rdocx_oxml::document::BodyContent::RawXml(Box::new(
+            document.document.body.content.push(std::sync::Arc::new(
+                rdocx_oxml::document::BodyContent::RawXml(Box::new(
                     format!("<p:item id=\"{index}\"/>").into_bytes(),
-                )));
+                )),
+            ));
         }
 
         let written = document.to_rtf_bytes().unwrap();
@@ -2805,7 +2869,7 @@ impl Parser {
             b'\\' | b'{' | b'}' => self.raw_text_byte(offset, symbol)?,
             b'~' => self.append_unicode(offset, '\u{00a0}')?,
             b'_' => self.append_unicode(offset, '\u{2011}')?,
-            b'-' => {}
+            b'-' => self.append_unicode(offset, '\u{00ad}')?,
             _ => self.diagnostics.push(RtfDiagnostic {
                 offset,
                 destination: None,
@@ -4342,6 +4406,66 @@ mod tests {
     use crate::Document;
 
     #[test]
+    fn redundant_conditional_style_carrier_requires_only_its_qualified_value() {
+        use super::raw_matches_conditional_style;
+        let canonical = br#"<q:cnfStyle xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:val="100000000000"/>"#;
+        assert!(raw_matches_conditional_style(canonical, "100000000000"));
+        assert!(!raw_matches_conditional_style(canonical, "010000000000"));
+        let inherited = br#"<w:cnfStyle w:val="100000000000"/>"#;
+        assert!(raw_matches_conditional_style(inherited, "100000000000"));
+        for unproved in [
+            br#"<q:cnfStyle q:val="100000000000"/>"#.as_slice(),
+            br#"<w:cnfStyle xmlns:w="urn:producer" w:val="100000000000"/>"#,
+            br#"<w:cnfStyle xmlns:w="" w:val="100000000000"/>"#,
+            br#"<w:cnfStyle w:val="100000000000" x:keep="true"/>"#,
+        ] {
+            assert!(!raw_matches_conditional_style(unproved, "100000000000"));
+        }
+        let opaque = br#"<q:cnfStyle xmlns:q="http://schemas.openxmlformats.org/wordprocessingml/2006/main" q:val="100000000000" xmlns:x="urn:producer" x:keep="true"/>"#;
+        assert!(!raw_matches_conditional_style(opaque, "100000000000"));
+        let document = Document::new();
+        let mut writer = super::RtfWriter::new(&document);
+        let raw = vec![
+            (usize::MAX, canonical.to_vec()),
+            (usize::MAX, opaque.to_vec()),
+            (usize::MAX, inherited.to_vec()),
+            (3, inherited.to_vec()),
+        ];
+        let row = super::CT_TrPr {
+            cnf_style: Some("100000000000".into()),
+            extra_xml: raw.clone(),
+            ..Default::default()
+        };
+        let cell = super::CT_TcPr {
+            cnf_style: Some("100000000000".into()),
+            extra_xml: raw,
+            ..Default::default()
+        };
+        writer.scan_row_properties(&row, "row");
+        writer.scan_cell_properties(&cell, "cell");
+        let locations = writer
+            .diagnostics
+            .iter()
+            .map(|row| row.destination.clone().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            locations,
+            [
+                "row/trPr/cnfStyle".to_owned(),
+                format!("row/trPr/raw[{}]#1", usize::MAX),
+                "row/trPr/raw[3]".to_owned(),
+                "cell/tcPr/cnfStyle".to_owned(),
+                format!("cell/tcPr/raw[{}]#1", usize::MAX),
+                "cell/tcPr/raw[3]".to_owned(),
+            ]
+        );
+        assert!(!raw_matches_conditional_style(
+            br#"<q:cnfStyle xmlns:q="urn:producer" q:val="100000000000"/>"#,
+            "100000000000",
+        ));
+    }
+
+    #[test]
     fn nested_groups_do_not_clone_accumulated_rtf_buffers() {
         let parent = State {
             destination: Destination::Picture,
@@ -4491,5 +4615,274 @@ mod tests {
         assert_eq!(paragraph.space_after(), Some(crate::Length::twips(240)));
         assert_eq!(paragraph.line_spacing(), Some(crate::Length::twips(360)));
         assert!(paragraph.run(0).unwrap().inline_image().is_some());
+    }
+
+    #[test]
+    fn reader_optional_hyphen_preserves_text_and_context() {
+        let mut failures = Vec::new();
+        for (name, input, expected) in [
+            ("zero", br"{\rtf1 AB}".as_slice(), "AB"),
+            ("one", br"{\rtf1 A\-B}", "A\u{00ad}B"),
+            ("repeated", br"{\rtf1 A\-\-B}", "A\u{00ad}\u{00ad}B"),
+            (
+                "neighbors",
+                br"{\rtf1 A\~\_\-B}",
+                "A\u{00a0}\u{2011}\u{00ad}B",
+            ),
+            ("literal-backslash-minus", br"{\rtf1 A\\-B}", "A\\-B"),
+        ] {
+            let parsed = Document::from_rtf_bytes(input).unwrap();
+            let actual = parsed.document.paragraph(0).unwrap().text();
+            eprintln!(
+                "F396_TEXT {name} actual={actual:?} diagnostics={:?}",
+                parsed.diagnostics
+            );
+            if actual != expected || !parsed.diagnostics.is_empty() {
+                failures.push(format!(
+                    "{name}: wanted {expected:?}, actual {actual:?}, diagnostics={:?}",
+                    parsed.diagnostics
+                ));
+            }
+        }
+        let formatted = Document::from_rtf_bytes(br"{\rtf1 A{\b \-}B\-C}").unwrap();
+        let paragraph = formatted.document.paragraph(0).unwrap();
+        let runs = (0..paragraph.run_count())
+            .map(|i| {
+                let run = paragraph.run(i).unwrap();
+                (run.text(), run.bold_value())
+            })
+            .collect::<Vec<_>>();
+        eprintln!("F396_FORMAT actual={runs:?}");
+        if paragraph.text() != "A\u{00ad}B\u{00ad}C"
+            || !runs
+                .iter()
+                .any(|(text, bold)| text == "\u{00ad}" && *bold == Some(true))
+            || runs.iter().any(|(text, bold)| {
+                (text.contains('A') || text.contains('B') || text.contains('C'))
+                    && *bold == Some(true)
+            })
+            || !formatted.diagnostics.is_empty()
+        {
+            failures.push(format!(
+                "nested formatting: {runs:?}, diagnostics={:?}",
+                formatted.diagnostics
+            ));
+        }
+        let input = br"{\rtf1 A\-B}";
+        let path =
+            std::env::temp_dir().join(format!("rdocx-s961-f396-native-{}.rtf", std::process::id()));
+        std::fs::write(&path, input).unwrap();
+        let opened = Document::open_rtf(&path);
+        std::fs::remove_file(&path).unwrap();
+        let mut opened = opened.unwrap();
+        let actual = opened.document.paragraph(0).unwrap().text();
+        let saved = opened.document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        eprintln!(
+            "F396_PATH actual={actual:?} reopened={:?}",
+            reopened.paragraph(0).unwrap().text()
+        );
+        if actual != "A\u{00ad}B"
+            || reopened.paragraph(0).unwrap().text() != "A\u{00ad}B"
+            || !opened.diagnostics.is_empty()
+        {
+            failures.push(format!(
+                "path/save/reopen: {actual:?}, diagnostics={:?}",
+                opened.diagnostics
+            ));
+        }
+        let font_input = br"{\rtf1{\fonttbl{\f0 A\-B;}}X}";
+        let font = Document::from_rtf_bytes(font_input).unwrap();
+        let minus = font_input
+            .windows(2)
+            .position(|bytes| bytes == br"\-")
+            .unwrap();
+        let expected = super::RtfDiagnostic {
+            offset: minus,
+            destination: Some("fonttbl".to_owned()),
+            message: "Unicode text in an unsupported RTF destination was ignored".to_owned(),
+        };
+        eprintln!("F396_DEST fonttbl diagnostics={:?}", font.diagnostics);
+        if font.document.paragraph(0).unwrap().text() != "X" || font.diagnostics != [expected] {
+            failures.push(format!("font destination: {:?}", font.diagnostics));
+        }
+        let skipped = Document::from_rtf_bytes(br"{\rtf1 A{\*\producer \-}B}").unwrap();
+        if skipped.document.paragraph(0).unwrap().text() != "AB"
+            || skipped.diagnostics.len() != 1
+            || skipped.diagnostics[0].destination.as_deref() != Some("producer")
+            || skipped.diagnostics[0].message != "unsupported RTF destination skipped"
+        {
+            failures.push(format!("skip destination: {:?}", skipped.diagnostics));
+        }
+        let listed = Document::from_rtf_bytes(br"{\rtf1{\listtext \-}X}").unwrap();
+        eprintln!(
+            "F396_DEST listtext numbering={:?} diagnostics={:?}",
+            listed.document.paragraph(0).unwrap().numbering(),
+            listed.diagnostics
+        );
+        if listed.document.paragraph(0).unwrap().text() != "X"
+            || listed.document.paragraph(0).unwrap().numbering().is_none()
+            || !listed.diagnostics.is_empty()
+        {
+            failures.push(format!("list marker policy: {:?}", listed.diagnostics));
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn reader_optional_hyphen_keeps_fallback_and_error_policy() {
+        let mut failures = Vec::new();
+        for (name, input, expected) in [
+            ("uc1", br"{\rtf1\uc1\u173\-}".as_slice(), "\u{00ad}"),
+            ("uc0", br"{\rtf1\uc0\u173\-}", "\u{00ad}\u{00ad}"),
+        ] {
+            let parsed = Document::from_rtf_bytes(input).unwrap();
+            let actual = parsed.document.paragraph(0).unwrap().text();
+            eprintln!(
+                "F396_FALLBACK {name} actual={actual:?} diagnostics={:?}",
+                parsed.diagnostics
+            );
+            if actual != expected || !parsed.diagnostics.is_empty() {
+                failures.push(format!(
+                    "{name}: wanted {expected:?}, actual {actual:?}, diagnostics={:?}",
+                    parsed.diagnostics
+                ));
+            }
+        }
+        let input = br"{\rtf1\uc0\u-10179\-}";
+        let offset = input.windows(2).position(|bytes| bytes == br"\-").unwrap();
+        let error = match Document::from_rtf_bytes(input) {
+            Err(error) => error,
+            Ok(_) => panic!("pending high surrogate must refuse the control symbol"),
+        };
+        eprintln!("F396_SURROGATE actual={error:?}");
+        assert!(
+            matches!(error, crate::Error::Rtf { offset: actual, ref message } if actual == offset && message == "RTF control symbol interrupts a Unicode surrogate pair")
+        );
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn reader_optional_hyphen_simple_field_round_trip() {
+        use rdocx_oxml::text::{
+            CT_R, Field, FieldForm, RunContent, ST_PTabAlignment, ST_PTabLeader, ST_PTabRelativeTo,
+            SpecialCharacter,
+        };
+        let mut cached = CT_R::new("");
+        cached.content = vec![
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("A")),
+            RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen),
+            RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen),
+            RunContent::SpecialCharacter(SpecialCharacter::PositionalTab {
+                alignment: ST_PTabAlignment::Left,
+                relative_to: ST_PTabRelativeTo::Margin,
+                leader: ST_PTabLeader::None,
+            }),
+            RunContent::Text(rdocx_oxml::text::CT_Text::new("B")),
+        ];
+        let field = Field::from_raw(" REF F396 ", FieldForm::Simple, vec![cached]).unwrap();
+        assert_eq!(field.form(), FieldForm::Simple);
+        assert_eq!(field.cached_result, "A\u{2011}\u{00ad}\tB");
+        let mut seed = Document::new();
+        seed.add_paragraph("")
+            .add_run("")
+            .add_field_value(field)
+            .unwrap();
+        let source_docx = seed.to_bytes().unwrap();
+        let source = Document::from_bytes(&source_docx).unwrap();
+        let rdocx_oxml::document::BodyContent::Paragraph(paragraph) =
+            source.document.body.content[0].as_ref()
+        else {
+            panic!("actual source paragraph");
+        };
+        let fields = paragraph
+            .runs
+            .iter()
+            .flat_map(|run| &run.content)
+            .filter_map(|content| {
+                if let RunContent::Field(field) = content {
+                    Some(field)
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(fields.len(), 1);
+        assert_eq!(fields[0].form(), FieldForm::Simple);
+        assert_eq!(fields[0].cached_result, "A\u{2011}\u{00ad}\tB");
+        let original_model = format!("{:?}", source.document);
+        let output = source.to_rtf_bytes().unwrap();
+        let encoded = std::str::from_utf8(&output.bytes).unwrap();
+        eprintln!(
+            "F396_FIELD_RTF actual={encoded:?} diagnostics={:?}",
+            output.diagnostics
+        );
+        assert_eq!(encoded.matches("\\_").count(), 1);
+        assert_eq!(encoded.matches("\\-").count(), 1);
+        assert_eq!(encoded.matches("\\tab ").count(), 1);
+        assert_eq!(format!("{:?}", source.document), original_model);
+        if let Some(directory) = std::env::var_os("F396_EVIDENCE_DIR") {
+            let directory = std::path::PathBuf::from(directory);
+            std::fs::write(directory.join("simple-field-input.docx"), &source_docx).unwrap();
+            std::fs::write(directory.join("simple-field-output.rtf"), &output.bytes).unwrap();
+            std::fs::write(
+                directory.join("simple-field-write-diagnostics.txt"),
+                format!("{:?}\n", output.diagnostics),
+            )
+            .unwrap();
+        }
+        let mut read = Document::from_rtf_bytes(&output.bytes).unwrap();
+        let actual = read.document.paragraph(0).unwrap().text();
+        eprintln!(
+            "F396_FIELD_READ actual={actual:?} diagnostics={:?}",
+            read.diagnostics
+        );
+        assert!(
+            read.diagnostics.is_empty(),
+            "actual reader diagnostics: {:?}",
+            read.diagnostics
+        );
+        let saved = read.document.to_bytes().unwrap();
+        let reopened = Document::from_bytes(&saved).unwrap();
+        assert_eq!(reopened.paragraph(0).unwrap().text(), actual);
+        assert_eq!(actual, "A\u{2011}\u{00ad}\tB");
+    }
+
+    #[test]
+    fn s961_batch3_d_n3_cnf_style_matcher_agrees_with_oxml_bindings() {
+        use super::raw_matches_conditional_style;
+        const W: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+        // Canonical inherited w prefix matches.
+        assert!(raw_matches_conditional_style(
+            br#"<w:cnfStyle w:val="100000000000"/>"#,
+            "100000000000"
+        ));
+        assert!(!raw_matches_conditional_style(
+            br#"<w:cnfStyle w:val="100000000000"/>"#,
+            "000000000001"
+        ));
+        // Explicitly bound canonical w prefix matches.
+        let explicit_w = format!(r#"<w:cnfStyle xmlns:w="{W}" w:val="100000000000"/>"#);
+        assert!(raw_matches_conditional_style(
+            explicit_w.as_bytes(),
+            "100000000000"
+        ));
+        // Aliased Word prefix matches.
+        let aliased = format!(r#"<q:cnfStyle xmlns:q="{W}" q:val="100000000000"/>"#);
+        assert!(raw_matches_conditional_style(
+            aliased.as_bytes(),
+            "100000000000"
+        ));
+        // Foreign namespace bound to w or q must NOT match.
+        let foreign_w = r#"<w:cnfStyle xmlns:w="urn:foreign" w:val="100000000000"/>"#;
+        assert!(!raw_matches_conditional_style(
+            foreign_w.as_bytes(),
+            "100000000000"
+        ));
+        let unbound_q = r#"<q:cnfStyle q:val="100000000000"/>"#;
+        assert!(!raw_matches_conditional_style(
+            unbound_q.as_bytes(),
+            "100000000000"
+        ));
     }
 }

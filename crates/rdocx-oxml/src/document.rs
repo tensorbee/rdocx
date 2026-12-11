@@ -4,7 +4,7 @@ use quick_xml::events::{BytesDecl, BytesEnd, BytesStart, Event};
 use quick_xml::{Reader, Writer, XmlVersion};
 
 use crate::borders::CT_BorderEdge;
-use crate::content_control::{CT_Sdt, SdtOwner};
+use crate::content_control::{CT_Sdt, SdtContent, SdtOwner};
 use crate::error::{OxmlError, Result};
 use crate::header_footer::{HdrFtrRef, HdrFtrType};
 use crate::namespace::{W_NS, matches_local_name};
@@ -21,9 +21,279 @@ use crate::shared::{ST_PageOrientation, ST_SectionType};
 use crate::table::{CT_Tbl, ST_VerticalJc};
 use crate::text::{
     CT_P, ROOT_MC_BINDING, ROOT_R_BINDING, ROOT_WP_BINDING, capture_root_attribute_record,
-    declare_w14_on_part_root, is_root_attribute_record,
+    declare_w14_on_part_root, is_root_attribute_record, push_attribute_value,
 };
 use crate::units::Twips;
+
+// Actual Clone callee units. Counters are inactive outside an explicit window.
+#[cfg(debug_assertions)]
+type ModelCloneObservation = (bool, [[u64; 2]; 8], [u64; 2], bool);
+
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static MODEL_CLONE_OBSERVATION: std::cell::RefCell<ModelCloneObservation> = const {
+        std::cell::RefCell::new((false, [[0; 2]; 8], [0; 2], false))
+    };
+}
+
+/// Start an inactive typed-model clone observation. Nested starts do not reset.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_model_clone_observation() -> bool {
+    MODEL_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.0 {
+            return false;
+        }
+        *state = (true, [[0; 2]; 8], [0; 2], false);
+        true
+    })
+}
+
+/// End observation before getters, correctness inspection or serialization.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_model_clone_observation() -> Option<([[u64; 2]; 8], [u64; 2], bool)> {
+    MODEL_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.0 {
+            return None;
+        }
+        state.0 = false;
+        let unfinished = state.1.iter().any(|row| row[0] != row[1]);
+        Some((state.1, state.2, state.3 || unfinished))
+    })
+}
+
+#[cfg(debug_assertions)]
+pub(crate) fn note_model_clone(row: usize, completed: bool, text: usize, raw: usize) {
+    MODEL_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.0 {
+            return;
+        }
+        let column = usize::from(completed);
+        if let Some(value) = state.1[row][column].checked_add(1) {
+            state.1[row][column] = value;
+        } else {
+            state.3 = true;
+        }
+        if completed {
+            for (slot, amount) in [text, raw].into_iter().enumerate() {
+                if let Some(value) = u64::try_from(amount)
+                    .ok()
+                    .and_then(|amount| state.2[slot].checked_add(amount))
+                {
+                    state.2[slot] = value;
+                } else {
+                    state.3 = true;
+                }
+            }
+        }
+    });
+}
+
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct DocumentWriterObservation {
+    active: bool,
+    generation: u64,
+    rows: [[u64; 4]; 8],
+    invalid: bool,
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static DOCUMENT_WRITER_OBSERVATION: std::cell::RefCell<DocumentWriterObservation> = std::cell::RefCell::new(DocumentWriterObservation::default());
+}
+#[cfg(debug_assertions)]
+pub(crate) fn enter_document_writer(row: usize, extent: usize) -> Option<u64> {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(value) = state.rows[row][column].checked_add(1) {
+                state.rows[row][column] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        let _ = extent;
+        Some(state.generation)
+    })
+}
+#[cfg(debug_assertions)]
+pub(crate) fn leave_document_writer(row: usize, generation: Option<u64>, ok: bool) {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(value) = state.rows[row][column].checked_add(1) {
+            state.rows[row][column] = value;
+        } else {
+            state.invalid = true;
+        }
+        if let Some(value) = state.rows[row][3].checked_sub(1) {
+            state.rows[row][3] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+/// Start one inactive real producer observation without resetting nested work.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_document_writer_observation() -> bool {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.active {
+            return false;
+        }
+        let Some(generation) = state.generation.checked_add(1) else {
+            return false;
+        };
+        *state = DocumentWriterObservation {
+            active: true,
+            generation,
+            ..Default::default()
+        };
+        true
+    })
+}
+/// End before inspection. All entered failures and unfinished work stay visible.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_document_writer_observation() -> Option<([[u64; 4]; 8], bool)> {
+    DOCUMENT_WRITER_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        state.active = false;
+        Some((
+            state.rows,
+            state.invalid || state.rows.iter().any(|row| row[3] != 0),
+        ))
+    })
+}
+
+#[cfg(debug_assertions)]
+#[derive(Default)]
+struct WordPartParseObservation {
+    active: bool,
+    generation: u64,
+    rows: [[u64; 4]; 3],
+    totals: [u64; 3],
+    invalid: bool,
+}
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static WORD_PART_PARSE_OBSERVATION: std::cell::RefCell<WordPartParseObservation> = std::cell::RefCell::new(WordPartParseObservation::default());
+}
+#[cfg(debug_assertions)]
+pub(crate) fn enter_word_part_parse(row: usize, extent: usize) -> Option<u64> {
+    WORD_PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        for column in [0, 3] {
+            if let Some(value) = state.rows[row][column].checked_add(1) {
+                state.rows[row][column] = value;
+            } else {
+                state.invalid = true;
+            }
+        }
+        if let Some(value) = u64::try_from(extent)
+            .ok()
+            .and_then(|extent| state.totals[row].checked_add(extent))
+        {
+            state.totals[row] = value;
+        } else {
+            state.invalid = true;
+        }
+        Some(state.generation)
+    })
+}
+#[cfg(debug_assertions)]
+pub(crate) fn leave_word_part_parse(row: usize, generation: Option<u64>, ok: bool) {
+    WORD_PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active || generation.is_none() {
+            return;
+        }
+        if generation != Some(state.generation) {
+            state.invalid = true;
+            return;
+        }
+        let column = if ok { 1 } else { 2 };
+        if let Some(value) = state.rows[row][column].checked_add(1) {
+            state.rows[row][column] = value;
+        } else {
+            state.invalid = true;
+        }
+        if let Some(value) = state.rows[row][3].checked_sub(1) {
+            state.rows[row][3] = value;
+        } else {
+            state.invalid = true;
+        }
+    });
+}
+/// Start one inactive real producer observation without resetting nested work.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn begin_word_part_parse_observation() -> bool {
+    WORD_PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if state.active {
+            return false;
+        }
+        let Some(generation) = state.generation.checked_add(1) else {
+            return false;
+        };
+        *state = WordPartParseObservation {
+            active: true,
+            generation,
+            ..Default::default()
+        };
+        true
+    })
+}
+/// End before inspection. All entered failures and unfinished work stay visible.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn end_word_part_parse_observation() -> Option<([[u64; 4]; 3], [u64; 3], bool)> {
+    WORD_PART_PARSE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.active {
+            return None;
+        }
+        state.active = false;
+        Some((
+            state.rows,
+            state.totals,
+            state.invalid || state.rows.iter().any(|row| row[3] != 0),
+        ))
+    })
+}
+
+#[cfg(debug_assertions)]
+std::thread_local! {
+    static DOCUMENT_WRITER_PAUSED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+/// Replace only the caller context. Paused work is still recorded.
+#[cfg(debug_assertions)]
+#[doc(hidden)]
+pub fn replace_document_writer_observation_paused(paused: bool) -> bool {
+    DOCUMENT_WRITER_PAUSED.with(|state| state.replace(paused))
+}
 
 /// Admission keeps resource refusals distinct from ordinary raw-input failure.
 /// Public parsers retain their existing OxmlError representation.
@@ -1350,7 +1620,7 @@ impl<'a> WordOwner<'a> {
         match self {
             WordOwner::Body(body) => {
                 for child in &body.content {
-                    match child {
+                    match child.as_ref() {
                         BodyContent::Paragraph(p) => push(WordOwner::Paragraph(p)),
                         BodyContent::Table(t) => push(WordOwner::Table(t)),
                         BodyContent::ContentControl(s) => push(WordOwner::Control(s)),
@@ -1495,6 +1765,40 @@ pub(crate) fn word_model_maxima(root: WordOwner<'_>) -> Result<(usize, usize)> {
     word_model_children_maxima(&[root], 0)
 }
 
+/// A multiply-rotate hasher for the guard memo. Each word is mixed by a left
+/// rotation by 5, an exclusive or and a multiplication by 0x517cc1b727220a95,
+/// and finish rotates the state left by 26 so the table's low bits see the
+/// mixed high bits. Its keys are owner kinds and the addresses of owners
+/// borrowed for the whole walk, so they need no keyed hash. The memo is only
+/// looked up and never iterated.
+#[derive(Default)]
+struct OwnerKeyHasher(u64);
+
+impl std::hash::Hasher for OwnerKeyHasher {
+    fn finish(&self) -> u64 {
+        // The table indexes by the low bits. Bring the mixed high bits down.
+        self.0.rotate_left(26)
+    }
+
+    // The memo key writes only a `u8` and a `usize`. Other bytes take the same
+    // path one at a time.
+    fn write(&mut self, bytes: &[u8]) {
+        bytes.iter().for_each(|byte| self.write_u8(*byte));
+    }
+
+    fn write_u8(&mut self, value: u8) {
+        self.write_u64(u64::from(value));
+    }
+
+    fn write_u64(&mut self, value: u64) {
+        self.0 = (self.0.rotate_left(5) ^ value).wrapping_mul(0x517c_c1b7_2722_0a95);
+    }
+
+    fn write_usize(&mut self, value: usize) {
+        self.write_u64(value as u64);
+    }
+}
+
 /// Guard actual prospective children under their real not-yet-built parent.
 /// The memo is shared across every alternative, not renewed for each child.
 pub(crate) fn word_model_children_maxima(
@@ -1504,7 +1808,11 @@ pub(crate) fn word_model_children_maxima(
     word_owner_cost(0, parent_cost)?;
     // None means an actually entered active node. Merely queued siblings are
     // not marked active, so shared siblings cannot masquerade as back edges.
-    let mut summaries = std::collections::HashMap::<(u8, usize), Option<(usize, usize)>>::new();
+    let mut summaries = std::collections::HashMap::<
+        (u8, usize),
+        Option<(usize, usize)>,
+        std::hash::BuildHasherDefault<OwnerKeyHasher>,
+    >::default();
     let mut pending = roots
         .iter()
         .copied()
@@ -1546,12 +1854,18 @@ pub(crate) fn word_model_children_maxima(
                                 .set(ORDERED_DIAGNOSTIC_FIELD_GUARD_VISITS.get() + 1);
                         }
                     }
-                    summaries.insert(key, None);
                 }
                 let children = owner.resource_children();
                 if completed.is_none() && children.is_empty() {
-                    pending.push(ModelAdmissionStep::Finish(key, local, children));
+                    // The Finish of a leaf would be popped next and would
+                    // summarize no children. Record that summary at once.
+                    let summary = (
+                        word_owner_cost(local.0, 0)?,
+                        checked_model_table_depth(local.1, 0)?,
+                    );
+                    summaries.insert(key, Some(summary));
                 } else if completed.is_none() {
+                    summaries.insert(key, None);
                     let finish = pending.len();
                     pending.push(ModelAdmissionStep::Finish(key, local, Vec::new()));
                     pending.extend(
@@ -1629,7 +1943,7 @@ pub(crate) fn admit_word_model_reference(root: WordOwner<'_>) -> Result<()> {
         match owner {
             WordOwner::Body(body) => {
                 for child in &body.content {
-                    match child {
+                    match child.as_ref() {
                         BodyContent::Paragraph(p) => push(WordOwner::Paragraph(p)),
                         BodyContent::Table(t) => push(WordOwner::Table(t)),
                         BodyContent::ContentControl(s) => push(WordOwner::Control(s)),
@@ -2419,6 +2733,42 @@ fn constructor_attribute_prefixes(
     Ok(prefixes)
 }
 
+// The actual property decoder uses scalar aliases, not owner bindings.
+// This view grants no Source success. Physical local declarations override
+// incoming aliases exactly as word_prefixes_at does in the real reader.
+fn property_constructor_aliases(
+    start: &BytesStart<'_>,
+    state: &CaptureNamespaceState,
+    pool: &CaptureDeclarations,
+) -> Result<Vec<String>> {
+    let mut aliases = Vec::new();
+    let mut used = |name: &[u8], attribute: bool| {
+        let prefix = match name.iter().position(|byte| *byte == b':') {
+            Some(at) => std::str::from_utf8(&name[..at]).ok(),
+            None if !attribute => Some(""),
+            None => None,
+        };
+        if let Some(prefix) = prefix {
+            let physical = state
+                .histories
+                .get(prefix)
+                .and_then(|history| history.iter().rev().find(|binding| binding.declared));
+            let word = physical.map_or_else(
+                || state.word_aliases.contains(prefix),
+                |binding| pool.namespace(binding.index) == W_NS,
+            );
+            if word && !aliases.iter().any(|known| known == prefix) {
+                aliases.push(prefix.to_owned());
+            }
+        }
+    };
+    used(start.name().as_ref(), false);
+    for attribute in start.attributes() {
+        used(attribute?.key.as_ref(), true);
+    }
+    Ok(aliases)
+}
+
 /// Only lexical attribute prefixes can make this decoder fail resolution.
 /// Namespace-valued payload dependencies are charged independently by capture.
 fn root_attribute_plan_failed(
@@ -2713,6 +3063,8 @@ struct ConstructorFrame<'a> {
     root_attribute_failed: bool,
     /// Success is proved only for shared primitive actions and exact cursor modes.
     known: bool,
+    // Actual reader-owner pairs only. Scalar aliases are deliberately separate.
+    property_owner_bindings: Option<Vec<u32>>,
     /// First actual Option::None boundary, distinct from a propagated Err.
     ruby_none_at: Option<usize>,
     /// Reached header only. Decode its scalar after this Started child closes.
@@ -3845,6 +4197,7 @@ fn qualify_constructor_failures(
             control_occurrence: None,
             root_attribute_failed: false,
             known: false,
+            property_owner_bindings: None,
             ruby_none_at: None,
             ruby_property_opening: None,
             revision_mode: None,
@@ -3902,7 +4255,7 @@ fn qualify_constructor_failures(
                     let name = attribute.key.as_ref();
                     (name == b"xmlns" || name.starts_with(b"xmlns:")).then_some(attribute.value)
                 });
-                for (prefix, namespace) in crate::text::raw_namespace_declarations(start)? {
+                for (prefix, namespace) in crate::text::raw_namespace_declarations(start, None)? {
                     let raw = raw_namespaces
                         .next()
                         .expect("same validated namespace attributes");
@@ -4219,20 +4572,66 @@ fn qualify_constructor_failures(
                     .last()
                     .is_some_and(|frame| matches!(frame.kind, ConstructorKind::RunProperties))
                 {
-                    let aliases = constructor_attribute_prefixes(start, namespace_state, pool)?;
-                    let bold = if empty {
-                        crate::run_properties::empty_bold_value(start, &aliases)
+                    let aliases = property_constructor_aliases(start, namespace_state, pool)?;
+                    let bold_name =
+                        crate::properties::is_word_element(start.name().as_ref(), b"b", &aliases);
+                    let retained = if empty {
+                        if let Some(owner) = frames
+                            .last()
+                            .and_then(|frame| frame.property_owner_bindings.as_ref())
+                        {
+                            let borrowed = owner
+                                .iter()
+                                .map(|index| (pool.prefix(*index), pool.namespace(*index)))
+                                .collect::<Vec<_>>();
+                            crate::run_properties::empty_toggle_retention_preflight(
+                                start, &aliases, &borrowed,
+                            )
+                            .map(|plan| plan.map(|_| ()))
+                        } else {
+                            // No actual new retention is reached after an existing
+                            // ancestor failure. Keep the old scalar-only observation.
+                            crate::run_properties::empty_bold_value(start, &aliases)
+                                .map(|value| value.map(|_| ()))
+                        }
                     } else {
                         Ok(None)
                     };
                     let parent = frames.last_mut().expect("property owner");
-                    match bold {
-                        Ok(Some(_)) => {}
+                    match retained {
+                        Ok(Some(_)) if bold_name => {}
+                        Ok(Some(_)) => parent.known = false,
                         Ok(None) => parent.known = false,
                         Err(_) => {
                             parent.failed = true;
                             parent.known = false;
                         }
+                    }
+                }
+                if empty
+                    && local.as_ref() == b"jc"
+                    && frames.last().is_some_and(|frame| {
+                        matches!(frame.kind, ConstructorKind::ParagraphProperties)
+                    })
+                    && let Some(owner) = frames
+                        .last()
+                        .and_then(|frame| frame.property_owner_bindings.as_ref())
+                {
+                    let aliases = property_constructor_aliases(start, namespace_state, pool)?;
+                    let borrowed = owner
+                        .iter()
+                        .map(|index| (pool.prefix(*index), pool.namespace(*index)))
+                        .collect::<Vec<_>>();
+                    if crate::properties::is_word_element(start.name().as_ref(), b"jc", &aliases)
+                        && crate::paragraph_properties::empty_justification_retention_preflight(
+                            start, &aliases, &borrowed,
+                        )
+                        .is_err()
+                    {
+                        frames
+                            .last_mut()
+                            .expect("actual paragraph properties")
+                            .failed = true;
                     }
                 }
                 if empty
@@ -4676,6 +5075,70 @@ fn qualify_constructor_failures(
                                     | ConstructorKind::RubyContent
                                     | ConstructorKind::RubyProperties
                             ),
+                        property_owner_bindings: if matches!(
+                            kind,
+                            ConstructorKind::RunProperties | ConstructorKind::ParagraphProperties
+                        ) && !failed
+                            && !frames.iter().any(|frame| frame.failed)
+                        {
+                            // This state is needed by a reached property reader, even
+                            // when its independent known-success proof is unavailable.
+                            let mut owner = Vec::new();
+                            for (prefix, namespace) in word_aliases.iter().filter_map(|value| {
+                                crate::numbering::split_namespace_binding(value)
+                            }) {
+                                owner.push(
+                                    pool.intern(prefix, namespace)
+                                        .map_err(WordSourceFailure::Resource)?,
+                                );
+                            }
+                            // Before this property root, real declarations form the
+                            // reader's scalar encoded context. Preserve initial duplicate
+                            // operands until an actual physical declaration overrides them.
+                            for history in namespace_state.histories.values() {
+                                if let Some(actual) = history.iter().rev().find(|binding| {
+                                    binding.declared && !declarations.contains(&binding.index)
+                                }) {
+                                    owner.retain(|index| {
+                                        pool.prefix(*index) != pool.prefix(actual.index)
+                                    });
+                                    owner.push(actual.index);
+                                }
+                            }
+                            if matches!(kind, ConstructorKind::RunProperties)
+                                && let Some(parent) = frames.last().filter(|frame| {
+                                    matches!(frame.kind, ConstructorKind::ParagraphProperties)
+                                })
+                                && let Some(inherited) = &parent.property_owner_bindings
+                            {
+                                // The real mark reader overlays its actual PPr owner.
+                                // In particular, duplicate inherited pairs collapse in
+                                // that producer's order, rather than becoming a Run shortcut.
+                                for &index in inherited {
+                                    owner.retain(|old| pool.prefix(*old) != pool.prefix(index));
+                                    owner.push(index);
+                                }
+                            }
+                            // Q1016: only genuinely equal owner pairs suppress a root
+                            // declaration. A physical root overrides all conflicts.
+                            for &index in &declarations {
+                                let mut found = false;
+                                let mut differs = false;
+                                for &old in &owner {
+                                    if pool.prefix(old) == pool.prefix(index) {
+                                        found = true;
+                                        differs |= pool.namespace(old) != pool.namespace(index);
+                                    }
+                                }
+                                if !found || differs {
+                                    owner.retain(|old| pool.prefix(*old) != pool.prefix(index));
+                                    owner.push(index);
+                                }
+                            }
+                            Some(owner)
+                        } else {
+                            None
+                        },
                         ruby_property_opening,
                         ruby_none_at: if matches!(
                             kind,
@@ -5473,13 +5936,29 @@ pub(crate) fn returned_block_inputs<'b>(
     Ok((texts, raws))
 }
 
+enum ScopedWordBytes {
+    Owned(Vec<u8>),
+    Published(std::sync::Arc<Vec<u8>>),
+}
+
+impl std::ops::Deref for ScopedWordBytes {
+    type Target = [u8];
+
+    fn deref(&self) -> &Self::Target {
+        match self {
+            Self::Owned(bytes) => bytes,
+            Self::Published(bytes) => bytes.as_slice(),
+        }
+    }
+}
+
 /// An operation-produced source. Its bytes and correspondence move together.
 /// There is deliberately no public constructor or Clone implementation.
 #[doc(hidden)]
 pub struct ScopedWordSource {
     read_facts: std::sync::Mutex<Option<ReturnedWordRead>>,
     initial_delivery: bool,
-    bytes: Vec<u8>,
+    bytes: ScopedWordBytes,
     publication: std::sync::Arc<std::sync::Mutex<WordPublicationCoverage>>,
     source_map: WordSourceMap,
     // Word-only physical correspondence never grants Field source/current work.
@@ -5545,6 +6024,78 @@ impl ScopedWordSource {
     }
 }
 
+/// The formatter closes the emitted Word paragraph eagerly unless the related
+/// scalar path can carry its admitted declaration insertion to publication.
+#[doc(hidden)]
+pub enum RelatedTemplateParagraph {
+    Eager(ScopedWordSource),
+    Pending(PendingRelatedTemplateParagraph),
+}
+
+/// One closed logical paragraph with its pre-insertion storage still intact.
+#[doc(hidden)]
+pub struct PendingRelatedTemplateParagraph {
+    bytes: ScopedWordBytes,
+    declarations: Vec<u8>,
+    insertion: usize,
+    length: usize,
+    coverage: WordPublicationCoverage,
+    source_map: WordSourceMap,
+    word_source_map: WordSourceMap,
+    word_events: Vec<crate::text::TemplateWordEvent>,
+    constructors: std::sync::Arc<ConstructorFailures>,
+    operation: std::sync::Arc<()>,
+}
+
+impl PendingRelatedTemplateParagraph {
+    fn chunks(&self) -> [&[u8]; 3] {
+        [
+            &self.bytes[..self.insertion],
+            &self.declarations,
+            &self.bytes[self.insertion..],
+        ]
+    }
+}
+
+/// A checked related owner whose paragraph bytes remain unflattened.
+#[doc(hidden)]
+pub struct PendingRelatedTemplateOwner {
+    paragraph: PendingRelatedTemplateParagraph,
+    owner: std::sync::Arc<ScopedWordSource>,
+    replaced: std::ops::Range<usize>,
+    length: usize,
+    coverage: WordPublicationCoverage,
+    source_map: WordSourceMap,
+    word_source_map: WordSourceMap,
+    word_events: Vec<crate::text::TemplateWordEvent>,
+}
+
+impl PendingRelatedTemplateOwner {
+    fn chunks(&self) -> [&[u8]; 5] {
+        let [before, declarations, after] = self.paragraph.chunks();
+        [
+            &self.owner.bytes[..self.replaced.start],
+            before,
+            declarations,
+            after,
+            &self.owner.bytes[self.replaced.end..],
+        ]
+    }
+
+    /// Compare the complete qualified owner without flattening its bytes.
+    pub fn matches_original(&self, original: &[u8]) -> bool {
+        self.length == original.len() && self.chunks().into_iter().flatten().eq(original)
+    }
+}
+
+struct NamespaceClosePlan {
+    paragraph: PendingRelatedTemplateParagraph,
+    original_map: WordSourceMap,
+    original_fields: Vec<std::ops::Range<usize>>,
+    copied: usize,
+    crosses: bool,
+}
+
 // This binding is inseparable from the produced owned buffer. Only the moved
 // rewrite path can consume it. A Weak parent retains no source/model bytes.
 struct ImportedPayload {
@@ -5563,6 +6114,119 @@ struct SourceAssembly<'s> {
     word_source_map: WordSourceMap,
     word_events: Vec<crate::text::TemplateWordEvent>,
     length: usize,
+}
+
+impl<'s> SourceAssembly<'s> {
+    fn new(capacity: usize) -> Self {
+        Self {
+            chunks: Vec::with_capacity(capacity),
+            coverage: WordPublicationCoverage::default(),
+            source_map: WordSourceMap::generated(0),
+            word_source_map: WordSourceMap::generated(0),
+            word_events: Vec::new(),
+            length: 0,
+        }
+    }
+
+    fn append_selected_coverage(
+        &mut self,
+        captured: &WordPublicationCoverage,
+        range: &std::ops::Range<usize>,
+    ) -> Result<()> {
+        for (output, ranges) in [
+            (&mut self.coverage.fields, &captured.fields),
+            (&mut self.coverage.ordinary, &captured.ordinary),
+        ] {
+            let first = ranges.partition_point(|field| field.end <= range.start);
+            for field in ranges[first..]
+                .iter()
+                .take_while(|field| field.start < range.end)
+            {
+                let start = field.start.max(range.start);
+                let end = field.end.min(range.end);
+                if start < end {
+                    let overflow =
+                        || OxmlError::InvalidValue("publication position overflow".into());
+                    output.push(
+                        self.length
+                            .checked_add(start - range.start)
+                            .ok_or_else(overflow)?
+                            ..self
+                                .length
+                                .checked_add(end - range.start)
+                                .ok_or_else(overflow)?,
+                    );
+                }
+            }
+        }
+        Ok(())
+    }
+
+    fn append_selected_maps(
+        &mut self,
+        source_map: &WordSourceMap,
+        word_source_map: &WordSourceMap,
+        word_events: &[crate::text::TemplateWordEvent],
+        range: std::ops::Range<usize>,
+    ) -> Result<()> {
+        self.source_map.extend(&source_map.slice(range.clone())?)?;
+        self.word_source_map
+            .extend(&word_source_map.slice(range.clone())?)?;
+        let first = word_events.partition_point(|event| event.encoded.end <= range.start);
+        for event in word_events[first..]
+            .iter()
+            .take_while(|event| event.encoded.start < range.end)
+        {
+            if range.start <= event.encoded.start && event.encoded.end <= range.end {
+                let mut carried = event.clone();
+                let overflow = || OxmlError::InvalidValue("Word event position overflow".into());
+                carried.encoded = self
+                    .length
+                    .checked_add(event.encoded.start - range.start)
+                    .ok_or_else(overflow)?
+                    ..self
+                        .length
+                        .checked_add(event.encoded.end - range.start)
+                        .ok_or_else(overflow)?;
+                self.word_events.push(carried);
+            }
+        }
+        Ok(())
+    }
+
+    fn append_chunks(&mut self, chunks: &[&'s [u8]]) -> Result<()> {
+        for &chunk in chunks {
+            self.length = self.length.checked_add(chunk.len()).ok_or_else(|| {
+                OxmlError::InvalidValue("composed Word source byte overflow".into())
+            })?;
+            self.chunks.push(chunk);
+        }
+        Ok(())
+    }
+
+    // The exact whole logical selection has the same map rules as a
+    // contiguous selected Source. Its chunks contain physical bytes only.
+    fn append_logical_source(
+        &mut self,
+        chunks: &[&'s [u8]],
+        coverage: &WordPublicationCoverage,
+        source_map: &WordSourceMap,
+        word_source_map: &WordSourceMap,
+        word_events: &[crate::text::TemplateWordEvent],
+    ) -> Result<()> {
+        let start = self.length;
+        let length = source_map.len();
+        let range = 0..length;
+        self.append_selected_coverage(coverage, &range)?;
+        self.append_selected_maps(source_map, word_source_map, word_events, range)?;
+        self.append_chunks(chunks)?;
+        if self.length - start != length || word_source_map.len() != length {
+            return Err(OxmlError::InvalidValue(
+                "logical Word source extent changed".into(),
+            ));
+        }
+        Ok(())
+    }
 }
 
 /// Template copies have their own input and demand accounting. Field work
@@ -5971,7 +6635,7 @@ impl<'a> ScopedWordOperation<'a> {
             match owner {
                 WordOwner::Body(body) => {
                     for content in &body.content {
-                        if let BodyContent::RawXml(raw) = content {
+                        if let BodyContent::RawXml(raw) = content.as_ref() {
                             records.push(raw);
                         }
                     }
@@ -6178,7 +6842,7 @@ impl<'a> ScopedWordOperation<'a> {
             source_map,
             word_events: Vec::new(),
             constructors: Some(admitted.constructors),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             payload: None,
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
@@ -6201,7 +6865,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: Default::default(),
             initial_delivery: true,
             word_source_map: self.original_word_source_map(&source_map)?,
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events: Vec::new(),
             constructors: Some(std::sync::Arc::new(constructors)),
@@ -6222,7 +6886,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: Default::default(),
             initial_delivery: true,
             word_source_map: self.original_word_source_map(&source_map)?,
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events: Vec::new(),
             constructors: Some(std::sync::Arc::new(constructors)),
@@ -6569,7 +7233,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: Some(admitted.constructors),
@@ -6610,7 +7274,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: None,
@@ -6674,7 +7338,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: None,
@@ -6734,7 +7398,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: Some(admitted.constructors),
@@ -6787,7 +7451,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: None,
@@ -6834,7 +7498,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: None,
@@ -6961,7 +7625,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: None,
@@ -7003,7 +7667,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(output.bytes.len()),
-            bytes: output.bytes,
+            bytes: ScopedWordBytes::Owned(output.bytes),
             source_map,
             word_events: output.events,
             constructors: Some(admitted.constructors),
@@ -7063,7 +7727,7 @@ impl<'a> ScopedWordOperation<'a> {
         Ok(ScopedWordSource {
             publication: Default::default(),
             initial_delivery: false,
-            bytes: raw.to_vec(),
+            bytes: ScopedWordBytes::Owned(raw.to_vec()),
             source_map: WordSourceMap::generated(raw.len()),
             word_source_map: WordSourceMap::original(start..end),
             word_events: Vec::new(),
@@ -7080,6 +7744,54 @@ impl<'a> ScopedWordOperation<'a> {
         pieces: &[(Option<&ScopedWordSource>, std::ops::Range<usize>, &[u8])],
     ) -> Result<ScopedWordSource> {
         let assembly = self.source_assembly(pieces)?;
+        let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
+        // Admission and all fallible map/length preparation precede the one
+        // actual copy reservation. Imported rewrite has its own reservation.
+        self.field_work.reserve_source_publication_copy(
+            &assembly.source_map,
+            &coverage.fields,
+            copied,
+        )?;
+        Ok(self.materialize_source(assembly, Some(constructors)))
+    }
+
+    /// Select and replay an item with no intervening child or alias operation.
+    #[doc(hidden)]
+    pub fn compose_childless_template_item(
+        &mut self,
+        parent: &ScopedWordSource,
+        range: std::ops::Range<usize>,
+    ) -> Result<ScopedWordSource> {
+        let mut selected = self.compose_sources(&[(Some(parent), range, &[])])?;
+        // The empty child assembly still validates the whole selection and
+        // reconstructs its publication maps. Only the bytes move unchanged.
+        let assembly = self.source_assembly(&[(Some(&selected), 0..selected.bytes.len(), &[])])?;
+        let (constructors, _, _) = self.source_composition_admission(&assembly)?;
+        let SourceAssembly {
+            chunks,
+            coverage,
+            source_map,
+            word_source_map,
+            word_events,
+            ..
+        } = assembly;
+        drop(chunks);
+        selected.publication = std::sync::Arc::new(std::sync::Mutex::new(coverage));
+        selected.source_map = source_map;
+        selected.word_source_map = word_source_map;
+        selected.word_events = word_events;
+        selected.constructors = Some(constructors);
+        Ok(selected)
+    }
+
+    fn source_composition_admission(
+        &self,
+        assembly: &SourceAssembly<'_>,
+    ) -> Result<(
+        std::sync::Arc<ConstructorFailures>,
+        WordPublicationCoverage,
+        usize,
+    )> {
         if self.field_work.resource_refused() {
             return Err(self.field_work.writer_error(OxmlError::InvalidValue(
                 "scoped operation resource admission refused".into(),
@@ -7089,14 +7801,7 @@ impl<'a> ScopedWordOperation<'a> {
         let mut coverage = assembly.source_map.materialized_publication();
         coverage.add_ranges(assembly.coverage.fields.clone());
         let copied = coverage.copied_field_bytes(assembly.length)?;
-        // Admission and all fallible map/length preparation precede the one
-        // actual copy reservation. Imported rewrite has its own reservation.
-        self.field_work.reserve_source_publication_copy(
-            &assembly.source_map,
-            &coverage.fields,
-            copied,
-        )?;
-        Ok(self.materialize_source(assembly, Some(admitted.constructors)))
+        Ok((admitted.constructors, coverage, copied))
     }
 
     /// Apply the actual part-root w14 declaration through checked composition.
@@ -7129,102 +7834,174 @@ impl<'a> ScopedWordOperation<'a> {
             &'s [u8],
         )],
     ) -> Result<SourceAssembly<'s>> {
-        let mut chunks = Vec::with_capacity(pieces.len());
-        let mut coverage = WordPublicationCoverage::default();
-        let mut source_map = WordSourceMap::generated(0);
-        let mut word_source_map = WordSourceMap::generated(0);
-        let mut word_events = Vec::new();
-        let mut length = 0usize;
+        let mut assembly = SourceAssembly::new(pieces.len());
         for (source, range, generated) in pieces {
-            let chunk = if let Some(source) = source {
-                self.check_source(source)?;
+            self.append_source_piece(&mut assembly, *source, range.clone(), generated)?;
+        }
+        assembly.coverage.add_ordinary_ranges(Vec::new());
+        Ok(assembly)
+    }
+
+    fn append_source_piece<'s>(
+        &self,
+        assembly: &mut SourceAssembly<'s>,
+        source: Option<&'s ScopedWordSource>,
+        range: std::ops::Range<usize>,
+        generated: &'s [u8],
+    ) -> Result<()> {
+        let chunk = if let Some(source) = source {
+            self.check_source(source)?;
+            {
                 let captured = source
                     .publication
                     .lock()
                     .expect("publication coverage poisoned");
-                for (output, ranges) in [
-                    (&mut coverage.fields, &captured.fields),
-                    (&mut coverage.ordinary, &captured.ordinary),
-                ] {
-                    let first = ranges.partition_point(|field| field.end <= range.start);
-                    for field in ranges[first..]
-                        .iter()
-                        .take_while(|field| field.start < range.end)
-                    {
-                        let start = field.start.max(range.start);
-                        let end = field.end.min(range.end);
-                        if start < end {
-                            output.push(
-                                length.checked_add(start - range.start).ok_or_else(|| {
-                                    OxmlError::InvalidValue("publication position overflow".into())
-                                })?
-                                    ..length.checked_add(end - range.start).ok_or_else(|| {
-                                        OxmlError::InvalidValue(
-                                            "publication position overflow".into(),
-                                        )
-                                    })?,
-                            );
-                        }
-                    }
-                }
-                drop(captured);
-                if !generated.is_empty() {
-                    return Err(OxmlError::InvalidValue(
-                        "selected source piece also supplies generated bytes".into(),
-                    ));
-                }
-                let chunk = source.bytes.get(range.clone()).ok_or_else(|| {
-                    OxmlError::InvalidValue("selected source piece range is invalid".into())
-                })?;
-                source_map.extend(&source.source_map.slice(range.clone())?)?;
-                word_source_map.extend(&source.word_source_map.slice(range.clone())?)?;
-                let first = source
-                    .word_events
-                    .partition_point(|event| event.encoded.end <= range.start);
-                for event in source.word_events[first..]
-                    .iter()
-                    .take_while(|event| event.encoded.start < range.end)
-                {
-                    if range.start <= event.encoded.start && event.encoded.end <= range.end {
-                        let mut carried = event.clone();
-                        carried.encoded = length
-                            .checked_add(event.encoded.start - range.start)
-                            .ok_or_else(|| {
-                                OxmlError::InvalidValue("Word event position overflow".into())
-                            })?
-                            ..length
-                                .checked_add(event.encoded.end - range.start)
-                                .ok_or_else(|| {
-                                    OxmlError::InvalidValue("Word event position overflow".into())
-                                })?;
-                        word_events.push(carried);
-                    }
-                }
-                chunk
-            } else {
-                if *range != (0..0) {
-                    return Err(OxmlError::InvalidValue(
-                        "generated source piece has a selected range".into(),
-                    ));
-                }
-                source_map.extend(&WordSourceMap::generated(generated.len()))?;
-                word_source_map.extend(&WordSourceMap::generated(generated.len()))?;
-                *generated
-            };
-            length = length.checked_add(chunk.len()).ok_or_else(|| {
-                OxmlError::InvalidValue("composed Word source byte overflow".into())
+                assembly.append_selected_coverage(&captured, &range)?;
+            }
+            if !generated.is_empty() {
+                return Err(OxmlError::InvalidValue(
+                    "selected source piece also supplies generated bytes".into(),
+                ));
+            }
+            let chunk = source.bytes.get(range.clone()).ok_or_else(|| {
+                OxmlError::InvalidValue("selected source piece range is invalid".into())
             })?;
-            chunks.push(chunk);
+            assembly.append_selected_maps(
+                &source.source_map,
+                &source.word_source_map,
+                &source.word_events,
+                range,
+            )?;
+            chunk
+        } else {
+            if range != (0..0) {
+                return Err(OxmlError::InvalidValue(
+                    "generated source piece has a selected range".into(),
+                ));
+            }
+            assembly
+                .source_map
+                .extend(&WordSourceMap::generated(generated.len()))?;
+            assembly
+                .word_source_map
+                .extend(&WordSourceMap::generated(generated.len()))?;
+            generated
+        };
+        assembly.append_chunks(&[chunk])
+    }
+
+    /// Admit the real empty gap and closed paragraph, then the complete related owner.
+    #[doc(hidden)]
+    pub fn compose_pending_related_template_owner(
+        &self,
+        gap: &ScopedWordSource,
+        paragraph: PendingRelatedTemplateParagraph,
+        owner: std::sync::Arc<ScopedWordSource>,
+        replaced: std::ops::Range<usize>,
+    ) -> Result<PendingRelatedTemplateOwner> {
+        let mut inner = SourceAssembly::new(4);
+        self.append_source_piece(&mut inner, Some(gap), 0..gap.bytes.len(), &[])?;
+        self.check_source_identity(&paragraph.operation)?;
+        if !gap.bytes.is_empty() {
+            return Err(OxmlError::InvalidValue(
+                "related template gap is not empty".into(),
+            ));
         }
-        coverage.add_ordinary_ranges(Vec::new());
-        Ok(SourceAssembly {
+        inner.append_logical_source(
+            &paragraph.chunks(),
+            &paragraph.coverage,
+            &paragraph.source_map,
+            &paragraph.word_source_map,
+            &paragraph.word_events,
+        )?;
+        inner.coverage.add_ordinary_ranges(Vec::new());
+        self.source_composition_admission(&inner)?;
+        let root = self.assemble_related_template_part(
+            &owner,
+            &replaced,
+            &inner.chunks,
+            &inner.coverage,
+            &inner.source_map,
+            &inner.word_source_map,
+            &inner.word_events,
+        )?;
+        self.source_composition_admission(&root)?;
+        let SourceAssembly {
             chunks,
+            length,
             coverage,
             source_map,
             word_source_map,
             word_events,
+        } = root;
+        drop(chunks);
+        drop(inner);
+        Ok(PendingRelatedTemplateOwner {
+            paragraph,
+            owner,
+            replaced,
             length,
+            coverage,
+            source_map,
+            word_source_map,
+            word_events,
         })
+    }
+
+    #[allow(clippy::too_many_arguments)] // The same checked logical operand contains these maps.
+    fn assemble_related_template_part<'s>(
+        &self,
+        parent: &'s ScopedWordSource,
+        replaced: &std::ops::Range<usize>,
+        chunks: &[&'s [u8]],
+        coverage: &WordPublicationCoverage,
+        source_map: &WordSourceMap,
+        word_source_map: &WordSourceMap,
+        word_events: &[crate::text::TemplateWordEvent],
+    ) -> Result<SourceAssembly<'s>> {
+        if replaced.start > replaced.end {
+            return Err(OxmlError::InvalidValue(
+                "selected source piece range is invalid".into(),
+            ));
+        }
+        let mut result = SourceAssembly::new(chunks.len() + 2);
+        self.append_source_piece(&mut result, Some(parent), 0..replaced.start, &[])?;
+        result.append_logical_source(chunks, coverage, source_map, word_source_map, word_events)?;
+        self.append_source_piece(
+            &mut result,
+            Some(parent),
+            replaced.end..parent.bytes.len(),
+            &[],
+        )?;
+        result.coverage.add_ordinary_ranges(Vec::new());
+        Ok(result)
+    }
+
+    /// Materialize the one checked copy using the actual qualified part shell.
+    #[doc(hidden)]
+    pub fn compose_pending_related_template_part(
+        &mut self,
+        parent: &ScopedWordSource,
+        replaced: std::ops::Range<usize>,
+        output: PendingRelatedTemplateOwner,
+    ) -> Result<ScopedWordSource> {
+        self.check_source_identity(&output.paragraph.operation)?;
+        let assembly = self.assemble_related_template_part(
+            parent,
+            &replaced,
+            &output.chunks(),
+            &output.coverage,
+            &output.source_map,
+            &output.word_source_map,
+            &output.word_events,
+        )?;
+        let (constructors, coverage, copied) = self.source_composition_admission(&assembly)?;
+        self.field_work.reserve_source_publication_copy(
+            &assembly.source_map,
+            &coverage.fields,
+            copied,
+        )?;
+        Ok(self.materialize_source(assembly, Some(constructors)))
     }
 
     fn materialize_source(
@@ -7239,7 +8016,7 @@ impl<'a> ScopedWordOperation<'a> {
         ScopedWordSource {
             publication: std::sync::Arc::new(std::sync::Mutex::new(assembly.coverage)),
             initial_delivery: false,
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map: assembly.source_map,
             word_source_map: assembly.word_source_map,
             word_events: assembly.word_events,
@@ -7256,6 +8033,31 @@ impl<'a> ScopedWordOperation<'a> {
         source: ScopedWordSource,
         scope: &std::collections::BTreeMap<String, String>,
     ) -> Result<ScopedWordSource> {
+        let plan = self.plan_namespace_close(source, scope, false)?;
+        self.finish_namespace_close(plan)
+    }
+
+    fn close_related_template_paragraph(
+        &mut self,
+        source: ScopedWordSource,
+        scope: &std::collections::BTreeMap<String, String>,
+    ) -> Result<RelatedTemplateParagraph> {
+        let plan = self.plan_namespace_close(source, scope, true)?;
+        if plan.paragraph.declarations.is_empty() || plan.crosses {
+            Ok(RelatedTemplateParagraph::Eager(
+                self.finish_namespace_close(plan)?,
+            ))
+        } else {
+            Ok(RelatedTemplateParagraph::Pending(plan.paragraph))
+        }
+    }
+
+    fn plan_namespace_close(
+        &self,
+        source: ScopedWordSource,
+        scope: &std::collections::BTreeMap<String, String>,
+        defer: bool,
+    ) -> Result<NamespaceClosePlan> {
         self.check_source(&source)?;
         if self.field_work.resource_refused() {
             return Err(self.field_work.writer_error(OxmlError::InvalidValue(
@@ -7295,6 +8097,11 @@ impl<'a> ScopedWordOperation<'a> {
             }
         }
         coverage.add_ordinary_ranges(Vec::new());
+        let crosses = defer
+            && closure.bytes != 0
+            && source.word_events.iter().any(|event| {
+                event.encoded.start < closure.insertion && closure.insertion < event.encoded.end
+            });
         let mut word_events = source.word_events;
         for event in &mut word_events {
             if event.encoded.start >= closure.insertion {
@@ -7316,47 +8123,75 @@ impl<'a> ScopedWordOperation<'a> {
                         })?;
             }
         }
-        let (bytes, constructors) = if closure.bytes == 0 {
-            // This is a genuine move, preserving the existing admission and
-            // generated-delivery policy without manufacturing a byte copy.
-            let admitted = admit_word_source(&source.bytes, &[], None, None)?;
-            (source.bytes, admitted.constructors)
+        let mut declarations = Vec::new();
+        let constructors = if closure.bytes == 0 {
+            admit_word_source(&source.bytes, &[], None, None)?.constructors
         } else {
-            let mut declarations = Vec::with_capacity(closure.bytes);
+            declarations = Vec::with_capacity(closure.bytes);
             closure.write_declarations(&mut declarations, &pool);
             let chunks = [
                 &source.bytes[..closure.insertion],
                 declarations.as_slice(),
                 &source.bytes[closure.insertion..],
             ];
-            let admitted = admit_word_input(WordXmlInput::pieces(&chunks), &[], None, None)?;
+            admit_word_input(WordXmlInput::pieces(&chunks), &[], None, None)?.constructors
+        };
+        Ok(NamespaceClosePlan {
+            paragraph: PendingRelatedTemplateParagraph {
+                bytes: source.bytes,
+                declarations,
+                insertion: closure.insertion,
+                length,
+                coverage,
+                source_map,
+                word_source_map,
+                word_events,
+                constructors,
+                operation: source.operation,
+            },
+            original_map: source.source_map,
+            original_fields: previous.fields,
+            copied,
+            crosses,
+        })
+    }
+
+    fn finish_namespace_close(&mut self, plan: NamespaceClosePlan) -> Result<ScopedWordSource> {
+        let paragraph = plan.paragraph;
+        let bytes = if paragraph.declarations.is_empty() {
+            paragraph.bytes
+        } else {
             self.field_work.reserve_source_publication_copy(
-                &source.source_map,
-                &previous.fields,
-                copied,
+                &plan.original_map,
+                &plan.original_fields,
+                plan.copied,
             )?;
-            let mut bytes = Vec::with_capacity(length);
-            for chunk in chunks {
+            let mut bytes = Vec::with_capacity(paragraph.length);
+            for chunk in paragraph.chunks() {
                 bytes.extend_from_slice(chunk);
             }
-            (bytes, admitted.constructors)
+            ScopedWordBytes::Owned(bytes)
         };
         Ok(ScopedWordSource {
-            publication: std::sync::Arc::new(std::sync::Mutex::new(coverage)),
+            publication: std::sync::Arc::new(std::sync::Mutex::new(paragraph.coverage)),
             initial_delivery: false,
-            source_map,
-            word_source_map,
+            source_map: paragraph.source_map,
+            word_source_map: paragraph.word_source_map,
             bytes,
-            word_events,
-            constructors: Some(constructors),
+            word_events: paragraph.word_events,
+            constructors: Some(paragraph.constructors),
             payload: None,
             read_facts: Default::default(),
-            operation: std::sync::Arc::clone(&self.identity),
+            operation: paragraph.operation,
         })
     }
 
     fn check_source(&self, source: &ScopedWordSource) -> Result<()> {
-        if !std::sync::Arc::ptr_eq(&self.identity, &source.operation) {
+        self.check_source_identity(&source.operation)
+    }
+
+    fn check_source_identity(&self, operation: &std::sync::Arc<()>) -> Result<()> {
+        if !std::sync::Arc::ptr_eq(&self.identity, operation) {
             return Err(OxmlError::InvalidValue(
                 "source belongs to another scoped operation".into(),
             ));
@@ -7393,6 +8228,7 @@ impl<'a> ScopedWordOperation<'a> {
                 reads: std::sync::Arc::clone(&reads),
             }),
             Some(&mut properties),
+            None,
         )?;
         self.field_origins
             .lock()
@@ -7556,7 +8392,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: None,
@@ -7633,7 +8469,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: None,
@@ -7731,7 +8567,7 @@ impl<'a> ScopedWordOperation<'a> {
                 publication: source_map.publication_output(),
                 initial_delivery: false,
                 word_source_map: WordSourceMap::generated(bytes.len()),
-                bytes,
+                bytes: ScopedWordBytes::Owned(bytes),
                 source_map,
                 word_events: Vec::new(),
                 constructors,
@@ -7817,7 +8653,7 @@ impl<'a> ScopedWordOperation<'a> {
     pub fn format_paragraph(
         &mut self,
         source: ScopedWordSource,
-        mut children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
         occurrences: &[(
             usize,
             std::ops::Range<usize>,
@@ -7827,6 +8663,43 @@ impl<'a> ScopedWordOperation<'a> {
             &[&'a serde_json::Value],
         )],
     ) -> Result<ScopedWordSource> {
+        let (source, scope) = self.emit_template_paragraph(source, children, occurrences)?;
+        self.close_source_namespaces(source, &scope)
+    }
+
+    /// Emit the same scoped Word paragraph for one childless related scalar.
+    #[doc(hidden)]
+    #[allow(clippy::type_complexity)] // Exact approved native operand tuple.
+    pub fn format_related_template_paragraph(
+        &mut self,
+        source: ScopedWordSource,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<RelatedTemplateParagraph> {
+        let (source, scope) = self.emit_template_paragraph(source, Vec::new(), occurrences)?;
+        self.close_related_template_paragraph(source, &scope)
+    }
+
+    #[allow(clippy::type_complexity)] // Exact approved native operand tuple.
+    fn emit_template_paragraph(
+        &mut self,
+        source: ScopedWordSource,
+        mut children: Vec<(std::ops::Range<usize>, ScopedWordSource)>,
+        occurrences: &[(
+            usize,
+            std::ops::Range<usize>,
+            &str,
+            Option<&crate::properties::CT_RPr>,
+            Option<&std::cell::Cell<bool>>,
+            &[&'a serde_json::Value],
+        )],
+    ) -> Result<(ScopedWordSource, std::collections::BTreeMap<String, String>)> {
         self.check_source(&source)?;
         children.sort_by_key(|(range, _)| range.start);
         let mut previous = 0;
@@ -7913,7 +8786,7 @@ impl<'a> ScopedWordOperation<'a> {
             publication: source_map.publication_output(),
             initial_delivery: false,
             word_source_map: WordSourceMap::generated(bytes.len()),
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             source_map,
             word_events,
             constructors: Some(admitted.constructors),
@@ -7921,7 +8794,7 @@ impl<'a> ScopedWordOperation<'a> {
             read_facts: Default::default(),
             operation: std::sync::Arc::clone(&self.identity),
         };
-        self.close_source_namespaces(source, &scope)
+        Ok((source, scope))
     }
 
     fn parse_source_paragraph(
@@ -8004,7 +8877,7 @@ impl<'a> ScopedWordOperation<'a> {
         let length = bytes.len();
         Ok(ScopedWordSource {
             initial_delivery: false,
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             publication: std::sync::Arc::new(std::sync::Mutex::new(publication)),
             source_map: WordSourceMap::generated(length),
             word_source_map: WordSourceMap::generated(length),
@@ -8138,40 +9011,7 @@ impl<'a> ScopedWordOperation<'a> {
     /// Only positively observed Field intervals supply copied Field demand.
     /// Their complement remains unproved, rather than certified ordinary.
     pub fn repeat_source(&mut self, source: &ScopedWordSource) -> Result<ScopedWordSource> {
-        self.check_source(source)?;
-        if self.field_work.resource_refused() {
-            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
-                "normalized result exceeds its preflight source work".into(),
-            )));
-        }
-        let mut coverage = source.source_map.materialized_publication();
-        coverage.add_ranges(
-            source
-                .publication
-                .lock()
-                .expect("publication coverage poisoned")
-                .fields
-                .clone(),
-        );
-        coverage.add_ordinary_ranges(
-            source
-                .publication
-                .lock()
-                .expect("publication coverage poisoned")
-                .ordinary
-                .clone(),
-        );
-        let mut copied = 0usize;
-        for range in &coverage.fields {
-            if range.start > range.end || range.end > source.bytes.len() {
-                return Err(OxmlError::InvalidValue(
-                    "copied Field publication range is invalid".into(),
-                ));
-            }
-            copied = copied.checked_add(range.len()).ok_or_else(|| {
-                OxmlError::InvalidValue("copied Field publication work overflow".into())
-            })?;
-        }
+        let (coverage, copied) = self.source_publication_extent(source)?;
         let mut source_map = source.source_map.clone();
         source_map.publication_owned = coverage.fields.clone();
         source_map.ordinary_owned = coverage.ordinary.clone();
@@ -8187,10 +9027,10 @@ impl<'a> ScopedWordOperation<'a> {
             &source_map.publication_owned,
             copied,
         )?;
-        let bytes = source.bytes.clone();
+        let bytes = source.as_bytes().to_vec();
         Ok(ScopedWordSource {
             initial_delivery: false,
-            bytes,
+            bytes: ScopedWordBytes::Owned(bytes),
             publication,
             source_map,
             word_source_map,
@@ -8202,10 +9042,56 @@ impl<'a> ScopedWordOperation<'a> {
         })
     }
 
+    fn source_publication_extent(
+        &self,
+        source: &ScopedWordSource,
+    ) -> Result<(WordPublicationCoverage, usize)> {
+        self.check_source(source)?;
+        if self.field_work.resource_refused() {
+            return Err(self.field_work.writer_error(OxmlError::InvalidValue(
+                "normalized result exceeds its preflight source work".into(),
+            )));
+        }
+        let coverage = source.current_publication();
+        let copied = coverage.copied_field_bytes(source.bytes.len())?;
+        Ok((coverage, copied))
+    }
+
+    /// Hand the actual template publication to OPC and retain its exact
+    /// same-operation Source. Sharing the backing never copies its Field bytes.
+    #[doc(hidden)]
+    pub fn share_template_publication(
+        &self,
+        mut source: ScopedWordSource,
+    ) -> Result<(std::sync::Arc<Vec<u8>>, ScopedWordSource)> {
+        self.source_publication_extent(&source)?;
+        let bytes = match source.bytes {
+            ScopedWordBytes::Owned(bytes) => std::sync::Arc::new(bytes),
+            ScopedWordBytes::Published(bytes) => bytes,
+        };
+        source.bytes = ScopedWordBytes::Published(std::sync::Arc::clone(&bytes));
+        Ok((bytes, source))
+    }
+
     /// Final transport of a source already materialized by this operation.
-    pub fn finish_source(&mut self, source: ScopedWordSource) -> Result<Vec<u8>> {
+    pub fn finish_source(&mut self, mut source: ScopedWordSource) -> Result<Vec<u8>> {
         self.check_source(&source)?;
-        Ok(source.bytes)
+        match source.bytes {
+            ScopedWordBytes::Owned(bytes) => Ok(bytes),
+            ScopedWordBytes::Published(bytes) => match std::sync::Arc::try_unwrap(bytes) {
+                Ok(bytes) => Ok(bytes),
+                Err(bytes) => {
+                    source.bytes = ScopedWordBytes::Published(bytes);
+                    let (coverage, copied) = self.source_publication_extent(&source)?;
+                    self.field_work.reserve_source_publication_copy(
+                        &source.source_map,
+                        &coverage.fields,
+                        copied,
+                    )?;
+                    Ok(source.as_bytes().to_vec())
+                }
+            },
+        }
     }
 
     fn prepare(
@@ -8239,6 +9125,12 @@ impl<'a> ScopedWordOperation<'a> {
             if namespace == W_NS {
                 aliases.push(prefix.clone());
             }
+        }
+        for &index in &closure.bindings {
+            aliases.push(crate::numbering::namespace_binding(
+                self.declarations.prefix(index),
+                self.declarations.namespace(index),
+            ));
         }
         let (constructors, capture) = plan_capture_with_context(
             WordXmlInput::Contiguous(raw),
@@ -8581,7 +9473,7 @@ fn plan_capture_with_context(
         match event {
             Event::Start(ref start) | Event::Empty(ref start) => {
                 let empty = matches!(event, Event::Empty(_));
-                let declared = crate::text::raw_namespace_declarations(start)?;
+                let declared = crate::text::raw_namespace_declarations(start, None)?;
                 let mut declarations = Vec::with_capacity(declared.len());
                 for (prefix, namespace) in declared {
                     declarations.push(
@@ -9862,18 +10754,63 @@ pub(crate) fn admit_word_reader(
     }
 }
 
+#[cfg(test)]
+#[derive(Default, Clone)]
+struct F367CandidateObservation {
+    active: bool,
+    expanded: Vec<(u8, usize)>,
+    events: Vec<(u8, (u8, usize))>,
+    skips: usize,
+    reserve_errors: usize,
+    completed_expansions: usize,
+    successors: usize,
+    invalid_pending_growth: bool,
+}
+#[cfg(test)]
+thread_local! {
+    static F367_CANDIDATE_OBSERVATION: std::cell::RefCell<F367CandidateObservation> = std::cell::RefCell::new(F367CandidateObservation::default());
+    // (all capacity errors, single capacity error after this many attempts).
+    static F367_RESERVE_FAILURE: std::cell::Cell<(bool, Option<usize>)> = const { std::cell::Cell::new((false, None)) };
+}
+
+#[cfg(test)]
+thread_local! {
+    static F367_CHECK_OBSERVATION: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    static F367_ORIGINAL_OWNER_OBSERVATION: std::cell::RefCell<(bool, Vec<(u8, usize)>)> = const { std::cell::RefCell::new((false, Vec::new())) };
+}
+
 /// Content that can appear in a document body (paragraphs and tables).
 ///
 /// Each child is boxed. A direct-body removal then shifts pointers instead of
 /// copying the child value, which is what keeps that removal from growing with
 /// the rest of the body.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 pub enum BodyContent {
     Paragraph(Box<CT_P>),
     Table(Box<CT_Tbl>),
     ContentControl(Box<CT_Sdt>),
     /// Raw XML for unknown elements and controls that cannot be typed safely.
     RawXml(Box<Vec<u8>>),
+}
+
+#[cfg(debug_assertions)]
+impl Clone for BodyContent {
+    fn clone(&self) -> Self {
+        note_model_clone(2, false, 0, 0);
+        let cloned = match self {
+            Self::Paragraph(value) => Self::Paragraph(value.clone()),
+            Self::Table(value) => Self::Table(value.clone()),
+            Self::ContentControl(value) => Self::ContentControl(value.clone()),
+            Self::RawXml(value) => Self::RawXml(value.clone()),
+        };
+        let raw = match self {
+            Self::RawXml(value) => value.len(),
+            _ => 0,
+        };
+        note_model_clone(2, true, 0, raw);
+        cloned
+    }
 }
 
 impl BodyContent {
@@ -9895,11 +10832,85 @@ impl BodyContent {
             BodyContent::RawXml(_) => return true,
         };
         let mut pending = vec![root];
+        let mut seen = std::collections::HashSet::<(u8, usize)>::new();
         while let Some(owner) = pending.pop() {
+            #[cfg(test)]
+            F367_ORIGINAL_OWNER_OBSERVATION.with(|state| {
+                let mut state = state.borrow_mut();
+                if state.0 {
+                    state.1.push(owner.key());
+                }
+            });
+            let key = owner.key();
+            if seen.contains(&key) {
+                #[cfg(test)]
+                F367_CANDIDATE_OBSERVATION.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if state.active {
+                        state.skips += 1;
+                        state.events.push((2, key));
+                    }
+                });
+                continue;
+            }
+            #[cfg(not(test))]
+            let additional = 1;
+            #[cfg(test)]
+            let additional = F367_RESERVE_FAILURE.with(|mode| {
+                let (all, next) = mode.get();
+                if all {
+                    return usize::MAX;
+                }
+                match next {
+                    Some(0) => {
+                        mode.set((false, None));
+                        usize::MAX
+                    }
+                    Some(left) => {
+                        mode.set((false, Some(left - 1)));
+                        1
+                    }
+                    None => 1,
+                }
+            });
+            if seen.try_reserve(additional).is_ok() {
+                seen.insert(key);
+                #[cfg(test)]
+                F367_CANDIDATE_OBSERVATION.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if state.active {
+                        state.events.push((1, key));
+                    }
+                });
+            } else {
+                #[cfg(test)]
+                F367_CANDIDATE_OBSERVATION.with(|state| {
+                    let mut state = state.borrow_mut();
+                    if state.active {
+                        state.reserve_errors += 1;
+                        state.events.push((3, key));
+                    }
+                });
+            }
+            #[cfg(test)]
+            let f367_pending_before = pending.len();
+            #[cfg(test)]
+            F367_CANDIDATE_OBSERVATION.with(|state| {
+                let mut state = state.borrow_mut();
+                if state.active {
+                    state.expanded.push(key);
+                }
+            });
+            #[cfg(test)]
+            F367_CHECK_OBSERVATION.with(|count| {
+                if let Some(value) = count.get() {
+                    count.set(Some(value + 1));
+                }
+            });
             match owner {
                 WordOwner::Body(body) => {
                     for child in &body.content {
-                        match child {
+                        match child.as_ref() {
                             BodyContent::Paragraph(paragraph) => {
                                 pending.push(WordOwner::Paragraph(paragraph))
                             }
@@ -10045,6 +11056,17 @@ impl BodyContent {
                     }
                 }
             }
+            #[cfg(test)]
+            F367_CANDIDATE_OBSERVATION.with(|state| {
+                let mut state = state.borrow_mut();
+                if state.active {
+                    state.completed_expansions += 1;
+                    match pending.len().checked_sub(f367_pending_before) {
+                        Some(added) => state.successors += added,
+                        None => state.invalid_pending_growth = true,
+                    }
+                }
+            });
         }
         true
     }
@@ -10523,7 +11545,442 @@ pub struct CT_SectPr {
 }
 
 #[allow(non_snake_case)]
+// The section replay borrows the existing ledger and rows without changing
+// their layout, ownership, allocation or error-publication frontier.
+pub(crate) type SectionLeafWork = (Vec<(usize, usize)>, usize, usize, bool);
+const SECTION_LEAF_PAGE_MARGIN: u8 = 4;
+type SectionLeafPlacement = (usize, u8, usize, usize, usize);
+type SectionLeafRow = (usize, u8, usize, usize, usize, Result<Vec<u8>>);
+type SectionLeafFailure = Option<(
+    usize,
+    Option<SectionLeafPlacement>,
+    Option<OxmlError>,
+    (usize, usize),
+)>;
+type SectionLeafBindingRows = Vec<(usize, Vec<(String, Option<String>)>)>;
+type SectionLeafFrames<'a> = (&'a [(String, String)], &'a [(String, String)]);
+type SectionColumnInterval = (usize, std::ops::Range<usize>, bool);
+type SectionColumnIntervals = Vec<(usize, Vec<SectionColumnInterval>)>;
+type DecodedSectionLeaf<'a> = (
+    u8,
+    bool,
+    bool,
+    usize,
+    usize,
+    usize,
+    Vec<(String, String)>,
+    std::borrow::Cow<'a, [u8]>,
+    Vec<(std::ops::Range<usize>, BytesStart<'a>, usize, bool)>,
+    Vec<(String, Option<String>)>,
+);
+struct SectionLeafReplay<'a, 'frame> {
+    leaves: &'a mut [SectionLeafRow],
+    before_frame: &'a [(&'frame str, &'frame str)],
+    before_known: bool,
+    root_declarations_before: &'a [(String, String)],
+    work: &'a mut SectionLeafWork,
+    failure: &'a mut SectionLeafFailure,
+}
+
+/// Fixed, bounded observation of the accepted leading Empty references.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SectionReferenceOrder {
+    footer_bits: u64,
+    len: u8,
+}
+
+impl SectionReferenceOrder {
+    fn push(&mut self, footer: bool) -> bool {
+        if self.len == u64::BITS as u8 {
+            return false;
+        }
+        self.footer_bits |= u64::from(footer) << self.len;
+        self.len += 1;
+        true
+    }
+
+    fn families(self) -> impl Iterator<Item = bool> {
+        (0..self.len).map(move |index| self.footer_bits & (1 << index) != 0)
+    }
+
+    fn admits(self, section: &CT_SectPr) -> bool {
+        let footers = self.footer_bits.count_ones() as usize;
+        usize::from(self.len) - footers == section.header_refs.len()
+            && footers == section.footer_refs.len()
+            && self
+                .families()
+                .skip_while(|footer| !footer)
+                .any(|footer| !footer)
+            && section.extra_xml_positions.len() == section.extra_xml.len()
+            && !section.extra_xml_positions.iter().any(|position| {
+                matches!(
+                    position,
+                    CT_SectPrRawPosition::Header { .. }
+                        | CT_SectPrRawPosition::Footer { .. }
+                        | CT_SectPrRawPosition::Schema { slot: 0 | 1, .. }
+                )
+            })
+    }
+}
+
+thread_local! {
+    static ORDINARY_SECTION_REFERENCE_WRITE: std::cell::Cell<Option<(usize, SectionReferenceOrder)>> =
+        const { std::cell::Cell::new(None) };
+}
+
+/// The selected ordinary section is borrowed by each bridge throughout the
+/// writer call. Only its exact address is matched. It is never dereferenced
+/// from the scope and cannot designate a checked, Source or detached owner.
+struct OrdinarySectionReferenceWrite(Option<(usize, SectionReferenceOrder)>);
+
+impl OrdinarySectionReferenceWrite {
+    fn enter(section: &CT_SectPr, order: SectionReferenceOrder) -> Self {
+        Self(
+            ORDINARY_SECTION_REFERENCE_WRITE
+                .replace(Some((std::ptr::from_ref(section).addr(), order))),
+        )
+    }
+}
+
+impl Drop for OrdinarySectionReferenceWrite {
+    fn drop(&mut self) {
+        ORDINARY_SECTION_REFERENCE_WRITE.set(self.0);
+    }
+}
+
 impl CT_SectPr {
+    /// Prove that section retention contains only the canonical modeled page size.
+    #[doc(hidden)]
+    pub fn retains_only_canonical_page_size(&self) -> bool {
+        match (
+            self.extra_xml.as_slice(),
+            self.extra_xml_positions.as_slice(),
+        ) {
+            ([], []) => true,
+            ([raw], [position]) => self.retained_canonical_page_size(raw, position),
+            _ => false,
+        }
+    }
+
+    fn retained_canonical_page_size(&self, raw: &[u8], position: &CT_SectPrRawPosition) -> bool {
+        if !matches!(
+            position,
+            CT_SectPrRawPosition::Schema {
+                slot: 4,
+                occurrence: usize::MAX
+            }
+        ) {
+            return false;
+        }
+        let (Some(width), Some(height)) = (self.page_width, self.page_height) else {
+            return false;
+        };
+        let orientation = match self.orientation {
+            None | Some(ST_PageOrientation::Portrait) => "",
+            Some(ST_PageOrientation::Landscape) => " w:orient=\"landscape\"",
+        };
+        let mut work = SectionLeafWork::default();
+        let Ok((1, true, true, 4, 0, 0, _, payload, _, _)) =
+            Self::decode_section_leaf(raw, None, &mut work, &mut None, &mut None)
+        else {
+            return false;
+        };
+        payload.as_ref()
+            == format!(
+                r#"<w:pgSz w:w="{}" w:h="{}"{orientation}/>"#,
+                width.0, height.0
+            )
+            .as_bytes()
+    }
+
+    /// Prove that retained page geometry matches the current modeled size and margins.
+    #[doc(hidden)]
+    pub fn retains_only_canonical_page_geometry(&self) -> bool {
+        if self.retains_only_canonical_page_size() {
+            return true;
+        }
+        let (margin, position, ordinal) = match (
+            self.extra_xml.as_slice(),
+            self.extra_xml_positions.as_slice(),
+        ) {
+            ([margin], [position]) => (margin, position, 0),
+            ([size, margin], [size_position, margin_position])
+                if self.retained_canonical_page_size(size, size_position) =>
+            {
+                (margin, margin_position, 1)
+            }
+            _ => return false,
+        };
+        if !matches!(
+            position,
+            CT_SectPrRawPosition::Schema {
+                slot: 5,
+                occurrence: usize::MAX,
+            }
+        ) {
+            return false;
+        }
+        let [
+            Some(top),
+            Some(right),
+            Some(bottom),
+            Some(left),
+            Some(gutter),
+            Some(header),
+            Some(footer),
+        ] = self.page_margin_values()
+        else {
+            return false;
+        };
+        let mut work = SectionLeafWork::default();
+        let Ok((SECTION_LEAF_PAGE_MARGIN, true, true, 5, 0, captured_ordinal, _, payload, _, _)) =
+            Self::decode_section_leaf(margin, None, &mut work, &mut None, &mut None)
+        else {
+            return false;
+        };
+        captured_ordinal == ordinal
+            && payload.as_ref()
+                == format!(
+                    r#"<w:pgMar w:top="{}" w:right="{}" w:bottom="{}" w:left="{}" w:gutter="{}" w:header="{}" w:footer="{}"/>"#,
+                    top.0, right.0, bottom.0, left.0, gutter.0, header.0, footer.0,
+                )
+                .as_bytes()
+    }
+
+    /// Compare complete section properties for an unchanged paragraph-edit guard.
+    ///
+    /// Only this guard permits an unoriented width-only plain page-size record.
+    /// All other fields and retained records stay exact. This proves no Source
+    /// permission and does not mutate either section.
+    #[doc(hidden)]
+    pub fn is_unchanged_for_paragraph_edit(&self, incoming: &Self) -> bool {
+        if self == incoming {
+            return true;
+        }
+        if !self.same_plain_page_size_record_in(incoming, true) {
+            return false;
+        }
+        // The qualifier proved only unused capture bindings can differ here.
+        let mut projected = incoming.clone();
+        projected.extra_xml.clone_from(&self.extra_xml);
+        projected
+            .extra_xml_positions
+            .clone_from(&self.extra_xml_positions);
+        self == &projected
+    }
+
+    /// Compare only qualified plain page-size DATA, ignoring unused capture bindings.
+    #[doc(hidden)]
+    pub fn has_same_plain_page_size_record(&self, other: &Self) -> bool {
+        self.same_plain_page_size_record_in(other, false)
+    }
+
+    fn same_plain_page_size_record_in(&self, other: &Self, allow_width_only: bool) -> bool {
+        let ([left], [right]) = (self.extra_xml.as_slice(), other.extra_xml.as_slice()) else {
+            return false;
+        };
+        if !matches!(
+            self.extra_xml_positions.as_slice(),
+            [CT_SectPrRawPosition::Schema {
+                slot: 4,
+                occurrence: usize::MAX
+            }]
+        ) || self.extra_xml_positions != other.extra_xml_positions
+        {
+            return false;
+        }
+        let mut work = SectionLeafWork::default();
+        let result = (|| -> Result<bool> {
+            let Some(left) =
+                self.qualified_plain_page_size_record(left, &mut work, allow_width_only)?
+            else {
+                return Ok(false);
+            };
+            let Some(right) =
+                other.qualified_plain_page_size_record(right, &mut work, allow_width_only)?
+            else {
+                return Ok(false);
+            };
+            if left.7.as_ref() == right.7.as_ref() {
+                return Ok(left.9 == right.9);
+            }
+            if left.9 != right.9 {
+                return Ok(false);
+            }
+            let (absent, portrait) = match (self.orientation, other.orientation) {
+                (None, Some(ST_PageOrientation::Portrait)) => (left.7.as_ref(), right.7.as_ref()),
+                (Some(ST_PageOrientation::Portrait), None) => (right.7.as_ref(), left.7.as_ref()),
+                _ => return Ok(false),
+            };
+            // Two actual borrowed slice headers, with no XML read or buffer copy.
+            Self::section_leaf_capacity_work(&mut work, std::mem::size_of::<(&[u8], &[u8])>(), 0)?;
+            let Some(absent) = absent.strip_suffix(b"/>") else {
+                return Ok(false);
+            };
+            let Some(portrait) = portrait.strip_suffix(b" w:orient=\"portrait\"/>") else {
+                return Ok(false);
+            };
+            Ok(absent == portrait)
+        })();
+        result.unwrap_or(false) && !work.3
+    }
+
+    /// Qualify a tracked explicit orientation delta carried only by plain
+    /// retained page-size DATA. This is not Source permission or value equality.
+    #[doc(hidden)]
+    pub fn has_tracked_plain_page_orientation_pair(&self, other: &Self) -> bool {
+        if self.page_width != other.page_width
+            || self.page_height != other.page_height
+            || !matches!(
+                (self.orientation, other.orientation),
+                (
+                    Some(ST_PageOrientation::Portrait),
+                    Some(ST_PageOrientation::Landscape)
+                ) | (
+                    Some(ST_PageOrientation::Landscape),
+                    Some(ST_PageOrientation::Portrait)
+                )
+            )
+        {
+            return false;
+        }
+        let ([left], [right]) = (self.extra_xml.as_slice(), other.extra_xml.as_slice()) else {
+            return false;
+        };
+        if !matches!(
+            self.extra_xml_positions.as_slice(),
+            [CT_SectPrRawPosition::Schema {
+                slot: 4,
+                occurrence: usize::MAX
+            }]
+        ) || self.extra_xml_positions != other.extra_xml_positions
+        {
+            return false;
+        }
+        let mut work = SectionLeafWork::default();
+        let result = (|| -> Result<bool> {
+            let Some(left) = self.qualified_plain_page_size_record(left, &mut work, false)? else {
+                return Ok(false);
+            };
+            let Some(right) = other.qualified_plain_page_size_record(right, &mut work, false)?
+            else {
+                return Ok(false);
+            };
+            if left.9 != right.9 {
+                return Ok(false);
+            }
+            let borrowed = Self::section_leaf_borrowed_bindings(&right.6, &mut work)?;
+            let element = &right.8[0].1; // The unchanged qualifier proved one complete Empty token.
+            let prefixes =
+                crate::numbering::property_scalar_prefixes(element, &borrowed, Some(&mut work))?;
+            let literal = match self.orientation {
+                Some(ST_PageOrientation::Portrait) => "portrait",
+                Some(ST_PageOrientation::Landscape) => "landscape",
+                None => return Ok(false),
+            };
+            let mut value = String::new();
+            value.try_reserve_exact(literal.len()).map_err(|_| {
+                work.3 = true;
+                Self::section_leaf_overflow()
+            })?;
+            Self::section_leaf_capacity_work(&mut work, 0, value.capacity())?;
+            value.push_str(literal);
+            Self::section_leaf_capacity_work(&mut work, value.len(), 0)?;
+            let edits = [("orient", Some(value))];
+            Self::section_leaf_capacity_work(&mut work, std::mem::size_of_val(&edits), 0)?;
+            let mut inserted = Vec::new();
+            let projected = Self::patch_section_leaf_attributes(
+                right.7.as_ref(),
+                &edits,
+                &prefixes,
+                "pgSz",
+                "w",
+                &mut inserted,
+                &mut work,
+            )?;
+            // Qualified explicit orient must be patched at its actual value
+            // cut. A fallback insertion cannot qualify this contribution.
+            Ok(inserted.is_empty() && projected.as_slice() == left.7.as_ref())
+        })();
+        result.unwrap_or(false) && !work.3
+    }
+
+    fn qualified_plain_page_size_record<'a>(
+        &self,
+        raw: &'a [u8],
+        work: &mut SectionLeafWork,
+        allow_width_only: bool,
+    ) -> Result<Option<DecodedSectionLeaf<'a>>> {
+        let Some(width) = self.page_width else {
+            return Ok(None);
+        };
+        // Width-only retained input has no orientation default to normalize.
+        // All orientation-pair consumers keep their existing full-size domain.
+        if self.page_height.is_none() && (!allow_width_only || self.orientation.is_some()) {
+            return Ok(None);
+        }
+        let decoded = Self::decode_section_leaf(raw, None, work, &mut None, &mut None)?;
+        let (1, true, true, 4, 0, 0, bindings, payload, tokens, _) = &decoded else {
+            return Ok(None);
+        };
+        if !matches!(payload, std::borrow::Cow::Borrowed(_)) {
+            return Ok(None);
+        }
+        let [(range, element, depth, empty)] = tokens.as_slice() else {
+            return Ok(None);
+        };
+        if *depth != 0 || !*empty || range.start != 0 || range.end != payload.len() {
+            return Ok(None);
+        }
+        let external = Self::section_leaf_borrowed_bindings(bindings, work)?;
+        let prefixes =
+            crate::numbering::property_scalar_prefixes(element, &external, Some(&mut *work))?;
+        let mut width_buffer = itoa::Buffer::new();
+        let mut height_buffer = itoa::Buffer::new();
+        let mut seen = [false; 3];
+        for attribute in element.attributes() {
+            let attribute = attribute?;
+            let key = attribute.key.as_ref();
+            let expected = if is_word_attribute(key, b"w", &prefixes) {
+                if seen[0] {
+                    return Ok(None);
+                }
+                seen[0] = true;
+                width_buffer.format(width.0)
+            } else if is_word_attribute(key, b"h", &prefixes) {
+                if seen[1] {
+                    return Ok(None);
+                }
+                let Some(height) = self.page_height else {
+                    return Ok(None);
+                };
+                seen[1] = true;
+                height_buffer.format(height.0)
+            } else if is_word_attribute(key, b"orient", &prefixes) {
+                if seen[2] {
+                    return Ok(None);
+                }
+                seen[2] = true;
+                match self.orientation {
+                    Some(ST_PageOrientation::Portrait) => "portrait",
+                    Some(ST_PageOrientation::Landscape) => "landscape",
+                    None => return Ok(None),
+                }
+            } else {
+                return Ok(None);
+            };
+            if attribute.value.as_ref() != expected.as_bytes() {
+                return Ok(None);
+            }
+        }
+        if seen != [true, self.page_height.is_some(), self.orientation.is_some()] || work.3 {
+            return Ok(None);
+        }
+        drop(external);
+        Ok(Some(decoded))
+    }
+
     fn empty() -> Self {
         Self {
             page_width: None,
@@ -10669,6 +12126,7 @@ impl CT_SectPr {
             word_prefixes,
             owner_bindings,
             None,
+            None,
         )
     }
 
@@ -10682,17 +12140,18 @@ impl CT_SectPr {
         loop {
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
-                    let bindings = local_namespace_overrides(&root, &prefixes)?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
+                    let bindings = namespace_bindings(&prefixes);
                     return Self::from_xml_with_prefixes_owner_bindings_and_root(
                         &mut reader,
                         &prefixes,
                         &bindings,
                         Some(&root),
+                        None,
                     );
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     return Self::from_empty_root(&root, &prefixes);
                 }
                 _ => {}
@@ -10706,7 +12165,54 @@ impl CT_SectPr {
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
         root: Option<&BytesStart<'_>>,
+        consumer_bindings: Option<&[(String, String)]>,
     ) -> Result<Self> {
+        Self::from_xml_with_styles_observation(
+            reader,
+            word_prefixes,
+            owner_bindings,
+            root,
+            consumer_bindings,
+            None,
+        )
+    }
+
+    pub(crate) fn from_xml_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        root: Option<&BytesStart<'_>>,
+        consumer_bindings: Option<&[(String, String)]>,
+        styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<Self> {
+        Self::from_xml_with_reference_order(
+            reader,
+            word_prefixes,
+            owner_bindings,
+            root,
+            consumer_bindings,
+            styles,
+            None,
+        )
+    }
+
+    pub(crate) fn from_xml_with_reference_order(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        root: Option<&BytesStart<'_>>,
+        consumer_bindings: Option<&[(String, String)]>,
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        order_output: Option<&mut Option<SectionReferenceOrder>>,
+    ) -> Result<Self> {
+        let mut reference_order = SectionReferenceOrder::default();
+        let mut reference_prefix = order_output.is_some();
+        let consumer_local = root
+            .map(|root| crate::text::raw_namespace_declarations(root, None))
+            .transpose()?
+            .unwrap_or_default();
+        let consumer =
+            consumer_bindings.map(|bindings| merged_owner_bindings(bindings, &consumer_local));
         let raw_owner_bindings =
             crate::text::bindings_outside_retained_root(owner_bindings, root, word_prefixes)?;
         // A page-number raw owner is also read independently by layout. Preserve
@@ -10717,27 +12223,116 @@ impl CT_SectPr {
                 .into_iter()
                 .filter(|(prefix, uri)| prefix != "w" || uri != W_NS)
                 .collect::<Vec<_>>();
+        // Keep the original borrow, not a capture serialization, for lexical DATA.
+        let original_input = *reader.get_ref();
+        let original_base = reader.buffer_position();
+        let leaf_bindings = merged_owner_bindings(
+            &merged_owner_bindings(
+                &crate::text::field_scope_bindings(word_prefixes)
+                    .into_iter()
+                    .map(|(prefix, uri)| (prefix.to_owned(), uri.to_owned()))
+                    .collect::<Vec<_>>(),
+                owner_bindings,
+            ),
+            &root
+                .map(|root| crate::text::raw_namespace_declarations(root, None))
+                .transpose()?
+                .unwrap_or_default(),
+        );
+        let mut leaf_ordinal = 0usize;
+        // Only original parser branches may identify duplicate page-number seats.
+        // Keep failures pending until a real retained page/column route needs them.
+        let mut duplicate_page_numbers = Vec::<(usize, bool)>::new();
+        let mut duplicate_page_number_storage_failed = false;
+        let mut retained_page_or_columns = false;
+        let mut margin_token = None;
+        let mut section_closed = false;
         let mut sect = Self::empty();
         let mut change_raw_index = 0usize;
         let mut raw_position = (0usize, 0usize);
         let mut header_count = 0usize;
         let mut footer_count = 0usize;
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
 
         loop {
-            match reader.read_event_into(&mut buf) {
+            let styles_start = usize::try_from(reader.buffer_position()).ok();
+            let occurrence = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
+            let mut styles_item = None;
+            let mut styles_assigned = false;
+            let event = reader.read_event_into(&mut buf);
+            if reference_prefix
+                && !matches!(&event, Ok(Event::Empty(_)))
+                && !matches!(&event, Ok(Event::Text(text)) if text.as_ref().iter().all(u8::is_ascii_whitespace))
+            {
+                reference_prefix = false;
+            }
+            match event {
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
+                    let header_reference =
+                        is_word_element(name.as_ref(), b"headerReference", &prefixes);
+                    let footer_reference =
+                        is_word_element(name.as_ref(), b"footerReference", &prefixes);
+                    reference_prefix &= header_reference || footer_reference;
                     if is_word_element(name.as_ref(), b"pgSz", &prefixes) {
-                        Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
+                        styles_assigned =
+                            Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
+                        if styles_assigned {
+                            styles_slot = Some(5);
+                        }
+                        let raw = Self::section_original_token(
+                            original_input,
+                            original_base,
+                            reader.buffer_position(),
+                            e,
+                            true,
+                        )?;
+                        sect.push_section_leaf(
+                            raw,
+                            &leaf_bindings,
+                            ("pgSz", "empty", true, 4, 0, leaf_ordinal),
+                        )?;
+                        retained_page_or_columns = true;
+                        leaf_ordinal = leaf_ordinal
+                            .checked_add(1)
+                            .ok_or_else(Self::section_leaf_overflow)?;
                         raw_position = (4, 0);
                     } else if is_word_element(name.as_ref(), b"pgMar", &prefixes) {
-                        Self::parse_page_margin_attributes(&mut sect, e, &prefixes)?;
+                        styles_assigned =
+                            Self::parse_page_margin_attributes(&mut sect, e, &prefixes)?;
+                        if styles_assigned {
+                            styles_slot = Some(6);
+                        }
+                        let retained = if margin_token.is_none()
+                            && complete_page_margin_attributes(e, &prefixes)
+                        {
+                            Self::section_original_token(
+                                original_input,
+                                original_base,
+                                reader.buffer_position(),
+                                e,
+                                true,
+                            )
+                            .ok()
+                        } else {
+                            None
+                        };
+                        margin_token = Some(retained);
                         raw_position = (5, 0);
                     } else if is_word_element(name.as_ref(), b"type", &prefixes) {
                         if let Some(val) = get_word_val_attr(e, &prefixes)? {
                             sect.section_type = ST_SectionType::from_str(&val).ok();
+                            styles_slot = Some(4);
+                            styles_assigned = true;
                         }
                         raw_position = (3, 0);
                     } else if is_word_element(name.as_ref(), b"pgNumType", &prefixes) {
@@ -10748,16 +12343,46 @@ impl CT_SectPr {
                         if sect.page_number.is_none() {
                             sect.page_number =
                                 Some(Self::parse_page_number(e, &prefixes, owner_bindings, raw)?);
+                            styles_slot = Some(10);
+                            styles_assigned = true;
                         } else {
+                            let index = sect.extra_xml.len();
                             sect.push_extra_xml(raw, 6, 1);
+                            if !duplicate_page_number_storage_failed {
+                                if duplicate_page_numbers.try_reserve(1).is_err() {
+                                    duplicate_page_number_storage_failed = true;
+                                } else {
+                                    duplicate_page_numbers.push((index, true));
+                                }
+                            }
                         }
                         raw_position = (6, 1);
                     } else if is_word_element(name.as_ref(), b"cols", &prefixes) {
                         sect.columns = Some(Self::parse_cols_empty(e, &prefixes)?);
+                        let raw = Self::section_original_token(
+                            original_input,
+                            original_base,
+                            reader.buffer_position(),
+                            e,
+                            true,
+                        )?;
+                        sect.push_section_leaf(
+                            raw,
+                            &leaf_bindings,
+                            ("cols", "empty", true, 7, 0, leaf_ordinal),
+                        )?;
+                        retained_page_or_columns = true;
+                        leaf_ordinal = leaf_ordinal
+                            .checked_add(1)
+                            .ok_or_else(Self::section_leaf_overflow)?;
+                        styles_slot = Some(11);
+                        styles_assigned = true;
                         raw_position = (7, 0);
                     } else if is_word_element(name.as_ref(), b"footnotePr", &prefixes) {
                         if sect.footnote_pr.is_none() && e.attributes().next().is_none() {
                             sect.footnote_pr = Some(Box::default());
+                            styles_slot = Some(2);
+                            styles_assigned = true;
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -10769,6 +12394,8 @@ impl CT_SectPr {
                     } else if is_word_element(name.as_ref(), b"endnotePr", &prefixes) {
                         if sect.endnote_pr.is_none() && e.attributes().next().is_none() {
                             sect.endnote_pr = Some(Box::default());
+                            styles_slot = Some(3);
+                            styles_assigned = true;
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -10781,6 +12408,20 @@ impl CT_SectPr {
                         if sect.paper_source.is_none() {
                             sect.paper_source =
                                 Some(Box::new(Self::parse_paper_source(e, &prefixes)?));
+                            styles_slot = Some(7);
+                            styles_assigned = true;
+                            if let Some(consumer) = &consumer {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut sect
+                                        .paper_source
+                                        .as_mut()
+                                        .expect("selected section owner")
+                                        .extra_attributes,
+                                )?;
+                            }
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -10793,6 +12434,20 @@ impl CT_SectPr {
                         if sect.page_borders.is_none() {
                             sect.page_borders =
                                 Some(Box::new(Self::parse_page_border_attrs(e, &prefixes)?));
+                            styles_slot = Some(8);
+                            styles_assigned = true;
+                            if let Some(consumer) = &consumer {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut sect
+                                        .page_borders
+                                        .as_mut()
+                                        .expect("selected page borders")
+                                        .extra_attributes,
+                                )?;
+                            }
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -10805,6 +12460,20 @@ impl CT_SectPr {
                         if sect.line_numbers.is_none() {
                             sect.line_numbers =
                                 Some(Box::new(Self::parse_line_number(e, &prefixes)?));
+                            styles_slot = Some(9);
+                            styles_assigned = true;
+                            if let Some(consumer) = &consumer {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut sect
+                                        .line_numbers
+                                        .as_mut()
+                                        .expect("selected section owner")
+                                        .extra_attributes,
+                                )?;
+                            }
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_empty_element(e)?,
@@ -10820,6 +12489,8 @@ impl CT_SectPr {
                         match typed {
                             Some(value) if sect.vertical_alignment.is_none() => {
                                 sect.vertical_alignment = Some(value);
+                                styles_slot = Some(12);
+                                styles_assigned = true;
                             }
                             _ => {
                                 let raw = crate::text::raw_with_external_bindings(
@@ -10834,6 +12505,8 @@ impl CT_SectPr {
                         match sole_val_attribute(e, &prefixes)? {
                             Some(value) if sect.text_direction.is_none() => {
                                 sect.text_direction = Some(value);
+                                styles_slot = Some(13);
+                                styles_assigned = true;
                             }
                             _ => {
                                 let raw = crate::text::raw_with_external_bindings(
@@ -10847,6 +12520,20 @@ impl CT_SectPr {
                     } else if is_word_element(name.as_ref(), b"docGrid", &prefixes) {
                         if sect.doc_grid.is_none() {
                             sect.doc_grid = Some(Box::new(Self::parse_doc_grid(e, &prefixes)?));
+                            styles_slot = Some(14);
+                            styles_assigned = true;
+                            if let Some(consumer) = &consumer {
+                                crate::properties::close_property_attribute_scope(
+                                    e,
+                                    owner_bindings,
+                                    consumer,
+                                    &mut sect
+                                        .doc_grid
+                                        .as_mut()
+                                        .expect("selected grid owner")
+                                        .extra_attributes,
+                                )?;
+                            }
                         } else {
                             // The schema allows one. A second is retained
                             // after the typed one rather than before it, the
@@ -10858,8 +12545,9 @@ impl CT_SectPr {
                             sect.push_extra_xml(raw, 8, 2);
                         }
                         raw_position = (8, 2);
-                    } else if is_word_element(name.as_ref(), b"headerReference", &prefixes) {
+                    } else if header_reference {
                         let mut hdr_type = HdrFtrType::Default;
+                        let mut simple_reference = true;
                         let mut rel_id = String::new();
                         for attr in e.attributes() {
                             let attr = attr?;
@@ -10867,6 +12555,7 @@ impl CT_SectPr {
                             let val = std::str::from_utf8(&attr.value)?;
                             if is_word_attribute(key, b"type", &prefixes) {
                                 hdr_type = HdrFtrType::from_str(val);
+                                simple_reference &= matches!(val, "default" | "first" | "even");
                             } else if attribute_in_namespace(
                                 key,
                                 b"id",
@@ -10874,6 +12563,8 @@ impl CT_SectPr {
                                 &prefixes,
                             ) {
                                 rel_id = val.to_string();
+                            } else {
+                                simple_reference = false;
                             }
                         }
                         if !rel_id.is_empty() {
@@ -10881,11 +12572,23 @@ impl CT_SectPr {
                                 hdr_ftr_type: hdr_type,
                                 rel_id,
                             });
+                            styles_slot = Some(0);
+                            styles_item = Some(sect.header_refs.len() - 1);
+                            styles_assigned = true;
                             header_count += 1;
                         }
+                        if reference_prefix
+                            && (!simple_reference
+                                || !styles_assigned
+                                || !reference_order.push(false))
+                        {
+                            reference_order = SectionReferenceOrder::default();
+                            reference_prefix = false;
+                        }
                         raw_position = (0, header_count);
-                    } else if is_word_element(name.as_ref(), b"footerReference", &prefixes) {
+                    } else if footer_reference {
                         let mut ftr_type = HdrFtrType::Default;
+                        let mut simple_reference = true;
                         let mut rel_id = String::new();
                         for attr in e.attributes() {
                             let attr = attr?;
@@ -10893,6 +12596,7 @@ impl CT_SectPr {
                             let val = std::str::from_utf8(&attr.value)?;
                             if is_word_attribute(key, b"type", &prefixes) {
                                 ftr_type = HdrFtrType::from_str(val);
+                                simple_reference &= matches!(val, "default" | "first" | "even");
                             } else if attribute_in_namespace(
                                 key,
                                 b"id",
@@ -10900,6 +12604,8 @@ impl CT_SectPr {
                                 &prefixes,
                             ) {
                                 rel_id = val.to_string();
+                            } else {
+                                simple_reference = false;
                             }
                         }
                         if !rel_id.is_empty() {
@@ -10907,7 +12613,18 @@ impl CT_SectPr {
                                 hdr_ftr_type: ftr_type,
                                 rel_id,
                             });
+                            styles_slot = Some(1);
+                            styles_item = Some(sect.footer_refs.len() - 1);
+                            styles_assigned = true;
                             footer_count += 1;
+                        }
+                        if reference_prefix
+                            && (!simple_reference
+                                || !styles_assigned
+                                || !reference_order.push(true))
+                        {
+                            reference_order = SectionReferenceOrder::default();
+                            reference_prefix = false;
                         }
                         raw_position = (1, footer_count);
                     } else if is_word_element(name.as_ref(), b"titlePg", &prefixes) {
@@ -10915,6 +12632,8 @@ impl CT_SectPr {
                             get_word_val_attr(e, &prefixes)?
                                 .is_none_or(|value| value != "0" && value != "false"),
                         );
+                        styles_slot = Some(15);
+                        styles_assigned = true;
                         raw_position = (8, 0);
                     } else if is_word_element(name.as_ref(), b"sectPrChange", &prefixes) {
                         let raw = crate::text::raw_with_external_bindings(
@@ -10932,6 +12651,16 @@ impl CT_SectPr {
                                         occurrence: 0,
                                     },
                                 );
+                                // The old change insertion moves actual earlier raw seats.
+                                for (index, _) in &mut duplicate_page_numbers {
+                                    if *index >= change_raw_index {
+                                        if let Some(next) = index.checked_add(1) {
+                                            *index = next;
+                                        } else {
+                                            duplicate_page_number_storage_failed = true;
+                                        }
+                                    }
+                                }
                             }
                             change_raw_index = sect.extra_xml.len();
                         } else {
@@ -10946,27 +12675,88 @@ impl CT_SectPr {
                             &capture_empty_element(e)?,
                             &raw_owner_bindings,
                         )?;
-                        sect.push_extra_xml(raw, position.0, position.1);
+                        if name.as_ref() == b"rdocxSectionLeaf" {
+                            let original = Self::section_original_token(
+                                original_input,
+                                original_base,
+                                reader.buffer_position(),
+                                e,
+                                true,
+                            )?;
+                            sect.push_section_leaf(
+                                original,
+                                &leaf_bindings,
+                                ("raw", "empty", false, position.0, position.1, leaf_ordinal),
+                            )?;
+                            leaf_ordinal = leaf_ordinal
+                                .checked_add(1)
+                                .ok_or_else(Self::section_leaf_overflow)?;
+                        } else {
+                            sect.push_extra_xml(raw, position.0, position.1);
+                        }
                         raw_position = position;
                     }
                 }
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"pgSz", &prefixes) {
+                        let token_start = reader
+                            .buffer_position()
+                            .checked_sub(e.as_ref().len() as u64 + 2)
+                            .ok_or_else(Self::section_leaf_overflow)?;
                         let raw = crate::text::raw_with_external_bindings(
                             &capture_element(reader, e)?,
                             &raw_owner_bindings,
                         )?;
-                        if raw_element_has_child_content(&raw)?
-                            || !page_size_attributes_are_modeled(e, &prefixes)?
-                        {
-                            sect.push_extra_xml(raw, 4, 0);
+                        let projecting = !raw_element_has_child_content(&raw)?
+                            && page_size_attributes_are_modeled(e, &prefixes)?;
+                        if !projecting {
+                            if reader.get_ref().is_empty() {
+                                sect.push_extra_xml(raw, 4, 0);
+                            }
                         } else {
-                            Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
+                            styles_assigned =
+                                Self::parse_page_size_attributes(&mut sect, e, &prefixes)?;
+                            if styles_assigned {
+                                styles_slot = Some(5);
+                            }
+                        }
+                        if !reader.get_ref().is_empty()
+                            && original_input.get(
+                                usize::try_from(token_start.saturating_sub(original_base))
+                                    .unwrap_or(usize::MAX),
+                            ) == Some(&b'<')
+                        {
+                            let begin = usize::try_from(
+                                token_start
+                                    .checked_sub(original_base)
+                                    .ok_or_else(Self::section_leaf_overflow)?,
+                            )
+                            .map_err(|_| Self::section_leaf_overflow())?;
+                            let end = usize::try_from(
+                                reader
+                                    .buffer_position()
+                                    .checked_sub(original_base)
+                                    .ok_or_else(Self::section_leaf_overflow)?,
+                            )
+                            .map_err(|_| Self::section_leaf_overflow())?;
+                            let original = original_input
+                                .get(begin..end)
+                                .ok_or_else(Self::section_leaf_overflow)?;
+                            sect.push_section_leaf(
+                                original,
+                                &leaf_bindings,
+                                ("pgSz", "start", projecting, 4, 0, leaf_ordinal),
+                            )?;
+                            retained_page_or_columns = true;
+                            leaf_ordinal = leaf_ordinal
+                                .checked_add(1)
+                                .ok_or_else(Self::section_leaf_overflow)?;
                         }
                         raw_position = (4, 0);
                     } else if is_word_element(name.as_ref(), b"pgMar", &prefixes) {
+                        margin_token = Some(None);
                         let raw = crate::text::raw_with_external_bindings(
                             &capture_element(reader, e)?,
                             &raw_owner_bindings,
@@ -10976,7 +12766,11 @@ impl CT_SectPr {
                         {
                             sect.push_extra_xml(raw, 5, 0);
                         } else {
-                            Self::parse_page_margin_attributes(&mut sect, e, &prefixes)?;
+                            styles_assigned =
+                                Self::parse_page_margin_attributes(&mut sect, e, &prefixes)?;
+                            if styles_assigned {
+                                styles_slot = Some(6);
+                            }
                         }
                         raw_position = (5, 0);
                     } else if is_word_element(name.as_ref(), b"headerReference", &prefixes) {
@@ -10990,6 +12784,9 @@ impl CT_SectPr {
                             sect.push_extra_xml(raw, 0, header_count);
                         } else if let Some(reference) = Self::parse_story_reference(e, &prefixes)? {
                             sect.header_refs.push(reference);
+                            styles_slot = Some(0);
+                            styles_item = Some(sect.header_refs.len() - 1);
+                            styles_assigned = true;
                             header_count += 1;
                         }
                         raw_position = (0, header_count);
@@ -11004,20 +12801,101 @@ impl CT_SectPr {
                             sect.push_extra_xml(raw, 1, footer_count);
                         } else if let Some(reference) = Self::parse_story_reference(e, &prefixes)? {
                             sect.footer_refs.push(reference);
+                            styles_slot = Some(1);
+                            styles_item = Some(sect.footer_refs.len() - 1);
+                            styles_assigned = true;
                             footer_count += 1;
                         }
                         raw_position = (1, footer_count);
                     } else if is_word_element(name.as_ref(), b"cols", &prefixes) {
-                        sect.columns = Some(Self::parse_cols_start(reader, e, &prefixes)?);
+                        let frame = styles.as_deref_mut().map(|observation| {
+                            let start = styles_start.unwrap_or(usize::MAX);
+                            observation.begin_property(
+                                crate::styles::StylesLayerFamily::Section,
+                                11,
+                                occurrence,
+                                start..start.saturating_add(1),
+                                false,
+                            )
+                        });
+                        let token_start = reader
+                            .buffer_position()
+                            .checked_sub(e.as_ref().len() as u64 + 2)
+                            .ok_or_else(Self::section_leaf_overflow)?;
+                        let mut complete = false;
+                        let parsed = Self::parse_cols_start_with_styles_observation(
+                            reader,
+                            e,
+                            &prefixes,
+                            styles.as_deref_mut(),
+                            Some(&mut complete),
+                        );
+                        if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame) {
+                            observation.finish_property(
+                                frame,
+                                usize::try_from(reader.buffer_position()).ok(),
+                                parsed.is_ok(),
+                                false,
+                            );
+                        }
+                        sect.columns = Some(parsed?);
+                        if complete {
+                            let begin = usize::try_from(
+                                token_start
+                                    .checked_sub(original_base)
+                                    .ok_or_else(Self::section_leaf_overflow)?,
+                            )
+                            .map_err(|_| Self::section_leaf_overflow())?;
+                            let end = usize::try_from(
+                                reader
+                                    .buffer_position()
+                                    .checked_sub(original_base)
+                                    .ok_or_else(Self::section_leaf_overflow)?,
+                            )
+                            .map_err(|_| Self::section_leaf_overflow())?;
+                            let original = original_input
+                                .get(begin..end)
+                                .ok_or_else(Self::section_leaf_overflow)?;
+                            sect.push_section_leaf(
+                                original,
+                                &leaf_bindings,
+                                ("cols", "start", true, 7, 0, leaf_ordinal),
+                            )?;
+                            retained_page_or_columns = true;
+                            leaf_ordinal = leaf_ordinal
+                                .checked_add(1)
+                                .ok_or_else(Self::section_leaf_overflow)?;
+                        }
                         raw_position = (7, 0);
                     } else if is_word_element(name.as_ref(), b"footnotePr", &prefixes) {
                         if sect.footnote_pr.is_none() && e.attributes().next().is_none() {
-                            sect.footnote_pr = Some(Box::new(Self::parse_note_properties(
+                            let frame = styles.as_deref_mut().map(|observation| {
+                                let start = styles_start.unwrap_or(usize::MAX);
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Section,
+                                    2,
+                                    occurrence,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            });
+                            let parsed = Self::parse_note_properties_with_styles_observation(
                                 reader,
                                 &prefixes,
                                 owner_bindings,
                                 b"footnotePr",
-                            )?));
+                                styles.as_deref_mut(),
+                            );
+                            if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame)
+                            {
+                                observation.finish_property(
+                                    frame,
+                                    usize::try_from(reader.buffer_position()).ok(),
+                                    parsed.is_ok(),
+                                    false,
+                                );
+                            }
+                            sect.footnote_pr = Some(Box::new(parsed?));
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_element(reader, e)?,
@@ -11028,12 +12906,33 @@ impl CT_SectPr {
                         raw_position = (2, 0);
                     } else if is_word_element(name.as_ref(), b"endnotePr", &prefixes) {
                         if sect.endnote_pr.is_none() && e.attributes().next().is_none() {
-                            sect.endnote_pr = Some(Box::new(Self::parse_note_properties(
+                            let frame = styles.as_deref_mut().map(|observation| {
+                                let start = styles_start.unwrap_or(usize::MAX);
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Section,
+                                    3,
+                                    occurrence,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            });
+                            let parsed = Self::parse_note_properties_with_styles_observation(
                                 reader,
                                 &prefixes,
                                 owner_bindings,
                                 b"endnotePr",
-                            )?));
+                                styles.as_deref_mut(),
+                            );
+                            if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame)
+                            {
+                                observation.finish_property(
+                                    frame,
+                                    usize::try_from(reader.buffer_position()).ok(),
+                                    parsed.is_ok(),
+                                    false,
+                                );
+                            }
+                            sect.endnote_pr = Some(Box::new(parsed?));
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_element(reader, e)?,
@@ -11044,12 +12943,34 @@ impl CT_SectPr {
                         raw_position = (2, 1);
                     } else if is_word_element(name.as_ref(), b"pgBorders", &prefixes) {
                         if sect.page_borders.is_none() {
-                            sect.page_borders = Some(Box::new(Self::parse_page_borders(
+                            let frame = styles.as_deref_mut().map(|observation| {
+                                let start = styles_start.unwrap_or(usize::MAX);
+                                observation.begin_property(
+                                    crate::styles::StylesLayerFamily::Section,
+                                    8,
+                                    occurrence,
+                                    start..start.saturating_add(1),
+                                    false,
+                                )
+                            });
+                            let parsed = Self::parse_page_borders_with_styles_observation(
                                 reader,
                                 e,
                                 &prefixes,
                                 owner_bindings,
-                            )?));
+                                consumer.as_deref(),
+                                styles.as_deref_mut(),
+                            );
+                            if let (Some(observation), Some(frame)) = (styles.as_deref_mut(), frame)
+                            {
+                                observation.finish_property(
+                                    frame,
+                                    usize::try_from(reader.buffer_position()).ok(),
+                                    parsed.is_ok(),
+                                    false,
+                                );
+                            }
+                            sect.page_borders = Some(Box::new(parsed?));
                         } else {
                             let raw = crate::text::raw_with_external_bindings(
                                 &capture_element(reader, e)?,
@@ -11104,8 +13025,18 @@ impl CT_SectPr {
                         if sect.page_number.is_none() {
                             sect.page_number =
                                 Some(Self::parse_page_number(e, &prefixes, owner_bindings, raw)?);
+                            styles_slot = Some(10);
+                            styles_assigned = true;
                         } else {
+                            let index = sect.extra_xml.len();
                             sect.push_extra_xml(raw, 6, 1);
+                            if !duplicate_page_number_storage_failed {
+                                if duplicate_page_numbers.try_reserve(1).is_err() {
+                                    duplicate_page_number_storage_failed = true;
+                                } else {
+                                    duplicate_page_numbers.push((index, false));
+                                }
+                            }
                         }
                         raw_position = (6, 1);
                     } else if is_word_element(name.as_ref(), b"sectPrChange", &prefixes) {
@@ -11124,6 +13055,16 @@ impl CT_SectPr {
                                         occurrence: 0,
                                     },
                                 );
+                                // The old change insertion moves actual earlier raw seats.
+                                for (index, _) in &mut duplicate_page_numbers {
+                                    if *index >= change_raw_index {
+                                        if let Some(next) = index.checked_add(1) {
+                                            *index = next;
+                                        } else {
+                                            duplicate_page_number_storage_failed = true;
+                                        }
+                                    }
+                                }
                             }
                             change_raw_index = sect.extra_xml.len();
                         } else {
@@ -11134,20 +13075,69 @@ impl CT_SectPr {
                         // Capture unknown start elements as raw XML
                         let position = Self::raw_child_schema_slot(name.as_ref(), &prefixes)
                             .unwrap_or(raw_position);
+                        let token_start = reader
+                            .buffer_position()
+                            .checked_sub(e.as_ref().len() as u64 + 2)
+                            .ok_or_else(Self::section_leaf_overflow)?;
                         let raw = crate::text::raw_with_external_bindings(
                             &capture_element(reader, e)?,
                             &raw_owner_bindings,
                         )?;
-                        sect.push_extra_xml(raw, position.0, position.1);
+                        if name.as_ref() == b"rdocxSectionLeaf" && !reader.get_ref().is_empty() {
+                            let begin = usize::try_from(
+                                token_start
+                                    .checked_sub(original_base)
+                                    .ok_or_else(Self::section_leaf_overflow)?,
+                            )
+                            .map_err(|_| Self::section_leaf_overflow())?;
+                            let end = usize::try_from(
+                                reader
+                                    .buffer_position()
+                                    .checked_sub(original_base)
+                                    .ok_or_else(Self::section_leaf_overflow)?,
+                            )
+                            .map_err(|_| Self::section_leaf_overflow())?;
+                            let original = original_input
+                                .get(begin..end)
+                                .ok_or_else(Self::section_leaf_overflow)?;
+                            sect.push_section_leaf(
+                                original,
+                                &leaf_bindings,
+                                ("raw", "start", false, position.0, position.1, leaf_ordinal),
+                            )?;
+                            leaf_ordinal = leaf_ordinal
+                                .checked_add(1)
+                                .ok_or_else(Self::section_leaf_overflow)?;
+                        } else {
+                            sect.push_extra_xml(raw, position.0, position.1);
+                        }
                         raw_position = position;
                     }
                 }
                 Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), b"sectPr") => {
+                    section_closed = root.is_some_and(|root| root.name() == e.name());
                     break;
                 }
                 Ok(Event::Eof) => break,
                 Err(e) => return Err(e.into()),
                 _ => {}
+            }
+            if styles_assigned
+                && let (Some(observation), Some(slot), Some(start), Ok(end)) = (
+                    styles.as_deref_mut(),
+                    styles_slot,
+                    styles_start,
+                    usize::try_from(reader.buffer_position()),
+                )
+            {
+                observation.assigned(
+                    crate::styles::StylesLayerFamily::Section,
+                    slot,
+                    occurrence,
+                    styles_item,
+                    start..end,
+                    crate::styles::StylesSelection::Selected,
+                );
             }
             buf.clear();
         }
@@ -11163,15 +13153,2633 @@ impl CT_SectPr {
                 occurrence: usize::MAX,
             });
         }
+        sect.retain_duplicate_page_number_frames(
+            &duplicate_page_numbers,
+            duplicate_page_number_storage_failed,
+            retained_page_or_columns,
+            &leaf_bindings,
+            leaf_ordinal,
+        )?;
+        if section_closed && let Some(Some(raw)) = margin_token {
+            let ordinal = if retained_page_or_columns {
+                leaf_ordinal
+                    .checked_add(duplicate_page_numbers.len())
+                    .ok_or_else(Self::section_leaf_overflow)?
+            } else {
+                leaf_ordinal
+            };
+            sect.push_section_leaf(raw, &leaf_bindings, ("pgMar", "empty", true, 5, 0, ordinal))?;
+        }
         sect.bind_story_reference_positions();
+        if let Some(output) = order_output {
+            *output = (section_closed && reference_order.admits(&sect)).then_some(reference_order);
+        }
         Ok(sect)
+    }
+
+    fn retain_duplicate_page_number_frames(
+        &mut self,
+        duplicates: &[(usize, bool)],
+        storage_failed: bool,
+        retained_page_or_columns: bool,
+        bindings: &[(String, String)],
+        mut ordinal: usize,
+    ) -> Result<()> {
+        if !retained_page_or_columns {
+            return Ok(());
+        }
+        if storage_failed {
+            return Err(Self::section_leaf_overflow());
+        }
+        for &(index, empty) in duplicates {
+            let next = ordinal
+                .checked_add(1)
+                .ok_or_else(Self::section_leaf_overflow)?;
+            if !matches!(
+                self.extra_xml_positions.get(index),
+                Some(CT_SectPrRawPosition::Schema {
+                    slot: 6,
+                    occurrence: 1
+                })
+            ) {
+                return Err(OxmlError::InvalidValue(
+                    "retained duplicate page-number seat mismatch".into(),
+                ));
+            }
+            let raw = std::mem::take(
+                self.extra_xml
+                    .get_mut(index)
+                    .ok_or_else(Self::section_leaf_overflow)?,
+            );
+            if let Err(error) = self.push_section_leaf(
+                &raw,
+                bindings,
+                (
+                    "pgNumTypeRaw",
+                    if empty { "empty" } else { "start" },
+                    false,
+                    6,
+                    1,
+                    ordinal,
+                ),
+            ) {
+                self.extra_xml[index] = raw;
+                return Err(error);
+            }
+            // The encoder appends one pair. Move it into the proven original seat.
+            let last = self.extra_xml.len() - 1;
+            self.extra_xml.swap(index, last);
+            self.extra_xml.pop();
+            self.extra_xml_positions.swap(index, last);
+            self.extra_xml_positions.pop();
+            ordinal = next;
+        }
+        Ok(())
+    }
+
+    fn section_leaf_overflow() -> OxmlError {
+        OxmlError::InvalidValue("section retained leaf arithmetic or allocation overflow".into())
+    }
+
+    fn section_original_token<'a>(
+        input: &'a [u8],
+        base: u64,
+        end: u64,
+        element: &BytesStart<'_>,
+        empty: bool,
+    ) -> Result<&'a [u8]> {
+        let end = usize::try_from(
+            end.checked_sub(base)
+                .ok_or_else(Self::section_leaf_overflow)?,
+        )
+        .map_err(|_| Self::section_leaf_overflow())?;
+        let length = element
+            .as_ref()
+            .len()
+            .checked_add(if empty { 3 } else { 2 })
+            .ok_or_else(Self::section_leaf_overflow)?;
+        let begin = end
+            .checked_sub(length)
+            .ok_or_else(Self::section_leaf_overflow)?;
+        input
+            .get(begin..end)
+            .filter(|raw| raw.starts_with(b"<") && raw.ends_with(if empty { b"/>" } else { b">" }))
+            .ok_or_else(Self::section_leaf_overflow)
+    }
+
+    fn push_section_leaf(
+        &mut self,
+        payload: &[u8],
+        bindings: &[(String, String)],
+        data: (&str, &str, bool, usize, usize, usize),
+    ) -> Result<()> {
+        let (family, event, projecting, slot, occurrence, ordinal) = data;
+        let default = bindings
+            .iter()
+            .rev()
+            .find(|(prefix, _)| prefix.is_empty())
+            .map(|(_, value)| value.as_str());
+        let mut envelope = BytesStart::new("rdocxSectionLeaf");
+        let slot_text = slot.to_string();
+        let occurrence_text = occurrence.to_string();
+        let ordinal_text = ordinal.to_string();
+        envelope.push_attribute(("family", family));
+        envelope.push_attribute(("event", event));
+        envelope.push_attribute((
+            "projection",
+            if projecting { "projecting" } else { "opaque" },
+        ));
+        envelope.push_attribute((
+            "default",
+            match default {
+                None => "absent",
+                Some("") => "empty",
+                Some(_) => "bound",
+            },
+        ));
+        envelope.push_attribute(("slot", slot_text.as_str()));
+        envelope.push_attribute(("occurrence", occurrence_text.as_str()));
+        envelope.push_attribute(("ordinal", ordinal_text.as_str()));
+        // The clearing declaration makes this DATA document parseable, without
+        // confusing absent and explicitly empty original parent defaults.
+        let mut names = Vec::new();
+        let mut values = Vec::new();
+        for (prefix, value) in bindings {
+            names.push(if prefix.is_empty() {
+                "xmlns".to_owned()
+            } else {
+                format!("xmlns:{prefix}")
+            });
+            values.push(quick_xml::escape::escape(value).into_owned());
+        }
+        if default.is_none() {
+            names.push("xmlns".to_owned());
+            values.push(String::new());
+        }
+        for (name, value) in names.iter().zip(&values) {
+            envelope.push_attribute((name.as_str(), value.as_str()));
+        }
+        let mut writer = Writer::new(Vec::new());
+        writer.write_event(Event::Start(envelope))?;
+        if family == "raw" {
+            std::io::Write::write_all(writer.get_mut(), b"<source><![CDATA[")?;
+            {
+                let mut remaining = payload;
+                while let Some(at) = remaining.windows(3).position(|bytes| bytes == b"]]>") {
+                    std::io::Write::write_all(writer.get_mut(), &remaining[..at])?;
+                    std::io::Write::write_all(writer.get_mut(), b"]]]]><![CDATA[>")?;
+                    remaining = &remaining[at + 3..];
+                }
+                std::io::Write::write_all(writer.get_mut(), remaining)?;
+            }
+            std::io::Write::write_all(writer.get_mut(), b"]]></source>")?;
+        } else {
+            std::io::Write::write_all(writer.get_mut(), payload)?;
+        }
+        writer.write_event(Event::End(BytesEnd::new("rdocxSectionLeaf")))?;
+        self.extra_xml
+            .try_reserve(1)
+            .map_err(|_| Self::section_leaf_overflow())?;
+        self.extra_xml_positions
+            .try_reserve(1)
+            .map_err(|_| Self::section_leaf_overflow())?;
+        self.extra_xml.push(writer.into_inner());
+        self.extra_xml_positions.push(CT_SectPrRawPosition::Schema {
+            slot,
+            occurrence: if matches!(family, "raw" | "pgNumTypeRaw") {
+                occurrence
+            } else {
+                usize::MAX
+            },
+        });
+        Ok(())
+    }
+
+    // The reached opening token can identify a margin even if an earlier
+    // metadata field failed validation. This does not reconsider that error.
+    fn invalid_page_margin_ordinal(
+        envelope: &BytesStart<'_>,
+        work: &mut SectionLeafWork,
+    ) -> Option<usize> {
+        let mut has_margin = false;
+        let mut other_family = false;
+        let mut seen_ordinal = false;
+        let mut ordinal = None;
+        for attribute in envelope.attributes().with_checks(false) {
+            let Ok(attribute) = attribute else { break };
+            let name = attribute.key.as_ref();
+            if !matches!(name, b"family" | b"ordinal") {
+                continue;
+            }
+            let value =
+                attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, envelope.decoder());
+            if let Ok(std::borrow::Cow::Owned(value)) = &value {
+                // Overflow is sticky, but metadata placement cannot replace
+                // the original error returned by the header decoder.
+                let _ = Self::section_leaf_capacity_work(work, value.len(), value.capacity());
+            }
+            if name == b"family" {
+                if value.is_ok_and(|value| value == "pgMar") {
+                    has_margin = true;
+                } else {
+                    other_family = true;
+                }
+            } else {
+                ordinal = if seen_ordinal {
+                    None
+                } else {
+                    value.ok().and_then(|value| value.parse::<usize>().ok())
+                };
+                seen_ordinal = true;
+            }
+        }
+        (has_margin && !other_family).then_some(ordinal.unwrap_or(usize::MAX))
+    }
+
+    // This is the sole retained-DATA traversal. The owned descriptors retain
+    // actual lexical token cuts, not a second model or an original Source right.
+    fn decode_section_leaf<'a>(
+        raw: &'a [u8],
+        actual_position: Option<&CT_SectPrRawPosition>,
+        work: &mut SectionLeafWork,
+        header: &mut Option<(u8, usize, usize, usize)>,
+        lost_read: &mut Option<(usize, usize)>,
+    ) -> Result<DecodedSectionLeaf<'a>> {
+        let invalid = || OxmlError::InvalidValue("invalid retained section leaf DATA".into());
+        let mut reader = Reader::from_reader(raw);
+        let before = reader.buffer_position() as usize;
+        let first = reader.read_event();
+        let after = reader.buffer_position() as usize;
+        let decode_header = |envelope: &BytesStart<'_>, work: &mut SectionLeafWork| -> Result<_> {
+            let mut family = None;
+            let mut event = None;
+            let mut projection = None;
+            let mut default = None;
+            let mut slot = None;
+            let mut occurrence = None;
+            let mut ordinal = None;
+            for attribute in envelope.attributes() {
+                let attribute = match attribute {
+                    Ok(attribute) => attribute,
+                    Err(error) => {
+                        work.3 = true;
+                        return Err(error.into());
+                    }
+                };
+                let name = attribute.key.as_ref();
+                if name == b"xmlns" || name.starts_with(b"xmlns:") {
+                    continue;
+                }
+                let value = match attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, envelope.decoder())
+                {
+                    Ok(value) => value,
+                    Err(error) => {
+                        work.3 = true;
+                        return Err(error.into());
+                    }
+                };
+                if let std::borrow::Cow::Owned(value) = &value {
+                    // Retain representable facts without replacing the actual
+                    // header decoder Result with metadata arithmetic failure.
+                    let initialized = work.1.checked_add(value.len());
+                    let capacity = work.2.checked_add(value.capacity());
+                    if let Some(value) = initialized {
+                        work.1 = value;
+                    } else {
+                        work.3 = true;
+                    }
+                    if let Some(value) = capacity {
+                        work.2 = value;
+                    } else {
+                        work.3 = true;
+                    }
+                }
+                match name {
+                    b"family" => {
+                        family = Some(match value.as_ref() {
+                            "raw" => 0,
+                            "pgSz" => 1,
+                            "cols" => 2,
+                            "pgNumTypeRaw" => 3,
+                            "pgMar" => SECTION_LEAF_PAGE_MARGIN,
+                            _ => return Err(invalid()),
+                        });
+                    }
+                    b"event" => {
+                        event = Some(match value.as_ref() {
+                            "empty" => true,
+                            "start" => false,
+                            _ => return Err(invalid()),
+                        })
+                    }
+                    b"projection" => {
+                        projection = Some(match value.as_ref() {
+                            "projecting" => true,
+                            "opaque" => false,
+                            _ => return Err(invalid()),
+                        })
+                    }
+                    b"default" => {
+                        default = Some(match value.as_ref() {
+                            "absent" => 0,
+                            "empty" => 1,
+                            "bound" => 2,
+                            _ => return Err(invalid()),
+                        })
+                    }
+                    b"slot" => slot = Some(value.parse::<usize>().map_err(|_| invalid())?),
+                    b"occurrence" => {
+                        occurrence = Some(value.parse::<usize>().map_err(|_| invalid())?)
+                    }
+                    b"ordinal" => ordinal = Some(value.parse::<usize>().map_err(|_| invalid())?),
+                    _ => return Err(invalid()),
+                }
+            }
+            let (family, empty, projecting, slot, occurrence, ordinal, default) = (
+                family.ok_or_else(invalid)?,
+                event.ok_or_else(invalid)?,
+                projection.ok_or_else(invalid)?,
+                slot.ok_or_else(invalid)?,
+                occurrence.ok_or_else(invalid)?,
+                ordinal.ok_or_else(invalid)?,
+                default.ok_or_else(invalid)?,
+            );
+            if family == 1 && (slot != 4 || occurrence != 0)
+                || family == 2 && (slot != 7 || occurrence != 0)
+                || family == 0 && projecting
+                || family == 2 && !projecting
+                || family == SECTION_LEAF_PAGE_MARGIN
+                    && (slot != 5
+                        || occurrence != 0
+                        || !empty
+                        || !projecting
+                        || actual_position.is_some_and(|position| {
+                            !matches!(
+                                position,
+                                CT_SectPrRawPosition::Schema {
+                                    slot: 5,
+                                    occurrence: usize::MAX,
+                                }
+                            )
+                        }))
+                || family == 3
+                    && (slot != 6
+                        || occurrence != 1
+                        || projecting
+                        || !matches!(
+                            actual_position,
+                            Some(CT_SectPrRawPosition::Schema {
+                                slot: 6,
+                                occurrence: 1
+                            })
+                        ))
+            {
+                return Err(invalid());
+            }
+            Ok((
+                family, empty, projecting, slot, occurrence, ordinal, default,
+            ))
+        };
+        let decoded_header = match first {
+            Ok(Event::Start(envelope)) if envelope.name().as_ref() == b"rdocxSectionLeaf" => {
+                let fields = decode_header(&envelope, work);
+                if fields.is_err()
+                    && let Some(ordinal) = Self::invalid_page_margin_ordinal(&envelope, work)
+                {
+                    *header = Some((SECTION_LEAF_PAGE_MARGIN, 5, 0, ordinal));
+                }
+                fields.map(
+                    |(family, empty, projecting, slot, occurrence, ordinal, default)| {
+                        (
+                            envelope, family, empty, projecting, slot, occurrence, ordinal, default,
+                        )
+                    },
+                )
+            }
+            Ok(Event::Empty(envelope)) if envelope.name().as_ref() == b"rdocxSectionLeaf" => {
+                if let Some(ordinal) = Self::invalid_page_margin_ordinal(&envelope, work) {
+                    *header = Some((SECTION_LEAF_PAGE_MARGIN, 5, 0, ordinal));
+                }
+                // The reserved envelope still requires a real enclosed payload.
+                Err(invalid())
+            }
+            Ok(_) => Err(invalid()),
+            Err(error) => {
+                work.3 = true;
+                Err(error.into())
+            }
+        };
+        if let Ok((_, family, _, _, slot, occurrence, ordinal, _)) = &decoded_header {
+            // The new tag proves an opaque raw seat, never a typed writer family.
+            *header = Some((
+                if *family == 3 { 0 } else { *family },
+                *slot,
+                *occurrence,
+                *ordinal,
+            ));
+        }
+        let read_result = Self::section_leaf_read_work(work, before, after, lost_read);
+        let (envelope, family, empty, projecting, slot, occurrence, ordinal, default) =
+            decoded_header?;
+        read_result?;
+        let mut bindings = crate::text::raw_namespace_declarations(&envelope, Some(&mut *work))?;
+        let effective_default = bindings
+            .iter()
+            .find(|(prefix, _)| prefix.is_empty())
+            .map(|(_, value)| value.as_str());
+        match (default, effective_default) {
+            (0 | 1, Some("")) | (2, Some(_)) if default != 2 || effective_default != Some("") => {}
+            _ => return Err(invalid()),
+        }
+        if default == 0 {
+            bindings.retain(|(prefix, _)| !prefix.is_empty());
+        }
+        let payload_begin = after;
+        if family == 0 {
+            // One level only. The original opaque subtree is never interpreted.
+            let body = raw
+                .get(payload_begin..)
+                .and_then(|bytes| bytes.strip_prefix(b"<source><![CDATA["))
+                .and_then(|bytes| bytes.strip_suffix(b"]]></source></rdocxSectionLeaf>"))
+                .ok_or_else(invalid)?;
+            let mut payload = Vec::new();
+            Self::reserve_section_leaf_bytes(&mut payload, body.len(), work)?;
+            let mut remaining = body;
+            while let Some(terminator) = remaining.windows(3).position(|bytes| bytes == b"]]>") {
+                let at = terminator.checked_sub(2).ok_or_else(invalid)?;
+                if remaining.get(at..at + 15) != Some(b"]]]]><![CDATA[>") {
+                    return Err(invalid());
+                }
+                Self::copy_section_leaf_bytes(&mut payload, &remaining[..at], work)?;
+                Self::copy_section_leaf_bytes(&mut payload, b"]]>", work)?;
+                remaining = &remaining[at + 15..];
+            }
+            Self::copy_section_leaf_bytes(&mut payload, remaining, work)?;
+            let external = Self::section_leaf_borrowed_bindings(&bindings, work)?;
+            let required = Self::section_namespace_uses(
+                &payload,
+                &external,
+                work,
+                Some((b"rdocxSectionLeaf", empty)),
+                lost_read,
+            )?;
+            return Ok((
+                family,
+                empty,
+                projecting,
+                slot,
+                occurrence,
+                ordinal,
+                bindings,
+                std::borrow::Cow::Owned(payload),
+                Vec::new(),
+                required,
+            ));
+        }
+        let external = Self::section_leaf_borrowed_bindings(&bindings, work)?;
+        let mut scopes = Vec::new();
+        let mut tokens = Vec::new();
+        let mut required = Vec::new();
+        let mut root_seen = false;
+        let mut root_closed = false;
+        let mut payload_end = None;
+        let mut page_attributes_modeled = false;
+        let mut page_child_content = false;
+        loop {
+            let start = reader.buffer_position() as usize;
+            let result = reader.read_event();
+            let end = reader.buffer_position() as usize;
+            Self::section_leaf_read_work(work, start, end, lost_read)?;
+            let event = result?;
+            let actual_empty = matches!(&event, Event::Empty(_));
+            match event {
+                Event::Start(element) | Event::Empty(element) => {
+                    // New duplicate records use the real decoded event, not a byte suffix.
+                    // Keep the established families' event/output behavior unchanged.
+                    let is_empty = if matches!(family, 3 | SECTION_LEAF_PAGE_MARGIN) {
+                        actual_empty
+                    } else {
+                        raw.get(end.saturating_sub(2)..end) == Some(b"/>")
+                    };
+                    if root_closed {
+                        return Err(invalid());
+                    }
+                    let declarations =
+                        crate::text::raw_namespace_declarations(&element, Some(&mut *work))?;
+                    crate::text::record_external_bindings_used(
+                        &element,
+                        &scopes,
+                        &declarations,
+                        &external,
+                        &mut required,
+                        Some(&mut *work),
+                    )?;
+                    if !root_seen {
+                        root_seen = true;
+                        let prefixes = crate::numbering::property_scalar_prefixes(
+                            &element,
+                            &external,
+                            Some(&mut *work),
+                        )?;
+                        if is_empty != empty
+                            || !is_word_element(
+                                element.name().as_ref(),
+                                match family {
+                                    1 => b"pgSz".as_slice(),
+                                    2 => b"cols".as_slice(),
+                                    3 => b"pgNumType".as_slice(),
+                                    SECTION_LEAF_PAGE_MARGIN => b"pgMar".as_slice(),
+                                    _ => return Err(invalid()),
+                                },
+                                &prefixes,
+                            )
+                        {
+                            return Err(invalid());
+                        }
+                        if family == 1 {
+                            page_attributes_modeled =
+                                page_size_attributes_are_modeled(&element, &prefixes)?;
+                        } else if family == SECTION_LEAF_PAGE_MARGIN
+                            && !complete_page_margin_attributes(&element, &prefixes)
+                        {
+                            return Err(invalid());
+                        }
+                    } else if family == 1 {
+                        page_child_content = true;
+                    }
+                    let prior_capacity = tokens.capacity();
+                    tokens
+                        .try_reserve(1)
+                        .map_err(|_| Self::section_leaf_overflow())?;
+                    let capacity = (tokens.capacity() - prior_capacity)
+                        .checked_mul(std::mem::size_of::<(
+                            std::ops::Range<usize>,
+                            BytesStart<'a>,
+                            usize,
+                            bool,
+                        )>())
+                        .ok_or_else(Self::section_leaf_overflow)?;
+                    Self::section_leaf_capacity_work(work, 0, capacity)?;
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<(std::ops::Range<usize>, BytesStart<'a>, usize, bool)>(
+                        ),
+                        0,
+                    )?;
+                    tokens.push((
+                        start - payload_begin..end - payload_begin,
+                        element,
+                        scopes.len(),
+                        is_empty,
+                    ));
+                    if is_empty && scopes.is_empty() {
+                        root_closed = true;
+                        payload_end = Some(end);
+                    }
+                    if !is_empty {
+                        let before = scopes.capacity();
+                        scopes.try_reserve(1).map_err(|_| {
+                            work.3 = true;
+                            Self::section_leaf_overflow()
+                        })?;
+                        Self::section_leaf_capacity_work(
+                            work,
+                            0,
+                            (scopes.capacity() - before)
+                                .checked_mul(std::mem::size_of::<Vec<(String, String)>>())
+                                .ok_or_else(Self::section_leaf_overflow)?,
+                        )?;
+                        scopes.push(declarations);
+                        Self::section_leaf_capacity_work(
+                            work,
+                            std::mem::size_of::<Vec<(String, String)>>(),
+                            0,
+                        )?;
+                    }
+                }
+                Event::End(element) => {
+                    if scopes.is_empty() {
+                        if element.name().as_ref() != b"rdocxSectionLeaf" || !root_closed {
+                            return Err(invalid());
+                        }
+                        let result = reader.read_event();
+                        let final_end = reader.buffer_position() as usize;
+                        Self::section_leaf_read_work(work, end, final_end, lost_read)?;
+                        if !matches!(result?, Event::Eof) {
+                            return Err(invalid());
+                        }
+                        break;
+                    }
+                    scopes.pop();
+                    if scopes.is_empty() {
+                        root_closed = true;
+                        payload_end = Some(end);
+                    }
+                }
+                Event::Eof => return Err(invalid()),
+                Event::Text(text) if text.as_ref().iter().all(u8::is_ascii_whitespace) => {}
+                Event::CData(text)
+                    if root_seen
+                        && !root_closed
+                        && text.as_ref().iter().all(u8::is_ascii_whitespace) => {}
+                Event::Comment(_) | Event::PI(_) if root_seen && !root_closed => {}
+                Event::Text(_) | Event::CData(_) | Event::GeneralRef(_)
+                    if root_seen && !root_closed =>
+                {
+                    page_child_content = true;
+                }
+                _ => return Err(invalid()),
+            }
+        }
+        let payload = raw
+            .get(payload_begin..payload_end.ok_or_else(invalid)?)
+            .ok_or_else(invalid)?;
+        if family == 1 && projecting != (empty || page_attributes_modeled && !page_child_content) {
+            return Err(invalid());
+        }
+        // Raw output moves its owned payload. Meter the new family's actual copy
+        // here rather than hiding a borrowed-to-owned allocation after dispatch.
+        let payload = if family == 3 {
+            let mut owned = Vec::new();
+            Self::copy_section_leaf_bytes(&mut owned, payload, work)?;
+            std::borrow::Cow::Owned(owned)
+        } else {
+            std::borrow::Cow::Borrowed(payload)
+        };
+        Ok((
+            if family == 3 { 0 } else { family },
+            empty,
+            projecting,
+            slot,
+            occurrence,
+            ordinal,
+            bindings,
+            payload,
+            tokens,
+            required,
+        ))
+    }
+
+    fn section_leaf_borrowed_bindings<'a>(
+        bindings: &'a [(String, String)],
+        work: &mut SectionLeafWork,
+    ) -> Result<Vec<(&'a str, &'a str)>> {
+        let mut borrowed = Vec::new();
+        borrowed.try_reserve_exact(bindings.len()).map_err(|_| {
+            work.3 = true;
+            Self::section_leaf_overflow()
+        })?;
+        let size = std::mem::size_of::<(&str, &str)>();
+        Self::section_leaf_capacity_work(
+            work,
+            0,
+            borrowed
+                .capacity()
+                .checked_mul(size)
+                .ok_or_else(Self::section_leaf_overflow)?,
+        )?;
+        for (prefix, uri) in bindings {
+            borrowed.push((prefix.as_str(), uri.as_str()));
+            Self::section_leaf_capacity_work(work, size, 0)?;
+        }
+        Ok(borrowed)
+    }
+
+    fn record_section_column_interval(
+        intervals: &mut Vec<(usize, std::ops::Range<usize>, bool)>,
+        item: usize,
+        range: std::ops::Range<usize>,
+        direct: bool,
+        work: &mut SectionLeafWork,
+    ) -> Result<()> {
+        let before = intervals.capacity();
+        intervals.try_reserve(1).map_err(|_| {
+            work.3 = true;
+            Self::section_leaf_overflow()
+        })?;
+        let size = std::mem::size_of::<(usize, std::ops::Range<usize>, bool)>();
+        Self::section_leaf_capacity_work(
+            work,
+            0,
+            (intervals.capacity() - before)
+                .checked_mul(size)
+                .ok_or_else(Self::section_leaf_overflow)?,
+        )?;
+        intervals.push((item, range, direct));
+        Self::section_leaf_capacity_work(work, size, 0)
+    }
+
+    fn section_leaf_output_key(
+        &self,
+        index: usize,
+        family: u8,
+        ordinal: usize,
+    ) -> Option<(usize, usize, usize)> {
+        if family == 1 {
+            return Some((8, 0, ordinal));
+        }
+        if family == 2 {
+            return Some((20, 0, ordinal));
+        }
+        if family == SECTION_LEAF_PAGE_MARGIN {
+            return Some((10, 0, ordinal));
+        }
+        let position = self.extra_xml_positions.get(index)?;
+        let (slot, occurrence) = match position {
+            CT_SectPrRawPosition::Header {
+                preceding,
+                following,
+            } => {
+                let boundary = following
+                    .as_ref()
+                    .and_then(|anchor| anchor.resolve(&self.header_refs))
+                    .or_else(|| {
+                        preceding
+                            .as_ref()
+                            .and_then(|anchor| anchor.resolve(&self.header_refs))
+                            .and_then(|index| index.checked_add(1))
+                    })
+                    .unwrap_or(self.header_refs.len());
+                return Some((0, boundary, index));
+            }
+            CT_SectPrRawPosition::Footer {
+                preceding,
+                following,
+            } => {
+                let boundary = following
+                    .as_ref()
+                    .and_then(|anchor| anchor.resolve(&self.footer_refs))
+                    .or_else(|| {
+                        preceding
+                            .as_ref()
+                            .and_then(|anchor| anchor.resolve(&self.footer_refs))
+                            .and_then(|index| index.checked_add(1))
+                    })
+                    .unwrap_or(self.footer_refs.len());
+                return Some((1, boundary, index));
+            }
+            CT_SectPrRawPosition::Schema { slot, occurrence } => (*slot, *occurrence),
+        };
+        let key = match (slot, occurrence) {
+            (0, boundary) => return Some((0, boundary.min(self.header_refs.len()), index)),
+            (1, boundary) => return Some((1, boundary.min(self.footer_refs.len()), index)),
+            (2, 0) => 3,
+            (2, 1) => 5,
+            (3, 0) => 7,
+            (4, 0) => 9,
+            (5, 0) => 11,
+            (5, 1) => 13,
+            (5, 2) => 15,
+            (5, 3) => 17,
+            (6, 1) => 19,
+            (7, 0) => 21,
+            (7, 1) => 23,
+            (8, 0) => 25,
+            (8, 1) => 27,
+            (8, 2) => 29,
+            (9, 0) => 30,
+            _ => return None,
+        };
+        Some((key, 0, index))
+    }
+
+    // Reconcile only one already completed columns row at the Source conflict
+    // seat. All three output components commit together after actual validation.
+    fn close_source_columns_row(
+        row: &mut SectionLeafRow,
+        required: &mut Vec<(String, Option<String>)>,
+        frames: SectionLeafFrames<'_>,
+        intervals: Option<&mut Vec<SectionColumnInterval>>,
+        work: &mut SectionLeafWork,
+        lost_read: &mut Option<(usize, usize)>,
+    ) -> Result<bool> {
+        let attempt = (|| -> Result<bool> {
+            if row.1 != 2 || row.2 != 7 || row.3 != 0 {
+                return Ok(false);
+            }
+            let Ok(payload) = &row.5 else {
+                return Ok(false);
+            };
+            let mut external = Vec::new();
+            external.try_reserve_exact(required.len()).map_err(|_| {
+                work.3 = true;
+                Self::section_leaf_overflow()
+            })?;
+            let capacity = external
+                .capacity()
+                .checked_mul(std::mem::size_of::<(&str, &str)>())
+                .ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+            Self::section_leaf_capacity_work(work, 0, capacity)?;
+            for (prefix, uri) in required.iter() {
+                let Some(uri) = uri else { return Ok(false) };
+                external.push((prefix.as_str(), uri.as_str()));
+                Self::section_leaf_capacity_work(work, std::mem::size_of::<(&str, &str)>(), 0)?;
+            }
+            let mut reader = Reader::from_reader(payload.as_slice());
+            let event = reader.read_event();
+            let opening_end = reader.buffer_position() as usize;
+            Self::section_leaf_read_work(work, 0, opening_end, lost_read)?;
+            let (root, empty) = match event? {
+                Event::Start(root) => (root, false),
+                Event::Empty(root) => (root, true),
+                _ => return Ok(false),
+            };
+            let prefixes =
+                crate::numbering::property_scalar_prefixes(&root, &external, Some(&mut *work))?;
+            if !is_word_element(root.name().as_ref(), b"cols", &prefixes) {
+                return Ok(false);
+            }
+            let local = crate::text::raw_namespace_declarations(&root, Some(&mut *work))?;
+            let name = root.name();
+            let actual = Self::section_namespace_uses(
+                payload,
+                &external,
+                work,
+                Some((name.as_ref(), empty)),
+                lost_read,
+            )?;
+            if actual.len() != required.len()
+                || actual
+                    .iter()
+                    .any(|fact| required.iter().filter(|other| *other == fact).count() != 1)
+            {
+                return Ok(false);
+            }
+            let mut closed = Vec::new();
+            closed.try_reserve_exact(required.len()).map_err(|_| {
+                work.3 = true;
+                Self::section_leaf_overflow()
+            })?;
+            let capacity = closed
+                .capacity()
+                .checked_mul(std::mem::size_of::<usize>())
+                .ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+            Self::section_leaf_capacity_work(work, 0, capacity)?;
+            let mut declarations = Vec::new();
+            for (index, (prefix, uri)) in required.iter().enumerate() {
+                let Some(uri) = uri.as_deref() else {
+                    return Ok(false);
+                };
+                let conflict = if let Some((_, current)) =
+                    frames.0.iter().find(|(known, _)| known == prefix)
+                {
+                    current != uri
+                } else {
+                    frames.1.iter().any(|(known, _)| known == prefix)
+                };
+                if !conflict {
+                    continue;
+                }
+                // An original external use cannot borrow a locally rebound root.
+                if local.iter().any(|(known, _)| known == prefix) {
+                    return Ok(false);
+                }
+                let escaped = quick_xml::escape::escape(uri);
+                if let std::borrow::Cow::Owned(value) = &escaped {
+                    Self::section_leaf_capacity_work(work, value.len(), value.capacity())?;
+                }
+                Self::copy_section_leaf_bytes(&mut declarations, b" xmlns", work)?;
+                if !prefix.is_empty() {
+                    Self::copy_section_leaf_bytes(&mut declarations, b":", work)?;
+                    Self::copy_section_leaf_bytes(&mut declarations, prefix.as_bytes(), work)?;
+                }
+                Self::copy_section_leaf_bytes(&mut declarations, b"=\"", work)?;
+                Self::copy_section_leaf_bytes(&mut declarations, escaped.as_bytes(), work)?;
+                Self::copy_section_leaf_bytes(&mut declarations, b"\"", work)?;
+                closed.push(index);
+                Self::section_leaf_capacity_work(work, std::mem::size_of::<usize>(), 0)?;
+            }
+            if closed.is_empty() {
+                return Ok(false);
+            }
+            let at = opening_end
+                .checked_sub(if empty { 2 } else { 1 })
+                .ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+            if payload.get(at..).is_none()
+                || payload.get(opening_end.saturating_sub(1)) != Some(&b'>')
+                || empty && payload.get(at) != Some(&b'/')
+            {
+                return Ok(false);
+            }
+            let total = payload
+                .len()
+                .checked_add(declarations.len())
+                .ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+            let mut candidate = Vec::new();
+            Self::reserve_section_leaf_bytes(&mut candidate, total, work)?;
+            Self::copy_section_leaf_bytes(&mut candidate, &payload[..at], work)?;
+            Self::copy_section_leaf_bytes(&mut candidate, &declarations, work)?;
+            Self::copy_section_leaf_bytes(&mut candidate, &payload[at..], work)?;
+            // Check the actual emitted URI values too. Escaping alone does not
+            // prove XML attribute normalization preserved every namespace URI.
+            let mut verify = Reader::from_reader(candidate.as_slice());
+            let event = verify.read_event();
+            let verified_end = verify.buffer_position() as usize;
+            Self::section_leaf_read_work(work, 0, verified_end, lost_read)?;
+            let verified = match event? {
+                Event::Start(root) if !empty => root,
+                Event::Empty(root) if empty => root,
+                _ => return Ok(false),
+            };
+            let emitted = crate::text::raw_namespace_declarations(&verified, Some(&mut *work))?;
+            for &index in &closed {
+                let (prefix, uri) = &required[index];
+                if emitted
+                    .iter()
+                    .filter(|(name, value)| name == prefix && Some(value) == uri.as_ref())
+                    .count()
+                    != 1
+                {
+                    return Ok(false);
+                }
+            }
+            let next_required = Self::section_namespace_uses(
+                &candidate,
+                &external,
+                work,
+                Some((name.as_ref(), empty)),
+                lost_read,
+            )?;
+            if next_required.len() != required.len() - closed.len()
+                || required.iter().enumerate().any(|(index, fact)| {
+                    !closed.contains(&index)
+                        && next_required.iter().filter(|other| *other == fact).count() != 1
+                })
+            {
+                return Ok(false);
+            }
+            let mut shifted = Vec::new();
+            for (item, range, direct) in intervals
+                .as_ref()
+                .map(|rows| rows.as_slice())
+                .unwrap_or(&[])
+            {
+                if range.start >= range.end || range.end > payload.len() {
+                    return Ok(false);
+                }
+                let range = if range.start >= at {
+                    let start = range.start.checked_add(declarations.len()).ok_or_else(|| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                    let end = range.end.checked_add(declarations.len()).ok_or_else(|| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                    start..end
+                } else if range.end <= at {
+                    range.clone()
+                } else {
+                    return Ok(false);
+                };
+                if range.end > candidate.len() {
+                    return Ok(false);
+                }
+                Self::record_section_column_interval(&mut shifted, *item, range, *direct, work)?;
+            }
+            drop(external);
+            // No fallible operation follows the local three-component commit.
+            row.5 = Ok(candidate);
+            *required = next_required;
+            if let Some(intervals) = intervals {
+                *intervals = shifted;
+            }
+            Ok(true)
+        })();
+        match attempt {
+            Err(_) if !work.3 => Ok(false), // Keep the original semantic conflict.
+            result => result,
+        }
+    }
+
+    fn section_leaf_common_failure(
+        &self,
+        rows: &mut Vec<SectionLeafRow>,
+        failure: &mut SectionLeafFailure,
+        error: OxmlError,
+        work: &mut SectionLeafWork,
+    ) {
+        work.3 = true;
+        if failure.is_none() {
+            let first = self.extra_xml.iter().position(|raw| {
+                raw.strip_prefix(b"<rdocxSectionLeaf")
+                    .is_some_and(|tail| tail.first().is_some_and(u8::is_ascii_whitespace))
+            });
+            if let Some(first) = first {
+                let placement = rows
+                    .iter()
+                    .filter_map(|(index, family, slot, occurrence, ordinal, _)| {
+                        self.section_leaf_output_key(*index, *family, *ordinal)
+                            .map(|key| (key, (*index, *family, *slot, *occurrence, *ordinal)))
+                    })
+                    .min_by_key(|(key, _)| *key)
+                    .map(|(_, placement)| placement);
+                *failure = Some((first, placement, Some(error), (0, 0)));
+            }
+        }
+        // A shared frame that could not be represented cannot authorize any
+        // retained payload. Keep its actual numeric prefix and pending failure.
+        rows.clear();
+    }
+
+    fn section_leaf_merge_bindings(
+        inherited: &[(&str, &str)],
+        local: &[(String, String)],
+        work: &mut SectionLeafWork,
+    ) -> Result<Vec<(String, String)>> {
+        let mut bindings = Vec::new();
+        bindings
+            .try_reserve(
+                inherited
+                    .len()
+                    .checked_add(local.len())
+                    .ok_or_else(Self::section_leaf_overflow)?,
+            )
+            .map_err(|_| {
+                work.3 = true;
+                Self::section_leaf_overflow()
+            })?;
+        Self::section_leaf_capacity_work(
+            work,
+            0,
+            bindings
+                .capacity()
+                .checked_mul(std::mem::size_of::<(String, String)>())
+                .ok_or_else(Self::section_leaf_overflow)?,
+        )?;
+        for (prefix, uri) in inherited.iter().copied().chain(
+            local
+                .iter()
+                .map(|(prefix, uri)| (prefix.as_str(), uri.as_str())),
+        ) {
+            bindings.retain(|(known, _)| known != prefix);
+            let prefix = prefix.to_owned();
+            Self::section_leaf_capacity_work(work, prefix.len(), prefix.capacity())?;
+            let uri = uri.to_owned();
+            Self::section_leaf_capacity_work(work, uri.len(), uri.capacity())?;
+            bindings.push((prefix, uri));
+            Self::section_leaf_capacity_work(work, std::mem::size_of::<(String, String)>(), 0)?;
+        }
+        Ok(bindings)
+    }
+
+    fn reserve_section_leaf_reads(work: &mut SectionLeafWork, additional: usize) -> Result<()> {
+        let before = work.0.capacity();
+        if work.0.try_reserve(additional).is_err() {
+            work.3 = true;
+            return Err(Self::section_leaf_overflow());
+        }
+        let growth =
+            (work.0.capacity() - before).checked_mul(std::mem::size_of::<(usize, usize)>());
+        if let Some(total) = growth.and_then(|growth| work.2.checked_add(growth)) {
+            work.2 = total;
+        } else {
+            work.3 = true;
+        }
+        // Successful reservation still permits retaining the actual pair when
+        // only its separate numeric observation overflowed.
+        Ok(())
+    }
+
+    fn reserve_section_leaf_outputs(
+        rows: &mut Vec<SectionLeafRow>,
+        additional: usize,
+        work: &mut SectionLeafWork,
+    ) -> Result<()> {
+        let before = rows.capacity();
+        if rows.try_reserve(additional).is_err() {
+            work.3 = true;
+            return Err(Self::section_leaf_overflow());
+        }
+        let growth = rows.capacity().checked_sub(before).and_then(|n| {
+            n.checked_mul(std::mem::size_of::<(
+                usize,
+                u8,
+                usize,
+                usize,
+                usize,
+                Result<Vec<u8>>,
+            )>())
+        });
+        match growth {
+            Some(growth) => Self::section_leaf_capacity_work(work, 0, growth),
+            None => {
+                work.3 = true;
+                Err(Self::section_leaf_overflow())
+            }
+        }
+    }
+
+    fn reserve_section_leaf_bytes(
+        bytes: &mut Vec<u8>,
+        additional: usize,
+        work: &mut SectionLeafWork,
+    ) -> Result<()> {
+        let before = bytes.capacity();
+        if bytes.try_reserve(additional).is_err() {
+            work.3 = true;
+            return Err(Self::section_leaf_overflow());
+        }
+        Self::section_leaf_capacity_work(work, 0, bytes.capacity() - before)
+    }
+
+    fn copy_section_leaf_bytes(
+        output: &mut Vec<u8>,
+        bytes: &[u8],
+        work: &mut SectionLeafWork,
+    ) -> Result<()> {
+        Self::reserve_section_leaf_bytes(output, bytes.len(), work)?;
+        output.extend_from_slice(bytes);
+        Self::section_leaf_capacity_work(work, bytes.len(), 0)
+    }
+
+    fn section_leaf_failure(
+        failure: &mut SectionLeafFailure,
+        index: usize,
+        header: Option<(u8, usize, usize, usize)>,
+        error: OxmlError,
+        lost_read: Option<(usize, usize)>,
+        work: &mut SectionLeafWork,
+    ) {
+        work.3 = true;
+        if failure.is_none() {
+            let lost = lost_read
+                .map(|(before, after)| (1usize, after.saturating_sub(before)))
+                .unwrap_or((0, 0));
+            *failure = Some((
+                index,
+                header.map(|(family, slot, occurrence, ordinal)| {
+                    (index, family, slot, occurrence, ordinal)
+                }),
+                Some(error),
+                lost,
+            ));
+        }
+    }
+
+    fn section_leaf_failure_at(
+        failure: &mut SectionLeafFailure,
+        family: u8,
+        index: Option<usize>,
+    ) -> Result<()> {
+        if let Some((_, Some((entry, actual, _, _, _)), error, _)) = failure
+            && *actual == family
+            && index.is_none_or(|index| index == *entry)
+            && let Some(error) = error.take()
+        {
+            return Err(error);
+        }
+        Ok(())
+    }
+
+    fn section_leaf_capacity_work(
+        work: &mut SectionLeafWork,
+        initialized: usize,
+        capacity: usize,
+    ) -> Result<()> {
+        let next_initialized = work.1.checked_add(initialized);
+        let next_capacity = work.2.checked_add(capacity);
+        if let Some(value) = next_initialized {
+            work.1 = value;
+        } else {
+            work.3 = true;
+        }
+        if let Some(value) = next_capacity {
+            work.2 = value;
+        } else {
+            work.3 = true;
+        }
+        if work.3 {
+            Err(Self::section_leaf_overflow())
+        } else {
+            Ok(())
+        }
+    }
+
+    fn section_leaf_read_work(
+        work: &mut SectionLeafWork,
+        before: usize,
+        after: usize,
+        lost_read: &mut Option<(usize, usize)>,
+    ) -> Result<()> {
+        *lost_read = Some((before, after));
+        if after < before {
+            work.3 = true;
+            return Err(Self::section_leaf_overflow());
+        }
+        Self::reserve_section_leaf_reads(work, 1)?;
+        // Retain this actually attempted read even if its separate numeric
+        // allocation handback overflows immediately afterward.
+        work.0.push((before, after));
+        *lost_read = None;
+        Self::section_leaf_capacity_work(work, std::mem::size_of::<(usize, usize)>(), 0)
+    }
+
+    // Called only for attributes already validated by the sole DATA traversal.
+    // Ranges include the owned preceding whitespace, so removal leaves every
+    // unrelated spelling and quote byte intact.
+    fn patch_section_leaf_attributes(
+        raw: &[u8],
+        edits: &[(&str, Option<String>)],
+        prefixes: &[String],
+        _local: &str,
+        fallback: &str,
+        inserted: &mut Vec<String>,
+        work: &mut SectionLeafWork,
+    ) -> Result<Vec<u8>> {
+        if edits.is_empty() {
+            let mut output = Vec::new();
+            Self::copy_section_leaf_bytes(&mut output, raw, work)?;
+            return Ok(output);
+        }
+        let (tag_end, attributes) = start_tag_attributes(raw).ok_or_else(|| {
+            work.3 = true;
+            Self::section_leaf_overflow()
+        })?;
+        Self::section_leaf_capacity_work(
+            work,
+            attributes
+                .len()
+                .checked_mul(std::mem::size_of::<AttributeSpans>())
+                .ok_or_else(Self::section_leaf_overflow)?,
+            attributes
+                .capacity()
+                .checked_mul(std::mem::size_of::<AttributeSpans>())
+                .ok_or_else(Self::section_leaf_overflow)?,
+        )?;
+        let mut output = Vec::new();
+        Self::reserve_section_leaf_bytes(&mut output, raw.len(), work)?;
+        let mut cursor = 0usize;
+        let mut assigned = Vec::new();
+        assigned.try_reserve_exact(edits.len()).map_err(|_| {
+            work.3 = true;
+            Self::section_leaf_overflow()
+        })?;
+        Self::section_leaf_capacity_work(
+            work,
+            0,
+            assigned
+                .capacity()
+                .checked_mul(std::mem::size_of::<bool>())
+                .ok_or_else(Self::section_leaf_overflow)?,
+        )?;
+        assigned.resize(edits.len(), false);
+        Self::section_leaf_capacity_work(
+            work,
+            assigned
+                .len()
+                .checked_mul(std::mem::size_of::<bool>())
+                .ok_or_else(Self::section_leaf_overflow)?,
+            0,
+        )?;
+        for (name, value_cut, full) in attributes {
+            if let Some((index, (_, value))) = edits.iter().enumerate().find(|(_, (key, _))| {
+                is_word_attribute(&raw[name.clone()], key.as_bytes(), prefixes)
+            }) {
+                assigned[index] = true;
+                if let Some(value) = value {
+                    Self::copy_section_leaf_bytes(
+                        &mut output,
+                        &raw[cursor..value_cut.start],
+                        work,
+                    )?;
+                    let escaped = quick_xml::escape::escape(value);
+                    if let std::borrow::Cow::Owned(value) = &escaped {
+                        Self::section_leaf_capacity_work(work, value.len(), value.capacity())?;
+                    }
+                    Self::copy_section_leaf_bytes(&mut output, escaped.as_bytes(), work)?;
+                    cursor = value_cut.end;
+                } else {
+                    Self::copy_section_leaf_bytes(&mut output, &raw[cursor..full.start], work)?;
+                    cursor = full.end;
+                }
+            }
+        }
+        let insertion = if raw.get(tag_end.wrapping_sub(1)) == Some(&b'/') {
+            tag_end - 1
+        } else {
+            tag_end
+        };
+        Self::copy_section_leaf_bytes(&mut output, &raw[cursor..insertion], work)?;
+        for ((key, value), assigned) in edits.iter().zip(assigned) {
+            if !assigned && let Some(value) = value {
+                let prefix = prefixes
+                    .iter()
+                    .find(|prefix| !prefix.is_empty() && !prefix.starts_with('\0'))
+                    .map(String::as_str)
+                    .unwrap_or(fallback);
+                let (_, local_attributes) = start_tag_attributes(raw).ok_or_else(|| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    local_attributes
+                        .len()
+                        .checked_mul(std::mem::size_of::<AttributeSpans>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                    local_attributes
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<AttributeSpans>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                let declared = local_attributes.iter().any(|(name, _, _)| {
+                    raw[name.clone()].strip_prefix(b"xmlns:") == Some(prefix.as_bytes())
+                });
+                if !declared && !inserted.iter().any(|known| known == prefix) {
+                    let before = inserted.capacity();
+                    inserted.try_reserve(1).map_err(|_| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                    Self::section_leaf_capacity_work(
+                        work,
+                        0,
+                        (inserted.capacity() - before)
+                            .checked_mul(std::mem::size_of::<String>())
+                            .ok_or_else(Self::section_leaf_overflow)?,
+                    )?;
+                    let name = prefix.to_owned();
+                    Self::section_leaf_capacity_work(work, name.len(), name.capacity())?;
+                    inserted.push(name);
+                    Self::section_leaf_capacity_work(work, std::mem::size_of::<String>(), 0)?;
+                }
+                Self::copy_section_leaf_bytes(&mut output, b" ", work)?;
+                Self::copy_section_leaf_bytes(&mut output, prefix.as_bytes(), work)?;
+                Self::copy_section_leaf_bytes(&mut output, b":", work)?;
+                Self::copy_section_leaf_bytes(&mut output, key.as_bytes(), work)?;
+                Self::copy_section_leaf_bytes(&mut output, b"=\"", work)?;
+                let escaped = quick_xml::escape::escape(value);
+                if let std::borrow::Cow::Owned(value) = &escaped {
+                    Self::section_leaf_capacity_work(work, value.len(), value.capacity())?;
+                }
+                Self::copy_section_leaf_bytes(&mut output, escaped.as_bytes(), work)?;
+                Self::copy_section_leaf_bytes(&mut output, b"\"", work)?;
+            }
+        }
+        Self::copy_section_leaf_bytes(&mut output, &raw[insertion..], work)?;
+        Ok(output)
+    }
+
+    fn section_leaf_outputs(
+        &self,
+        work: &mut SectionLeafWork,
+        bindings_used: &mut SectionLeafBindingRows,
+        column_intervals: &mut SectionColumnIntervals,
+        failure: &mut SectionLeafFailure,
+    ) -> Vec<SectionLeafRow> {
+        let mut decoded = Vec::new();
+        let mut masks = Vec::new();
+        let mut output = Vec::new();
+        let mut ordinals = Vec::new();
+        for (index, raw) in self.extra_xml.iter().enumerate() {
+            if !raw
+                .strip_prefix(b"<rdocxSectionLeaf")
+                .is_some_and(|tail| tail.first().is_some_and(u8::is_ascii_whitespace))
+            {
+                continue;
+            }
+            let mut header = None;
+            let mut lost_read = None;
+            // New duplicate records need the actual current aligned public seat,
+            // not just the slot asserted by their private encoded header.
+            let actual_position = (self.extra_xml_positions.len() == self.extra_xml.len())
+                .then(|| self.extra_xml_positions.get(index))
+                .flatten();
+            let entry =
+                Self::decode_section_leaf(raw, actual_position, work, &mut header, &mut lost_read);
+            let margin_ordinal = match header {
+                Some((SECTION_LEAF_PAGE_MARGIN, _, _, ordinal)) => Some(ordinal),
+                _ => None,
+            };
+            if work.3 {
+                let error = entry.err().unwrap_or_else(Self::section_leaf_overflow);
+                Self::section_leaf_failure(failure, index, header, error, lost_read, work);
+                break;
+            }
+            let row = (index, entry, margin_ordinal);
+            let row_size = std::mem::size_of_val(&row);
+            let needed = decoded.len().checked_add(1);
+            let reserved = (|| -> Result<()> {
+                let needed = needed.ok_or_else(Self::section_leaf_overflow)?;
+                let before = decoded.capacity();
+                decoded
+                    .try_reserve(1)
+                    .map_err(|_| Self::section_leaf_overflow())?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    (decoded.capacity() - before)
+                        .checked_mul(row_size)
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                let before = masks.capacity();
+                masks
+                    .try_reserve(needed)
+                    .map_err(|_| Self::section_leaf_overflow())?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    (masks.capacity() - before)
+                        .checked_mul(std::mem::size_of::<[bool; 3]>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                let before = ordinals.capacity();
+                ordinals
+                    .try_reserve(needed)
+                    .map_err(|_| Self::section_leaf_overflow())?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    (ordinals.capacity() - before)
+                        .checked_mul(std::mem::size_of::<usize>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                Self::reserve_section_leaf_outputs(&mut output, needed, work)?;
+                let before = bindings_used.capacity();
+                bindings_used
+                    .try_reserve(needed)
+                    .map_err(|_| Self::section_leaf_overflow())?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    (bindings_used.capacity() - before)
+                        .checked_mul(std::mem::size_of::<(usize, Vec<(String, Option<String>)>)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                let before = column_intervals.capacity();
+                column_intervals
+                    .try_reserve(needed)
+                    .map_err(|_| Self::section_leaf_overflow())?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    (column_intervals.capacity() - before)
+                        .checked_mul(std::mem::size_of::<(
+                            usize,
+                            Vec<(usize, std::ops::Range<usize>, bool)>,
+                        )>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                Ok(())
+            })();
+            if let Err(error) = reserved {
+                let error = row.1.err().unwrap_or(error);
+                Self::section_leaf_failure(failure, index, header, error, lost_read, work);
+                break;
+            }
+            decoded.push(row);
+            if let Err(error) = Self::section_leaf_capacity_work(work, row_size, 0) {
+                Self::section_leaf_failure(failure, index, header, error, lost_read, work);
+                break;
+            }
+        }
+        // The different per-field and whole-last laws use only the same
+        // traversal's actual decoded events, never another Reader or model tape.
+        let mut baseline = Self::empty();
+        let mut last_page = [None; 3];
+        let mut last_cols = None;
+        let mut last_projecting_page = None;
+        for (entry_index, (index, entry, _)) in decoded.iter_mut().enumerate() {
+            if failure.as_ref().is_some_and(|(first, ..)| *index >= *first) {
+                break;
+            }
+            let header =
+                entry
+                    .as_ref()
+                    .ok()
+                    .map(|(family, _, _, slot, occurrence, ordinal, ..)| {
+                        (*family, *slot, *occurrence, *ordinal)
+                    });
+            let mut mask = [false; 3];
+            let parsed = (|| -> Result<()> {
+                let Ok((family, _, projecting, _, _, _, bindings, _, tokens, required)) = entry
+                else {
+                    return Ok(());
+                };
+                if !*projecting || *family == SECTION_LEAF_PAGE_MARGIN {
+                    return Ok(());
+                }
+                let required_before = required.capacity();
+                required
+                    .try_reserve(
+                        tokens
+                            .len()
+                            .checked_add(1)
+                            .ok_or_else(Self::section_leaf_overflow)?,
+                    )
+                    .map_err(|_| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    (required.capacity() - required_before)
+                        .checked_mul(std::mem::size_of::<(String, Option<String>)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                let (_, root, _, _) = tokens.first().ok_or_else(Self::section_leaf_overflow)?;
+                let external = Self::section_leaf_borrowed_bindings(bindings, work)?;
+                let prefixes =
+                    crate::numbering::property_scalar_prefixes(root, &external, Some(&mut *work))?;
+                if *family == 1 {
+                    last_projecting_page = Some(entry_index);
+                    Self::parse_page_size_attributes(&mut baseline, root, &prefixes)?;
+                    for attribute in root.attributes() {
+                        let attribute = attribute?;
+                        for (field, key) in [b"w".as_slice(), b"h".as_slice(), b"orient".as_slice()]
+                            .iter()
+                            .enumerate()
+                        {
+                            if is_word_attribute(attribute.key.as_ref(), key, &prefixes) {
+                                mask[field] = true;
+                                last_page[field] = Some(entry_index);
+                            }
+                        }
+                    }
+                } else if *family == 2 {
+                    let mut cols = Self::parse_cols_attrs(root, &prefixes)?;
+                    for (_, token, _, empty) in tokens.iter().skip(1) {
+                        let child_prefixes = word_prefixes_at(token, &prefixes, Some(&mut *work))?;
+                        if !*empty
+                            || !is_word_element(token.name().as_ref(), b"col", &child_prefixes)
+                        {
+                            continue;
+                        }
+                        let mut width = None;
+                        let mut space = None;
+                        for attribute in token.attributes() {
+                            let attribute = attribute?;
+                            let value = std::str::from_utf8(&attribute.value)?;
+                            if is_word_attribute(attribute.key.as_ref(), b"w", &child_prefixes) {
+                                width = Some(Twips(parse_integer_measurement(
+                                    token.name().as_ref(),
+                                    attribute.key.as_ref(),
+                                    value,
+                                )?));
+                            } else if is_word_attribute(
+                                attribute.key.as_ref(),
+                                b"space",
+                                &child_prefixes,
+                            ) {
+                                space = Some(Twips(parse_integer_measurement(
+                                    token.name().as_ref(),
+                                    attribute.key.as_ref(),
+                                    value,
+                                )?));
+                            }
+                        }
+                        let before = cols.columns.capacity();
+                        cols.columns.try_reserve(1).map_err(|_| {
+                            work.3 = true;
+                            Self::section_leaf_overflow()
+                        })?;
+                        Self::section_leaf_capacity_work(
+                            work,
+                            0,
+                            (cols.columns.capacity() - before)
+                                .checked_mul(std::mem::size_of::<CT_Column>())
+                                .ok_or_else(Self::section_leaf_overflow)?,
+                        )?;
+                        cols.columns.push(CT_Column { width, space });
+                        Self::section_leaf_capacity_work(
+                            work,
+                            std::mem::size_of::<CT_Column>(),
+                            0,
+                        )?;
+                    }
+                    baseline.columns = Some(cols);
+                    last_cols = Some(entry_index);
+                }
+                Ok(())
+            })();
+            if let Err(error) = parsed {
+                if work.3 {
+                    Self::section_leaf_failure(failure, *index, header, error, None, work);
+                    break;
+                }
+                *entry = Err(error);
+            }
+            masks.push(mask);
+            if let Err(error) =
+                Self::section_leaf_capacity_work(work, std::mem::size_of::<[bool; 3]>(), 0)
+            {
+                Self::section_leaf_failure(failure, *index, header, error, None, work);
+                break;
+            }
+        }
+        let page_changed = [
+            self.page_width != baseline.page_width,
+            self.page_height != baseline.page_height,
+            self.orientation != baseline.orientation,
+        ];
+        let page_values = [
+            self.page_width.map(|v| v.0.to_string()),
+            self.page_height.map(|v| v.0.to_string()),
+            self.orientation.map(|v| v.to_str().to_owned()),
+        ];
+        for value in page_values.iter().flatten() {
+            // Record all representable actual scalar-owner facts. Any overflow
+            // stays invalid and cannot qualify this operation.
+            let initialized = work.1.checked_add(value.len());
+            let capacity = work.2.checked_add(value.capacity());
+            if let Some(value) = initialized {
+                work.1 = value;
+            } else {
+                work.3 = true;
+            }
+            if let Some(value) = capacity {
+                work.2 = value;
+            } else {
+                work.3 = true;
+            }
+        }
+        let mut has_margin = false;
+        for (entry_index, (index, entry, margin_ordinal)) in decoded.into_iter().enumerate() {
+            if failure.as_ref().is_some_and(|(first, ..)| index >= *first) {
+                break;
+            }
+            let (
+                family,
+                empty,
+                projecting,
+                slot,
+                occurrence,
+                ordinal,
+                bindings,
+                payload,
+                tokens,
+                mut required,
+            ) = match entry {
+                Ok(entry) => entry,
+                Err(error) => {
+                    if let Some(ordinal) = margin_ordinal {
+                        output.push((index, SECTION_LEAF_PAGE_MARGIN, 5, 0, ordinal, Err(error)));
+                        continue;
+                    }
+                    let (slot, occurrence) = match self.extra_xml_positions.get(index) {
+                        Some(CT_SectPrRawPosition::Schema { slot, occurrence }) => {
+                            (*slot, *occurrence)
+                        }
+                        _ => (9, 0),
+                    };
+                    output.push((
+                        index,
+                        if slot == 4 && occurrence == usize::MAX {
+                            1
+                        } else if slot == 7 && occurrence == usize::MAX {
+                            2
+                        } else {
+                            0
+                        },
+                        slot,
+                        occurrence,
+                        usize::MAX,
+                        Err(error),
+                    ));
+                    continue;
+                }
+            };
+            let duplicate_margin =
+                family == SECTION_LEAF_PAGE_MARGIN && std::mem::replace(&mut has_margin, true);
+            if ordinals.contains(&ordinal) || duplicate_margin {
+                let reason = if duplicate_margin {
+                    "duplicate section page-margin DATA"
+                } else {
+                    "duplicate section leaf DATA ordinal"
+                };
+                output.push((
+                    index,
+                    family,
+                    slot,
+                    occurrence,
+                    ordinal,
+                    Err(OxmlError::InvalidValue(reason.into())),
+                ));
+                continue;
+            }
+            ordinals.push(ordinal);
+            if let Err(error) =
+                Self::section_leaf_capacity_work(work, std::mem::size_of::<usize>(), 0)
+            {
+                Self::section_leaf_failure(
+                    failure,
+                    index,
+                    Some((family, slot, occurrence, ordinal)),
+                    error,
+                    None,
+                    work,
+                );
+                break;
+            }
+            let mut inserted = Vec::new();
+            let mut emitted_columns = Vec::new();
+            let result = (|| -> Result<Vec<u8>> {
+                if family == 0 {
+                    return Ok(payload.into_owned());
+                }
+                if family == 1 && !projecting {
+                    if last_page.iter().all(Option::is_none)
+                        && page_values
+                            .iter()
+                            .zip(page_changed)
+                            .any(|(value, changed)| changed && value.is_some())
+                    {
+                        return Err(OxmlError::InvalidValue(
+                            "opaque-only page size cannot own an authored attribute".into(),
+                        ));
+                    }
+                    let mut retained = Vec::new();
+                    Self::copy_section_leaf_bytes(&mut retained, &payload, work)?;
+                    return Ok(retained);
+                }
+                let (_, root, _, _) = tokens.first().ok_or_else(Self::section_leaf_overflow)?;
+                let external = Self::section_leaf_borrowed_bindings(&bindings, work)?;
+                let prefixes =
+                    crate::numbering::property_scalar_prefixes(root, &external, Some(&mut *work))?;
+                if family == SECTION_LEAF_PAGE_MARGIN {
+                    let mut prior = Self::empty();
+                    Self::parse_page_margin_attributes(&mut prior, root, &prefixes)?;
+                    if self.page_margin_values() != prior.page_margin_values() {
+                        return Ok(Vec::new());
+                    }
+                    let mut bytes = Vec::new();
+                    Self::copy_section_leaf_bytes(&mut bytes, &payload, work)?;
+                    return Ok(bytes);
+                }
+                let fallback = crate::text::generated_word_name(&external)?.render();
+                Self::section_leaf_capacity_work(work, fallback.len(), fallback.capacity())?;
+                if family == 1 {
+                    let mut edits = Vec::new();
+                    edits.try_reserve_exact(3).map_err(|_| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                    Self::section_leaf_capacity_work(
+                        work,
+                        0,
+                        edits
+                            .capacity()
+                            .checked_mul(std::mem::size_of::<(&str, Option<String>)>())
+                            .ok_or_else(Self::section_leaf_overflow)?,
+                    )?;
+                    for (field, key) in ["w", "h", "orient"].iter().enumerate() {
+                        if !page_changed[field] {
+                            continue;
+                        }
+                        let owns = masks[entry_index][field];
+                        let selected = last_page[field] == Some(entry_index)
+                            || last_page[field].is_none()
+                                && last_projecting_page == Some(entry_index);
+                        if owns || selected {
+                            let value = if selected {
+                                page_values[field].clone()
+                            } else {
+                                None
+                            };
+                            if let Some(value) = &value {
+                                Self::section_leaf_capacity_work(
+                                    work,
+                                    value.len(),
+                                    value.capacity(),
+                                )?;
+                            }
+                            edits.push((*key, value));
+                            Self::section_leaf_capacity_work(
+                                work,
+                                std::mem::size_of::<(&str, Option<String>)>(),
+                                0,
+                            )?;
+                        }
+                    }
+                    let root_cut = &tokens[0].0;
+                    let patched = Self::patch_section_leaf_attributes(
+                        &payload[root_cut.clone()],
+                        &edits,
+                        &prefixes,
+                        "pgSz",
+                        &fallback,
+                        &mut inserted,
+                        work,
+                    )?;
+                    let mut result = Vec::new();
+                    Self::copy_section_leaf_bytes(&mut result, &payload[..root_cut.start], work)?;
+                    Self::copy_section_leaf_bytes(&mut result, &patched, work)?;
+                    Self::copy_section_leaf_bytes(&mut result, &payload[root_cut.end..], work)?;
+                    return Ok(result);
+                }
+                if self.columns.is_none() {
+                    return Ok(Vec::new());
+                }
+                if last_cols != Some(entry_index) {
+                    let mut retained = Vec::new();
+                    Self::copy_section_leaf_bytes(&mut retained, &payload, work)?;
+                    return Ok(retained);
+                }
+                if self.columns == baseline.columns {
+                    let mut item = 0usize;
+                    for (cut, token, depth, token_empty) in tokens.iter().skip(1) {
+                        let child_prefixes = word_prefixes_at(token, &prefixes, Some(&mut *work))?;
+                        if *token_empty
+                            && is_word_element(token.name().as_ref(), b"col", &child_prefixes)
+                        {
+                            Self::record_section_column_interval(
+                                &mut emitted_columns,
+                                item,
+                                cut.clone(),
+                                *depth == 1,
+                                work,
+                            )?;
+                            item = item
+                                .checked_add(1)
+                                .ok_or_else(Self::section_leaf_overflow)?;
+                        }
+                    }
+                    let mut retained = Vec::new();
+                    Self::copy_section_leaf_bytes(&mut retained, &payload, work)?;
+                    return Ok(retained);
+                }
+                let current = self
+                    .columns
+                    .as_ref()
+                    .ok_or_else(Self::section_leaf_overflow)?;
+                let prior = baseline
+                    .columns
+                    .as_ref()
+                    .ok_or_else(Self::section_leaf_overflow)?;
+                let mut edits = Vec::new();
+                edits.try_reserve_exact(4).map_err(|_| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    edits
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<(&str, Option<String>)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                if current.num != prior.num {
+                    edits.push(("num", current.num.map(|v| v.to_string())));
+                }
+                if current.space != prior.space {
+                    edits.push(("space", current.space.map(|v| v.0.to_string())));
+                }
+                if current.equal_width != prior.equal_width {
+                    edits.push((
+                        "equalWidth",
+                        current
+                            .equal_width
+                            .map(|v| if v { "1" } else { "0" }.to_owned()),
+                    ));
+                }
+                if current.sep != prior.sep {
+                    edits.push((
+                        "sep",
+                        current.sep.map(|v| if v { "1" } else { "0" }.to_owned()),
+                    ));
+                }
+                for (_, value) in &edits {
+                    if let Some(value) = value {
+                        Self::section_leaf_capacity_work(work, value.len(), value.capacity())?;
+                    }
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<(&str, Option<String>)>(),
+                        0,
+                    )?;
+                }
+                let mut substitutions = Vec::new();
+                substitutions
+                    .try_reserve(
+                        tokens
+                            .len()
+                            .checked_add(1)
+                            .ok_or_else(Self::section_leaf_overflow)?,
+                    )
+                    .map_err(|_| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    substitutions
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<(std::ops::Range<usize>, Vec<u8>)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                substitutions.push((
+                    tokens[0].0.clone(),
+                    Self::patch_section_leaf_attributes(
+                        &payload[tokens[0].0.clone()],
+                        &edits,
+                        &prefixes,
+                        "cols",
+                        &fallback,
+                        &mut inserted,
+                        work,
+                    )?,
+                ));
+                Self::section_leaf_capacity_work(
+                    work,
+                    std::mem::size_of::<(std::ops::Range<usize>, Vec<u8>)>(),
+                    0,
+                )?;
+                let mut child_index = 0usize;
+                let mut child_cuts = Vec::new();
+                child_cuts.try_reserve(tokens.len()).map_err(|_| {
+                    work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    child_cuts
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<(usize, std::ops::Range<usize>, bool)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                for (cut, token, depth, token_empty) in tokens.iter().skip(1) {
+                    let child_prefixes = word_prefixes_at(token, &prefixes, Some(&mut *work))?;
+                    if !*token_empty
+                        || !is_word_element(token.name().as_ref(), b"col", &child_prefixes)
+                    {
+                        continue;
+                    }
+                    child_cuts.push((child_index, cut.clone(), *depth == 1));
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<(usize, std::ops::Range<usize>, bool)>(),
+                        0,
+                    )?;
+                    if let Some(current_child) = current.columns.get(child_index) {
+                        let prior_child = prior
+                            .columns
+                            .get(child_index)
+                            .ok_or_else(Self::section_leaf_overflow)?;
+                        let mut edits = Vec::new();
+                        edits.try_reserve_exact(2).map_err(|_| {
+                            work.3 = true;
+                            Self::section_leaf_overflow()
+                        })?;
+                        Self::section_leaf_capacity_work(
+                            work,
+                            0,
+                            edits
+                                .capacity()
+                                .checked_mul(std::mem::size_of::<(&str, Option<String>)>())
+                                .ok_or_else(Self::section_leaf_overflow)?,
+                        )?;
+                        if current_child.width != prior_child.width {
+                            edits.push(("w", current_child.width.map(|v| v.0.to_string())));
+                        }
+                        if current_child.space != prior_child.space {
+                            edits.push(("space", current_child.space.map(|v| v.0.to_string())));
+                        }
+                        for (_, value) in &edits {
+                            if let Some(value) = value {
+                                Self::section_leaf_capacity_work(
+                                    work,
+                                    value.len(),
+                                    value.capacity(),
+                                )?;
+                            }
+                            Self::section_leaf_capacity_work(
+                                work,
+                                std::mem::size_of::<(&str, Option<String>)>(),
+                                0,
+                            )?;
+                        }
+                        substitutions.push((
+                            cut.clone(),
+                            Self::patch_section_leaf_attributes(
+                                &payload[cut.clone()],
+                                &edits,
+                                &child_prefixes,
+                                "col",
+                                &fallback,
+                                &mut inserted,
+                                work,
+                            )?,
+                        ));
+                    } else {
+                        substitutions.push((cut.clone(), Vec::new()));
+                    }
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<(std::ops::Range<usize>, Vec<u8>)>(),
+                        0,
+                    )?;
+                    child_index = child_index
+                        .checked_add(1)
+                        .ok_or_else(Self::section_leaf_overflow)?;
+                }
+                let mut appended = Vec::new();
+                let mut appended_cuts = Vec::new();
+                let mut append_in_root = None;
+                let root_qname = root.name();
+                let root_name = std::str::from_utf8(root_qname.as_ref())?;
+                let prefix = root_name
+                    .rsplit_once(':')
+                    .map(|(prefix, _)| prefix)
+                    .unwrap_or("");
+                let attribute_prefix = prefixes
+                    .iter()
+                    .find(|p| !p.is_empty() && !p.starts_with('\0'))
+                    .map(String::as_str)
+                    .unwrap_or(&fallback);
+                if current.columns.len() > child_index
+                    && !inserted.iter().any(|prefix| prefix == attribute_prefix)
+                {
+                    let before = inserted.capacity();
+                    inserted.try_reserve(1).map_err(|_| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                    Self::section_leaf_capacity_work(
+                        work,
+                        0,
+                        (inserted.capacity() - before)
+                            .checked_mul(std::mem::size_of::<String>())
+                            .ok_or_else(Self::section_leaf_overflow)?,
+                    )?;
+                    let owned = attribute_prefix.to_owned();
+                    Self::section_leaf_capacity_work(work, owned.len(), owned.capacity())?;
+                    inserted.push(owned);
+                    Self::section_leaf_capacity_work(work, std::mem::size_of::<String>(), 0)?;
+                }
+                appended_cuts
+                    .try_reserve_exact(current.columns.len().saturating_sub(child_index))
+                    .map_err(|_| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                Self::section_leaf_capacity_work(
+                    work,
+                    0,
+                    appended_cuts
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<(usize, std::ops::Range<usize>)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                let mut scalar = itoa::Buffer::new();
+                for (item, child) in current.columns.iter().enumerate().skip(child_index) {
+                    let before = appended.len();
+                    Self::copy_section_leaf_bytes(&mut appended, b"<", work)?;
+                    if !prefix.is_empty() {
+                        Self::copy_section_leaf_bytes(&mut appended, prefix.as_bytes(), work)?;
+                        Self::copy_section_leaf_bytes(&mut appended, b":", work)?;
+                    }
+                    Self::copy_section_leaf_bytes(&mut appended, b"col", work)?;
+                    for (key, value) in [
+                        (b"w".as_slice(), child.width),
+                        (b"space".as_slice(), child.space),
+                    ] {
+                        if let Some(value) = value {
+                            Self::copy_section_leaf_bytes(&mut appended, b" ", work)?;
+                            Self::copy_section_leaf_bytes(
+                                &mut appended,
+                                attribute_prefix.as_bytes(),
+                                work,
+                            )?;
+                            Self::copy_section_leaf_bytes(&mut appended, b":", work)?;
+                            Self::copy_section_leaf_bytes(&mut appended, key, work)?;
+                            Self::copy_section_leaf_bytes(&mut appended, b"=\"", work)?;
+                            Self::copy_section_leaf_bytes(
+                                &mut appended,
+                                scalar.format(value.0).as_bytes(),
+                                work,
+                            )?;
+                            Self::copy_section_leaf_bytes(&mut appended, b"\"", work)?;
+                        }
+                    }
+                    Self::copy_section_leaf_bytes(&mut appended, b"/>", work)?;
+                    appended_cuts.push((item, before..appended.len()));
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<(usize, std::ops::Range<usize>)>(),
+                        0,
+                    )?;
+                }
+                if !appended.is_empty() {
+                    if empty {
+                        let (_, root_bytes) = &mut substitutions[0];
+                        if !root_bytes.ends_with(b"/>") {
+                            return Err(Self::section_leaf_overflow());
+                        }
+                        root_bytes.truncate(root_bytes.len() - 2);
+                        Self::copy_section_leaf_bytes(root_bytes, b">", work)?;
+                        append_in_root = Some(root_bytes.len());
+                        Self::copy_section_leaf_bytes(root_bytes, &appended, work)?;
+                        Self::copy_section_leaf_bytes(root_bytes, b"</", work)?;
+                        Self::copy_section_leaf_bytes(root_bytes, root_name.as_bytes(), work)?;
+                        Self::copy_section_leaf_bytes(root_bytes, b">", work)?;
+                    } else {
+                        let end = payload
+                            .windows(2)
+                            .rposition(|bytes| bytes == b"</")
+                            .ok_or_else(Self::section_leaf_overflow)?;
+                        substitutions.push((end..end, appended));
+                        Self::section_leaf_capacity_work(
+                            work,
+                            std::mem::size_of::<(std::ops::Range<usize>, Vec<u8>)>(),
+                            0,
+                        )?;
+                    }
+                }
+                substitutions.sort_by_key(|(cut, _)| cut.start);
+                let mut result = Vec::new();
+                let mut cursor = 0usize;
+                for (cut, bytes) in substitutions {
+                    if cut.start < cursor {
+                        return Err(Self::section_leaf_overflow());
+                    }
+                    Self::copy_section_leaf_bytes(&mut result, &payload[cursor..cut.start], work)?;
+                    let before = result.len();
+                    if !bytes.is_empty()
+                        && let Some((item, _, direct)) =
+                            child_cuts.iter().find(|(_, source, _)| *source == cut)
+                    {
+                        Self::record_section_column_interval(
+                            &mut emitted_columns,
+                            *item,
+                            before
+                                ..before
+                                    .checked_add(bytes.len())
+                                    .ok_or_else(Self::section_leaf_overflow)?,
+                            *direct,
+                            work,
+                        )?;
+                    }
+                    let append_base = if cut == tokens[0].0 {
+                        append_in_root
+                            .map(|offset| {
+                                before
+                                    .checked_add(offset)
+                                    .ok_or_else(Self::section_leaf_overflow)
+                            })
+                            .transpose()?
+                    } else if cut.is_empty() {
+                        Some(before)
+                    } else {
+                        None
+                    };
+                    if let Some(base) = append_base {
+                        for (item, relative) in &appended_cuts {
+                            Self::record_section_column_interval(
+                                &mut emitted_columns,
+                                *item,
+                                base.checked_add(relative.start)
+                                    .ok_or_else(Self::section_leaf_overflow)?
+                                    ..base
+                                        .checked_add(relative.end)
+                                        .ok_or_else(Self::section_leaf_overflow)?,
+                                true,
+                                work,
+                            )?;
+                        }
+                    }
+                    Self::copy_section_leaf_bytes(&mut result, &bytes, work)?;
+                    cursor = cut.end;
+                }
+                Self::copy_section_leaf_bytes(&mut result, &payload[cursor..], work)?;
+                Ok(result)
+            })();
+            if work.3 {
+                let error = result.err().unwrap_or_else(Self::section_leaf_overflow);
+                Self::section_leaf_failure(
+                    failure,
+                    index,
+                    Some((family, slot, occurrence, ordinal)),
+                    error,
+                    None,
+                    work,
+                );
+                break;
+            }
+            let completed = (|| -> Result<()> {
+                for prefix in inserted {
+                    if !required.iter().any(|(known, _)| known == &prefix) {
+                        let uri = W_NS.to_owned();
+                        Self::section_leaf_capacity_work(work, uri.len(), uri.capacity())?;
+                        required.push((prefix, Some(uri)));
+                        Self::section_leaf_capacity_work(
+                            work,
+                            std::mem::size_of::<(String, Option<String>)>(),
+                            0,
+                        )?;
+                    }
+                }
+                if family != SECTION_LEAF_PAGE_MARGIN
+                    || result.as_ref().is_ok_and(|bytes| !bytes.is_empty())
+                {
+                    bindings_used.push((index, required));
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<(usize, Vec<(String, Option<String>)>)>(),
+                        0,
+                    )?;
+                }
+                if result.is_ok() && !emitted_columns.is_empty() {
+                    column_intervals.push((index, emitted_columns));
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<(usize, Vec<(usize, std::ops::Range<usize>, bool)>)>(),
+                        0,
+                    )?;
+                }
+                Ok(())
+            })();
+            if let Err(error) = completed {
+                let error = result.err().unwrap_or(error);
+                Self::section_leaf_failure(
+                    failure,
+                    index,
+                    Some((family, slot, occurrence, ordinal)),
+                    error,
+                    None,
+                    work,
+                );
+                break;
+            }
+            output.push((index, family, slot, occurrence, ordinal, result));
+            if let Err(error) =
+                Self::section_leaf_capacity_work(work, std::mem::size_of::<SectionLeafRow>(), 0)
+            {
+                Self::section_leaf_failure(
+                    failure,
+                    index,
+                    Some((family, slot, occurrence, ordinal)),
+                    error,
+                    None,
+                    work,
+                );
+                break;
+            }
+        }
+        output
+    }
+
+    fn section_namespace_uses(
+        raw: &[u8],
+        frame: &[(&str, &str)],
+        work: &mut SectionLeafWork,
+        required_root: Option<(&[u8], bool)>,
+        lost_read: &mut Option<(usize, usize)>,
+    ) -> Result<Vec<(String, Option<String>)>> {
+        let mut reader = Reader::from_reader(raw);
+        let mut scopes = Vec::new();
+        let mut required = Vec::new();
+        let mut roots = 0usize;
+        let mut complete = false;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let result = reader.read_event();
+            let after = reader.buffer_position() as usize;
+            Self::section_leaf_read_work(work, before, after, lost_read)?;
+            match result? {
+                Event::Start(element) => {
+                    if scopes.is_empty() {
+                        roots = roots
+                            .checked_add(1)
+                            .ok_or_else(Self::section_leaf_overflow)?;
+                        if let Some((name, empty)) = required_root
+                            && (roots != 1 || empty || element.name().as_ref() != name)
+                        {
+                            return Err(OxmlError::InvalidValue(
+                                "invalid opaque section DATA root".into(),
+                            ));
+                        }
+                    }
+                    let local =
+                        crate::text::raw_namespace_declarations(&element, Some(&mut *work))?;
+                    crate::text::record_external_bindings_used(
+                        &element,
+                        &scopes,
+                        &local,
+                        frame,
+                        &mut required,
+                        Some(&mut *work),
+                    )?;
+                    let before = scopes.capacity();
+                    scopes.try_reserve(1).map_err(|_| {
+                        work.3 = true;
+                        Self::section_leaf_overflow()
+                    })?;
+                    Self::section_leaf_capacity_work(
+                        work,
+                        0,
+                        (scopes.capacity() - before)
+                            .checked_mul(std::mem::size_of::<Vec<(String, String)>>())
+                            .ok_or_else(Self::section_leaf_overflow)?,
+                    )?;
+                    scopes.push(local);
+                    Self::section_leaf_capacity_work(
+                        work,
+                        std::mem::size_of::<Vec<(String, String)>>(),
+                        0,
+                    )?;
+                }
+                Event::Empty(element) => {
+                    if scopes.is_empty() {
+                        roots = roots
+                            .checked_add(1)
+                            .ok_or_else(Self::section_leaf_overflow)?;
+                        complete = true;
+                        if let Some((name, empty)) = required_root
+                            && (roots != 1 || !empty || element.name().as_ref() != name)
+                        {
+                            return Err(OxmlError::InvalidValue(
+                                "invalid opaque section DATA root".into(),
+                            ));
+                        }
+                    }
+                    let local =
+                        crate::text::raw_namespace_declarations(&element, Some(&mut *work))?;
+                    crate::text::record_external_bindings_used(
+                        &element,
+                        &scopes,
+                        &local,
+                        frame,
+                        &mut required,
+                        Some(&mut *work),
+                    )?;
+                }
+                Event::End(_) => {
+                    scopes.pop();
+                    if scopes.is_empty() {
+                        complete = true;
+                    }
+                }
+                Event::Eof => {
+                    if required_root.is_some() && (roots != 1 || !complete) {
+                        return Err(OxmlError::InvalidValue(
+                            "incomplete opaque section DATA".into(),
+                        ));
+                    }
+                    break;
+                }
+                Event::Text(text) if text.as_ref().iter().all(u8::is_ascii_whitespace) => {}
+                Event::Text(_)
+                | Event::CData(_)
+                | Event::GeneralRef(_)
+                | Event::Comment(_)
+                | Event::PI(_)
+                    if required_root.is_some() && scopes.is_empty() =>
+                {
+                    return Err(OxmlError::InvalidValue(
+                        "auxiliary opaque section DATA content".into(),
+                    ));
+                }
+                Event::Decl(_) | Event::DocType(_) if required_root.is_some() => {
+                    return Err(OxmlError::InvalidValue(
+                        "opaque section DATA declaration".into(),
+                    ));
+                }
+                _ => {}
+            }
+        }
+        Ok(required)
+    }
+
+    fn section_leaf_namespace_result(
+        result: Result<Vec<(String, Option<String>)>>,
+        index: usize,
+        lost: Option<(usize, usize)>,
+        failure: &mut SectionLeafFailure,
+        work: &mut SectionLeafWork,
+    ) -> Result<Vec<(String, Option<String>)>> {
+        match result {
+            Ok(result) => Ok(result),
+            Err(error) => {
+                if let Some((before, after)) = lost {
+                    work.3 = true;
+                    if let Some((_, _, _, receipts)) = failure {
+                        if let Some(calls) = receipts.0.checked_add(1) {
+                            receipts.0 = calls;
+                        } else {
+                            work.3 = true;
+                        }
+                        if let Some(bytes) = after
+                            .checked_sub(before)
+                            .and_then(|bytes| receipts.1.checked_add(bytes))
+                        {
+                            receipts.1 = bytes;
+                        } else {
+                            work.3 = true;
+                        }
+                    } else {
+                        Self::section_leaf_failure(
+                            failure,
+                            index,
+                            None,
+                            error,
+                            Some((before, after)),
+                            work,
+                        );
+                        return Err(failure
+                            .as_mut()
+                            .and_then(|(_, _, error, _)| error.take())
+                            .expect("stored original namespace error"));
+                    }
+                }
+                Err(error)
+            }
+        }
+    }
+
+    // This is current pre-overlay OUTPUT meaning, never historical Source custody.
+    // Each dependency needs its own unique actual physical root declaration.
+    fn section_root_covers_namespace_uses(
+        required: &[(String, Option<String>)],
+        root_declarations_before: &[(String, String)],
+    ) -> bool {
+        required.iter().all(|(prefix, uri)| {
+            let Some(uri) = uri else {
+                return false;
+            };
+            let mut declarations = root_declarations_before
+                .iter()
+                .filter(|(candidate, _)| candidate == prefix);
+            declarations
+                .next()
+                .is_some_and(|(_, declared)| declared == uri)
+                && declarations.next().is_none()
+        })
+    }
+
+    fn write_section_raw<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        index: usize,
+        context: &crate::text::PropertyReplayContext<'_>,
+        replay: &mut SectionLeafReplay<'_, '_>,
+    ) -> Result<()> {
+        let leaf = &mut *replay.leaves;
+        let before_frame = replay.before_frame;
+        let before_known = replay.before_known;
+        let work = &mut *replay.work;
+        let failure = &mut *replay.failure;
+        Self::section_leaf_failure_at(failure, 0, Some(index))?;
+        if failure.is_some()
+            && !leaf.iter().any(|(candidate, ..)| *candidate == index)
+            && self.extra_xml[index]
+                .strip_prefix(b"<rdocxSectionLeaf")
+                .is_some_and(|tail| tail.first().is_some_and(u8::is_ascii_whitespace))
+        {
+            return Ok(());
+        }
+        let mut data_payload = false;
+        let row = leaf.iter().position(|(candidate, ..)| *candidate == index);
+        let raw = if let Some(row) = row {
+            if leaf[row].1 != 0 {
+                return Ok(());
+            }
+            data_payload = true;
+            if leaf[row].5.is_err() {
+                return Err(std::mem::replace(&mut leaf[row].5, Ok(Vec::new())).unwrap_err());
+            }
+            leaf[row]
+                .5
+                .as_ref()
+                .expect("checked semantic result")
+                .as_slice()
+        } else {
+            self.extra_xml[index].as_slice()
+        };
+        if leaf.iter().any(Self::section_leaf_has_output_context) && !data_payload {
+            let mut lost_read = None;
+            let prior = Self::section_namespace_uses(raw, before_frame, work, None, &mut lost_read);
+            let prior =
+                Self::section_leaf_namespace_result(prior, index, lost_read, failure, work)?;
+            if !before_known
+                && !prior.is_empty()
+                && !Self::section_root_covers_namespace_uses(
+                    &prior,
+                    replay.root_declarations_before,
+                )
+            {
+                return Err(OxmlError::InvalidValue(
+                    "ordinary raw section sibling has unavailable original output bindings".into(),
+                ));
+            }
+            let snapshot = crate::text::emitted_bindings();
+            let destination = snapshot.genuine_bindings_for(raw);
+            // Same token grammar, no reinterpretation of markers in raw output.
+            let current =
+                Self::section_namespace_uses(raw, &destination, work, None, &mut lost_read);
+            let current =
+                Self::section_leaf_namespace_result(current, index, lost_read, failure, work)?;
+            if prior != current {
+                return Err(OxmlError::InvalidValue(
+                    "section namespace overlay changes an ordinary raw sibling".into(),
+                ));
+            }
+        }
+        context.write_raw(writer, raw)
+    }
+
+    fn section_leaf_has_output_context(row: &SectionLeafRow) -> bool {
+        row.1 != SECTION_LEAF_PAGE_MARGIN || row.5.as_ref().is_ok_and(|bytes| !bytes.is_empty())
+    }
+
+    fn write_section_leaves<W: std::io::Write>(
+        writer: &mut Writer<W>,
+        family: u8,
+        leaf: &mut [SectionLeafRow],
+        context: &crate::text::PropertyReplayContext<'_>,
+        column_intervals: &[(usize, Vec<SectionColumnInterval>)],
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        failure: &mut SectionLeafFailure,
+    ) -> Result<bool> {
+        let present = leaf
+            .iter()
+            .any(|row| row.1 == family && Self::section_leaf_has_output_context(row));
+        let mut previous = None;
+        loop {
+            let next = leaf
+                .iter()
+                .enumerate()
+                .filter(|(row, (_, candidate, _, _, ordinal, _))| {
+                    *candidate == family
+                        && previous.is_none_or(|previous| (*ordinal, *row) > previous)
+                })
+                .min_by_key(|(row, (_, _, _, _, ordinal, _))| (*ordinal, *row))
+                .map(|(row, (index, _, _, _, ordinal, _))| (row, *index, *ordinal));
+            let Some((row, index, ordinal)) = next else {
+                break;
+            };
+            if failure.as_ref().is_some_and(|(_, placement, _, _)| {
+                placement.is_some_and(|(_, actual, _, _, pending)| {
+                    actual == family && pending <= ordinal
+                })
+            }) {
+                Self::section_leaf_failure_at(failure, family, None)?;
+            }
+            previous = Some((ordinal, row));
+            if leaf[row].5.is_err() {
+                return Err(std::mem::replace(&mut leaf[row].5, Ok(Vec::new())).unwrap_err());
+            }
+            let bytes = leaf[row].5.as_ref().expect("checked semantic result");
+            if !bytes.is_empty() {
+                let before = styles.as_ref().map(|observer| observer.position.get());
+                context.write_raw(writer, bytes)?;
+                if let (Some(observer), Some(before), Some((_, intervals))) = (
+                    styles.as_deref_mut(),
+                    before,
+                    column_intervals
+                        .iter()
+                        .find(|(candidate, _)| *candidate == index),
+                ) {
+                    for (item, relative, direct) in intervals {
+                        if !*direct {
+                            observer.layer.decline();
+                            continue;
+                        }
+                        if let (Some(start), Some(end)) = (
+                            before.checked_add(relative.start),
+                            before.checked_add(relative.end),
+                        ) {
+                            observer.layer.emitted(
+                                crate::styles::StylesLayerFamily::Columns,
+                                0,
+                                Some(*item),
+                                start,
+                                end,
+                            );
+                        } else {
+                            observer.layer.invalid_coordinates();
+                        }
+                    }
+                }
+            }
+        }
+        Self::section_leaf_failure_at(failure, family, None)?;
+        Ok(present)
     }
 
     fn parse_page_size_attributes(
         sect: &mut Self,
         element: &BytesStart<'_>,
         word_prefixes: &[String],
-    ) -> Result<()> {
+    ) -> Result<bool> {
+        let mut assigned = false;
         for attribute in element.attributes() {
             let attribute = attribute?;
             let key = attribute.key.as_ref();
@@ -11179,20 +15787,36 @@ impl CT_SectPr {
             let measurement = || parse_integer_measurement(element.name().as_ref(), key, value);
             if is_word_attribute(key, b"w", word_prefixes) {
                 sect.page_width = Some(Twips(measurement()?));
+                assigned = true;
             } else if is_word_attribute(key, b"h", word_prefixes) {
                 sect.page_height = Some(Twips(measurement()?));
+                assigned = true;
             } else if is_word_attribute(key, b"orient", word_prefixes) {
                 sect.orientation = ST_PageOrientation::from_str(value).ok();
+                assigned = true;
             }
         }
-        Ok(())
+        Ok(assigned)
+    }
+
+    fn page_margin_values(&self) -> [Option<Twips>; 7] {
+        [
+            self.margin_top,
+            self.margin_right,
+            self.margin_bottom,
+            self.margin_left,
+            self.gutter,
+            self.header_distance,
+            self.footer_distance,
+        ]
     }
 
     fn parse_page_margin_attributes(
         sect: &mut Self,
         element: &BytesStart<'_>,
         word_prefixes: &[String],
-    ) -> Result<()> {
+    ) -> Result<bool> {
+        let mut assigned = false;
         for attribute in element.attributes() {
             let attribute = attribute?;
             let key = attribute.key.as_ref();
@@ -11223,8 +15847,9 @@ impl CT_SectPr {
                 key,
                 value,
             )?));
+            assigned = true;
         }
-        Ok(())
+        Ok(assigned)
     }
 
     fn parse_story_reference(
@@ -11509,40 +16134,74 @@ impl CT_SectPr {
         Ok(borders)
     }
 
-    fn parse_page_borders(
+    fn parse_page_borders_with_styles_observation(
         reader: &mut Reader<&[u8]>,
         e: &BytesStart,
         word_prefixes: &[String],
         owner_bindings: &[(String, String)],
+        consumer_bindings: Option<&[(String, String)]>,
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
     ) -> Result<CT_PageBorders> {
         let mut borders = Self::parse_page_border_attrs(e, word_prefixes)?;
+        if let Some(consumer) = consumer_bindings {
+            crate::properties::close_property_attribute_scope(
+                e,
+                owner_bindings,
+                consumer,
+                &mut borders.extra_attributes,
+            )?;
+        }
+        let read_local = crate::text::raw_namespace_declarations(e, None)?;
+        let read = merged_owner_bindings(owner_bindings, &read_local);
+        let consumer =
+            consumer_bindings.map(|bindings| merged_owner_bindings(bindings, &read_local));
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
         loop {
+            let start = usize::try_from(reader.buffer_position()).ok();
+            let occurrence = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
+            let mut styles_slot = None;
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref child)) => {
                     let name = child.name();
-                    let prefixes = word_prefixes_at(child, word_prefixes)?;
+                    let prefixes = word_prefixes_at(child, word_prefixes, None)?;
                     let edge = |child: &BytesStart| {
                         CT_BorderEdge::from_xml_attrs_with_prefixes(child, &prefixes)
                     };
                     let slot = if is_word_element(name.as_ref(), b"top", &prefixes) {
-                        Some(&mut borders.top)
+                        Some((0u8, &mut borders.top))
                     } else if is_word_element(name.as_ref(), b"left", &prefixes) {
-                        Some(&mut borders.left)
+                        Some((1u8, &mut borders.left))
                     } else if is_word_element(name.as_ref(), b"bottom", &prefixes) {
-                        Some(&mut borders.bottom)
+                        Some((2u8, &mut borders.bottom))
                     } else if is_word_element(name.as_ref(), b"right", &prefixes) {
-                        Some(&mut borders.right)
+                        Some((3u8, &mut borders.right))
                     } else {
                         None
                     };
-                    if let Some(slot) = slot {
+                    if let Some((actual_slot, slot)) = slot {
                         if slot.is_some() {
                             return Err(OxmlError::InvalidValue(
                                 "duplicate recognized page border edge".into(),
                             ));
                         }
-                        *slot = Some(edge(child)?);
+                        let mut parsed = edge(child)?;
+                        if let Some(consumer) = &consumer {
+                            crate::properties::close_property_attribute_scope(
+                                child,
+                                &read,
+                                consumer,
+                                &mut parsed.extra_attributes,
+                            )?;
+                        }
+                        *slot = Some(parsed);
+                        styles_slot = Some(actual_slot);
                     } else {
                         borders
                             .extra_xml
@@ -11553,16 +16212,16 @@ impl CT_SectPr {
                     }
                 }
                 Ok(Event::Start(ref child)) => {
-                    let prefixes = word_prefixes_at(child, word_prefixes)?;
+                    let prefixes = word_prefixes_at(child, word_prefixes, None)?;
                     let name = child.name();
                     let slot = if is_word_element(name.as_ref(), b"top", &prefixes) {
-                        Some(&mut borders.top)
+                        Some((0u8, &mut borders.top))
                     } else if is_word_element(name.as_ref(), b"left", &prefixes) {
-                        Some(&mut borders.left)
+                        Some((1u8, &mut borders.left))
                     } else if is_word_element(name.as_ref(), b"bottom", &prefixes) {
-                        Some(&mut borders.bottom)
+                        Some((2u8, &mut borders.bottom))
                     } else if is_word_element(name.as_ref(), b"right", &prefixes) {
-                        Some(&mut borders.right)
+                        Some((3u8, &mut borders.right))
                     } else {
                         None
                     };
@@ -11573,6 +16232,14 @@ impl CT_SectPr {
                     } else {
                         None
                     };
+                    if let (Some(edge), Some(consumer)) = (edge.as_mut(), &consumer) {
+                        crate::properties::close_property_attribute_scope(
+                            child,
+                            &read,
+                            consumer,
+                            &mut edge.extra_attributes,
+                        )?;
+                    }
                     let mut bindings = owner_bindings.to_vec();
                     for (prefix, uri) in namespace_bindings(&prefixes) {
                         bindings.retain(|(name, _)| name != &prefix);
@@ -11595,7 +16262,7 @@ impl CT_SectPr {
                             owner_bindings
                         },
                     )?;
-                    if let Some(slot) = slot {
+                    if let Some((actual_slot, slot)) = slot {
                         if slot.is_some() {
                             return Err(OxmlError::InvalidValue(
                                 "duplicate recognized page border edge".into(),
@@ -11604,6 +16271,7 @@ impl CT_SectPr {
                         let mut edge = edge.take().unwrap();
                         edge.source_xml = Some(raw);
                         *slot = Some(edge);
+                        styles_slot = Some(actual_slot);
                     } else {
                         borders.extra_xml.push(raw);
                     }
@@ -11617,6 +16285,21 @@ impl CT_SectPr {
                 Err(error) => return Err(error.into()),
                 _ => {}
             }
+            if let (Some(observation), Some(slot), Some(start), Ok(end)) = (
+                styles.as_deref_mut(),
+                styles_slot,
+                start,
+                usize::try_from(reader.buffer_position()),
+            ) {
+                observation.assigned(
+                    crate::styles::StylesLayerFamily::PageBorders,
+                    slot,
+                    occurrence,
+                    None,
+                    start..end,
+                    crate::styles::StylesSelection::Selected,
+                );
+            }
             buf.clear();
         }
         Ok(borders)
@@ -11628,14 +16311,39 @@ impl CT_SectPr {
         owner_bindings: &[(String, String)],
         tag: &[u8],
     ) -> Result<CT_NoteProperties> {
+        Self::parse_note_properties_with_styles_observation(
+            reader,
+            word_prefixes,
+            owner_bindings,
+            tag,
+            None,
+        )
+    }
+
+    pub(crate) fn parse_note_properties_with_styles_observation(
+        reader: &mut Reader<&[u8]>,
+        word_prefixes: &[String],
+        owner_bindings: &[(String, String)],
+        tag: &[u8],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+    ) -> Result<CT_NoteProperties> {
         let mut properties = CT_NoteProperties::default();
         let mut slot = 0usize;
         let mut buf = Vec::new();
+        let mut styles_event = 0usize;
         loop {
+            let start = usize::try_from(reader.buffer_position()).ok();
+            let occurrence = styles_event;
+            if styles.is_some() {
+                match styles_event.checked_add(1) {
+                    Some(next) => styles_event = next,
+                    None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                }
+            }
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Empty(ref child)) => {
                     let name = child.name();
-                    let prefixes = word_prefixes_at(child, word_prefixes)?;
+                    let prefixes = word_prefixes_at(child, word_prefixes, None)?;
                     let modeled = if is_word_element(name.as_ref(), b"pos", &prefixes) {
                         slot = 1;
                         sole_val_attribute(child, &prefixes)?
@@ -11678,6 +16386,24 @@ impl CT_SectPr {
                     } else {
                         None
                     };
+                    if modeled.is_some()
+                        && let (Some(observation), Some(start), Ok(end), Ok(actual_slot)) = (
+                            styles.as_deref_mut(),
+                            start,
+                            usize::try_from(reader.buffer_position()),
+                            u8::try_from(slot),
+                        )
+                    {
+                        let item = (slot == 5).then(|| properties.special_references.len() - 1);
+                        observation.assigned(
+                            crate::styles::StylesLayerFamily::Notes,
+                            actual_slot,
+                            occurrence,
+                            item,
+                            start..end,
+                            crate::styles::StylesSelection::Selected,
+                        );
+                    }
                     if modeled.is_none() {
                         properties.extra_xml.push((
                             slot,
@@ -11734,18 +16460,27 @@ impl CT_SectPr {
         Self::parse_cols_attrs(e, word_prefixes)
     }
 
-    fn parse_cols_start(
+    fn parse_cols_start_with_styles_observation(
         reader: &mut Reader<&[u8]>,
         e: &BytesStart,
         word_prefixes: &[String],
+        mut styles: Option<&mut crate::styles::StylesLayerObservation>,
+        mut complete: Option<&mut bool>,
     ) -> Result<CT_Columns> {
         let mut cols = Self::parse_cols_attrs(e, word_prefixes)?;
         let mut buf = Vec::new();
+        let mut styles_depth = 0usize;
+        let mut physical_depth = 0usize;
+        let root_name = e.name().as_ref().to_vec();
 
         loop {
-            match reader.read_event_into(&mut buf) {
+            let start = usize::try_from(reader.buffer_position()).ok();
+            let event = reader.read_event_into(&mut buf);
+            let styles_enter = matches!(&event, Ok(Event::Start(_)));
+            let styles_leave = matches!(&event, Ok(Event::End(_)));
+            match event {
                 Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if !is_word_element(e.name().as_ref(), b"col", &prefixes) {
                         buf.clear();
                         continue;
@@ -11765,22 +16500,85 @@ impl CT_SectPr {
                         }
                     }
                     cols.columns.push(CT_Column { width, space });
+                    if let (Some(observation), Some(start), Ok(end)) = (
+                        styles.as_deref_mut(),
+                        start,
+                        usize::try_from(reader.buffer_position()),
+                    ) {
+                        let item = cols.columns.len() - 1;
+                        observation.assigned(
+                            crate::styles::StylesLayerFamily::Columns,
+                            0,
+                            item,
+                            Some(item),
+                            start..end,
+                            if styles_depth == 0 {
+                                crate::styles::StylesSelection::Selected
+                            } else {
+                                crate::styles::StylesSelection::Unproved
+                            },
+                        );
+                    }
                 }
                 Ok(Event::End(ref e)) if matches_local_name(e.name().as_ref(), b"cols") => {
+                    if let Some(complete) = complete.as_deref_mut() {
+                        *complete =
+                            physical_depth == 0 && e.name().as_ref() == root_name.as_slice();
+                    }
                     break;
                 }
                 Ok(Event::Eof) => break,
                 Err(e) => return Err(e.into()),
                 _ => {}
             }
+            if styles_enter {
+                physical_depth = physical_depth
+                    .checked_add(1)
+                    .ok_or_else(Self::section_leaf_overflow)?;
+            } else if styles_leave {
+                physical_depth = physical_depth.saturating_sub(1);
+            }
+            // The old permissive parser remains unchanged. Only direct
+            // physical typed children can qualify for the styles exception.
+            if styles.is_some() {
+                if styles_enter {
+                    match styles_depth.checked_add(1) {
+                        Some(next) => styles_depth = next,
+                        None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                    }
+                } else if styles_leave {
+                    match styles_depth.checked_sub(1) {
+                        Some(next) => styles_depth = next,
+                        None => styles.as_deref_mut().unwrap().invalid_coordinates(),
+                    }
+                }
+            }
             buf.clear();
         }
 
+        if styles_depth != 0
+            && let Some(observation) = styles
+        {
+            observation.decline();
+        }
         Ok(cols)
     }
 
     pub fn to_xml<W: std::io::Write>(&self, writer: &mut Writer<W>) -> Result<()> {
         self.write_xml_role(writer, crate::text::XmlWriteRole::Publication, None)
+    }
+
+    /// Serialize the section in the isolated envelope used by the page-number reader.
+    #[doc(hidden)]
+    pub fn page_number_analysis_xml(&self) -> Result<Vec<u8>> {
+        let mut writer = Writer::new(Vec::new());
+        let mut envelope = BytesStart::new("pageSource");
+        envelope.push_attribute(("xmlns:w", W_NS));
+        writer.write_event(Event::Start(envelope.borrow()))?;
+        let _scope = crate::text::emitted_root_binding_scope(&envelope, 0, false)?;
+        self.to_xml(&mut writer)?;
+        writer.write_event(Event::End(BytesEnd::new("pageSource")))?;
+        Ok(writer.into_inner())
     }
 
     pub(crate) fn write_xml_role<W: std::io::Write>(
@@ -11799,411 +16597,1628 @@ impl CT_SectPr {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        let mut buf = itoa::Buffer::new();
-        let mut root = crate::text::FieldXmlStart::new("w:sectPr", emission)?;
-        for (raw, position) in self.extra_xml.iter().zip(&self.extra_xml_positions) {
-            if Self::raw_position_is_root_attributes(position, raw) {
-                root.root_record(raw, None, role)?;
-            }
-        }
+        self.write_xml_role_observed(writer, role, source_context, emission, None)
+    }
 
-        // Source composition resolves generated qualifiers from the explicit
-        // original consumer frame plus this section's own retained root
-        // declarations. Publication keeps canonical names and ambient facts.
-        // Retained records are already staged on the root, so the existing
-        // qualifier helper overlays them without copying inherited URIs.
-        let word_prefix = if role == crate::text::XmlWriteRole::Source {
-            std::borrow::Cow::Owned(root.qualify(&[], role, source_context)?)
-        } else {
-            std::borrow::Cow::Borrowed("w")
-        };
-        let source_declarations = if role == crate::text::XmlWriteRole::Source {
-            Some(crate::text::raw_namespace_declarations(root.element())?)
-        } else {
-            None
-        };
-        let child_context = source_declarations.as_ref().map(|declarations| {
-            borrowed_source_overlay(source_context.unwrap_or(&[]), declarations)
-        });
-        let mut relationship_scratch = [0u8; 6 + std::mem::size_of::<usize>() * 3];
-        let (relationship_prefix, declare_relationship) =
-            if role == crate::text::XmlWriteRole::Source {
-                source_relationship_prefix(
-                    child_context.as_deref().unwrap_or(&[]),
-                    &mut relationship_scratch,
+    pub(crate) fn write_xml_role_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
+        let mut leaf_work = (Vec::new(), 0usize, 0usize, false);
+        let mut leaf_failure = None;
+        let section_result = (|| -> Result<()> {
+            let styles_root = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    u8::MAX,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            let mut buf = itoa::Buffer::new();
+            let mut root = crate::text::FieldXmlStart::new("w:sectPr", emission)?;
+            for (raw, position) in self.extra_xml.iter().zip(&self.extra_xml_positions) {
+                if Self::raw_position_is_root_attributes(position, raw) {
+                    root.root_record(raw, None, role)?;
+                }
+            }
+
+            let has_leaf = self.extra_xml.iter().any(|raw| {
+                raw.strip_prefix(b"<rdocxSectionLeaf")
+                    .is_some_and(|tail| tail.first().is_some_and(u8::is_ascii_whitespace))
+            });
+            let mut leaf_requirements = Vec::new();
+            let mut column_intervals = Vec::new();
+            let mut leaves = if has_leaf {
+                self.section_leaf_outputs(
+                    &mut leaf_work,
+                    &mut leaf_requirements,
+                    &mut column_intervals,
+                    &mut leaf_failure,
                 )
             } else {
-                ("r", false)
+                Vec::new()
             };
-        root.write(writer, false)?;
-        let ordered_raw = self.extra_xml_positions.len() == self.extra_xml.len();
-        if ordered_raw {
-            self.write_story_reference_boundary(writer, &self.header_refs, true, 0)?;
-        }
-
-        // headerReference elements
-        for (index, hdr) in self.header_refs.iter().enumerate() {
-            let mut e =
-                crate::text::FieldXmlStart::word(&word_prefix, "headerReference", emission)?;
-            e.push_word(&word_prefix, "type", hdr.hdr_ftr_type.to_str())?;
-            if declare_relationship {
-                e.push_word("xmlns", relationship_prefix, crate::namespace::R_NS)?;
-            }
-            e.push_word(relationship_prefix, "id", hdr.rel_id.as_str())?;
-            e.write(writer, true)?;
-            if ordered_raw {
-                self.write_story_reference_boundary(writer, &self.header_refs, true, index + 1)?;
-            }
-        }
-        if ordered_raw {
-            self.write_story_reference_boundary(writer, &self.footer_refs, false, 0)?;
-        }
-
-        // footerReference elements
-        for (index, ftr) in self.footer_refs.iter().enumerate() {
-            let mut e =
-                crate::text::FieldXmlStart::word(&word_prefix, "footerReference", emission)?;
-            e.push_word(&word_prefix, "type", ftr.hdr_ftr_type.to_str())?;
-            if declare_relationship {
-                e.push_word("xmlns", relationship_prefix, crate::namespace::R_NS)?;
-            }
-            e.push_word(relationship_prefix, "id", ftr.rel_id.as_str())?;
-            e.write(writer, true)?;
-            if ordered_raw {
-                self.write_story_reference_boundary(writer, &self.footer_refs, false, index + 1)?;
-            }
-        }
-        // footnotePr and endnotePr. F-274 owns what the values do to notes.
-        if let Some(footnote_pr) = &self.footnote_pr {
-            if role == crate::text::XmlWriteRole::Source {
-                footnote_pr.write_xml_role_in(
-                    writer,
-                    "footnotePr",
-                    role,
-                    child_context.as_deref(),
-                    emission,
-                )?;
+            // Valid discarded margins still account for decoding but cannot
+            // turn on the section's output overlay or sibling checks.
+            let has_leaf = has_leaf
+                && (leaves.is_empty() || leaves.iter().any(Self::section_leaf_has_output_context));
+            let snapshot_before = has_leaf.then(crate::text::emitted_bindings);
+            let actual_before = snapshot_before
+                .as_ref()
+                .map(|snapshot| snapshot.genuine_bindings_for(&[]))
+                .unwrap_or_default();
+            let original_declarations_before = if has_leaf {
+                crate::text::raw_namespace_declarations(root.element(), Some(&mut leaf_work))?
             } else {
-                footnote_pr.write_xml_role_in(
-                    writer,
-                    "w:footnotePr",
-                    role,
-                    child_context.as_deref(),
-                    emission,
-                )?;
-            }
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 2, 0)?;
-        }
-        if let Some(endnote_pr) = &self.endnote_pr {
-            if role == crate::text::XmlWriteRole::Source {
-                endnote_pr.write_xml_role_in(
-                    writer,
-                    "endnotePr",
-                    role,
-                    child_context.as_deref(),
-                    emission,
-                )?;
-            } else {
-                endnote_pr.write_xml_role_in(
-                    writer,
-                    "w:endnotePr",
-                    role,
-                    child_context.as_deref(),
-                    emission,
-                )?;
-            }
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 2, 1)?;
-        }
-
-        // type (section break type)
-        if let Some(st) = self.section_type {
-            let mut e = crate::text::FieldXmlStart::word(&word_prefix, "type", emission)?;
-            e.push_word(&word_prefix, "val", st.to_str())?;
-            e.write(writer, true)?;
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 3, 0)?;
-        }
-
-        // pgSz
-        if self.page_width.is_some() || self.page_height.is_some() || self.orientation.is_some() {
-            let mut e = crate::text::FieldXmlStart::word(&word_prefix, "pgSz", emission)?;
-            if let Some(w) = self.page_width {
-                e.push_word(&word_prefix, "w", buf.format(w.0))?;
-            }
-            if let Some(h) = self.page_height {
-                e.push_word(&word_prefix, "h", buf.format(h.0))?;
-            }
-            if let Some(orient) = self.orientation
-                && orient == ST_PageOrientation::Landscape
-            {
-                e.push_word(&word_prefix, "orient", orient.to_str())?;
-            }
-            e.write(writer, true)?;
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 4, 0)?;
-        }
-
-        // pgMar
-        if self.margin_top.is_some()
-            || self.margin_right.is_some()
-            || self.margin_bottom.is_some()
-            || self.margin_left.is_some()
-            || self.gutter.is_some()
-            || self.header_distance.is_some()
-            || self.footer_distance.is_some()
-        {
-            let mut e = crate::text::FieldXmlStart::word(&word_prefix, "pgMar", emission)?;
-            if let Some(t) = self.margin_top {
-                e.push_word(&word_prefix, "top", buf.format(t.0))?;
-            }
-            if let Some(r) = self.margin_right {
-                e.push_word(&word_prefix, "right", buf.format(r.0))?;
-            }
-            if let Some(b) = self.margin_bottom {
-                e.push_word(&word_prefix, "bottom", buf.format(b.0))?;
-            }
-            if let Some(l) = self.margin_left {
-                e.push_word(&word_prefix, "left", buf.format(l.0))?;
-            }
-            if let Some(g) = self.gutter {
-                e.push_word(&word_prefix, "gutter", buf.format(g.0))?;
-            }
-            if let Some(h) = self.header_distance {
-                e.push_word(&word_prefix, "header", buf.format(h.0))?;
-            }
-            if let Some(f) = self.footer_distance {
-                e.push_word(&word_prefix, "footer", buf.format(f.0))?;
-            }
-            e.write(writer, true)?;
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 5, 0)?;
-        }
-
-        // paperSrc. A printer tray, so pagination is identical with and without it.
-        if let Some(paper_source) = &self.paper_source {
-            let mut e = crate::text::FieldXmlStart::new("w:paperSrc", emission)?;
-            for (name, value) in &paper_source.extra_attributes {
-                e.push_raw(name, value)?;
-            }
-            let word_prefix = if role == crate::text::XmlWriteRole::Source {
-                std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
-            } else {
-                word_prefix.clone()
+                Vec::new()
             };
-            if let Some(first) = paper_source.first {
-                e.push_word(&word_prefix, "first", buf.format(first))?;
-            }
-            if let Some(other) = paper_source.other {
-                e.push_word(&word_prefix, "other", buf.format(other))?;
-            }
-            e.write(writer, true)?;
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 5, 1)?;
-        }
-
-        // pgBorders
-        if let Some(page_borders) = &self.page_borders {
-            page_borders.write_xml_role_in(writer, role, child_context.as_deref(), emission)?;
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 5, 2)?;
-        }
-
-        // lnNumType
-        if let Some(line_numbers) = &self.line_numbers {
-            let mut e = crate::text::FieldXmlStart::new("w:lnNumType", emission)?;
-            for (name, value) in &line_numbers.extra_attributes {
-                e.push_raw(name, value)?;
-            }
-            let word_prefix = if role == crate::text::XmlWriteRole::Source {
-                std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
-            } else {
-                word_prefix.clone()
+            let prepared_frames = (|| -> Result<_> {
+                if !has_leaf {
+                    return Ok((Vec::new(), Vec::new(), Vec::new()));
+                }
+                Self::section_leaf_capacity_work(
+                    &mut leaf_work,
+                    actual_before
+                        .len()
+                        .checked_mul(std::mem::size_of::<(&str, &str)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                    actual_before
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<(&str, &str)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                let before = Self::section_leaf_merge_bindings(
+                    source_context.unwrap_or(&actual_before),
+                    &original_declarations_before,
+                    &mut leaf_work,
+                )?;
+                let references = Self::section_leaf_borrowed_bindings(&before, &mut leaf_work)?;
+                // These are actual separate owned plans, so their copies are real.
+                let planned = Self::section_leaf_merge_bindings(&references, &[], &mut leaf_work)?;
+                let fixed = Self::section_leaf_merge_bindings(&references, &[], &mut leaf_work)?;
+                drop(references);
+                Ok((before, planned, fixed))
+            })();
+            let (before_owned, mut planned, mut fixed) = match prepared_frames {
+                Ok(frames) => frames,
+                Err(error) => {
+                    self.section_leaf_common_failure(
+                        &mut leaves,
+                        &mut leaf_failure,
+                        error,
+                        &mut leaf_work,
+                    );
+                    (Vec::new(), Vec::new(), Vec::new())
+                }
             };
-            if let Some(count_by) = line_numbers.count_by {
-                e.push_word(&word_prefix, "countBy", buf.format(count_by))?;
-            }
-            if let Some(start) = line_numbers.start {
-                e.push_word(&word_prefix, "start", buf.format(start))?;
-            }
-            if let Some(distance) = line_numbers.distance {
-                e.push_word(&word_prefix, "distance", buf.format(distance.0))?;
-            }
-            if let Some(restart) = line_numbers.restart {
-                e.push_word(&word_prefix, "restart", restart.to_str())?;
-            }
-            e.write(writer, true)?;
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 5, 3)?;
-        }
-
-        // pgNumType. M24 format and chapter attributes stay byte-exact unless start changes.
-        if let Some(page_number) = &self.page_number {
-            page_number.write_xml_role_in(writer, role, child_context.as_deref(), emission)?;
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 6, 1)?;
-        }
-
-        // cols
-        if let Some(ref cols) = self.columns {
-            if cols.columns.is_empty() {
-                // Simple equal-width columns
-                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "cols", emission)?;
-                if let Some(num) = cols.num {
-                    e.push_word(&word_prefix, "num", buf.format(num))?;
-                }
-                if let Some(space) = cols.space {
-                    e.push_word(&word_prefix, "space", buf.format(space.0))?;
-                }
-                if let Some(eq) = cols.equal_width
-                    && !eq
-                {
-                    e.push_word(&word_prefix, "equalWidth", "0")?;
-                }
-                if let Some(sep) = cols.sep
-                    && sep
-                {
-                    e.push_word(&word_prefix, "sep", "1")?;
-                }
-                e.write(writer, true)?;
-            } else {
-                // Individual column definitions
-                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "cols", emission)?;
-                if let Some(num) = cols.num {
-                    e.push_word(&word_prefix, "num", buf.format(num))?;
-                }
-                if let Some(eq) = cols.equal_width {
-                    e.push_word(&word_prefix, "equalWidth", if eq { "1" } else { "0" })?;
-                }
-                if let Some(sep) = cols.sep
-                    && sep
-                {
-                    e.push_word(&word_prefix, "sep", "1")?;
-                }
-                e.write(writer, false)?;
-
-                for col in &cols.columns {
-                    let mut ce = crate::text::FieldXmlStart::word(&word_prefix, "col", emission)?;
-                    if let Some(w) = col.width {
-                        ce.push_word(&word_prefix, "w", buf.format(w.0))?;
+            let before_frame =
+                match Self::section_leaf_borrowed_bindings(&before_owned, &mut leaf_work) {
+                    Ok(frame) => frame,
+                    Err(error) => {
+                        self.section_leaf_common_failure(
+                            &mut leaves,
+                            &mut leaf_failure,
+                            error,
+                            &mut leaf_work,
+                        );
+                        Vec::new()
                     }
-                    if let Some(s) = col.space {
-                        ce.push_word(&word_prefix, "space", buf.format(s.0))?;
-                    }
-                    ce.write(writer, true)?;
-                }
-
-                if let Some(emission) = emission {
-                    emission.write_word_end(writer, &word_prefix, "cols")?;
-                } else {
-                    writer.write_event(Event::End(BytesEnd::new(format!("{word_prefix}:cols"))))?;
-                }
-            }
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 7, 0)?;
-        }
-
-        // vAlign
-        if let Some(vertical_alignment) = self.vertical_alignment {
-            let mut e = crate::text::FieldXmlStart::word(&word_prefix, "vAlign", emission)?;
-            e.push_word(&word_prefix, "val", vertical_alignment.to_str())?;
-            e.write(writer, true)?;
-        }
-        if ordered_raw {
-            self.write_raw_position(writer, 7, 1)?;
-        }
-
-        // titlePg
-        if let Some(title_pg) = self.title_pg {
-            let mut e = crate::text::FieldXmlStart::word(&word_prefix, "titlePg", emission)?;
-            if !title_pg {
-                e.push_word(&word_prefix, "val", "0")?;
-            }
-            e.write(writer, true)?;
-        }
-
-        if ordered_raw {
-            self.write_raw_position(writer, 8, 0)?;
-        }
-
-        // textDirection. Authored and preserved here, projected by F-266c.
-        if let Some(text_direction) = &self.text_direction {
-            let mut e = crate::text::FieldXmlStart::word(&word_prefix, "textDirection", emission)?;
-            e.push_word(&word_prefix, "val", text_direction.as_str())?;
-            e.write(writer, true)?;
-        }
-
-        // docGrid. The grid type, line pitch and character space this crate
-        // models, with any producer attribute it does not written first. A
-        // legacy caller that populates only `extra_xml` gets the modeled
-        // element ahead of its raw dump, which is the order the rest of this
-        // serialiser already writes a modeled child in.
-        let mut write_doc_grid = |writer: &mut Writer<W>| -> Result<()> {
-            if let Some(doc_grid) = &self.doc_grid {
-                let mut e = crate::text::FieldXmlStart::new("w:docGrid", emission)?;
-                for (name, value) in &doc_grid.extra_attributes {
-                    e.push_raw(name, value)?;
-                }
-                let word_prefix = if role == crate::text::XmlWriteRole::Source {
-                    std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
-                } else {
-                    word_prefix.clone()
                 };
-                if let Some(grid_type) = doc_grid.grid_type {
-                    e.push_word(&word_prefix, "type", grid_type.to_str())?;
-                }
-                if let Some(line_pitch) = doc_grid.line_pitch {
-                    e.push_word(&word_prefix, "linePitch", buf.format(line_pitch.0))?;
-                }
-                if let Some(char_space) = doc_grid.char_space {
-                    e.push_word(&word_prefix, "charSpace", buf.format(char_space))?;
-                }
-                e.write(writer, true)?;
-            }
-            Ok(())
-        };
-        if ordered_raw {
-            self.write_raw_position(writer, 8, 1)?;
-            write_doc_grid(writer)?;
-            self.write_raw_position(writer, 8, 2)?;
-            self.write_raw_position(writer, 9, 0)?;
-        } else {
-            write_doc_grid(writer)?;
-            // Legacy callers that populate only `extra_xml` retain the previous position.
-            for raw in &self.extra_xml {
-                if is_root_attribute_record(raw) {
+            let before_known = source_context.is_some()
+                || snapshot_before
+                    .as_ref()
+                    .is_some_and(|snapshot| snapshot.paragraph_frame().is_some());
+            // Root attribute/value dependencies cannot be retargeted by DATA.
+            for attribute in root
+                .element()
+                .attributes()
+                .take(if has_leaf { usize::MAX } else { 0 })
+            {
+                let attribute = match attribute {
+                    Ok(attribute) => attribute,
+                    Err(error) => {
+                        leaf_work.3 = true;
+                        return Err(error.into());
+                    }
+                };
+                let name = std::str::from_utf8(attribute.key.as_ref())?;
+                if name == "xmlns" || name.starts_with("xmlns:") {
                     continue;
                 }
-                writer.get_mut().write_all(raw)?;
+                if let Some((prefix, local)) = name.split_once(':') {
+                    let namespace = before_frame
+                        .iter()
+                        .find(|(candidate, _)| *candidate == prefix)
+                        .map(|(_, uri)| *uri);
+                    let value = match attribute.decoded_and_normalized_value(
+                        XmlVersion::Implicit1_0,
+                        root.element().decoder(),
+                    ) {
+                        Ok(value) => value,
+                        Err(error) => {
+                            leaf_work.3 = true;
+                            return Err(error.into());
+                        }
+                    };
+                    if let std::borrow::Cow::Owned(value) = &value {
+                        if let Some(total) = leaf_work.1.checked_add(value.len()) {
+                            leaf_work.1 = total;
+                        } else {
+                            leaf_work.3 = true;
+                        }
+                        if let Some(total) = leaf_work.2.checked_add(value.capacity()) {
+                            leaf_work.2 = total;
+                        } else {
+                            leaf_work.3 = true;
+                        }
+                    }
+                    let used_prefixes = crate::text::root_attribute_value_prefixes(
+                        namespace,
+                        local.as_bytes(),
+                        &value,
+                    );
+                    let initialized = used_prefixes.len().checked_mul(std::mem::size_of::<&str>());
+                    let capacity = used_prefixes
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<&str>());
+                    if let Some(total) = initialized.and_then(|n| leaf_work.1.checked_add(n)) {
+                        leaf_work.1 = total;
+                    } else {
+                        leaf_work.3 = true;
+                    }
+                    if let Some(total) = capacity.and_then(|n| leaf_work.2.checked_add(n)) {
+                        leaf_work.2 = total;
+                    } else {
+                        leaf_work.3 = true;
+                    }
+                    for used in used_prefixes {
+                        if !fixed.iter().any(|(candidate, _)| candidate == used) {
+                            // This is genuinely unresolved. No carrier supplies authority.
+                            let before = fixed.capacity();
+                            if let Err(error) = fixed
+                                .try_reserve(1)
+                                .map_err(|_| Self::section_leaf_overflow())
+                            {
+                                self.section_leaf_common_failure(
+                                    &mut leaves,
+                                    &mut leaf_failure,
+                                    error,
+                                    &mut leaf_work,
+                                );
+                                break;
+                            }
+                            if let Err(error) = Self::section_leaf_capacity_work(
+                                &mut leaf_work,
+                                0,
+                                (fixed.capacity() - before)
+                                    .checked_mul(std::mem::size_of::<(String, String)>())
+                                    .ok_or_else(Self::section_leaf_overflow)?,
+                            ) {
+                                self.section_leaf_common_failure(
+                                    &mut leaves,
+                                    &mut leaf_failure,
+                                    error,
+                                    &mut leaf_work,
+                                );
+                                break;
+                            }
+                            let used = used.to_owned();
+                            if let Err(error) = Self::section_leaf_capacity_work(
+                                &mut leaf_work,
+                                used.len(),
+                                used.capacity(),
+                            ) {
+                                self.section_leaf_common_failure(
+                                    &mut leaves,
+                                    &mut leaf_failure,
+                                    error,
+                                    &mut leaf_work,
+                                );
+                                break;
+                            }
+                            fixed.push((used, String::new()));
+                            if let Err(error) = Self::section_leaf_capacity_work(
+                                &mut leaf_work,
+                                std::mem::size_of::<(String, String)>(),
+                                0,
+                            ) {
+                                self.section_leaf_common_failure(
+                                    &mut leaves,
+                                    &mut leaf_failure,
+                                    error,
+                                    &mut leaf_work,
+                                );
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            let mut record_order = Vec::new();
+            let order_result = (|| -> Result<()> {
+                record_order.try_reserve_exact(leaves.len()).map_err(|_| {
+                    leaf_work.3 = true;
+                    Self::section_leaf_overflow()
+                })?;
+                Self::section_leaf_capacity_work(
+                    &mut leaf_work,
+                    0,
+                    record_order
+                        .capacity()
+                        .checked_mul(std::mem::size_of::<(usize, (usize, usize, usize))>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                )?;
+                for (entry, (index, family, _, _, ordinal, _)) in leaves.iter().enumerate() {
+                    let key = self
+                        .section_leaf_output_key(*index, *family, *ordinal)
+                        .unwrap_or((usize::MAX, 0, *index));
+                    record_order.push((entry, key));
+                    Self::section_leaf_capacity_work(
+                        &mut leaf_work,
+                        std::mem::size_of::<(usize, (usize, usize, usize))>(),
+                        0,
+                    )?;
+                }
+                record_order.sort_unstable_by_key(|(_, key)| *key);
+                Ok(())
+            })();
+            if let Err(error) = order_result {
+                self.section_leaf_common_failure(
+                    &mut leaves,
+                    &mut leaf_failure,
+                    error,
+                    &mut leaf_work,
+                );
+                record_order.clear();
+            }
+            for (entry, _) in record_order {
+                if leaves[entry].5.is_err() {
+                    continue;
+                }
+                let Some(requirement) = leaf_requirements
+                    .iter()
+                    .position(|(index, _)| *index == leaves[entry].0)
+                else {
+                    continue;
+                };
+                let required = &leaf_requirements[requirement].1;
+                let mut conflict = false;
+                for (prefix, uri) in required {
+                    let Some(uri) = uri else {
+                        conflict = true;
+                        break;
+                    };
+                    if let Some((_, current)) =
+                        planned.iter().find(|(candidate, _)| candidate == prefix)
+                    {
+                        if current != uri {
+                            conflict = true;
+                            break;
+                        }
+                    } else if fixed.iter().any(|(candidate, _)| candidate == prefix) {
+                        conflict = true;
+                        break;
+                    }
+                }
+                if conflict
+                    && role == crate::text::XmlWriteRole::Source
+                    && source_context.is_some()
+                    && before_known
+                    && leaves[entry].1 == 2
+                    && leaf_requirements
+                        .iter()
+                        .filter(|(index, _)| *index == leaves[entry].0)
+                        .count()
+                        == 1
+                    && column_intervals
+                        .iter()
+                        .filter(|(index, _)| *index == leaves[entry].0)
+                        .count()
+                        <= 1
+                {
+                    let columns = column_intervals
+                        .iter()
+                        .position(|(index, _)| *index == leaves[entry].0);
+                    let mut lost_read = None;
+                    let reconciled = Self::close_source_columns_row(
+                        &mut leaves[entry],
+                        &mut leaf_requirements[requirement].1,
+                        (&planned, &fixed),
+                        columns.map(|index| &mut column_intervals[index].1),
+                        &mut leaf_work,
+                        &mut lost_read,
+                    );
+                    match reconciled {
+                        Ok(true) => conflict = false,
+                        Ok(false) => {}
+                        Err(error) => {
+                            let row = &leaves[entry];
+                            Self::section_leaf_failure(
+                                &mut leaf_failure,
+                                row.0,
+                                Some((row.1, row.2, row.3, row.4)),
+                                error,
+                                lost_read,
+                                &mut leaf_work,
+                            );
+                            break;
+                        }
+                    }
+                }
+                if conflict {
+                    leaves[entry].5 = Err(OxmlError::InvalidValue(
+                        "incompatible retained section leaf namespace requirements".into(),
+                    ));
+                    continue;
+                }
+                let required = &leaf_requirements[requirement].1;
+                let plan_before = planned.capacity();
+                if let Err(error) = planned
+                    .try_reserve(required.len())
+                    .map_err(|_| Self::section_leaf_overflow())
+                {
+                    let row = &leaves[entry];
+                    Self::section_leaf_failure(
+                        &mut leaf_failure,
+                        row.0,
+                        Some((row.1, row.2, row.3, row.4)),
+                        error,
+                        None,
+                        &mut leaf_work,
+                    );
+                    break;
+                }
+                if let Err(error) = Self::section_leaf_capacity_work(
+                    &mut leaf_work,
+                    0,
+                    (planned.capacity() - plan_before)
+                        .checked_mul(std::mem::size_of::<(String, String)>())
+                        .ok_or_else(Self::section_leaf_overflow)?,
+                ) {
+                    let row = &leaves[entry];
+                    Self::section_leaf_failure(
+                        &mut leaf_failure,
+                        row.0,
+                        Some((row.1, row.2, row.3, row.4)),
+                        error,
+                        None,
+                        &mut leaf_work,
+                    );
+                    break;
+                }
+                for (prefix, uri) in required {
+                    let Some(uri) = uri else {
+                        continue;
+                    };
+                    if !planned.iter().any(|(candidate, _)| candidate == prefix) {
+                        if prefix.is_empty() {
+                            root.push("xmlns", uri)?;
+                        } else {
+                            root.push_word("xmlns", prefix, uri)?;
+                        }
+                        let owned_prefix = prefix.clone();
+                        if let Err(error) = Self::section_leaf_capacity_work(
+                            &mut leaf_work,
+                            owned_prefix.len(),
+                            owned_prefix.capacity(),
+                        ) {
+                            let row = &leaves[entry];
+                            Self::section_leaf_failure(
+                                &mut leaf_failure,
+                                row.0,
+                                Some((row.1, row.2, row.3, row.4)),
+                                error,
+                                None,
+                                &mut leaf_work,
+                            );
+                            break;
+                        }
+                        let owned_uri = uri.clone();
+                        if let Err(error) = Self::section_leaf_capacity_work(
+                            &mut leaf_work,
+                            owned_uri.len(),
+                            owned_uri.capacity(),
+                        ) {
+                            let row = &leaves[entry];
+                            Self::section_leaf_failure(
+                                &mut leaf_failure,
+                                row.0,
+                                Some((row.1, row.2, row.3, row.4)),
+                                error,
+                                None,
+                                &mut leaf_work,
+                            );
+                            break;
+                        }
+                        planned.push((owned_prefix, owned_uri));
+                        if let Err(error) = Self::section_leaf_capacity_work(
+                            &mut leaf_work,
+                            std::mem::size_of::<(String, String)>(),
+                            0,
+                        ) {
+                            let row = &leaves[entry];
+                            Self::section_leaf_failure(
+                                &mut leaf_failure,
+                                row.0,
+                                Some((row.1, row.2, row.3, row.4)),
+                                error,
+                                None,
+                                &mut leaf_work,
+                            );
+                            break;
+                        }
+                    }
+                }
+            }
+
+            let leaf_overlay = leaves.iter().any(Self::section_leaf_has_output_context);
+            // Source composition resolves generated qualifiers from the explicit
+            // original consumer frame plus this section's own retained root
+            // declarations. Scoped Publication selects from its actual frame.
+            // Retained records are already staged on the root, so the existing
+            // qualifier helper overlays them without copying inherited URIs.
+            let scoped = crate::text::scoped_property_names(role);
+            let original_declarations = crate::text::raw_namespace_declarations(
+                root.element(),
+                if has_leaf { Some(&mut leaf_work) } else { None },
+            )?;
+            let original = match borrowed_source_overlay(
+                source_context.unwrap_or(&[]),
+                &original_declarations,
+                if has_leaf { Some(&mut leaf_work) } else { None },
+            ) {
+                Ok(frame) => frame,
+                Err(error) => {
+                    self.section_leaf_common_failure(
+                        &mut leaves,
+                        &mut leaf_failure,
+                        error,
+                        &mut leaf_work,
+                    );
+                    Vec::new()
+                }
+            };
+            let context = crate::text::PropertyReplayContext {
+                role,
+                original: if scoped {
+                    Some(original.as_slice())
+                } else {
+                    source_context
+                },
+                foreign_word_namespace: None,
+                emission,
+            };
+            let word_prefix = if role == crate::text::XmlWriteRole::Source || scoped || leaf_overlay
+            {
+                std::borrow::Cow::Owned(root.qualify(&[], role, source_context)?)
+            } else {
+                std::borrow::Cow::Borrowed("w")
+            };
+            let source_declarations =
+                if role == crate::text::XmlWriteRole::Source || scoped || leaf_overlay {
+                    Some(crate::text::raw_namespace_declarations(
+                        root.element(),
+                        if has_leaf { Some(&mut leaf_work) } else { None },
+                    )?)
+                } else {
+                    None
+                };
+            let child_context = match source_declarations
+                .as_ref()
+                .map(|declarations| {
+                    borrowed_source_overlay(
+                        source_context.unwrap_or(&[]),
+                        declarations,
+                        if has_leaf { Some(&mut leaf_work) } else { None },
+                    )
+                })
+                .transpose()
+            {
+                Ok(frame) => frame,
+                Err(error) => {
+                    self.section_leaf_common_failure(
+                        &mut leaves,
+                        &mut leaf_failure,
+                        error,
+                        &mut leaf_work,
+                    );
+                    None
+                }
+            };
+            let actual_publication_prefix = (leaf_overlay
+                && role == crate::text::XmlWriteRole::Publication)
+                .then_some(word_prefix.as_ref());
+            let selected_original_context = if actual_publication_prefix.is_some() {
+                Some(before_frame.as_slice())
+            } else {
+                child_context.as_deref()
+            };
+            // Generated relationship names use the actual Publication destination.
+            // Original leaf and Source contexts keep their separate binding law.
+            let relationship_publication_context = if role == crate::text::XmlWriteRole::Publication
+                && leaf_overlay
+            {
+                match source_declarations
+                    .as_ref()
+                    .map(|declarations| {
+                        borrowed_source_overlay(&actual_before, declarations, Some(&mut leaf_work))
+                    })
+                    .transpose()
+                {
+                    Ok(frame) => frame,
+                    Err(error) => {
+                        self.section_leaf_common_failure(
+                            &mut leaves,
+                            &mut leaf_failure,
+                            error,
+                            &mut leaf_work,
+                        );
+                        None
+                    }
+                }
+            } else {
+                None
+            };
+            let mut relationship_scratch = [0u8; 6 + std::mem::size_of::<usize>() * 3];
+            let (relationship_prefix, declare_relationship) =
+                if role == crate::text::XmlWriteRole::Source || scoped || leaf_overlay {
+                    source_relationship_prefix(
+                        relationship_publication_context
+                            .as_deref()
+                            .or(child_context.as_deref())
+                            .unwrap_or(&[]),
+                        &mut relationship_scratch,
+                    )
+                } else {
+                    ("r", false)
+                };
+            let _section_scope = (scoped || leaf_overlay)
+                .then(|| crate::text::emitted_binding_scope(root.element(), false, false))
+                .transpose()?;
+            root.write(writer, false)?;
+            let ordered_raw = self.extra_xml_positions.len() == self.extra_xml.len();
+            let ordinary_order = ORDINARY_SECTION_REFERENCE_WRITE
+                .get()
+                .filter(|(address, order)| {
+                    role == crate::text::XmlWriteRole::Publication
+                        && *address == std::ptr::from_ref(self).addr()
+                        && order.admits(self)
+                })
+                .map(|(_, order)| order);
+            let mut write_reference = |writer: &mut Writer<W>,
+                                       footer: bool,
+                                       index: usize,
+                                       reference: &HdrFtrRef|
+             -> Result<()> {
+                let name = if footer {
+                    "footerReference"
+                } else {
+                    "headerReference"
+                };
+                let styles_start = styles.as_ref().map(|observer| observer.position.get());
+                let mut element = crate::text::FieldXmlStart::word(&word_prefix, name, emission)?;
+                element.push_word(&word_prefix, "type", reference.hdr_ftr_type.to_str())?;
+                if declare_relationship {
+                    element.push_word("xmlns", relationship_prefix, crate::namespace::R_NS)?;
+                }
+                element.push_word(relationship_prefix, "id", reference.rel_id.as_str())?;
+                element.write(writer, true)?;
+                if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                    observer.layer.emitted(
+                        crate::styles::StylesLayerFamily::Section,
+                        u8::from(footer),
+                        Some(index),
+                        start,
+                        observer.position.get(),
+                    );
+                }
+                Ok(())
+            };
+            if let Some(order) = ordinary_order {
+                let mut indices = [0, 0];
+                for footer in order.families() {
+                    let index = &mut indices[usize::from(footer)];
+                    let references = if footer {
+                        &self.footer_refs
+                    } else {
+                        &self.header_refs
+                    };
+                    write_reference(writer, footer, *index, &references[*index])?;
+                    *index += 1;
+                }
+            } else {
+                if ordered_raw {
+                    self.write_story_reference_boundary(
+                        writer,
+                        &self.header_refs,
+                        true,
+                        0,
+                        &context,
+                        &mut SectionLeafReplay {
+                            leaves: &mut leaves,
+                            before_frame: &before_frame,
+                            before_known,
+                            root_declarations_before: &original_declarations_before,
+                            work: &mut leaf_work,
+                            failure: &mut leaf_failure,
+                        },
+                    )?;
+                }
+
+                // headerReference elements
+                for (index, hdr) in self.header_refs.iter().enumerate() {
+                    write_reference(writer, false, index, hdr)?;
+                    if ordered_raw {
+                        self.write_story_reference_boundary(
+                            writer,
+                            &self.header_refs,
+                            true,
+                            index + 1,
+                            &context,
+                            &mut SectionLeafReplay {
+                                leaves: &mut leaves,
+                                before_frame: &before_frame,
+                                before_known,
+                                root_declarations_before: &original_declarations_before,
+                                work: &mut leaf_work,
+                                failure: &mut leaf_failure,
+                            },
+                        )?;
+                    }
+                }
+                if ordered_raw {
+                    self.write_story_reference_boundary(
+                        writer,
+                        &self.footer_refs,
+                        false,
+                        0,
+                        &context,
+                        &mut SectionLeafReplay {
+                            leaves: &mut leaves,
+                            before_frame: &before_frame,
+                            before_known,
+                            root_declarations_before: &original_declarations_before,
+                            work: &mut leaf_work,
+                            failure: &mut leaf_failure,
+                        },
+                    )?;
+                }
+
+                // footerReference elements
+                for (index, ftr) in self.footer_refs.iter().enumerate() {
+                    write_reference(writer, true, index, ftr)?;
+                    if ordered_raw {
+                        self.write_story_reference_boundary(
+                            writer,
+                            &self.footer_refs,
+                            false,
+                            index + 1,
+                            &context,
+                            &mut SectionLeafReplay {
+                                leaves: &mut leaves,
+                                before_frame: &before_frame,
+                                before_known,
+                                root_declarations_before: &original_declarations_before,
+                                work: &mut leaf_work,
+                                failure: &mut leaf_failure,
+                            },
+                        )?;
+                    }
+                }
+            }
+            // footnotePr and endnotePr. F-274 owns what the values do to notes.
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    2,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            if let Some(footnote_pr) = &self.footnote_pr {
+                if role == crate::text::XmlWriteRole::Source
+                    || crate::text::scoped_property_names(role)
+                {
+                    footnote_pr.write_xml_role_observed(
+                        writer,
+                        ("footnotePr", actual_publication_prefix),
+                        role,
+                        selected_original_context,
+                        emission,
+                        styles.as_deref_mut(),
+                    )?;
+                } else {
+                    footnote_pr.write_xml_role_observed(
+                        writer,
+                        ("w:footnotePr", actual_publication_prefix),
+                        role,
+                        selected_original_context,
+                        emission,
+                        styles.as_deref_mut(),
+                    )?;
+                }
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    2,
+                    0,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    3,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            if let Some(endnote_pr) = &self.endnote_pr {
+                if role == crate::text::XmlWriteRole::Source
+                    || crate::text::scoped_property_names(role)
+                {
+                    endnote_pr.write_xml_role_observed(
+                        writer,
+                        ("endnotePr", actual_publication_prefix),
+                        role,
+                        selected_original_context,
+                        emission,
+                        styles.as_deref_mut(),
+                    )?;
+                } else {
+                    endnote_pr.write_xml_role_observed(
+                        writer,
+                        ("w:endnotePr", actual_publication_prefix),
+                        role,
+                        selected_original_context,
+                        emission,
+                        styles.as_deref_mut(),
+                    )?;
+                }
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    2,
+                    1,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    4,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // type (section break type)
+            if let Some(st) = self.section_type {
+                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "type", emission)?;
+                e.push_word(&word_prefix, "val", st.to_str())?;
+                e.write(writer, true)?;
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    3,
+                    0,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    5,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // pgSz
+            if !Self::write_section_leaves(
+                writer,
+                1,
+                &mut leaves,
+                &context,
+                &column_intervals,
+                styles.as_deref_mut(),
+                &mut leaf_failure,
+            )? && (self.page_width.is_some()
+                || self.page_height.is_some()
+                || self.orientation.is_some())
+            {
+                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "pgSz", emission)?;
+                if let Some(w) = self.page_width {
+                    e.push_word(&word_prefix, "w", buf.format(w.0))?;
+                }
+                if let Some(h) = self.page_height {
+                    e.push_word(&word_prefix, "h", buf.format(h.0))?;
+                }
+                if let Some(orient) = self.orientation
+                    && orient == ST_PageOrientation::Landscape
+                {
+                    e.push_word(&word_prefix, "orient", orient.to_str())?;
+                }
+                e.write(writer, true)?;
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    4,
+                    0,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    6,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // pgMar
+            if !Self::write_section_leaves(
+                writer,
+                SECTION_LEAF_PAGE_MARGIN,
+                &mut leaves,
+                &context,
+                &column_intervals,
+                styles.as_deref_mut(),
+                &mut leaf_failure,
+            )? && self.page_margin_values().iter().any(Option::is_some)
+            {
+                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "pgMar", emission)?;
+                if let Some(t) = self.margin_top {
+                    e.push_word(&word_prefix, "top", buf.format(t.0))?;
+                }
+                if let Some(r) = self.margin_right {
+                    e.push_word(&word_prefix, "right", buf.format(r.0))?;
+                }
+                if let Some(b) = self.margin_bottom {
+                    e.push_word(&word_prefix, "bottom", buf.format(b.0))?;
+                }
+                if let Some(l) = self.margin_left {
+                    e.push_word(&word_prefix, "left", buf.format(l.0))?;
+                }
+                if let Some(g) = self.gutter {
+                    e.push_word(&word_prefix, "gutter", buf.format(g.0))?;
+                }
+                if let Some(h) = self.header_distance {
+                    e.push_word(&word_prefix, "header", buf.format(h.0))?;
+                }
+                if let Some(f) = self.footer_distance {
+                    e.push_word(&word_prefix, "footer", buf.format(f.0))?;
+                }
+                e.write(writer, true)?;
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    5,
+                    0,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    7,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // paperSrc. A printer tray, so pagination is identical with and without it.
+            if let Some(paper_source) = &self.paper_source {
+                let mut e = crate::text::FieldXmlStart::new("w:paperSrc", emission)?;
+                for (name, value) in &paper_source.extra_attributes {
+                    e.push_raw(name, value)?;
+                }
+                let word_prefix =
+                    if role == crate::text::XmlWriteRole::Source || scoped || leaf_overlay {
+                        std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
+                    } else {
+                        word_prefix.clone()
+                    };
+                if let Some(first) = paper_source.first {
+                    e.push_word(&word_prefix, "first", buf.format(first))?;
+                }
+                if let Some(other) = paper_source.other {
+                    e.push_word(&word_prefix, "other", buf.format(other))?;
+                }
+                if scoped || actual_publication_prefix.is_some() {
+                    let destination = crate::text::emitted_bindings();
+                    crate::text::check_retained_property_attributes(
+                        e.element(),
+                        &paper_source.extra_attributes,
+                        if actual_publication_prefix.is_some() {
+                            before_frame.as_slice()
+                        } else {
+                            context.original.unwrap_or(&[])
+                        },
+                        &destination.genuine_bindings_for(&[]),
+                    )?;
+                }
+                e.write(writer, true)?;
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    5,
+                    1,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    8,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // pgBorders
+            if let Some(page_borders) = &self.page_borders {
+                page_borders.write_xml_role_observed(
+                    writer,
+                    role,
+                    selected_original_context,
+                    emission,
+                    styles.as_deref_mut(),
+                    actual_publication_prefix,
+                )?;
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    5,
+                    2,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    9,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // lnNumType
+            if let Some(line_numbers) = &self.line_numbers {
+                let mut e = crate::text::FieldXmlStart::new("w:lnNumType", emission)?;
+                for (name, value) in &line_numbers.extra_attributes {
+                    e.push_raw(name, value)?;
+                }
+                let word_prefix =
+                    if role == crate::text::XmlWriteRole::Source || scoped || leaf_overlay {
+                        std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
+                    } else {
+                        word_prefix.clone()
+                    };
+                if let Some(count_by) = line_numbers.count_by {
+                    e.push_word(&word_prefix, "countBy", buf.format(count_by))?;
+                }
+                if let Some(start) = line_numbers.start {
+                    e.push_word(&word_prefix, "start", buf.format(start))?;
+                }
+                if let Some(distance) = line_numbers.distance {
+                    e.push_word(&word_prefix, "distance", buf.format(distance.0))?;
+                }
+                if let Some(restart) = line_numbers.restart {
+                    e.push_word(&word_prefix, "restart", restart.to_str())?;
+                }
+                if scoped || actual_publication_prefix.is_some() {
+                    let destination = crate::text::emitted_bindings();
+                    crate::text::check_retained_property_attributes(
+                        e.element(),
+                        &line_numbers.extra_attributes,
+                        if actual_publication_prefix.is_some() {
+                            before_frame.as_slice()
+                        } else {
+                            context.original.unwrap_or(&[])
+                        },
+                        &destination.genuine_bindings_for(&[]),
+                    )?;
+                }
+                e.write(writer, true)?;
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    5,
+                    3,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    10,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // pgNumType. M24 format and chapter attributes stay byte-exact unless start changes.
+            if let Some(page_number) = &self.page_number {
+                page_number.write_xml_role_in(
+                    writer,
+                    role,
+                    selected_original_context,
+                    emission,
+                    actual_publication_prefix,
+                )?;
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    6,
+                    1,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    11,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // cols
+            if !Self::write_section_leaves(
+                writer,
+                2,
+                &mut leaves,
+                &context,
+                &column_intervals,
+                styles.as_deref_mut(),
+                &mut leaf_failure,
+            )? && let Some(ref cols) = self.columns
+            {
+                if cols.columns.is_empty() {
+                    // Simple equal-width columns
+                    let mut e = crate::text::FieldXmlStart::word(&word_prefix, "cols", emission)?;
+                    if let Some(num) = cols.num {
+                        e.push_word(&word_prefix, "num", buf.format(num))?;
+                    }
+                    if let Some(space) = cols.space {
+                        e.push_word(&word_prefix, "space", buf.format(space.0))?;
+                    }
+                    if let Some(eq) = cols.equal_width
+                        && !eq
+                    {
+                        e.push_word(&word_prefix, "equalWidth", "0")?;
+                    }
+                    if let Some(sep) = cols.sep
+                        && sep
+                    {
+                        e.push_word(&word_prefix, "sep", "1")?;
+                    }
+                    e.write(writer, true)?;
+                } else {
+                    // Individual column definitions
+                    let mut e = crate::text::FieldXmlStart::word(&word_prefix, "cols", emission)?;
+                    if let Some(num) = cols.num {
+                        e.push_word(&word_prefix, "num", buf.format(num))?;
+                    }
+                    if let Some(eq) = cols.equal_width {
+                        e.push_word(&word_prefix, "equalWidth", if eq { "1" } else { "0" })?;
+                    }
+                    if let Some(sep) = cols.sep
+                        && sep
+                    {
+                        e.push_word(&word_prefix, "sep", "1")?;
+                    }
+                    e.write(writer, false)?;
+
+                    for (item, col) in cols.columns.iter().enumerate() {
+                        let styles_start = styles.as_ref().map(|observer| observer.position.get());
+                        let mut ce =
+                            crate::text::FieldXmlStart::word(&word_prefix, "col", emission)?;
+                        if let Some(w) = col.width {
+                            ce.push_word(&word_prefix, "w", buf.format(w.0))?;
+                        }
+                        if let Some(s) = col.space {
+                            ce.push_word(&word_prefix, "space", buf.format(s.0))?;
+                        }
+                        ce.write(writer, true)?;
+                        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start)
+                        {
+                            observer.layer.emitted(
+                                crate::styles::StylesLayerFamily::Columns,
+                                0,
+                                Some(item),
+                                start,
+                                observer.position.get(),
+                            );
+                        }
+                    }
+
+                    if let Some(emission) = emission {
+                        emission.write_word_end(writer, &word_prefix, "cols")?;
+                    } else {
+                        writer.write_event(Event::End(BytesEnd::new(format!(
+                            "{word_prefix}:cols"
+                        ))))?;
+                    }
+                }
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    7,
+                    0,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    12,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // vAlign
+            if let Some(vertical_alignment) = self.vertical_alignment {
+                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "vAlign", emission)?;
+                e.push_word(&word_prefix, "val", vertical_alignment.to_str())?;
+                e.write(writer, true)?;
+            }
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    7,
+                    1,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    15,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // titlePg
+            if let Some(title_pg) = self.title_pg {
+                let mut e = crate::text::FieldXmlStart::word(&word_prefix, "titlePg", emission)?;
+                if !title_pg {
+                    e.push_word(&word_prefix, "val", "0")?;
+                }
+                e.write(writer, true)?;
+            }
+
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    8,
+                    0,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            }
+
+            let styles_field = styles.as_deref_mut().map(|observer| {
+                let start = observer.position.get();
+                observer.layer.begin_property(
+                    crate::styles::StylesLayerFamily::Section,
+                    13,
+                    0,
+                    start..start.saturating_add(1),
+                    false,
+                )
+            });
+            // textDirection. Authored and preserved here, projected by F-266c.
+            if let Some(text_direction) = &self.text_direction {
+                let mut e =
+                    crate::text::FieldXmlStart::word(&word_prefix, "textDirection", emission)?;
+                e.push_word(&word_prefix, "val", text_direction.as_str())?;
+                e.write(writer, true)?;
+            }
+
+            if let (Some(observer), Some(frame)) = (styles.as_deref_mut(), styles_field) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            // docGrid. The grid type, line pitch and character space this crate
+            // models, with any producer attribute it does not written first. A
+            // legacy caller that populates only `extra_xml` gets the modeled
+            // element ahead of its raw dump, which is the order the rest of this
+            // serialiser already writes a modeled child in.
+            let mut write_doc_grid = |writer: &mut Writer<W>| -> Result<()> {
+                let styles_start = styles.as_ref().map(|observer| observer.position.get());
+                if let Some(doc_grid) = &self.doc_grid {
+                    let mut e = crate::text::FieldXmlStart::new("w:docGrid", emission)?;
+                    for (name, value) in &doc_grid.extra_attributes {
+                        e.push_raw(name, value)?;
+                    }
+                    let word_prefix = if role == crate::text::XmlWriteRole::Source
+                        || crate::text::scoped_property_names(role)
+                        || leaf_overlay
+                    {
+                        std::borrow::Cow::Owned(e.qualify(&[], role, child_context.as_deref())?)
+                    } else {
+                        word_prefix.clone()
+                    };
+                    if let Some(grid_type) = doc_grid.grid_type {
+                        e.push_word(&word_prefix, "type", grid_type.to_str())?;
+                    }
+                    if let Some(line_pitch) = doc_grid.line_pitch {
+                        e.push_word(&word_prefix, "linePitch", buf.format(line_pitch.0))?;
+                    }
+                    if let Some(char_space) = doc_grid.char_space {
+                        e.push_word(&word_prefix, "charSpace", buf.format(char_space))?;
+                    }
+                    if scoped || actual_publication_prefix.is_some() {
+                        let destination = crate::text::emitted_bindings();
+                        crate::text::check_retained_property_attributes(
+                            e.element(),
+                            &doc_grid.extra_attributes,
+                            if actual_publication_prefix.is_some() {
+                                before_frame.as_slice()
+                            } else {
+                                context.original.unwrap_or(&[])
+                            },
+                            &destination.genuine_bindings_for(&[]),
+                        )?;
+                    }
+                    e.write(writer, true)?;
+                }
+                if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                    observer.layer.emitted(
+                        crate::styles::StylesLayerFamily::Section,
+                        14,
+                        None,
+                        start,
+                        observer.position.get(),
+                    );
+                }
+                Ok(())
+            };
+            if ordered_raw {
+                self.write_raw_position(
+                    writer,
+                    8,
+                    1,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+                write_doc_grid(writer)?;
+                self.write_raw_position(
+                    writer,
+                    8,
+                    2,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+                self.write_raw_position(
+                    writer,
+                    9,
+                    0,
+                    &context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut leaves,
+                        before_frame: &before_frame,
+                        before_known,
+                        root_declarations_before: &original_declarations_before,
+                        work: &mut leaf_work,
+                        failure: &mut leaf_failure,
+                    },
+                )?;
+            } else {
+                write_doc_grid(writer)?;
+                // Legacy callers that populate only `extra_xml` retain the previous position.
+                for (index, raw) in self.extra_xml.iter().enumerate() {
+                    if is_root_attribute_record(raw) {
+                        continue;
+                    }
+                    self.write_section_raw(
+                        writer,
+                        index,
+                        &context,
+                        &mut SectionLeafReplay {
+                            leaves: &mut leaves,
+                            before_frame: &before_frame,
+                            before_known,
+                            root_declarations_before: &original_declarations_before,
+                            work: &mut leaf_work,
+                            failure: &mut leaf_failure,
+                        },
+                    )?;
+                }
+            }
+            if ordered_raw {
+                for (index, family, _, _, _, result) in &leaves {
+                    if *family != 0 {
+                        continue;
+                    }
+                    let reached = match self.extra_xml_positions.get(*index) {
+                        Some(
+                            CT_SectPrRawPosition::Header { .. }
+                            | CT_SectPrRawPosition::Footer { .. },
+                        ) => true,
+                        Some(CT_SectPrRawPosition::Schema { slot, occurrence }) => match *slot {
+                            0 | 1 => true,
+                            2 => *occurrence <= 1,
+                            3 | 4 | 9 => *occurrence == 0,
+                            5 => *occurrence <= 3,
+                            6 => *occurrence == 1,
+                            7 => *occurrence <= 1,
+                            8 => *occurrence <= 2,
+                            _ => false,
+                        },
+                        _ => false,
+                    };
+                    if !reached {
+                        return Err(OxmlError::InvalidValue(
+                            result
+                                .as_ref()
+                                .err()
+                                .map(ToString::to_string)
+                                .unwrap_or_else(|| {
+                                    "retained section DATA has no reachable raw seat".to_owned()
+                                }),
+                        ));
+                    }
+                }
+            }
+            if let Some(change) = &self.change {
+                change.write_xml_with_role_override(
+                    writer,
+                    None,
+                    role,
+                    child_context.as_deref(),
+                    emission,
+                )?;
+            }
+
+            if let Some((_, _, error, _)) = &mut leaf_failure {
+                if let Some(error) = error.take() {
+                    return Err(error);
+                }
+                return Err(Self::section_leaf_overflow());
+            }
+            if let Some(emission) = emission {
+                emission.write_word_end(writer, &word_prefix, "sectPr")?;
+            } else {
+                writer.write_event(Event::End(BytesEnd::new(format!("{word_prefix}:sectPr"))))?;
+            }
+            if let (Some(observer), Some(frame)) = (styles, styles_root) {
+                observer
+                    .layer
+                    .finish_property(frame, Some(observer.position.get()), true, true);
+            }
+            Ok(())
+        })();
+        let mut work_result = Ok(());
+        if let Some(emission) = emission {
+            for (before, after) in &leaf_work.0 {
+                if let Err(error) = emission.record_property_validation_read(*before, *after)
+                    && work_result.is_ok()
+                {
+                    work_result = Err(error);
+                }
             }
         }
-        if let Some(change) = &self.change {
-            change.write_xml_with_role_override(
-                writer,
-                None,
-                role,
-                child_context.as_deref(),
-                emission,
-            )?;
+        if leaf_work.3 && work_result.is_ok() {
+            work_result = Err(Self::section_leaf_overflow());
         }
-
-        if let Some(emission) = emission {
-            emission.write_word_end(writer, &word_prefix, "sectPr")?;
-        } else {
-            writer.write_event(Event::End(BytesEnd::new(format!("{word_prefix}:sectPr"))))?;
-        }
-        Ok(())
+        section_result.and(work_result)
     }
 
     fn write_raw_position<W: std::io::Write>(
@@ -12211,8 +18226,20 @@ impl CT_SectPr {
         writer: &mut Writer<W>,
         slot: usize,
         occurrence: usize,
+        context: &crate::text::PropertyReplayContext<'_>,
+        replay: &mut SectionLeafReplay<'_, '_>,
     ) -> Result<()> {
-        for (position, raw) in self.extra_xml_positions.iter().zip(&self.extra_xml) {
+        let leaves = &mut *replay.leaves;
+        let before_frame = replay.before_frame;
+        let before_known = replay.before_known;
+        let leaf_work = &mut *replay.work;
+        let failure = &mut *replay.failure;
+        for (index, (position, _raw)) in self
+            .extra_xml_positions
+            .iter()
+            .zip(&self.extra_xml)
+            .enumerate()
+        {
             if matches!(
                 position,
                 CT_SectPrRawPosition::Schema {
@@ -12220,7 +18247,19 @@ impl CT_SectPr {
                     occurrence: candidate_occurrence,
                 } if (*candidate_slot, *candidate_occurrence) == (slot, occurrence)
             ) {
-                writer.get_mut().write_all(raw)?;
+                self.write_section_raw(
+                    writer,
+                    index,
+                    context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut *(leaves),
+                        before_frame,
+                        before_known,
+                        root_declarations_before: replay.root_declarations_before,
+                        work: &mut *(leaf_work),
+                        failure: &mut *(failure),
+                    },
+                )?;
             }
         }
         Ok(())
@@ -12232,8 +18271,20 @@ impl CT_SectPr {
         references: &[HdrFtrRef],
         header: bool,
         boundary: usize,
+        context: &crate::text::PropertyReplayContext<'_>,
+        replay: &mut SectionLeafReplay<'_, '_>,
     ) -> Result<()> {
-        for (position, raw) in self.extra_xml_positions.iter().zip(&self.extra_xml) {
+        let leaves = &mut *replay.leaves;
+        let before_frame = replay.before_frame;
+        let before_known = replay.before_known;
+        let leaf_work = &mut *replay.work;
+        let failure = &mut *replay.failure;
+        for (index, (position, _raw)) in self
+            .extra_xml_positions
+            .iter()
+            .zip(&self.extra_xml)
+            .enumerate()
+        {
             let anchored = match position {
                 CT_SectPrRawPosition::Header {
                     preceding,
@@ -12247,7 +18298,19 @@ impl CT_SectPr {
                     if (*slot == 0 && header) || (*slot == 1 && !header) =>
                 {
                     if (*occurrence).min(references.len()) == boundary {
-                        writer.get_mut().write_all(raw)?;
+                        self.write_section_raw(
+                            writer,
+                            index,
+                            context,
+                            &mut SectionLeafReplay {
+                                leaves: &mut *(leaves),
+                                before_frame,
+                                before_known,
+                                root_declarations_before: replay.root_declarations_before,
+                                work: &mut *(leaf_work),
+                                failure: &mut *(failure),
+                            },
+                        )?;
                     }
                     None
                 }
@@ -12266,7 +18329,19 @@ impl CT_SectPr {
                 })
                 .unwrap_or(references.len());
             if resolved == boundary {
-                writer.get_mut().write_all(raw)?;
+                self.write_section_raw(
+                    writer,
+                    index,
+                    context,
+                    &mut SectionLeafReplay {
+                        leaves: &mut *(leaves),
+                        before_frame,
+                        before_known,
+                        root_declarations_before: replay.root_declarations_before,
+                        work: &mut *(leaf_work),
+                        failure: &mut *(failure),
+                    },
+                )?;
             }
         }
         Ok(())
@@ -12278,30 +18353,44 @@ impl CT_PageBorders {
     ///
     /// Retained attributes are written ahead of the modeled ones and retained
     /// children after the modeled edges, which is what `CT_BorderEdge` does.
-    fn write_xml_role_in<W: std::io::Write>(
+    fn write_xml_role_observed<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
+        mut styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        actual_output_prefix: Option<&str>,
     ) -> Result<()> {
-        let mut e = crate::text::FieldXmlStart::new("w:pgBorders", emission)?;
+        let scoped = crate::text::scoped_property_names(role);
+        let mut e = if let Some(prefix) = actual_output_prefix {
+            crate::text::FieldXmlStart::word(prefix, "pgBorders", emission)?
+        } else {
+            crate::text::FieldXmlStart::new("w:pgBorders", emission)?
+        };
         for (name, value) in &self.extra_attributes {
             e.push_raw(name, value)?;
         }
-        let word_prefix = if role == crate::text::XmlWriteRole::Source {
+        let word_prefix = if role == crate::text::XmlWriteRole::Source
+            || scoped
+            || actual_output_prefix.is_some()
+        {
             std::borrow::Cow::Owned(e.qualify(&[], role, source_context)?)
         } else {
             std::borrow::Cow::Borrowed("w")
         };
-        let page_declarations = if role == crate::text::XmlWriteRole::Source {
-            Some(crate::text::raw_namespace_declarations(e.element())?)
+        let page_declarations = if role == crate::text::XmlWriteRole::Source || scoped {
+            Some(crate::text::raw_namespace_declarations(e.element(), None)?)
         } else {
             None
         };
-        let edge_context = page_declarations.as_ref().map(|declarations| {
-            borrowed_source_overlay(source_context.unwrap_or(&[]), declarations)
-        });
+        let edge_context = page_declarations
+            .as_ref()
+            .filter(|_| actual_output_prefix.is_none())
+            .map(|declarations| {
+                borrowed_source_overlay(source_context.unwrap_or(&[]), declarations, None)
+            })
+            .transpose()?;
         if let Some(z_order) = self.z_order {
             e.push_word(&word_prefix, "zOrder", z_order.to_str())?;
         }
@@ -12311,6 +18400,24 @@ impl CT_PageBorders {
         if let Some(offset_from) = self.offset_from {
             e.push_word(&word_prefix, "offsetFrom", offset_from.to_str())?;
         }
+        let context = crate::text::PropertyReplayContext {
+            role,
+            original: source_context,
+            foreign_word_namespace: None,
+            emission,
+        };
+        if context.scoped_publication() || actual_output_prefix.is_some() {
+            let destination = crate::text::emitted_bindings();
+            crate::text::check_retained_property_attributes(
+                e.element(),
+                &self.extra_attributes,
+                source_context.unwrap_or(&[]),
+                &destination.genuine_bindings_for(&[]),
+            )?;
+        }
+        let _page_scope = (context.scoped_publication() || actual_output_prefix.is_some())
+            .then(|| crate::text::emitted_binding_scope(e.element(), false, false))
+            .transpose()?;
         if self.top.is_none()
             && self.left.is_none()
             && self.bottom.is_none()
@@ -12321,22 +18428,59 @@ impl CT_PageBorders {
             return Ok(());
         }
         e.write(writer, false)?;
-        for (edge, local, qualified) in [
+        for (slot, (edge, local, qualified)) in [
             (&self.top, "top", "w:top"),
             (&self.left, "left", "w:left"),
             (&self.bottom, "bottom", "w:bottom"),
             (&self.right, "right", "w:right"),
-        ] {
+        ]
+        .into_iter()
+        .enumerate()
+        {
             if let Some(edge) = edge {
-                if role == crate::text::XmlWriteRole::Source {
-                    edge.write_xml_in(writer, local, role, edge_context.as_deref(), emission)?;
+                if role == crate::text::XmlWriteRole::Source || scoped {
+                    edge.write_xml_in_observed(
+                        writer,
+                        (local, actual_output_prefix),
+                        role,
+                        if actual_output_prefix.is_some() {
+                            source_context
+                        } else {
+                            edge_context.as_deref()
+                        },
+                        emission,
+                        styles.as_deref_mut().map(|observer| {
+                            (
+                                observer,
+                                crate::styles::StylesLayerFamily::PageBorders,
+                                slot as u8,
+                            )
+                        }),
+                    )?;
                 } else {
-                    edge.write_xml_in(writer, qualified, role, edge_context.as_deref(), emission)?;
+                    edge.write_xml_in_observed(
+                        writer,
+                        (qualified, actual_output_prefix),
+                        role,
+                        if actual_output_prefix.is_some() {
+                            source_context
+                        } else {
+                            edge_context.as_deref()
+                        },
+                        emission,
+                        styles.as_deref_mut().map(|observer| {
+                            (
+                                observer,
+                                crate::styles::StylesLayerFamily::PageBorders,
+                                slot as u8,
+                            )
+                        }),
+                    )?;
                 }
             }
         }
         for raw in &self.extra_xml {
-            writer.get_mut().write_all(raw)?;
+            context.write_raw(writer, raw)?;
         }
         if let Some(emission) = emission {
             emission.write_word_end(writer, &word_prefix, "pgBorders")?;
@@ -12373,18 +18517,32 @@ impl CT_NoteProperties {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        let source = role == crate::text::XmlWriteRole::Source;
-        let local = if source {
-            name
-        } else {
-            name.rsplit(':').next().unwrap_or(name)
-        };
-        let mut start = if source {
-            crate::text::FieldXmlStart::word("w", name, emission)?
+        self.write_xml_role_observed(writer, (name, None), role, source_context, emission, None)
+    }
+
+    fn write_xml_role_observed<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        qualified_name: (&str, Option<&str>),
+        role: crate::text::XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        emission: Option<&crate::text::FieldXmlEmission>,
+        styles: Option<&mut crate::styles::StylesWriterObservation<'_>>,
+    ) -> Result<()> {
+        let (name, actual_output_prefix) = qualified_name;
+        let scoped = crate::text::scoped_property_names(role);
+        let source = role == crate::text::XmlWriteRole::Source || scoped;
+        let local = name.rsplit(':').next().unwrap_or(name);
+        let mut start = if let Some(prefix) = actual_output_prefix {
+            crate::text::FieldXmlStart::word(prefix, local, emission)?
+        } else if source {
+            crate::text::FieldXmlStart::word("w", local, emission)?
         } else {
             crate::text::FieldXmlStart::new(name, emission)?
         };
-        let word_prefix = if source {
+        let word_prefix = if let Some(prefix) = actual_output_prefix {
+            std::borrow::Cow::Borrowed(prefix)
+        } else if source {
             std::borrow::Cow::Owned(start.qualify(&[], role, source_context)?)
         } else {
             std::borrow::Cow::Borrowed("w")
@@ -12394,8 +18552,16 @@ impl CT_NoteProperties {
             start,
             &word_prefix,
             local,
-            (!source).then_some(name),
-            emission,
+            (!source && actual_output_prefix.is_none()).then_some(name),
+            (
+                &crate::text::PropertyReplayContext {
+                    role,
+                    original: source_context,
+                    foreign_word_namespace: None,
+                    emission,
+                },
+                styles,
+            ),
         )
     }
 
@@ -12406,8 +18572,17 @@ impl CT_NoteProperties {
         word_prefix: &str,
         local: &str,
         publication_end: Option<&str>,
-        emission: Option<&crate::text::FieldXmlEmission>,
+        observation: (
+            &crate::text::PropertyReplayContext<'_>,
+            Option<&mut crate::styles::StylesWriterObservation<'_>>,
+        ),
     ) -> Result<()> {
+        let (context, mut styles) = observation;
+        let emission = context.emission;
+        let _note_scope = context
+            .scoped_publication()
+            .then(|| crate::text::emitted_binding_scope(start.element(), false, false))
+            .transpose()?;
         if self.pos.is_none()
             && self.num_fmt.is_none()
             && self.num_start.is_none()
@@ -12419,44 +18594,94 @@ impl CT_NoteProperties {
             return Ok(());
         }
         start.write(writer, false)?;
-        self.write_retained_children(writer, 0)?;
+        self.write_retained_children(writer, 0, context)?;
+        let styles_start = styles.as_ref().map(|observer| observer.position.get());
         if let Some(pos) = &self.pos {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "pos", emission)?;
             e.push_word(word_prefix, "val", pos.as_str())?;
             e.write(writer, true)?;
         }
-        self.write_retained_children(writer, 1)?;
+        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+            observer.layer.emitted(
+                crate::styles::StylesLayerFamily::Notes,
+                1,
+                None,
+                start,
+                observer.position.get(),
+            );
+        }
+        self.write_retained_children(writer, 1, context)?;
+        let styles_start = styles.as_ref().map(|observer| observer.position.get());
         if let Some(num_fmt) = &self.num_fmt {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numFmt", emission)?;
             e.push_word(word_prefix, "val", num_fmt.as_str())?;
             e.write(writer, true)?;
         }
-        self.write_retained_children(writer, 2)?;
+        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+            observer.layer.emitted(
+                crate::styles::StylesLayerFamily::Notes,
+                2,
+                None,
+                start,
+                observer.position.get(),
+            );
+        }
+        self.write_retained_children(writer, 2, context)?;
+        let styles_start = styles.as_ref().map(|observer| observer.position.get());
         if let Some(num_start) = self.num_start {
             let mut buf = itoa::Buffer::new();
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numStart", emission)?;
             e.push_word(word_prefix, "val", buf.format(num_start))?;
             e.write(writer, true)?;
         }
-        self.write_retained_children(writer, 3)?;
+        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+            observer.layer.emitted(
+                crate::styles::StylesLayerFamily::Notes,
+                3,
+                None,
+                start,
+                observer.position.get(),
+            );
+        }
+        self.write_retained_children(writer, 3, context)?;
+        let styles_start = styles.as_ref().map(|observer| observer.position.get());
         if let Some(num_restart) = &self.num_restart {
             let mut e = crate::text::FieldXmlStart::word(word_prefix, "numRestart", emission)?;
             e.push_word(word_prefix, "val", num_restart.as_str())?;
             e.write(writer, true)?;
         }
-        self.write_retained_children(writer, 4)?;
+        if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+            observer.layer.emitted(
+                crate::styles::StylesLayerFamily::Notes,
+                4,
+                None,
+                start,
+                observer.position.get(),
+            );
+        }
+        self.write_retained_children(writer, 4, context)?;
         let child_local = if local.ends_with("footnotePr") {
             "footnote"
         } else {
             "endnote"
         };
-        for id in &self.special_references {
+        for (item, id) in self.special_references.iter().enumerate() {
+            let styles_start = styles.as_ref().map(|observer| observer.position.get());
             let mut buf = itoa::Buffer::new();
             let mut child = crate::text::FieldXmlStart::word(word_prefix, child_local, emission)?;
             child.push_word(word_prefix, "id", buf.format(*id))?;
             child.write(writer, true)?;
+            if let (Some(observer), Some(start)) = (styles.as_deref_mut(), styles_start) {
+                observer.layer.emitted(
+                    crate::styles::StylesLayerFamily::Notes,
+                    5,
+                    Some(item),
+                    start,
+                    observer.position.get(),
+                );
+            }
         }
-        self.write_retained_children(writer, 5)?;
+        self.write_retained_children(writer, 5, context)?;
         if let Some(name) = publication_end {
             if let Some(emission) = emission {
                 emission.write_end_name(writer, name)?;
@@ -12475,10 +18700,11 @@ impl CT_NoteProperties {
         &self,
         writer: &mut Writer<W>,
         slot: usize,
+        context: &crate::text::PropertyReplayContext<'_>,
     ) -> Result<()> {
         for (candidate, raw) in &self.extra_xml {
             if *candidate == slot {
-                writer.get_mut().write_all(raw)?;
+                context.write_raw(writer, raw)?;
             }
         }
         Ok(())
@@ -12492,10 +18718,17 @@ impl CT_PageNumberType {
         role: crate::text::XmlWriteRole,
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
+        actual_output_prefix: Option<&str>,
     ) -> Result<()> {
+        let context = crate::text::PropertyReplayContext {
+            role,
+            original: source_context,
+            foreign_word_namespace: None,
+            emission,
+        };
         if let Some(raw) = &self.raw_xml {
             if self.start == self.parsed_start {
-                writer.get_mut().write_all(raw)?;
+                context.write_raw(writer, raw)?;
                 return Ok(());
             }
             let produced = replace_page_number_start_in(
@@ -12506,6 +18739,7 @@ impl CT_PageNumberType {
                 &self.reserved_insertion_prefixes,
                 emission,
             )?;
+            context.check_raw(&produced)?;
             let _transport = emission
                 .map(|emission| emission.prepaid_xml_transport(&produced))
                 .transpose()?;
@@ -12513,8 +18747,16 @@ impl CT_PageNumberType {
             return Ok(());
         }
 
-        let mut element = crate::text::FieldXmlStart::new("w:pgNumType", emission)?;
-        let word_prefix = if role == crate::text::XmlWriteRole::Source {
+        let mut element = if let Some(prefix) = actual_output_prefix {
+            crate::text::FieldXmlStart::word(prefix, "pgNumType", emission)?
+        } else {
+            crate::text::FieldXmlStart::new("w:pgNumType", emission)?
+        };
+        let word_prefix = if let Some(prefix) = actual_output_prefix {
+            std::borrow::Cow::Borrowed(prefix)
+        } else if role == crate::text::XmlWriteRole::Source
+            || crate::text::scoped_property_names(role)
+        {
             std::borrow::Cow::Owned(element.qualify(&[], role, source_context)?)
         } else {
             std::borrow::Cow::Borrowed("w")
@@ -12569,7 +18811,40 @@ fn sole_val_attribute(e: &BytesStart<'_>, word_prefixes: &[String]) -> Result<Op
 fn borrowed_source_overlay<'a>(
     base: &'a [(&'a str, &'a str)],
     local: &'a [(String, String)],
-) -> Vec<(&'a str, &'a str)> {
+    work: Option<&mut SectionLeafWork>,
+) -> Result<Vec<(&'a str, &'a str)>> {
+    if let Some(work) = work {
+        let mut overlay = Vec::new();
+        let count = base.len().checked_add(local.len()).ok_or_else(|| {
+            work.3 = true;
+            CT_SectPr::section_leaf_overflow()
+        })?;
+        overlay.try_reserve_exact(count).map_err(|_| {
+            work.3 = true;
+            CT_SectPr::section_leaf_overflow()
+        })?;
+        let capacity = overlay
+            .capacity()
+            .checked_mul(std::mem::size_of::<(&str, &str)>())
+            .ok_or_else(|| {
+                work.3 = true;
+                CT_SectPr::section_leaf_overflow()
+            })?;
+        CT_SectPr::section_leaf_capacity_work(work, 0, capacity)?;
+        for pair in base
+            .iter()
+            .copied()
+            .filter(|(prefix, _)| !local.iter().any(|(known, _)| known == prefix))
+        {
+            overlay.push(pair);
+            CT_SectPr::section_leaf_capacity_work(work, std::mem::size_of::<(&str, &str)>(), 0)?;
+        }
+        for (prefix, namespace) in local {
+            overlay.push((prefix.as_str(), namespace.as_str()));
+            CT_SectPr::section_leaf_capacity_work(work, std::mem::size_of::<(&str, &str)>(), 0)?;
+        }
+        return Ok(overlay);
+    }
     let mut overlay = base
         .iter()
         .copied()
@@ -12580,7 +18855,7 @@ fn borrowed_source_overlay<'a>(
             .iter()
             .map(|(prefix, namespace)| (prefix.as_str(), namespace.as_str())),
     );
-    overlay
+    Ok(overlay)
 }
 
 /// Resolve a source relationship qualifier without rebinding a local `r`
@@ -12825,6 +19100,39 @@ fn page_size_attributes_are_modeled(
         }
     }
     Ok(true)
+}
+
+fn complete_page_margin_attributes(element: &BytesStart<'_>, prefixes: &[String]) -> bool {
+    let mut seen = [false; 7];
+    for attribute in element.attributes() {
+        let Ok(attribute) = attribute else {
+            return false;
+        };
+        let key = attribute.key.as_ref();
+        if namespace_declaration(key) {
+            continue;
+        }
+        let field = [
+            b"top".as_slice(),
+            b"right",
+            b"bottom",
+            b"left",
+            b"gutter",
+            b"header",
+            b"footer",
+        ]
+        .iter()
+        .position(|name| is_word_attribute(key, name, prefixes))
+        .or_else(|| is_word_attribute(key, b"end", prefixes).then_some(1))
+        .or_else(|| is_word_attribute(key, b"start", prefixes).then_some(3));
+        let Some(field) = field else {
+            return false;
+        };
+        if std::mem::replace(&mut seen[field], true) {
+            return false;
+        }
+    }
+    seen.into_iter().all(|assigned| assigned)
 }
 
 fn page_margin_attributes_are_modeled(
@@ -13104,12 +19412,28 @@ fn start_tag_attributes(raw: &[u8]) -> Option<(usize, Vec<AttributeSpans>)> {
 }
 
 /// `CT_Body` — The document body containing paragraphs, tables, and section properties.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_Body {
-    /// Mixed content: paragraphs and tables in document order.
-    pub content: Vec<BodyContent>,
+    /// Mixed content: paragraphs and tables in document order. Each direct
+    /// slot shares its payload. Two slots may hold the same allocation, so a
+    /// physical occurrence is the slot, never the payload address.
+    pub content: Vec<std::sync::Arc<BodyContent>>,
     pub sect_pr: Option<CT_SectPr>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_Body {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(1, false, 0, 0);
+        let cloned = Self {
+            content: self.content.clone(),
+            sect_pr: self.sect_pr.clone(),
+        };
+        crate::document::note_model_clone(1, true, 0, 0);
+        cloned
+    }
 }
 
 #[allow(non_snake_case)]
@@ -13125,7 +19449,7 @@ impl CT_Body {
     pub fn paragraphs(&self) -> impl Iterator<Item = &CT_P> {
         let mut paragraphs = Vec::new();
         for content in &self.content {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => paragraphs.push(paragraph.as_ref()),
                 BodyContent::ContentControl(sdt) => {
                     sdt.collect_paragraphs(SdtOwner::Body, &mut paragraphs)
@@ -13136,6 +19460,27 @@ impl CT_Body {
         paragraphs.into_iter()
     }
 
+    /// [`Self::paragraphs`] paired with the direct body slot each one is
+    /// reached through, in the same order. Two slots can hold one shared
+    /// payload, so the slot, not the paragraph address, names a physical
+    /// occurrence.
+    #[doc(hidden)]
+    pub fn paragraph_slots(&self) -> impl Iterator<Item = (usize, &CT_P)> {
+        let mut paragraphs = Vec::new();
+        let mut slots = Vec::new();
+        for (slot, content) in self.content.iter().enumerate() {
+            match content.as_ref() {
+                BodyContent::Paragraph(paragraph) => paragraphs.push(paragraph.as_ref()),
+                BodyContent::ContentControl(sdt) => {
+                    sdt.collect_paragraphs(SdtOwner::Body, &mut paragraphs)
+                }
+                BodyContent::Table(_) | BodyContent::RawXml(_) => {}
+            }
+            slots.resize(paragraphs.len(), slot);
+        }
+        slots.into_iter().zip(paragraphs)
+    }
+
     /// The number of paragraphs [`Self::paragraphs`] visits in the body
     /// children before `index`.
     #[doc(hidden)]
@@ -13143,7 +19488,7 @@ impl CT_Body {
         let mut nested = Vec::new();
         self.content[..index.min(self.content.len())]
             .iter()
-            .map(|content| match content {
+            .map(|content| match content.as_ref() {
                 BodyContent::Paragraph(_) => 1,
                 BodyContent::ContentControl(sdt) => {
                     nested.clear();
@@ -13169,7 +19514,9 @@ impl CT_Body {
     /// its section break away.
     #[doc(hidden)]
     pub fn accepted_paragraph_joins_next(&self, index: usize) -> bool {
-        let Some(BodyContent::Paragraph(paragraph)) = self.content.get(index) else {
+        let Some(BodyContent::Paragraph(paragraph)) =
+            self.content.get(index).map(std::sync::Arc::as_ref)
+        else {
             return false;
         };
         let Some(properties) = paragraph.properties.as_ref() else {
@@ -13188,7 +19535,7 @@ impl CT_Body {
                 matches!(
                     reader.read_event(),
                     Ok(Event::Start(start) | Event::Empty(start))
-                        if word_prefixes_at(&start, &["w".to_owned()]).is_ok_and(|prefixes| {
+                        if word_prefixes_at(&start, &["w".to_owned()], None).is_ok_and(|prefixes| {
                             is_word_element(start.name().as_ref(), b"moveFrom", &prefixes)
                         })
                 )
@@ -13201,22 +19548,29 @@ impl CT_Body {
             || moved_away();
         removed
             && properties.sect_pr.is_none()
-            && matches!(self.content.get(index + 1), Some(BodyContent::Paragraph(_)))
+            && matches!(
+                self.content.get(index + 1).map(std::sync::Arc::as_ref),
+                Some(BodyContent::Paragraph(_))
+            )
     }
 
     /// Get a mutable iterator over only the paragraphs.
     pub fn paragraphs_mut(&mut self) -> impl Iterator<Item = &mut CT_P> {
-        self.content.iter_mut().filter_map(|c| match c {
-            BodyContent::Paragraph(p) => Some(p.as_mut()),
-            _ => None,
-        })
+        // Only the selected paragraph slots detach.
+        self.content
+            .iter_mut()
+            .filter(|c| matches!(c.as_ref(), BodyContent::Paragraph(_)))
+            .filter_map(|c| match std::sync::Arc::make_mut(c) {
+                BodyContent::Paragraph(p) => Some(p.as_mut()),
+                _ => None,
+            })
     }
 
     /// Get an iterator over only the tables.
     pub fn tables(&self) -> impl Iterator<Item = &CT_Tbl> {
         let mut tables = Vec::new();
         for content in &self.content {
-            match content {
+            match content.as_ref() {
                 BodyContent::Table(table) => tables.push(table.as_ref()),
                 BodyContent::ContentControl(sdt) => sdt.collect_tables(SdtOwner::Body, &mut tables),
                 BodyContent::Paragraph(_) | BodyContent::RawXml(_) => {}
@@ -13225,22 +19579,45 @@ impl CT_Body {
         tables.into_iter()
     }
 
+    /// [`Self::tables`] paired with the direct body slot each one is reached
+    /// through, as [`Self::paragraph_slots`] pairs paragraphs.
+    #[doc(hidden)]
+    pub fn table_slots(&self) -> impl Iterator<Item = (usize, &CT_Tbl)> {
+        let mut tables = Vec::new();
+        let mut slots = Vec::new();
+        for (slot, content) in self.content.iter().enumerate() {
+            match content.as_ref() {
+                BodyContent::Table(table) => tables.push(table.as_ref()),
+                BodyContent::ContentControl(sdt) => sdt.collect_tables(SdtOwner::Body, &mut tables),
+                BodyContent::Paragraph(_) | BodyContent::RawXml(_) => {}
+            }
+            slots.resize(tables.len(), slot);
+        }
+        slots.into_iter().zip(tables)
+    }
+
     /// Get a mutable iterator over only the tables.
     pub fn tables_mut(&mut self) -> impl Iterator<Item = &mut CT_Tbl> {
-        self.content.iter_mut().filter_map(|c| match c {
-            BodyContent::Table(t) => Some(t.as_mut()),
-            _ => None,
-        })
+        // Only the selected table slots detach.
+        self.content
+            .iter_mut()
+            .filter(|c| matches!(c.as_ref(), BodyContent::Table(_)))
+            .filter_map(|c| match std::sync::Arc::make_mut(c) {
+                BodyContent::Table(t) => Some(t.as_mut()),
+                _ => None,
+            })
     }
 
     /// Add a paragraph to the body.
     pub fn add_paragraph(&mut self, p: CT_P) {
-        self.content.push(BodyContent::Paragraph(Box::new(p)));
+        self.content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))));
     }
 
     /// Add a table to the body.
     pub fn add_table(&mut self, tbl: CT_Tbl) {
-        self.content.push(BodyContent::Table(Box::new(tbl)));
+        self.content
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(tbl))));
     }
 
     /// Get the number of body content elements (paragraphs + tables).
@@ -13252,16 +19629,20 @@ impl CT_Body {
     ///
     /// Panics if `index > content_count()`.
     pub fn insert_paragraph(&mut self, index: usize, p: CT_P) {
-        self.content
-            .insert(index, BodyContent::Paragraph(Box::new(p)));
+        self.content.insert(
+            index,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(p))),
+        );
     }
 
     /// Insert a table at the given index.
     ///
     /// Panics if `index > content_count()`.
     pub fn insert_table(&mut self, index: usize, tbl: CT_Tbl) {
-        self.content
-            .insert(index, BodyContent::Table(Box::new(tbl)));
+        self.content.insert(
+            index,
+            std::sync::Arc::new(BodyContent::Table(Box::new(tbl))),
+        );
     }
 
     /// Find the index of the first paragraph whose text contains the given substring.
@@ -13274,7 +19655,7 @@ impl CT_Body {
         let mut direct = Vec::new();
         let mut enclosing = Vec::new();
         for (index, content) in self.content.iter().enumerate() {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) if paragraph.text().contains(text) => {
                     direct.push(index);
                 }
@@ -13299,7 +19680,7 @@ impl CT_Body {
     pub fn content_controls(&self) -> Vec<&CT_Sdt> {
         let mut controls = Vec::new();
         for content in &self.content {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => paragraph.collect_controls(&mut controls),
                 BodyContent::Table(table) => table.collect_controls(&mut controls),
                 BodyContent::ContentControl(sdt) => {
@@ -13313,9 +19694,10 @@ impl CT_Body {
     }
 
     /// Remove and return the content at the given index, or `None` if out of bounds.
+    /// The owned value is the unique payload, or a copy when it is still shared.
     pub fn remove(&mut self, index: usize) -> Option<BodyContent> {
         if index < self.content.len() {
-            Some(self.content.remove(index))
+            Some(std::sync::Arc::unwrap_or_clone(self.content.remove(index)))
         } else {
             None
         }
@@ -13323,12 +19705,13 @@ impl CT_Body {
 
     /// Get a reference to the content at the given index.
     pub fn get(&self, index: usize) -> Option<&BodyContent> {
-        self.content.get(index)
+        self.content.get(index).map(std::sync::Arc::as_ref)
     }
 
-    /// Get a mutable reference to the content at the given index.
+    /// Get a mutable reference to the content at the given index. Only that
+    /// slot detaches from any other owner of its payload.
     pub fn get_mut(&mut self, index: usize) -> Option<&mut BodyContent> {
-        self.content.get_mut(index)
+        self.content.get_mut(index).map(std::sync::Arc::make_mut)
     }
 
     pub fn from_xml(reader: &mut Reader<&[u8]>) -> Result<Self> {
@@ -13376,9 +19759,11 @@ impl CT_Body {
             control_facts,
             ordinary,
             None,
+            None,
         )
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn from_xml_with_read_output(
         reader: &mut Reader<&[u8]>,
         word_prefixes: &[String],
@@ -13387,6 +19772,7 @@ impl CT_Body {
         mut control_facts: Option<&mut ControlSourceCursor<'_>>,
         mut ordinary: Option<&mut Vec<WordOrdinaryFact>>,
         mut read_output: Option<&mut ReturnedWordRead>,
+        mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
     ) -> Result<Self> {
         let mut pending_reads = Vec::new();
         if let Some(output) = &mut ordinary {
@@ -13402,7 +19788,7 @@ impl CT_Body {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"p", &prefixes) {
                         let mut properties = Vec::new();
                         let mut extras = Vec::new();
@@ -13498,14 +19884,23 @@ impl CT_Body {
                                 ..Default::default()
                             }
                         });
-                        if let Some(sdt) = CT_Sdt::from_raw_with_mapped_context_and_maps(
+                        let pending = reference_order
+                            .as_deref_mut()
+                            .filter(|order| order.is_none());
+                        let mut block_order = None;
+                        if let Some(sdt) = CT_Sdt::from_raw_with_reference_order(
                             &raw,
                             &prefixes,
                             SdtOwner::Body,
                             control_facts.as_deref_mut(),
                             captured_map,
                             maps.as_mut(),
+                            pending.as_ref().map(|_| &mut block_order),
                         ) {
+                            if let (Some(output), Some((paragraph, order))) = (pending, block_order)
+                            {
+                                *output = Some((content.len(), paragraph, order));
+                            }
                             if let Some(mut maps) = maps {
                                 pending_ordinary.append(&mut maps.ordinary);
                                 if read_output.is_some() {
@@ -13518,15 +19913,20 @@ impl CT_Body {
                         }
                     } else if is_word_element(name.as_ref(), b"sectPr", &prefixes) {
                         if sect_pr.is_none() {
-                            let local_bindings = local_namespace_overrides(e, word_prefixes)?;
+                            let local_bindings = local_namespace_overrides(e, &[])?;
+                            let inherited_bindings = merged_owner_bindings(
+                                &namespace_bindings(word_prefixes),
+                                owner_bindings,
+                            );
                             let section_bindings =
-                                merged_owner_bindings(owner_bindings, &local_bindings);
+                                merged_owner_bindings(&inherited_bindings, &local_bindings);
                             sect_pr =
                                 Some(CT_SectPr::from_xml_with_prefixes_owner_bindings_and_root(
                                     reader,
                                     &prefixes,
                                     &section_bindings,
                                     Some(e),
+                                    None,
                                 )?);
                         } else {
                             content.push(BodyContent::RawXml(Box::new(
@@ -13548,7 +19948,7 @@ impl CT_Body {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"p", &prefixes) {
                         content.push(BodyContent::Paragraph(Box::new(CT_P::from_empty_root(
                             e, &prefixes,
@@ -13596,7 +19996,10 @@ impl CT_Body {
         if let Some(output) = read_output.as_mut() {
             output.body = pending_reads;
         }
-        Ok(CT_Body { content, sect_pr })
+        Ok(CT_Body {
+            content: content.into_iter().map(std::sync::Arc::new).collect(),
+            sect_pr,
+        })
     }
 
     /// Validate borrowed owners before cloning or serializing this body.
@@ -13617,9 +20020,21 @@ impl CT_Body {
         writer: &mut Writer<W>,
         mode: PartWrite,
         mark: &mut dyn FnMut(&Writer<W>),
-        mut work: Option<&mut crate::text::WordOperationWork>,
+        work: Option<&mut crate::text::WordOperationWork>,
     ) -> Result<()> {
         admit_word_model(WordOwner::Body(self))?;
+        self.write_marked_admitted(writer, mode, mark, work)
+    }
+
+    /// [`Self::write_marked`] for a caller that admitted this same unchanged
+    /// body earlier in its own call, before any fallible step.
+    fn write_marked_admitted<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        mode: PartWrite,
+        mark: &mut dyn FnMut(&Writer<W>),
+        mut work: Option<&mut crate::text::WordOperationWork>,
+    ) -> Result<()> {
         writer.write_event(Event::Start(BytesStart::new("w:body")))?;
         mark(writer);
 
@@ -13699,7 +20114,7 @@ fn paragraph_root_has_foreign_word(paragraph: &CT_P) -> Result<bool> {
         let Event::Empty(record) = reader.read_event()? else {
             continue;
         };
-        let declarations = crate::text::raw_namespace_declarations(&record)?;
+        let declarations = crate::text::raw_namespace_declarations(&record, None)?;
         if declarations
             .iter()
             .any(|(prefix, namespace)| prefix == "w" && namespace != W_NS)
@@ -13720,7 +20135,8 @@ struct ScopedDocumentInput {
 }
 
 /// `CT_Document` — The root document element.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_Document {
     pub body: CT_Body,
@@ -13736,6 +20152,22 @@ pub struct CT_Document {
     /// `mc:Ignorable`, in source order.
     #[doc(hidden)]
     pub root_attributes: Vec<(String, String)>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_Document {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(0, false, 0, 0);
+        let cloned = Self {
+            body: self.body.clone(),
+            extra_namespaces: self.extra_namespaces.clone(),
+            background_xml: self.background_xml.clone(),
+            background_extra_xml: self.background_extra_xml.clone(),
+            root_attributes: self.root_attributes.clone(),
+        };
+        crate::document::note_model_clone(0, true, 0, 0);
+        cloned
+    }
 }
 
 #[allow(non_snake_case)]
@@ -13774,8 +20206,27 @@ impl CT_Document {
 
     /// Parse from XML bytes (the content of word/document.xml).
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let admitted = admit_word_source(xml, &[], None, None)?;
-        Self::from_xml_admitted(xml, admitted, None)
+        Self::from_xml_with_reference_order(xml, None)
+    }
+
+    /// Ordinary package opening only. The path coordinates identify an accepted
+    /// modeled direct body control and its immediate paragraph.
+    #[doc(hidden)]
+    pub fn from_xml_with_reference_order(
+        xml: &[u8],
+        reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
+    ) -> Result<Self> {
+        #[cfg(debug_assertions)]
+        let observation_row = 0;
+        #[cfg(debug_assertions)]
+        let observation = enter_word_part_parse(observation_row, xml.len());
+        let result = (|| {
+            let admitted = admit_word_source(xml, &[], None, None)?;
+            Self::from_xml_admitted_with_properties(xml, admitted, None, None, reference_order)
+        })();
+        #[cfg(debug_assertions)]
+        leave_word_part_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     fn from_xml_admitted(
@@ -13783,7 +20234,7 @@ impl CT_Document {
         admitted: AdmittedWordSource,
         origins: Option<ScopedDocumentInput>,
     ) -> Result<Self> {
-        Self::from_xml_admitted_with_properties(xml, admitted, origins, None)
+        Self::from_xml_admitted_with_properties(xml, admitted, origins, None, None)
     }
 
     fn from_xml_admitted_with_properties(
@@ -13791,183 +20242,209 @@ impl CT_Document {
         admitted: AdmittedWordSource,
         origins: Option<ScopedDocumentInput>,
         mut property_output: Option<&mut Vec<WordOrdinaryFact>>,
+        mut reference_order: Option<&mut Option<(usize, usize, SectionReferenceOrder)>>,
     ) -> Result<Self> {
-        if let Some(output) = &mut property_output {
-            output.clear();
-        }
-        let mut pending_properties = Vec::new();
-        let mut control_facts = admitted.controls_for(xml);
-        if let Some(origins) = origins.as_ref() {
-            control_facts = control_facts.with_field_origins(
-                std::sync::Arc::clone(&origins.registry),
-                origins.initial_delivery,
-            );
-        }
-        let mut reader = Reader::from_reader(xml);
-        reader.config_mut().trim_text(false);
-
-        let mut ordinary = origins.as_ref().map(|_| Vec::new());
-        let mut body = None;
-        let mut extra_namespaces = Vec::new();
-        let mut background_xml = None;
-        let mut background_extra_xml = Vec::new();
-        let mut root_attributes = Vec::new();
-        let mut buf = Vec::new();
-        let mut word_prefixes = Vec::new();
-        let mut document_open = false;
-        let mut document_closed = false;
-
-        // Known namespace prefixes that we always emit ourselves
-        let known_ns: &[&[u8]] = &[b"xmlns:w", b"xmlns:r", b"xmlns:mc", b"xmlns"];
-
-        loop {
-            let event_start = reader.buffer_position() as usize;
-            match reader.read_event_into(&mut buf) {
-                Ok(Event::Start(ref e)) => {
-                    let name = e.name();
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
-                    if is_word_element(name.as_ref(), b"document", &prefixes) {
-                        if document_open || document_closed {
-                            return Err(OxmlError::UnexpectedElement("w:document".to_owned()));
-                        }
-                        for attr in e.attributes().flatten() {
-                            let key = attr.key.as_ref();
-                            let is_namespace = key.starts_with(b"xmlns:") || key == b"xmlns";
-                            if is_namespace && known_ns.contains(&key) {
-                                continue;
-                            }
-                            let key_str = std::str::from_utf8(key).unwrap_or("").to_string();
-                            let val_str = attr
-                                .decoded_and_normalized_value(XmlVersion::Implicit1_0, e.decoder())?
-                                .into_owned();
-                            if is_namespace {
-                                extra_namespaces.push((key_str, val_str));
-                            } else {
-                                root_attributes.push((key_str, val_str));
-                            }
-                        }
-                        document_open = true;
-                        word_prefixes = prefixes.into_owned();
-                        if let Some(ordinary) = &mut ordinary
-                            && let Some(origin) = reader_input_origin(xml, &reader)
-                        {
-                            ordinary.push(
-                                event_start + origin..reader.buffer_position() as usize + origin,
-                            );
-                        }
-                    } else if !document_open || document_closed {
-                        return Err(OxmlError::UnexpectedElement(
-                            String::from_utf8_lossy(name.as_ref()).into_owned(),
-                        ));
-                    } else if is_word_element(name.as_ref(), b"body", &prefixes) {
-                        if !document_open || document_closed || body.is_some() {
-                            return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
-                        }
-                        let opening = ordinary.as_ref().and_then(|_| {
-                            let origin = reader_input_origin(xml, &reader)?;
-                            Some(event_start + origin..reader.buffer_position() as usize + origin)
-                        });
-                        let owner_bindings = local_namespace_overrides(e, &word_prefixes)?;
-                        let mut reads = origins.as_ref().map(|origins| {
-                            origins.reads.lock().expect("returned Word facts poisoned")
-                        });
-                        body = Some(CT_Body::from_xml_with_read_output(
-                            &mut reader,
-                            &prefixes,
-                            &owner_bindings,
-                            b"body",
-                            Some(&mut control_facts),
-                            property_output.as_ref().map(|_| &mut pending_properties),
-                            reads.as_deref_mut(),
-                        )?);
-                        if let (Some(ordinary), Some(opening)) = (&mut ordinary, opening) {
-                            ordinary.push(opening);
-                        }
-                    } else if is_word_element(name.as_ref(), b"background", &prefixes) {
-                        background_xml = Some(capture_element(&mut reader, e)?);
-                    } else if matches_local_name(name.as_ref(), b"background") {
-                        background_extra_xml.push(capture_element(&mut reader, e)?);
-                    } else {
-                        reader.read_to_end_into(name, &mut Vec::new())?;
-                    }
-                }
-                Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
-                    if is_word_element(e.name().as_ref(), b"document", &prefixes)
-                        || !document_open
-                        || document_closed
-                    {
-                        return Err(OxmlError::UnexpectedElement(
-                            String::from_utf8_lossy(e.name().as_ref()).into_owned(),
-                        ));
-                    } else if is_word_element(e.name().as_ref(), b"body", &prefixes) {
-                        if body.is_some() {
-                            return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
-                        }
-                        body = Some(CT_Body::new());
-                        if let Some(ordinary) = &mut ordinary
-                            && let Some(origin) = reader_input_origin(xml, &reader)
-                        {
-                            ordinary.push(
-                                event_start + origin..reader.buffer_position() as usize + origin,
-                            );
-                        }
-                    } else if is_word_element(e.name().as_ref(), b"background", &prefixes) {
-                        background_xml = Some(capture_empty_element(e)?);
-                    } else if matches_local_name(e.name().as_ref(), b"background") {
-                        background_extra_xml.push(capture_empty_element(e)?);
-                    }
-                }
-                Ok(Event::End(ref e))
-                    if is_word_element(e.name().as_ref(), b"document", &word_prefixes) =>
-                {
-                    if !document_open {
-                        return Err(OxmlError::UnexpectedElement("w:document end".to_owned()));
-                    }
-                    document_open = false;
-                    document_closed = true;
-                    if let Some(ordinary) = &mut ordinary
-                        && let Some(origin) = reader_input_origin(xml, &reader)
-                    {
-                        ordinary
-                            .push(event_start + origin..reader.buffer_position() as usize + origin);
-                    }
-                }
-                Ok(Event::Text(ref text)) if !text.as_ref().iter().all(u8::is_ascii_whitespace) => {
-                    return Err(OxmlError::UnexpectedElement(
-                        "text outside w:body".to_owned(),
-                    ));
-                }
-                Ok(Event::Eof) => {
-                    if document_open || !document_closed {
-                        return Err(OxmlError::MissingElement("w:document end".to_owned()));
-                    }
-                    break;
-                }
-                Err(e) => return Err(e.into()),
-                _ => {}
+        #[cfg(debug_assertions)]
+        let observation_row = 1;
+        #[cfg(debug_assertions)]
+        let observation = enter_word_part_parse(observation_row, xml.len());
+        let result = (|| {
+            if let Some(output) = &mut property_output {
+                output.clear();
             }
-            buf.clear();
-        }
+            let mut pending_properties = Vec::new();
+            let mut selected_order = None;
+            let mut control_facts = admitted.controls_for(xml);
+            if let Some(origins) = origins.as_ref() {
+                control_facts = control_facts.with_field_origins(
+                    std::sync::Arc::clone(&origins.registry),
+                    origins.initial_delivery,
+                );
+            }
+            let mut reader = Reader::from_reader(xml);
+            reader.config_mut().trim_text(false);
 
-        let document = CT_Document {
-            body: body.ok_or_else(|| OxmlError::MissingElement("w:body".to_owned()))?,
-            extra_namespaces,
-            background_xml,
-            background_extra_xml,
-            root_attributes,
-        };
-        if let (Some(origins), Some(ordinary)) = (origins, ordinary) {
-            origins
-                .publication
-                .lock()
-                .expect("publication coverage poisoned")
-                .add_ordinary_ranges(ordinary);
-        }
-        if let Some(output) = property_output {
-            *output = pending_properties;
-        }
-        Ok(document)
+            let mut ordinary = origins.as_ref().map(|_| Vec::new());
+            let mut body = None;
+            let mut extra_namespaces = Vec::new();
+            let mut background_xml = None;
+            let mut background_extra_xml = Vec::new();
+            let mut root_attributes = Vec::new();
+            let mut buf = Vec::new();
+            let mut word_prefixes = Vec::new();
+            let mut document_open = false;
+            let mut document_closed = false;
+
+            // Known namespace prefixes that we always emit ourselves
+            let known_ns: &[&[u8]] = &[b"xmlns:w", b"xmlns:r", b"xmlns:mc", b"xmlns"];
+
+            loop {
+                let event_start = reader.buffer_position() as usize;
+                match reader.read_event_into(&mut buf) {
+                    Ok(Event::Start(ref e)) => {
+                        let name = e.name();
+                        let prefixes = word_prefixes_at(e, &word_prefixes, None)?;
+                        if is_word_element(name.as_ref(), b"document", &prefixes) {
+                            if document_open || document_closed {
+                                return Err(OxmlError::UnexpectedElement("w:document".to_owned()));
+                            }
+                            for attr in e.attributes().flatten() {
+                                let key = attr.key.as_ref();
+                                let is_namespace = key.starts_with(b"xmlns:") || key == b"xmlns";
+                                if is_namespace && known_ns.contains(&key) {
+                                    continue;
+                                }
+                                let key_str = std::str::from_utf8(key).unwrap_or("").to_string();
+                                let val_str = attr
+                                    .decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        e.decoder(),
+                                    )?
+                                    .into_owned();
+                                if is_namespace {
+                                    extra_namespaces.push((key_str, val_str));
+                                } else {
+                                    root_attributes.push((key_str, val_str));
+                                }
+                            }
+                            document_open = true;
+                            word_prefixes = prefixes.into_owned();
+                            if let Some(ordinary) = &mut ordinary
+                                && let Some(origin) = reader_input_origin(xml, &reader)
+                            {
+                                ordinary.push(
+                                    event_start + origin
+                                        ..reader.buffer_position() as usize + origin,
+                                );
+                            }
+                        } else if !document_open || document_closed {
+                            return Err(OxmlError::UnexpectedElement(
+                                String::from_utf8_lossy(name.as_ref()).into_owned(),
+                            ));
+                        } else if is_word_element(name.as_ref(), b"body", &prefixes) {
+                            if !document_open || document_closed || body.is_some() {
+                                return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
+                            }
+                            let opening = ordinary.as_ref().and_then(|_| {
+                                let origin = reader_input_origin(xml, &reader)?;
+                                Some(
+                                    event_start + origin
+                                        ..reader.buffer_position() as usize + origin,
+                                )
+                            });
+                            let owner_bindings = local_namespace_overrides(e, &word_prefixes)?;
+                            let mut reads = origins.as_ref().map(|origins| {
+                                origins.reads.lock().expect("returned Word facts poisoned")
+                            });
+                            body = Some(CT_Body::from_xml_with_read_output(
+                                &mut reader,
+                                &prefixes,
+                                &owner_bindings,
+                                b"body",
+                                Some(&mut control_facts),
+                                property_output.as_ref().map(|_| &mut pending_properties),
+                                reads.as_deref_mut(),
+                                reference_order.as_ref().map(|_| &mut selected_order),
+                            )?);
+                            if let (Some(ordinary), Some(opening)) = (&mut ordinary, opening) {
+                                ordinary.push(opening);
+                            }
+                        } else if is_word_element(name.as_ref(), b"background", &prefixes) {
+                            background_xml = Some(capture_element(&mut reader, e)?);
+                        } else if matches_local_name(name.as_ref(), b"background") {
+                            background_extra_xml.push(capture_element(&mut reader, e)?);
+                        } else {
+                            reader.read_to_end_into(name, &mut Vec::new())?;
+                        }
+                    }
+                    Ok(Event::Empty(ref e)) => {
+                        let prefixes = word_prefixes_at(e, &word_prefixes, None)?;
+                        if is_word_element(e.name().as_ref(), b"document", &prefixes)
+                            || !document_open
+                            || document_closed
+                        {
+                            return Err(OxmlError::UnexpectedElement(
+                                String::from_utf8_lossy(e.name().as_ref()).into_owned(),
+                            ));
+                        } else if is_word_element(e.name().as_ref(), b"body", &prefixes) {
+                            if body.is_some() {
+                                return Err(OxmlError::UnexpectedElement("w:body".to_owned()));
+                            }
+                            body = Some(CT_Body::new());
+                            if let Some(ordinary) = &mut ordinary
+                                && let Some(origin) = reader_input_origin(xml, &reader)
+                            {
+                                ordinary.push(
+                                    event_start + origin
+                                        ..reader.buffer_position() as usize + origin,
+                                );
+                            }
+                        } else if is_word_element(e.name().as_ref(), b"background", &prefixes) {
+                            background_xml = Some(capture_empty_element(e)?);
+                        } else if matches_local_name(e.name().as_ref(), b"background") {
+                            background_extra_xml.push(capture_empty_element(e)?);
+                        }
+                    }
+                    Ok(Event::End(ref e))
+                        if is_word_element(e.name().as_ref(), b"document", &word_prefixes) =>
+                    {
+                        if !document_open {
+                            return Err(OxmlError::UnexpectedElement("w:document end".to_owned()));
+                        }
+                        document_open = false;
+                        document_closed = true;
+                        if let Some(ordinary) = &mut ordinary
+                            && let Some(origin) = reader_input_origin(xml, &reader)
+                        {
+                            ordinary.push(
+                                event_start + origin..reader.buffer_position() as usize + origin,
+                            );
+                        }
+                    }
+                    Ok(Event::Text(ref text))
+                        if !text.as_ref().iter().all(u8::is_ascii_whitespace) =>
+                    {
+                        return Err(OxmlError::UnexpectedElement(
+                            "text outside w:body".to_owned(),
+                        ));
+                    }
+                    Ok(Event::Eof) => {
+                        if document_open || !document_closed {
+                            return Err(OxmlError::MissingElement("w:document end".to_owned()));
+                        }
+                        break;
+                    }
+                    Err(e) => return Err(e.into()),
+                    _ => {}
+                }
+                buf.clear();
+            }
+
+            let document = CT_Document {
+                body: body.ok_or_else(|| OxmlError::MissingElement("w:body".to_owned()))?,
+                extra_namespaces,
+                background_xml,
+                background_extra_xml,
+                root_attributes,
+            };
+            if let (Some(origins), Some(ordinary)) = (origins, ordinary) {
+                origins
+                    .publication
+                    .lock()
+                    .expect("publication coverage poisoned")
+                    .add_ordinary_ranges(ordinary);
+            }
+            if let Some(output) = property_output {
+                *output = pending_properties;
+            }
+            if let Some(output) = reference_order.take() {
+                *output = selected_order;
+            }
+            Ok(document)
+        })();
+        #[cfg(debug_assertions)]
+        leave_word_part_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Validate borrowed modeled owners before recursive work.
@@ -14010,33 +20487,43 @@ impl CT_Document {
         mode: PartWrite,
         mut marks: Option<&mut Vec<usize>>,
     ) -> Result<(Vec<u8>, Option<Vec<u8>>)> {
-        let mut writer = Writer::new(Vec::new());
-        let mut frame_at = None;
-        self.write_part_contents(
-            &mut writer,
-            mode,
-            &mut |writer| {
-                if mode == PartWrite::Frame {
-                    frame_at = Some(writer.get_ref().len());
-                } else if let Some(marks) = marks.as_deref_mut() {
-                    marks.push(writer.get_ref().len());
-                }
-            },
-            None,
-        )?;
-        if let Some(marks) = marks {
-            marks.push(writer.get_ref().len());
-        }
-        let mut xml = writer.into_inner();
-        if mode == PartWrite::Frame {
-            let at = frame_at.ok_or_else(|| {
-                OxmlError::InvalidValue("frame child boundary was not marked".to_owned())
-            })?;
-            let tail = xml.split_off(at);
-            return Ok((xml, Some(tail)));
-        }
-        declare_w14_on_part_root(&mut xml)?;
-        Ok((xml, None))
+        #[cfg(debug_assertions)]
+        let observation_row = usize::from(mode == PartWrite::Frame) * 2
+            + usize::from(DOCUMENT_WRITER_PAUSED.with(std::cell::Cell::get));
+        #[cfg(debug_assertions)]
+        let observation = enter_document_writer(observation_row, 0);
+        let result = (|| {
+            let mut writer = Writer::new(Vec::new());
+            let mut frame_at = None;
+            self.write_part_contents(
+                &mut writer,
+                mode,
+                &mut |writer| {
+                    if mode == PartWrite::Frame {
+                        frame_at = Some(writer.get_ref().len());
+                    } else if let Some(marks) = marks.as_deref_mut() {
+                        marks.push(writer.get_ref().len());
+                    }
+                },
+                None,
+            )?;
+            if let Some(marks) = marks {
+                marks.push(writer.get_ref().len());
+            }
+            let mut xml = writer.into_inner();
+            if mode == PartWrite::Frame {
+                let at = frame_at.ok_or_else(|| {
+                    OxmlError::InvalidValue("frame child boundary was not marked".to_owned())
+                })?;
+                let tail = xml.split_off(at);
+                return Ok((xml, Some(tail)));
+            }
+            declare_w14_on_part_root(&mut xml)?;
+            Ok((xml, None))
+        })();
+        #[cfg(debug_assertions)]
+        leave_document_writer(observation_row, observation, result.is_ok());
+        result
     }
 
     fn write_part_contents<W: std::io::Write>(
@@ -14046,23 +20533,35 @@ impl CT_Document {
         mark: &mut dyn FnMut(&Writer<W>),
         work: Option<&mut crate::text::WordOperationWork>,
     ) -> Result<()> {
-        self.validate_resource_limits()?;
-        let _binding_scope = self.root_binding_scope()?;
-        writer.write_event(Event::Decl(BytesDecl::new(
-            "1.0",
-            Some("UTF-8"),
-            Some("yes"),
-        )))?;
-        writer.write_event(Event::Start(self.root_start()))?;
-        if let Some(bg) = &self.background_xml {
-            writer.get_mut().write_all(bg)?;
-        }
-        for raw in &self.background_extra_xml {
-            writer.get_mut().write_all(raw)?;
-        }
-        self.body.write_marked(writer, mode, mark, work)?;
-        writer.write_event(Event::End(BytesEnd::new("w:document")))?;
-        Ok(())
+        #[cfg(debug_assertions)]
+        let observation_row = 4
+            + usize::from(mode == PartWrite::Frame) * 2
+            + usize::from(DOCUMENT_WRITER_PAUSED.with(std::cell::Cell::get));
+        #[cfg(debug_assertions)]
+        let observation = enter_document_writer(observation_row, 0);
+        let result = (|| {
+            self.validate_resource_limits()?;
+            let _binding_scope = self.root_binding_scope()?;
+            writer.write_event(Event::Decl(BytesDecl::new(
+                "1.0",
+                Some("UTF-8"),
+                Some("yes"),
+            )))?;
+            writer.write_event(Event::Start(self.root_start()))?;
+            if let Some(bg) = &self.background_xml {
+                writer.get_mut().write_all(bg)?;
+            }
+            for raw in &self.background_extra_xml {
+                writer.get_mut().write_all(raw)?;
+            }
+            // `validate_resource_limits` admitted this body above.
+            self.body.write_marked_admitted(writer, mode, mark, work)?;
+            writer.write_event(Event::End(BytesEnd::new("w:document")))?;
+            Ok(())
+        })();
+        #[cfg(debug_assertions)]
+        leave_document_writer(observation_row, observation, result.is_ok());
+        result
     }
 
     /// The bytes [`Self::to_xml`] writes before the first body child, through
@@ -14074,6 +20573,56 @@ impl CT_Document {
         let (head, tail) = self.write_part(PartWrite::Frame, None)?;
         tail.map(|tail| (head, tail))
             .ok_or_else(|| OxmlError::InvalidValue("frame tail was not written".to_owned()))
+    }
+
+    /// The exact immediate section of the accepted ordinary body control.
+    /// No matching by typed value or search under nested controls is performed.
+    #[doc(hidden)]
+    pub fn ordinary_sdt_paragraph_section(
+        item: &BodyContent,
+        paragraph: usize,
+    ) -> Option<&CT_SectPr> {
+        let BodyContent::ContentControl(control) = item else {
+            return None;
+        };
+        let SdtContent::Paragraph(paragraph) = control.content.get(paragraph)? else {
+            return None;
+        };
+        paragraph.properties.as_ref()?.sect_pr.as_ref()
+    }
+
+    /// Serialize the selected ordinary block through the same root writer.
+    #[doc(hidden)]
+    pub fn ordinary_sdt_body_item_xml(
+        &self,
+        item: &BodyContent,
+        paragraph: usize,
+        order: SectionReferenceOrder,
+    ) -> Result<Vec<u8>> {
+        let _scope = Self::ordinary_sdt_paragraph_section(item, paragraph)
+            .filter(|section| order.admits(section))
+            .map(|section| OrdinarySectionReferenceWrite::enter(section, order));
+        let mut writer = Writer::new(Vec::new());
+        self.write_body_item_in(item, &[], &mut writer, None)?;
+        Ok(writer.into_inner())
+    }
+
+    /// Serialize the complete ordinary part with the same selected section.
+    #[doc(hidden)]
+    pub fn to_xml_with_ordinary_reference_order(
+        &self,
+        body: usize,
+        paragraph: usize,
+        order: SectionReferenceOrder,
+    ) -> Result<Vec<u8>> {
+        let _scope = self
+            .body
+            .content
+            .get(body)
+            .and_then(|item| Self::ordinary_sdt_paragraph_section(item, paragraph))
+            .filter(|section| order.admits(section))
+            .map(|section| OrdinarySectionReferenceWrite::enter(section, order));
+        self.to_xml()
     }
 
     /// The canonical source bytes for `item` under this part root. A paragraph
@@ -14128,7 +20677,7 @@ impl CT_Document {
                     })?;
             }
         }
-        let root_declarations = crate::text::raw_namespace_declarations(&self.root_start())?;
+        let root_declarations = crate::text::raw_namespace_declarations(&self.root_start(), None)?;
         let root_work = crate::text::retained_binding_work(0, &root_declarations, 0)?;
         for (prefix, namespace) in &root_declarations {
             scope_bytes = scope_bytes
@@ -14281,7 +20830,7 @@ impl CT_Document {
         // Replay captured extra namespaces, then the root attributes that
         // may name their prefixes, such as `mc:Ignorable`.
         for (key, val) in self.extra_namespaces.iter().chain(&self.root_attributes) {
-            doc_start.push_attribute((key.as_str(), val.as_str()));
+            push_attribute_value(&mut doc_start, key.as_str(), val.as_str());
         }
         doc_start
     }
@@ -14370,6 +20919,95 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn q3326_plain_orientation_contribution_tracks_only_its_actual_value_cut() {
+        let section = |payload: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:x="urn:opaque"><w:body><w:sectPr>{payload}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        for prefix in ["w", "q"] {
+            let portrait = section(&format!(
+                r#"<{prefix}:pgSz {prefix}:w="12240" {prefix}:h="15840" {prefix}:orient="portrait"/>"#
+            ));
+            let landscape = section(&format!(
+                r#"<{prefix}:pgSz {prefix}:w="12240" {prefix}:h="15840" {prefix}:orient="landscape"/>"#
+            ));
+            let before = (portrait.clone(), landscape.clone());
+            assert!(!portrait.has_same_plain_page_size_record(&landscape));
+            assert!(portrait.has_tracked_plain_page_orientation_pair(&landscape));
+            assert!(landscape.has_tracked_plain_page_orientation_pair(&portrait));
+            assert!(!portrait.has_tracked_plain_page_orientation_pair(&portrait));
+            assert_eq!((portrait, landscape), before);
+        }
+        let portrait = section(r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"/>"#);
+        for payload in [
+            r#"<w:pgSz w:w="12241" w:h="15840" w:orient="landscape"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient='landscape'/>"#,
+            r#"<w:pgSz w:orient="landscape" w:w="12240" w:h="15840"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape" />"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape" x:keep="literal"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape" q:orient="landscape"/>"#,
+        ] {
+            let other = section(payload);
+            assert!(
+                !portrait.has_tracked_plain_page_orientation_pair(&other),
+                "{payload}"
+            );
+            assert!(
+                !other.has_tracked_plain_page_orientation_pair(&portrait),
+                "{payload}"
+            );
+        }
+        let mut mismatched = portrait.clone();
+        mismatched.orientation = Some(ST_PageOrientation::Landscape);
+        assert!(!portrait.has_tracked_plain_page_orientation_pair(&mismatched));
+        let mut duplicate = section(r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape"/>"#);
+        duplicate.extra_xml.push(duplicate.extra_xml[0].clone());
+        duplicate
+            .extra_xml_positions
+            .push(duplicate.extra_xml_positions[0].clone());
+        assert!(!portrait.has_tracked_plain_page_orientation_pair(&duplicate));
+        let constructed = CT_SectPr::default_letter();
+        assert!(!portrait.has_tracked_plain_page_orientation_pair(&constructed));
+    }
+
+    #[test]
+    fn q3318_qualified_plain_portrait_default_pair_is_symmetric_and_lexically_bounded() {
+        let section = |payload: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{payload}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        let absent = section(r#"<w:pgSz w:w="12240" w:h="15840"/>"#);
+        let portrait = section(r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"/>"#);
+        let before = (absent.clone(), portrait.clone());
+        assert!(absent.has_same_plain_page_size_record(&portrait));
+        assert!(portrait.has_same_plain_page_size_record(&absent));
+        assert!(portrait.has_same_plain_page_size_record(&portrait));
+        assert_eq!((absent.clone(), portrait.clone()), before);
+        for payload in [
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape"/>"#,
+            r#"<w:pgSz w:w="12241" w:h="15840" w:orient="portrait"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient='portrait'/>"#,
+            r#"<w:pgSz w:orient="portrait" w:w="12240" w:h="15840"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait" />"#,
+        ] {
+            let other = section(payload);
+            assert!(!absent.has_same_plain_page_size_record(&other), "{payload}");
+            assert!(!other.has_same_plain_page_size_record(&absent), "{payload}");
+        }
+    }
 
     #[test]
     fn admission_context_weights_follow_actual_namespace_writes_and_restores() {
@@ -15247,7 +21885,7 @@ mod tests {
             assert_eq!(paragraph, before);
             assert_eq!(maps, before_maps);
             assert!(operation.field_work.resource_refused());
-            assert_eq!(source.bytes, xml.as_bytes());
+            assert_eq!(source.as_bytes(), xml.as_bytes());
         }
     }
 
@@ -15659,7 +22297,7 @@ mod tests {
                     let source = operation
                         .source(0..xml.len(), &std::collections::BTreeMap::new())
                         .unwrap();
-                    let original = source.bytes.clone();
+                    let original = source.as_bytes().to_vec();
                     let mut maps = Vec::new();
                     let mut paragraph = operation
                         .parse_source_paragraph(&source, Some(&mut maps), None, None)
@@ -15702,7 +22340,7 @@ mod tests {
                         ingress,
                         "replacement must not grant source/model/current input"
                     );
-                    assert_eq!(source.bytes, original);
+                    assert_eq!(source.as_bytes(), original);
                     let mut output = quick_xml::Writer::new(Vec::new());
                     paragraph.to_xml(&mut output).unwrap();
                     let output = output.into_inner();
@@ -16221,7 +22859,7 @@ mod tests {
             else {
                 panic!("root")
             };
-            let bindings = crate::text::raw_namespace_declarations(&original_root).unwrap();
+            let bindings = crate::text::raw_namespace_declarations(&original_root, None).unwrap();
             let output =
                 crate::text::raw_with_external_bindings(&output.into_inner(), &bindings).unwrap();
             let reopened = crate::text::CT_P::from_xml_fragment(&output).unwrap_or_else(|error| {
@@ -16545,26 +23183,102 @@ mod tests {
         let inherited = format!(
             "<q:tc xmlns:q='{word}' xmlns:w='urn:foreign'><q:p><q:smartTag><q:fldSimple q:instr='PAGE'><q:r><q:t>TOKEN</q:t></q:r></q:fldSimple></q:smartTag></q:p></q:tc>"
         );
-        let mut negative = super::ScopedWordOperation::new(inherited.as_bytes());
-        let unused = std::cell::Cell::new(false);
-        let before = negative.field_work.original_input_state_for_test();
-        let (unchanged, count) = negative
+        // F395 selects the actual same-parent Word alias. Keep the original
+        // full input as this positive, not as a detached wrapper inference.
+        let mut positive = super::ScopedWordOperation::new(inherited.as_bytes());
+        let delivered = std::cell::Cell::new(false);
+        let (selected, count) = positive
             .replace_block_with_literal_input(
                 0..inherited.len(),
                 &std::collections::BTreeMap::new(),
                 None,
                 "TOKEN",
                 "chosen",
-                &unused,
+                &delivered,
             )
             .unwrap();
-        assert_eq!(
-            count, 0,
-            "inherited-only q remains outside the legacy detached wrapper selector"
+        assert_eq!(count, 1);
+        assert!(delivered.get());
+        assert!(positive.field_work.original_input_state_for_test().2 > 0);
+        let selected_str = String::from_utf8_lossy(&selected);
+        assert!(!selected_str.contains("TOKEN"));
+        assert!(!selected_str.contains("rdocxProducer"), "{selected_str}");
+        assert_eq!(selected_str.matches("chosen").count(), 1);
+        // Verify replacement run and text both sit in the Word namespace, not foreign `w`.
+        let mut ns_reader = quick_xml::NsReader::from_str(&selected_str);
+        let mut word_r_depth = 0usize;
+        let mut in_word_t = false;
+        let mut word_chosen = 0usize;
+        loop {
+            let (ns, event) = ns_reader.read_resolved_event().unwrap();
+            let is_word = matches!(ns, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == word.as_bytes());
+            match event {
+                Event::Start(e) if is_word && e.local_name().as_ref() == b"r" => {
+                    word_r_depth += 1;
+                }
+                Event::Start(e)
+                    if word_r_depth > 0 && is_word && e.local_name().as_ref() == b"t" =>
+                {
+                    in_word_t = true;
+                }
+                Event::Text(text) if in_word_t && text.as_ref() == b"chosen" => {
+                    word_chosen += 1;
+                }
+                Event::End(e) if is_word && e.local_name().as_ref() == b"t" => {
+                    in_word_t = false;
+                }
+                Event::End(e) if is_word && e.local_name().as_ref() == b"r" => {
+                    word_r_depth = word_r_depth.saturating_sub(1);
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(word_chosen, 1, "{selected_str}");
+
+        let foreign = format!(
+            "<w:tc xmlns:w='{word}' xmlns:q='urn:foreign'><w:p><q:smartTag><q:fldSimple q:instr='PAGE'><q:r><q:t>TOKEN</q:t></q:r></q:fldSimple></q:smartTag></w:p></w:tc>"
         );
-        assert_eq!(unchanged, inherited.as_bytes());
-        assert!(!unused.get());
-        assert_eq!(negative.field_work.original_input_state_for_test(), before);
+        for (input, needle) in [(&inherited, "ABSENT"), (&foreign, "TOKEN")] {
+            let mut negative = super::ScopedWordOperation::new(input.as_bytes());
+            let unused = std::cell::Cell::new(false);
+            let before = negative.field_work.original_input_state_for_test();
+            crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.set(0);
+            let (unchanged, count) = negative
+                .replace_block_with_literal_input(
+                    0..input.len(),
+                    &std::collections::BTreeMap::new(),
+                    None,
+                    needle,
+                    "chosen",
+                    &unused,
+                )
+                .unwrap();
+            assert_eq!(count, 0, "no match or genuinely foreign wrapper");
+            assert_eq!(unchanged, input.as_bytes());
+            assert!(!unused.get());
+            assert_eq!(negative.field_work.original_input_state_for_test(), before);
+            assert_eq!(
+                crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.get(),
+                0,
+                "no selected incoming Text event was materialized"
+            );
+        }
+        // A raw wrapper moved alone has no q binding. The real receiver member
+        // and ordinary text selector cannot borrow its old ancestor's scope.
+        let raw = b"<q:smartTag><q:fldSimple q:instr='PAGE'><q:r><q:t>TOKEN</q:t></q:r></q:fldSimple></q:smartTag>";
+        let mut detached = crate::text::CT_P::new();
+        detached.extra_xml.push((0, raw.to_vec()));
+        let before = detached.clone();
+        crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.set(0);
+        assert!(
+            detached
+                .raw_run_wrapper_content_in(&detached.extra_xml[0].1)
+                .is_none()
+        );
+        assert!(crate::placeholder::replaceable_texts(&detached).is_empty());
+        assert_eq!(detached, before);
+        assert_eq!(crate::text::WORD_TEXT_ESCAPE_MATERIALIZATIONS.get(), 0);
         let p = format!(
             "<q:p><w:smartTag xmlns:w='{word}'><w:customXml><w:fldSimple w:instr='PAGE'><w:r><w:t>TOKEN</w:t></w:r></w:fldSimple></w:customXml></w:smartTag></q:p>"
         );
@@ -16604,7 +23318,7 @@ mod tests {
         let source = operation
             .source(0..xml.len(), &std::collections::BTreeMap::new())
             .unwrap();
-        let mut raw = source.bytes.clone();
+        let mut raw = source.as_bytes().to_vec();
         let before = raw.clone();
         let event = std::cell::Cell::new(false);
         let result = crate::placeholder::try_replace_in_block_with_constructors_in(
@@ -17402,6 +24116,78 @@ mod tests {
     }
 
     #[test]
+    fn q3412_mapped_revision_source_keeps_original_payload_after_alias_closure() {
+        use crate::text::{XmlWriteRole, emitted_binding_scope, root_binding_scope};
+        use quick_xml::events::{BytesStart, Event};
+
+        let payload = "A&amp;B";
+        let opening = r#"<q:ins q:id="7" q:author="A""#;
+        let children = format!(
+            r#"><q:r><q:fldChar q:fldCharType="begin"/></q:r><q:r><q:instrText>PAGE</q:instrText></q:r><q:r><q:fldChar q:fldCharType="separate"/></q:r><q:r><q:t>{payload}</q:t></q:r><q:r><q:fldChar q:fldCharType="end"/></q:r></q:ins>"#
+        );
+        let xml = format!(r#"<q:p xmlns:q="{W_NS}">{opening}{children}</q:p>"#);
+        let mut operation = super::ScopedWordOperation::new(xml.as_bytes());
+        let source = operation.source(0..xml.len(), &Default::default()).unwrap();
+        let paragraph = operation.source_paragraph(&source).unwrap();
+        let revision = &paragraph.revisions[0].2;
+        assert_eq!(revision.id(), 7);
+
+        let _root = root_binding_scope(0);
+        let mut parent = BytesStart::new("w:p");
+        parent.push_attribute(("xmlns:w", W_NS));
+        let _parent = emitted_binding_scope(&parent, false, false).unwrap();
+        let destination = [("w", W_NS)];
+        // There are no supplied raw-copy pairs. The matching revision read
+        // context is the sole source of the retained child's coordinates.
+        let (output, lease) = operation
+            .field_work
+            .template_word_source_output(&[], &[], &[])
+            .unwrap();
+        let emission = lease.work.field_xml_emission();
+        let mut writer = quick_xml::Writer::new(output);
+        writer.write_event(Event::Start(parent)).unwrap();
+        revision
+            .write_xml_role_in(
+                &mut writer,
+                XmlWriteRole::Source,
+                Some(&destination),
+                lease.work,
+                Some(&emission),
+            )
+            .unwrap();
+        writer
+            .write_event(Event::End(quick_xml::events::BytesEnd::new("w:p")))
+            .unwrap();
+        let (bytes, map, _) = writer.into_inner().into_word_parts();
+
+        let output = std::str::from_utf8(&bytes).unwrap();
+        let declaration = format!(r#" xmlns:q="{W_NS}""#);
+        assert_eq!(
+            output,
+            format!(r#"<w:p xmlns:w="{W_NS}">{opening}{declaration}{children}</w:p>"#)
+        );
+        let generated_at = output.find(opening).unwrap() + opening.len();
+        let original_at = xml.find(payload).unwrap();
+        let output_at = output.find(payload).unwrap();
+        let original_end = original_at + payload.len();
+        let output_end = output_at + payload.len();
+        let original = map
+            .original_range(output_at..output_end)
+            .expect("the retained payload still maps to its original part");
+        assert_eq!(original.part, 0);
+        assert_eq!(original.range, original_at..original_end);
+        let base = xml.as_ptr() as usize;
+        assert_eq!(
+            map.word_range(output_at..output_end),
+            Some(base + original_at..base + original_end)
+        );
+        for generated in generated_at..generated_at + declaration.len() {
+            assert!(map.original_range(generated..generated + 1).is_none());
+            assert!(map.word_range(generated..generated + 1).is_none());
+        }
+    }
+
+    #[test]
     fn template_selected_empty_operands_fund_join_without_unused_siblings() {
         for scalar in [
             serde_json::Value::Null,
@@ -17772,7 +24558,9 @@ mod tests {
                 ),
                 1 => {
                     let document = operation.document_block(0..raw.len(), &scope).unwrap();
-                    let super::BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+                    let super::BodyContent::Paragraph(paragraph) =
+                        document.body.content[0].as_ref()
+                    else {
                         panic!("paragraph")
                     };
                     assert_eq!(paragraph.accepted_text(), "cache");
@@ -18019,7 +24807,7 @@ mod tests {
             .body
             .content
             .iter()
-            .filter_map(|item| match item {
+            .filter_map(|item| match item.as_ref() {
                 super::BodyContent::ContentControl(control) => Some(control.as_ref()),
                 _ => None,
             })
@@ -18150,7 +24938,7 @@ mod tests {
             match owner {
                 Measured::Body(body) => {
                     for child in &body.content {
-                        pending.push(match child {
+                        pending.push(match child.as_ref() {
                             super::BodyContent::Paragraph(p) => Measured::Paragraph(p),
                             super::BodyContent::Table(t) => Measured::Table(t),
                             super::BodyContent::ContentControl(s) => Measured::Control(s),
@@ -18469,7 +25257,7 @@ mod tests {
             )
         };
         let parsed = super::CT_Document::from_xml(wrap(2).as_bytes()).unwrap();
-        let super::BodyContent::ContentControl(control) = &parsed.body.content[0] else {
+        let super::BodyContent::ContentControl(control) = parsed.body.content[0].as_ref() else {
             panic!("expected decoded qualified control");
         };
         assert!(matches!(
@@ -18778,7 +25566,13 @@ mod tests {
         );
         let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
         assert!(matches!(
-            parsed.body.content.as_slice(),
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [super::BodyContent::RawXml(_)]
         ));
         let saved = parsed.to_xml().unwrap();
@@ -18809,7 +25603,13 @@ mod tests {
                 let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
                 assert!(
                     matches!(
-                        parsed.body.content.as_slice(),
+                        parsed
+                            .body
+                            .content
+                            .iter()
+                            .map(|c| c.as_ref())
+                            .collect::<Vec<_>>()
+                            .as_slice(),
                         [super::BodyContent::RawXml(_)]
                     ),
                     "{local}, late={late}"
@@ -18879,7 +25679,8 @@ mod tests {
                     0,
                     "no discarded nested run construction"
                 );
-                let super::BodyContent::Paragraph(paragraph) = &parsed.body.content[0] else {
+                let super::BodyContent::Paragraph(paragraph) = parsed.body.content[0].as_ref()
+                else {
                     panic!("paragraph")
                 };
                 assert!(paragraph.revisions.is_empty());
@@ -19449,7 +26250,12 @@ mod tests {
         )
         .unwrap();
         assert!(matches!(
-            parsed.content.as_slice(),
+            parsed
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [super::BodyContent::ContentControl(_)]
         ));
     }
@@ -19498,7 +26304,13 @@ mod tests {
         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
         let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
         assert!(matches!(
-            parsed.body.content.as_slice(),
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [super::BodyContent::RawXml(_)]
         ));
         assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);
@@ -19524,7 +26336,13 @@ mod tests {
         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
         let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
         assert!(matches!(
-            parsed.body.content.as_slice(),
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [
                 super::BodyContent::RawXml(_),
                 super::BodyContent::RawXml(_),
@@ -20709,7 +27527,13 @@ mod tests {
                 let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
                 assert!(
                     matches!(
-                        parsed.body.content.as_slice(),
+                        parsed
+                            .body
+                            .content
+                            .iter()
+                            .map(|c| c.as_ref())
+                            .collect::<Vec<_>>()
+                            .as_slice(),
                         [super::BodyContent::RawXml(_)]
                     ),
                     "{element}/{attribute}, late={late}"
@@ -20974,7 +27798,13 @@ mod tests {
                 let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
                 assert!(
                     matches!(
-                        parsed.body.content.as_slice(),
+                        parsed
+                            .body
+                            .content
+                            .iter()
+                            .map(|c| c.as_ref())
+                            .collect::<Vec<_>>()
+                            .as_slice(),
                         [super::BodyContent::RawXml(_)]
                     ),
                     "{name}"
@@ -21731,7 +28561,13 @@ mod tests {
         crate::text::PARSED_RUN_CONSTRUCTIONS.set(0);
         let parsed = super::CT_Document::from_xml(source.as_bytes()).unwrap();
         assert!(matches!(
-            parsed.body.content.as_slice(),
+            parsed
+                .body
+                .content
+                .iter()
+                .map(|c| c.as_ref())
+                .collect::<Vec<_>>()
+                .as_slice(),
             [super::BodyContent::RawXml(_)]
         ));
         assert_eq!(crate::text::PARSED_RUN_CONSTRUCTIONS.get(), 0);
@@ -23053,12 +29889,14 @@ mod tests {
             .as_bytes(),
         )
         .unwrap();
-        model.body.content = vec![super::BodyContent::Table(Box::new(table))];
+        model.body.content = vec![std::sync::Arc::new(super::BodyContent::Table(Box::new(
+            table,
+        )))];
         let clone = model.clone();
         let saved = clone.to_xml().unwrap();
         let reopened = super::CT_Document::from_xml(&saved).unwrap();
         reopened.validate_resource_limits().unwrap();
-        let super::BodyContent::Table(reopened_table) = &reopened.body.content[0] else {
+        let super::BodyContent::Table(reopened_table) = reopened.body.content[0].as_ref() else {
             panic!("reopened table");
         };
         assert_eq!(count_tables(reopened_table), 32);
@@ -23066,7 +29904,9 @@ mod tests {
         println!("actual authored32 clone/save/source-parse/reopen qualified");
         drop(reopened);
         drop(clone);
-        let super::BodyContent::Table(inner) = model.body.content.remove(0) else {
+        let super::BodyContent::Table(inner) =
+            std::sync::Arc::unwrap_or_clone(model.body.content.remove(0))
+        else {
             panic!("table");
         };
         let mut table = crate::table::CT_Tbl::new();
@@ -23136,7 +29976,9 @@ mod tests {
                 if authoritative {
                     let mut body = super::CT_Body::new();
                     body.content
-                        .push(super::BodyContent::Paragraph(Box::new(paragraph)));
+                        .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                            Box::new(paragraph),
+                        )));
                     shape.text_body = Some(body);
                 } else {
                     shape.text.push(paragraph);
@@ -23186,7 +30028,9 @@ mod tests {
                 body.add_paragraph(paragraph);
             }
             let mut roots = vec![super::WordOwner::Body(&body)];
-            if let Some(super::BodyContent::Paragraph(paragraph)) = body.content.first() {
+            if let Some(super::BodyContent::Paragraph(paragraph)) =
+                body.content.first().map(std::sync::Arc::as_ref)
+            {
                 roots.push(super::WordOwner::Paragraph(paragraph));
                 roots.push(super::WordOwner::Body(&body));
             }
@@ -23221,7 +30065,9 @@ mod tests {
             body.add_paragraph(crate::text::CT_P::new());
         }
         body.content
-            .push(super::BodyContent::ContentControl(Box::new(control)));
+            .push(std::sync::Arc::new(super::BodyContent::ContentControl(
+                Box::new(control),
+            )));
         let actual = super::admit_word_model(super::WordOwner::Body(&body)).unwrap_err();
         let reference =
             super::admit_word_model_reference(super::WordOwner::Body(&body)).unwrap_err();
@@ -23263,8 +30109,10 @@ mod tests {
         {
             let body = super::CT_Body {
                 content: vec![
-                    super::BodyContent::ContentControl(Box::new(controls(weighted))),
-                    super::BodyContent::Table(Box::new(tables(table_depth))),
+                    std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(
+                        weighted,
+                    )))),
+                    std::sync::Arc::new(super::BodyContent::Table(Box::new(tables(table_depth)))),
                 ],
                 ..super::CT_Body::new()
             };
@@ -23281,8 +30129,8 @@ mod tests {
         }
         let body = super::CT_Body {
             content: vec![
-                super::BodyContent::ContentControl(Box::new(controls(200))),
-                super::BodyContent::ContentControl(Box::new(controls(200))),
+                std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(200)))),
+                std::sync::Arc::new(super::BodyContent::ContentControl(Box::new(controls(200)))),
             ],
             ..super::CT_Body::new()
         };
@@ -23309,10 +30157,9 @@ mod tests {
                     ..crate::text::CT_P::default()
                 }];
             } else {
-                shape.text_body.as_mut().unwrap().content =
-                    vec![super::BodyContent::ContentControl(Box::new(controls(
-                        depth,
-                    )))];
+                shape.text_body.as_mut().unwrap().content = vec![std::sync::Arc::new(
+                    super::BodyContent::ContentControl(Box::new(controls(depth))),
+                )];
             }
             anchor.shape = Some(shape);
             let reference = super::admit_word_model_reference(super::WordOwner::Anchor(&anchor));
@@ -23373,7 +30220,7 @@ mod tests {
         // invoke the recursive XML parser before the model guard under test.
         let mut accepted =
             super::CT_Document::from_xml(wrap(&fx211_control_xml(1)).as_bytes()).unwrap();
-        let super::BodyContent::ContentControl(template) = &accepted.body.content[0] else {
+        let super::BodyContent::ContentControl(template) = accepted.body.content[0].as_ref() else {
             panic!("expected template");
         };
         let template = template.as_ref().clone();
@@ -23383,16 +30230,22 @@ mod tests {
             outer.content = vec![crate::content_control::SdtContent::ContentControl(inner)];
             inner = outer;
         }
-        accepted.body.content = vec![super::BodyContent::ContentControl(Box::new(inner))];
+        accepted.body.content = vec![std::sync::Arc::new(super::BodyContent::ContentControl(
+            Box::new(inner),
+        ))];
         println!("authored256 constructed iteratively");
         accepted.validate_resource_limits().unwrap();
         println!("authored256 borrowed admission passed");
         let mut outer =
             super::CT_Document::from_xml(wrap(&fx211_control_xml(1)).as_bytes()).unwrap();
-        let super::BodyContent::ContentControl(control) = &mut outer.body.content[0] else {
+        let super::BodyContent::ContentControl(control) =
+            std::sync::Arc::make_mut(&mut outer.body.content[0])
+        else {
             panic!("expected control");
         };
-        let super::BodyContent::ContentControl(inner) = accepted.body.content.remove(0) else {
+        let super::BodyContent::ContentControl(inner) =
+            std::sync::Arc::unwrap_or_clone(accepted.body.content.remove(0))
+        else {
             panic!("expected inner control");
         };
         control.content = vec![crate::content_control::SdtContent::ContentControl(*inner)];
@@ -23669,7 +30522,7 @@ mod tests {
                 panic!("{name}: an unmodelled value must not fail the open, got {e}")
             });
 
-            let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
                 panic!("{name}: expected a paragraph");
             };
             let properties = paragraph
@@ -23692,7 +30545,7 @@ mod tests {
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
   <w:body><w:p><w:pPr><w:jc w:val="thaiDistribute"/></w:pPr></w:p></w:body></w:document>"#;
         let document = CT_Document::from_xml(xml).expect("opens");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected a paragraph");
         };
         assert_eq!(paragraph.properties.as_ref().unwrap().jc, None);
@@ -23707,7 +30560,7 @@ mod tests {
 
         let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
         assert!(matches!(
-            document.body.content.as_slice(),
+            document.body.content.iter().map(|c| c.as_ref()).collect::<Vec<_>>().as_slice(),
             [BodyContent::Paragraph(_), BodyContent::RawXml(raw)]
                 if raw.windows(b"<w:titlePg/>".len())
                     .any(|window| window == b"<w:titlePg/>")
@@ -23886,7 +30739,7 @@ mod tests {
         );
 
         let reopened = CT_Document::from_xml(written.as_bytes()).expect("document reopens");
-        let BodyContent::Table(table) = &reopened.body.content[0] else {
+        let BodyContent::Table(table) = reopened.body.content[0].as_ref() else {
             panic!("direct table reopens as typed content");
         };
         assert_eq!(
@@ -23928,7 +30781,10 @@ mod tests {
 
         let reopened = CT_Document::from_xml(written.as_bytes()).expect("document reopens");
         assert!(
-            matches!(reopened.body.content[0], BodyContent::ContentControl(_)),
+            matches!(
+                reopened.body.content[0].as_ref(),
+                BodyContent::ContentControl(_)
+            ),
             "body control remains typed"
         );
         let rewritten = String::from_utf8(reopened.to_xml().expect("document rewrites"))
@@ -23987,13 +30843,19 @@ mod tests {
         );
         let parsed = CT_Document::from_xml(xml.as_bytes()).unwrap();
 
-        assert!(matches!(parsed.body.content[0], BodyContent::Paragraph(_)));
-        assert!(matches!(parsed.body.content[1], BodyContent::Table(_)));
-        let BodyContent::RawXml(raw) = &parsed.body.content[2] else {
+        assert!(matches!(
+            parsed.body.content[0].as_ref(),
+            BodyContent::Paragraph(_)
+        ));
+        assert!(matches!(
+            parsed.body.content[1].as_ref(),
+            BodyContent::Table(_)
+        ));
+        let BodyContent::RawXml(raw) = parsed.body.content[2].as_ref() else {
             panic!("foreign paragraph must remain raw");
         };
         assert_eq!(raw.as_slice(), br#"<ext:p ext:flag="keep"/>"#);
-        let BodyContent::RawXml(raw) = &parsed.body.content[3] else {
+        let BodyContent::RawXml(raw) = parsed.body.content[3].as_ref() else {
             panic!("foreign body must remain raw");
         };
         assert_eq!(raw.as_slice(), br#"<ext:body/>"#);
@@ -24149,6 +31011,1013 @@ mod tests {
                 reopened.body.sect_pr.unwrap().page_number.unwrap().start,
                 Some(27)
             );
+        }
+    }
+
+    #[test]
+    fn q3224_original_root_only_corpus_keeps_exact_siblings_across_edits_and_reopen() {
+        let xml = r#"<x:sectPr xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:corpus="urn:s91:corpus" corpus:stamp="opaque-attribute"><x:pgSz x:w="12240" x:h="15840"/><x:pgMar x:top="1440" x:right="1440" x:bottom="1440" x:left="1440" x:header="720" x:footer="720" x:gutter="0"/><corpus:keep key="one"/><corpus:keep key="two"/></x:sectPr>"#;
+        let opaque = br#"<corpus:keep key="one"/><corpus:keep key="two"/>"#;
+        let mut section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        assert_eq!(section.margin_left, Some(Twips(1440)));
+        for left in [1440, 1600] {
+            section.margin_left = Some(Twips(left));
+            let before = section.clone();
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            let output = writer.into_inner();
+            assert_eq!(
+                output
+                    .windows(opaque.len())
+                    .filter(|bytes| *bytes == opaque)
+                    .count(),
+                1
+            );
+            let text = std::str::from_utf8(&output).unwrap();
+            assert!(text.contains("corpus:stamp=\"opaque-attribute\""));
+            assert!(text.contains("xmlns:corpus=\"urn:s91:corpus\""));
+            assert_eq!(section, before);
+            section = f408_section_in_ordinary_document(&output);
+            assert_eq!(section.margin_left, Some(Twips(left)));
+        }
+        let context = [("w", W_NS), ("x", W_NS), ("corpus", "urn:s91:corpus")];
+        let mut detached = Writer::new(Vec::new());
+        assert_eq!(
+            section
+                .write_xml_role(
+                    &mut detached,
+                    crate::text::XmlWriteRole::Publication,
+                    Some(&context),
+                )
+                .unwrap_err()
+                .to_string(),
+            "invalid value: retained raw XML namespace meaning would change"
+        );
+        let mut parent = BytesStart::new("w:document");
+        parent.push_attribute(("xmlns:w", W_NS));
+        parent.push_attribute(("xmlns:x", W_NS));
+        parent.push_attribute(("xmlns:corpus", "urn:s91:corpus"));
+        for (label, role) in [
+            ("Source", crate::text::XmlWriteRole::Source),
+            ("Publication", crate::text::XmlWriteRole::Publication),
+        ] {
+            let mut output = Writer::new(Vec::new());
+            output.write_event(Event::Start(parent.borrow())).unwrap();
+            let _frame = crate::text::emitted_root_binding_scope(&parent, 0, false).unwrap();
+            output
+                .write_event(Event::Start(BytesStart::new("w:body")))
+                .unwrap();
+            section
+                .write_xml_role(&mut output, role, Some(&context))
+                .unwrap_or_else(|error| panic!("equivalent {label} root: {error}"));
+            output
+                .write_event(Event::End(BytesEnd::new("w:body")))
+                .unwrap();
+            output
+                .write_event(Event::End(BytesEnd::new("w:document")))
+                .unwrap();
+            assert_eq!(
+                output
+                    .get_ref()
+                    .windows(opaque.len())
+                    .filter(|bytes| *bytes == opaque)
+                    .count(),
+                1
+            );
+        }
+    }
+
+    #[test]
+    fn q3224_root_coverage_is_complete_unique_and_default_explicit() {
+        let required = vec![("corpus".to_owned(), Some("urn:s91:corpus".to_owned()))];
+        let declared = vec![("corpus".to_owned(), "urn:s91:corpus".to_owned())];
+        assert!(CT_SectPr::section_root_covers_namespace_uses(
+            &required, &declared
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &required,
+            &[]
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &required,
+            &[("corpus".into(), "urn:foreign".into())]
+        ));
+        let mut duplicate = declared.clone();
+        duplicate.extend(declared.iter().cloned());
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &required, &duplicate
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &[("corpus".into(), None)],
+            &declared
+        ));
+        let mut two = required.clone();
+        two.push(("missing".into(), Some("urn:missing".into())));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &two, &declared
+        ));
+        assert!(CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), Some(String::new()))],
+            &[(String::new(), String::new())]
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), Some(String::new()))],
+            &[]
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), None)],
+            &[(String::new(), String::new())]
+        ));
+        assert!(!CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), Some("urn:bound".into()))],
+            &[(String::new(), String::new())]
+        ));
+        assert!(CT_SectPr::section_root_covers_namespace_uses(
+            &[(String::new(), Some("urn:bound".into()))],
+            &[(String::new(), "urn:bound".into())]
+        ));
+    }
+
+    #[test]
+    fn q3224_public_raw_mutations_cannot_borrow_planned_or_unrelated_prefixes() {
+        let xml = format!(
+            r#"<x:sectPr xmlns:x="{W_NS}" xmlns:corpus="urn:s91:corpus" corpus:stamp="opaque-attribute"><x:pgSz x:w="12240"/><corpus:keep key="one"/><corpus:keep key="two"/></x:sectPr>"#
+        );
+        let original = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        for raw in [
+            b"<missing:keep/>".as_slice(),
+            b"<corpus:pair missing:flag='keep'/>".as_slice(),
+            b"<x:unknown/>".as_slice(),
+        ] {
+            let mut current = original.clone();
+            current.push_extra_xml(raw.to_vec(), 8, 2);
+            let before = current.clone();
+            let error = current.to_xml(&mut Writer::new(Vec::new())).unwrap_err();
+            assert!(
+                error.to_string().contains(
+                    "ordinary raw section sibling has unavailable original output bindings"
+                )
+            );
+            assert_eq!(current, before);
+        }
+        let mut missing_root = original.clone();
+        let index = missing_root
+            .extra_xml
+            .iter()
+            .zip(&missing_root.extra_xml_positions)
+            .position(|(raw, position)| CT_SectPr::raw_position_is_root_attributes(position, raw))
+            .unwrap();
+        missing_root.extra_xml.remove(index);
+        missing_root.extra_xml_positions.remove(index);
+        assert!(missing_root.to_xml(&mut Writer::new(Vec::new())).is_err());
+
+        // Mutable root DATA establishes current output meaning, not historical Source.
+        let mut authored = original.clone();
+        let index = authored
+            .extra_xml
+            .iter()
+            .zip(&authored.extra_xml_positions)
+            .position(|(raw, position)| CT_SectPr::raw_position_is_root_attributes(position, raw))
+            .unwrap();
+        authored.extra_xml[index] = std::str::from_utf8(&authored.extra_xml[index])
+            .unwrap()
+            .replace("urn:s91:corpus", "urn:current-authored")
+            .into_bytes();
+        let mut output = Writer::new(Vec::new());
+        authored.to_xml(&mut output).unwrap();
+        let output = std::str::from_utf8(output.get_ref()).unwrap();
+        assert!(output.contains("xmlns:corpus=\"urn:current-authored\""));
+        assert!(output.contains("<corpus:keep key=\"one\"/><corpus:keep key=\"two\"/>"));
+
+        // The same edit cannot retarget an actual leaf requiring its own original URI.
+        let bound = xml.replace("x:w=\"12240\"", "x:w=\"12240\" corpus:leaf=\"kept\"");
+        let mut conflict = CT_SectPr::from_xml_fragment_checked(bound.as_bytes()).unwrap();
+        let index = conflict
+            .extra_xml
+            .iter()
+            .zip(&conflict.extra_xml_positions)
+            .position(|(raw, position)| CT_SectPr::raw_position_is_root_attributes(position, raw))
+            .unwrap();
+        conflict.extra_xml[index] = std::str::from_utf8(&conflict.extra_xml[index])
+            .unwrap()
+            .replace("urn:s91:corpus", "urn:current-authored")
+            .into_bytes();
+        let before = conflict.clone();
+        assert!(conflict.to_xml(&mut Writer::new(Vec::new())).is_err());
+        assert_eq!(conflict, before);
+    }
+
+    #[test]
+    fn q3224_root_slice_keeps_old_decoder_and_physical_writer_errors() {
+        let xml = format!(
+            r#"<x:sectPr xmlns:x="{W_NS}" xmlns:corpus="urn:s91:corpus" corpus:stamp="opaque-attribute"><x:pgSz x:w="12240"/><corpus:keep key="one"/><corpus:keep key="two"/></x:sectPr>"#
+        );
+        let original = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let mut reference = original.clone();
+        let mut keep = 0;
+        while keep < reference.extra_xml.len() {
+            if reference.extra_xml[keep].starts_with(b"<corpus:keep") {
+                reference.extra_xml.remove(keep);
+                reference.extra_xml_positions.remove(keep);
+            } else {
+                keep += 1;
+            }
+        }
+        let mut old_storage = [0u8; 0];
+        let mut old = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old_error = reference.to_xml(&mut old).unwrap_err();
+        let mut current_storage = [0u8; 0];
+        let mut current = Writer::new(std::io::Cursor::new(current_storage.as_mut_slice()));
+        let current_error = original.to_xml(&mut current).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(current_error.to_string(), old_error.to_string());
+        assert_eq!(old.get_ref().position(), 0);
+        assert_eq!(current.get_ref().position(), 0);
+
+        let mut malformed = original.clone();
+        let index = malformed
+            .extra_xml
+            .iter()
+            .zip(&malformed.extra_xml_positions)
+            .position(|(raw, position)| CT_SectPr::raw_position_is_root_attributes(position, raw))
+            .unwrap();
+        malformed.extra_xml[index] = std::str::from_utf8(&malformed.extra_xml[index])
+            .unwrap()
+            .replace("urn:s91:corpus", "&undefined;")
+            .into_bytes();
+        let mut root = crate::text::FieldXmlStart::new("w:sectPr", None).unwrap();
+        let old_error = root
+            .root_record(
+                &malformed.extra_xml[index],
+                None,
+                crate::text::XmlWriteRole::Publication,
+            )
+            .unwrap_err();
+        let before = malformed.clone();
+        let current_error = malformed.to_xml(&mut Writer::new(Vec::new())).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(current_error.to_string(), old_error.to_string());
+        assert!(current_error.to_string().contains("undefined"));
+        assert_eq!(malformed, before);
+    }
+
+    #[test]
+    fn q3358_duplicate_family_requires_actual_aligned_current_raw_seat() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w='12240'/><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original = document.body.sect_pr.as_ref().unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains("family=\"pgNumTypeRaw\"")
+            })
+            .unwrap();
+        let page = original
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains("family=\"pgSz\"")
+            })
+            .unwrap();
+        assert_ne!(index, page);
+        let expected = document.to_xml().unwrap();
+        for mode in 0..6 {
+            let mut current = document.clone();
+            let section = current.body.sect_pr.as_mut().unwrap();
+            match mode {
+                0 => {
+                    section.extra_xml_positions[index] = CT_SectPrRawPosition::Schema {
+                        slot: 5,
+                        occurrence: 0,
+                    }
+                }
+                1 => section.extra_xml_positions.clear(),
+                2 => {
+                    section.extra_xml_positions.pop();
+                }
+                3 => section
+                    .extra_xml_positions
+                    .push(CT_SectPrRawPosition::Schema {
+                        slot: 9,
+                        occurrence: 0,
+                    }),
+                4 => section.extra_xml_positions.swap(index, page),
+                5 => section.extra_xml.swap(index, page),
+                _ => unreachable!(),
+            }
+            let before = current.clone();
+            assert!(
+                current.to_xml().is_err(),
+                "mode={mode}: encoded6/1 cannot authorize a different/legacy current seat"
+            );
+            assert_eq!(current, before, "the refusal cannot alter the input");
+            let section = current.body.sect_pr.as_ref().unwrap();
+            let current_index = if mode == 5 { page } else { index };
+            let actual = (section.extra_xml_positions.len() == section.extra_xml.len())
+                .then(|| section.extra_xml_positions.get(current_index))
+                .flatten();
+            let mut header = None;
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            assert!(
+                CT_SectPr::decode_section_leaf(
+                    &section.extra_xml[current_index],
+                    actual,
+                    &mut work,
+                    &mut header,
+                    &mut None
+                )
+                .is_err()
+            );
+            assert!(
+                header.is_none(),
+                "unproved actual placement must not normalize a validated raw error header"
+            );
+        }
+        // Moving an intact payload/position pair keeps its real schema seat.
+        let mut moved = document.clone();
+        let section = moved.body.sect_pr.as_mut().unwrap();
+        section.extra_xml.swap(index, page);
+        section.extra_xml_positions.swap(index, page);
+        assert_eq!(moved.to_xml().unwrap(), expected);
+    }
+
+    #[test]
+    fn q3358_old_literal_raw_legacy_and_earlier_writer_error_keep_old_behavior() {
+        let literal = "<rdocxSectionLeaf family='pgNumTypeRaw' event='empty' projection='opaque' default='absent' slot='6' occurrence='1' ordinal='0'><w:pgNumType w:start='27'/></rdocxSectionLeaf>";
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w='12240'/>{literal}</w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original = document.body.sect_pr.as_ref().unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| raw.starts_with(b"<rdocxSectionLeaf family=\"raw\""))
+            .unwrap();
+        for legacy in [false, true] {
+            let mut current = document.clone();
+            let section = current.body.sect_pr.as_mut().unwrap();
+            if legacy {
+                section.extra_xml_positions.clear();
+            } else {
+                section.extra_xml_positions[index] = CT_SectPrRawPosition::Schema {
+                    slot: 5,
+                    occurrence: 0,
+                };
+            }
+            let output = current.to_xml().unwrap();
+            assert_eq!(
+                output
+                    .windows(literal.len())
+                    .filter(|raw| *raw == literal.as_bytes())
+                    .count(),
+                1
+            );
+        }
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w='12240'/><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/></w:sectPr></w:body></w:document>"#
+        );
+        let original = CT_Document::from_xml(xml.as_bytes())
+            .unwrap()
+            .body
+            .sect_pr
+            .unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains("family=\"pgNumTypeRaw\"")
+            })
+            .unwrap();
+        let mut drifted = original.clone();
+        drifted.extra_xml_positions[index] = CT_SectPrRawPosition::Schema {
+            slot: 5,
+            occurrence: 0,
+        };
+        let mut old_storage = [0u8; 0];
+        let mut old = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old_error = original.to_xml(&mut old).unwrap_err();
+        let mut new_storage = [0u8; 0];
+        let mut new = Writer::new(std::io::Cursor::new(new_storage.as_mut_slice()));
+        let current_error = drifted.to_xml(&mut new).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(current_error.to_string(), old_error.to_string());
+        assert_eq!(old.get_ref().position(), 0);
+        assert_eq!(new.get_ref().position(), 0);
+    }
+
+    #[test]
+    fn q3352_duplicate_family_proves_expanded_root_and_normalizes_raw_dispatch() {
+        for (payload, bindings, empty) in [
+            (
+                "<w:pgNumType w:start='27'/>",
+                vec![("w".to_owned(), W_NS.to_owned())],
+                true,
+            ),
+            (
+                "<q:pgNumType q:start='27'></q:pgNumType>",
+                vec![("q".to_owned(), W_NS.to_owned())],
+                false,
+            ),
+            (
+                "<pgNumType w:start='27'/>",
+                vec![
+                    (String::new(), W_NS.to_owned()),
+                    ("w".to_owned(), W_NS.to_owned()),
+                ],
+                true,
+            ),
+        ] {
+            let mut section = CT_SectPr::empty();
+            section
+                .push_section_leaf(
+                    payload.as_bytes(),
+                    &bindings,
+                    (
+                        "pgNumTypeRaw",
+                        if empty { "empty" } else { "start" },
+                        false,
+                        6,
+                        1,
+                        4,
+                    ),
+                )
+                .unwrap();
+            assert_eq!(
+                section.extra_xml_positions[0],
+                CT_SectPrRawPosition::Schema {
+                    slot: 6,
+                    occurrence: 1
+                }
+            );
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            let mut header = None;
+            let row = CT_SectPr::decode_section_leaf(
+                &section.extra_xml[0],
+                section.extra_xml_positions.first(),
+                &mut work,
+                &mut header,
+                &mut None,
+            )
+            .unwrap();
+            assert_eq!(header, Some((0, 6, 1, 4)));
+            assert_eq!(
+                (row.0, row.1, row.2, row.3, row.4, row.5),
+                (0, empty, false, 6, 1, 4)
+            );
+            assert_eq!(row.7.as_ref(), payload.as_bytes());
+            assert!(!work.3);
+            assert!(!work.0.is_empty(), "actual token reads were retained");
+            assert!(
+                work.1 > 0 && work.2 > 0,
+                "the real token/binding allocations are accounted"
+            );
+        }
+        for (payload, empty) in [
+            ("<w:pgNumType xmlns:w='urn:foreign' w:start='27'/>", true),
+            ("<q:pgNumType q:start='27'/>", true),
+            ("<w:cols/>", true),
+            ("<w:wrapper><w:pgNumType/></w:wrapper>", false),
+            ("<w:pgNumType/><w:pgNumType/>", true),
+            ("<w:pgNumType></w:wrong>", false),
+        ] {
+            let mut section = CT_SectPr::empty();
+            section
+                .push_section_leaf(
+                    payload.as_bytes(),
+                    &[("w".to_owned(), W_NS.to_owned())],
+                    (
+                        "pgNumTypeRaw",
+                        if empty { "empty" } else { "start" },
+                        false,
+                        6,
+                        1,
+                        0,
+                    ),
+                )
+                .unwrap();
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            let mut header = None;
+            assert!(
+                CT_SectPr::decode_section_leaf(
+                    &section.extra_xml[0],
+                    section.extra_xml_positions.first(),
+                    &mut work,
+                    &mut header,
+                    &mut None
+                )
+                .is_err(),
+                "{payload}"
+            );
+            assert_eq!(
+                header,
+                Some((0, 6, 1, 0)),
+                "validated placement remains the existing raw error seat"
+            );
+        }
+    }
+
+    #[test]
+    fn q3352_header_event_ordinal_and_literal_escape_boundaries_remain_strict() {
+        let mut section = CT_SectPr::empty();
+        section
+            .push_section_leaf(
+                b"<w:pgNumType w:start='27'/>",
+                &[("w".to_owned(), W_NS.to_owned())],
+                ("pgNumTypeRaw", "empty", false, 6, 1, 0),
+            )
+            .unwrap();
+        let valid = std::str::from_utf8(&section.extra_xml[0]).unwrap();
+        for (before, after, placed) in [
+            ("slot=\"6\"", "slot=\"4\"", false),
+            ("occurrence=\"1\"", "occurrence=\"0\"", false),
+            ("projection=\"opaque\"", "projection=\"projecting\"", false),
+            ("event=\"empty\"", "event=\"start\"", true),
+        ] {
+            assert!(valid.contains(before));
+            let changed = valid.replacen(before, after, 1);
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            let mut header = None;
+            assert!(
+                CT_SectPr::decode_section_leaf(
+                    changed.as_bytes(),
+                    section.extra_xml_positions.first(),
+                    &mut work,
+                    &mut header,
+                    &mut None
+                )
+                .is_err()
+            );
+            assert_eq!(header, placed.then_some((0, 6, 1, 0)));
+        }
+        let duplicate = section.extra_xml[0].clone();
+        section.extra_xml.push(duplicate);
+        section
+            .extra_xml_positions
+            .push(CT_SectPrRawPosition::Schema {
+                slot: 6,
+                occurrence: 1,
+            });
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let rows =
+            section.section_leaf_outputs(&mut work, &mut Vec::new(), &mut Vec::new(), &mut None);
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].5.is_ok());
+        assert_eq!(
+            rows[1].5.as_ref().unwrap_err().to_string(),
+            "invalid value: duplicate section leaf DATA ordinal"
+        );
+
+        // Authored near-twin markup stays a literal, never the private new grammar.
+        let literal = "<rdocxSectionLeaf family='pgNumTypeRaw' event='empty' projection='opaque' default='absent' slot='6' occurrence='1' ordinal='0'><w:pgNumType w:start='27'/></rdocxSectionLeaf>";
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgNumType w:start='12'/>{literal}<w:cols/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let section = document.body.sect_pr.as_ref().unwrap();
+        let escaped = section
+            .extra_xml
+            .iter()
+            .find(|raw| raw.starts_with(b"<rdocxSectionLeaf family=\"raw\""))
+            .unwrap();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut header = None;
+        let decoded =
+            CT_SectPr::decode_section_leaf(escaped, None, &mut work, &mut header, &mut None)
+                .unwrap();
+        assert_eq!(decoded.0, 0);
+        assert_eq!(decoded.7.as_ref(), literal.as_bytes());
+        let output = document.to_xml().unwrap();
+        assert!(
+            output
+                .windows(literal.len())
+                .any(|bytes| bytes == literal.as_bytes())
+        );
+        assert_eq!(section.page_number.as_ref().unwrap().start, Some(12));
+    }
+
+    #[test]
+    fn q3352_actual_alias_and_default_duplicate_captures_preserve_payload() {
+        for (open, close, first, duplicate, retained) in [
+            (
+                format!(r#"<q:document xmlns:q="{W_NS}" xmlns:w="{W_NS}"><q:body><q:sectPr>"#),
+                "</q:sectPr></q:body></q:document>",
+                "<q:pgNumType q:start='12'/>",
+                "<q:pgNumType q:start = '27' q:fmt='decimal'/>",
+                "<q:pgSz q:w='12240'/><q:cols/>",
+            ),
+            (
+                format!(r#"<document xmlns="{W_NS}" xmlns:w="{W_NS}"><body><sectPr>"#),
+                "</sectPr></body></document>",
+                "<pgNumType w:start='12'/>",
+                "<pgNumType w:start = '27' w:fmt='decimal'></pgNumType>",
+                "<w:pgSz w:w='12240'/><w:cols/>",
+            ),
+        ] {
+            let xml = format!("{open}{first}{duplicate}{retained}{close}");
+            let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let section = document.body.sect_pr.as_ref().unwrap();
+            assert_eq!(section.page_number.as_ref().unwrap().start, Some(12));
+            let encoded = section
+                .extra_xml
+                .iter()
+                .find(|raw| {
+                    std::str::from_utf8(raw)
+                        .unwrap()
+                        .contains("family=\"pgNumTypeRaw\"")
+                })
+                .unwrap();
+            let mut work = (Vec::new(), 0usize, 0usize, false);
+            let mut header = None;
+            let row = CT_SectPr::decode_section_leaf(
+                encoded,
+                section.extra_xml_positions.get(
+                    section
+                        .extra_xml
+                        .iter()
+                        .position(|raw| std::ptr::eq(raw, encoded))
+                        .unwrap(),
+                ),
+                &mut work,
+                &mut header,
+                &mut None,
+            )
+            .unwrap();
+            let expected = if duplicate.starts_with("<q:") {
+                duplicate.as_bytes()
+            } else {
+                row.7.as_ref()
+            };
+            let output = document.to_xml().unwrap();
+            assert!(
+                output.windows(expected.len()).any(|raw| raw == expected),
+                "expected duplicate {} in {}",
+                String::from_utf8_lossy(expected),
+                String::from_utf8_lossy(&output)
+            );
+            let reopened = CT_Document::from_xml(&output).unwrap();
+            assert_eq!(
+                reopened
+                    .body
+                    .sect_pr
+                    .as_ref()
+                    .unwrap()
+                    .page_number
+                    .as_ref()
+                    .unwrap()
+                    .start,
+                Some(12)
+            );
+            assert!(
+                reopened
+                    .to_xml()
+                    .unwrap()
+                    .windows(expected.len())
+                    .any(|raw| raw == expected)
+            );
+        }
+        // An independent unqualified retained geometry leaf still conflicts
+        // with the actual empty default of ordinary document publication.
+        let unqualified_geometry = format!(
+            r#"<document xmlns="{W_NS}" xmlns:w="{W_NS}"><body><sectPr><pgNumType w:start='12'/><pgSz w:w='12240'/><cols/></sectPr></body></document>"#
+        );
+        let original = CT_Document::from_xml(unqualified_geometry.as_bytes()).unwrap();
+        assert_eq!(
+            original.to_xml().unwrap_err().to_string(),
+            "invalid value: incompatible retained section leaf namespace requirements"
+        );
+    }
+
+    #[test]
+    fn q3352_malformed_payload_keeps_raw_failure_seat_and_prior_writer_result() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w='12240'/><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original = document.body.sect_pr.as_ref().unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                std::str::from_utf8(raw)
+                    .unwrap()
+                    .contains("family=\"pgNumTypeRaw\"")
+            })
+            .unwrap();
+        let mut broken = original.clone();
+        broken.extra_xml[index].pop();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut header = None;
+        assert!(
+            CT_SectPr::decode_section_leaf(
+                &broken.extra_xml[index],
+                broken.extra_xml_positions.get(index),
+                &mut work,
+                &mut header,
+                &mut None
+            )
+            .is_err()
+        );
+        assert_eq!(header.unwrap().0, 0);
+        let mut rows = broken.section_leaf_outputs(
+            &mut (Vec::new(), 0, 0, false),
+            &mut Vec::new(),
+            &mut Vec::new(),
+            &mut None,
+        );
+        let error_row = rows.iter_mut().find(|row| row.0 == index).unwrap();
+        assert_eq!(error_row.1, 0);
+        assert!(error_row.5.is_err());
+        assert!(broken.to_xml(&mut Writer::new(Vec::new())).is_err());
+        let mut old_storage = [0u8; 0];
+        let mut old_writer = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old_error = original.to_xml(&mut old_writer).unwrap_err();
+        let mut current_storage = [0u8; 0];
+        let mut current_writer = Writer::new(std::io::Cursor::new(current_storage.as_mut_slice()));
+        let current_error = broken.to_xml(&mut current_writer).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(current_error.to_string(), old_error.to_string());
+        assert_eq!(old_writer.get_ref().position(), 0);
+        assert_eq!(current_writer.get_ref().position(), 0);
+    }
+
+    #[test]
+    fn q3342_duplicate_only_keeps_old_capture_and_no_leaf_representation() {
+        for duplicate in [
+            "<w:pgNumType w:fmt = 'decimal' w:start='27' x:note='one&gt;two'/>",
+            "<w:pgNumType w:fmt = 'decimal' w:start='27' x:note='one&gt;two'><x:payload/></w:pgNumType>",
+        ] {
+            let mut reader = Reader::from_reader(duplicate.as_bytes());
+            let event = reader.read_event().unwrap().into_owned();
+            let captured = match event {
+                Event::Empty(start) => capture_empty_element(&start).unwrap(),
+                Event::Start(start) => capture_element(&mut reader, &start).unwrap(),
+                _ => panic!("actual duplicate root"),
+            };
+            let expected = crate::text::raw_with_external_bindings(
+                &captured,
+                &[("x".to_owned(), "urn:producer".to_owned())],
+            )
+            .unwrap();
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:producer"><w:body><w:sectPr x:flag="kept"><w:pgNumType w:start="12"/>{duplicate}<x:opaque/></w:sectPr></w:body></w:document>"#
+            );
+            let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let section = document.body.sect_pr.as_ref().unwrap();
+            assert_eq!(section.page_number.as_ref().unwrap().start, Some(12));
+            let index = section
+                .extra_xml
+                .iter()
+                .position(|raw| raw == &expected)
+                .unwrap();
+            assert_eq!(
+                section.extra_xml_positions[index],
+                CT_SectPrRawPosition::Schema {
+                    slot: 6,
+                    occurrence: 1
+                }
+            );
+            assert!(
+                !section
+                    .extra_xml
+                    .iter()
+                    .any(|raw| raw.starts_with(b"<rdocxSectionLeaf"))
+            );
+            let before = document.to_xml().unwrap();
+            assert!(
+                before.windows(captured.len()).any(|raw| raw == captured),
+                "expected verbatim duplicate without redundant xmlns:x in {}",
+                String::from_utf8_lossy(&before)
+            );
+            assert!(
+                !before.windows(expected.len()).any(|raw| raw == expected),
+                "unexpected redundant xmlns:x in {}",
+                String::from_utf8_lossy(&before)
+            );
+            let mut inactive = section.clone();
+            let mut failed_slots = Vec::<(usize, bool)>::new();
+            let failed = failed_slots.try_reserve(usize::MAX).is_err();
+            assert!(
+                failed,
+                "actual impossible reserve, not a synthetic allocation count"
+            );
+            inactive
+                .retain_duplicate_page_number_frames(&failed_slots, failed, false, &[], usize::MAX)
+                .unwrap();
+            assert_eq!(
+                &inactive, section,
+                "inactive carrier never changes the old model or representation"
+            );
+            let mut unchanged = document.clone();
+            unchanged.body.sect_pr = Some(inactive);
+            assert_eq!(unchanged.to_xml().unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn q3342_active_duplicate_uses_original_frame_without_output_declaration() {
+        for retained in [
+            "<w:pgSz w:w='12240' w:h='15840'/>",
+            "<w:cols w:space='720'/>",
+            "<w:pgSz w:w='12240' w:h='15840'/><w:cols w:space='720'/>",
+        ] {
+            for duplicate in [
+                "<w:pgNumType w:fmt = 'decimal' w:start='27'/>",
+                "<w:pgNumType w:fmt = 'decimal' w:start='27'></w:pgNumType>",
+            ] {
+                let xml = format!(
+                    r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgNumType w:fmt="lowerRoman" w:start="12"/>{duplicate}{retained}</w:sectPr></w:body></w:document>"#
+                );
+                let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let section = document.body.sect_pr.as_ref().unwrap();
+                assert_eq!(section.page_number.as_ref().unwrap().start, Some(12));
+                let mut reader = Reader::from_reader(duplicate.as_bytes());
+                let expected = match reader.read_event().unwrap().into_owned() {
+                    Event::Empty(start) => capture_empty_element(&start).unwrap(),
+                    Event::Start(start) => capture_element(&mut reader, &start).unwrap(),
+                    _ => panic!("actual duplicate root"),
+                };
+                let analysis = section.page_number_analysis_xml().unwrap();
+                assert!(analysis.windows(expected.len()).any(|raw| raw == expected));
+                assert_eq!(
+                    std::str::from_utf8(&analysis)
+                        .unwrap()
+                        .matches("xmlns:w=")
+                        .count(),
+                    1
+                );
+                assert!(
+                    !std::str::from_utf8(&analysis)
+                        .unwrap()
+                        .contains("rdocxSectionLeaf")
+                );
+                let output = document.to_xml().unwrap();
+                assert!(output.windows(expected.len()).any(|raw| raw == expected));
+                assert_eq!(
+                    std::str::from_utf8(&output)
+                        .unwrap()
+                        .matches("xmlns:w=")
+                        .count(),
+                    1
+                );
+                let reopened = CT_Document::from_xml(&output).unwrap();
+                assert_eq!(
+                    reopened
+                        .body
+                        .sect_pr
+                        .as_ref()
+                        .unwrap()
+                        .page_number
+                        .as_ref()
+                        .unwrap()
+                        .start,
+                    Some(12)
+                );
+                assert!(
+                    reopened
+                        .to_xml()
+                        .unwrap()
+                        .windows(expected.len())
+                        .any(|raw| raw == expected)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn q3342_duplicate_seats_follow_actual_change_insertions_and_keep_other_raw_strict() {
+        let first = "<w:pgNumType w:start='12'/>";
+        let duplicate1 = "<w:pgNumType w:start='27'/>";
+        let duplicate2 = "<w:pgNumType w:start='29'/>";
+        let change1 = "<w:sectPrChange w:id='41' w:author='A'><w:sectPr/></w:sectPrChange>";
+        let change2 = "<w:sectPrChange w:id='42' w:author='A'><w:sectPr/></w:sectPrChange>";
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{first}{duplicate1}{change1}{duplicate2}{change2}<w:cols/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let section = document.body.sect_pr.as_ref().unwrap();
+        assert_eq!(section.change.as_ref().unwrap().id(), 42);
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut bindings = Vec::new();
+        let mut columns = Vec::new();
+        let mut failure = None;
+        let rows =
+            section.section_leaf_outputs(&mut work, &mut bindings, &mut columns, &mut failure);
+        assert!(failure.is_none());
+        let raw = rows
+            .iter()
+            .filter(|row| row.1 == 0)
+            .map(|row| {
+                assert_eq!((row.2, row.3), (6, 1));
+                row.5.as_ref().unwrap().as_slice()
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(raw, vec![duplicate1.as_bytes(), duplicate2.as_bytes()]);
+        let old_change = section
+            .extra_xml
+            .iter()
+            .position(|raw| std::str::from_utf8(raw).unwrap().contains("w:id='41'"))
+            .unwrap();
+        let first_duplicate = rows.iter().find(|row| row.1 == 0).unwrap().0;
+        let last_duplicate = rows.iter().rfind(|row| row.1 == 0).unwrap().0;
+        assert!(first_duplicate < old_change && old_change < last_duplicate);
+        let output = document.to_xml().unwrap();
+        let output = std::str::from_utf8(&output).unwrap();
+        assert!(output.find(duplicate1).unwrap() < output.find(duplicate2).unwrap());
+        assert!(output.contains("w:id='41'") && output.contains("w:id='42'"));
+
+        // A real unknown raw sibling does not receive the duplicate's source credit.
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{first}{duplicate1}<w:cols/><missing:opaque/></w:sectPr></w:body></w:document>"#
+        );
+        let unsupported = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        assert!(unsupported.to_xml().is_err());
+    }
+
+    #[test]
+    fn q3342_active_carrier_failure_and_old_parse_error_priority_stay_bounded() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original = document.body.sect_pr.as_ref().unwrap();
+        let index = original
+            .extra_xml
+            .iter()
+            .position(|raw| raw.starts_with(b"<w:pgNumType"))
+            .unwrap();
+        for storage_failed in [false, true] {
+            let mut current = original.clone();
+            assert!(
+                current
+                    .retain_duplicate_page_number_frames(
+                        &[(index, true)],
+                        storage_failed,
+                        true,
+                        &[("w".to_owned(), W_NS.to_owned())],
+                        usize::MAX,
+                    )
+                    .is_err()
+            );
+            assert_eq!(
+                &current, original,
+                "failure before first wrapper leaves its actual input intact"
+            );
+        }
+        let mut exhausted = Vec::<(usize, bool)>::new();
+        let failed = exhausted.try_reserve(usize::MAX).is_err();
+        assert!(failed);
+        let mut active = original.clone();
+        assert!(
+            active
+                .retain_duplicate_page_number_frames(&exhausted, failed, true, &[], 0)
+                .is_err()
+        );
+        assert_eq!(&active, original);
+        let bad = "<w:pgNumType w:start='bad'/>";
+        let permissive = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{bad}</w:sectPr></w:body></w:document>"#
+        );
+        let permissive = CT_Document::from_xml(permissive.as_bytes()).unwrap();
+        assert_eq!(
+            permissive.body.sect_pr.unwrap().page_number.unwrap().start,
+            None
+        );
+        for retained in ["", "<w:cols/>"] {
+            let current = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgNumType w:start='12'/><w:pgNumType w:start='27'/>{retained}<w:pgMar w:top='bad'/></w:sectPr></w:body></w:document>"#
+            );
+            let current_error = CT_Document::from_xml(current.as_bytes()).unwrap_err();
+            let direct = format!(
+                r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgMar w:top='bad'/></w:sectPr></w:body></w:document>"#
+            );
+            let old_error = CT_Document::from_xml(direct.as_bytes()).unwrap_err();
+            assert_eq!(
+                std::mem::discriminant(&current_error),
+                std::mem::discriminant(&old_error)
+            );
+            assert_eq!(current_error.to_string(), old_error.to_string());
         }
     }
 
@@ -24405,11 +32274,11 @@ mod tests {
         body.insert_paragraph(0, p0);
 
         assert_eq!(body.content_count(), 2);
-        match &body.content[0] {
+        match body.content[0].as_ref() {
             BodyContent::Paragraph(p) => assert_eq!(p.text(), "Inserted"),
             _ => panic!("expected paragraph"),
         }
-        match &body.content[1] {
+        match body.content[1].as_ref() {
             BodyContent::Paragraph(p) => assert_eq!(p.text(), "First"),
             _ => panic!("expected paragraph"),
         }
@@ -24471,7 +32340,7 @@ mod tests {
         let removed = body.remove(0);
         assert!(removed.is_some());
         assert_eq!(body.content_count(), 1);
-        match &body.content[0] {
+        match body.content[0].as_ref() {
             BodyContent::Paragraph(p) => assert_eq!(p.text(), "Second"),
             _ => panic!("expected paragraph"),
         }
@@ -24586,7 +32455,7 @@ mod tests {
             cursor = child.end;
             let slice = &spanned[child.clone()];
             let empty_raw = matches!(
-                &document.body.content[index],
+                document.body.content[index].as_ref(),
                 BodyContent::RawXml(raw) if raw.is_empty()
             );
             assert!(!slice.is_empty() || empty_raw);
@@ -24687,7 +32556,10 @@ mod tests {
             r#"<w:document xmlns:w="{W_NS}"><w:body><w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="5000"/></w:tblGrid></w:tbl><w:p><w:r><w:t>after</w:t></w:r></w:p></w:body></w:document>"#
         );
         let table = CT_Document::from_xml(table.as_bytes()).unwrap();
-        assert!(matches!(table.body.content[0], BodyContent::Table(_)));
+        assert!(matches!(
+            table.body.content[0].as_ref(),
+            BodyContent::Table(_)
+        ));
         assert_body_spans_match_full_writer(&table);
 
         let control = format!(
@@ -24695,7 +32567,7 @@ mod tests {
         );
         let control = CT_Document::from_xml(control.as_bytes()).unwrap();
         assert!(matches!(
-            control.body.content[0],
+            control.body.content[0].as_ref(),
             BodyContent::ContentControl(_)
         ));
         assert_body_spans_match_full_writer(&control);
@@ -24718,13 +32590,19 @@ mod tests {
 
         let mut raw = CT_Document::new();
         raw.body.sect_pr = None;
-        raw.body.content.push(BodyContent::RawXml(Box::default()));
-        raw.body.content.push(BodyContent::RawXml(Box::new(
-            b"<ext:block>a &amp; b</ext:block>".to_vec(),
-        )));
         raw.body
             .content
-            .push(BodyContent::RawXml(Box::new(b"<ext:empty/>".to_vec())));
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::default())));
+        raw.body
+            .content
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<ext:block>a &amp; b</ext:block>".to_vec(),
+            ))));
+        raw.body
+            .content
+            .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                b"<ext:empty/>".to_vec(),
+            ))));
         let (bytes, content, children) = raw.to_xml_with_body_spans().unwrap();
         assert_eq!(bytes, raw.to_xml().unwrap());
         assert_eq!(children.len(), 3);
@@ -24822,7 +32700,9 @@ mod tests {
         deep.body.sect_pr = None;
         deep.body
             .content
-            .push(BodyContent::Table(Box::new(nested_tables(33))));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                nested_tables(33),
+            ))));
         assert_same_writer_error(&deep);
     }
 
@@ -24955,7 +32835,7 @@ mod tests {
         for bytes in [Vec::new(), b"<a/><b/>".to_vec(), b"<<not-xml".to_vec()] {
             let item = BodyContent::RawXml(Box::new(bytes.clone()));
             assert_eq!(raw.body_item_xml(&item).unwrap(), bytes);
-            raw.body.content.push(item);
+            raw.body.content.push(std::sync::Arc::new(item));
         }
         assert_eq!(assembled_body_frame(&raw).unwrap(), raw.to_xml().unwrap());
 
@@ -24967,7 +32847,7 @@ mod tests {
         assert!(host.body.content.is_empty());
         let mut holder = CT_Document::new();
         holder.body.sect_pr = None;
-        holder.body.content.push(item);
+        holder.body.content.push(std::sync::Arc::new(item));
         let (bytes, _, children) = holder.to_xml_with_body_spans().unwrap();
         assert_eq!(alone, bytes[children[0].clone()]);
 
@@ -24996,7 +32876,9 @@ mod tests {
         deep.body.sect_pr = None;
         deep.body
             .content
-            .push(BodyContent::Table(Box::new(nested_tables(33))));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                nested_tables(33),
+            ))));
         let full = deep.to_xml().expect_err("full writer rejects");
         let frame = deep.body_frame_xml().expect_err("frame writer rejects");
         let item = deep
@@ -25004,6 +32886,42 @@ mod tests {
             .expect_err("item writer rejects");
         assert_eq!(frame.to_string(), full.to_string());
         assert_eq!(item.to_string(), full.to_string());
+    }
+
+    #[test]
+    fn q3335_page_number_analysis_replaces_and_restores_the_actual_emitted_root() {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgNumType w:start="7"/></w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let section = document.body.sect_pr.as_ref().unwrap();
+        let saved = document.to_xml().unwrap();
+        let mut outer = BytesStart::new("outer");
+        outer.push_attribute(("xmlns:w", "urn:foreign"));
+        let _outer = crate::text::emitted_root_binding_scope(&outer, 0, false).unwrap();
+        let assert_outer_scope = || {
+            assert_eq!(
+                crate::text::emitted_bindings()
+                    .genuine_bindings_for(&[])
+                    .into_iter()
+                    .find(|(prefix, _)| *prefix == "w"),
+                Some(("w", "urn:foreign"))
+            );
+        };
+        let analysis = String::from_utf8(section.page_number_analysis_xml().unwrap()).unwrap();
+        assert!(analysis.starts_with(&format!(r#"<pageSource xmlns:w="{W_NS}">"#)));
+        assert!(
+            analysis.contains(r#"<w:pgNumType w:start="7"/>"#),
+            "{analysis}"
+        );
+        assert!(analysis.ends_with("</pageSource>"));
+        assert_outer_scope();
+
+        let mut malformed = section.clone();
+        assert_eq!(malformed.extra_xml[0].pop(), Some(b'>'));
+        assert!(malformed.page_number_analysis_xml().is_err());
+        assert_outer_scope();
+        assert_eq!(document.to_xml().unwrap(), saved);
     }
 
     #[test]
@@ -25248,6 +33166,624 @@ mod tests {
             .into_iter()
             .map(|(_, uri, attributes)| (uri, attributes))
             .collect()
+    }
+
+    #[test]
+    fn ordinary_body_sections_preserve_inherited_foreign_names_through_reopen() {
+        let relationships = crate::namespace::R_NS;
+        let declarations = format!(
+            "xmlns:q='{W_NS}' xmlns:w='urn:foreign' xmlns:rel='{relationships}' xmlns:x='urn:foreign-x'"
+        );
+        let opaque = "<x:payload keep='a&amp;b'><x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/><plain xmlns='urn:default' keep='plain'/></x:payload>";
+        let cases = [
+            (
+                "one",
+                "<q:headerReference q:type='default' rel:id='h1'/>",
+                vec![("default", "h1")],
+                vec![],
+            ),
+            ("zero", "", vec![], vec![]),
+            (
+                "many",
+                "<q:headerReference q:type='even' rel:id='h2'/><q:headerReference q:type='default' rel:id='h1'/><w:headerReference xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' w:type='first' rel:id='h3'/><q:footerReference q:type='first' rel:id='f1'/>",
+                vec![("even", "h2"), ("default", "h1"), ("first", "h3")],
+                vec![("first", "f1")],
+            ),
+        ];
+        let mut observations = 0;
+        for location in ["document", "body", "section", "root_attributes"] {
+            for (label, references, headers, footers) in &cases {
+                let root_attributes = if location == "root_attributes" {
+                    " x:root='a&amp;b' plain='unqualified'"
+                } else {
+                    ""
+                };
+                let section = format!(
+                    "<q:sectPr {}{root_attributes}><w:headerReference w:type='default' rel:id='decoy'/>{references}<w:footerReference w:type='even' rel:id='decoy'/>{opaque}</q:sectPr>",
+                    if location == "section" {
+                        declarations.as_str()
+                    } else {
+                        ""
+                    },
+                );
+                let input = format!(
+                    "<q:document {}><q:body {}>{section}</q:body></q:document>",
+                    if location == "document" || location == "root_attributes" {
+                        declarations.clone()
+                    } else {
+                        format!("xmlns:q='{W_NS}'")
+                    },
+                    if location == "body" {
+                        declarations.as_str()
+                    } else {
+                        ""
+                    },
+                );
+                let mut parsed = CT_Document::from_xml(input.as_bytes())
+                    .expect("F401 body fixture must genuinely admit on OLD")
+                    .body
+                    .sect_pr
+                    .expect("first typed section");
+                for epoch in ["imported", "ordinary_reopen"] {
+                    assert_eq!(
+                        parsed
+                            .header_refs
+                            .iter()
+                            .map(|reference| (
+                                reference.hdr_ftr_type.to_str(),
+                                reference.rel_id.as_str()
+                            ))
+                            .collect::<Vec<_>>(),
+                        *headers,
+                        "{location}/{label}/{epoch} headers"
+                    );
+                    assert_eq!(
+                        parsed
+                            .footer_refs
+                            .iter()
+                            .map(|reference| (
+                                reference.hdr_ftr_type.to_str(),
+                                reference.rel_id.as_str()
+                            ))
+                            .collect::<Vec<_>>(),
+                        *footers,
+                        "{location}/{label}/{epoch} footers"
+                    );
+                    observations += 1;
+                    let mut writer = Writer::new(Vec::new());
+                    parsed.to_xml(&mut writer).unwrap();
+                    let output = writer.into_inner();
+                    let wrapped = format!(
+                        "<w:document xmlns:w='{W_NS}' xmlns:r='{relationships}'><w:body>{}</w:body></w:document>",
+                        String::from_utf8_lossy(&output)
+                    );
+                    if epoch == "imported" {
+                        // The OLD frontier is a successful ordinary reopen
+                        // followed by the next epoch's exact typed vector.
+                        parsed = CT_Document::from_xml(wrapped.as_bytes())
+                            .expect("ordinary output reopens before semantic census")
+                            .body
+                            .sect_pr
+                            .unwrap();
+                    } else {
+                        let facts = section_expanded_named_facts(wrapped.as_bytes());
+                        let foreign = facts
+                            .iter()
+                            .filter(|(_, uri, _)| uri.starts_with("urn:"))
+                            .cloned()
+                            .collect::<Vec<_>>();
+                        assert_eq!(
+                            foreign,
+                            vec![
+                                (
+                                    "headerReference".into(),
+                                    "urn:foreign".into(),
+                                    vec![
+                                        (relationships.into(), "id".into(), "decoy".into()),
+                                        ("urn:foreign".into(), "type".into(), "default".into()),
+                                    ]
+                                ),
+                                (
+                                    "footerReference".into(),
+                                    "urn:foreign".into(),
+                                    vec![
+                                        (relationships.into(), "id".into(), "decoy".into()),
+                                        ("urn:foreign".into(), "type".into(), "even".into()),
+                                    ]
+                                ),
+                                (
+                                    "payload".into(),
+                                    "urn:foreign-x".into(),
+                                    vec![(String::new(), "keep".into(), "a&b".into()),]
+                                ),
+                                (
+                                    "inner".into(),
+                                    "urn:shadow".into(),
+                                    vec![("urn:shadow".into(), "flag".into(), "local".into()),]
+                                ),
+                                (
+                                    "inner".into(),
+                                    "urn:foreign-x".into(),
+                                    vec![("urn:foreign-x".into(), "flag".into(), "parent".into()),]
+                                ),
+                                (
+                                    "plain".into(),
+                                    "urn:default".into(),
+                                    vec![(String::new(), "keep".into(), "plain".into()),]
+                                ),
+                            ],
+                            "{location}/{label} foreign names/attributes/order"
+                        );
+                        let order = facts
+                            .iter()
+                            .filter(|(local, _, _)| {
+                                matches!(local.as_str(), "headerReference" | "footerReference")
+                            })
+                            .map(|(local, uri, attributes)| {
+                                let id = attributes
+                                    .iter()
+                                    .find(|(ns, name, _)| ns == relationships && name == "id")
+                                    .unwrap()
+                                    .2
+                                    .clone();
+                                (local.as_str(), uri.as_str(), id)
+                            })
+                            .collect::<Vec<_>>();
+                        let mut expected =
+                            vec![("headerReference", "urn:foreign", "decoy".to_owned())];
+                        expected.extend(
+                            headers
+                                .iter()
+                                .map(|(_, id)| ("headerReference", W_NS, (*id).to_owned())),
+                        );
+                        expected.extend(
+                            footers
+                                .iter()
+                                .map(|(_, id)| ("footerReference", W_NS, (*id).to_owned())),
+                        );
+                        expected.push(("footerReference", "urn:foreign", "decoy".to_owned()));
+                        assert_eq!(
+                            order, expected,
+                            "{location}/{label} physical reference order"
+                        );
+                        let text = String::from_utf8(output).unwrap();
+                        assert!(
+                            text.contains("keep='a&amp;b'"),
+                            "{location}/{label}: {text}"
+                        );
+                        assert!(text.contains("<x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/><plain xmlns='urn:default' keep='plain'/>"), "{location}/{label}: {text}");
+                        if location == "root_attributes" {
+                            assert!(
+                                facts
+                                    .iter()
+                                    .any(|(local, uri, attributes)| local == "sectPr"
+                                        && uri == W_NS
+                                        && attributes
+                                            == &vec![
+                                                (
+                                                    String::new(),
+                                                    "plain".into(),
+                                                    "unqualified".into()
+                                                ),
+                                                (
+                                                    "urn:foreign-x".into(),
+                                                    "root".into(),
+                                                    "a&b".into()
+                                                ),
+                                            ])
+                            );
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(observations, 24);
+        println!(
+            "F401_BODY locations=4 cases=3 epochs=2 observations=24 literal_custody=true physical_order=true"
+        );
+    }
+
+    #[test]
+    fn ordinary_body_section_bindings_preserve_explicit_and_local_precedence() {
+        let prefixes = vec![
+            "w".to_owned(),
+            crate::numbering::namespace_binding("w", W_NS),
+            crate::numbering::namespace_binding("x", "urn:inherited"),
+        ];
+        let owner = vec![("x".to_owned(), "urn:explicit".to_owned())];
+        for (local, expected_uri) in [
+            ("", "urn:explicit"),
+            (" xmlns:x='urn:inherited'", "urn:inherited"),
+        ] {
+            let input = format!(
+                "<w:body><w:sectPr{local}><x:payload x:flag='parent'><x:inner xmlns:x='urn:child' x:flag='local'/><x:inner x:flag='restored'/></x:payload></w:sectPr><w:p/></w:body><after/>"
+            );
+            let mut reader = Reader::from_reader(input.as_bytes());
+            assert!(
+                matches!(reader.read_event().unwrap(), Event::Start(element) if element.name().as_ref() == b"w:body")
+            );
+            let body = CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
+                &mut reader,
+                &prefixes,
+                &owner,
+                b"body",
+                None,
+            )
+            .unwrap();
+            assert!(
+                matches!(reader.read_event().unwrap(), Event::Empty(element) if element.name().as_ref() == b"after")
+            );
+            assert_eq!(body.paragraphs().count(), 1);
+            let mut writer = Writer::new(Vec::new());
+            body.sect_pr.unwrap().to_xml(&mut writer).unwrap();
+            let wrapped = wrapped_fragment(&writer.into_inner(), &format!("xmlns:w='{W_NS}'"));
+            let facts = section_expanded_named_facts(&wrapped)
+                .into_iter()
+                .filter(|(local, _, _)| matches!(local.as_str(), "payload" | "inner"))
+                .collect::<Vec<_>>();
+            assert_eq!(
+                facts,
+                vec![
+                    (
+                        "payload".into(),
+                        expected_uri.into(),
+                        vec![(expected_uri.into(), "flag".into(), "parent".into())]
+                    ),
+                    (
+                        "inner".into(),
+                        "urn:child".into(),
+                        vec![("urn:child".into(), "flag".into(), "local".into())]
+                    ),
+                    (
+                        "inner".into(),
+                        expected_uri.into(),
+                        vec![(expected_uri.into(), "flag".into(), "restored".into())]
+                    ),
+                ],
+                "local={local}"
+            );
+        }
+        println!(
+            "F401_PRECEDENCE explicit=1 redundant_local=1 child_shadow=true sibling_restore=true reader_end=true"
+        );
+    }
+
+    #[test]
+    fn ordinary_section_scope_keeps_existing_admission_and_reader_boundaries() {
+        let relationships = crate::namespace::R_NS;
+        let xml = format!(
+            "<w:document xmlns:w='{W_NS}' xmlns:r='{relationships}' xmlns:x='urn:opaque'><w:body><w:sectPr x:flag='a&amp;b' plain='plain'/><w:sectPr xmlns:x='urn:later'><x:payload keep='later'/></w:sectPr></w:body></w:document>"
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let first = document.body.sect_pr.as_ref().unwrap();
+        assert!(first.header_refs.is_empty() && first.footer_refs.is_empty());
+        assert_eq!(document.body.content.len(), 1);
+        assert!(
+            matches!(document.body.content[0].as_ref(), BodyContent::RawXml(raw) if String::from_utf8_lossy(raw).contains("<x:payload keep='later'/>") )
+        );
+        let saved = document.to_xml().unwrap();
+        let facts = section_expanded_named_facts(&saved);
+        let sections = facts
+            .iter()
+            .filter(|(local, uri, _)| local == "sectPr" && uri == W_NS)
+            .collect::<Vec<_>>();
+        assert_eq!(sections.len(), 2);
+        assert_eq!(
+            sections
+                .iter()
+                .filter(|(_, _, attrs)| attrs.contains(&(
+                    "urn:opaque".into(),
+                    "flag".into(),
+                    "a&b".into()
+                )))
+                .count(),
+            1
+        );
+        assert!(facts.contains(&(
+            "payload".into(),
+            "urn:later".into(),
+            vec![(String::new(), "keep".into(), "later".into())]
+        )));
+        let reopened = CT_Document::from_xml(&saved).unwrap();
+        assert!(reopened.body.sect_pr.unwrap().header_refs.is_empty());
+        assert_eq!(reopened.body.content.len(), 1);
+
+        for root in ["<w:sectPr/>", "<w:sectPr></w:sectPr>"] {
+            let input =
+                format!("<w:document xmlns:w='{W_NS}'><w:body>{root}</w:body></w:document>");
+            let section = CT_Document::from_xml(input.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap();
+            assert!(section.header_refs.is_empty() && section.footer_refs.is_empty());
+        }
+        for supplied in [false, true] {
+            let input = if supplied {
+                "<w:sectPr><x:payload keep='rootless'/></w:sectPr><after/>"
+            } else {
+                "<w:sectPr><w:titlePg/></w:sectPr><after/>"
+            };
+            let mut reader = Reader::from_reader(input.as_bytes());
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let bindings = if supplied {
+                vec![("x".into(), "urn:rootless".into())]
+            } else {
+                vec![]
+            };
+            let section = CT_SectPr::from_xml_with_prefixes_and_owner_bindings(
+                &mut reader,
+                &["w".into()],
+                &bindings,
+            )
+            .unwrap();
+            assert!(
+                matches!(reader.read_event().unwrap(), Event::Empty(element) if element.name().as_ref() == b"after")
+            );
+            assert_eq!(section.title_pg, (!supplied).then_some(true));
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            if supplied {
+                let facts = section_expanded_named_facts(&wrapped_fragment(
+                    &writer.into_inner(),
+                    &format!("xmlns:w='{W_NS}'"),
+                ));
+                assert!(facts.contains(&(
+                    "payload".into(),
+                    "urn:rootless".into(),
+                    vec![(String::new(), "keep".into(), "rootless".into())]
+                )));
+            }
+        }
+        // Early duplicate namespace attributes must beat a later mismatched
+        // child. Compare the same concrete attribute error and its offsets.
+        let early = "<w:body><w:sectPr xmlns:x='urn:a' xmlns:x='urn:b'></w:sectPr></w:body>";
+        let combined = early.replace("></w:sectPr>", "><w:titlePg></w:sectPr>");
+        let mut errors = Vec::new();
+        for input in [early, combined.as_str()] {
+            let mut reader = Reader::from_reader(input.as_bytes());
+            assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+            let error = CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
+                &mut reader,
+                &["w".into()],
+                &[],
+                b"body",
+                None,
+            )
+            .unwrap_err();
+            assert!(
+                matches!(
+                    error,
+                    OxmlError::XmlAttr(quick_xml::events::attributes::AttrError::Duplicated(..))
+                ),
+                "{error}"
+            );
+            errors.push(error.to_string());
+        }
+        assert_eq!(errors[0], errors[1]);
+        let mut reader =
+            Reader::from_reader(b"<w:body><w:sectPr><w:titlePg></w:sectPr></w:body>".as_slice());
+        assert!(matches!(reader.read_event().unwrap(), Event::Start(_)));
+        let late = CT_Body::from_xml_with_prefixes_and_owner_bindings_until(
+            &mut reader,
+            &["w".into()],
+            &[],
+            b"body",
+            None,
+        )
+        .unwrap_err();
+        assert!(matches!(late, OxmlError::Xml(_)), "{late}");
+        assert!(late.to_string().contains("titlePg") && late.to_string().contains("sectPr"));
+        // Checked strict scope/type refusal is qualified separately by the
+        // existing F400 exact-cause test. Ordinary Empty reference parsing
+        // omits an unrecognized ID, while Start/End keeps its raw subtree.
+        for (reference, raw_count) in [
+            ("<w:headerReference w:type='default' x:id='decoy'/>", 0),
+            ("<w:headerReference w:type='default' id='decoy'/>", 0),
+            (
+                "<w:headerReference w:type='default' x:id='decoy'></w:headerReference>",
+                1,
+            ),
+            (
+                "<w:headerReference w:type='default' id='decoy'></w:headerReference>",
+                1,
+            ),
+        ] {
+            let input = format!(
+                "<w:document xmlns:w='{W_NS}' xmlns:x='urn:foreign'><w:body><w:sectPr>{reference}</w:sectPr></w:body></w:document>"
+            );
+            let section = CT_Document::from_xml(input.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap();
+            assert!(section.header_refs.is_empty());
+            assert_eq!(section.extra_xml.len(), raw_count);
+        }
+        println!(
+            "F401_CONTROLS duplicate=true empty=2 rootless=2 early_priority=true late_error=true ordinary_omitted=2 ordinary_raw=2"
+        );
+    }
+
+    #[test]
+    fn checked_section_fragments_preserve_foreign_names_through_ordinary_reopen() {
+        let relationships = crate::namespace::R_NS;
+        let opaque = "<x:payload keep='a&amp;b'><x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/></x:payload>";
+        let cases = [
+            (
+                "one",
+                "<q:headerReference q:type='default' rel:id='h1'/>",
+                vec![("default", "h1")],
+                vec![],
+            ),
+            ("zero", "", vec![], vec![]),
+            (
+                "many_and_shadow",
+                "<q:headerReference q:type='even' rel:id='h2'/><q:headerReference q:type='default' rel:id='h1'/><w:headerReference xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main' w:type='first' rel:id='h3'/><w:headerReference w:type='first' rel:id='another-decoy'/><q:footerReference q:type='first' rel:id='f1'/>",
+                vec![("even", "h2"), ("default", "h1"), ("first", "h3")],
+                vec![("first", "f1")],
+            ),
+        ];
+        let mut observations = 0;
+        for (label, references, headers, footers) in cases {
+            let input = format!(
+                "<q:sectPr xmlns:q='{W_NS}' xmlns:w='urn:foreign' xmlns:rel='{relationships}' xmlns:x='urn:foreign-x'><w:headerReference w:type='default' rel:id='decoy'/>{references}<w:footerReference w:type='even' rel:id='decoy'/>{opaque}</q:sectPr>"
+            );
+            let foreign = section_expanded_named_facts(input.as_bytes())
+                .into_iter()
+                .filter(|(_, uri, _)| uri.starts_with("urn:"))
+                .collect::<Vec<_>>();
+            let mut section = CT_SectPr::from_xml_fragment_checked(input.as_bytes()).unwrap();
+            for epoch in ["imported", "ordinary_reopen"] {
+                assert_eq!(
+                    section
+                        .header_refs
+                        .iter()
+                        .map(|reference| (
+                            reference.hdr_ftr_type.to_str(),
+                            reference.rel_id.as_str()
+                        ))
+                        .collect::<Vec<_>>(),
+                    headers,
+                    "{label}/{epoch} headers"
+                );
+                assert_eq!(
+                    section
+                        .footer_refs
+                        .iter()
+                        .map(|reference| (
+                            reference.hdr_ftr_type.to_str(),
+                            reference.rel_id.as_str()
+                        ))
+                        .collect::<Vec<_>>(),
+                    footers,
+                    "{label}/{epoch} footers"
+                );
+                observations += 1;
+                let mut writer = Writer::new(Vec::new());
+                section.to_xml(&mut writer).unwrap();
+                let output = writer.into_inner();
+                let wrapped = format!(
+                    "<w:document xmlns:w='{W_NS}' xmlns:r='{relationships}' xmlns:rel='{relationships}'><w:body>{}</w:body></w:document>",
+                    String::from_utf8_lossy(&output)
+                );
+                if epoch == "imported" {
+                    section = CT_Document::from_xml(wrapped.as_bytes())
+                        .unwrap()
+                        .body
+                        .sect_pr
+                        .unwrap();
+                } else {
+                    let actual_foreign = section_expanded_named_facts(wrapped.as_bytes())
+                        .into_iter()
+                        .filter(|(_, uri, _)| uri.starts_with("urn:"))
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        actual_foreign, foreign,
+                        "{label} foreign names/attributes/order"
+                    );
+                    let text = String::from_utf8_lossy(&output);
+                    assert!(text.contains("keep='a&amp;b'"), "{label}: {text}");
+                    assert!(text.contains("<x:inner xmlns:x='urn:shadow' x:flag='local'/><x:inner x:flag='parent'/>"), "{label}: {text}");
+                }
+            }
+        }
+        assert_eq!(observations, 6);
+        println!(
+            "F400_LOWER cases=3 epochs=2 observations=6 foreign_names=true opaque_payload=true child_shadow=true reference_order=true"
+        );
+    }
+
+    #[test]
+    fn checked_section_fragment_admission_and_root_controls_stay_strict() {
+        let relationships = crate::namespace::R_NS;
+        let valid = format!(
+            "<q:sectPr xmlns:q='{W_NS}' xmlns:rel='{relationships}'><q:headerReference q:type='default' rel:id='h1'/></q:sectPr>"
+        );
+        assert_eq!(
+            CT_SectPr::from_xml_fragment_checked(valid.as_bytes())
+                .unwrap()
+                .header_refs[0]
+                .rel_id,
+            "h1"
+        );
+        for (label, input, cause) in [
+            (
+                "missing_binding",
+                valid.replace(&format!(" xmlns:rel='{relationships}'"), ""),
+                r#"element XML: InvalidNamespace("unbound namespace prefix rel")"#,
+            ),
+            (
+                "foreign_binding",
+                valid.replace(relationships, "urn:foreign-rel"),
+                "element XML section reference has unsupported or invalid owner attributes",
+            ),
+            (
+                "unqualified_id",
+                valid.replace("rel:id=", "id="),
+                "element XML section reference has unsupported or invalid owner attributes",
+            ),
+            (
+                "invalid_type",
+                valid.replace("q:type='default'", "q:type='invalid'"),
+                "element XML section reference has unsupported or invalid owner attributes",
+            ),
+        ] {
+            let error = CT_SectPr::from_xml_fragment_checked(input.as_bytes()).unwrap_err();
+            assert!(
+                matches!(error, OxmlError::InvalidValue(ref message) if message == cause),
+                "{label}: {error}"
+            );
+        }
+        let malformed = format!("<q:sectPr xmlns:q='{W_NS}'><q:titlePg></q:sectPr>");
+        let error = CT_SectPr::from_xml_fragment_checked(malformed.as_bytes()).unwrap_err();
+        let cause = error.to_string();
+        assert!(
+            matches!(error, OxmlError::InvalidValue(_) | OxmlError::Xml(_))
+                && cause.contains("q:titlePg")
+                && cause.contains("q:sectPr"),
+            "mismatched closing tag: {cause}"
+        );
+        for xml in [
+            format!("<q:sectPr xmlns:q='{W_NS}'/>"),
+            format!("<q:sectPr xmlns:q='{W_NS}'></q:sectPr>"),
+        ] {
+            let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            assert!(section.header_refs.is_empty() && section.footer_refs.is_empty());
+        }
+        let input = format!(
+            "<q:sectPr xmlns:q='{W_NS}' xmlns:x='urn:foreign-x' x:flag='a&amp;b'><x:payload keep='exact'/></q:sectPr>"
+        );
+        let section = CT_SectPr::from_xml_fragment_checked(input.as_bytes()).unwrap();
+        let mut writer = Writer::new(Vec::new());
+        section.to_xml(&mut writer).unwrap();
+        let wrapped = wrapped_fragment(&writer.into_inner(), &format!("xmlns:w='{W_NS}'"));
+        let facts = section_expanded_named_facts(&wrapped);
+        assert!(
+            facts
+                .iter()
+                .any(|(local, uri, attributes)| local == "sectPr"
+                    && uri == W_NS
+                    && attributes.contains(&(
+                        "urn:foreign-x".to_owned(),
+                        "flag".to_owned(),
+                        "a&b".to_owned()
+                    )))
+        );
+        assert!(
+            facts
+                .iter()
+                .any(|(local, uri, attributes)| local == "payload"
+                    && uri == "urn:foreign-x"
+                    && attributes.contains(&(
+                        String::new(),
+                        "keep".to_owned(),
+                        "exact".to_owned()
+                    )))
+        );
+        println!(
+            "F400_ADMISSION valid=1 strict_refusals=4 malformed=1 empty_roots=2 opaque_root=1"
+        );
     }
 
     #[test]
@@ -25886,7 +34422,9 @@ mod tests {
         let control = CT_Sdt::from_xml(&mut reader, &start).unwrap();
         assert_eq!(control.original_resource_runs().count(), count);
         let body = super::CT_Body {
-            content: vec![super::BodyContent::ContentControl(Box::new(control))],
+            content: vec![std::sync::Arc::new(super::BodyContent::ContentControl(
+                Box::new(control),
+            ))],
             sect_pr: None,
         };
         let data = serde_json::Value::Null;
@@ -25936,10 +34474,12 @@ mod tests {
         };
         text.text = "current".to_owned();
         let body = super::CT_Body {
-            content: vec![super::BodyContent::ContentControl(Box::new(control))],
+            content: vec![std::sync::Arc::new(super::BodyContent::ContentControl(
+                Box::new(control),
+            ))],
             sect_pr: None,
         };
-        let super::BodyContent::ContentControl(control) = &body.content[0] else {
+        let super::BodyContent::ContentControl(control) = body.content[0].as_ref() else {
             unreachable!()
         };
         let SdtContent::Run(current) = &control.content[1] else {
@@ -25992,8 +34532,19 @@ mod tests {
         );
         assert_eq!(operation.template_copy_work.allowance, 0);
         assert_eq!(operation.template_copy_work.copied, 0);
-        let cloned = body.clone();
-        let super::BodyContent::ContentControl(cloned) = &cloned.content[0] else {
+        // A body clone now aliases its slots, so the membership allocation is
+        // the same one. An equal new payload is a different allocation.
+        let alias = body.clone();
+        assert!(std::sync::Arc::ptr_eq(&alias.content[0], &body.content[0]));
+        let cloned = super::CT_Body {
+            content: body
+                .content
+                .iter()
+                .map(|item| std::sync::Arc::new(super::BodyContent::clone(item)))
+                .collect(),
+            sect_pr: body.sect_pr.clone(),
+        };
+        let super::BodyContent::ContentControl(cloned) = cloned.content[0].as_ref() else {
             unreachable!()
         };
         let SdtContent::Run(cloned) = &cloned.content[1] else {
@@ -26019,14 +34570,16 @@ mod tests {
             crate::namespace::W_NS,
         );
         let mut document = super::CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let super::BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let super::BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.rubies.push(crate::ruby::CT_Ruby {
             ruby_text: vec![CT_R::new("guide")],
             ..Default::default()
         });
-        let super::BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let super::BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             unreachable!()
         };
         let paragraph: &CT_P = paragraph;
@@ -26190,8 +34743,8 @@ mod tests {
         );
 
         let mut document = super::CT_Document::new();
-        document.body.content.push(item);
-        let super::BodyContent::Paragraph(current) = &document.body.content[0] else {
+        document.body.content.push(std::sync::Arc::new(item));
+        let super::BodyContent::Paragraph(current) = document.body.content[0].as_ref() else {
             unreachable!()
         };
         let RunContent::Text(current_text) = &current.runs[0].content[0] else {
@@ -26577,7 +35130,7 @@ mod tests {
                         .iter()
                         .all(|owned| owned.end <= opaque || owned.start >= opaque + 11)
                 );
-                assert_eq!(source.bytes, xml.as_bytes());
+                assert_eq!(source.as_bytes(), xml.as_bytes());
                 assert_eq!(operation.template_copy_work.allowance, 0);
             }
         }
@@ -27102,7 +35655,7 @@ mod tests {
                     end..end + 6
                 ]
             );
-            assert_eq!(source.bytes, xml.as_bytes());
+            assert_eq!(source.as_bytes(), xml.as_bytes());
             assert_eq!(operation.field_work.original_input_state_for_test().0, 0);
         }
     }
@@ -27120,7 +35673,7 @@ mod tests {
             .unwrap();
         assert!(paragraph.writer_field_roots().is_empty());
         assert!(source.publication.lock().unwrap().fields.is_empty());
-        assert_eq!(source.bytes, xml.as_bytes());
+        assert_eq!(source.as_bytes(), xml.as_bytes());
         assert_eq!(operation.field_work.original_input_state_for_test().0, 0);
     }
 
@@ -27256,7 +35809,7 @@ mod tests {
             .unwrap();
         assert!(weak_b.upgrade().is_none());
         assert_eq!(next.publication.lock().unwrap().fields, expected);
-        assert_eq!(next.bytes, xml.as_bytes());
+        assert_eq!(next.as_bytes(), xml.as_bytes());
         operation
             .parse_source_paragraph(&next, None, None, None)
             .unwrap();
@@ -27346,6 +35899,320 @@ mod tests {
             .unwrap();
         assert_eq!(operation.field_work.original_input_state_for_test(), state);
         assert_eq!(xml.as_bytes(), operation.original_parts[0]);
+    }
+
+    #[test]
+    fn related_formatter_defers_the_real_closed_field_bytes_without_spending_the_eager_copy() {
+        let xml = format!(
+            r#"<w:p xmlns:w="{}"><w:fldSimple w:instr="CUSTOM"><w:r><w:t>TOKEN</w:t></w:r></w:fldSimple></w:p>"#,
+            crate::namespace::W_NS
+        );
+        let replacement = "&".repeat(32);
+        let data = serde_json::Value::String(replacement.clone());
+        let emitted = || {
+            let mut operation = super::ScopedWordOperation::with_template_inputs(
+                vec![("main", xml.as_bytes())],
+                Vec::new(),
+                &data,
+            )
+            .unwrap();
+            let source = operation.source(0..xml.len(), &Default::default()).unwrap();
+            let (source, mut scope) = operation
+                .emit_template_paragraph(
+                    source,
+                    Vec::new(),
+                    &[(0, 0..5, &replacement, None, None, &[&data])],
+                )
+                .unwrap();
+            // The shared close consumes the actual emission and its emitted
+            // scope. Add one missing binding to make the test's copy deciding.
+            scope.insert("extra".into(), "urn:related-test".into());
+            let lexical_plan = super::FragmentNamespaceClosure::read(
+                source.as_bytes(),
+                &scope,
+                &mut super::CaptureDeclarations::default(),
+            )
+            .unwrap();
+            assert!(lexical_plan.bytes > 0);
+            // The genuine formatter uses final_word_source's model sink
+            // without a Word text capture. This emitted paragraph carries
+            // no Word event to straddle its actual declaration insertion.
+            assert!(source.word_events.is_empty());
+            (operation, source, scope, lexical_plan)
+        };
+        let remaining = |work: &crate::text::WordOperationWork| {
+            let bytes = (0..10_000)
+                .take_while(|_| work.reserve_publication_copy(1).is_ok())
+                .count();
+            assert!(bytes < 10_000);
+            bytes
+        };
+        let (baseline, _, _, _) = emitted();
+        let baseline = remaining(&baseline.field_work);
+        let (mut eager, emitted_source, scope, _) = emitted();
+        let before = eager.field_work.original_input_state_for_test();
+        let copied = emitted_source
+            .current_publication()
+            .copied_field_bytes(emitted_source.as_bytes().len())
+            .unwrap();
+        assert!(copied > 0 && copied < baseline);
+        let reference = eager
+            .close_source_namespaces(emitted_source, &scope)
+            .unwrap();
+        assert_eq!(eager.field_work.original_input_state_for_test(), before);
+        assert_eq!(remaining(&eager.field_work), baseline - copied);
+
+        let (mut deferred, emitted_source, scope, lexical_plan) = emitted();
+        let ptr = emitted_source.as_bytes().as_ptr();
+        let expected_field = emitted_source
+            .source_map
+            .after_insertion(lexical_plan.insertion, lexical_plan.bytes)
+            .unwrap();
+        let expected_word = emitted_source
+            .word_source_map
+            .after_insertion(lexical_plan.insertion, lexical_plan.bytes)
+            .unwrap();
+        let output = deferred
+            .close_related_template_paragraph(emitted_source, &scope)
+            .unwrap();
+        let super::RelatedTemplateParagraph::Pending(pending) = output else {
+            panic!("the complete related paragraph should retain the declaration plan");
+        };
+        let chunks = pending.chunks();
+        assert_eq!(chunks[0].as_ptr(), ptr);
+        assert_eq!(pending.bytes.as_ptr(), ptr);
+        assert_eq!(chunks.concat(), reference.as_bytes());
+        assert_eq!(pending.length, reference.as_bytes().len());
+        assert_eq!(pending.source_map, expected_field);
+        assert_eq!(pending.word_source_map, expected_word);
+        // Distinct operations own distinct collector pointers. Compare the
+        // exact original piece geometry across operations.
+        assert_eq!(pending.source_map.pieces, reference.source_map.pieces);
+        assert_eq!(
+            pending.word_source_map.pieces,
+            reference.word_source_map.pieces
+        );
+        assert_eq!(pending.word_events, reference.word_events);
+        assert_eq!(
+            pending.coverage.fields,
+            reference.current_publication().fields
+        );
+        assert_eq!(
+            pending.coverage.ordinary,
+            reference.current_publication().ordinary
+        );
+        assert!(std::sync::Arc::ptr_eq(
+            &pending.operation,
+            &deferred.identity
+        ));
+        assert_eq!(deferred.field_work.original_input_state_for_test(), before);
+        assert_eq!(remaining(&deferred.field_work), baseline);
+
+        let (mut operation, emitted_source, scope, _) = emitted();
+        let super::RelatedTemplateParagraph::Pending(paragraph) = operation
+            .close_related_template_paragraph(emitted_source, &scope)
+            .unwrap()
+        else {
+            panic!("the actual emitted paragraph should retain its insertion");
+        };
+        let prefix = format!(r#"<w:hdr xmlns:w="{}">"#, crate::namespace::W_NS);
+        let old_item = "<w:p/>";
+        let suffix = "</w:hdr>";
+        let original_shell = format!("{prefix}{old_item}{suffix}");
+        let owner = std::sync::Arc::new(
+            operation
+                .compose_sources(&[(None, 0..0, original_shell.as_bytes())])
+                .unwrap(),
+        );
+        let selection = prefix.len()..prefix.len() + old_item.len();
+        let gap = operation
+            .compose_sources(&[(Some(owner.as_ref()), selection.start..selection.start, &[])])
+            .unwrap();
+        let logical = operation
+            .compose_pending_related_template_owner(&gap, paragraph, owner, selection)
+            .unwrap();
+        assert!(!logical.matches_original(original_shell.as_bytes()));
+        let expected_root = [prefix.as_bytes(), reference.as_bytes(), suffix.as_bytes()].concat();
+        assert!(logical.matches_original(&expected_root));
+        let declaration = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
+        let leaf = b"<!--retained package suffix-->";
+        let original_part = [declaration.as_slice(), original_shell.as_bytes(), leaf].concat();
+        let part = operation
+            .compose_sources(&[(None, 0..0, &original_part)])
+            .unwrap();
+        let final_source = operation
+            .compose_pending_related_template_part(
+                &part,
+                declaration.len()..declaration.len() + original_shell.len(),
+                logical,
+            )
+            .unwrap();
+        let pointer = final_source.as_bytes().as_ptr();
+        let (opc, stored) = operation.share_template_publication(final_source).unwrap();
+        let expected_part = [declaration.as_slice(), expected_root.as_slice(), leaf].concat();
+        assert_eq!(opc.as_slice(), expected_part);
+        assert_eq!(opc.as_ptr(), pointer);
+        assert_eq!(stored.as_bytes().as_ptr(), pointer);
+        assert_eq!(operation.field_work.original_input_state_for_test(), before);
+        assert_eq!(remaining(&operation.field_work), baseline - copied);
+    }
+
+    #[test]
+    fn related_template_crossing_falls_back_and_preserves_the_actual_emitted_event() {
+        use crate::text::{CT_P, CT_R, RunContent};
+        let mut frozen = CT_P::new();
+        frozen.runs.extend([CT_R::new("left&"), CT_R::new("right")]);
+        let item = super::BodyContent::Paragraph(Box::new(frozen.clone()));
+        let super::BodyContent::Paragraph(current) = &item else {
+            unreachable!();
+        };
+        let [RunContent::Text(left), RunContent::Text(right)] =
+            [&frozen.runs[0].content[0], &frozen.runs[1].content[0]]
+        else {
+            unreachable!();
+        };
+        let [
+            RunContent::Text(current_left),
+            RunContent::Text(current_right),
+        ] = [&current.runs[0].content[0], &current.runs[1].content[0]]
+        else {
+            unreachable!();
+        };
+        let data = serde_json::Value::Null;
+        let scope = std::collections::BTreeMap::from([
+            ("w".to_owned(), crate::namespace::W_NS.to_owned()),
+            ("extra".to_owned(), "urn:related-test".to_owned()),
+        ]);
+        #[derive(Clone, Copy)]
+        enum Boundary {
+            Ends,
+            Starts,
+            Crosses,
+        }
+        let authored = |boundary| {
+            let mut operation = super::ScopedWordOperation::with_template_word_inputs(
+                Vec::new(),
+                vec![&frozen],
+                Vec::new(),
+                vec![left, right],
+                Vec::new(),
+                Vec::new(),
+                &data,
+            )
+            .unwrap();
+            let mut source = operation
+                .source_model_body_item(
+                    &super::CT_Document::new(),
+                    &item,
+                    &[],
+                    &[(current_left, left), (current_right, right)],
+                    &[],
+                    &[],
+                )
+                .unwrap();
+            assert_eq!(source.word_events.len(), 2);
+            for (event, payload) in source
+                .word_events
+                .iter()
+                .zip([b"left&amp;".as_slice(), b"right"])
+            {
+                assert_eq!(&source.as_bytes()[event.encoded.clone()], payload);
+            }
+            let mut pool = super::CaptureDeclarations::default();
+            let plan = super::FragmentNamespaceClosure::read(source.as_bytes(), &scope, &mut pool)
+                .unwrap();
+            assert!(plan.bytes > 0 && plan.insertion > 0);
+            assert!(
+                source
+                    .word_events
+                    .iter()
+                    .all(|event| event.encoded.start > plan.insertion)
+            );
+            // Direct only the first real emitted event's endpoints. The
+            // separate typed writer supplies both events and their origins.
+            source.word_events[0].encoded = match boundary {
+                Boundary::Ends => plan.insertion - 1..plan.insertion,
+                Boundary::Starts => plan.insertion..plan.insertion + 1,
+                Boundary::Crosses => plan.insertion - 1..plan.insertion + 1,
+            };
+            (operation, source, plan.bytes)
+        };
+        for boundary in [Boundary::Ends, Boundary::Starts] {
+            let (mut direct, source, _) = authored(boundary);
+            let reference = direct.close_source_namespaces(source, &scope).unwrap();
+            let (mut related, source, added) = authored(boundary);
+            let mut event = source.word_events[0].clone();
+            if matches!(boundary, Boundary::Starts) {
+                event.encoded.start += added;
+                event.encoded.end += added;
+            }
+            let super::RelatedTemplateParagraph::Pending(pending) = related
+                .close_related_template_paragraph(source, &scope)
+                .unwrap()
+            else {
+                panic!("an equal endpoint is not a crossing");
+            };
+            assert_eq!(pending.chunks().concat(), reference.as_bytes());
+            assert_eq!(pending.word_events[0], event);
+            assert_eq!(pending.word_events, reference.word_events);
+        }
+
+        let (mut old, directed, _) = authored(Boundary::Crosses);
+        let ordinary = old.close_source_namespaces(directed, &scope).unwrap();
+        let (mut operation, directed, offset) = authored(Boundary::Crosses);
+        let first = directed.word_events[0].clone();
+        let mut later = directed.word_events[1].clone();
+        later.encoded.start += offset;
+        later.encoded.end += offset;
+        let result = operation
+            .close_related_template_paragraph(directed, &scope)
+            .unwrap();
+        let super::RelatedTemplateParagraph::Eager(eager) = result else {
+            panic!("a crossing cannot enter the deferred variant");
+        };
+        assert_eq!(eager.as_bytes(), ordinary.as_bytes());
+        assert_eq!(eager.word_events, [first.clone(), later.clone()]);
+        assert_eq!(eager.word_events, ordinary.word_events);
+        let prefix = b"<!--original owner prefix-->";
+        let reference = old
+            .compose_sources(&[
+                (None, 0..0, prefix),
+                (Some(&ordinary), 0..ordinary.as_bytes().len(), &[]),
+            ])
+            .unwrap();
+        let composed = operation
+            .compose_sources(&[
+                (None, 0..0, prefix),
+                (Some(&eager), 0..eager.as_bytes().len(), &[]),
+            ])
+            .unwrap();
+        assert_eq!(composed.as_bytes(), reference.as_bytes());
+        assert_eq!(composed.word_events, reference.word_events);
+        let mut first = first;
+        for event in [&mut first, &mut later] {
+            event.encoded.start += prefix.len();
+            event.encoded.end += prefix.len();
+        }
+        assert_eq!(composed.word_events, [first, later.clone()]);
+        assert_eq!(
+            old.template_replaceable_texts(&reference).unwrap(),
+            ["left&right"]
+        );
+        assert_eq!(
+            operation.template_replaceable_texts(&composed).unwrap(),
+            ["left&right"]
+        );
+        assert!(
+            old.template_copy_work
+                .word_inputs
+                .contains_key(&later.origin)
+        );
+        assert!(
+            operation
+                .template_copy_work
+                .word_inputs
+                .contains_key(&later.origin)
+        );
     }
 
     #[test]
@@ -27594,7 +36461,7 @@ mod tests {
             let source = operation
                 .source_model_body_item(&frame, &item, &[], &[], &[(current, &frozen)], &[])
                 .unwrap();
-            assert_eq!(source.bytes, expected);
+            assert_eq!(source.as_bytes(), expected);
             assert!(
                 source.word_events.is_empty(),
                 "nested slot path alone cannot forward a Text role: {body}"
@@ -28219,11 +37086,13 @@ mod tests {
             frame
                 .body
                 .content
-                .push(super::BodyContent::Paragraph(Box::new(paragraph)));
+                .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                    Box::new(paragraph),
+                )));
         }
         let mut events = Vec::new();
         for (item, frozen) in frame.body.content.iter().zip([&first, &second]) {
-            let super::BodyContent::Paragraph(paragraph) = item else {
+            let super::BodyContent::Paragraph(paragraph) = item.as_ref() else {
                 unreachable!()
             };
             let RunContent::Field(current) = &paragraph.runs[0].content[0] else {
@@ -28417,15 +37286,18 @@ mod tests {
         let frozen = Field::new("CUSTOM", "cache");
         let mut glossary = crate::glossary::CT_GlossaryDocument::new().unwrap();
         let mut part = crate::glossary::CT_DocPart::from_body_xml(b"<w:p/>").unwrap();
-        part.body.content = vec![super::BodyContent::Paragraph(Box::new(CT_P {
-            runs: vec![CT_R {
-                content: vec![RunContent::Field(frozen.clone())],
-                ..CT_R::new("")
-            }],
-            ..CT_P::new()
-        }))];
+        part.body.content = vec![std::sync::Arc::new(super::BodyContent::Paragraph(
+            Box::new(CT_P {
+                runs: vec![CT_R {
+                    content: vec![RunContent::Field(frozen.clone())],
+                    ..CT_R::new("")
+                }],
+                ..CT_P::new()
+            }),
+        ))];
         glossary.doc_parts.push(part);
-        let super::BodyContent::Paragraph(paragraph) = &glossary.doc_parts[0].body.content[0]
+        let super::BodyContent::Paragraph(paragraph) =
+            glossary.doc_parts[0].body.content[0].as_ref()
         else {
             unreachable!()
         };
@@ -28587,9 +37459,11 @@ mod tests {
         };
         let mut current = frozen.clone();
         current.doc_parts.truncate(1);
-        current.doc_parts[0].body.content =
-            vec![super::BodyContent::Paragraph(Box::new(frozen_body.clone()))];
-        let super::BodyContent::Paragraph(current_body) = &current.doc_parts[0].body.content[0]
+        current.doc_parts[0].body.content = vec![std::sync::Arc::new(
+            super::BodyContent::Paragraph(Box::new(frozen_body.clone())),
+        )];
+        let super::BodyContent::Paragraph(current_body) =
+            current.doc_parts[0].body.content[0].as_ref()
         else {
             unreachable!()
         };
@@ -29325,8 +38199,11 @@ mod tests {
         let mut bad = operation.compose_sources(&[(None, 0..0, b"<w:tr xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:tc><w:p><w:r><w:t>unvisited</w:t></w:r></w:p></w:tc></w:tr>")]).unwrap();
         // Deliberately corrupt this same-length test carrier after its creation
         // to exercise the consumer's own full-owner check, before TextWalk.
-        let end = bad.bytes.len();
-        bad.bytes[end - 3..end - 1].copy_from_slice(b"xx");
+        let super::ScopedWordBytes::Owned(bytes) = &mut bad.bytes else {
+            panic!("the fresh composed test carrier must own its bytes");
+        };
+        let end = bytes.len();
+        bytes[end - 3..end - 1].copy_from_slice(b"xx");
         let before = operation.template_copy_work.allowance;
         assert!(operation.template_row_replaceable_texts(&bad).is_err());
         assert_eq!(operation.template_copy_work.allowance, before);
@@ -29591,8 +38468,10 @@ mod tests {
             unreachable!()
         };
         let mut document = super::CT_Document::new();
-        document.body.content = vec![super::BodyContent::Paragraph(Box::new(frozen.clone()))];
-        let super::BodyContent::Paragraph(current) = &document.body.content[0] else {
+        document.body.content = vec![std::sync::Arc::new(super::BodyContent::Paragraph(
+            Box::new(frozen.clone()),
+        ))];
+        let super::BodyContent::Paragraph(current) = document.body.content[0].as_ref() else {
             unreachable!()
         };
         let RunContent::Field(current_field) = &current.runs[0].content[0] else {
@@ -30027,6 +38906,268 @@ mod tests {
     }
 
     #[test]
+    fn scoped_childless_template_item_matches_the_original_second_composition() {
+        let (mut operation, parent) = imported_field_parent();
+        let range = 0..parent.as_bytes().len();
+        let selected = operation
+            .compose_sources(&[(Some(&parent), range.clone(), &[])])
+            .unwrap();
+        let expected = operation
+            .compose_sources(&[(Some(&selected), range.clone(), &[])])
+            .unwrap();
+        let input_work = operation.field_work.original_input_state_for_test();
+        let actual = operation
+            .compose_childless_template_item(&parent, range.clone())
+            .unwrap();
+
+        assert_eq!(actual.as_bytes(), expected.as_bytes());
+        assert_eq!(actual.source_map, expected.source_map);
+        assert_eq!(actual.word_source_map, expected.word_source_map);
+        assert_eq!(actual.word_events, expected.word_events);
+        let actual_coverage = actual.current_publication();
+        let expected_coverage = expected.current_publication();
+        assert!(!actual_coverage.fields.is_empty());
+        assert_eq!(actual_coverage.fields, expected_coverage.fields);
+        assert_eq!(actual_coverage.ordinary, expected_coverage.ordinary);
+        assert!(!actual.initial_delivery && actual.payload.is_none());
+        assert!(actual.read_facts.lock().unwrap().is_none());
+        assert_eq!(
+            operation.field_work.original_input_state_for_test(),
+            input_work
+        );
+        assert_eq!(
+            operation.source_paragraph(&actual).unwrap(),
+            operation.source_paragraph(&expected).unwrap()
+        );
+
+        let (mut foreign, _) = imported_field_parent();
+        assert!(
+            foreign
+                .compose_childless_template_item(&parent, range)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn scoped_childless_template_item_charges_one_physical_selection() {
+        let warmed = || {
+            let (mut operation, parent) = imported_field_parent();
+            let range = 0..parent.as_bytes().len();
+            let known = parent
+                .current_publication()
+                .copied_field_bytes(range.end)
+                .unwrap();
+            assert!(known > 0);
+            // Credit the same actual original Field intervals before counting
+            // copies. Otherwise first-time original credit can offset a debit.
+            operation
+                .compose_sources(&[(Some(&parent), range.clone(), &[])])
+                .unwrap();
+            let input = operation.field_work.original_input_state_for_test();
+            (operation, parent, range, known, input)
+        };
+        let remaining = |work: &crate::text::WordOperationWork| {
+            let bytes = (0..10_000)
+                .take_while(|_| work.reserve_publication_copy(1).is_ok())
+                .count();
+            assert!(
+                bytes < 10_000,
+                "the fixture has a finite measurable allowance"
+            );
+            bytes
+        };
+
+        let (baseline, _, _, known, input) = warmed();
+        let baseline = remaining(&baseline.field_work);
+        let one_copy_room = baseline.checked_sub(known).expect("one real copy fits");
+        let two_copy_room = one_copy_room
+            .checked_sub(known)
+            .expect("two real copies fit");
+
+        let (mut single, parent, range, single_known, single_input) = warmed();
+        assert_eq!((single_known, single_input), (known, input));
+        single
+            .compose_sources(&[(Some(&parent), range, &[])])
+            .unwrap();
+        assert_eq!(single.field_work.original_input_state_for_test(), input);
+        assert_eq!(remaining(&single.field_work), one_copy_room);
+
+        let (mut old, parent, range, old_known, old_input) = warmed();
+        assert_eq!((old_known, old_input), (known, input));
+        let selected = old
+            .compose_sources(&[(Some(&parent), range.clone(), &[])])
+            .unwrap();
+        old.compose_sources(&[(Some(&selected), range, &[])])
+            .unwrap();
+        assert_eq!(old.field_work.original_input_state_for_test(), input);
+        assert_eq!(remaining(&old.field_work), two_copy_room);
+
+        let (mut handback, parent, range, actual_known, actual_input) = warmed();
+        assert_eq!((actual_known, actual_input), (known, input));
+        handback
+            .compose_childless_template_item(&parent, range)
+            .unwrap();
+        assert_eq!(handback.field_work.original_input_state_for_test(), input);
+        assert_eq!(remaining(&handback.field_work), one_copy_room);
+    }
+
+    #[test]
+    fn scoped_childless_template_item_keeps_unfunded_selection_refusal_sticky() {
+        let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut operation = super::ScopedWordOperation::new(xml);
+        let source = operation.compose_sources(&[(None, 0..0, xml)]).unwrap();
+        operation.source_document(&source).unwrap();
+        assert!(!source.current_publication().fields.is_empty());
+        assert!(!operation.field_work.resource_refused());
+        assert_eq!(
+            operation.field_work.original_input_state_for_test(),
+            (0, 0, 0)
+        );
+
+        let failure = operation
+            .compose_childless_template_item(&source, 0..xml.len())
+            .err()
+            .expect("the initial copy still needs Field output work");
+        assert!(
+            matches!(failure, crate::OxmlError::InvalidValue(ref message)
+                if message == "normalized result exceeds its preflight source work")
+        );
+        assert!(operation.field_work.resource_refused());
+        assert_eq!(
+            operation.field_work.original_input_state_for_test(),
+            (0, 0, 0)
+        );
+        assert!(operation.compose_sources(&[]).is_err());
+        assert_eq!(source.as_bytes(), xml);
+    }
+
+    #[test]
+    fn shared_main_template_publication_keeps_the_allocation_and_copy_guard() {
+        let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        for finish in [false, true] {
+            let mut operation = super::ScopedWordOperation::new(xml);
+            let source = operation.compose_sources(&[(None, 0..0, xml)]).unwrap();
+            let parsed = operation.source_document(&source).unwrap();
+            assert!(!source.current_publication().fields.is_empty());
+            let pointer = source.as_bytes().as_ptr();
+            let input_state = operation.field_work.original_input_state_for_test();
+            assert_eq!(input_state, (0, 0, 0));
+            let (package, source) = operation.share_template_publication(source).unwrap();
+            assert_eq!(package.as_slice(), xml);
+            assert_eq!(source.as_bytes().as_ptr(), pointer);
+            assert_eq!(package.as_ptr(), pointer);
+            assert_eq!(operation.source_document(&source).unwrap(), parsed);
+            assert_eq!(
+                operation.field_work.original_input_state_for_test(),
+                input_state
+            );
+            assert!(!operation.field_work.resource_refused());
+            let error = if finish {
+                operation.finish_source(source).unwrap_err()
+            } else {
+                let error = operation.repeat_source(&source).err().unwrap();
+                assert!(operation.share_template_publication(source).is_err());
+                error
+            };
+            assert!(matches!(error, crate::OxmlError::InvalidValue(ref message)
+                if message == "normalized result exceeds its preflight source work"));
+            assert!(operation.field_work.resource_refused());
+            assert_eq!(package.as_slice(), xml);
+        }
+
+        let mut operation = super::ScopedWordOperation::new(xml);
+        let source = operation.compose_sources(&[(None, 0..0, xml)]).unwrap();
+        operation.source_document(&source).unwrap();
+        let (package, source) = operation.share_template_publication(source).unwrap();
+        let pointer = package.as_ptr();
+        drop(package);
+        let bytes = operation.finish_source(source).unwrap();
+        assert_eq!(bytes.as_ptr(), pointer);
+        assert!(!operation.field_work.resource_refused());
+    }
+
+    #[test]
+    fn shared_main_template_publication_charges_one_funded_aliased_finish() {
+        const XML: &[u8] = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let warmed = || {
+            let mut operation = super::ScopedWordOperation::new(XML);
+            let parent = operation.source(0..XML.len(), &Default::default()).unwrap();
+            let parsed = operation.source_document(&parent).unwrap();
+            let original_fields = parsed
+                .body
+                .paragraphs()
+                .flat_map(crate::text::CT_P::writer_field_roots)
+                .collect::<Vec<_>>();
+            assert_eq!(original_fields.len(), 1);
+            operation
+                .field_work
+                .register_original_fields(original_fields)
+                .unwrap();
+            // Fund the same real selected Field interval on every operation
+            // before comparing any additional charge from a consuming copy.
+            let source = operation
+                .compose_sources(&[(Some(&parent), 0..parent.as_bytes().len(), &[])])
+                .unwrap();
+            let field_bytes = source
+                .current_publication()
+                .copied_field_bytes(source.as_bytes().len())
+                .unwrap();
+            assert!(field_bytes > 0);
+            let input = operation.field_work.original_input_state_for_test();
+            assert_eq!(input.1, 1);
+            assert!(input.2 > 0);
+            (operation, source, field_bytes, input)
+        };
+        let share = |operation: &super::ScopedWordOperation<'_>,
+                     source: super::ScopedWordSource| {
+            let allocation = source.as_bytes().as_ptr();
+            let (package, source) = operation.share_template_publication(source).unwrap();
+            assert_eq!(package.as_slice(), XML);
+            assert_eq!(package.as_ptr(), allocation);
+            assert_eq!(source.as_bytes().as_ptr(), allocation);
+            (package, source)
+        };
+        let remaining = |work: &crate::text::WordOperationWork| {
+            let bytes = (0..10_000)
+                .take_while(|_| work.reserve_publication_copy(1).is_ok())
+                .count();
+            assert!(bytes < 10_000, "the fixture has finite Field output work");
+            bytes
+        };
+
+        let (baseline, _baseline_source, field_bytes, input) = warmed();
+        let room = remaining(&baseline.field_work);
+        let paid_room = room
+            .checked_sub(field_bytes)
+            .expect("one additional copy fits");
+
+        let (mut repeated, repeat_source, repeat_width, repeat_input) = warmed();
+        assert_eq!((repeat_width, repeat_input), (field_bytes, input));
+        let (repeat_package, repeat_source) = share(&repeated, repeat_source);
+        assert_eq!(repeated.field_work.original_input_state_for_test(), input);
+        let reference = repeated.repeat_source(&repeat_source).unwrap();
+        let reference = repeated.finish_source(reference).unwrap();
+        assert_eq!(reference.as_slice(), repeat_package.as_slice());
+        assert_ne!(reference.as_ptr(), repeat_package.as_ptr());
+        assert_eq!(repeated.field_work.original_input_state_for_test(), input);
+        assert_eq!(remaining(&repeated.field_work), paid_room);
+
+        let (mut aliased, source, alias_width, alias_input) = warmed();
+        assert_eq!((alias_width, alias_input), (field_bytes, input));
+        let (package, source) = share(&aliased, source);
+        assert_eq!(aliased.field_work.original_input_state_for_test(), input);
+        let package_pointer = package.as_ptr();
+        let actual = aliased.finish_source(source).unwrap();
+        assert_eq!(actual, reference);
+        assert_eq!(actual.as_slice(), package.as_slice());
+        assert_ne!(actual.as_ptr(), package_pointer);
+        assert_eq!(package.as_ptr(), package_pointer);
+        assert_eq!(package.as_slice(), XML);
+        assert_eq!(aliased.field_work.original_input_state_for_test(), input);
+        assert_eq!(remaining(&aliased.field_work), paid_room);
+    }
+
+    #[test]
     fn scoped_transport_copy_compose_refuses_known_field_output_without_input() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="CUSTOM"><w:r><w:t>cache</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
         let mut operation = super::ScopedWordOperation::new(xml);
@@ -30242,7 +39383,10 @@ mod tests {
                     .unwrap();
                 let parsed = operation.source_document(&source).unwrap();
                 assert!(
-                    !matches!(parsed.body.content[0], super::BodyContent::RawXml(_)),
+                    !matches!(
+                        parsed.body.content[0].as_ref(),
+                        super::BodyContent::RawXml(_)
+                    ),
                     "fixture {kind} must reach a typed owner"
                 );
                 assert_eq!(
@@ -30287,7 +39431,7 @@ mod tests {
             .unwrap();
         let parsed = operation.source_document(&source).unwrap();
         assert!(matches!(
-            parsed.body.content[0],
+            parsed.body.content[0].as_ref(),
             super::BodyContent::RawXml(_)
         ));
         assert_eq!(source.imported_owner_kind(&(at..at + 9)), None);
@@ -31420,7 +40564,7 @@ mod tests {
                 .to_xml()
                 .unwrap()
         );
-        let super::BodyContent::Paragraph(paragraph) = &parsed.body.content[0] else {
+        let super::BodyContent::Paragraph(paragraph) = parsed.body.content[0].as_ref() else {
             unreachable!()
         };
         let fields = paragraph.writer_field_roots();
@@ -31442,7 +40586,9 @@ mod tests {
         let mut operation = super::ScopedWordOperation::new(xml.as_bytes());
         let source = operation.source(0..xml.len(), &Default::default()).unwrap();
         let mut document = operation.source_document(&source).unwrap();
-        let super::BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let super::BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             unreachable!()
         };
         operation
@@ -32294,7 +41440,9 @@ mod tests {
             let source = operation.source(0..xml.len(), &Default::default()).unwrap();
             let unread = operation.source(0..xml.len(), &Default::default()).unwrap();
             let mut document = operation.source_document(&source).unwrap();
-            let super::BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+            let super::BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut document.body.content[0])
+            else {
                 unreachable!()
             };
             let field = paragraph
@@ -33102,5 +42250,3024 @@ mod tests {
                 .is_err()
         );
         assert_eq!(operation.field_work.original_input_state_for_test(), before);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn f295_whole_writer_callee_units_are_not_site_markers() {
+        let mut model = super::CT_Document::new();
+        model
+            .body
+            .content
+            .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                Box::new(crate::text::CT_P {
+                    runs: vec![crate::text::CT_R::new("A&\r\nB")],
+                    ..crate::text::CT_P::new()
+                }),
+            )));
+        let expected = model.to_xml().unwrap();
+        assert!(super::end_document_writer_observation().is_none());
+        for copies in [1, 2, 1] {
+            assert!(super::begin_document_writer_observation());
+            assert!(!super::begin_document_writer_observation());
+            let first = model.to_xml().unwrap();
+            let second = (copies == 2).then(|| model.to_xml().unwrap());
+            let (work, invalid) = super::end_document_writer_observation().unwrap();
+            assert_eq!(first, expected);
+            if let Some(second) = second {
+                assert_eq!(second, expected);
+            }
+            assert!(!invalid);
+            let mut all = [[0; 4]; 8];
+            all[0] = [copies, copies, 0, 0];
+            all[4] = all[0];
+            assert_eq!(work, all);
+            eprintln!("F295_WHOLE_WRITER_SEMANTIC_READY copies={copies}");
+            let predicate = || {
+                assert_eq!(work[0][1], 1);
+                assert_eq!(work[4][1], 1);
+            };
+            if copies == 2 {
+                assert!(std::panic::catch_unwind(predicate).is_err());
+            } else {
+                predicate();
+            }
+        }
+        let expected_frame = model.body_frame_xml().unwrap();
+        let previous = super::replace_document_writer_observation_paused(true);
+        assert!(!previous);
+        assert!(super::begin_document_writer_observation());
+        let actual_frame = model.body_frame_xml();
+        let (work, invalid) = super::end_document_writer_observation().unwrap();
+        super::replace_document_writer_observation_paused(previous);
+        assert_eq!(actual_frame.unwrap(), expected_frame);
+        assert!(!invalid);
+        let mut all = [[0; 4]; 8];
+        all[3] = [1, 1, 0, 0];
+        all[7] = all[3];
+        assert_eq!(work, all, "paused Frame work stays visible and nonadditive");
+
+        let frozen = crate::text::CT_P {
+            runs: vec![crate::text::CT_R::new("A&\r\nB")],
+            ..crate::text::CT_P::new()
+        };
+        let current = frozen.clone();
+        let crate::text::RunContent::Text(frozen_text) = &frozen.runs[0].content[0] else {
+            unreachable!()
+        };
+        let data = serde_json::Value::Null;
+        let mut operation = super::ScopedWordOperation::with_template_word_inputs(
+            Vec::new(),
+            vec![&frozen],
+            Vec::new(),
+            vec![frozen_text],
+            Vec::new(),
+            Vec::new(),
+            &data,
+        )
+        .unwrap();
+        let mut document = super::CT_Document::new();
+        document
+            .body
+            .content
+            .push(std::sync::Arc::new(super::BodyContent::Paragraph(
+                Box::new(current),
+            )));
+        let super::BodyContent::Paragraph(current) = document.body.content[0].as_ref() else {
+            unreachable!()
+        };
+        let crate::text::RunContent::Text(current_text) = &current.runs[0].content[0] else {
+            unreachable!()
+        };
+        let expected_source = document.to_xml().unwrap();
+        assert!(super::begin_document_writer_observation());
+        let source = operation
+            .source_model_document(&document, &[(current_text, frozen_text)], &[], &[])
+            .unwrap();
+        let (work, invalid) = super::end_document_writer_observation().unwrap();
+        assert_eq!(source.as_bytes(), expected_source);
+        assert!(!invalid);
+        let mut all = [[0; 4]; 8];
+        all[4] = [1, 1, 0, 0];
+        assert_eq!(
+            work, all,
+            "actual Source core emitter is reached without the outer writer"
+        );
+
+        let mut table = crate::table::CT_Tbl::new();
+        for _ in 1..33 {
+            let mut outer = crate::table::CT_Tbl::new();
+            let mut row = crate::table::CT_Row::new();
+            let mut cell = crate::table::CT_Tc::new();
+            cell.content = vec![crate::table::CellContent::Table(table)];
+            row.cells = vec![cell];
+            outer.rows = vec![row];
+            table = outer;
+        }
+        let mut refused = super::CT_Document::new();
+        refused.body.content = vec![std::sync::Arc::new(super::BodyContent::Table(Box::new(
+            table,
+        )))];
+        let expected_error = refused.to_xml().unwrap_err().to_string();
+        assert!(super::begin_document_writer_observation());
+        let error = refused.to_xml().unwrap_err();
+        let (work, invalid) = super::end_document_writer_observation().unwrap();
+        assert_eq!(error.to_string(), expected_error);
+        assert!(!invalid);
+        assert_eq!(work[0], [1, 0, 1, 0]);
+        assert_eq!(work[4], [1, 0, 1, 0]);
+        assert!(super::begin_document_writer_observation());
+        let entered = super::enter_document_writer(0, 0);
+        assert!(entered.is_some());
+        let (_, invalid) = super::end_document_writer_observation().unwrap();
+        assert!(
+            invalid,
+            "labelled synthetic unfinished lifecycle state earns no work credit"
+        );
+        assert!(super::begin_document_writer_observation());
+        let (work, invalid) = super::end_document_writer_observation().unwrap();
+        assert_eq!(work, [[0; 4]; 8]);
+        assert!(!invalid);
+    }
+
+    fn f367_body_xml(body: &str) -> BodyContent {
+        let xml = format!("<w:document xmlns:w=\"{W_NS}\"><w:body>{body}</w:body></w:document>");
+        let mut document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        assert_eq!(document.body.content.len(), 1, "one admitted body owner");
+        std::sync::Arc::unwrap_or_clone(document.body.content.pop().unwrap())
+    }
+
+    fn f367_original_query(label: &str, block: &BodyContent, expected: bool) -> Vec<(u8, usize)> {
+        F367_ORIGINAL_OWNER_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            state.0 = true;
+            state.1.clear();
+        });
+        let actual = block.owner_facts_reusable_by_value();
+        let keys = F367_ORIGINAL_OWNER_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            state.0 = false;
+            state.1.clone()
+        });
+        let unique: std::collections::BTreeSet<_> = keys.iter().copied().collect();
+        eprintln!(
+            "F367_ORIGINAL case={label} actual={actual} expected={expected} processed={} distinct={} completed_edges={}",
+            keys.len(),
+            unique.len(),
+            if actual {
+                keys.len().saturating_sub(1).to_string()
+            } else {
+                "unmeasured_early_return".into()
+            }
+        );
+        assert_eq!(actual, expected, "{label}");
+        keys
+    }
+
+    // Restricted fixture inventory, not an eligibility implementation. Only
+    // explicit paragraph/run/revision slots are admitted to this reference.
+    fn f367_restricted_keys(
+        block: &BodyContent,
+    ) -> (std::collections::BTreeSet<(u8, usize)>, usize) {
+        fn record(
+            owner: WordOwner<'_>,
+            keys: &mut std::collections::BTreeSet<(u8, usize)>,
+            aliases: &mut usize,
+        ) {
+            if !keys.insert(owner.key()) {
+                *aliases += 1;
+                return;
+            }
+            match owner {
+                WordOwner::Paragraph(paragraph) => {
+                    assert!(paragraph.content_controls.is_empty() && paragraph.rubies.is_empty());
+                    for run in &paragraph.runs {
+                        record(WordOwner::Run(run), keys, aliases);
+                    }
+                    for (_, _, revision) in &paragraph.revisions {
+                        record(WordOwner::Revision(revision), keys, aliases);
+                    }
+                }
+                WordOwner::Run(run) => {
+                    assert!(run.content.iter().all(|child| matches!(
+                        child,
+                        crate::text::RunContent::Text(_)
+                            | crate::text::RunContent::DeletedText(_)
+                            | crate::text::RunContent::Tab
+                            | crate::text::RunContent::Break(_)
+                    )));
+                }
+                WordOwner::Revision(revision) => {
+                    if let Some(paragraph) = revision.content_paragraph() {
+                        record(WordOwner::Paragraph(paragraph), keys, aliases);
+                    }
+                    match revision.content() {
+                        crate::revision::RevisionContent::Runs(runs) => {
+                            for run in runs {
+                                record(WordOwner::Run(run), keys, aliases);
+                            }
+                        }
+                        crate::revision::RevisionContent::Marker => {}
+                        _ => panic!("outside restricted insertion fixture"),
+                    }
+                    for (_, nested) in revision.nested_revisions() {
+                        record(WordOwner::Revision(nested), keys, aliases);
+                    }
+                }
+                _ => panic!("outside restricted owner family"),
+            }
+        }
+        let BodyContent::Paragraph(paragraph) = block else {
+            panic!("paragraph fixture");
+        };
+        let mut keys = std::collections::BTreeSet::new();
+        let mut aliases = 0;
+        record(WordOwner::Paragraph(paragraph), &mut keys, &mut aliases);
+        (keys, aliases)
+    }
+
+    fn f367_depth_xml(depth: usize) -> String {
+        let mut xml = "<w:p>".to_owned();
+        for index in 0..depth {
+            xml.push_str(&format!("<w:ins w:id=\"{index}\" w:author=\"A\">"));
+        }
+        xml.push_str("<w:r><w:t>visible</w:t></w:r>");
+        for _ in 0..depth {
+            xml.push_str("</w:ins>");
+        }
+        xml.push_str("</w:p>");
+        xml
+    }
+
+    #[test]
+    fn f367_original_predicate_shared_and_independent_work() {
+        for depth in [0, 1, 2, 4, 8, 12] {
+            let xml = f367_depth_xml(depth);
+            let first = f367_body_xml(&xml);
+            let independent = f367_body_xml(&xml);
+            let (inventory, aliases) = f367_restricted_keys(&first);
+            let (other_inventory, _) = f367_restricted_keys(&independent);
+            assert!(inventory.is_disjoint(&other_inventory));
+            let actual = f367_original_query(&format!("depth{depth}_shared"), &first, true);
+            assert_eq!(
+                actual
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>(),
+                inventory
+            );
+            if depth >= 2 {
+                assert!(aliases > 0);
+                assert!(actual.len() > inventory.len());
+            }
+            let actual =
+                f367_original_query(&format!("depth{depth}_independent"), &independent, true);
+            assert_eq!(
+                actual
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>(),
+                other_inventory
+            );
+            eprintln!(
+                "F367_INVENTORY depth={depth} bytes={} recorded_keys={} shared_alias_edges={aliases}",
+                xml.len(),
+                inventory.len()
+            );
+        }
+    }
+
+    #[test]
+    fn f367_original_predicate_parsed_positive_and_false_policy() {
+        for (label, body, expected) in [
+            ("plain", "<w:p><w:r><w:t>plain</w:t></w:r></w:p>", true),
+            (
+                "ordinary_tab",
+                "<w:p><w:r><w:t>a</w:t><w:tab/><w:t>b</w:t></w:r></w:p>",
+                true,
+            ),
+            (
+                "comments",
+                "<w:p><w:commentRangeStart w:id=\"7\"/><w:r><w:t>plain</w:t></w:r><w:commentRangeEnd w:id=\"7\"/><w:r><w:commentReference w:id=\"7\"/></w:r></w:p>",
+                true,
+            ),
+            (
+                "bookmark",
+                "<w:p><w:bookmarkStart w:id=\"7\" w:name=\"Here\"/><w:r><w:t>plain</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:p>",
+                false,
+            ),
+            (
+                "tabstop",
+                "<w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr><w:r><w:t>plain</w:t></w:r></w:p>",
+                false,
+            ),
+            (
+                "clear_tabstop",
+                "<w:p><w:pPr><w:tabs><w:tab w:val=\"clear\" w:pos=\"720\"/></w:tabs></w:pPr><w:r><w:t>plain</w:t></w:r></w:p>",
+                false,
+            ),
+            (
+                "nested_bookmark",
+                "<w:p><w:ins w:id=\"1\" w:author=\"A\"><w:bookmarkStart w:id=\"7\" w:name=\"Here\"/><w:r><w:t>plain</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:ins></w:p>",
+                false,
+            ),
+            (
+                "table_plain",
+                "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"720\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:r><w:t>plain</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+                true,
+            ),
+            (
+                "table_cell_tabs",
+                "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"720\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr></w:p></w:tc></w:tr></w:tbl>",
+                false,
+            ),
+            (
+                "control_plain",
+                "<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>plain</w:t></w:r></w:p></w:sdtContent></w:sdt>",
+                true,
+            ),
+            (
+                "control_bookmark",
+                "<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:bookmarkStart w:id=\"7\" w:name=\"Here\"/><w:r><w:t>plain</w:t></w:r><w:bookmarkEnd w:id=\"7\"/></w:p></w:sdtContent></w:sdt>",
+                false,
+            ),
+        ] {
+            let block = f367_body_xml(body);
+            assert!(
+                !matches!(block, BodyContent::RawXml(_)),
+                "typed fixture {label}"
+            );
+            f367_original_query(label, &block, expected);
+        }
+        for (label, raw) in [
+            (
+                "opaque_plain",
+                b"<x:opaque xmlns:x='urn:opaque'/>".as_slice(),
+            ),
+            (
+                "opaque_field_looking",
+                b"<w:fldSimple w:instr='DATE'/>".as_slice(),
+            ),
+        ] {
+            f367_original_query(label, &BodyContent::RawXml(Box::new(raw.to_vec())), true);
+        }
+    }
+
+    fn f367_field_paragraph(field: crate::text::Field) -> crate::text::CT_P {
+        let mut paragraph = crate::text::CT_P::new();
+        let mut run = crate::text::CT_R::new("");
+        run.content = vec![crate::text::RunContent::Field(field)];
+        paragraph.runs.push(run);
+        paragraph
+    }
+
+    #[test]
+    fn f367_original_predicate_typed_fields_late_false_and_shapes() {
+        use crate::text::{CT_R, Field, FieldForm, RunContent};
+        for (label, form) in [
+            ("simple_field", FieldForm::Simple),
+            ("complex_field", FieldForm::Complex),
+        ] {
+            let field = Field::from_raw("DATE", form, vec![CT_R::new("same")]).unwrap();
+            f367_original_query(
+                label,
+                &BodyContent::Paragraph(Box::new(f367_field_paragraph(field))),
+                false,
+            );
+        }
+        let mut late = f367_body_xml(&f367_depth_xml(8));
+        let BodyContent::Paragraph(paragraph) = &mut late else {
+            panic!("paragraph");
+        };
+        let field_run = f367_field_paragraph(Field::new("DATE", "same"))
+            .runs
+            .remove(0);
+        paragraph.runs.push(field_run);
+        let keys = f367_original_query("late_field_after_shared_revisions", &late, false);
+        assert_eq!(keys.last().map(|key| key.0), Some(2));
+        assert!(
+            keys.len()
+                > keys
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .len()
+        );
+        let mut ruby = crate::text::CT_P::new();
+        ruby.runs.push(CT_R::new("base"));
+        ruby.rubies.push(crate::ruby::CT_Ruby {
+            ruby_text: f367_field_paragraph(Field::new("DATE", "same")).runs,
+            base_start: 0,
+            base_end: 1,
+            ..Default::default()
+        });
+        f367_original_query(
+            "ruby_annotation_field",
+            &BodyContent::Paragraph(Box::new(ruby)),
+            false,
+        );
+        for body in [false, true] {
+            let mut anchor = crate::drawing::CT_Anchor::background("rId1", 720, 720);
+            let bad = f367_field_paragraph(Field::new("DATE", "same"));
+            let mut shape = crate::drawing::CT_Shape::default();
+            if body {
+                let mut inner = CT_Body::new();
+                inner
+                    .content
+                    .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(bad))));
+                shape.text_body = Some(inner);
+            } else {
+                shape.text.push(bad);
+            }
+            anchor.shape = Some(shape);
+            let mut run = CT_R::new("");
+            run.content = vec![RunContent::Drawing(crate::drawing::CT_Drawing {
+                inline: None,
+                anchor: Some(anchor),
+            })];
+            let mut paragraph = crate::text::CT_P::new();
+            paragraph.runs.push(run);
+            f367_original_query(
+                if body {
+                    "anchor_body_field"
+                } else {
+                    "anchor_legacy_text_field"
+                },
+                &BodyContent::Paragraph(Box::new(paragraph)),
+                false,
+            );
+        }
+    }
+
+    #[test]
+    fn f367_original_predicate_stored_original_control() {
+        let mut block = f367_body_xml(
+            "<w:p><w:sdt><w:sdtPr/><w:sdtContent><w:fldSimple w:instr=\"DATE\"><w:r><w:t>same</w:t></w:r></w:fldSimple></w:sdtContent></w:sdt></w:p>",
+        );
+        let BodyContent::Paragraph(paragraph) = &mut block else {
+            panic!("paragraph");
+        };
+        assert_eq!(
+            paragraph.content_controls.len(),
+            1,
+            "actual typed inline control"
+        );
+        let control = &mut paragraph.content_controls[0].3;
+        assert!(
+            control.original_resource_runs().any(|run| run
+                .content
+                .iter()
+                .any(|value| matches!(value, crate::text::RunContent::Field(_)))),
+            "retained original actually contains Field"
+        );
+        control.content.clear();
+        control.revisions.clear();
+        paragraph.runs.clear();
+        f367_original_query("control_original_field_after_current_clear", &block, false);
+    }
+
+    #[test]
+    fn f367_original_predicate_legacy_prior_tabs_existing_accessor() {
+        let raw = format!(
+            "<w:ins xmlns:w=\"{W_NS}\" w:id=\"1\" w:author=\"A\"><w:pPrChange w:id=\"2\" w:author=\"A\"><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr></w:pPrChange></w:ins>"
+        );
+        let mut revision = crate::revision::CT_Revision::from_raw(raw.into_bytes(), &[]).unwrap();
+        assert!(revision.nested_revisions().iter().any(|(_, child)| matches!(child.content(), crate::revision::RevisionContent::PriorParagraphProperties(properties) if properties.tabs.as_ref().is_some_and(|tabs| !tabs.tabs.is_empty()))), "actual legacy prior-tab projection");
+        let paragraph = revision.physical_content_paragraph_mut().unwrap().unwrap();
+        paragraph.runs.clear();
+        paragraph.revisions.clear();
+        paragraph.content_controls.clear();
+        paragraph.bookmark_markers.clear();
+        paragraph.rubies.clear();
+        paragraph.properties = None;
+        f367_original_query(
+            "cleared_canonical_projection",
+            &BodyContent::Paragraph(Box::new(paragraph.clone())),
+            true,
+        );
+        let mut outer = crate::text::CT_P::new();
+        outer.revisions.push((0, 0, revision));
+        f367_original_query(
+            "legacy_prior_tabs_only",
+            &BodyContent::Paragraph(Box::new(outer)),
+            false,
+        );
+    }
+
+    #[test]
+    fn f367_original_predicate_mutation_and_cow_fresh_queries() {
+        use crate::text::Field;
+        let mut unique = f367_body_xml("<w:p><w:r><w:t>same</w:t></w:r></w:p>");
+        let BodyContent::Paragraph(before) = &unique else {
+            panic!("paragraph");
+        };
+        let key = WordOwner::Paragraph(before).key();
+        f367_original_query("unique_before", &unique, true);
+        let BodyContent::Paragraph(paragraph) = &mut unique else {
+            panic!("paragraph");
+        };
+        paragraph
+            .runs
+            .extend(f367_field_paragraph(Field::new("DATE", "same")).runs);
+        assert_eq!(WordOwner::Paragraph(paragraph).key(), key);
+        f367_original_query("same_address_after_field", &unique, false);
+        let original = std::sync::Arc::new(f367_body_xml("<w:p><w:r><w:t>same</w:t></w:r></w:p>"));
+        let mut changed = std::sync::Arc::clone(&original);
+        let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(&mut changed) else {
+            panic!("paragraph");
+        };
+        paragraph
+            .runs
+            .extend(f367_field_paragraph(Field::new("DATE", "same")).runs);
+        f367_original_query("cow_original", &original, true);
+        f367_original_query("cow_changed", &changed, false);
+    }
+
+    #[test]
+    fn f367_each_shared_owner_expands_once() {
+        let block = f367_body_xml(&f367_depth_xml(4));
+        let (inventory, aliases) = f367_restricted_keys(&block);
+        assert!(aliases > 0);
+        F367_CHECK_OBSERVATION.with(|count| count.set(Some(0)));
+        let _pops = f367_original_query("shared_owner_expansion", &block, true);
+        let checks = F367_CHECK_OBSERVATION.with(|count| count.replace(None).unwrap());
+        assert_eq!(
+            checks,
+            inventory.len(),
+            "each owner must execute its original checks once"
+        );
+    }
+
+    fn f367_candidate_query(
+        label: &str,
+        block: &BodyContent,
+        expected: bool,
+    ) -> (F367CandidateObservation, Vec<(u8, usize)>) {
+        F367_CANDIDATE_OBSERVATION.with(|state| {
+            *state.borrow_mut() = F367CandidateObservation {
+                active: true,
+                ..Default::default()
+            }
+        });
+        let pops = f367_original_query(label, block, expected);
+        let work = F367_CANDIDATE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            state.active = false;
+            state.clone()
+        });
+        assert_eq!(pops.len(), work.expanded.len() + work.skips);
+        assert!(!work.invalid_pending_growth);
+        if expected {
+            assert_eq!(work.completed_expansions, work.expanded.len());
+            assert_eq!(work.successors, pops.len().saturating_sub(1));
+        }
+        eprintln!(
+            "F367_CANDIDATE case={label} pops={} expanded={} skips={} reserve_errors={} completed_expansions={} successors={} early_false_edges_unmeasured={}",
+            pops.len(),
+            work.expanded.len(),
+            work.skips,
+            work.reserve_errors,
+            work.completed_expansions,
+            work.successors,
+            !expected
+        );
+        (work, pops)
+    }
+
+    #[test]
+    fn f367_candidate_expanded_keys_match_independent_inventory() {
+        for depth in [0, 1, 2, 4, 8, 12] {
+            let block = f367_body_xml(&f367_depth_xml(depth));
+            let (inventory, aliases) = f367_restricted_keys(&block);
+            let (work, _) = f367_candidate_query(&format!("inventory_depth{depth}"), &block, true);
+            assert_eq!(
+                work.expanded
+                    .iter()
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>(),
+                inventory
+            );
+            assert_eq!(work.expanded.len(), inventory.len());
+            assert_eq!(work.skips, aliases);
+            assert_eq!(work.successors, inventory.len() + aliases - 1);
+            assert_eq!(work.reserve_errors, 0);
+        }
+    }
+
+    #[test]
+    fn f367_candidate_deep_neighbor_constructor_classification() {
+        for depth in [30, 31, 32, 33] {
+            let body = f367_depth_xml(depth);
+            let xml =
+                format!("<w:document xmlns:w=\"{W_NS}\"><w:body>{body}</w:body></w:document>");
+            match CT_Document::from_xml(xml.as_bytes()) {
+                Ok(mut document) => {
+                    assert_eq!(document.body.content.len(), 1);
+                    let block =
+                        std::sync::Arc::unwrap_or_clone(document.body.content.pop().unwrap());
+                    let BodyContent::Paragraph(paragraph) = &block else {
+                        panic!("paragraph neighbor");
+                    };
+                    let typed = paragraph.revisions.len();
+                    let raw = paragraph.extra_xml.len();
+                    let (inventory, aliases) = f367_restricted_keys(&block);
+                    let (work, _) =
+                        f367_candidate_query(&format!("neighbor_depth{depth}"), &block, true);
+                    assert_eq!(work.expanded.len(), inventory.len());
+                    assert_eq!(
+                        work.expanded
+                            .iter()
+                            .copied()
+                            .collect::<std::collections::BTreeSet<_>>(),
+                        inventory
+                    );
+                    assert_eq!(work.skips, aliases);
+                    eprintln!(
+                        "F367_ADMISSION depth={depth} source_bytes={} admitted=true typed_revision_roots={typed} raw_children={raw} inventory_keys={} alias_edges={aliases}",
+                        xml.len(),
+                        work.expanded.len()
+                    );
+                }
+                Err(error) => eprintln!(
+                    "F367_ADMISSION depth={depth} source_bytes={} admitted=false error={error} predicate_unexecuted=true",
+                    xml.len()
+                ),
+            }
+        }
+    }
+
+    #[test]
+    fn f367_candidate_reserve_errors_true_false_and_partial() {
+        // Saved original artifact12a00e33: depth4 shared=true with47checks.
+        let good = f367_body_xml(&f367_depth_xml(4));
+        F367_RESERVE_FAILURE.with(|mode| mode.set((true, None)));
+        let (work, pops) = f367_candidate_query("all_reserve_errors_true", &good, true);
+        F367_RESERVE_FAILURE.with(|mode| mode.set((false, None)));
+        assert_eq!(
+            (
+                pops.len(),
+                work.expanded.len(),
+                work.skips,
+                work.reserve_errors
+            ),
+            (47, 47, 0, 47)
+        );
+        // Saved original artifact12a00e33: same late Field graph=false,768checks.
+        let mut bad = f367_body_xml(&f367_depth_xml(8));
+        let BodyContent::Paragraph(paragraph) = &mut bad else {
+            panic!("paragraph");
+        };
+        paragraph.runs.push(
+            f367_field_paragraph(crate::text::Field::new("DATE", "same"))
+                .runs
+                .remove(0),
+        );
+        F367_RESERVE_FAILURE.with(|mode| mode.set((true, None)));
+        let (work, pops) = f367_candidate_query("all_reserve_errors_late_false", &bad, false);
+        F367_RESERVE_FAILURE.with(|mode| mode.set((false, None)));
+        assert_eq!(
+            (
+                pops.len(),
+                work.expanded.len(),
+                work.skips,
+                work.reserve_errors
+            ),
+            (768, 768, 0, 768)
+        );
+        F367_RESERVE_FAILURE.with(|mode| mode.set((false, Some(8))));
+        let (work, _) = f367_candidate_query("partial_reserve_error", &good, true);
+        F367_RESERVE_FAILURE.with(|mode| mode.set((false, None)));
+        assert_eq!(work.reserve_errors, 1);
+        let error = work.events.iter().position(|event| event.0 == 3).unwrap();
+        let recorded_before: std::collections::BTreeSet<_> = work.events[..error]
+            .iter()
+            .filter(|event| event.0 == 1)
+            .map(|event| event.1)
+            .collect();
+        assert!(!recorded_before.is_empty());
+        assert!(
+            work.events[error + 1..]
+                .iter()
+                .any(|event| event.0 == 2 && recorded_before.contains(&event.1)),
+            "an earlier successfully recorded owner still skips after allocation error"
+        );
+    }
+
+    #[test]
+    fn f367_candidate_distinct_bad_owner_and_fresh_local_lifetime() {
+        let table = f367_body_xml(
+            "<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w=\"720\"/><w:gridCol w:w=\"720\"/></w:tblGrid><w:tr><w:tc><w:tcPr/><w:p><w:pPr><w:tabs><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs></w:pPr><w:r><w:t>same</w:t></w:r></w:p></w:tc><w:tc><w:tcPr/><w:p><w:r><w:t>same</w:t></w:r></w:p></w:tc></w:tr></w:tbl>",
+        );
+        let (work, _) = f367_candidate_query("distinct_equal_text_bad_cell", &table, false);
+        assert!(work.expanded.iter().filter(|key| key.0 == 6).count() >= 2);
+        let mut unique = f367_body_xml("<w:p><w:r><w:t>same</w:t></w:r></w:p>");
+        let BodyContent::Paragraph(before) = &unique else {
+            panic!("paragraph");
+        };
+        let address = WordOwner::Paragraph(before).key();
+        f367_candidate_query("fresh_same_address_before", &unique, true);
+        let BodyContent::Paragraph(paragraph) = &mut unique else {
+            panic!("paragraph");
+        };
+        paragraph
+            .runs
+            .extend(f367_field_paragraph(crate::text::Field::new("DATE", "same")).runs);
+        assert_eq!(WordOwner::Paragraph(paragraph).key(), address);
+        f367_candidate_query("fresh_same_address_after", &unique, false);
+        let original = std::sync::Arc::new(f367_body_xml(&f367_depth_xml(4)));
+        let count = std::sync::Arc::strong_count(&original);
+        for _ in 0..2 {
+            let (inventory, _) = f367_restricted_keys(&original);
+            let (work, _) = f367_candidate_query("fresh_shared_root", &original, true);
+            assert_eq!(work.expanded.len(), inventory.len());
+            assert_eq!(std::sync::Arc::strong_count(&original), count);
+        }
+        let mut cow = std::sync::Arc::clone(&original);
+        let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(&mut cow) else {
+            panic!("paragraph");
+        };
+        paragraph
+            .runs
+            .extend(f367_field_paragraph(crate::text::Field::new("DATE", "same")).runs);
+        f367_candidate_query("cow_original_local", &original, true);
+        f367_candidate_query("cow_changed_local", &cow, false);
+        std::thread::spawn(|| {
+            let block = f367_body_xml(&f367_depth_xml(4));
+            let (inventory, _) = f367_restricted_keys(&block);
+            let (work, _) = f367_candidate_query("thread_local_call", &block, true);
+            assert_eq!(work.expanded.len(), inventory.len());
+        })
+        .join()
+        .unwrap();
+    }
+
+    #[test]
+    fn fx395_retained_bold_keeps_actual_late_ruby_none_boundary() {
+        let word = crate::namespace::W_NS;
+        for bold in [
+            r#"<w:b xmlns:x="urn:kept" x:flag="kept" w:val="0"/>"#,
+            r#"<w:b/><w:b xmlns:x="urn:kept" x:flag="kept"/>"#,
+        ] {
+            let ruby = format!(
+                r#"<w:ruby xmlns:w="{word}"><w:rt><w:r><w:rPr>{bold}</w:rPr><w:t>prefix</w:t></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase><w:r><w:rPr><w:sz w:val="bad"/></w:rPr></w:r></w:rubyBase></w:ruby>"#
+            );
+            assert!(
+                crate::ruby::CT_Ruby::from_raw(ruby.as_bytes(), &[])
+                    .unwrap()
+                    .is_none()
+            );
+            let document = format!(
+                r#"<w:document xmlns:w="{word}"><w:body><w:p>{ruby}</w:p></w:body></w:document>"#
+            );
+            assert!(
+                super::CT_Document::from_xml(document.as_bytes()).is_ok(),
+                "same actual late None boundary for {bold}"
+            );
+            let header = format!(r#"<w:hdr xmlns:w="{word}"><w:p>{ruby}</w:p></w:hdr>"#);
+            assert!(crate::header_footer::CT_HdrFtr::from_xml(header.as_bytes()).is_ok());
+            let notes = format!(
+                r#"<w:footnotes xmlns:w="{word}"><w:footnote w:id="1"><w:p>{ruby}</w:p></w:footnote></w:footnotes>"#
+            );
+            assert!(crate::footnotes::CT_Footnotes::from_xml(notes.as_bytes()).is_ok());
+            let comments = format!(
+                r#"<w:comments xmlns:w="{word}"><w:comment w:id="1" w:author="Ada"><w:p>{ruby}</w:p></w:comment></w:comments>"#
+            );
+            assert!(crate::comments::CT_Comments::from_xml(comments.as_bytes()).is_ok());
+        }
+    }
+
+    #[test]
+    fn fx395_borrowed_property_preflight_keeps_actual_errors_and_local_shadows() {
+        let word = crate::namespace::W_NS;
+        let mc = crate::namespace::MC_NS;
+        for local in ["b", "i", "jc"] {
+            let properties = if local != "jc" {
+                format!(
+                    r#"<w:rPr xmlns:mc="{mc}"><w:{local} w:val="0" mc:Ignorable="&oops;"/></w:rPr>"#
+                )
+            } else {
+                format!(
+                    r#"<w:pPr xmlns:mc="{mc}"><w:jc w:val="left" mc:Ignorable="&oops;"/></w:pPr>"#
+                )
+            };
+            let actual = if local != "jc" {
+                crate::numbering::parse_scoped_rpr(properties.as_bytes(), &["w".to_owned()])
+                    .map(|_| ())
+            } else {
+                crate::numbering::parse_scoped_ppr(properties.as_bytes(), &["w".to_owned()])
+                    .map(|_| ())
+            };
+            let error = actual.unwrap_err();
+            assert!(
+                matches!(
+                    &error,
+                    crate::error::OxmlError::Xml(quick_xml::Error::Escape(_))
+                ),
+                "actual namespace-value decoder class: {error:?}"
+            );
+            assert!(error.to_string().contains("oops"));
+            let body = if local != "jc" {
+                format!("<w:r>{properties}<w:t>D</w:t></w:r>")
+            } else {
+                properties
+            };
+            let input = format!(
+                r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p>{body}</w:p></w:sdtContent></w:sdt>"#
+            );
+            let admitted = super::admit_word_source(
+                input.as_bytes(),
+                &[],
+                None,
+                Some(crate::content_control::SdtOwner::Body),
+            )
+            .unwrap();
+            assert!(
+                admitted.constructors.root_raw,
+                "actual {local} preflight failure must make the real control raw"
+            );
+        }
+        let shadow = format!(
+            r#"<w:ruby xmlns:w="{word}"><w:rt><w:r><w:rPr xmlns:mc="{mc}"><w:b xmlns:mc="urn:foreign" mc:Ignorable="&oops;"/></w:rPr><w:t>D</w:t></w:r></w:rt><w:rubyPr>BAD</w:rubyPr><w:rubyBase><w:r><w:rPr><w:sz w:val="bad"/></w:rPr></w:r></w:rubyBase></w:ruby>"#
+        );
+        assert!(
+            crate::ruby::CT_Ruby::from_raw(shadow.as_bytes(), &[])
+                .unwrap()
+                .is_none()
+        );
+        let document = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p>{shadow}</w:p></w:body></w:document>"#
+        );
+        assert!(super::CT_Document::from_xml(document.as_bytes()).is_ok());
+        let input = br#"<w:b w:val="\xff" mc:Ignorable="&oops;"/>"#;
+        let mut bytes = input.to_vec();
+        let at = bytes.windows(4).position(|part| part == b"\\xff").unwrap();
+        bytes.splice(at..at + 4, [0xff]);
+        let mut reader = Reader::from_reader(bytes.as_slice());
+        let Event::Empty(element) = reader.read_event().unwrap() else {
+            panic!("actual Empty bold")
+        };
+        let owner = [("w", word), ("mc", mc)];
+        let prefixes = vec!["w".to_owned()];
+        let error =
+            crate::run_properties::empty_bold_retention_preflight(&element, &prefixes, &owner)
+                .err()
+                .unwrap();
+        assert!(
+            matches!(error, crate::error::OxmlError::Utf8(_)),
+            "actual scalar decoder must precede namespace payload"
+        );
+    }
+
+    #[test]
+    fn fx395_unstable_property_owners_keep_nonbold_failures_and_mark_inheritance() {
+        let word = crate::namespace::W_NS;
+        let mc = crate::namespace::MC_NS;
+        let conflicting = vec![
+            "w".to_owned(),
+            crate::numbering::namespace_binding("mc", mc),
+            crate::numbering::namespace_binding("mc", "urn:foreign"),
+        ];
+        let ordinary =
+            format!(r#"<w:rPr xmlns:w="{word}"><w:i w:val="0" mc:Ignorable="&oops;"/></w:rPr>"#);
+        let error =
+            crate::numbering::parse_scoped_rpr(ordinary.as_bytes(), &conflicting).unwrap_err();
+        assert!(matches!(
+            &error,
+            crate::error::OxmlError::Xml(quick_xml::Error::Escape(_))
+        ));
+        assert!(error.to_string().contains("oops"));
+        let conflict_body = format!(
+            r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p><w:r>{ordinary}<w:t>D</w:t></w:r></w:p></w:sdtContent></w:sdt>"#
+        );
+        let refusal = super::admit_word_source(
+            conflict_body.as_bytes(),
+            &conflicting,
+            None,
+            Some(crate::content_control::SdtOwner::Body),
+        )
+        .expect_err("actual conflicting frame must refuse admission");
+        assert!(matches!(
+            refusal,
+            crate::error::OxmlError::XmlAttr(quick_xml::events::attributes::AttrError::Duplicated(
+                _,
+                _
+            ))
+        ));
+        let direct_mark = format!(
+            r#"<w:pPr xmlns:w="{word}"><w:rPr><w:i w:val="0" mc:Ignorable="&oops;"/></w:rPr></w:pPr>"#
+        );
+        assert_eq!(
+            crate::numbering::parse_scoped_ppr(direct_mark.as_bytes(), &conflicting)
+                .unwrap()
+                .rpr
+                .as_ref()
+                .unwrap()
+                .italic,
+            Some(false)
+        );
+        // A unique genuine owner pair without the separate bare alias is an
+        // unstable success context, but not a duplicate XML namespace frame.
+        let prefixes = vec![
+            "w".to_owned(),
+            crate::numbering::namespace_binding("unused", word),
+            crate::numbering::namespace_binding("mc", mc),
+        ];
+        assert!(!prefixes.iter().any(|value| value == "unused"));
+        let encoded = crate::numbering::namespace_bindings(&prefixes);
+        assert!(
+            encoded
+                .iter()
+                .any(|(prefix, uri)| prefix == "unused" && uri == word)
+        );
+        assert_eq!(
+            encoded
+                .iter()
+                .map(|(prefix, _)| prefix)
+                .collect::<std::collections::BTreeSet<_>>()
+                .len(),
+            encoded.len()
+        );
+        let (mut envelope, _) = super::admission_envelope(&prefixes).unwrap();
+        envelope.extend_from_slice(b"</rdocxAdmission>");
+        let mut reader = Reader::from_reader(envelope.as_slice());
+        loop {
+            match reader.read_event().unwrap() {
+                Event::Start(element) => {
+                    for attribute in element.attributes() {
+                        attribute.unwrap();
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        let error = crate::numbering::parse_scoped_rpr(ordinary.as_bytes(), &prefixes).unwrap_err();
+        assert!(matches!(
+            &error,
+            crate::error::OxmlError::Xml(quick_xml::Error::Escape(_))
+        ));
+        assert!(error.to_string().contains("oops"));
+        let actual = super::admit_word_source(
+            conflict_body.as_bytes(),
+            &prefixes,
+            None,
+            Some(crate::content_control::SdtOwner::Body),
+        )
+        .unwrap();
+        assert!(
+            actual.constructors.root_raw,
+            "unique unstable frame must observe the actual non-bold failure"
+        );
+        assert!(
+            crate::content_control::CT_Sdt::from_raw_with_context(
+                conflict_body.as_bytes(),
+                &prefixes,
+                crate::content_control::SdtOwner::Body,
+                None
+            )
+            .is_none()
+        );
+        eprintln!(
+            "F395_UNSTABLE unique_frame/admission_valid/direct_i_escape/control_raw qualified"
+        );
+        let mark = format!(
+            r#"<w:pPr xmlns:w="{word}" xmlns:mc="urn:foreign"><w:rPr><w:i w:val="0" mc:Ignorable="&oops;"/></w:rPr></w:pPr>"#
+        );
+        let parsed = crate::numbering::parse_scoped_ppr(mark.as_bytes(), &prefixes).unwrap();
+        assert_eq!(parsed.rpr.as_ref().unwrap().italic, Some(false));
+        let body = format!(
+            r#"<w:sdt xmlns:w="{word}"><w:sdtContent><w:p>{mark}<w:r><w:t>D</w:t></w:r></w:p></w:sdtContent></w:sdt>"#
+        );
+        let actual = super::admit_word_source(
+            body.as_bytes(),
+            &prefixes,
+            None,
+            Some(crate::content_control::SdtOwner::Body),
+        )
+        .unwrap();
+        assert!(
+            !actual.constructors.root_raw,
+            "actual PPr-local foreign shadow is inherited by the mark reader"
+        );
+        assert!(
+            crate::content_control::CT_Sdt::from_raw_with_context(
+                body.as_bytes(),
+                &prefixes,
+                crate::content_control::SdtOwner::Body,
+                None
+            )
+            .is_some()
+        );
+        eprintln!(
+            "F395_UNSTABLE unique_frame/physical_ppr_foreign_mc/direct_mark/control_model qualified"
+        );
+    }
+    // Real ordinary-ingress setup for the nested section writer. Keep the
+    // supplied section bytes untouched and derive scope from the actual parent.
+    fn f408_section_in_ordinary_document(section: &[u8]) -> CT_SectPr {
+        let mut document = format!(r#"<w:document xmlns:w="{W_NS}"><w:body>"#).into_bytes();
+        document.extend_from_slice(section);
+        document.extend_from_slice(b"</w:body></w:document>");
+        CT_Document::from_xml(&document)
+            .unwrap()
+            .body
+            .sect_pr
+            .unwrap()
+    }
+
+    #[test]
+    fn f408_section_relationship_names_distinguish_real_document_and_detached_frames() {
+        let relationships = crate::namespace::R_NS;
+        let page = format!(r#"<w:pgSz xmlns:w="{W_NS}" w:w='9000' w:h='12000' w:code='keep'/>"#);
+        let opaque = r#"<r:opaque xmlns:r="urn:foreign" r:flag='keep'/>"#;
+        let input = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{relationships}"><w:body><w:sectPr><w:headerReference w:type='default' r:id='rId7'/><w:footerReference w:type='default' r:id='rId8'/>{page}<w:cols w:space='720'/>{opaque}</w:sectPr></w:body></w:document>"#
+        );
+        let source = CT_Document::from_xml(input.as_bytes()).unwrap();
+        for legacy in [false, true] {
+            let mut document = source.clone();
+            if legacy {
+                document
+                    .body
+                    .sect_pr
+                    .as_mut()
+                    .unwrap()
+                    .extra_xml_positions
+                    .clear();
+            }
+            let output = document.to_xml().unwrap();
+            let text = std::str::from_utf8(&output).unwrap();
+            for local in ["headerReference", "footerReference"] {
+                let start = text.find(&format!("<w:{local}")).unwrap();
+                let end = start + text[start..].find('>').unwrap();
+                let reference = &text[start..=end];
+                assert!(reference.contains(" r:id="), "{reference}");
+                assert!(
+                    !reference.contains("xmlns:r="),
+                    "real document root already binds r"
+                );
+            }
+            assert_eq!(text.matches(page.as_str()).count(), 1);
+            assert_eq!(text.matches(opaque).count(), 1);
+            let reopened = CT_Document::from_xml(&output).unwrap();
+            let actual = reopened.body.sect_pr.unwrap();
+            assert_eq!(actual.header_refs[0].rel_id, "rId7");
+            assert_eq!(actual.footer_refs[0].rel_id, "rId8");
+            assert_eq!(actual.page_width, Some(Twips(9000)));
+            assert_eq!(actual.page_height, Some(Twips(12000)));
+
+            // The same model has no enclosing declarations in this real detached writer.
+            let section = document.body.sect_pr.as_ref().unwrap();
+            let mut detached = Writer::new(Vec::new());
+            section.to_xml(&mut detached).unwrap();
+            let detached = detached.into_inner();
+            let text = std::str::from_utf8(&detached).unwrap();
+            for local in ["headerReference", "footerReference"] {
+                let start = text.find(&format!("<w:{local}")).unwrap();
+                let end = start + text[start..].find('>').unwrap();
+                assert!(text[start..=end].contains(&format!("xmlns:r=\"{relationships}\"")));
+            }
+            assert_eq!(text.matches(page.as_str()).count(), 1);
+            assert_eq!(text.matches(opaque).count(), 1);
+            // Unknown section children use the genuine ordinary-ingress domain.
+            let reopened = f408_section_in_ordinary_document(&detached);
+            assert_eq!(reopened.header_refs[0].rel_id, "rId7");
+            assert_eq!(reopened.footer_refs[0].rel_id, "rId8");
+            let operation = crate::text::WordOperationWork::empty();
+            let emission = operation.field_xml_emission();
+            let mut observed = Writer::new(Vec::new());
+            section
+                .write_xml_role_in(
+                    &mut observed,
+                    crate::text::XmlWriteRole::Publication,
+                    None,
+                    Some(&emission),
+                )
+                .unwrap();
+            assert_eq!(detached, observed.into_inner(), "Some/None detached output");
+        }
+    }
+
+    #[test]
+    fn f408_section_relationship_names_keep_foreign_parent_r_and_use_its_real_alias() {
+        let relationships = crate::namespace::R_NS;
+        let page = format!(r#"<w:pgSz xmlns:w="{W_NS}" w:w='9000' w:code='keep'/>"#);
+        let opaque = r#"<r:opaque xmlns:r="urn:foreign" r:flag='keep'/>"#;
+        let input = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{relationships}"><w:body><w:sectPr><w:headerReference w:type='default' r:id='rId7'/><w:footerReference w:type='default' r:id='rId8'/>{page}{opaque}</w:sectPr></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(input.as_bytes()).unwrap();
+        let section = document.body.sect_pr.unwrap();
+        for legacy in [false, true] {
+            for observed in [false, true] {
+                let mut selected = section.clone();
+                if legacy {
+                    selected.extra_xml_positions.clear();
+                }
+                let mut writer = Writer::new(Vec::new());
+                let mut parent = BytesStart::new("host");
+                parent.push_attribute(("xmlns:r", "urn:foreign"));
+                parent.push_attribute(("xmlns:rel", relationships));
+                writer.write_event(Event::Start(parent.borrow())).unwrap();
+                {
+                    // This is the real start just emitted by this writer, not Source authority.
+                    let _scope =
+                        crate::text::emitted_root_binding_scope(&parent, 0, false).unwrap();
+                    let operation = crate::text::WordOperationWork::empty();
+                    let emission = operation.field_xml_emission();
+                    selected
+                        .write_xml_role_in(
+                            &mut writer,
+                            crate::text::XmlWriteRole::Publication,
+                            None,
+                            observed.then_some(&emission),
+                        )
+                        .unwrap();
+                }
+                writer
+                    .write_event(Event::End(BytesEnd::new("host")))
+                    .unwrap();
+                let output = writer.into_inner();
+                let text = std::str::from_utf8(&output).unwrap();
+                assert!(text.starts_with(&format!(
+                    "<host xmlns:r=\"urn:foreign\" xmlns:rel=\"{relationships}\">"
+                )));
+                for local in ["headerReference", "footerReference"] {
+                    let start = text.find(&format!("<w:{local}")).unwrap();
+                    let end = start + text[start..].find('>').unwrap();
+                    let reference = &text[start..=end];
+                    assert!(reference.contains(" rel:id="), "{reference}");
+                    assert!(
+                        !reference.contains("xmlns:r="),
+                        "foreign parent r is not rebound"
+                    );
+                    assert!(
+                        !reference.contains("xmlns:rel="),
+                        "real parent alias is already bound"
+                    );
+                }
+                assert_eq!(text.matches(page.as_str()).count(), 1);
+                assert_eq!(text.matches(opaque).count(), 1);
+            }
+        }
+    }
+
+    #[test]
+    fn f408_relationship_binding_overlay_retains_reached_allocation_and_old_io_error() {
+        let local = vec![("w".to_owned(), W_NS.to_owned())];
+        let actual_parent = [("r", crate::namespace::R_NS)];
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let frame = borrowed_source_overlay(&actual_parent, &local, Some(&mut work)).unwrap();
+        assert_eq!(frame, [("r", crate::namespace::R_NS), ("w", W_NS)]);
+        assert!(work.1 >= 2 * std::mem::size_of::<(&str, &str)>());
+        assert!(work.2 >= frame.capacity() * std::mem::size_of::<(&str, &str)>());
+        assert!(!work.3);
+        let mut overflow = (Vec::new(), 0usize, usize::MAX, false);
+        assert!(borrowed_source_overlay(&actual_parent, &local, Some(&mut overflow)).is_err());
+        assert!(
+            overflow.3,
+            "actual completed reserve cannot become false qualification"
+        );
+
+        let input = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:r="{}"><w:body><w:sectPr><w:headerReference w:type='default' r:id='rId7'/><w:pgSz w:w='9000' w:code='keep'/></w:sectPr></w:body></w:document>"#,
+            crate::namespace::R_NS
+        );
+        let document = CT_Document::from_xml(input.as_bytes()).unwrap();
+        let section = document.body.sect_pr.unwrap();
+        let mut ordinary = section.clone();
+        ordinary.extra_xml.clear();
+        ordinary.extra_xml_positions.clear();
+        let mut old_storage = [0u8; 0];
+        let mut old = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old_error = ordinary.to_xml(&mut old).unwrap_err();
+        let mut current_storage = [0u8; 0];
+        let mut current = Writer::new(std::io::Cursor::new(current_storage.as_mut_slice()));
+        let current_error = section.to_xml(&mut current).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&old_error),
+            std::mem::discriminant(&current_error)
+        );
+        assert_eq!(old_error.to_string(), current_error.to_string());
+        assert_eq!(old.get_ref().position(), 0);
+        assert_eq!(current.get_ref().position(), 0);
+    }
+
+    #[test]
+    fn singleton_layout_accepts_only_matching_canonical_geometry_records() {
+        let section = |payload: &str| {
+            let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}">{payload}</w:sectPr>"#);
+            CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap()
+        };
+        let size = r#"<w:pgSz w:w="12240" w:h="15840"/>"#;
+        let margin = r#"<w:pgMar w:top="1" w:right="2" w:bottom="3" w:left="4" w:gutter="0" w:header="5" w:footer="6"/>"#;
+        for payload in ["", size] {
+            let prior = section(payload);
+            assert!(prior.retains_only_canonical_page_size());
+            assert!(prior.retains_only_canonical_page_geometry());
+        }
+        let margin_only = section(margin);
+        assert!(!margin_only.retains_only_canonical_page_size());
+        assert!(margin_only.retains_only_canonical_page_geometry());
+        let both = section(&format!("{size}{margin}"));
+        let bytes = |value: &CT_SectPr| {
+            let mut writer = Writer::new(Vec::new());
+            value.to_xml(&mut writer).unwrap();
+            writer.into_inner()
+        };
+        let retained = bytes(&both);
+        assert_eq!(both.extra_xml.len(), 2);
+        assert!(!both.retains_only_canonical_page_size());
+        assert!(both.retains_only_canonical_page_geometry());
+        assert_eq!(bytes(&both), retained);
+
+        let opaque_size = size.replace("/>", r#" w:code="keep"/>"#);
+        let opaque = section(&format!("{opaque_size}{margin}"));
+        assert!(!opaque.retains_only_canonical_page_geometry());
+        let noncanonical_margin = margin.replace(" w:top=", " w:top =");
+        let noncanonical = section(&format!("{size}{noncanonical_margin}"));
+        assert_eq!(noncanonical.extra_xml.len(), 2);
+        assert!(!noncanonical.retains_only_canonical_page_geometry());
+
+        let mut changed = both.clone();
+        changed.margin_top = Some(Twips(10));
+        assert!(!changed.retains_only_canonical_page_geometry());
+        let mut malformed = both.clone();
+        assert!(malformed.extra_xml[1].pop().is_some());
+        assert!(!malformed.retains_only_canonical_page_geometry());
+        let mut duplicate = both.clone();
+        duplicate.extra_xml.push(both.extra_xml[1].clone());
+        duplicate
+            .extra_xml_positions
+            .push(both.extra_xml_positions[1].clone());
+        assert!(!duplicate.retains_only_canonical_page_geometry());
+        let mut incomplete = both.clone();
+        assert!(incomplete.extra_xml.pop().is_some());
+        assert!(incomplete.extra_xml_positions.pop().is_some());
+        incomplete
+            .push_section_leaf(
+                br#"<w:pgMar w:top="1"/>"#,
+                &[("w".into(), W_NS.into())],
+                ("pgMar", "empty", true, 5, 0, 1),
+            )
+            .unwrap();
+        assert_eq!(incomplete.page_margin_values(), both.page_margin_values());
+        assert_eq!(incomplete.extra_xml_positions, both.extra_xml_positions);
+        assert!(!incomplete.retains_only_canonical_page_geometry());
+    }
+
+    #[test]
+    fn f408_pgmar_retains_only_unchanged_complete_imported_margin() {
+        let margin = format!(
+            r#"<m:pgMar xmlns:m="{W_NS}" m:top='11' m:end='22' m:bottom='33' m:start='44' m:header='55' m:footer='66' m:gutter='0'/>"#
+        );
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}">{margin}</w:sectPr>"#);
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let bytes = |section: &CT_SectPr| {
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            String::from_utf8(writer.into_inner()).unwrap()
+        };
+        for positions in 0..3 {
+            let mut selected = section.clone();
+            match positions {
+                1 => selected.extra_xml_positions.clear(),
+                2 => selected
+                    .extra_xml_positions
+                    .push(CT_SectPrRawPosition::Schema {
+                        slot: 5,
+                        occurrence: 0,
+                    }),
+                _ => {}
+            }
+            let saved = bytes(&selected);
+            assert_eq!(saved.matches(margin.as_str()).count(), 1);
+            assert!(!saved.contains("rdocxSectionLeaf"));
+            let reopened = f408_section_in_ordinary_document(saved.as_bytes());
+            assert_eq!(reopened.margin_right, Some(Twips(22)));
+            assert_eq!(reopened.margin_left, Some(Twips(44)));
+            assert_eq!(reopened.gutter, Some(Twips(0)));
+        }
+
+        let mut generated = CT_SectPr::empty();
+        generated.margin_top = Some(Twips(11));
+        generated.margin_right = Some(Twips(22));
+        generated.margin_bottom = Some(Twips(33));
+        generated.margin_left = Some(Twips(44));
+        generated.header_distance = Some(Twips(55));
+        generated.footer_distance = Some(Twips(66));
+        generated.gutter = Some(Twips(0));
+        assert!(bytes(&generated).contains(
+            r#"<w:pgMar w:top="11" w:right="22" w:bottom="33" w:left="44" w:gutter="0" w:header="55" w:footer="66"/>"#
+        ));
+
+        let mut edited = section;
+        edited.gutter = Some(Twips(9));
+        generated.gutter = Some(Twips(9));
+        assert_eq!(bytes(&edited), bytes(&generated));
+        edited.margin_left = None;
+        generated.margin_left = None;
+        assert_eq!(bytes(&edited), bytes(&generated));
+
+        edited.margin_top = None;
+        edited.margin_right = None;
+        edited.margin_bottom = None;
+        edited.header_distance = None;
+        edited.footer_distance = None;
+        edited.gutter = None;
+        assert_eq!(bytes(&edited), bytes(&CT_SectPr::empty()));
+    }
+
+    #[test]
+    fn f408_pgmar_paragraph_owner_and_damaged_discarded_carrier() {
+        let margin = r#"<w:pgMar w:top='11' w:right='22' w:bottom='33' w:left='44' w:header='55' w:footer='66' w:gutter='0'/>"#;
+        let input = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:p><w:pPr><w:sectPr>{margin}</w:sectPr></w:pPr></w:p></w:body></w:document>"#
+        );
+        let document = CT_Document::from_xml(input.as_bytes()).unwrap();
+        let output = String::from_utf8(document.to_xml().unwrap()).unwrap();
+        assert_eq!(output.matches(margin).count(), 1);
+
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}">{margin}</w:sectPr>"#);
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        for mode in 0..3 {
+            let mut selected = section.clone();
+            let raw = selected
+                .extra_xml
+                .iter_mut()
+                .find(|raw| raw.starts_with(b"<rdocxSectionLeaf"))
+                .expect("retained margin DATA");
+            let cut = raw.windows(4).position(|bytes| bytes == b"'11'").unwrap();
+            raw[cut + 1..cut + 3].copy_from_slice(b"xx");
+            selected.gutter = Some(Twips(7));
+            match mode {
+                1 => selected.extra_xml_positions.clear(),
+                2 => selected
+                    .extra_xml_positions
+                    .push(CT_SectPrRawPosition::Schema {
+                        slot: 5,
+                        occurrence: 0,
+                    }),
+                _ => {}
+            }
+            let mut writer = Writer::new(Vec::new());
+            assert!(selected.to_xml(&mut writer).is_err());
+            let partial = String::from_utf8(writer.into_inner()).unwrap();
+            assert!(!partial.contains("pgMar"));
+            assert!(!partial.contains("rdocxSectionLeaf"));
+        }
+    }
+
+    #[test]
+    fn f408_pgmar_discarded_carrier_contributes_no_namespace() {
+        let margin = "<m:pgMar m:top='11' m:right='22' m:bottom='33' m:left='44' m:header='55' m:footer='66' m:gutter='0'/>";
+        let sibling = r#"<x:opaque xmlns:x="urn:sibling" x:value='keep'/>"#;
+        let xml = format!(
+            r#"<q:document xmlns:q="{W_NS}" xmlns:m="{W_NS}" xmlns:w="urn:foreign"><q:body><q:sectPr>{margin}{sibling}</q:sectPr></q:body></q:document>"#
+        );
+        let section = CT_Document::from_xml(xml.as_bytes())
+            .unwrap()
+            .body
+            .sect_pr
+            .unwrap();
+        let output = |section: &CT_SectPr, role, context| {
+            let mut writer = Writer::new(Vec::new());
+            section.write_xml_role(&mut writer, role, context).unwrap();
+            String::from_utf8(writer.into_inner()).unwrap()
+        };
+        let role = crate::text::XmlWriteRole::Publication;
+        let unchanged = output(&section, role, None);
+        assert_eq!(unchanged.matches(margin).count(), 1);
+        assert!(unchanged.contains(&format!(r#"xmlns:m="{W_NS}""#)));
+        assert!(unchanged.contains(sibling));
+        let context = [("q", W_NS), ("m", W_NS), ("w", "urn:foreign")];
+        let source = output(&section, crate::text::XmlWriteRole::Source, Some(&context));
+        assert_eq!(source.matches(margin).count(), 1);
+        assert!(source.contains(sibling));
+        let reopened = f408_section_in_ordinary_document(unchanged.as_bytes());
+        assert_eq!(reopened.gutter, Some(Twips(0)));
+
+        let mut edited = section;
+        edited.gutter = Some(Twips(9));
+        let generated = output(&edited, role, None);
+        assert!(!generated.contains("xmlns:m"));
+        assert!(generated.contains(r#"gutter="9""#));
+        assert!(generated.contains(sibling));
+        let index = edited
+            .extra_xml
+            .iter()
+            .position(|raw| {
+                raw.starts_with(b"<rdocxSectionLeaf")
+                    && raw.windows(5).any(|bytes| bytes == b"pgMar")
+            })
+            .unwrap();
+        edited.extra_xml.remove(index);
+        edited.extra_xml_positions.remove(index);
+        assert_eq!(generated, output(&edited, role, None));
+    }
+
+    #[test]
+    fn f408_pgmar_ineligible_inputs_keep_the_existing_projection_and_fallback() {
+        let margin = "<w:pgMar w:top='11' w:right='22' w:bottom='33' w:left='44' w:header='55' w:footer='66' w:gutter='0'/>";
+        let started = margin.trim_end_matches("/>").to_owned() + "></w:pgMar>";
+        let alias = margin.replace("/>", " w:end='28'/>");
+        let unknown = margin.replace("/>", " x:stamp='kept'/>");
+        let incomplete = margin.replace(" w:gutter='0'", "");
+        let parse = |input: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:x="urn:foreign"><w:body><w:sectPr>{input}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes()).map(|doc| doc.body.sect_pr.unwrap())
+        };
+        let serialize = |section: &CT_SectPr| {
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            String::from_utf8(writer.into_inner()).unwrap()
+        };
+        let no_margin_data = |section: &CT_SectPr| {
+            !section
+                .extra_xml
+                .iter()
+                .any(|raw| raw.starts_with(b"<rdocxSectionLeaf"))
+        };
+        for (input, expected_right) in [
+            (format!("{margin}{margin}"), Some(Twips(22))),
+            (format!("{margin}{started}"), Some(Twips(22))),
+            (started.clone(), Some(Twips(22))),
+            (alias, Some(Twips(28))),
+            (unknown.clone(), Some(Twips(22))),
+            (incomplete, Some(Twips(22))),
+        ] {
+            let section = parse(&input).unwrap();
+            assert!(no_margin_data(&section), "{input}");
+            assert_eq!(section.margin_right, expected_right, "{input}");
+            assert!(serialize(&section).contains(r#"w:top="11""#));
+        }
+        let opaque_started = unknown.trim_end_matches("/>").to_owned() + "></w:pgMar>";
+        let section = parse(&opaque_started).unwrap();
+        assert_eq!(section.margin_top, None);
+        assert!(no_margin_data(&section));
+        assert!(serialize(&section).contains("x:stamp='kept'"));
+        let foreign = parse(&format!("<x:pgMar/>{margin}")).unwrap();
+        assert!(serialize(&foreign).contains(margin));
+        assert!(serialize(&foreign).contains("x:pgMar"));
+
+        let mut incomplete_owner = Reader::from_reader(margin.as_bytes());
+        let section = CT_SectPr::from_xml(&mut incomplete_owner).unwrap();
+        assert_eq!(section.margin_top, Some(Twips(11)));
+        assert!(no_margin_data(&section));
+        let invalid_numeric = margin.replace("top='11'", "top='bad'");
+        let later_invalid_attribute = "<w:docGrid w:linePitch=/>";
+        let read_section =
+            |input: &str| CT_SectPr::from_xml(&mut Reader::from_reader(input.as_bytes()));
+        let first = read_section(&invalid_numeric).unwrap_err().to_string();
+        assert_eq!(
+            read_section(&format!("{invalid_numeric}{later_invalid_attribute}"))
+                .unwrap_err()
+                .to_string(),
+            first
+        );
+        assert!(read_section(&format!("{margin}{later_invalid_attribute}")).is_err());
+    }
+
+    #[test]
+    fn f408_pgmar_malformed_header_errors_precede_generated_output_at_the_margin_seat() {
+        let raw = |ordinal: &str, event: &str, top: &str| {
+            format!(r#"<rdocxSectionLeaf ordinal='{ordinal}' family='pgMar' event='{event}' projection='projecting' default='absent' slot='5' occurrence='0' xmlns:w="{W_NS}" xmlns=""><w:pgMar w:top='{top}' w:right='22' w:bottom='33' w:left='44' w:header='55' w:footer='66' w:gutter='0'/></rdocxSectionLeaf>"#).into_bytes()
+        };
+        let mut section = CT_SectPr::default_letter();
+        let original_page = r#"<w:pgSz w:w="12240" w:h="15840"/>"#;
+        section.extra_xml = vec![raw("9", "empty", "bad")];
+        section.extra_xml_positions = vec![CT_SectPrRawPosition::Schema {
+            slot: 5,
+            occurrence: usize::MAX,
+        }];
+        let emit_error = |section: &CT_SectPr| {
+            let mut writer = Writer::new(Vec::new());
+            let error = section.to_xml(&mut writer).unwrap_err().to_string();
+            (error, String::from_utf8(writer.into_inner()).unwrap())
+        };
+        let (numeric_error, reference_before) = emit_error(&section);
+        assert!(reference_before.contains(original_page));
+        assert!(!reference_before.contains("pgMar"));
+
+        for position_mode in 0..3 {
+            let mut reordered = section.clone();
+            reordered.extra_xml = vec![raw("broken", "empty", "11"), raw("9", "empty", "bad")];
+            reordered.extra_xml_positions.extend_from_within(..);
+            match position_mode {
+                1 => reordered.extra_xml_positions.clear(),
+                2 => {
+                    reordered.extra_xml_positions.pop();
+                }
+                _ => {}
+            }
+            assert_eq!(
+                emit_error(&reordered),
+                (numeric_error.clone(), reference_before.clone())
+            );
+            // In storage order the first header has known placement 12, the
+            // second independently has placement 2 and must win.
+            reordered.extra_xml[0] = raw("12", "bad-event", "11");
+            reordered.extra_xml[1] = raw("2", "empty", "bad");
+            assert_eq!(
+                emit_error(&reordered),
+                (numeric_error.clone(), reference_before.clone())
+            );
+            // Compare the actual preceding I/O error and partial sink bytes
+            // against the old writer with the same authored model.
+            let mut old = [0u8; 12];
+            let mut old_writer = Writer::new(std::io::Cursor::new(&mut old[..]));
+            let old_error = CT_SectPr::default_letter()
+                .to_xml(&mut old_writer)
+                .unwrap_err();
+            let old_position = old_writer.get_ref().position();
+            let mut current = [0u8; 12];
+            let mut current_writer = Writer::new(std::io::Cursor::new(&mut current[..]));
+            let current_error = reordered.to_xml(&mut current_writer).unwrap_err();
+            assert_eq!(current_writer.get_ref().position(), old_position);
+            assert_eq!(current_error.to_string(), old_error.to_string());
+            assert_eq!(current, old);
+        }
+    }
+
+    #[test]
+    fn f408_pgmar_empty_wrapper_keeps_its_original_error_at_the_margin_seat() {
+        let malformed = "<rdocxSectionLeaf family='pgMar' ordinal='2'/>";
+        let source = format!(r#"<w:sectPr xmlns:w="{W_NS}">{malformed}</w:sectPr>"#);
+        let parsed = CT_SectPr::from_xml_fragment_checked(source.as_bytes()).unwrap();
+        assert_eq!(parsed.gutter, None);
+        let mut writer = Writer::new(Vec::new());
+        parsed.to_xml(&mut writer).unwrap();
+        let output = String::from_utf8(writer.into_inner()).unwrap();
+        assert_eq!(output.matches(malformed).count(), 1);
+
+        let mut authored = CT_SectPr::default_letter();
+        authored.title_pg = Some(true);
+        let mut writer = Writer::new(Vec::new());
+        authored.to_xml(&mut writer).unwrap();
+        let ordinary = String::from_utf8(writer.into_inner()).unwrap();
+        let prefix = &ordinary[..ordinary.find("<w:pgMar").unwrap()];
+        assert!(ordinary.contains("<w:titlePg"));
+        assert!(prefix.contains("<w:pgSz"));
+        let error =
+            OxmlError::InvalidValue("invalid retained section leaf DATA".into()).to_string();
+        for mode in 0..3 {
+            let mut selected = authored.clone();
+            selected.extra_xml.push(malformed.as_bytes().to_vec());
+            let position = CT_SectPrRawPosition::Schema {
+                slot: 5,
+                occurrence: usize::MAX,
+            };
+            match mode {
+                0 => selected.extra_xml_positions.push(position),
+                1 => selected.extra_xml_positions.clear(),
+                _ => {
+                    selected.extra_xml_positions.push(position);
+                    selected
+                        .extra_xml_positions
+                        .push(CT_SectPrRawPosition::Schema {
+                            slot: 9,
+                            occurrence: 0,
+                        });
+                }
+            }
+            let mut writer = Writer::new(Vec::new());
+            assert_eq!(selected.to_xml(&mut writer).unwrap_err().to_string(), error);
+            assert_eq!(writer.into_inner(), prefix.as_bytes());
+        }
+    }
+
+    #[test]
+    fn f408_empty_page_size_and_columns_keep_imported_leaf_bytes() {
+        let page = format!(r#"<w:pgSz xmlns:w="{W_NS}" w:w='12240' w:h='15840' w:code='9'/>"#);
+        let columns = format!(r#"<w:cols xmlns:w="{W_NS}" w:space='720'/>"#);
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}">{page}{columns}</w:sectPr>"#);
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        assert_eq!(section.page_width, Some(Twips(12240)));
+        assert_eq!(section.page_height, Some(Twips(15840)));
+        assert_eq!(section.columns.as_ref().unwrap(), &CT_Columns::default());
+        for legacy in [false, true] {
+            let mut selected = section.clone();
+            if legacy {
+                selected.extra_xml_positions.clear();
+            }
+            let mut writer = Writer::new(Vec::new());
+            selected.to_xml(&mut writer).unwrap();
+            let bytes = writer.into_inner();
+            let output = std::str::from_utf8(&bytes).unwrap();
+            assert_eq!(
+                output.matches(page.as_str()).count(),
+                1,
+                "original Empty page size is retained once"
+            );
+            assert_eq!(
+                output.matches(columns.as_str()).count(),
+                1,
+                "absent imported defaults stay absent"
+            );
+            assert_eq!(output.matches("<w:pgSz").count(), 1);
+            assert_eq!(output.matches("<w:cols").count(), 1);
+            assert!(!output.contains("rdocxSectionLeaf"));
+            assert!(
+                CT_SectPr::from_xml_fragment_checked(&bytes).is_err(),
+                "bare nested output is not a namespace-closed checked section"
+            );
+            let reopened = f408_section_in_ordinary_document(&bytes);
+            assert_eq!(reopened.page_width, section.page_width);
+            assert_eq!(reopened.page_height, section.page_height);
+            assert_eq!(reopened.columns, section.columns);
+        }
+    }
+
+    #[test]
+    fn f408_opaque_page_size_changed_some_refuses_without_promoting_payload() {
+        for payload in ["", "<x:opaque/>"] {
+            let page = format!(
+                r#"<w:pgSz xmlns:w="{W_NS}" xmlns:x="urn:producer" w:w='12240' w:h='15840' w:code='9'>{payload}</w:pgSz>"#
+            );
+            let xml =
+                format!(r#"<w:sectPr xmlns:w="{W_NS}" xmlns:x="urn:producer">{page}</w:sectPr>"#);
+            let checked = CT_SectPr::from_xml_fragment_checked(xml.as_bytes());
+            let section = if payload.is_empty() {
+                checked.unwrap()
+            } else {
+                assert!(
+                    checked.is_err(),
+                    "known property children remain outside checked section admission"
+                );
+                f408_section_in_ordinary_document(xml.as_bytes())
+            };
+            assert_eq!(section.page_width, None);
+            assert_eq!(section.page_height, None);
+            let mut unchanged = Writer::new(Vec::new());
+            section.to_xml(&mut unchanged).unwrap();
+            let bytes = unchanged.into_inner();
+            assert_eq!(
+                std::str::from_utf8(&bytes)
+                    .unwrap()
+                    .matches(page.as_str())
+                    .count(),
+                1
+            );
+            for orientation in [false, true] {
+                let mut selected = section.clone();
+                if orientation {
+                    selected.orientation = Some(ST_PageOrientation::Landscape);
+                } else {
+                    selected.page_width = Some(Twips(13000));
+                }
+                let mut changed = Writer::new(Vec::new());
+                assert!(
+                    matches!(
+                        selected.to_xml(&mut changed),
+                        Err(crate::error::OxmlError::InvalidValue(_))
+                    ),
+                    "opaque-only ownership is not permission to generate a second pgSz"
+                );
+                assert_eq!(
+                    selected.page_width,
+                    if orientation {
+                        None
+                    } else {
+                        Some(Twips(13000))
+                    }
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn f408_repeated_page_size_contributions_clear_without_stale_revival() {
+        let first = r#"<w:pgSz w:w='12240' w:orient='landscape' w:code='first'/>"#;
+        let second = r#"<w:pgSz w:h='15840' w:code='second'/>"#;
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}"><w:body><w:sectPr>{first}{second}</w:sectPr></w:body></w:document>"#
+        );
+        // The ordinary original reader deliberately accepts repeated source.
+        // Reopen is not a claim that this imported sequence is schema-valid.
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let mut section = document.body.sect_pr.unwrap();
+        assert_eq!(section.page_width, Some(Twips(12240)));
+        assert_eq!(section.page_height, Some(Twips(15840)));
+        assert_eq!(section.orientation, Some(ST_PageOrientation::Landscape));
+        section.page_width = None;
+        section.page_height = Some(Twips(16000));
+        section.orientation = Some(ST_PageOrientation::Portrait);
+        let mut writer = Writer::new(Vec::new());
+        section.to_xml(&mut writer).unwrap();
+        let bytes = writer.into_inner();
+        let output = std::str::from_utf8(&bytes).unwrap();
+        assert_eq!(
+            output.matches("<w:pgSz").count(),
+            2,
+            "preserve actual imported owners without adding a schema leaf"
+        );
+        assert!(output.contains("w:code='first'"));
+        assert!(output.contains("w:code='second'"));
+        assert!(!output.contains("12240"));
+        let wrapped =
+            format!(r#"<w:document xmlns:w="{W_NS}"><w:body>{output}</w:body></w:document>"#);
+        let reopened = CT_Document::from_xml(wrapped.as_bytes())
+            .unwrap()
+            .body
+            .sect_pr
+            .unwrap();
+        assert_eq!(reopened.page_width, None);
+        assert_eq!(reopened.page_height, Some(Twips(16000)));
+        assert_eq!(reopened.orientation, Some(ST_PageOrientation::Portrait));
+    }
+
+    #[test]
+    fn f408_columns_edits_preserve_nested_assignment_tokens_and_raw_siblings() {
+        let columns = r#"<w:cols w:space='720' w:num='2' w:equalWidth='0' x:keep='root'><x:box x:keep='wrapper'><w:col w:w='2000' x:keep='first'/><!--between--></x:box><w:col w:w='3000' x:keep='second'/><w:col w:w='7777'><x:not-assigned/></w:col><?tail kept?></w:cols>"#;
+        let xml =
+            format!(r#"<w:sectPr xmlns:w="{W_NS}" xmlns:x="urn:producer">{columns}</w:sectPr>"#);
+        let mut section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let cols = section.columns.as_ref().unwrap();
+        assert_eq!(
+            cols.columns.len(),
+            2,
+            "the old Empty-event append includes a nested leaf, not Start col"
+        );
+        assert_eq!(cols.columns[0].width, Some(Twips(2000)));
+        assert_eq!(cols.columns[1].width, Some(Twips(3000)));
+        let cols = section.columns.as_mut().unwrap();
+        cols.columns[0].width = Some(Twips(2100));
+        cols.columns.pop();
+        cols.num = None;
+        let mut writer = Writer::new(Vec::new());
+        section.to_xml(&mut writer).unwrap();
+        let bytes = writer.into_inner();
+        let output = std::str::from_utf8(&bytes).unwrap();
+        for retained in [
+            "x:keep='root'",
+            "x:keep='wrapper'",
+            "x:keep='first'",
+            "<!--between-->",
+            "<w:col w:w='7777'><x:not-assigned/></w:col>",
+            "<?tail kept?>",
+            "w:space='720'",
+        ] {
+            assert!(
+                output.contains(retained),
+                "missing unchanged retained bytes: {retained}"
+            );
+        }
+        assert!(!output.contains("x:keep='second'"));
+        assert!(!output.contains("w:num="));
+        let reopened = CT_SectPr::from_xml_fragment_checked(&bytes).unwrap();
+        assert_eq!(reopened.columns.as_ref().unwrap().columns.len(), 1);
+        assert_eq!(
+            reopened.columns.as_ref().unwrap().columns[0].width,
+            Some(Twips(2100))
+        );
+        // None removes every projecting whole owner rather than reviving one.
+        section.columns = None;
+        let mut cleared = Writer::new(Vec::new());
+        section.to_xml(&mut cleared).unwrap();
+        assert!(
+            !std::str::from_utf8(&cleared.into_inner())
+                .unwrap()
+                .contains("<w:cols")
+        );
+    }
+
+    #[test]
+    fn f408_original_reserved_leaf_lookalikes_escape_once_in_all_vector_modes() {
+        let original = r#"<rdocxSectionLeaf family="pgSz" event="empty" projection="projecting" default="absent" slot="4" occurrence="0" ordinal="0" xmlns=""><w:pgSz w:w='9000'/></rdocxSectionLeaf>"#;
+        let xml = format!(
+            r#"<w:sectPr xmlns:w="{W_NS}">{original}<x:tail xmlns:x='urn:producer'/></w:sectPr>"#
+        );
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        assert_eq!(
+            section.page_width, None,
+            "the original unknown node must never become typed page geometry"
+        );
+        assert!(
+            section.extra_xml.iter().any(|raw| raw
+                .windows(b"<source><![CDATA[".len())
+                .any(|window| window == b"<source><![CDATA[")),
+            "original exact-name unknown input is escaped at genuine ingestion"
+        );
+        for mode in 0..3 {
+            let mut selected = section.clone();
+            if mode == 1 {
+                selected.extra_xml_positions.clear();
+            }
+            if mode == 2 {
+                selected
+                    .extra_xml_positions
+                    .push(CT_SectPrRawPosition::Schema {
+                        slot: 9,
+                        occurrence: 0,
+                    });
+            }
+            let mut writer = Writer::new(Vec::new());
+            selected.to_xml(&mut writer).unwrap();
+            let bytes = writer.into_inner();
+            let output = std::str::from_utf8(&bytes).unwrap();
+            assert_eq!(
+                output.matches(original).count(),
+                1,
+                "never recursively reinterpret the original leaf-record lookalike"
+            );
+            assert_eq!(
+                output.matches("<w:pgSz").count(),
+                1,
+                "the one opaque descendant is not a generated section child"
+            );
+            let reopened = CT_SectPr::from_xml_fragment_checked(&bytes).unwrap();
+            assert_eq!(reopened.page_width, None);
+        }
+    }
+
+    #[test]
+    fn f408_page_leaf_preservation_keeps_default_frames_and_existing_error_domains() {
+        for (declarations, page) in [
+            (
+                format!(r#"xmlns:w="{W_NS}""#),
+                format!(r#"<w:pgSz xmlns:w="{W_NS}" w:w='12240' w:code='9'/>"#),
+            ),
+            (
+                format!(r#"xmlns:q="{W_NS}" xmlns="{W_NS}""#),
+                r#"<pgSz q:w='12240' q:code='9'/>"#.to_owned(),
+            ),
+            (
+                format!(r#"xmlns:q="{W_NS}" xmlns="urn:foreign""#),
+                r#"<q:pgSz q:w='12240' q:code='9'/>"#.to_owned(),
+            ),
+            (
+                format!(r#"xmlns:q="{W_NS}" xmlns="""#),
+                r#"<q:pgSz q:w='12240' q:code='9'/>"#.to_owned(),
+            ),
+        ] {
+            let root = if declarations.contains("xmlns:w=") {
+                "w"
+            } else {
+                "q"
+            };
+            let xml = format!("<{root}:sectPr {declarations}>{page}</{root}:sectPr>");
+            let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            assert_eq!(section.page_width, Some(Twips(12240)));
+            let mut writer = Writer::new(Vec::new());
+            section.to_xml(&mut writer).unwrap();
+            let bytes = writer.into_inner();
+            assert_eq!(
+                std::str::from_utf8(&bytes)
+                    .unwrap()
+                    .matches(page.as_str())
+                    .count(),
+                1
+            );
+            assert!(
+                CT_SectPr::from_xml_fragment_checked(&bytes).is_err(),
+                "bare nested output is not a namespace-closed checked section"
+            );
+            let reopened = f408_section_in_ordinary_document(&bytes);
+            assert_eq!(reopened.page_width, Some(Twips(12240)));
+        }
+        for value in ["bad", "2147483648"] {
+            let xml = format!(
+                r#"<w:sectPr xmlns:w="{W_NS}"><w:pgSz w:w='{value}' w:code='9'/></w:sectPr>"#
+            );
+            assert!(
+                CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).is_err(),
+                "actual Empty numeric errors cannot become opaque success"
+            );
+        }
+        let invalid_orientation = format!(
+            r#"<w:sectPr xmlns:w="{W_NS}"><w:pgSz w:w='12240' w:orient='other'/></w:sectPr>"#
+        );
+        assert!(
+            CT_SectPr::from_xml_fragment_checked(invalid_orientation.as_bytes()).is_err(),
+            "checked modeled scalar validation remains strict"
+        );
+        let section = f408_section_in_ordinary_document(invalid_orientation.as_bytes());
+        assert_eq!(section.page_width, Some(Twips(12240)));
+        assert_eq!(
+            section.orientation, None,
+            "invalid Empty orientation keeps its old None assignment"
+        );
+    }
+
+    #[test]
+    fn f408_root_prelude_keeps_used_default_and_aliases_but_not_unused_frames() {
+        let first = format!(
+            r#"<q:sectPr xmlns:q="{W_NS}" xmlns="urn:unused:first"><q:pgSz q:w='9000'/></q:sectPr>"#
+        );
+        let second = format!(
+            r#"<q:sectPr xmlns:q="{W_NS}" xmlns="urn:unused:second"><q:pgSz q:h='12000'/></q:sectPr>"#
+        );
+        let mut section = CT_SectPr::from_xml_fragment_checked(first.as_bytes()).unwrap();
+        let other = CT_SectPr::from_xml_fragment_checked(second.as_bytes()).unwrap();
+        let mut appended = other
+            .extra_xml
+            .iter()
+            .find(|raw| raw.starts_with(b"<rdocxSectionLeaf "))
+            .unwrap()
+            .clone();
+        let position = appended
+            .windows(b"ordinal=\"0\"".len())
+            .position(|bytes| bytes == b"ordinal=\"0\"")
+            .unwrap();
+        appended[position + b"ordinal=\"".len()] = b'1';
+        section.extra_xml.push(appended);
+        section.extra_xml_positions.clear();
+        section.page_height = Some(Twips(12000));
+        let mut writer = Writer::new(Vec::new());
+        section.to_xml(&mut writer).unwrap();
+        let bytes = writer.into_inner();
+        assert!(
+            bytes
+                .windows(b"<q:pgSz q:w='9000'/>".len())
+                .any(|bytes| bytes == b"<q:pgSz q:w='9000'/>")
+        );
+        assert!(
+            !bytes
+                .windows(b"urn:unused:".len())
+                .any(|bytes| bytes == b"urn:unused:")
+        );
+        assert!(
+            CT_SectPr::from_xml_fragment_checked(&bytes).is_err(),
+            "bare nested output still needs its real containing namespace frame"
+        );
+        let repeated = format!(
+            r#"<q:sectPr xmlns:q="{W_NS}"><q:pgSz q:w='9000'/><q:pgSz q:h='12000'/></q:sectPr>"#
+        );
+        assert!(
+            CT_SectPr::from_xml_fragment_checked(repeated.as_bytes()).is_err(),
+            "the checked reader never certifies duplicate known page leaves"
+        );
+        let reopened = f408_section_in_ordinary_document(&bytes);
+        assert_eq!(reopened.page_width, Some(Twips(9000)));
+        assert_eq!(reopened.page_height, Some(Twips(12000)));
+        let default_only = format!(r#"<sectPr xmlns="{W_NS}"><pgSz/></sectPr>"#);
+        let mut section = CT_SectPr::from_xml_fragment_checked(default_only.as_bytes()).unwrap();
+        section.page_height = Some(Twips(12000));
+        let mut writer = Writer::new(Vec::new());
+        section.to_xml(&mut writer).unwrap();
+        let bytes = writer.into_inner();
+        assert_eq!(
+            CT_SectPr::from_xml_fragment_checked(&bytes)
+                .unwrap()
+                .page_height,
+            Some(Twips(12000)),
+            "the retained default-only output is namespace-closed"
+        );
+        assert!(
+            CT_SectPr::from_xml_fragment_checked(b"<w:sectPr><w:pgSz w:h='12000'/></w:sectPr>")
+                .is_err(),
+            "an actually unbound Word prefix is not standalone input authority"
+        );
+        assert_eq!(
+            f408_section_in_ordinary_document(&bytes).page_height,
+            Some(Twips(12000))
+        );
+    }
+
+    #[test]
+    fn f408_actual_default_conflicts_and_unknown_public_raw_refuse_at_their_seats() {
+        let source =
+            format!(r#"<sectPr xmlns="{W_NS}" xmlns:q="{W_NS}"><pgSz q:w='9000'/></sectPr>"#);
+        let mut section = CT_SectPr::from_xml_fragment_checked(source.as_bytes()).unwrap();
+        // This ordinary public raw fragment genuinely depends on an unavailable
+        // old default. A claimed carrier default cannot authorize its rebinding.
+        section.extra_xml.push(b"<producer/>".to_vec());
+        section
+            .extra_xml_positions
+            .push(CT_SectPrRawPosition::Schema {
+                slot: 7,
+                occurrence: 0,
+            });
+        let mut writer = Writer::new(Vec::new());
+        assert!(matches!(
+            section.to_xml(&mut writer),
+            Err(OxmlError::InvalidValue(_))
+        ));
+        assert!(
+            writer
+                .get_ref()
+                .windows(b"<pgSz".len())
+                .any(|bytes| bytes == b"<pgSz"),
+            "the earlier genuine page seat was actually written"
+        );
+        let mut closed = section.clone();
+        *closed.extra_xml.last_mut().unwrap() = b"<producer xmlns='urn:local'/>".to_vec();
+        let mut writer = Writer::new(Vec::new());
+        closed.to_xml(&mut writer).unwrap();
+        assert!(
+            writer
+                .into_inner()
+                .windows(b"<producer xmlns='urn:local'/>".len())
+                .any(|bytes| bytes == b"<producer xmlns='urn:local'/>")
+        );
+    }
+
+    #[test]
+    fn f408_opaque_escape_keeps_cdata_splits_crlf_and_clone_legacy_bytes() {
+        let original =
+            b"<rdocxSectionLeaf family='not-data'>\r\n<![CDATA[a]]>b<!--kept--></rdocxSectionLeaf>";
+        let mut xml = format!(r#"<w:sectPr xmlns:w="{W_NS}">"#).into_bytes();
+        xml.extend_from_slice(original);
+        xml.extend_from_slice(b"</w:sectPr>");
+        let section = CT_SectPr::from_xml_fragment_checked(&xml).unwrap();
+        for legacy in [false, true] {
+            let mut clone = section.clone();
+            if legacy {
+                clone.extra_xml_positions.clear();
+            }
+            let mut writer = Writer::new(Vec::new());
+            clone.to_xml(&mut writer).unwrap();
+            let bytes = writer.into_inner();
+            assert_eq!(
+                bytes
+                    .windows(original.len())
+                    .filter(|bytes| *bytes == original)
+                    .count(),
+                1
+            );
+            assert!(
+                CT_SectPr::from_xml_fragment_checked(&bytes).is_err(),
+                "the checked standalone namespace boundary remains unchanged"
+            );
+            assert!(
+                f408_section_in_ordinary_document(&bytes)
+                    .page_width
+                    .is_none()
+            );
+        }
+    }
+
+    #[test]
+    fn f408_checked_data_rejects_duplicate_ordinals_and_malformed_projection() {
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}"><w:pgSz w:w='9000'/></w:sectPr>"#);
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let carrier = section
+            .extra_xml
+            .iter()
+            .find(|raw| raw.starts_with(b"<rdocxSectionLeaf "))
+            .unwrap()
+            .clone();
+        let mut duplicate = section.clone();
+        duplicate.extra_xml.push(carrier.clone());
+        duplicate.extra_xml_positions.clear();
+        assert!(matches!(
+            duplicate.to_xml(&mut Writer::new(Vec::new())),
+            Err(OxmlError::InvalidValue(_))
+        ));
+        let mut malformed = section.clone();
+        let selected = malformed
+            .extra_xml
+            .iter_mut()
+            .find(|raw| raw.starts_with(b"<rdocxSectionLeaf "))
+            .unwrap();
+        let position = selected
+            .windows(b"family=\"pgSz\"".len())
+            .position(|bytes| bytes == b"family=\"pgSz\"")
+            .unwrap();
+        selected[position + b"family=\"".len()] = b'X';
+        assert!(matches!(
+            malformed.to_xml(&mut Writer::new(Vec::new())),
+            Err(OxmlError::InvalidValue(_))
+        ));
+        assert_eq!(
+            section.page_width,
+            Some(Twips(9000)),
+            "DATA checks do not mutate the retained model"
+        );
+    }
+
+    #[test]
+    fn f408_retained_data_work_observes_real_reads_and_some_none_output() {
+        let xml = format!(
+            r#"<w:sectPr xmlns:w="{W_NS}"><w:pgSz w:w='9000' w:code='keep'/><w:cols><w:col w:w='2000'/></w:cols></w:sectPr>"#
+        );
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let raw = section
+            .extra_xml
+            .iter()
+            .find(|raw| raw.starts_with(b"<rdocxSectionLeaf "))
+            .unwrap();
+        let mut observation = (Vec::new(), 0usize, 0usize, false);
+        let decoded =
+            CT_SectPr::decode_section_leaf(raw, None, &mut observation, &mut None, &mut None)
+                .unwrap();
+        assert_eq!(decoded.0, 1);
+        assert!(!observation.0.is_empty());
+        assert!(observation.0.iter().all(|(before, after)| before <= after));
+        assert!(observation.1 > 0);
+        assert!(observation.2 >= observation.0.capacity() * std::mem::size_of::<(usize, usize)>());
+        let mut overflow = (Vec::new(), 0usize, usize::MAX, false);
+        assert!(
+            CT_SectPr::decode_section_leaf(raw, None, &mut overflow, &mut None, &mut None).is_err()
+        );
+        assert!(overflow.3);
+        assert_eq!(
+            overflow.0.len(),
+            1,
+            "the actual first attempted read survives numeric allocation overflow"
+        );
+        let mut none = Writer::new(Vec::new());
+        section.to_xml(&mut none).unwrap();
+        let operation = crate::text::WordOperationWork::empty();
+        let emission = operation.field_xml_emission();
+        let mut some = Writer::new(Vec::new());
+        section
+            .write_xml_role_in(
+                &mut some,
+                crate::text::XmlWriteRole::Publication,
+                None,
+                Some(&emission),
+            )
+            .unwrap();
+        assert_eq!(none.into_inner(), some.into_inner());
+    }
+
+    #[test]
+    fn q3727_width_only_page_records_preserve_payload_and_used_bindings() {
+        let section = |payload: &str, unused: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" {unused}><w:body><w:sectPr>{payload}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        for prefix in ["w", "q"] {
+            let payload = format!(r#"<{prefix}:pgSz {prefix}:w="12345"/>"#);
+            let original = section(&payload, "");
+            let incoming = section(&payload, r#"xmlns:r="urn:unused""#);
+            assert_eq!(original.page_width, Some(Twips(12345)));
+            assert_eq!(original.page_height, None);
+            assert_eq!(original.orientation, None);
+            assert_eq!(original.extra_xml.len(), 1);
+            assert_eq!(incoming.extra_xml.len(), 1);
+            assert_ne!(original.extra_xml, incoming.extra_xml);
+            let before = (original.clone(), incoming.clone());
+            assert!(!original.has_same_plain_page_size_record(&incoming));
+            assert!(!incoming.has_same_plain_page_size_record(&original));
+            assert!(original.is_unchanged_for_paragraph_edit(&incoming));
+            assert!(incoming.is_unchanged_for_paragraph_edit(&original));
+            assert_eq!((original.clone(), incoming.clone()), before);
+            for changed in [
+                payload.replace("12345", "12346"),
+                payload.replace("/>", &format!(r#" {prefix}:h="15840"/>"#)),
+                payload.replace("/>", &format!(r#" {prefix}:orient="portrait"/>"#)),
+                payload.replace("/>", r#" xmlns:x="urn:opaque" x:flag="keep"/>"#),
+                payload.replace(
+                    &format!("<{prefix}:pgSz"),
+                    &format!(r#"<{prefix}:pgSz xmlns:{prefix}="urn:foreign""#),
+                ),
+            ] {
+                let changed = section(&changed, "");
+                assert!(!original.is_unchanged_for_paragraph_edit(&changed));
+                assert!(!changed.is_unchanged_for_paragraph_edit(&original));
+            }
+        }
+    }
+
+    #[test]
+    fn q3308_plain_page_records_ignore_only_unused_capture_bindings() {
+        let section = |extra: &str, payload: &str| {
+            let xml = format!(
+                r#"<w:document xmlns:w="{W_NS}" {extra}><w:body><w:sectPr>{payload}</w:sectPr></w:body></w:document>"#
+            );
+            CT_Document::from_xml(xml.as_bytes())
+                .unwrap()
+                .body
+                .sect_pr
+                .unwrap()
+        };
+        let payload = r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"/>"#;
+        let original = section("", payload);
+        let edited = section(
+            r#"xmlns:r="urn:unused-r" xmlns:mc="urn:unused-mc" xmlns:wp="urn:unused-wp""#,
+            payload,
+        );
+        assert_eq!(original.extra_xml.len(), 1);
+        assert_eq!(edited.extra_xml.len(), 1);
+        assert_ne!(original.extra_xml, edited.extra_xml);
+        let before = (original.clone(), edited.clone());
+        assert!(original.has_same_plain_page_size_record(&edited));
+        assert!(!original.retains_only_canonical_page_size());
+        assert!(!edited.retains_only_canonical_page_size());
+        let mut work = SectionLeafWork::default();
+        let left = original
+            .qualified_plain_page_size_record(&original.extra_xml[0], &mut work, false)
+            .unwrap()
+            .unwrap();
+        let right = edited
+            .qualified_plain_page_size_record(&edited.extra_xml[0], &mut work, false)
+            .unwrap()
+            .unwrap();
+        assert!(matches!(left.7, std::borrow::Cow::Borrowed(_)));
+        assert!(matches!(right.7, std::borrow::Cow::Borrowed(_)));
+        assert_eq!(left.7, right.7);
+        assert_eq!(left.9, vec![("w".to_owned(), Some(W_NS.to_owned()))]);
+        assert_eq!(left.9, right.9);
+        assert!(!work.0.is_empty());
+        assert_eq!(
+            work.0.iter().map(|(start, end)| end - start).sum::<usize>(),
+            original.extra_xml[0].len() + edited.extra_xml[0].len()
+        );
+        assert!(work.1 > 0 && work.2 > 0);
+        assert!(!work.3);
+        assert_eq!((original.clone(), edited.clone()), before);
+        for payload in [
+            r#"<w:pgSz w:w="13000" w:h="15840" w:orient="portrait"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="landscape"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait" w:code="1"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait" xmlns:q="urn:authored"/>"#,
+            r#"<w:pgSz w:w="12240" w:h="15840" w:orient="portrait"></w:pgSz>"#,
+        ] {
+            let changed = section("", payload);
+            assert!(!original.has_same_plain_page_size_record(&changed));
+        }
+        let mut changed = edited.clone();
+        changed.page_width = Some(Twips(13000));
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed.extra_xml_positions[0] = CT_SectPrRawPosition::Schema {
+            slot: 4,
+            occurrence: 0,
+        };
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed.extra_xml[0] = String::from_utf8(changed.extra_xml[0].clone())
+            .unwrap()
+            .replace("ordinal=\"0\"", "ordinal=\"1\"")
+            .into_bytes();
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed.extra_xml[0].pop();
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed.extra_xml[0] = String::from_utf8(changed.extra_xml[0].clone())
+            .unwrap()
+            .replace(W_NS, "urn:foreign")
+            .into_bytes();
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        let mut changed = edited.clone();
+        changed
+            .extra_xml
+            .push(b"<x:keep xmlns:x='urn:opaque'/>".to_vec());
+        assert!(!original.has_same_plain_page_size_record(&changed));
+        assert!(!CT_SectPr::default_letter().has_same_plain_page_size_record(&edited));
+        let named = format!(r#"xmlns:q="{W_NS}""#);
+        let named_unused = format!(r#"xmlns:q="{W_NS}" xmlns:r="urn:unused""#);
+        let alias_payload = r#"<q:pgSz q:w="12240" q:h="15840" q:orient="portrait"/>"#;
+        let alias_original = section(&named, alias_payload);
+        let alias_edited = section(&named_unused, alias_payload);
+        assert_ne!(alias_original.extra_xml, alias_edited.extra_xml);
+        assert!(alias_original.has_same_plain_page_size_record(&alias_edited));
+        for (attribute, duplicate) in [
+            (r#"w:w="12240""#, r#"w:w="12240" q:w="12240""#),
+            (r#"w:h="15840""#, r#"w:h="15840" q:h="15840""#),
+            (
+                r#"w:orient="portrait""#,
+                r#"w:orient="portrait" q:orient="portrait""#,
+            ),
+        ] {
+            let mut left = section(&named, payload);
+            let mut right = section(&named_unused, payload);
+            for section in [&mut left, &mut right] {
+                let raw = String::from_utf8(section.extra_xml[0].clone()).unwrap();
+                assert_eq!(raw.matches(attribute).count(), 1);
+                section.extra_xml[0] = raw.replace(attribute, duplicate).into_bytes();
+            }
+            assert_eq!(left.extra_xml.len(), 1);
+            assert_eq!(left.extra_xml_positions, right.extra_xml_positions);
+            let before = (left.clone(), right.clone());
+            assert!(!left.has_same_plain_page_size_record(&right));
+            let mut work = SectionLeafWork::default();
+            let qualified = left
+                .qualified_plain_page_size_record(&left.extra_xml[0], &mut work, false)
+                .unwrap();
+            assert!(qualified.is_none());
+            assert!(!work.0.is_empty());
+            assert!(!work.3);
+            assert_eq!((left, right), before);
+        }
+    }
+
+    #[test]
+    fn f408_later_data_validation_keeps_the_real_earlier_writer_error() {
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}"><w:cols w:num='2'/></w:sectPr>"#);
+        let mut section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        section.header_refs.push(HdrFtrRef {
+            hdr_ftr_type: HdrFtrType::Default,
+            rel_id: "\0".to_owned(),
+        });
+        let mut ordinary = section.clone();
+        ordinary.extra_xml.clear();
+        ordinary.extra_xml_positions.clear();
+        ordinary.to_xml(&mut Writer::new(Vec::new())).unwrap();
+        // NUL is not an old semantic writer refusal. The actual standard sink
+        // obtains a real older root I/O error without injecting a fake Err.
+        let mut old_storage = [0u8; 0];
+        let mut old_writer = Writer::new(std::io::Cursor::new(old_storage.as_mut_slice()));
+        let old = ordinary.to_xml(&mut old_writer).unwrap_err();
+        assert_eq!(
+            old_writer.get_ref().position(),
+            0,
+            "the actual exhausted sink publishes no prefix"
+        );
+        assert!(old_writer.get_ref().get_ref().is_empty());
+        assert!(
+            matches!(&old, OxmlError::Io(error) if error.kind() == std::io::ErrorKind::WriteZero)
+                || matches!(&old, OxmlError::Xml(quick_xml::Error::Io(error)) if error.kind() == std::io::ErrorKind::WriteZero)
+        );
+        let raw = section
+            .extra_xml
+            .iter_mut()
+            .find(|raw| raw.starts_with(b"<rdocxSectionLeaf "))
+            .unwrap();
+        raw.pop();
+        assert!(
+            section.to_xml(&mut Writer::new(Vec::new())).is_err(),
+            "the later malformed DATA remains a genuine refusal"
+        );
+        let mut current_storage = [0u8; 0];
+        let mut current_writer = Writer::new(std::io::Cursor::new(current_storage.as_mut_slice()));
+        let current = section.to_xml(&mut current_writer).unwrap_err();
+        assert_eq!(
+            current_writer.get_ref().position(),
+            0,
+            "the actual exhausted sink publishes no prefix"
+        );
+        assert!(current_writer.get_ref().get_ref().is_empty());
+        assert_eq!(
+            std::mem::discriminant(&current),
+            std::mem::discriminant(&old)
+        );
+        assert_eq!(current.to_string(), old.to_string());
+    }
+
+    #[test]
+    fn f408_real_table_reserve_failure_keeps_the_prefix_and_dispatches_the_actual_header() {
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}"><w:pgSz w:w='9000'/></w:sectPr>"#);
+        let section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut required = Vec::new();
+        let mut columns = Vec::new();
+        let mut failure = None;
+        let mut rows =
+            section.section_leaf_outputs(&mut work, &mut required, &mut columns, &mut failure);
+        assert!(failure.is_none());
+        assert_eq!(rows.len(), 1);
+        let prefix = rows[0].5.as_ref().unwrap().clone();
+        let capacity = rows.capacity();
+        let initialized = work.1;
+        let allocated = work.2;
+        let error =
+            CT_SectPr::reserve_section_leaf_outputs(&mut rows, usize::MAX, &mut work).unwrap_err();
+        assert_eq!(rows.capacity(), capacity);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].5.as_ref().unwrap(), &prefix);
+        assert_eq!(work.1, initialized);
+        assert_eq!(work.2, allocated);
+        assert!(work.3);
+        let header = Some((rows[0].1, rows[0].2, rows[0].3, rows[0].4));
+        CT_SectPr::section_leaf_failure(&mut failure, rows[0].0, header, error, None, &mut work);
+        assert!(
+            CT_SectPr::section_leaf_failure_at(&mut failure, 2, None).is_ok(),
+            "a known page failure cannot be guessed onto the column seat"
+        );
+        assert!(CT_SectPr::section_leaf_failure_at(&mut failure, 1, None).is_err());
+        assert!(
+            failure.as_ref().unwrap().2.is_none(),
+            "the exact stored error was moved once at its real family seat"
+        );
+    }
+
+    #[test]
+    fn f408_real_read_reserve_failure_retains_actual_pairs_without_inventing_a_ledger() {
+        let raw = b"<first/><second/>";
+        let mut reader = Reader::from_reader(raw.as_slice());
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let before = reader.buffer_position() as usize;
+        assert!(matches!(reader.read_event().unwrap(), Event::Empty(_)));
+        let after = reader.buffer_position() as usize;
+        CT_SectPr::section_leaf_read_work(&mut work, before, after, &mut None).unwrap();
+        let prefix = work.0.clone();
+        let before = reader.buffer_position() as usize;
+        assert!(matches!(reader.read_event().unwrap(), Event::Empty(_)));
+        let after = reader.buffer_position() as usize;
+        let error = CT_SectPr::reserve_section_leaf_reads(&mut work, usize::MAX).unwrap_err();
+        assert_eq!(work.0, prefix);
+        assert!(work.3);
+        let mut failure = None;
+        CT_SectPr::section_leaf_failure(
+            &mut failure,
+            0,
+            None,
+            error,
+            Some((before, after)),
+            &mut work,
+        );
+        let ticket = failure.as_ref().unwrap();
+        assert!(
+            ticket.1.is_none(),
+            "an unavailable header is not a fabricated page or parent0"
+        );
+        assert_eq!(ticket.3, (1, after - before));
+        assert_eq!(
+            work.0, prefix,
+            "the actual unretained pair stays unqualified, never reconstructed into this exact pair Vec"
+        );
+        assert!(CT_SectPr::section_leaf_failure_at(&mut failure, 1, None).is_ok());
+        assert!(
+            failure.as_ref().unwrap().2.is_some(),
+            "unknown placement remains a pending whole-section refusal"
+        );
+    }
+
+    #[test]
+    fn f408_late_namespace_failure_and_unavailable_header_never_qualify_partial_data() {
+        let xml = format!(r#"<w:sectPr xmlns:w="{W_NS}"><w:pgSz w:w='9000'/></w:sectPr>"#);
+        let original = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let mut selected = original.clone();
+        let index = selected
+            .extra_xml
+            .iter()
+            .position(|raw| raw.starts_with(b"<rdocxSectionLeaf "))
+            .unwrap();
+        let end = start_tag_attributes(&selected.extra_xml[index]).unwrap().0;
+        selected.extra_xml[index].splice(
+            end..end,
+            br#" xmlns:a="urn:a" xmlns:b="&undefined;""#.iter().copied(),
+        );
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut header = None;
+        let mut lost = None;
+        let error = CT_SectPr::decode_section_leaf(
+            &selected.extra_xml[index],
+            None,
+            &mut work,
+            &mut header,
+            &mut lost,
+        )
+        .unwrap_err();
+        assert!(error.to_string().contains("undefined"));
+        assert!(work.3);
+        assert!(work.1 > 0);
+        assert!(work.2 > 0);
+        assert_eq!(header.map(|header| (header.0, header.1)), Some((1, 4)));
+        assert!(lost.is_none());
+        assert!(selected.to_xml(&mut Writer::new(Vec::new())).is_err());
+        let mut older = selected.clone();
+        older.header_refs.push(HdrFtrRef {
+            hdr_ftr_type: HdrFtrType::Default,
+            rel_id: "\0".to_owned(),
+        });
+        let mut old_reference = original.clone();
+        old_reference.header_refs = older.header_refs.clone();
+        old_reference.to_xml(&mut Writer::new(Vec::new())).unwrap();
+        // Preserve the real unbounded old Ok, then reach the older root write
+        // through a standard exhausted sink before any deferred DATA error.
+        let mut old_error_storage = [0u8; 0];
+        let mut old_error_writer =
+            Writer::new(std::io::Cursor::new(old_error_storage.as_mut_slice()));
+        let old_error = old_reference.to_xml(&mut old_error_writer).unwrap_err();
+        assert_eq!(
+            old_error_writer.get_ref().position(),
+            0,
+            "the actual exhausted sink publishes no prefix"
+        );
+        assert!(old_error_writer.get_ref().get_ref().is_empty());
+        assert!(
+            matches!(&old_error, OxmlError::Io(error) if error.kind() == std::io::ErrorKind::WriteZero)
+                || matches!(&old_error, OxmlError::Xml(quick_xml::Error::Io(error)) if error.kind() == std::io::ErrorKind::WriteZero)
+        );
+        assert!(older.to_xml(&mut Writer::new(Vec::new())).is_err());
+        let mut current_error_storage = [0u8; 0];
+        let mut current_error_writer =
+            Writer::new(std::io::Cursor::new(current_error_storage.as_mut_slice()));
+        let current_error = older.to_xml(&mut current_error_writer).unwrap_err();
+        assert_eq!(
+            current_error_writer.get_ref().position(),
+            0,
+            "the actual exhausted sink publishes no prefix"
+        );
+        assert!(current_error_writer.get_ref().get_ref().is_empty());
+        assert_eq!(
+            std::mem::discriminant(&current_error),
+            std::mem::discriminant(&old_error)
+        );
+        assert_eq!(old_error.to_string(), current_error.to_string());
+        let mut unknown = original.clone();
+        let raw = &mut unknown.extra_xml[index];
+        let at = raw
+            .windows(b"family=\"pgSz\"".len())
+            .position(|bytes| bytes == b"family=\"pgSz\"")
+            .unwrap();
+        raw.splice(
+            at..at + b"family=\"pgSz\"".len(),
+            b"family=\"&undefined;\"".iter().copied(),
+        );
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let mut header = None;
+        let mut lost = None;
+        assert!(
+            CT_SectPr::decode_section_leaf(
+                &unknown.extra_xml[index],
+                None,
+                &mut work,
+                &mut header,
+                &mut lost
+            )
+            .is_err()
+        );
+        assert!(header.is_none());
+        assert!(work.3);
+        let mut writer = Writer::new(Vec::new());
+        assert!(unknown.to_xml(&mut writer).is_err());
+        assert!(
+            !writer
+                .get_ref()
+                .windows(b"rdocxSectionLeaf".len())
+                .any(|bytes| bytes == b"rdocxSectionLeaf")
+        );
+        assert_eq!(original.page_width, Some(Twips(9000)));
+        assert_eq!(original.extra_xml_positions.len(), original.extra_xml.len());
+    }
+
+    #[test]
+    fn f408_actual_section_prefix_reaches_generated_and_started_owned_descendants() {
+        let page = "<q:pgSz q:w='9000' q:h='12000' w:vendor='kept'/>";
+        let invalid_order = format!(
+            r#"<q:sectPr xmlns:q="{W_NS}" xmlns:w="urn:foreign">{page}<q:footnotePr><q:numStart q:val="7"/></q:footnotePr><q:pgBorders><q:top q:val="single" q:sz="4"/></q:pgBorders><q:docGrid q:linePitch="300"/></q:sectPr>"#
+        );
+        assert!(
+            CT_SectPr::from_xml_fragment_checked(invalid_order.as_bytes()).is_err(),
+            "the old checked section sequence still rejects pgSz before footnotePr"
+        );
+        let xml = format!(
+            r#"<q:sectPr xmlns:q="{W_NS}" xmlns:w="urn:foreign"><q:footnotePr><q:numStart q:val="7"/></q:footnotePr>{page}<q:pgBorders><q:top q:val="single" q:sz="4"/></q:pgBorders><q:docGrid q:linePitch="300"/></q:sectPr>"#
+        );
+        let mut section = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        section.page_number = Some(CT_PageNumberType::new(8));
+        assert_eq!(section.footnote_pr.as_ref().unwrap().num_start, Some(7));
+        assert_eq!(
+            section
+                .page_borders
+                .as_ref()
+                .unwrap()
+                .top
+                .as_ref()
+                .unwrap()
+                .sz,
+            Some(4)
+        );
+        let mut writer = Writer::new(Vec::new());
+        section.to_xml(&mut writer).unwrap();
+        let bytes = writer.into_inner();
+        assert_eq!(
+            bytes
+                .windows(page.len())
+                .filter(|value| *value == page.as_bytes())
+                .count(),
+            1
+        );
+        let reopened = CT_SectPr::from_xml_fragment_checked(&bytes).unwrap();
+        assert_eq!(reopened.page_width, Some(Twips(9000)));
+        assert_eq!(reopened.footnote_pr.as_ref().unwrap().num_start, Some(7));
+        assert_eq!(reopened.page_number.as_ref().unwrap().start, Some(8));
+        assert_eq!(
+            reopened.doc_grid.as_ref().unwrap().line_pitch,
+            Some(Twips(300))
+        );
+        assert_eq!(
+            reopened
+                .page_borders
+                .as_ref()
+                .unwrap()
+                .top
+                .as_ref()
+                .unwrap()
+                .sz,
+            Some(4)
+        );
+        let operation = crate::text::WordOperationWork::empty();
+        let emission = operation.field_xml_emission();
+        let mut observed = Writer::new(Vec::new());
+        section
+            .write_xml_role_in(
+                &mut observed,
+                crate::text::XmlWriteRole::Publication,
+                None,
+                Some(&emission),
+            )
+            .unwrap();
+        assert_eq!(bytes, observed.into_inner());
+        // These are genuine started Word roots. Canonical owned snapshots do
+        // not inherit the foreign w declaration or alter the opaque attribute.
+        for raw in [
+            format!(
+                r#"<q:top xmlns:q="{W_NS}" xmlns:w="urn:edge-foreign" q:val="single" q:sz="4" w:opaque="same"><q:producer/></q:top>"#
+            ),
+            format!(
+                r#"<top xmlns="{W_NS}" xmlns:w="urn:edge-foreign" val="single" sz="4" w:opaque="same"><producer/></top>"#
+            ),
+        ] {
+            let mut changed = section.clone();
+            let edge = changed.page_borders.as_mut().unwrap().top.as_mut().unwrap();
+            edge.source_xml = Some(raw.as_bytes().to_vec());
+            edge.sz = Some(10);
+            let mut writer = Writer::new(Vec::new());
+            changed.to_xml(&mut writer).unwrap();
+            let output = writer.into_inner();
+            assert!(
+                output
+                    .windows(b"w:opaque=\"same\"".len())
+                    .any(|value| value == b"w:opaque=\"same\"")
+            );
+            assert!(
+                output
+                    .windows(b"urn:edge-foreign".len())
+                    .any(|value| value == b"urn:edge-foreign")
+            );
+            let reopened = CT_SectPr::from_xml_fragment_checked(&output).unwrap();
+            assert_eq!(
+                reopened
+                    .page_borders
+                    .as_ref()
+                    .unwrap()
+                    .top
+                    .as_ref()
+                    .unwrap()
+                    .sz,
+                Some(10)
+            );
+        }
+        let mut foreign = section.clone();
+        foreign
+            .page_borders
+            .as_mut()
+            .unwrap()
+            .top
+            .as_mut()
+            .unwrap()
+            .source_xml = Some(b"<q:top xmlns:q='urn:foreign' q:val='single'></q:top>".to_vec());
+        assert!(matches!(
+            foreign.to_xml(&mut Writer::new(Vec::new())),
+            Err(OxmlError::InvalidValue(_))
+        ));
+    }
+    fn q3219_section(children: &str) -> CT_SectPr {
+        let xml = format!(
+            r#"<w:document xmlns:w="{W_NS}" xmlns:q="{W_NS}" xmlns:x="urn:opaque"><w:body><w:sectPr>{children}</w:sectPr></w:body></w:document>"#
+        );
+        CT_Document::from_xml(xml.as_bytes())
+            .unwrap()
+            .body
+            .sect_pr
+            .unwrap()
+    }
+
+    #[test]
+    fn q3219_source_columns_close_locally_without_rebinding_the_section() {
+        let payload = "<w:cols w:num='2' w:equalWidth='0'><w:col w:w='120'/><w:col w:w='240'/><x:opaque xmlns:w='urn:inner'><w:opaque w:keep='literal'/><n xmlns='urn:default'><n xmlns=''/></n></x:opaque><!--keep--></w:cols>";
+        let section = q3219_section(&format!(
+            "<q:before q:keep='one'/>{payload}<q:after q:keep='two'/>"
+        ));
+        let before = section.clone();
+        let context = [("q", W_NS), ("w", "urn:foreign"), ("x", "urn:opaque")];
+        let mut writer = Writer::new(Vec::new());
+        section
+            .write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+            )
+            .unwrap();
+        let output = writer.into_inner();
+        let text = std::str::from_utf8(&output).unwrap();
+        let expected = payload.replacen('>', &format!(" xmlns:w=\"{W_NS}\">"), 1);
+        assert!(text.contains(&expected), "{text}");
+        assert_eq!(text.matches(&format!("xmlns:w=\"{W_NS}\"")).count(), 1);
+        let mut reader = Reader::from_reader(output.as_slice());
+        let Event::Start(root) = reader.read_event().unwrap() else {
+            panic!("actual section root")
+        };
+        let declarations = crate::text::raw_namespace_declarations(&root, None).unwrap();
+        assert!(
+            !declarations
+                .iter()
+                .any(|(prefix, uri)| prefix == "w" && uri == W_NS)
+        );
+        assert!(text.contains("q:keep='one'") && text.contains("q:keep='two'"));
+        assert_eq!(section, before);
+
+        let compatible = [("w", W_NS), ("q", W_NS), ("x", "urn:opaque")];
+        let mut writer = Writer::new(Vec::new());
+        section
+            .write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&compatible),
+            )
+            .unwrap();
+        assert!(
+            std::str::from_utf8(writer.get_ref())
+                .unwrap()
+                .contains(payload)
+        );
+        // A real foreign-w section attribute and an already locally closed leaf
+        // remain a distinct no-conflict input, not permission to hoist Word w.
+        let xml = format!(
+            r#"<q:document xmlns:q="{W_NS}" xmlns:w="urn:foreign"><q:body><q:sectPr w:stamp='literal'><w:cols xmlns:w="{W_NS}" w:num='1'><w:col w:w='120'/></w:cols></q:sectPr></q:body></q:document>"#
+        );
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let local = document.body.sect_pr.as_ref().unwrap();
+        let mut writer = Writer::new(Vec::new());
+        local
+            .write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+            )
+            .unwrap();
+        let text = std::str::from_utf8(writer.get_ref()).unwrap();
+        // Source received this real destination frame. Check qualified data,
+        // not the source quote delimiter normalized by the existing root writer.
+        let qualified = format!(
+            r#"<destination xmlns:q="{W_NS}" xmlns:w="urn:foreign" xmlns:x="urn:opaque">{text}</destination>"#
+        );
+        let mut reader = quick_xml::NsReader::from_reader(qualified.as_bytes());
+        let mut stamps = 0;
+        loop {
+            let (namespace, event) = reader
+                .read_resolved_event()
+                .unwrap_or_else(|error| panic!("{error}: {text}"));
+            match event {
+                Event::Start(root) | Event::Empty(root)
+                    if root.local_name().as_ref() == b"sectPr" =>
+                {
+                    assert_eq!(
+                        namespace,
+                        quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                            W_NS.as_bytes()
+                        )),
+                        "{text}"
+                    );
+                    for attribute in root.attributes() {
+                        let attribute = attribute.unwrap_or_else(|error| panic!("{error}: {text}"));
+                        if attribute.key.as_ref() == b"w:stamp" {
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            assert_eq!(
+                                namespace,
+                                quick_xml::name::ResolveResult::Bound(quick_xml::name::Namespace(
+                                    b"urn:foreign"
+                                )),
+                                "{text}"
+                            );
+                            assert_eq!(local.as_ref(), b"stamp", "{text}");
+                            assert_eq!(
+                                attribute
+                                    .decoded_and_normalized_value(
+                                        quick_xml::XmlVersion::Implicit1_0,
+                                        root.decoder()
+                                    )
+                                    .unwrap(),
+                                "literal",
+                                "{text}"
+                            );
+                            stamps += 1;
+                        }
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(stamps, 1, "{text}");
+        assert!(text.contains(&format!(r#"<w:cols xmlns:w="{W_NS}" w:num='1'>"#)));
+    }
+
+    #[test]
+    fn q3219_completed_row_closure_is_atomic_and_moves_real_column_intervals() {
+        for payload in [
+            "<w:cols/>",
+            "<w:cols w:num='2'><w:col w:w='120'/><w:col w:w='240'/></w:cols>",
+        ] {
+            for change in [0, 1, 2, 3] {
+                let mut section = q3219_section(payload);
+                if !section.columns.as_ref().unwrap().columns.is_empty() {
+                    let columns = section.columns.as_mut().unwrap();
+                    match change {
+                        0 => {}
+                        1 => columns.columns[0].width = Some(Twips(130)),
+                        2 => columns.columns.push(CT_Column {
+                            width: Some(Twips(360)),
+                            space: None,
+                        }),
+                        3 => {
+                            columns.columns.pop();
+                        }
+                        _ => unreachable!(),
+                    }
+                }
+                let mut work = (Vec::new(), 0, 0, false);
+                let mut required = Vec::new();
+                let mut intervals = Vec::new();
+                let mut failure = None;
+                let mut rows = section.section_leaf_outputs(
+                    &mut work,
+                    &mut required,
+                    &mut intervals,
+                    &mut failure,
+                );
+                assert!(failure.is_none());
+                let row = rows.iter_mut().find(|row| row.1 == 2).unwrap();
+                let old = row.5.as_ref().unwrap().clone();
+                let header = (row.0, row.1, row.2, row.3, row.4);
+                let required_index = required
+                    .iter()
+                    .position(|(index, _)| *index == row.0)
+                    .unwrap();
+                let interval_index = intervals.iter().position(|(index, _)| *index == row.0);
+                let old_intervals = interval_index
+                    .map(|index| intervals[index].1.clone())
+                    .unwrap_or_default();
+                let planned = vec![
+                    ("q".to_owned(), W_NS.to_owned()),
+                    ("w".to_owned(), "urn:foreign".to_owned()),
+                ];
+                assert!(
+                    CT_SectPr::close_source_columns_row(
+                        row,
+                        &mut required[required_index].1,
+                        (&planned, &planned),
+                        interval_index.map(|index| &mut intervals[index].1),
+                        &mut work,
+                        &mut None
+                    )
+                    .unwrap()
+                );
+                assert_eq!((row.0, row.1, row.2, row.3, row.4), header);
+                let current = row.5.as_ref().unwrap();
+                let delta = current.len() - old.len();
+                let mut reader = Reader::from_reader(old.as_slice());
+                let event = reader.read_event().unwrap();
+                let empty = matches!(event, Event::Empty(_));
+                let at = reader.buffer_position() as usize - if empty { 2 } else { 1 };
+                assert_eq!(&current[..at], &old[..at]);
+                assert_eq!(&current[at + delta..], &old[at..]);
+                assert_eq!(
+                    &current[at..at + delta],
+                    format!(" xmlns:w=\"{W_NS}\"").as_bytes()
+                );
+                assert!(
+                    !required[required_index]
+                        .1
+                        .iter()
+                        .any(|(prefix, _)| prefix == "w")
+                );
+                if let Some(index) = interval_index {
+                    assert_eq!(intervals[index].1.len(), old_intervals.len());
+                    for ((item, range, direct), (old_item, previous, old_direct)) in
+                        intervals[index].1.iter().zip(&old_intervals)
+                    {
+                        assert_eq!((*item, *direct), (*old_item, *old_direct));
+                        assert_eq!(&current[range.clone()], &old[previous.clone()]);
+                        assert_eq!(range.start, previous.start + delta);
+                        assert_eq!(range.end, previous.end + delta);
+                    }
+                }
+                assert!(!work.3 && !work.0.is_empty() && work.1 > 0 && work.2 > 0);
+            }
+        }
+        // A real numeric observation overflow retains its attempted read and
+        // leaves the successful row, requirements and geometry uncommitted.
+        let section = q3219_section("<w:cols><w:col w:w='120'/></w:cols>");
+        for fault in ["unresolved", "malformed", "crossing", "overflow"] {
+            let mut work = (Vec::new(), 0, 0, false);
+            let mut requirements = Vec::new();
+            let mut geometry = Vec::new();
+            let mut rows = section.section_leaf_outputs(
+                &mut work,
+                &mut requirements,
+                &mut geometry,
+                &mut None,
+            );
+            let row = rows.iter_mut().find(|row| row.1 == 2).unwrap();
+            let needed = &mut requirements
+                .iter_mut()
+                .find(|(index, _)| *index == row.0)
+                .unwrap()
+                .1;
+            let columns = &mut geometry
+                .iter_mut()
+                .find(|(index, _)| *index == row.0)
+                .unwrap()
+                .1;
+            match fault {
+                "unresolved" => needed[0].1 = None,
+                "malformed" => {
+                    row.5.as_mut().unwrap().pop();
+                }
+                "crossing" => columns[0].1 = 0..row.5.as_ref().unwrap().len(),
+                "overflow" => work.1 = usize::MAX,
+                _ => unreachable!(),
+            }
+            let bytes = row.5.as_ref().unwrap().clone();
+            let needs = needed.clone();
+            let spans = columns.clone();
+            let planned = vec![("w".to_owned(), "urn:foreign".to_owned())];
+            let result = CT_SectPr::close_source_columns_row(
+                row,
+                &mut *needed,
+                (&planned, &planned),
+                Some(&mut *columns),
+                &mut work,
+                &mut None,
+            );
+            if fault == "overflow" {
+                assert!(result.is_err() && work.3);
+            } else {
+                assert!(!result.unwrap());
+            }
+            assert_eq!(row.5.as_ref().unwrap(), &bytes);
+            assert_eq!(needed, &needs);
+            assert_eq!(columns, &spans);
+        }
+    }
+
+    #[test]
+    fn q3219_unrelated_raw_and_other_family_failures_are_not_closed() {
+        let context = [("q", W_NS), ("w", "urn:foreign"), ("x", "urn:opaque")];
+        let raw = q3219_section("<w:pgNumType w:start='12'/><w:pgNumType w:start='27'/><w:cols/>");
+        let mut writer = Writer::new(Vec::new());
+        assert!(
+            raw.write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context)
+            )
+            .is_err()
+        );
+        let page = q3219_section("<w:pgSz w:w='12000'/>");
+        let mut writer = Writer::new(Vec::new());
+        assert!(
+            page.write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context)
+            )
+            .is_err()
+        );
+        let columns = q3219_section("<w:cols><w:col w:w='120'/></w:cols>");
+        let mut writer = Writer::new(Vec::new());
+        assert!(
+            columns
+                .write_xml_role(
+                    &mut writer,
+                    crate::text::XmlWriteRole::Publication,
+                    Some(&context)
+                )
+                .is_err()
+        );
+        let xml = format!(
+            r#"<x:sectPr xmlns:x="{W_NS}" xmlns:corpus="urn:s91:corpus" corpus:stamp="opaque-attribute"><x:pgSz x:w="12240"/><corpus:keep key="one"/></x:sectPr>"#
+        );
+        let opaque = CT_SectPr::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+        let mut ordinary = Writer::new(Vec::new());
+        opaque.to_xml(&mut ordinary).unwrap();
+        let ordinary = ordinary.into_inner();
+        assert!(String::from_utf8_lossy(&ordinary).contains("<corpus:keep key=\"one\"/>"));
+        // Q3224 supports this ordinary root-owned corpus. Its genuine detached
+        // Publication refusal remains a separate role/context operation.
+        let reopened = f408_section_in_ordinary_document(&ordinary);
+        let detached_context = [("w", W_NS), ("x", W_NS), ("corpus", "urn:s91:corpus")];
+        let mut writer = Writer::new(Vec::new());
+        assert_eq!(
+            reopened
+                .write_xml_role(
+                    &mut writer,
+                    crate::text::XmlWriteRole::Publication,
+                    Some(&detached_context)
+                )
+                .unwrap_err()
+                .to_string(),
+            "invalid value: retained raw XML namespace meaning would change"
+        );
+        let mut exhausted = [];
+        let mut writer = Writer::new(std::io::Cursor::new(exhausted.as_mut_slice()));
+        let error = columns
+            .write_xml_role(
+                &mut writer,
+                crate::text::XmlWriteRole::Source,
+                Some(&context),
+            )
+            .unwrap_err();
+        assert!(
+            matches!(error, OxmlError::Io(ref error) if error.kind() == std::io::ErrorKind::WriteZero)
+        );
+        assert_eq!(writer.get_ref().position(), 0);
     }
 }

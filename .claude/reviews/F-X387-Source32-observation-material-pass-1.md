@@ -1,0 +1,11 @@
+# F-X387 Source32 observation material pass 1
+
+Genuine independent INT review of the unapplied observation proposal. This reviewer authored no F387 product or proposed observation. Defects: 0. Smells: 0. Nitpicks: 0.
+
+Authenticated all3 members of `.claude/scratch/F-X387-Source31-two-frontiers-causal1-20261130/MANIFEST.json`, SHA256d79dbf4597b7035e5faaca4436d52c11af0988fdebd475c7c13fd96a129a2afd, and read the complete source-cited proposal against frozen Source31 source3b65b746 and its actual340-member execution. This review does not identify a product cause or qualify unperformed execution.
+
+The observation gap is concrete. `crates/rdocx/src/comparison.rs:43648` reports only found0, without the enclosing/depth partner or candidate gate. The healthy reconciliation at `crates/rdocx/src/comparison.rs:43723` returns only the aggregate correlation error. The lookup at15235 and full-proof/payload comparison at15275 are possible causes, not observed first failures. Changing a product guard on these logs would lack causal evidence.
+
+The proposed two existing-test scopes retain their real inputs, one qualification or reconciliation call, exact assertions and execution order. Actual geometry, counts and static stages suffice. Option values must come from their existing single evaluation. Full-proof mismatch must preserve the old short circuit and leave payload comparison unvisited. The proposal explicitly excludes speculative tuple decomposition, another parser/read/getter, altered authority, allowance or expectation. Existing test instrumentation may be activated only within those two actual calls, with Result retained and activation disabled before the unchanged unwrap. Temporary observation cannot qualify product work or resource bounds.
+
+Require exact Source31 beforeimages and inverses, complete shipping and both test-function restoration proof, no new selector/helper/framework or private payload output, different applied review and a separate finite8 runtime grant. Existing13 passing functions retain only exact unchanged-semantic applicability. Neither remaining failure, later negative partner nor broader lifecycle is relabelled. Inherited instrumentation cleanup and every HLD/scoped/LOCAL/final obligation remain due. END material review, no remediation or execution.

@@ -1,6 +1,7 @@
 //! Native inventory and bounded replacement of Word building blocks.
 
 use std::collections::HashSet;
+use std::sync::Arc;
 
 use oxml_opc::OpcPackage;
 use oxml_opc::relationship::rel_types;
@@ -328,7 +329,7 @@ fn valid_guid(value: &str) -> bool {
 impl Document {
     /// Inventory relationship-owned glossary entries in source order.
     pub fn building_blocks(&self) -> Result<Vec<BuildingBlockInfo>> {
-        let Some(glossary) = self.glossary.as_ref() else {
+        let Some(glossary) = self.glossary.as_deref() else {
             return Ok(Vec::new());
         };
         let part_name = self
@@ -361,6 +362,7 @@ impl Document {
         let part = candidate
             .glossary
             .as_mut()
+            .map(Arc::make_mut)
             .and_then(|glossary| glossary.doc_parts.get_mut(ordinal))
             .ok_or_else(|| Error::Other("stale building block ordinal".to_owned()))?;
         if facade_block(part).body != block.body {
@@ -440,7 +442,7 @@ impl Document {
             rel_types::GLOSSARY_DOCUMENT,
             oxml_opc::content_types::WORD_GLOSSARY,
         )?;
-        self.glossary = Some(CT_GlossaryDocument::new()?);
+        self.glossary = Some(Arc::new(CT_GlossaryDocument::new()?));
         self.glossary_part_name = Some(part.clone());
         self.glossary_dirty = true;
         Ok(part)
@@ -454,6 +456,7 @@ impl Document {
         let glossary = self
             .glossary
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other("glossary model is missing".to_owned()))?;
         if glossary
             .doc_parts
@@ -488,7 +491,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         candidate.ensure_glossary_staged()?;
         let ordinal = candidate.add_building_block_staged(part, block)?;
         let reopened = candidate.prepare_and_reopen_staged()?;
@@ -515,7 +518,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let part_name = candidate.ensure_glossary_staged()?;
         let content = fragment.import_content_staged(
             &mut candidate,
@@ -574,7 +577,7 @@ impl Document {
             ));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let content = fragment.import_content_staged(
             &mut candidate,
             &entry.glossary_part,
@@ -585,6 +588,7 @@ impl Document {
         let glossary = candidate
             .glossary
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other("glossary model is missing".to_owned()))?;
         if glossary
             .doc_parts
@@ -619,6 +623,7 @@ impl Document {
         candidate
             .glossary
             .as_mut()
+            .map(Arc::make_mut)
             .ok_or_else(|| Error::Other("glossary model is missing".to_owned()))?
             .doc_parts
             .remove(entry.ordinal);
@@ -634,7 +639,7 @@ impl Document {
     pub fn building_block_fragment(&self, entry: &BuildingBlockInfo) -> Result<DocumentFragment> {
         self.checked_building_block(entry)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let xml = candidate
             .package
             .get_part(&entry.glossary_part)
@@ -827,7 +832,8 @@ fn word_value(local: &str, value: &str) -> rdocx_oxml::error::Result<Vec<u8>> {
     let mut writer = quick_xml::Writer::new(Vec::new());
     let mut element = quick_xml::events::BytesStart::new(format!("w:{local}"));
     element.push_attribute(("xmlns:w", rdocx_oxml::namespace::W_NS));
-    element.push_attribute(("w:val", value));
+    let escaped = crate::escape_word_attribute(value);
+    element.push_attribute(("w:val".as_bytes(), escaped.as_bytes()));
     writer.write_event(quick_xml::events::Event::Empty(element))?;
     Ok(writer.into_inner())
 }
@@ -860,7 +866,8 @@ fn updated_word_value(parent: &[u8], local: &str, value: &str) -> Result<Vec<u8>
             }
             let key = std::str::from_utf8(attribute.key.as_ref())
                 .map_err(|error| Error::Other(error.to_string()))?;
-            replacement.push_attribute((key, value));
+            let escaped = crate::escape_word_attribute(value);
+            replacement.push_attribute((key.as_bytes(), escaped.as_bytes()));
             seen = true;
         } else {
             replacement.push_attribute(attribute);

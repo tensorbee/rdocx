@@ -331,6 +331,8 @@ pub(crate) struct ParagraphNavigation {
     pub omitted_by_table: bool,
     pub level: Option<u32>,
     pub text: String,
+    /// Logical accepted display for actual joined parts, without changing physical facts.
+    pub joined_text: Option<String>,
     pub style: Option<String>,
     pub suppressed_numbering: bool,
     pub accepted_runs: usize,
@@ -464,7 +466,7 @@ impl WordLayoutResult {
                     node,
                     path,
                     facts.level,
-                    facts.text.as_str(),
+                    facts.joined_text.as_deref().unwrap_or(facts.text.as_str()),
                     facts.style.as_deref(),
                     self.paragraph_numbering(node),
                     self.paragraph_pages.get(&node).copied(),
@@ -490,7 +492,7 @@ impl WordLayoutResult {
         Some((
             self.source_node(node)?,
             facts.level,
-            facts.text.as_str(),
+            facts.joined_text.as_deref().unwrap_or(facts.text.as_str()),
             facts.style.as_deref(),
             self.paragraph_numbering(node),
             self.paragraph_pages.get(&node).copied(),
@@ -728,10 +730,12 @@ pub fn layout_document_deterministic(input: &LayoutInput) -> Result<LayoutResult
 ///
 /// This hidden facade hook keeps caller-width measurement on the same font,
 /// paragraph, table, media, and numbering path as whole-document layout.
+/// `content` is the actual body slot reference. Only a slot of `input`
+/// itself qualifies for its physical singleton role.
 #[doc(hidden)]
 pub fn measure_content_deterministic(
     input: &LayoutInput,
-    content: &BodyContent,
+    content: &std::sync::Arc<BodyContent>,
     available_width: f64,
     related_story_scope: Option<&str>,
 ) -> Result<(f64, Vec<Diagnostic>)> {

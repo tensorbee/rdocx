@@ -1,0 +1,39 @@
+# F-X355 current owner-emission seam contract review, pass 1
+
+Result: **0 defects, 0 smells, 0 nitpicks**.
+
+This independent review covers the factual current-seam investigation and its explicitly unapproved direct-paragraph milestone. It does not approve a public API, source implementation or full F355 contract. I inspected the retained custody handovers, current canonical writer/replay callers, proposed signatures and sole draft. No compiler, test, probe, Git operation or product/document edit was performed.
+
+## Current source and dependency boundary
+
+All seven canonical product source pins in SOURCE-PINS match the inspected files, including Native document `6ba15d67`, lower document `3863ab1f`, text `77b779b1` and paragraph properties `66decbf9`. The three pinned custody handovers also match. The investigation's original plan/status hashes are historical snapshots, not assertions that those mutable metadata files are unchanged after Q376. The active sole draft now explicitly records F342 LOCAL integration and Root's ancestry verification while retaining F355 pending/draft and B1/B2 open. I do not independently reassert Git ancestry from source hashes. Evidence: `.claude/scratch/F-X355-current-design-20261120/HANDOVER.md:9`, `:11` and `.claude/plans/F-X355-design.md:152` through line 154.
+
+## Actual seam and signatures
+
+The located producer route is real. MainPartBlocks selects current items, separately qualifies reuse, and uses successful-read, model-origin or ordinary child emission. Scoped paths retain the actual operation and reserve cache copies. Final assembly uses actual Source composition. Evidence: `crates/rdocx/src/document.rs:11639`, `:11683`, `:11718`, `:11736`, `:11751` and `:11839`. The lower model route validates origins before admission/registration and the writer lease, then admits actual emitted bytes. The returned-read route first checks its Source and returned read facts before selecting the physical body-slot mappings. Evidence: `crates/rdocx-oxml/src/document.rs:6806` and `:6965`.
+
+The existing ancestor argument cannot inject prospective owner declarations safely. Its writer censuses borrowed frames and establishes actual ancestor scopes before item emission. The real paragraph writer merges retained root records, qualifies the actual start, establishes its own bindings and then emits descendants. Both its Empty route and ordinary Start route need the proposed own-start treatment. Evidence: `crates/rdocx-oxml/src/document.rs:14638`, `:14656`, `:14713` and `crates/rdocx-oxml/src/text.rs:22331`, `:22343`, `:22364`, `:22374`, `:22381`.
+
+All public types named by the three proposed signatures actually exist, including ScopedWordSource, ScopedWordOperation, BodyContent and CT_Document. The proposed lifetime/origin argument shapes correspond to the existing methods. Doc-hidden visibility would still add three public methods. Separate methods preserve existing signatures, but do not themselves qualify the new behavior for SemVer or compatibility. Evidence: `crates/rdocx-oxml/src/document.rs:5749`, `:6052`, `:6806`, `:6965`, `:10167`, `:14204` and `.claude/scratch/F-X355-current-design-20261120/HANDOVER.md:35` through line 76.
+
+The proposed domain is explicitly a direct BodyContent::Paragraph. Table, control and raw items must retain existing routes rather than acquiring apparent own-root support. The investigation supplies this restriction and requires existing error ordering. It does not yet specify an executable unsupported-kind error contract, precedence between new declaration errors and existing origin/read/model failures, or compatibility test results. Those are choices to settle with the exact API disposition before implementation selection, not already earned behavior. Likewise, `xmlns`/`xmlns:prefix` names and decoded URI values are proposed declaration inputs, distinct from ancestors. Duplicate/conflict validation, escaping, reserved bindings and foreign Word-role handling must use actual writer/replay policy, not an ad hoc ambient overlay. Existing replay's concrete conflict branch is at `crates/rdocx/src/document.rs:4995`. The proposal states these obligations at `.claude/scratch/F-X355-current-design-20261120/HANDOVER.md:72` and `:74`, without claiming they are implemented.
+
+## Correspondence, work and remaining gates
+
+Current replay matches retained logical facts against candidate XML spans. Neither ModeledOwnerSpan nor its scanner carries a current model reference. Flush still serializes before replay and installs output later. A producer association from the actual emitted block to its root paragraph is therefore a coherent bounded direction. It is not authority to identify nested owners by text, local name or parallel ordinal. Evidence: `crates/rdocx/src/document.rs:3382`, `:3394`, `:3651`, `:4829` and `:33177`.
+
+The root-only receipt and injection mechanism remains proposed. Its coverage must explicitly exclude nested targets, reused blocks without actual producer handback and full-document fallback. Complete lower-start receipts, lifetime coverage and any cross-crate carrier are not established by the three signatures. Current reuse/fallback branches are substantive at `crates/rdocx/src/document.rs:11683` and `:11799`. The investigation expressly keeps these obligations open at `.claude/scratch/F-X355-current-design-20261120/HANDOVER.md:31`, `:80` and `:82`. This does not close A5 or B1.
+
+Scoped emission can retain the existing operation, but actual conservative output, receipt storage, final output, generated declaration syntax and second cache copies still need producer-side accounting. Ordinary paragraph emission currently creates its own model-field work at `crates/rdocx-oxml/src/text.rs:22327`. Calling that ordinary path twice is not evidence of a shared two-pass bound. The investigation explicitly flags that gap and forbids renewed input credit, prepaid planned bytes, quota expansion or retries at `.claude/scratch/F-X355-current-design-20261120/HANDOVER.md:90` through line 94. This is an unresolved B2 proof, not a demonstrated resource violation or feasibility result.
+
+Property provenance is correctly separated from root scope. The current helper only suppresses a qualified Word declaration in Publication role and preserves Source/foreign controls. It cannot justify deleting arbitrary retained property declarations, including the V7/V9 child-local binding. Evidence: `crates/rdocx-oxml/src/text.rs:30781` through its role/name/declaration checks, and `.claude/scratch/F-X355-current-design-20261120/HANDOVER.md:84` through line 86. The mapped-removal alternative therefore still needs exact generated-origin ranges from actual producers.
+
+The proposed representative controls appropriately require current F342-composed V4, V6/V8 rebinding and V7/V9 lexical preservation, ordinary/scoped variants, namespace aliases, BOM displacement, ambiguity, foreign/sticky refusal and late failures. These are future controls, not current RED/GREEN or provider completion evidence. Full nested/reuse/fallback/related-part coverage, source/resource and generated-property provenance remain hard gates. Evidence: `.claude/scratch/F-X355-current-design-20261120/HANDOVER.md:94` through line 102 and `.claude/plans/F-X355-design.md:71`, `:103`, `:107`, `:130`, `:132`.
+
+## Findings and selection disposition
+
+- Defects: 0.
+- Smells: 0.
+- Nitpicks: 0.
+
+The investigation accurately locates the current foundation and keeps its missing guarantees explicit. It is suitable for INT disposition of the bounded representative direction. It is not a complete source-ready or approved public API contract. Exact new-method domain/error/compatibility disposition, real root receipt and ordinary/scoped two-pass accounting must be selected and proved without weakening the remaining gates. F355 remains pending/draft, with B1/B2 open.

@@ -1,0 +1,31 @@
+# F-X378 Q118 old-owner reference handoff contract pass 1
+
+Independent bounded static contract review of the proposed operation-local old-A reference-to-new-B handoff. This is not a whole-feature microscope or approval of unfinished implementation. No Cargo, native fixture, Source execution or runtime qualification was performed.
+
+## Source pins
+
+The inspected F378 worker is `/Users/atulsharma/Documents/projects/tensorbee/rdocx-s961-f-x378-codex`. Its `crates/rdocx/src/field.rs` SHA-256 is `8c8b460f0b6f7afcf0b6a9460091f57533096ed9a17b48cedaed55c575d60534`. The sole canonical `.claude/plans/F-X378-design.md` SHA-256 at review is `cf33e49dfedf27691219e86c5d70ba2a7d1c7a6ba894832f2b9fdf6a4ab67956`. Citations to product files below refer to that inspected worker state. The proposal is assessed as the stated contract, not as already implemented code.
+
+## Findings
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+The conditional occurrence-based proposal addresses the supported original-key ambiguity. Existing `collect_body_reference_edits` looks up the current local hyperlink anchor or instruction operand in `remap.bookmark_names` at `crates/rdocx/src/field.rs:17694`, `crates/rdocx/src/field.rs:17702` and `crates/rdocx/src/field.rs:17729`. It cannot by itself distinguish an original A reference already transformed to B from an original B reference which now requires C. Retaining each actual original reference occurrence, its physical imported owner and clone path, the actual per-owner completed A map, and final A output provides the necessary discriminant. Apply B only to the original target newly owned by B after the existing owning precedence. This is consistent with the original-key and no-global-remap requirements at `.claude/plans/F-X378-design.md:377` and the retained actual A result requirement at `.claude/plans/F-X378-design.md:381`.
+
+The existing qualified local anchor, simple-field and grouped complex-field grammar supplies the bounded recognition policy at `crates/rdocx/src/field.rs:16877` and `crates/rdocx/src/field.rs:17679`. A substantive reference-only traversal may share that grammar. Calling the entire identity remapper on current A XML would also visit definition identities at `crates/rdocx/src/field.rs:17249` and would lose original-target identity. The proposal expressly excludes that operation.
+
+Complex-field correspondence must compare the predicted concatenated logical instruction while retaining the actual physical carrier and field-stack correspondence. A successful existing A remap writes the whole updated instruction into the first retained text span and empties its later spans at `crates/rdocx/src/field.rs:17731`. Text and CDATA are accumulated as the logical instruction at `crates/rdocx/src/field.rs:17307` and `crates/rdocx/src/field.rs:17320`. Consequently, equal original and current carrier text or original byte positions are not valid preconditions. The proposed logical prediction plus physical correspondence can accommodate this actual A transformation without replaying it. Kind, count, order and owner identity must be checked against real current A occurrences, including the no-edit census when new B names exist.
+
+Retaining inert pre-transform input and already available operation-local correspondence does not itself perform a new parse or Source operation. New parsing and fallible transport remain after the complete old A prefix, as required by `.claude/plans/F-X378-design.md:304` and `.claude/plans/F-X378-design.md:310`. The proposal preserves the stronger no-new-B condition by skipping its parser when new B names are empty. An empty actual edit set must also skip producer, read and publication work. Actual changed main content requires the real final Source and conditional typed reread, with unchanged A content retained, consistent with `.claude/plans/F-X378-design.md:381` and `.claude/plans/F-X378-design.md:385`.
+
+## Scoped comments remain pending
+
+The actual allocator clones the source comment model at `crates/rdocx/src/comments.rs:1316`, updates its identity and paragraph identities at `crates/rdocx/src/comments.rs:1318`, and appends the resulting model at `crates/rdocx/src/comments.rs:1326`. Thus a comments handoff must prove logical reference occurrence and owner correspondence through actual model serialization. Original-source byte equality is not established by that clone.
+
+There is a genuine scoped comments producer inside the private `flush_dirty_related_story_models_in` method at `crates/rdocx/src/document.rs:34609`. Its scoped branch produces from the actual reader Source or existing writer inputs at `crates/rdocx/src/document.rs:34753`, then retains and finishes that Source at `crates/rdocx/src/document.rs:34770`. Actual publication binds the produced Source to the installed package Arc at `crates/rdocx/src/document.rs:34786`. These facts do not establish an available field-scoped call or a qualified input handoff after appended comment shape changes. The ordinary serialization branch at `crates/rdocx/src/document.rs:34778` supplies bytes with no Source and is not a scoped replacement. Current full-comments Source ingress and its real producer remain unproved and pending. Broad preparation, a model or bytes fallback, new Source authority and a new refusal are not approved by this assessment.
+
+## Bounded recommendation and limits
+
+Adopt the proposed original-occurrence reference-only handoff under existing Q118, with the complex-carrier clarification above. Preserve actual same-owner and clone-path checks, actual completed A maps and logical predictions, earlier owning precedence, checked current edit coordinates, genuine same-operation Sources and all real B costs. Do not infer implementation completion from this contract assessment.
+
+Keep the scoped comments Source handoff pending until its real callable producer and operands are established. Keep native admission, adversarial original-A/generated-B versus original-B/new-C discrimination, actual first-result and atomicity observations, no-new-B call-sequence observations, and final implementation review pending. This pass supplies no runtime, Source-ready, provider, gate or resource credit and registers no new finding.

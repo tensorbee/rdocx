@@ -1,18 +1,297 @@
 # 12, Testing strategy
 
+Selected modern comment regression fixes all51 original subcases across28 labels and their independent graph, first-error, prefix and held-state assertions. Transport and logical projection have paired true/false controls using the actual shared reader. Known-selected durable duplicates retain the old ordered owning error, while selected/unselected or unknown collisions retain their physical guard. Unknown terminal and owned Extensible-without-Ids inputs refuse instead of becoming partial or empty demand. Known-unselected, legacy absence, Ids-only and empty roots remain positive, and strict None and Some(empty) retain their independent semantics.
+
+Work controls compare the actual key producer against the same-input logical baseline, including copied normalized strings discarded by duplicate insertion and HashSet growth retained before a later refusal. String/Vec capacities, usable set slots and cumulative identity-record visits are observed units, not exact allocator totals or Source funding. Preserve the shared parser failed-prefix controls and public six-value staging protocol. The original destructive T/S cases require real allocation/callback/Source prefixes and final atomic refusal, beside conditional111-to001/enabled111 public success, current Source/Bytes append and live/save/reopen graphs. Native, installed Python and final schema/application evidence retain their actual source epochs.
+
+Source-sensitive comparison regressions use independent literal destinations
+that include the generated lexical carriers required by the actual publisher.
+Supported-value equality and complete retained-source agreement are separate
+assertions. A namespace-bearing modeled toggle has a positive complete
+projected destination and a negative partner retaining the existing diagnostic
+for a missing carrier. Input and output preservation checks read current
+publication XML, including after a successful comparison, rather than relying
+on a possibly stale package part.
+
+Note qualification separates the actual normal-note definition, the pending
+getter projection and retained revision XML. In the inserted-note fixture, the
+new note stays listed with an empty direct-run getter while its full text lies
+inside a paragraph-level insertion in XML. Assert its pending IDs and physical
+association separately. After successful resolution require this fixture's full
+accepted text or rejected definition absence, actual resolution counts, zero
+remaining revisions and exact saved/reopened graphs. An empty pending getter
+alone proves neither removal nor successful resolution. Keep ordinary text
+insertions within an existing note distinct from insertion of a new note.
+
+Moved-reference producer tests freeze four whole input pairs and independent
+physical destinations. Adding a note before or after an existing note remains
+a required successful comparison. Swapping existing notes and moving a sentence
+with a common footnote owner require their own actual predecessor success and
+exact atomic compatibility refusal. Retain native identities, text-relative
+reference placement, both resolution destinations and real second comparisons
+for successful outputs. A refusal has no new output to reopen or resolve.
+
+Exercise actual new revision membership, common signed normal owners, each move
+direction, admitted outer ancestors, carried moves, insertion-only ancestors,
+repeated references, old first errors and genuine no-op state. Meaningful
+compiled omissions must reach the intended semantic assertion and pass the
+same healthy case after exact source restoration. Installed Python and CLI use
+the same fixed inputs, with retained handles and absent or existing outputs.
+Their focused results do not replace the original note lifecycles, real work
+and storage observations, Word/schema qualification or final integrated gates.
+
+Deterministic guard work controls distinguish actual note XML copies and
+parser/event/attribute ancestry work, logical normal/common/moved entries,
+real vector/string reservations and the reused admission scan. Repeated
+references and depth count every reached ancestor. Hash-map/set capacity units
+and BTreeMap logical entries do not claim exact allocator bytes. Failed
+prefixes retain their reached work. Existing Native admission work is observed
+once, while unknown heap overhead retains its resource gate.
+
+Paired paragraph-move note qualification requires both pristine resolver
+directions after complete public admission and independently fixed destination
+comparands. Assert physical owner identity, every selected revision occurrence,
+the complete saved/reopened graph and immediate and held state. Keep Native
+owner ids distinct from independently observed Word serialization. Controlled
+cases cover partial selection, multiple owners and wrappers, the complete
+all-story reference census, exact old refusals and valid retained complete-field
+publication roots. Lazy classifier, extractor and metadata-copy work remain real
+costs. Paired passive-metadata controls cover valid rsidDel/rsidP values in
+both directions, invalid lengths/hex, foreign attributes and retained opaque
+owners. Freeze actual OLD Results and complete graphs before the extension.
+Exact compatibility assertions preserve safe partial successes as well as
+refusals. Complete-main/partial-note cases must reach pair proof before testing
+note selection. Direction controls inspect the actual proof owner set because
+an action filter can mask a wrongly admitted owner in the final public graph.
+Measure real true-parser attempts, failed candidate Vec/String capacities and
+retained/conversion components without claiming whole-process peak RSS.
+Compiled sensitivities omit admission, accept invalid metadata, bypass both
+selection gates, omit direction matching and discard pair proof. Their reached
+deciding assertions and restored GREEN are separate from setup failures,
+catalogue membership and successful compilation.
+
+Selected-fragment dependency regressions distinguish header/footer-only style
+and numbering closure from main, note and comment dependencies. Independent
+literals cover absent, equivalent and conflicting definitions, source keys equal
+to earlier generated values, reused parts with old users and fresh copied
+owners. Source and Bytes must execute their real caller modes. Factory,
+producer-completion and suffix observations remain distinct, including an empty
+suffix followed by a genuine later factory on current storage. Prior-section,
+relationship-remapped, case-alias and foreign/stale-Arc controls qualify actual
+admission rather than byte equality. Local Native GREEN does not replace
+same-input installed Python or final schema, Word, hash and resource gates.
+Canonical and leading-zero numeric partners compare actual final references to
+fixed imported definitions in both header and footer. Entity spellings, identity
+maps and opaque numeric-looking style IDs have separate helper controls.
+Conflicting numbering-level character styles cover suffix, initial-prefix and
+appended-note paths, including concrete overrides and foreign raw payload.
+Native and installed Python consume the same serialized inputs and each apply
+independent literal graph assertions before comparing results. A private helper
+fixture refusal or compiler failure supplies no semantic regression result.
+
+Scoped selected-comment controls require actual replacement Field origins and complete current-comments publication before preparation, with unchanged unrelated owners, save/reopen graphs and genuine Some/Bytes/General callers. Real writer attempts, completions, output bytes and reference census work are observed after semantic reference deciders. An omitted reference edit must not obtain a false mutation kill from an earlier work-counter assertion.
+
+Internal hyperlink admission controls cover exact absent/Internal/External modes, first-ID and distinct-owner scopes, malformed/missing/dangling partners, strict external getter refusal, anchor-only links and shared/unshared retarget/removal. Native inventory and cache paths must agree. Installed Python exercises real byte constructors, lazy handles, publication, immutable snapshots, captured/reconstructed/foreign records and stale owners. Eighteen directed controls and the unchanged original same-input six-success/three-refusal cohort need actual semantic execution with matched Native and installed artifacts. OLD compiler or collection failures are not semantic RED, and unvisited tails remain explicit. The first-Internal/later-External duplicate edit case retains the exact inherited relationship-allocation refusal and complete immediate-state atomicity. Unique-ID shared and unshared edits remain positive save/reopen controls. A public editor first-ID omission is masked by the earlier mandatory duplicate preflight and supplies no kill credit.
+
+Imported paragraph section regressions assert literal header/footer IDs, types and order before mutation, then exercise zero/one/many, inherited/local aliases, child shadow restoration and missing/foreign/unqualified/default-namespace partners. Ordinary reader vectors and existing checked-entry refusal causes are distinct outcomes. Extracted section write/reopen checks retain their required canonical publication parent and are separate from complete Native package owner lifecycles. Preservation controls keep literal opaque payload and independently closed revisions, resolve published relationship attributes against a fixed URI and preserve each entry point's mandatory error cause. Local regression results do not replace final hash, installed consumer or native/schema qualification.
+
+Word signature regressions retain the complete five-member Issue447 factory and all three original BOM selections. Native opening, raw slicing and namespace-closed projection are separate assertions. Installed Python exercises open and from_bytes, the real header paragraph getter and body Markdown. CLI checks actual related header content and warnings rather than treating exit0 as semantic success. Independent controls cover first-event offsets without a declaration, multibyte and interior-signature text, aliases, nested table/control and opaque bytes, comment post-read-to-end spans and revision-tree joins. Existing container fixtures cover footer, normal/special notes and comments. A paired header-cell edit preserves unrelated members and compares actual held/refusal/reopen policy. Malformed-input controls preserve existing refusal and EOF distinctions. Final integrated schema, archive, binding/typing, WASM and hash evidence remains distinct from local functional regression. No native Word/render or performance campaign is added.
+
 S96 release acceptance records the approved Q-S96-16 numerical and unfinished memory-qualification carry to S96.1 Optimization Sprint. Original measurement protocols and failed/unperformed outcomes remain intact. Except for the separately approved two-case Word-save, seven-case ordinary-frame, historical native right-edge qualification and four-case current Word rendering carries below, current correctness, ownership/resource safety, actual native/oracle applicability, installed typing/runtime and package/release checks remain gates. The successor starts with an authenticated review before optimization or a new baseline claim.
 
-The additional release exception is limited to the observed note-plus-body-text and mixed-author Word-save lifetime gaps owned by pending S96.1 F-X287. Their original45A/14G acceptance and raw failures remain required repair evidence. Atomic refused actions are not successful native qualification, and successful partial marker retirement while another author is pending is not preservation. Issue430 remains open. This does not waive other native/SDK/public/runtime gates or narrow ordinary note APIs. Q-A430-28 remains its separate exact unproved exception, not a passed result. Design, claim, review and qualification for F-X287 remain pending.
+The additional release exception is limited to the observed note-plus-body-text and mixed-author Word-save lifetime gaps owned by pending S96.1 F-X287. Their original45A/14G acceptance and raw failures remain required repair evidence. Atomic refused actions are not successful native qualification, and successful partial marker retirement while another author is pending is not preservation. Issue430 remains open. This does not waive other native/SDK/public/runtime gates or narrow ordinary note APIs. Q-A430-28 remains its separate exact unproved exception, not a passed result. F-X287 local regressions separately prove versioned physical custody and independent pending-work lifetime. Required discriminators include retained unused definitions, O/current-id renumbering, N loss/mismatch, collapsed or multiple targets, duplicate and overlapping endpoints, mixed-run source preservation, endpoint-only retirement, both author orders, completed versus pending imports and immediate-action refusal. C1 adds selected versus unselected inner-unit closure under selected outer rows, completed versus still-pending paragraph intervals, retained N, selected sole-container disappearance, exact original-format legacy and V1 empty body roles, zero/one/many order, namespace/collision closure and later ordinary append. Authentic retained legacy nonempty A is a configured current-consumer input, distinct from a source-derived no-environment fallback. Endpoint-only retirement must preserve its enclosed reference payload and foreign bookmarks. Known endpoint-interior payload refusal is distinct from valid nonempty intervals and unknown or opaque metadata preservation. Definition-retirement reference proof observes the fully staged result after related stories resolve, before publication. Competing positive intervals target one normal owner with and without surviving N. Root metadata is compared through unrelated body edits and append by its own identity. Two lost units in actual supported row containers sharing a real surviving paragraph prove discovery order and preservation of an existing interval, without imposing an old-versus-new metadata ordering rule. Root identity controls distinguish genuinely unused inherited declarations from used attribute and opaque expression bindings, including unary and multiple-colon components, digit/dot/hyphen syntax, decoded Unicode/entities, bound/unbound and local shadowing. Effective implicit/explicit xml and absent/empty default declarations have positive controls. Unknown nonempty values conservatively retain changed default meaning, with no invented opaque grammar. Empty paragraph-mark property controls distinguish reordered complete namespace context from changed values, duplicate occurrences, raw identity and author changes. Nonempty revision state stays on the existing Debug residual, with public refusal and atomicity controls. The namespace/collision control includes a second occupied B candidate and an independently occupied N candidate when a real retained N is renamed. Its N-lost companion does not fabricate a counterpart or let an opaque N acquire ownership. Native/Python/CLI internal agreement is local regression evidence. Actual new-output two-family Word save/reopen, maximum37-character names, exact SDK3.0.1 Office2019/2021 MaxErrors0 and the original45A/14G final union remain separate pending qualification.
 
-The separate ordinary-frame release exception is limited to seven observed F273 A3 cases owned by pending S96.1 F-X288: header and footer margin/omitted/page controls with0.551202pt edge errors, and the explicit-text footer control with an off-page frame and144pt following-flow difference. The original0.5pt criterion and failed raw comparisons remain unchanged. Nominal source fonts and authored offsets remain authoritative. Issue424 remains open. This is the user's bounded release carry, not matching native qualification or a source-supported intentional parity disposition. It creates no general body-frame/drop-cap, schema or other native waiver. The row-split observation is separate. F-X288 design, claim, review and fresh affected native qualification remain pending. All unaffected correctness, safety and release gates remain required.
+The separate ordinary-frame release exception is limited to seven observed F273 A3 cases owned by pending S96.1 F-X288: header and footer margin/omitted/page controls with0.551202pt edge errors, and the explicit-text footer control with an off-page frame and144pt following-flow difference. The original0.5pt criterion and failed raw comparisons remain unchanged. Nominal source fonts and authored offsets remain authoritative. Issue424 remains open. This is the user's bounded release carry, not matching native qualification or a source-supported intentional parity disposition. It creates no general body-frame/drop-cap, schema or other native waiver. The row-split observation is separate. The finite ordinary-frame implementation must prove actual positive complete-group admission for all seven source shapes, authored exact-height response with unchanged nominal fonts, distinct header/footer declared-height response, actual-width own-story reservation and one rectangle through real reflow/paint/body clearance. Real-reader absent/false/unknown/true anchor-lock controls preserve the typed false/unknown collision and decline every present value. Mixed or unavailable line facts, unsupported attributes/content and nonexact/oversized/aligned/negative cases retain the old path. Same-owner spacing/frame edits compare immutable held results, warm/cold output and reparsed story models. Local source regressions and additive metadata controls remain separate from original native edge qualification. The original seven same-source0.5pt, public saved/reopen, schema, resource and deterministic integrated gates remain pending. All unaffected correctness, safety and release gates remain required.
 
-F-X289 is pending design and unclaimed in S96.1. It owns only the user-approved historical native kerning/right-edge qualification limit: fresh checks do not prove equivalence to all50older measurement instances. These are not50named files. Original tests, failed/absent measurements, the0.5pt metric and fresh reported-case checks remain intact. Recover/authenticate the original logical instance map or explicitly review a replacement finite qualification contract before closing that debt. No other current failure, source policy, public reproduction, A8 operation union or native/runtime/release gate is waived. Other approved carries and all existing statuses/caps remain separate.
+Historical native kerning/right-edge qualification distinguishes source-bound fresh checks from equivalence to the50older measurement instances. These are not50named files. The approved replacement contract below does not reconstruct their identity. Original tests, failed/absent measurements, unchanged0.5pt metric and fresh reported-case checks remain intact. No other current failure, source policy, public reproduction, A8 operation union or native/runtime/release gate is waived. Other approved carries and acceptance bounds remain separate.
 
 F-X290 is pending design and unclaimed in S96.1. It owns only the user-approved three measured legacy Word compatibility kerning/superscript cases and one measured line-number edge. The legacy cases are k1-threshold-1, k1-threshold-3 and k1-threshold-4 under the original mode12/default-compatibility profile, with maxima3.715936pt,3.715936pt and4.946208pt. The fourth case is label3bottom in native-line-style-enabled-explicit-defaults at0.511225pt against0.5pt. Preserve every failed outcome and the unchanged0.5pt metric. The single mode15direct-enabled control passes, but does not qualify all threshold/superscript variants. Historical50instance recovery remains separately owned by F-X289. No other current failure, source policy, native/runtime/release gate, provider status, completion count or review cap changes.
 
 This four-case carry is a release exception, not repaired native acceptance. Retain the mode12 failures, exact saved-line source and metric proofs. The normal design/claim/review lifecycle and all unaffected gates remain required. F-X289 missing historical instance custody is a separate obligation.
 
+Q-S961-01 is answered. Use the named45fresh-source contract in F-X289:34F273sources, fiveK1sources, five furniture/rotated sources and the exactA8source. Freeze physical occurrence/font/consumer applicability before qualification. Retain each original per-case criterion and applicable0.5pt bound. Existing F-X288/F-X290 failures still require repair. Permanently disclose that equivalence to the historical50measurements remains unproved. This approves replacement coverage, not a passed test or recovered historical identity.
+
+Q-S961-02 is answered. Repair newly produced comparisons with durable versioned custody, subject to actual Word-save, positive physical binding, source, SDK and public-consumer qualification. Legacy naming or file age alone never causes refusal. Safe legacy read/list/no-op, accept and unrelated comparison remain required when their existing checks succeed. Retain atomic refusal only for destructive legacy operations whose necessary owner or baseline proof is absent. This explicitly amends the demand that every already-saved legacy failure resolve successfully. Preserve every old failed receipt, immediate-input atomicity, original45A/14G obligations except this narrow approved legacy disposition, and the independent Q-A430-28 exception. No candidate format, heuristic or implementation is approved by this scope answer.
+
+## Immutable package and relationship lookup controls
+
+Package controls compare every borrowed getter to its original selection on
+authored slash, dot, parent, ASCII-case, Unicode and percent-bearing aliases.
+The exact query may lose to an earlier lexical alias. Pointer identity proves
+that the selected Arc and relationship records remain borrowed from the owner.
+Construction and query allocation decline retain original presence and missing
+results, including an existing empty payload. Drop, direct public mutation and
+rebuild select the new current winner while held payloads survive independently.
+External Rust compile controls accept released borrows and refuse mutation or
+move while a view or returned reference is still used.
+
+Relationship controls preserve first vector occurrence across empty, duplicate,
+case-distinct and numeric-looking IDs. Collision controls compare the original
+ID sequence, complete records, source bytes and next allocation before counting
+real vector visits and membership construction. A free first candidate, optional
+set decline, default zero and high-ID wrap remain separate cases. Duplicate
+getter inputs do not waive the serializer's existing duplicate refusal.
+
+PowerPoint reader controls compare indexed and original routes through fresh
+and staged loading. Exact output bytes, slide/master/layout order and retained
+Arc proofs agree. An earlier missing, wrong-type, external or malformed slide
+must retain its original refusal before a malformed later slide. Construction,
+sort, normalization, query, fallback and transient metadata are distinct work.
+Named visit reductions do not prove elapsed speed or physical memory savings.
+Original consolidated numerical, memory, source and package gates remain due.
+
+## Physical cell correspondence and reservation controls
+
+The scalar cell locator control uses the real 60/120/240-cell construction,
+physical last-cell paragraph and original source setup. Its first call and
+subsequent same-state call are separate histories without intervening warmup.
+Full locations, values and save/reopen semantics precede named scan-work
+assertions. Qualified cold and same-state bounds are six/six and four/four
+owner/item scans. These are scoped named-site relations, not whole-operation
+linearity, elapsed-time or memory claims. Staging, writer, reader advances,
+typed traversal and metadata work remain separately visible.
+
+Structural controls compare actual legacy nth/count behavior across Table,
+Row, Cell and nested Control roots, equal boundaries and invalid ordering.
+Imported opening-copy retirement, earlier selectors and writer failures,
+late paragraph/correspondence failures, and unrouteable owners before or
+after the target keep their original error and read order. Live simple,
+complex, control and revision Fields retain actual root-owned identities,
+not normalized cross-root IDs. Reached false admission and later reader
+failure cannot qualify the zero-dispatch path.
+
+Reservation controls replace only a test-scoped additional-element request
+with usize::MAX at actual fallible reserve statements and observe the real
+error before unchanged fallback. They distinguish earlier forced decline
+from a real CapacityOverflow. Package and relationship controls retain
+matching old getters, first duplicate lookup, serializer duplicate refusal,
+valid collision sequences and complete untouched state. Native locator
+controls cover its eight reserve sites, with the control-child helper site
+reported separately from public-path reachability. Ordinary restoration uses
+a new real operation, without replaying a callback or synthesizing an error.
+
+The Native test ledger records attempted ordinary and requested elements,
+completed/error counts, actual before/after capacities and checked per-role
+capacity maxima. Optional route/address/stack/child vectors and required
+owner/item inventories have distinct current and overlapping peak backing
+charges using their concrete target element sizes. Scope exit releases each
+registered capacity. Arithmetic overflow or an abandoned observation window
+invalidates the observation rather than creating a budget. These named vector
+backings exclude allocator slack, uncounted payload allocations, transitive
+heap totals and RSS. Existing budget predicates and final memory acceptance
+remain unchanged.
+
 ## Styles and cell edit performance contract
+
+Revision equality controls pair real original and fixed Boolean observations with actual paragraph-operand entries, completed hits and independent pair inventories. True and false capacity-error fallback, directional pairs, same-address edits, COW, roots, threads and unwind remain distinct from public preparation and output. Public controls include first rebuild, saved entry/page/targets and fresh Native reopen. Metadata pressure can retain ordinary repeated work, so deterministic successful-storage counts do not promise a universal runtime bound.
+
+Typed owner-fact work controls distinguish pending pops, actual local checks, scheduled successors and duplicate skips. Independent restricted typed-owner inventories qualify successful growth. Original Boolean controls, actual reserve-error fallback on true and false graphs, mutation, COW, fresh calls and threads remain distinct from final timing and memory acceptance.
+
+Same-operation metadata regressions compare two actual complete preparations
+with their receipt-disabled reference. Actual parser constructor calls and
+qualified successful-repeat hits are distinct observations. Cold, changed-key,
+equal-new allocation, absence, malformed-source replay and changed-current-model
+controls retain original behavior. Custom NaN remains unequal and still writes.
+Independent debug references and complete native work remain visible.
+Five-property controls require actual Native candidate success, actual local
+publication decline and a physical same-slot join before crediting one
+computation and an owned move. Slot mismatch, related owner and checked setter
+error legs keep the full old replay or the first error without replay. These
+local regressions do not replace the original release timing, native, hash,
+resource, installed consumer or memory qualification.
+
+Body-key controls compare exact stored owner and index values after real
+publishers, splices, resets, context changes and refusals with both fresh
+producers, without masking fingerprints. Physical Native rejection of a
+relative key remains a separate control.
+
+Related-owner sharing controls first compare every retained owner's payload,
+saved bytes, opening proof and held clone across one real public mutation per
+owner and across real refusals. Only then do they inspect payload addresses
+and typed-model clone counts. A staging clone must share every related owner,
+the root and every direct body slot, and one mutation must detach only its
+owner or slot. The F-X295 whole-model clone control now expects no typed copy
+at clone and exactly one root and one body copy at the first mutable access,
+with every slot still shared. Measurement controls offer the actual slot, a
+live alias, an equal new value and another input's slot, and only the actual
+slot of the same input qualifies. Addresses are sharing evidence only.
+
+Occurrence controls build one allocation in two body slots through the public
+Native append and compare every location, index and cell route, and every
+edit made through them, with a reference built from independently opened
+equal parts. The edit leg also checks that the first occurrence and a held
+clone stay unchanged. A binding control edits through cached Python handles
+on the same aliased document. Template controls check per-slot preparation
+paths, the whole-document writer on a repeated shared root and the retained
+refusal for one current owner with two frozen origins. Selected-route
+controls require that paragraph, table, section and last-paragraph routes
+detach only the selected slot, that an out-of-range index copies nothing and
+that whole-slot replacement copies no old payload. The same control covers the
+legacy form walk, the legacy text-box walk sharing one counter with it, a
+stale ordinal and content-control replacement.
+
+No-op controls run Field preparation and a staged save on a document holding
+every related owner and require every slot and owner to stay shared. The save
+leg with an authored bookmark that already holds its canonical id requires
+every slot to stay shared. A leg whose authored ids swap requires exactly the
+slots holding a changed marker to detach, plus the slot whose parsed marker
+the refresh rewrites. Canonicalizing the unchanged authored id set must keep
+the identifier owner shared. Replacement controls run literal, checked regex,
+regex and public text replacement with no match and require every slot to
+stay shared, and with one match require only its slot to detach. A match in a
+direct paragraph slot must copy no old payload. A comment anchor control runs
+the anchoring walk alone, before its exact-anchor guard republishes the main
+story, and requires that only the anchored slot changes and detaches. It also
+pins the Base behaviour that both public comment routes end with every slot
+newly parsed. A layout control requires that the layout input copy detaches
+exactly the slots whose value changes, none for a plain body and only the
+section paragraph whose even reference is stripped, a tracked insertion or
+an inherited header reference. Projection controls in the layout engine and in
+revision content require that only the revision slot detaches. Further
+controls require that the comparison cleaning pass copies only the marked
+paragraph, that the masking passes detach only the masked slot, that the
+drawing visitor detaches only the drawing slot and that the comparison guard
+copies only a slot whose hyperlink id it rewrites, and nothing when formatting
+is not ignored. A measured control pins that
+the fragment preparation walk copies every slot, because the retained opening
+model shares them. A bookmark gate control
+places a raw bookmark record past the last run boundary, where the paragraph
+writer never emits it, and requires the eager walk's result. An
+error-order
+control places a paragraph refused by Word model admission, holding no match,
+after a matching paragraph and requires the first error of the eager walk. The
+related-owner control pins its two known exceptions with their causes, the
+reopened building block and the comments reread after a footnote. Text-box
+listing controls compare an aliased paragraph and a cloned paragraph whose
+nested text-box slot is shared with independent references, through the
+listing, the setter walks and the checked setter.
+
+Binding owner inventory controls compare the stored owners, indexes,
+projections, held handles, refusals and saved bytes with the full producer
+before they inspect allocations or work. New pieces from a cold assembly, a
+prepared splice and a local cell edit must hold their current slot and copy no
+block model. A same-allocation pure block must align without payload equality
+and count its guard nodes. An equal value in a new allocation must miss, carry
+the old whole piece and keep missing on a repeat. Formatted, field, opaque,
+hyperlink, control and table blocks must run payload equality even on the
+same allocation. A held root must keep its bytes across a real current edit.
+The splice control runs the six prepared splice consumers and a refusal on an
+aliased body and an independent reference. A collision control reorders a
+route bucket and requires the lowest matching owner. Work controls at two body
+sizes require no piece model copy, pointer alignment of every unchanged block,
+equal selection work for the first and the last paragraph, and owner and index
+visits that still grow with the body.
+
+Mirror controls generate legacy form, text-box, drawing text-box, authored
+legacy shape, nested-field form and content-control shapes in direct,
+control, cell and text-box contexts. Each borrowed count mirror must equal the
+decrements its mutable twin performs on a scratch copy, and the last counted
+ordinal must be inside the slot, so an undercount that would skip a target
+fails. Malformed-input controls cover each mirrored walk with a refused legacy
+form owner, an inline control whose form listing fails, or a paragraph control
+placed past its runs. Each requires the same first error with and without the
+mirror skip, and the legacy walks also require the same shared counter.
+
 
 The styles regression records actual parse and serialization work after an
 open-time proof. Unchanged staged edits must do neither operation. Replaced
@@ -56,6 +335,55 @@ The animation oracle fixture explicitly suppresses inherited line and effects on
 
 The canonical wipe releases its completed filter before the later opacity phases. A source-bound one-literal held/remove native control preserves all nine sample clocks and retains the held-source failure as explicit unsupported effect-composition evidence. Native reference admission keeps the historical16.104 exact halo240 equality and250 inequality profile. The independently reviewed16.114.1 plain-source profile pins both observed240 bounds exactly and applies the unchanged1pt geometry limit to their difference. Its250 control must exceed1pt and the240 difference. This is an explicit source-specific acceptance amendment, with the failed historical predicate retained. It does not alter cutoffs, source paint/placement, sample clocks or product1pt/0.99 bounds. A passing timeline SSIM alone does not qualify the halo profile.
 
+## Two-job export window controls
+
+The `oxml-pdf` lib tests drive a test-only probe at the real job and serial
+consumer points. It records actual job starts and completions, the completing
+thread, active jobs and worker results held before their consumer. It can force
+the sequential route, fail worker creation before a pair starts, stall an
+earlier job until its partner finishes and inject a panic after a job or at the
+end of a consumer. No shipping callback or user error policy is added.
+
+Each control asserts complete functional output before any activation
+predicate. A four-page fixture with three fonts, a variable instance, RGBA
+PNGs, a JPEG, a broken sniffed PNG, empty images, a nested tagged gradient page
+and an outline compares checked and legacy PDF, PNG, JPEG, TIFF, all-pages and
+single-page output with the forced sequential route, then requires real worker
+jobs in every promised stage. Reverse completion, duplicate FontIds, caller
+order and request refusals keep serial bytes and errors. An earlier missing
+font beats a later unembeddable font and a later font whose real preparation
+completes on the worker and then panics. An earlier zero-size or oversized
+raster page beats a later raster job panic that really ran. Page content has
+no ordinary failure. For fonts, compression, decode, page content and raster,
+an earlier consumer panic beats a later job panic, and a later panic follows
+the earlier consumer. A stalled earlier job with many later pages proves at
+most two active jobs, one held result and no job started while a result is
+pending. Worker creation failure, zero and one job and held layouts take the
+sequential route.
+
+The variable bold Thai instance prepares on the worker beside accented Carlito
+text whose glyphs are composite, prepared on the caller. The regular Thai face
+prepares on the worker beside the variable bold instance on the caller.
+Subsets, CMaps, widths, variations and PDFs are identical.
+Flat pages carrying GIF, EMF, WMF or an unsniffed MIME-fallback image keep the
+walker and caller for decode and raster, while direct pages still pair. A page
+with a group, or with only marked content, and its would-be partner build
+content on the caller, in natural and reordered page orders, while adjacent
+flat pages still pair. Mutation runs that resume a later font panic first,
+admit every image or exclude only groups fail these controls.
+
+The probe also records source-defined buffer capacities in bytes: each job's
+result and any temporary pixmap or uncompressed content it drops. It tracks
+every completed result until its serial consumer ends. In the stalled control
+the per-stage live peak is exactly two results whose bytes equal the largest
+recorded pair sum, or one result without the feature, so keeping a result
+into the next window fails. The held peak equals one worker result and every
+result is consumed. Held results are attributed to their pair, and no job
+starts while a result from another pair is held. A test gate makes each worker
+wait until its caller partner started, so the stalled pairs overlap exactly
+and a worker joined before its earlier job runs times out the gate. These are
+buffer capacities, not allocator, RSS or peak-memory evidence.
+
 ## Numbering-aware navigation regression
 
 One source-built multilevel document compares visible markers, TOC, numbered
@@ -84,6 +412,105 @@ It never records an unperformed Word result. Existing malformed imported cache
 painting remains a local positive control beside strict outline and atomic
 rebuild refusal, including source-stamped failure freshness.
 
+## Drawing and Field source-correlation controls
+
+The drawing/complex-Field regression uses real inline/anchored image graphs, normal package admission and a drawing sharing Begin's physical run. It records the faithful first snapshot, shared source group, normalized analysis values and private guard/public Results before each required-success assertion. Unchanged public positives remain distinct from changed-input failures. Setup/compiler failures supply no semantic RED.
+
+The complete matrix also covers End/separate/nested/incomplete shells, drawing-free and VML controls, actual related owner/opposite graphs, sparse property/ignore traversal, wrong-source/late-error atomicity and both independently reopened literal destinations. Existing marked-only cleaning and guard-inspection clone controls stay exact. Related source retention and drawing-bearing root detachment have real measured cost, with no invented Field-constructor counter, free-clone or per-paragraph containing-owner claim. Installed/native/schema/Word, immutable49/seven samples and final resource evidence remain separate from local correspondence.
+
+Text-box controls bind opposite-owner graph negatives to actual qualified inner guards, rather than content-only Field alignment. Both formatting modes cover public enabled and ignored stories, literal resolved text/media and independent graph custody. The F298 inspection control keeps link-only default slots shared, while source-qualified host writes retain both mandatory source reads and independent recursive equality.
+
+The identity-only text-box regression exercises real prepared main graphs and same-current-frame source/model/role ownership. Two resolved drawing-ID value holes leave every other literal byte deciding, followed by complete temporary model equality. Source/frame/role/held/leaf, opaque/layout/format/Field, MIME/media and malformed/duplicate partners decline the optional proof. They preserve the old publisher Result rather than promise a new general formatting or equivalent-resplitting domain. Both public formatting modes retain zero-revision repeats and the existing F298 clone controls. Extra bounded XML scans, closure temporaries, media comparisons and selected nested COW copies are real work under unchanged resource limits. A genuine resolved seven/six TextBox pair must take the actual attributed rooted-borrow handoff and existing projector before a seven/seven outer-ID-only no-op. Whole-source selection, clone/owner/frame, graph and content/opaque negatives retain their actual old paths. The earlier six-run and single-direct controls remain separate, with no generic equivalent-resplitting claim. The same substantive whole-origin predicate drives the attributed handoff and its private partial, scalar, repeated, generated, multiorigin, dropped and ignored-unit controls. Complete-context negatives preserve literal output and matched frame-parent authority, separating unused inherited bindings from root closure.
+
+## Paired paragraph move qualification
+
+The four private Word fixture tests are explicitly ignored in ordinary suites.
+Their mandatory LOCAL invocations select each main-component Accept and Reject
+case with --ignored and authenticate its frozen private input. A default ignored
+result supplies no LOCAL or native credit. Missing configured input remains a
+qualification error. The two whole-donor frontiers retain their actual terminal
+failures until complete donor success is qualified through F406 and F392.
+
+Genuine Word main-component input and controlled no-note literals qualify
+different boundaries. Both Accept and Reject require actual selected counts,
+retained own shells, exact neighbors, four completed endpoint retirements,
+zero revisions and saved/reopened repeat0. Destination-before-source physical
+input is separate from mirrored resolution on source-before-destination input.
+Whole-donor qualification records its actual next package/note frontier and
+independently fixed reference/definition graph. A main-component success,
+constructor failure or unexpected full-package Error cannot substitute for
+complete donor acceptance or select a new note-owner refusal.
+
+Scope controls include matching/nonmatching author and inclusive dates,
+mark/content partial ids and repeated physical ids. Placement controls cover
+zero/one/many disjoint pairs, admitted block/related/cell owners and different
+owner/inline/row negatives. Namespace aliases, local/default shadows, duplicate
+or crossing ranges, opaque shell/payload, retained/removed tables and terminal
+marks keep their own prior decisions. Real nonempty scalar leaves and complete
+independent publication roots distinguish retained/removed mappings and old
+setup-error priority. Malformed selected properties exercise genuine public
+admission followed by exact first error and package/typed/held/live atomicity.
+
+Work controls observe actual precheck/inventory/selection/helper loops and
+allocation cardinalities. R=0 must avoid classifier indexes. Fixed four-endpoint
+inputs with many selected wrappers retain physical counts using a qualification
+scalar, while unrelated elements, wide ancestor namespaces and raw padding
+vary independently. Namespace copying/comparisons and byte-predicate
+multiplicity/early-stop remain explicit costs. These controls do not replace
+Source/resource/RSS/timing gates. Meaningful isolated wrong implementations must
+fail their named semantics and restore exact source plus affected GREEN.
+Compilation, positive exact catalogues, individual Results and actual first
+frontiers are distinct evidence. Installed consumers, Word/schema, immutable
+hashes and full integrated qualification remain separate gates.
+
+## Ordinary tracked note ownership controls
+
+Constructed M/N inputs retain real note relationships and normal package reads.
+Their physical revision counts distinguish mark, content and reference wrappers,
+with exact owner-local leading-space text, styled marker and paragraph style in
+retained destinations. Removing choices must retire the whole proven owner,
+while unsupported source twins keep the existing ordinary owner and exact raw
+payload. Every independent case records setup, actual Result and immediate-input
+atomicity, without treating compilation or a wrapper exit as semantic RED.
+
+Partial selectors, duplicate ids, inclusive dates, both action orders and no-match
+byte equality cover the real public resolver. Mixed marked/ordinary removal
+protects original-coordinate publication roots and retained graphs. Special-only
+incoming parts with orphan P01/P10 votes distinguish actual removal from part
+creation authority. Controlled Root-shaped metadata never replaces the original
+contributor input, a native deletion observation or repaired library/Word output.
+Closed-grammar controls distinguish private unsupported XML from actual package
+admission, with exact source mutations and positive counterparts. Signed and
+aliased normal owners, zero/shared/opaque references, every outer wrapper and
+unselected N-lost marked ownership exercise physical identity independently of
+metadata selection. Later related-story refusal preserves an earlier committed
+action. Independent literal destinations enter real changed comparisons and both
+fresh resolutions, rather than an empty diagnostic substitute. Unknown records,
+settings and endnote companions retain actual package relationships and bytes.
+Original F287 controls, installed public consumers, schema/Word, immutable hashes
+and source-bound resource qualification remain separate final obligations.
+
+Checked standalone section-fragment regressions use a declarations-only root with a Word alias, foreign lexical Word prefix and qualified relationship alias. Exact typed reference vectors before and after ordinary canonical write/reopen distinguish real references from foreign header/footer decoys. Zero/one/many references, child-local shadows with sibling restoration, expanded opaque names and literal nested payload accompany specific invalid-ID/type, malformed-tag, empty-root and opaque-root controls. The existing Native physical section replacement carrier uses a real package header owner, byte-identical refusal and original header ID/text plus unrelated paragraph through replacement and save/reopen. At both Native epochs an independent literal vector requires exactly one foreign header and footer with their real element and attribute namespace URIs, default/even types and qualified decoy IDs, in the original physical order around one genuine default Word header and no Word footer. Namespace-aware payload/inner presence and exact protected entity bytes also remain observable. An isolated adapter revert must restore the semantic failure, followed by exact source restoration and successful regression. These local checks do not replace final installed Python Section.replace_xml, Word/schema or immutable hash qualification.
+
+Ordinary section namespace controls compare document-inherited, body-local and
+section-local declarations, declarations-only and metadata-bearing roots, and
+zero/one/many genuine references. Literal expanded element and attribute names,
+values, counts and physical order accompany exact protected entity-bearing
+payload bytes. A conflicting explicit owner and a redundant actual local
+declaration discriminate precedence, child-local shadow and sibling restoration.
+The prior-section control requires an actual admitted PriorSectionProperties
+projection and exact retained revision bytes before serializing the extracted
+typed section under a canonical parent. Unbound projected names are a semantic
+preservation failure, not constructor or refusal credit. Empty/rootless,
+duplicate-section, ordinary omission versus raw retention, checked strict
+causes, first-error and page-number controls retain their distinct contracts.
+A real Native package header ID, internal target, exact header part and text
+survive import and a forced ordinary save/reopen beside an independent literal
+foreign-child custody vector. Separate isolated body and prior boundary reverts
+must expose their own semantic failures and exact restorations must return to
+GREEN. These local controls do not replace installed, Word/schema, immutable
+hash or complete integrated qualification.
+
 ## Test taxonomy
 
 Six categories. Every story's design plan picks the applicable ones and names
@@ -97,6 +524,38 @@ exactly one as its test gate.
 | `round-trip` | Parse, serialise, reparse, compare | corpus-driven |
 | `golden` | Byte or pixel comparison against a recorded baseline | the hash harness |
 | `differential` | Compared against an external oracle | LibreOffice for renders, python-docx and python-pptx for the bindings |
+
+The `rdocx-cli` and `rpptx-cli` integration binaries own their temporary
+directories through `TempWorkspace`, the `rpptx` issue435 fixtures own theirs
+through `Issue435TempFile`, and the `rdocx` integration and regression binaries
+own their F251 and F252 oracle artifact directories through
+`F251OracleArtifacts` and `F252OracleArtifacts`. Each guard's `Drop` removes
+its directory, so those tests leave nothing behind whether they pass or fail.
+Most other temporary writers in the `rpptx` and `rdocx` integration and
+regression binaries remove their output with an explicit call after their
+assertions pass, so a failing run keeps it. The F-116 ten-slide candidate is
+kept on failure on purpose, with its path and SHA-256 printed.
+
+The hash harness hashes inflated selected OOXML members, not whole ZIP files.
+The Stored media method policy therefore changes complete ZIP bytes and per
+entry methods while the 49 keys and seven pixels stay unchanged. Separate
+complete ZIP SHA, method and size receipts prove that declared container delta.
+Compressed-entry reuse is covered in the `oxml-opc` package module. Raw output
+must equal the generic writer with the cache present, omitted, stale, mutated,
+over budget or declined. Metadata controls build real mandatory-success
+archives with local-only and central-only extras, unparsed trailing central
+extra bytes, comments, timestamps, permissions, ZIP64 records, alternate names
+and local-central disagreements. Header-only differences must reach the
+physical audit. CRC, lying size and limit refusals keep their first errors.
+Work counters count actual capture attempts, canonical proof bytes, audit and
+budget declines, qualified raw copies and requalification declines. Prepended
+junk with unadjusted offsets and Stored data overlapping the central directory
+open normally and decline only through the audit offset and range checks.
+Debug package work rows 6 and 7 count capture attempts and raw copies, so the
+Word and PowerPoint carriers prove facade saves raw copy unchanged entries
+while discarded validation and comparison reads capture nothing. Word and
+PowerPoint carriers check Stored media through `to_bytes`, `save` and class
+conversion.
 
 The cached complex-field snapshot regression uses compiled source-built
 packages to compare bulk snapshots with existing direct reads. Coverage spans
@@ -266,6 +725,117 @@ smoke case and a TOC-entry hyperlink transition check paragraph replacement,
 while a word-level insertion before bookmark and comment markers checks exact
 marker order after both resolutions. Compatible comment text remains covered
 by the existing full-story Word records.
+
+Terminal destination-scope controls inspect actual DrawingML bytes and both
+saved/reopened public resolutions, with real preceding observations. Ordinary
+None publisher bytes and errors, authored local declarations and shadowed QName
+values distinguish needed closure from redundant extraction declarations. A
+model-only namespace reconciliation is not physical publication evidence.
+
+Selected-root publication controls cover generated closure after the last
+previous-mark mutation, authored equal declarations, local shadows, needed
+bindings, unknown attributes and exact current children. Real block-control
+projection separately checks the tracked old and new roots, retained physical
+leaf maps and both public destinations through subsequent comparison.
+
+Inline and anchor ID-only controls exercise default and nondefault comparison
+options while strict source signatures remain unequal. Geometry, name, namespace,
+opaque content and relationship changes remain distinct. Published duplicate
+drawing IDs still receive unique real values, and DrawingML second comparisons
+exercise the saved and reopened public destination.
+
+Bookmarked-heading boundary regressions preserve the exact D12, D13, external-link
+reporter and inverse inputs. Neighbor-only controls qualify their unchanged
+hyperlink route separately from the four whole-owner records. Empty/nonempty and
+zero/one/multiple nested scopes, terminal placement, property records and source
+identity reorder are independent discriminators. Complete-Field priority, opposite
+story id/name collisions in nested and held owners, source aliases/attributes,
+missing or contradictory source, partial Field/comment/raw boundaries and actual
+marked moves retain separate success/refusal and immediate atomicity observations.
+Physical and controlled cells exercise the shared source-validating emitter.
+Same-count cell controls distinguish a cheap marker screen from an actual
+admitted heading record. Complete-Field carriage consuming the candidate keeps
+the old indexed first error. A partial-scope first owner competes with a later
+independently observed boundary refusal, while ordinary NUMPAGES to PAGE
+whole-field replacement remains supported. A genuine admitted partner retains
+its full public lifecycle. Non-root retained run children first qualify their
+actual complete source selection and lower/whole publishers, then require both
+public directions, independent saved/reopened destinations, exact literal scope
+and second comparison. Boundary raw, selected simple Fields and malformed
+marker children keep their separate refusal and atomicity controls.
+Real VML and DrawingML body/block projections require both earlier and later
+nonempty source-leaf maps, repeated occurrence identity, no in-chain leaf and
+bounded scope/grammar negatives. All/by-author/date/id selections, held revisions,
+both resolution lifecycles and actual empty second comparisons are separate
+checks. Sensitivity mutations must change their deciding semantic assertion on an
+actually compiled variant. Local observations do not discharge all13 union,
+installed Python/CLI, Word, schema, hash or final resource gates.
+
+The held-view collision inventory qualifies a real deleted run with a typed
+DrawingML text box whose actual paragraph owns the marker pair. Both unsupported
+body/deletion/paragraph and deletion/direct-marker shapes remain exclusions.
+Normal-reader drawing signature partners distinguish declaration-only provenance
+from used names, opaque values, text, comments, PI and entity-decoded dependencies.
+Default context, duplicate order, missing/malformed raw and original model
+immutability remain independent controls. All eight body/control and VML/DrawingML
+projection combinations retain both destination and second-comparison assertions.
+
+Both bookmark scanners exercise self-closing and explicit-empty marker forms,
+namespace aliases and entities, exact spans and opaque attributes. Child text,
+elements, comments, PI, CDATA and malformed pairs retain refusals. Accepted held
+visibility remains separate from the complete comparison identity inventory.
+A real table-column deletion removes only an orphaned cross-column alias pair,
+retains an unrelated pair and verifies save/reopen. Projected drawing identity
+controls allow only the qualified id-value difference, with geometry, text,
+opaque attributes, namespace, quote, invalid/qualified id and ambiguous/foreign
+occurrences as negative partners. The original eight projection lifecycles keep
+both destinations and second comparisons mandatory.
+
+Terminal hyperlink regressions retain D08-D11 literally, both donor modes,
+the distinct external-link reporter package and missing loss inverses. Body,
+cell and block-control cases explicitly cover zero, one and multiple preceding
+paragraphs, both link forms and both directions. Detailed controls assert the
+old mark's insertion-before-deletion order, the real new terminator, actual
+minimal-five revision membership, separate property revisions and independently
+correct accepted/rejected destinations. Each destination saves, reopens and
+undergoes an actual second comparison to its own effective-policy baseline.
+
+Source controls use actual side-owned alias/unknown-attribute hyperlink shells,
+owner-specific relationships and Field/marker/raw/held refusals. Real VML and
+DrawingML projections separately require nonempty preceding observations and
+no in-chain leaf. Retained maps, refusal bounds and unchanged ordinary observer
+output are independent assertions. Meaningful compiled mutants target the
+terminal decision, mark order, witness side, graph owner and observer scope.
+Local implementation evidence does not replace installed Python/CLI, all
+thirteen pairs, Word16.115, schema, immutable49 hashes/seven samples, final F286
+or the final integrated verification and compatibility gates.
+
+Cell alignment regressions preserve all thirteen literal donor pairs and the
+reporter's distinct merge and one-cell split packages. D01-D07 plus isolated
+middle deletion and first/middle insertion qualify locally under both retained
+donor modes. D08-D11 and D12-D13 remain the separate F389/F390 final union.
+Assertions inspect actual cell paragraph order, properties, nested anchors and
+neighbor sentinels, both resolved/reopened destinations and actual revision
+inventories. Equal-count legacy bytes and first errors remain controls.
+
+Real paired-textbox L0 setup requires nonempty producer publications. L01 and
+L02 require their own reached terminal-prefix and same-cell merge frontiers,
+actual temporary marks and retained partner, mapped retained/removed leaves
+and a later sibling. A renderer component cannot substitute for that producer.
+The genuine changed later owner distinguishes retained qualified text with a
+whole-leaf Some map from selected deleted text with a None map. Retained New
+and period records are selected by actual physical source and qualified cell
+ancestry before their payload and merged-owner placement are checked. Four
+insertion/property rows reach both literal destinations and reopen before
+missing deleted publication is judged. Bounded receipt controls retain the
+actual wrapper id, source-side action ledger and checked arm coordinates.
+Earlier source-metadata or admission refusals stay unqualified for a later
+frontier. Bounds cover other scopes/parents, nontext roots, crossed tables,
+significant gaps, property refusals, opaque carriers and failure atomicity.
+Meaningful compiled mutations and exact restores remain separate observations.
+All five affected HLD files precede scoped completion. Installed Python, CLI,
+Word/schema, public package/API compatibility and the full integrated gates
+remain independently required, with no baseline rerecord or local surrogate.
 
 The legacy form and glossary round-trip gate constructs every package in
 source. Current values and explicit reset defaults are separate observations.
@@ -681,6 +1251,12 @@ paragraph attributes and properties, entity spellings and suffixes across
 alias, default and rebound namespace cases. Complete started styles are removed
 without malformed closing tags. Duplicate properties refuse without mutation.
 Repeated rebuild and save/reopen must retain the same owned source facts.
+TOC registry regressions independently enumerate two-cycle, three-cycle, chain,
+zero, sparse, subset, empty and stale-member role images. They retain unrelated
+roles, held clones and equal-image storage identity. The public two-TOC sequence
+checks first save, unchanged live rebuild and complete second saved XML, with
+separate reopen and current-edit controls. Actual scoped reader continuation and
+qualified writer/resource refusals check first-error and no-publication ordering.
 Fresh installed Python tests exercise the existing public rebuild method.
 The entry-style and geometry regression supplies localized style ids, an A4
 section with 1417 twip side margins, a style-owned 7777 twip right tab, one
@@ -714,6 +1290,62 @@ through an existing content-control payload, and saves and reopens the result.
 A mixed simple and unsupported complex TOC case asserts exact diagnostic text
 in physical source order, the derived native count, the immutable Python tuple,
 strict typing, and runtime stub agreement.
+
+Finite heading-simple controls pair absent, empty and single-spacing
+paragraph properties with zero/one/many entry outcomes. Exact adjacency is
+paired with an otherwise identical newline-prefix retained owner. Alias/local-shadow cases
+check qualified names and unchanged outside source. Duplicate expanded
+attributes/properties, invalid measurements, unknown declarations, locked or
+unsupported instructions and nonordinary caches must decline before added
+fragment/layout/reopen helpers. A modeled cstheme cache is a positive beside
+unknown/foreign font attributes. A later malformed complex field must retain
+its original mandatory-scan first error. A positively admitted simple owner
+with duplicate bookmarks must match the actual existing complex-path cause
+and preserve the receiver model, complete package and main source on refusal.
+No arbitrary error can stand for that late-phase discriminator.
+
+The four original merge/style TOC archives remain unchanged across Native,
+installed Python and CLI operation checks. Required ordered entry sets are
+2/2/3/2, with literal cell10 only in merge0/styled1, plus real bookmark targets,
+formatted page labels, save/reopen/repeat and outside-owner preservation.
+Source authentication, local counts and internal consumer agreement do not
+supply actual Word/SDK or physical-font/occurrence qualification. The selected45
+source contract, independent21 obligations, unchanged applicable0.5pt limits
+and permanent historical50 non-equivalence disclosure remain required. Old
+zero-entry and absent/failed observations retain their actual provenance.
+
+Retained tab-stop overlay controls rebuild the spacing-only shell after its
+first rebuild and a Word-style two-entry tabbed TOC, plain and with opaque
+tabs-root bytes. Rebuild, repeat and reopen-then-rebuild must be byte
+identical, and no generated stop may carry a redundant `w` declaration. Scope
+controls cover a foreign `w` on an alias tabs root, the converse rebinding on
+the tabs root alone, a document that never binds `w` and a default-namespace
+tabs root. Each keeps its tabs tags and declares `w` on a stop exactly when
+the retained scope lacks that binding. A one-entry shell keeps its inserted
+tabs root across repeat and reopen. The first rebuild of both spacing-only
+shells keeps its pinned pre-repair bytes. The exact original four compare
+their first-rebuild members with the pinned references through the installed
+public carrier before the repeat assertions.
+
+Qualified styles append controls open a real source with defaults, opaque and
+lookalike children, authored declarations, comments, a processing instruction,
+duplicate IDs and trailing trivia. A public style addition must publish the
+literal original bytes plus only the generated new style suffix, bind the
+final actual read as model and cache, keep a repeat flush free of styles work,
+agree after save and reopen, and remain prefix-preserving for a later append.
+Zero old styles, cache hit and forced cache miss join the positive side.
+Fallback controls compare exact full-writer output for defaults, reciprocal
+link, removal, reorder and existing-property edits, root alias, default
+namespace root, missing relationship binding, alias and locally rescoped
+direct styles, a late root child, root text, a byte order mark, a declared
+non-UTF-8 encoding and a result longer than the generated part. A failed
+writer and a malformed source replacement keep their old first error and
+unchanged part. Private counters record attempted, qualified, declined, failed
+and pending helper calls plus probe, reader, copy and equality work. The seven
+sample styles hash keys are conditional candidates only. Each changed key needs
+its own positive append witness and exact preserved-prefix relation, and an
+unqualified key must stay unchanged.
+
 Block-owner coverage keeps a direct body `sdtContent` opaque. It also places
 invalid control paragraphs before a valid TOC to prove the byte scanner and
 typed projection retain identical paragraph coordinates, and keeps invalidly
@@ -785,7 +1417,19 @@ the same wrapper. Each wrapper case asserts the exact generated entry,
 hyperlink and PAGEREF target, bookmark text range, and structurally valid XML.
 After save and reopen, each generated wrapper-local target remains a matched
 public bookmark, resolves through deterministic PAGEREF layout, and permits a
-second rebuild. Repaired original wrapper-local markers exercise the same
+second rebuild. Unchanged fragment-target tests require zero new allocations
+and exact selected ID, name, full marker vector and main XML on every later
+live and save/reopen call. Both qualified Word prefix forms exercise the same
+public lifecycle. Nested accumulated and authored targets prove first physical
+start selection while retaining all external targets. Shared begin/end
+boundaries, current accepted owners, aliases and physical prefix displacement
+must agree with insertion geometry. Added payload outside an old pair, real
+run or field syntax, opaque siblings, comments and processing instructions
+falsify incomplete targets. Validated markers and admitted envelope syntax have
+positive controls. Reused identities are reserved before competing allocations,
+and current-source changes invalidate prior fragment facts. Exact public
+hyperlink/PAGEREF identity and deterministic page resolution accompany counts.
+Repaired original wrapper-local markers exercise the same
 reopen and repeat-rebuild contract under hyperlink plus PAGEREF, hyperlink-only,
 and target-free entry policies. Parser coverage proves accepted owner order,
 single projection of direct markers, and exclusion of foreign and malformed
@@ -1135,6 +1779,19 @@ numbering regression proves that mixed list and ordinary paragraphs retain one
 test compares row, cell, table, numbering, and raw XML state after reopen and
 checks the raw children at their schema boundaries.
 
+Replay ownership regressions distinguish borrowed representation work from
+actual importer, parser and package production. Same-input zero, one and eight
+item profiles require no duplicate carrier materialization, with actual byte
+and backing premises. Separate zero, one and multiple real-copy controls keep
+their independent outputs. Bounded Native test observations record primitive
+attempts, successful completion and byte lengths only. Observer-disabled and
+enabled runs preserve actual first Results and caller state. They expose no
+lower Field balance or performance claim. Four scoped/unscoped parent-child
+storage pairs, checked overlapping children, complete original callback
+locations, preserved related resources and late refusal test ownership and
+atomic publication. Mutation checks must reach the named semantic predicates.
+The integrated Word, schema, installed-consumer and hash gates remain separate.
+
 The flat mail-merge regression gate builds one readable record set in code and
 compares exact separate and sectioned outputs in record order. It proves that
 an absent record value becomes empty only under merge policy. Focused
@@ -1200,6 +1857,35 @@ rejected, saved, and reopened views. The legacy/default compatibility test
 keeps `Document::compare` byte-identical to default options. No sample invokes
 comparison, so the 49-entry hash harness remains unchanged.
 
+The Issue446 Word emission regression uses the exact one-word substitution
+`Pay within thirty days.` to `Pay within sixty days.` and the reporter's exact
+200paragraph factory with numbered bearing surveys and twelve/fifteen changes.
+The factory byte-opens the original and uses author R with the specified date.
+It requires two revisions per paragraph, exact deletion and insertion texts,
+four XML runs with three ordinary text leaves and one deleted-text leaf per
+simple paragraph. The public accepted projection has three runs per paragraph.
+Edited input remains unchanged, and both resolution directions survive save
+and reopen. Native, installed Python and CLI consumers exercise the same public
+operation. Actual source-derived controls distinguish typed ordinals, scalar
+gaps, shell segments, source space flags, explicit empty properties and protected
+atoms. False compaction routes retain Run, Character, control and projection
+policies. Final output observations use three alternating released/current
+ordinary pairs with fixture construction outside the clock, the entire public
+comparison inside it and semantic checks afterward. The reporter's timings and
+archive sizes are historical observations, not new absolute thresholds. Default
+run and dense/sparse throughput are the separate F-X294 contract. Original
+F268/437/445 and F276 numerical protocols remain unchanged.
+
+The retained dense Run comparison checks complete ranges and reader work for
+both earlier body reads. Both late namespace root checks still complete. A
+qualified comparison reuses the earlier body scopes and makes zero late body
+reads. Direct helper cases exercise original-first short-circuit, missing source,
+UTF-8 failure, root failure and the unqualified body fallback. The dense oracle
+preserves ordered revisions and both reopened resolution destinations. Reader
+counts do not qualify the separate dense and sparse throughput gate.
+
+The dense rejection work control checks existing fulfilled custody and staged lookup, then counts the later second clone, scoped reject, custody validation, projection and staged-left lookup. The original work case reaches each once. The qualified reuse case reaches none of those five repeated operations and retains one original-side lookup. The test joins all ordered revisions and the complete original, edited, pending, accepted and rejected archives. Independent note-bearing, ignored-note, empty-ID and first-error tests preserve old results, original receivers and paired archive bytes. The isolated Native work evidence does not substitute for the ordinary dense or sparse throughput gate.
+
 The Word contribution regression gate checks caller-font PDF fallback, whole
 paragraph comparison with hyperlinks, bookmarks, and rebuilt TOCs, exporter
 visibility through block and inline controls, namespace and border retention,
@@ -1264,6 +1950,20 @@ of the main story, including one, two, and three appended paragraphs. It proves
 exact accept and reject reconstruction when the original ends in a
 self-closing empty paragraph and when retained content includes a field,
 drawing, media relationship, and unrelated opaque package part.
+
+Complete-carriage namespace regressions retain distinct live-presaved and
+same-buffer-reopened input cohorts and their actual baseline refusal. Current
+output must pass the unchanged literal guard in both revision destinations.
+Direct producer receipts distinguish equal hyperlink roots at different physical
+positions and remain unpublished after a later callback error. Physical group
+coverage, source shell metadata, current tracked children, scoped MC/XSI tokens,
+default absence and local shadows are separate obligations. Body, cell and
+control finalization retain actual leaf slots through property-prefix changes.
+Residual-bearing private body and terminal block-control cases cover insertion
+and deletion without a moved prefix or table barrier. Exact wrapped leaf bytes,
+qualified values and scalar extents distinguish the selected prior owner from
+an earlier unrelated record set. Local XML and constructed controls do not replace final native/schema/oracle
+qualification.
 
 Comparison reconstruction regressions cover whole-paragraph external hyperlinks,
 namespace aliases and foreign lookalikes, table-adjacent insertions and deletions,
@@ -1561,6 +2261,69 @@ private representation. Warm and fresh results must retain exact pages,
 structure, provenance, and nested table paths while public block APIs remain
 unchanged. Compile-time checks also pin the 5,216-entry and 64 MiB combined
 envelope.
+
+Each F-X300 RED leg runs its semantic assertions before its work assertion, so
+an old source run is a real RED. Legs that observe only new index or row state
+follow and are GREEN only. The paragraph-index control forces a
+fingerprint collision, an equal model with each later context field changed and
+two complete successes, and requires the old trace order and the oldest
+success. Below the build gate it requires the exact old scan, including every
+fingerprint-miss visit. It drops the index at all six cache additions
+and at permission change, resets the visit count with it, carries it through
+compatible transfer, and checks exact paragraph and aggregate headroom,
+reservation refusal and FIFO at the 4,096-entry ceiling. The build controls
+take each memo to one visit below its budget `6 * n * (ilog2(n) + 1)` and then
+exactly to it, at more than one row count. They require no build, then a build
+of n rows, a search of exactly `2 * (ceil(log2 n) + 1)` comparisons and a probe
+of 24 or 26 visits. An error-path control lays out a warm document whose last
+paragraph fails after its lookup has built the index, and requires the layout
+tail to drop the index and reset the visit count. Each work control requires
+visits plus build rows plus actual sort comparisons plus search comparisons to
+stay within twice the old scan visits on the same stream, and below them on the
+lookup-heavy streams. Miss-dominated streams build nothing and do exactly the
+old work. The restart-owner control counts actual identity writer
+runs across live, edited, serialized-only, equal-new and retry layouts. It
+counts binary search and seal comparisons, so a linear row lookup is RED, and
+checks the producer remap, prefix priority, duplicate refusal and every named
+plain-domain refusal, including a grid change or raw grid child. Its charge
+control compares the reservation with an independent Layout relation, keeps
+payload acceptance while dropping rows at each addition without slack, clears
+rows on early and late wrapper errors, carries them through compatible
+transfer and observes that no production Weak names a dead backing after its
+replacement. The Native control compares actual Arc slots through projection
+and the production `Weak` count in the Document's retained engine. Both
+reached retry fixtures disable restart reuse under the old rules, so positive
+retry activation remains unproved.
+
+F-X308 adds four local controls to existing carriers. The built-in font control
+runs in a fresh child process. It requires a caller-only lookup and an invalid
+ordinal to leave the source registry uncreated. It then compares every face of
+a deterministic manager with the actual fontdb parse of the original TTF files
+in all metadata fields, and only then requires that construction made no
+payload request and no decode. The old eager provider fails there with 32
+requests. Later legs require one decode for a first selected face, the same
+owner for a repeat, a second manager, the selected-byte helper and a public
+`font_data` output edge, a decode for `Debug`, all 32 decodes for the public
+all-face API with slices borrowing those owners, and an independent owner for a
+caller overlay of identical bytes. The decoder control decodes every asset to
+its original bytes and refuses checksum, truncation, trailing-byte and
+wrong-length variants. The inventory control requires 9,344,052 decoded and
+4,784,354 embedded bytes and the packaged `.ttf.zlib` include.
+
+The segmenter control compares raw and effective automatic and LSTM vectors on
+fixed same-byte samples, and requires production to equal the old automatic
+effective vector. The Native feature control exercises default PDF, PNG, SVG,
+layout, HTML, Markdown, EPUB, HTML and Markdown import and MHTML round trip,
+then requires both default features. The CLI profile control keeps the ordinary
+user-error exit, the unchanged `release` profile and wheel recipes, and exactly
+one abort profile. Release size, startup and render receipts for the opt-in
+profiles stay final evidence.
+
+Test carriers gate each test on the feature that owns the API it calls, so
+`cargo test -p rdocx --no-default-features` compiles and runs. The two Word
+examples that render require `render`. The rdocx test files allow dead helpers
+only when a reduced feature set is selected. The CI WASM export comparison is
+pinned by the workflow tests, as is the encoded asset inventory step.
 
 The restart-pagination regression gate compares warm edits at the start,
 middle, tail, and a retained page boundary with a fresh deterministic engine.
@@ -1865,6 +2628,16 @@ paragraph per finding. Its visibility correction affects exactly
 four-consecutive-empty-paragraph Info item is absent. Those are the only two
 XML effects. PDF resources, page-one PNG, all other 46 entries and the
 49-entry manifest cardinality remain unchanged.
+
+Dense PDF font resource names, the deterministic engine retained per
+document, exact image deduplication and the PNG predictor stream leave all 49
+entries and the seven page-one pixel buffers unchanged. The Word samples
+already publish dense result-local font IDs in layout order, so their names
+were already `F0` onward. No sample draws the same image twice, so each keeps
+one XObject per occurrence, and every sample picture is an RGBA PNG, which
+keeps the raw compression path. The writer's own regressions cover the sparse
+and duplicate `FontId` cases, repeated images in every window mode and the
+qualified PNG domain that the samples do not reach.
 
 Attribution requires a deterministic accepted-source measurement and a bounded
 reversal of only the audit method that recovers the exact original 49 entries.
@@ -3023,6 +3796,34 @@ Writer's nonzero Boolean policy. It qualifies the shared enabled domain only.
 Absent, zero, above-size and inherited Word kerning retain separate K1controls
 and actual native Word qualification.
 
+## Finite Word compatibility metric qualification
+
+Separate existing-API semantic regressions from additive API tests. Successful
+actual setup and production execution precede each intended predecessor
+assertion. A failed compile or missing symbol is not semantic RED. Preserve the
+original legacy, mode15, superscript and Word-saved line-edge measurements and
+their exact sources, physical fonts, modes and tools. Local invariants do not
+supply the pending native0.5pt or final integrated public/oracle gates.
+
+The physical gate needs a positive actual Carlito request and the equal-length
+Latin-selected mixed Greek-Tau negative, plus complete metadata bounds,
+required/shared/GSUB-kern/device/version and unknown-route controls. Exercise
+both real shaping owners, nominal off/absent requests, changed/no-op permission,
+font-source reset, conditional transfer and held/fresh/reopened consumers.
+
+Body controls are the existing Word line-height regressions at their recorded
+values: the per-face first baseline, the blank line of its mark or break font
+and the footer line sharing the body ascent. Moving a Carlito body baseline by
+an equal-total hhea split fails the Word 16 Calibri 48 pt first baseline.
+Singleton controls inspect actual recommendation quotients, nominal mark extent,
+multiline/different-size and quotient-boundary sensitivity, actual input-owner
+versus equal clone measurement, whole-input exclusions and saved/reopened XML.
+No family/label special case, fixed anchor, normalization or relaxed tolerance
+can satisfy a failure. Deterministic hash/pixel changes require their exact
+reviewed source/face/domain causes and labelled behavior adoption. Native,
+public, schema, Source/resource, typing, package, WASM, memory and performance
+riders remain the final integrated union's obligations.
+
 The bidirectional page also carries an RTL paragraph base, explicit RTL and LTR
 runs, logical start and end indents, and start justification. Unlike the
 five-document trend, these five pages have a hard raw luminance SSIM gate of at
@@ -3474,6 +4275,30 @@ Foreign root attributes on an admitted opaque Empty section must survive text
 edits exactly, while changed attributes and section removal refuse atomically.
 A retained paragraph alias with an opaque section dependency must either stage
 a savable edit or refuse atomically. Allocation and hashing are not universally metered.
+
+F-X304 adds `fx304_*` cases to the existing `rdocx-py` and `rpptx-py` library
+tests and Python carriers. Root guard controls hold a real root `PyRefMut` or
+`PyRef` and call held public children through Python. They check the exact
+`RuntimeError`, compatible shared reads, every changed scalar getter,
+`slides.index` mapping, iterator index retention, generated receiver guards
+and unchanged held, fresh and saved state after release. Native interval
+controls run one selected operation per process. A cfg(test) marker inside the
+native closure records entry and exit for one armed invocation. A Rust worker
+requests attachment only once that invocation is inside, then runs real Python
+work and, where a root is live, one held child call. Credit needs the request
+and the completed work wholly inside the interval. The attached predecessor
+shows the request inside and the work only after exit. The join runs detached
+and is never the witness. Each process first admits the loaded interpreter as
+GIL-enabled CPython 3.12 and refuses a run whose version, prefix, loaded
+library, library hash or effective PyO3 link library differs from the frozen
+identity file named by `FX304_FROZEN_IDENTITY`. The installed carriers run one
+parametrized case per new branch through the existing Word and PPT GIL
+helpers. Each case checks its public result before the progress assertion, and
+the PPT default gets one call. Callback order, first error, short write, a late
+part parse failure with its exact class and message, and held and fresh slide
+controls sit beside them. These are functional
+scheduling checks, not timing evidence. The installed wheel, typing and
+consolidated qualification remain final-sprint evidence.
 
 Issue 392 local tests cover placeholder idx gaps, ties-to-even percentage
 boundaries, generated `upArrow` geometry, painted table-row growth with
@@ -4056,21 +4881,21 @@ in CI.
 |---|---|
 | changes | On pushes and pull requests, classify changed paths for the nine filtered jobs with `dorny/paths-filter` v4.0.3 pinned to reviewed commit `ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d` |
 | test | Install exact uv 0.10.2, Poppler 26.01.0, LibreOffice 26.2.5.2, and Pandoc 3.10, fetch both pinned corpora, run the pinned Pandoc texmath differential and exact locked release-mode 1,000-page performance regression with one test thread, run `python3 scripts/docx_authoring_conformance.py --public`, run `cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py` with an isolated uv cache and 8 MiB Rust test-thread stack, run the exact locked deterministic animation golden, then run `python3 scripts/golden_png_harness.py --check`. The job uses development optimization1 with debug assertions and overflow checks explicitly enabled. |
-| no-default-features | `cargo test -p oxml-layout --no-default-features` |
+| no-default-features | `cargo test -p oxml-layout --no-default-features`, then set up uv 0.10.2, fetch the pinned presentation corpus and run `cargo test -p rpptx --no-default-features --features default-template --test integration` with an isolated uv cache and an 8 MiB Rust test-thread stack |
 | wasm | Locked `wasm32-unknown-unknown` checks, `wasm-pack test --node`, and local bundler pack and fresh-install gates for `rdocx-wasm` and `rpptx-wasm` |
 | prose | `python3 scripts/prose_check.py` and `python3 scripts/sync_agent_skills.py --check` |
 | release-regressions | Install cargo-release 1.1.3 with its locked dependency graph, then run `python3 -m unittest scripts.test_sprint_workflow` |
 | hash-harness | `python3 scripts/hash_harness.py --check` |
 | presentation-fidelity | Prime locked Cargo dependencies, install exact LibreOffice 26.2.5.2 and Poppler 26.01.0 on Ubuntu 24.04, fetch the pinned corpus, run the exact locked deterministic animation golden, then run `python3 scripts/pptx_ssim_harness.py --check`. The corpus renderer uses its release profile. |
 | word-fidelity | Restore the pinned Rust cache, run `cargo fetch --locked`, fetch the pinned Word corpus, then run `python3 scripts/docx_ssim_harness.py --check` on pinned Ubuntu 24.04 LibreOffice and Poppler with its locked offline helper |
-| clippy | `cargo clippy --workspace --all-targets --all-features --exclude rdocx-py --exclude rpptx-py -- -D warnings` |
+| clippy | `cargo clippy --workspace --all-targets --all-features --exclude rdocx-py --exclude rpptx-py -- -D warnings`, then `cargo clippy -p rpptx --no-default-features -- -D warnings`, `cargo clippy -p rpptx-cli -- -D warnings` and `cargo clippy -p rpptx --no-default-features --features default-template --test integration -- -D warnings` |
 | fmt | `cargo fmt --all -- --check` |
 | doc | `cargo doc --workspace --no-deps --all-features --exclude rdocx-py --exclude rpptx-py` with `RUSTDOCFLAGS=-D warnings`, then `python3 scripts/readme_doctests.py` |
 | package-oxml-layout | Verify the exact 24-font and six licence-and-notice-file inventory, then build and size-check the verified archive |
 | msrv | Install exact uv 0.10.2, fetch both pinned corpora, then run `cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py` under Rust 1.93 with an isolated uv cache and 8 MiB Rust test-thread stack. The job uses development optimization1 with debug assertions and overflow checks explicitly enabled. |
 | python-bindings | On pull requests, build each Python package with `maturin develop --locked` in its own Python 3.12.9 environment. The presentation cell mounts the SHA-256-pinned LibreOffice 26.2.5 macOS image, verifies build 26.2.5.2, and exposes `soffice` to the original Issue 158 deck workflow. Both cells then run their complete pytest directory with pinned Poppler 26.01.0. |
 | supply-chain | `cargo-deny check` |
-| ci-gate | Always validate that every selected filtered job succeeded and every unselected filtered job was skipped |
+| ci-gate | Always run, need every other job, and require each to succeed when its mode selects it and to be skipped otherwise. Outside owner-only mode that includes `no-default-features`, `release-regressions`, `clippy`, `fmt`, `doc` and `package-oxml-layout` |
 | python-wheels | On manual dispatch, build six cp39-abi3 wheels and one source distribution for each Python package. On a `py-rdocx-v*` or `py-rpptx-v*` tag, build, validate, and publish only the selected package's seven artifacts. Install and test every compatible built artifact in a fresh environment. |
 
 MHTML uses the existing test, clippy, fmt, doc, wasm, hash-harness, and package
@@ -4096,18 +4921,33 @@ closure from current manifests so a new dependency requires its route. A documen
 change selects `prose` and skips the filtered product jobs. The supply-chain
 job also runs on the weekly schedule without change detection.
 
-`ci-gate` has `if: always()` and depends on the detector plus every filtered
-job. It accepts only `success` for a selected job and only `skipped` for an
-unselected job. Failure, cancellation, an unexpected skip, or a failed change
-detector makes the aggregate gate fail. On the scheduled route, it requires
-the detector to be skipped and the supply-chain job to succeed. The stable
-aggregate check exists in the tracked workflow. Active repository ruleset
-`21823007` protects the default branch with exact required status `CI gate`.
-The check does not require a current-base SHA and applies when the ref is
-created. The effective `main` rules contain only that required check. The
-ruleset has exactly one bypass actor, repository role `admin` with numeric
-actor ID 5 in `always` mode. This permits the reviewed direct sprint-close
-push while ordinary pull requests remain subject to the aggregate gate.
+`ci-gate` has `if: always()` and needs every other job of the workflow. It
+reads each needed result once, after the mode is decided, and accepts only
+`success` for a job the mode selects and only `skipped` for one it does not.
+Outside the scheduled and owner-only routes the detector must succeed and the
+nine filtered jobs follow its outputs. The owner-only route skips all of them.
+The six unfiltered jobs are selected in every mode except owner-only, owner
+compatibility only in owner-only mode, the F283 benchmark only when requested,
+and the native SemVer jobs only on a push to `main` or a normal manual run of
+this repository. Failure, cancellation, an unexpected skip, an empty result or
+a failed change detector makes the aggregate gate fail. On the scheduled
+route, it requires the detector and the eight other filtered jobs to be
+skipped and the supply-chain and six unfiltered jobs to succeed. A structural
+policy test pins the gate's needs, keys, steps and script, pins every job's
+name line, refuses `continue-on-error` anywhere in the workflow, because it
+would report a failed job as `success`, and runs the script in every mode. The
+workflow stays printable ASCII, uses no explicit keys, anchors, aliases, tags
+or escaped keys, and closes every quoted scalar and flow collection on its own
+line, because a lenient loader such as libyaml would otherwise read structure
+that no line shows, such as later jobs or steps swallowed as string content or
+a key spelled by an alias. The stable aggregate check exists in the tracked
+workflow. Active repository ruleset `21823007` protects the default branch
+with exact required status `CI gate`. The check does not require a
+current-base SHA and applies when the ref is created. The effective `main`
+rules contain only that required check. The ruleset has exactly one bypass
+actor, repository role `admin` with numeric actor ID 5 in `always` mode. This
+permits the reviewed direct sprint-close push while ordinary pull requests
+remain subject to the aggregate gate.
 
 The protection proof is bound to reviewed and verified S58 SHA
 `31c51f04f1a9e7c6a198ef16eebba0d782a5827a`. Docs-only PR
@@ -4376,18 +5216,95 @@ Word, or full verify gate. Issue 289 is covered by block-control paragraph endpo
 
 ### Checked Word comment moves
 
-Existing native entrypoints pin thread and companion continuity, same-paragraph
-accepted-boundary rebasing, cross-story placement, block-control destinations
-and exact mixed-reference source retention. Google marker wrappers prune only
-when their raw skeleton contains no unrelated payload. Namespace aliases and
-foreign lookalikes remain distinct. Incomplete, duplicate, reversed, point,
-orphan, reply, unknown and stale sources refuse without publication. Oxml
-carrier tests cover paired and empty references, qualified attributes, multiple
-references, property insertion, typed replacement, removal, splitting and
-segment serialization. Python runtime and typing cover revision invalidation
-and text occurrence errors. CLI outputs reopen with the same thread identity.
-These source-built checks do not claim a native Word rendering oracle.
+The exact Issue446 case2 keeps the reporter's live-model operation order,
+including deletion of the original paragraph. A separate frozen byte-open
+subject joins actual Native, installed Python and CLI outputs by full member
+bytes, parent graph, metadata, anchors and lifecycle. A new successful artifact
+and current source identity are required for successor credit. A predecessor
+fixture or admission error is retained separately from an intended assertion
+failure.
 
+Existing native carriers cover sparse transitive descendants and unrelated
+overlap, independently ranged children wholly before the root, both physical
+destination-boundary groups, all four accepted imported descendant marker
+shapes and complete no-op validation. Destination controls cover body, table,
+block and nested inline controls, related-story ownership, multiple paragraphs,
+and rebasing before and after removed zero-text reference runs. Shared-run
+controls prove one partition with selected and unselected references, retained
+properties, actual admitted local aliases and opaque payload. Foreign
+lookalikes remain distinct. Physical-prefix controls put a symbol, special
+character or unrelated reference before a selected terminal group. The group
+must relocate to the exact accepted-run boundary while the prefix remains. A
+pure selected-reference group with properties retains coherent no-op behavior.
+Binding controls retain Conservative publication and stale held owners even
+when Native takes that no-op. Selected roots require a complete range/reference.
+Imported markerless, reference-only and pair-only descendants retain their
+shapes. Duplicate, unmatched, reversed, cyclic, unprojectable, reply-as-root,
+unknown and stale selected sources refuse without publication. Refusal controls
+retain source, model, package, next-ID state and held-owner behavior.
+
+Oxml carrier tests retain paired and empty references, qualified attributes,
+multiple references, property insertion, typed replacement, removal, splitting
+and segment serialization. Installed Python covers actual current artifact,
+held/fresh views, metadata equality, save/reopen and source deletion. CLI retains
+its input and refused output sentinel, then uses a fresh positive output target.
+The actual CLI executable and harness are separate authenticated artifacts.
+These source-built controls do not supply native Word or schema qualification.
+Final bounded Word open/save/reopen and SDK full-error receipts bind the exact
+moved nested-thread and imported representative bytes, including actual
+Word-saved packages. Their execution and custody stay explicit in delivery
+records, with no inferred native result from a self round-trip.
+
+
+### Ordinary Word literal work
+
+The debug-only literal observer has one fixed thread-local ledger with 42 named
+work counters and eight metadata slots. Nested begin refuses without resetting
+an active window. End deactivates, and overflow or unfinished work invalidates
+the observation. Counters distinguish actual admission, walk, map, projection,
+paragraph/run clones, splice bytes, searches and cursor visits. Metadata slots
+0 and 6 record maximum stream and splice requests. Slots 1 to 5 record actual
+retained stream, run/path vector, character-map and legacy-text capacities,
+including the existing per-walk sum of path capacities. Slot 7 is the decline
+bitmask. These are declared logical units, not allocator overhead or peak RSS.
+Native staging and package publication remain separate work.
+
+The separate debug `literal_rejected_stream_allocations` getter returns ended
+rejected-allocation count, cumulative actual request bytes, cumulative actual
+returned capacity bytes and the shared invalid flag. It returns None while
+active or before an ended observation. Reads are passive, successful begin
+resets, nested begin preserves and checked overflow invalidates. No existing
+42-counter or eight-metadata slot changes meaning. The real L+1 test request
+observes a successful oversized allocation before dropping it and replaying the
+old path. Retained capacity and projection-copy bytes stay zero. RAII restores
+the fault on success and unwind. Cold, reset, nested, passive, unfinished and
+labelled counter-overflow controls distinguish lifecycle from measured work.
+Native aggregate controls read the same ended snapshot. Cumulative transient
+bytes are not peak memory or RSS.
+
+The five `f295_f302` controls establish semantic equality before the original
+zero-map assertion. The miss, forward, extra-map prefix and public Native
+25/100/250/1000-paragraph cases require genuine old work RED, then fixed GREEN.
+The fallback case preserves the historical two-Text-item same-run result,
+wrapper crossing/overlap behavior, raw run properties, count-zero mirrored
+writes, normal notes, headers and scoped blocks. Native fixtures use an actual
+public save/reopen before observation, retaining complete model and main/nonmain
+member assertions rather than masking constructor serialization differences.
+
+Fixed-source sensitivity consumes a real additional character map, rejects it
+through the same work assertion, then restores the zero-map branch. A separate
+actual reserve call on a fresh byte Vec receives the cfg(test)-only usizeMAX
+request and records its real TryReserveError. The control restores injection,
+compares the complete legacy result and distinguishes this capacity refusal
+from unobserved allocator exhaustion. Exact/one-over capacity checks and
+arithmetic proofs supply no fabricated allocation observation. Different
+controls retain admitted constructor deep-Field unchanged no-hit fallback and
+recognized typed-control depth admission refusal, actual collapsed-publication
+refusal, explicit legacy/regex routing, ordered counts, invalid text, mismatch
+atomicity and complete reopen models. Installed Python/CLI controls remain
+required before the scoped gate. These local work units do not replace the
+original numerical, public, memory, native, SDK, schema, archive, typing, WASM,
+hash or pixel qualification.
 
 ### Checked Word scoped literal replacement
 
@@ -4399,6 +5316,8 @@ cell descendants, block-control paths, table scope, headers, footers and normal
 notes through save and reopen. Unselected OPC members and producer owner bytes
 remain exact. Prefix/property normalization positives and qualified owner
 reinterpretation refusal protect source selection.
+
+The direct paragraph lookup control demonstrates one normalized main writer copy and zero full assemblies on current eligible fixtures with 25 or 100 generated rich paragraphs, an identical paragraph pair and an intervening table. It distinguishes a later identical paragraph after a table by its physical body slot and compares the original saved package. The proof-disabled control uses both original writer passes. A field-bearing control reaches the original writer proof before the decline and compares actual validation, frame, assembly and owner work with the original two-call route. The related-part refusal and absent-index controls preserve the discovery and lookup order. Shared controls cover the Native note and chart callers and the installed Python paragraph and positioned-run consumers.
 
 The private physical-position probe rejects a different identical sibling and
 requires one collision-free sentinel in each normalized model. Separate unit
@@ -4426,6 +5345,33 @@ require RdocxError and byte equality with usable existing handles.
 
 
 ### Whole-story comment ownership and glossary transfer
+
+Selected modern fragment controls distinguish actual admitted omission from
+setup and ordinary ownership failures. The finite28-label bank covers exact
+selected rows and allocator maps, relocated relationships, durable collisions,
+namespace shadows, selected/unselected identity aliases, retained opaque root
+and entry payload, old-error priority and late atomic refusal. Installed Python
+uses the same qualified General input. Repeated current-Source producer
+controls remain distinct from public template acceptance. Source-restored
+semantic mutants and clean independent review qualify local behavior only.
+Schema, Word, complete installed typing, Source/resource measurements and the
+final integrated sprint gates remain separate requirements.
+
+Template retained-comment qualification keeps the exact destructive inputs
+through zero, one and repeated copies, public legacy/versioned/formatter calls
+and genuine Source/Bytes helpers. It requires final root refusal and complete
+original receiver, held and package custody, retaining actual import maps,
+first-copy and callback prefixes without exposing an uncommitted candidate.
+A purpose-built conditional retains an original reference and Header reply,
+proving healthy affected publication alongside full removal and partial-marker
+refusals. Main/glossary equal-ID, shared physical source, unrelated logical
+legacy and selected terminal/parent/durable alias controls distinguish logical
+selection from physical ownership. No-change and earlier-error controls require
+no new proof work. Actual work includes failed prefixes and preserves the old
+six-slot observation protocol. Installed Python uses the actual Rust-exported
+inputs, with source-bound wheel, import origin and individual case outcomes.
+These local observations do not replace final schema, Word, hash49, resource,
+SemVer, CI or integrated sprint gates.
 
 `whole_story_removal_and_replacement_preserve_comment_closure` demonstrates
 header replacement and glossary removal orphan failures against the exact
@@ -4481,6 +5427,85 @@ status accompany output claims. Python requires current wheel member and origin
 proofs, strict typing and stubtest. CLI requires safe publication and help tests.
 WASM, deterministic hashes and affected verified archives remain separate gates.
 
+### Copied comment namespace lifetime
+
+The existing document aggregate f382_copied_comment_namespace_lifetime contains24named consumer and lifecycle rows. Its inherited-root positive is paired with an actually locally closed donor. Both require qualified raw/model ids, full111 physical ownership, real owner-local relationships and payload before import. Actual temporary buffers before and after numbering patch distinguish empty and nonidentity maps. Alias, shadow, foreign-lookalike, opaque, populated-host, repeated, rich and template cases retain qualified relationship and local-anchor policy through saved/reopened graphs. The template branch fixture uses a real operation and lineage for actual Source and Bytes calls, with provisional results kept distinct from final public rendering.
+
+The lower f382_comment_namespace_publication_paths aggregate has ten named rows covering ordinary, modeled empty and revision-only preserved hyperlinks, actual Field emission, inherited fallback occupancy and scope restoration on success, error and unwind. The late Native control first proves a loaded host with a foreign fixed writer prefix saves its retained comment bytes unchanged. It then requires the exact existing publication InvalidValue after observed candidate entry/temporary progress, with original package, model, identifiers, nonempty revisions and owned/held state unchanged. An earlier admission or setup error is not that late observation.
+
+Four installed test_fragment_comment_namespace_lifetime nodes read five additive Native-qualified external-hyperlink companion files, with exact owner-local type, External mode and literal URL assertions. The original internal-target Native inputs and payload-part graph observations remain immutable. Companion donor load/import/save/reopen and companion late-host baseline/refusal/atomicity must qualify through Native before installed use. The four donor topologies and full111 ownership, anchors, qualified ids and namespace state stay the same. They compare public insertion return/default/refusal behavior, held and fresh handles, real qualified own graphs, source preservation and save/reopen. Meaningful compiled mutation sensitivity, scoped source checks and independent clean microscope remain required. These internal observations do not replace final SDK, Word, full binding/typing, Source/performance or immutable hash qualification.
+
+### Selected ordinary companion transport
+
+The existing Native aggregate
+`document::tests::f378_selected_story_companions_preserve_all_local_contracts`
+requires all 32 named rows to pass on the exact final source. Its labels cover
+General header/footer import, note families and transitive/repeated closure,
+rich consumer routes, legacy/versioned/formatter template cases, actual
+SourceSome and None contexts, reused parts and exact early/late refusals.
+Partial passes do not qualify this provider. Zero-copy template ownership
+requires its F-X341 provider boundary. S-NONE exercises the actual private
+production Bytes callee, actual importer None and returned program source None,
+with the same evaluation carrying the changed-comments publication handoff.
+It is not a genuine public missing-Source origin witness. One Some factory
+does not establish global unreachability. The fresh uncoupled context must
+retain its strict source guard and unchanged caller state.
+
+Deciding assertions inspect actual returned physical owners and actual
+style/abstract/instance/note/comment/paragraph maps, preserving their real old
+allocation prefix and final source-definition order. A conflicting old style
+A and newly reached source AMerge1 distinguish suffix reservation and
+simultaneous mapping from cascading renames. Old and new numbering instances
+share an actual original abstract. A new original source comment3 equal to an
+old generated destination3 must preserve both physical111 graphs and their
+separate final definitions and parent linkage. New note/comment bookmarks
+must give every selected referencing owner its actual final anchor target.
+New comment control and drawing identities must remain distinct from actual
+host identities. Earlier main/note references add original-A/generated-B
+versus original-B/new-C controls, repeated occurrences, simple and physically
+split complex instructions, current first/full versus later/empty carriers,
+foreign same-local XML and relationship-id-over-anchor precedence. A
+normally admitted unmatched field has no-new-B and unrelated-new-B partners
+that preserve the same marker, instruction, opaque tail and source bytes.
+Only completed references may be edited, while unmatched-tail correspondence
+checks remain active. No-new-B
+controls require no correspondence parser, and actual empty edits require no
+additional Source producer/read/publication. Real current note SourceSome and
+ordinary None, clone correspondence and scoped-comments producer availability
+need their own deciding evidence. Header-only style/list controls retain the
+F-X380 exclusion.
+Formatter callbacks must each equal the actual pre-render typed location,
+not merely each other. Native insertion, append and break-append controls
+prove actual ordinary companion transport, complete selected owner maps and
+operation-specific style policy through all three real public callers. Full
+and partial imported comment graphs, selected versus unrelated modern metadata,
+real header/footer dependencies, foreign namespace grants, destination
+collisions and old first-error/held-state partners have separate assertions.
+A Native same-input archive binds the installed Python comparison to the actual
+saved inputs. Local controls do not replace final schema or Word acceptance. Actual Some/B control requires genuine original Source, observed
+conditional full-part publication and saved/reopened note correspondence.
+No-source setup, compiler failure or an earlier error is not semantic RED.
+
+Required controls retain owner-local relationships, inherited aliases and
+foreign/opaque bytes, safe reused-host immutability and owned fresh-copy
+repoint, no-new-work Source scheduling, old first-error priority, once-only
+publication, source preservation and held-state lifetime. Refusals observe
+full rollback after real setup and admission. Meaningful compiled mutations
+must discriminate the supported wrong implementations. The existing
+`test_fragment_selected_story_companion_maps` Python test carries the Native
+literal donor/host comment, header/footer, note and owner-edge data through
+fragment import and document insertion. It independently checks saved/reopened
+physical graphs, retained owners, source preservation and held/fresh handles.
+Its package construction and installed binding execution require actual
+qualification, including current wheel member/origin and strict typing checks. Native-only
+agreement does not supply that binding evidence.
+
+Full schema and Word save/reopen, immutable 49 deterministic hash entries,
+Source/resource/RSS/timing qualification, affected archives/WASM/CLI, hosted
+CI, three-host SemVer union and final sprint verification/review remain
+separate required gates. The local aggregate does not waive them or close a
+pending provider/context row.
+
 ## Word live-story and page-authoring controls
 
 Section controls compare inherited resolved geometry without cloned story
@@ -4505,7 +5530,173 @@ substituted into deterministic expectations.
 
 Text watermark opacity coverage includes exact named refusals for zero, one and a non-half interior value on absent and existing owners, with byte-identical package and settings. Qualified half-opacity controls select one WPS paint or one fallback-only type136 textpath paint, retain the inactive physical source and refuse foreign or rebound projection. Native endpoint failures remain evidence for the explicit limitation, not passed acceptance.
 
+Comparison reference-leaf regressions cover mixed Text and GeneralRef events,
+all predefined references, decimal and hexadecimal equivalents, astral scalars,
+empty slices and newly exposed whitespace edges. Checked lexical errors precede
+shape and range errors. Opaque mixed events remain refused by the selected-leaf
+path. Real source publishers retain qualified shells and reject mismatched
+ordinals, payloads and repeated physical scalar provenance. Public comparison
+controls use independently opened inputs, inspect actual revisions, resolve both
+destinations, reopen them and verify a second comparison creates no revisions.
+Native, installed Python and CLI observations remain separate qualification.
+
+Run-property lifecycle controls distinguish literal absence, actual Empty XML
+with modeled None, and paired or whitespace-empty XML with explicit empty modeled
+properties. Independently opened inputs exercise Run, Word and Character
+comparison, pending save/reopen, both resolutions and another comparison with
+zero actual revisions. Diagnostics are checked separately. Source assertions
+follow each real publisher's shell/content/property roles, with literal original
+opaque and edited supported property expectations. Alias, owned three-state,
+legacy/foreign, unselected/selected and ambiguous-lineage controls preserve actual
+first errors and atomic package/model/held-handle state. Direct numbering
+consumption checks every selected marker after old retained-child work. Prior
+absence uses the shared protected-source residual to distinguish ordinary modeled
+slots from protected attributes, children and events, omitting only real outer
+ASCII separator gaps. Native, installed Python and real CLI observations are
+separate. Compiled mutants cover incorrect empty normalization, missing saved
+state, wrong source roles, opaque loss and selection/error-order shortcuts.
+Schema and actual Word 16.115 marker retention remain separate required gates.
+
 ## Word document-operation parity controls
+
+The direct Body Paragraph test observes the separately reached candidate
+resource check and normalized writer proof on the original 25 and 100
+alternating histories. A same-call allocation witness distinguishes an owned
+transfer from a completed copy. Read back the real candidate spans and compare
+complete saved and reopened packages. Preserve the separate Document selector
+histories, nested and Related routes, and the original staged refusal order.
+A deliberately unequal offered buffer checks byte equality at the private
+writer. A natural writer refusal requires a separately reached control.
+
+Row-boundary regressions exercise actual span growth/narrowing and both Native
+omission increase/restoration directions with the same raw/control fixtures.
+Checks cover zero, intermediate and terminal boundaries, unequal widths,
+left-before-right coalescing, control raw-before ordinals and exact qualified
+saved/reopened order and payloads. Private zero-cell controls distinguish both
+insertion ties without treating them as public empty-row admission. Existing
+column/split tie and formatting controls remain separate. Refusal checks retain
+complete candidate state and original errors after a legal prefix. Installed
+Python span uses the same inputs across direct, nested and related owners.
+Native omission artifacts feed actual Python read/resave, without an invented
+binding method. Compile/setup failure is not semantic RED, and actual reached
+setter/save/reopen work must be established from source and raw evidence rather
+than a reused helper's source line. Local cases do not replace installed,
+compiled mutation, schema, Word, hash or final integrated qualification.
+
+Related paragraph text regressions enter through the actual public
+`Document.story_items` paragraph handle. The in-tree gate compares complete
+saved and reopened members with pinned literal bytes for the same retained
+input, and the Native checked paragraph operation is pinned to those bytes.
+Comparing the public output directly with the actual Native output is an
+external runner check. Exact namespace placement, adjacent cells, immutable
+item snapshots, held paragraph refresh, stale runs, None/empty defaults and
+atomic namespace/type refusals remain distinct assertions. Native companions
+exercise callback-once success, callback-error atomicity, stale-source refusal
+before callback and both public header-publication histories with an unrelated
+resource error before callback. The historical direct-helper diagnostic is
+not a repaired generic Native endpoint or an ordinary-source pass.
+
+These local controls do not qualify full LocalCell omission or resolve the
+separate BindingPieces identity failure. Complete mandatory state, all-mode
+equivalence, ordinary/private calibration, ownership/history and original
+three-pair RSS, timing and final risk gates remain required. Additional
+checked cloning, readers, serialization and reopen work are real costs.
+
+Comparison range and alignment controls preserve complete normalized values,
+physical coordinates, raw parts, first errors and selected accepted/rejected
+destinations. Forced-prefix, unique and duplicate inputs compare every paired
+index to the retained old delete-first reference, including suffix-trim ties
+and shell offsets. Each optional metadata reserve has a real capacity-overflow
+decline control with exact old fallback. Named actual reader/DP/sort/lookup/
+Fenwick/emission work is separate from dimensions and returned capacities.
+Checked counter overflow invalidates an observation. Real old-work routes must
+exceed the new predicate only after successful semantic setup. Prior-revision
+controls distinguish a genuinely changed owning namespace context, which must
+refuse atomically, from unchanged prepared source that must preserve prior
+IDs, authorship and selected accept/reject destinations. These local checks do
+not replace installed default/run/word, held/source/Field checks or the
+original consolidated ordinary timing, numerical and full-risk campaign.
+
+Grid-span regressions use the same frozen bytes for successful merge and the
+public span setter. Exact right-alignment and combined spacing/indent/keep/RTL/
+paragraph-mark fixtures require one origin paragraph, zero consumed runs,
+unchanged leading text and neighbor, exact width/span and fresh reopen.
+Distinct controls retain semantic and opaque properties, imported border/tab
+capsules, tab provenance omitted by semantic equality, and nontext/multiple
+paragraph content. A partially consumed candidate followed by whitespace must
+refuse atomically. Both leading and trailing omission callers stay strict.
+Installed public controls observe held/fresh scopes, same-count edits and
+actual direct, nested, related and controlled physical table selection.
+Context-sensitive grid regressions use a real empty paragraph with no direct
+properties, a resolved decimal list and an explicit numId0 Total neighbor.
+Bundled deterministic positioned glyphs, nonempty glyph vectors, positive
+advance and accumulated group transforms establish the marker's actual cell.
+Independent fresh input clones distinguish old destructive success and saved
+marker loss from exact fixed refusal, complete candidate/package preservation
+and unchanged positioned markers. Span and both omission directions have
+separate witnesses. The same frozen bytes pass through installed public span
+calls with both equivalent index forms, held/fresh owners, clone and reopen.
+Native positioned reads qualify actual Python outputs. Omission outputs use
+public read/resave without inventing a Python setter.
+
+Current-owner and context cases distinguish document defaults, complete default
+paragraph chains, selected/default/settings table chains and conditional layers.
+Equal current projections do not erase opaque retained source. Current numbering
+or revision over independently ordinary old source remains semantic. Fresh and
+held handles select the correct direct, nested or related physical table, while
+unrelated tables and nonconsuming restoration/no-op paths retain their state.
+Meaningful compiled mutants, exact restorations and bounded unchanged provider
+controls qualify shared-policy sensitivity.
+
+These local regressions do not replace final schema/order, complete installed
+runtime/typing or deterministic hash/pixel qualification.
+
+Reply traversal controls count actual accepted-path builder calls. Successful
+public reply and complete saved/reopened values precede the direct-run work
+assertion. Empty control and revision vectors require zero builder calls, while
+a parent paragraph with recursive control and revision vectors retains positive
+builder work. Unrelated recursive header, footer and main body text box
+paragraphs outside the parent's bounds are not read (Q4351), except in the
+full-read fallbacks described in docs/hld/03-architecture.md, so a fault there
+no longer refuses the reply. Footnote, endnote and comments parts are always
+read whole, so a fault in them still refuses. A reply outcome table pins each
+attribute fault in start tag and self-closing shape, the typed value fault, a
+typed fault in a text box nested in the parent's paragraph, a typed fault in a
+footnote or an endnote, a block or row level start, each attribute value and
+text decode fault, the encoded alias behind decoys and a parent reference behind
+a duplicate declaration, with refusals read from a base build. A differential
+oracle runs the limited and the complete read on the same document for the 60
+shapes it lists, outside the parent's range in a header, the parent's own header
+owner, a footer and a main body text box, inside it between marker paragraphs
+and in a text box nested in a marker paragraph, and in a VML and an
+mc:AlternateContent text box of an unrelated comment. Inside the range, in the
+comments part, and for shapes that refer to the parent or can change namespace
+resolution, it requires equal outcomes. Outside it, the reply either equals the
+complete read or succeeds where it refused, and then saves, reopens natively and
+keeps the faulty bytes. A successful limited read must list the parent's marker
+paragraphs, project its range and find its reply boundary as the complete read
+does, or as that of the fault free control does when the complete read refuses.
+When both reads succeed, the public reply through each, the complete one
+selected by a test-only hook, must save the same bytes or refuse with the same
+error. One control drives the three Native reply methods, and one pins the
+comparison replay outcome. The CLI reply calls the same method and was checked
+by an out-of-tree probe, not a tracked test. Qualified namespace,
+malformed-source, reference-payload, first-error and atomic refusal controls
+remain independent. Native, installed Python and CLI compare one frozen input
+and identical reply arguments, complete package members and reopened graph.
+Separate held-view and output-sentinel controls preserve each consumer's
+publication policy. These local observations do not replace the original
+performance protocols or final source/native qualification.
+
+Python reply staging controls measure entered and completed Native clone calls
+on identical comment histories at both original sizes. Held comment and body
+owners and a late revision-preparation refusal distinguish a detached authored
+reply from a published one. Compare complete saved and reopened packages,
+including original parent links and physical comment anchor order. Native
+Reply refresh controls count actual main layout entries, the complete refreshed
+source build and strict owner validation. Direct main targets use one layout
+evaluation after staged publication. Related, recursive, distinct-endpoint and
+first-error controls preserve the original route and complete archive checks.
 
 Conservative publication controls count actual route matching while retaining candidate validation and stale-handle assertions. Picture inventory controls at 250 and 1000 paragraphs count source-prefix namespace bytes and verify media and dimensions. Scope batching retains paragraph-local declarations and the original error fallback. Comment movement retains the located inventory's physical reference span and complete uniqueness check. These controls do not replace the five public linear timings or the native lookup-work rider.
 
@@ -4539,6 +5730,9 @@ Story scan-sharing controls compare all pinned public picture windows against in
 
 Complete producer controls require actual source/current equality and independent actual current writer eligibility through each pinned whole public Document/Cell picture call at25/100. Counter windows include the entire public action and preserve original target/image setup. Exact saved/reopened part, media, relationship and returned-picture facts compare with the unchanged artifact and a temporary diagnostic control. Source child/shell parse and write sites remain counted separately from generic normalization. Producer success removes the producer's remaining normalization rounds, not whole inventory, current writer, namespace, decoder or publication work. Warm samples without fresh certification are distinguished from positive cold admission. A source-current mismatch still exercises real seeded normalization. Private field/frame/w14 and force-off controls keep original outcomes. Native producer_current cases cover complete metadata, late unavailable reads, zero/one/many/duplicate children, actual writer false/None and no correspondence manufacture. The owned publisher, signed-package, engine, reopen, namespace/error and source/writer controls remain independent. No counted mechanism result substitutes for the final normal79-call timing gate.
 
+Cell picture staging work is counted at the real package-origin copy site across the original 25 and 100 direct-body histories and an independent related header Cell route. Borrowed preparation removes one origin copy from each reached Cell call. The controls join complete saved and reopened packages, selected physical cell and owning part, picture payload and relationship, and neighboring contents in the paired roles. Actual preparation decline takes one fallback. Actual collector refusal and late Conservative preparation failure preserve the first returned error, held owner facts, original inventory and complete package bytes. The original Document picture control and all final installed and performance criteria remain distinct required evidence.
+
+
 Modern form parity for this authoring surface is native Word 16.114 with an independent Word PDF. The compared packages are source-built current Rust and current Python, not an older F-286 package. The criterion is equal page count, exact text and checkbox semantics, per-page SSIM of at least 0.95 at 144 DPI, matched fonts, deterministic drawing, and documented margin alignment. Acceptance joins independently exported native PDF metrics with exact text, checkbox and physical-font evidence. Each current artifact must prove source and input applicability. A local PDF bounding box from a different Poppler build does not qualify it. Full hash, rustdoc, WASM, publish dry-run, strict installed mypy, stubtest, and the full suite stay on the final union. No Word-compared performance claim and no new hard cap belong to this control.
 
 Text controls compare accepted Paragraph and story snapshots across body, tables, controls and related stories. CLI plain and JSON views retain aliases, tabs, direct and simple-field newlines, and closed complex cached-field page and column controls. Nested instruction, deleted and moveFrom content stays suppressed. Malformed related stories retain main text and the existing ordered omission diagnostic. Markdown keeps literal whitespace and physical field, control, revision and hard-break boundaries. Export controls inspect owned ODT space elements and EPUB content rather than relying on lexical XML substrings.
@@ -4546,6 +5740,15 @@ Text controls compare accepted Paragraph and story snapshots across body, tables
 Field-token controls count the actual comparison windows visited for `fldChar` and `fldSimple`, including rejected windows and early successful exits. After immutable block construction, repeated warm writer qualification scans zero token windows. An actual uncached scan over the same block bytes must violate that bound. Constructor and lifetime controls cover empty and short bytes, both tokens, casing, escaped spellings, foreign attributes and text, source and writer records, frame-only copies, multiple edits of one block, token removal and unchanged neighbors. Private tabs, bookmarks and fields still require their live-model controls. Inline block size is recorded before and after, and Q22 measures the existing parent cache layer and combined footprint. A local zero-rescan result does not establish a flat public-call time or memory acceptance.
 
 Owned Word transaction controls compare the actual old borrowing entry with the consuming bridge, exact package/XML/identifier results, no-op and count mismatch, refusal and reopen faults. They include all five scoped/picture publishers and every shared splice caller. Signature controls preserve the actual original package authority. Engine controls retain payload reuse and complete mutex poison state. Read-phase controls count actual current output calls and bytes and require a real old duplicate-query route to exceed the qualified one-read bound. Splice controls count actual slot-map insertion attempts and redundant scope/extraction/classification visits. The Original407-shaped mechanism case uses the pinned six verbose formatted runs at 100/1000 with cold and two-insert warm states, an actual public index-10 insert and actual setup owner cardinalities. Simple one-run controls are labelled separately. Scope/cell/parent/index agreement, returned owners, append survivors and conservative retirements remain mandatory. These local checks do not qualify release timing, memory peaks, native Word or the unchanged full gates. Production read-phase reporting separates current writer calls, normalized opening copies, canonical record copies, namespace replay outputs, normalized retained/current/restored model outputs, masked rewrites and occurrence writers. Only the successful optional proof's audited debug whole-reference comparison is paused. Force-off and private-tab production fallbacks must expose their actual work and are not held to the qualified one-canonical-producer bound. Splice reporting requires actual successful preparation and consumption, counts every mandatory final owner index visit, and separately counts general-publication index visits. Pinned cold/warm 100/1000 six-run controls require one consumed packet, exact post-edit owner cardinality in the mandatory index, and no general-publication index work. An empty reopened document has no body-story owner, so its actual public insertion must decline the packet after classifying the section and expose all three general-publication index visits. Append paragraph and table survivors retain their existing contract while held ordinary runs become stale. Normalization controls record actual parser attempts and body/frame writer calls and bytes by side and round. Positive eligible pieces and consumed producer reads accompany zero repeated right work. The uncached reference really parses and writes twice. Fields, bookmarks, tab stops, field-bearing frames, unequal bytes, invalid left input, missing w14, changed frames, marker collisions and force-off retain actual full fallback work. The fully eligible fresh picture pin must reduce6P+13 actual child reads to at most3P+13 with zero whole parsed bytes. Marker collisions at a field-free exact fixed point may reuse the already executed pure rounds, but still reject at the unchanged absence guard and retain the authoritative whole fallback. They do not require redundant right-side parsing. A zero caused by abandoning the producer proof is not a pass. Final wallclock and memory gates remain separate.
+
+Paired ordinary writer controls verify the actual qualifying raw writer and
+an equivalent ordered relationship inventory with one fewer duplicate
+canonical acquisition in the direct pair. Changed effective replay retains
+its independent proof boundary. The controls include missing and proof-off
+records, retained-source and template paths, the original writer error and
+warm ordered-purpose refusal. Matched public checked replacement and picture
+operations keep exact saved and reopened packages and count real assembled
+outputs and canonical copies independently of release timing.
 
 ## PowerPoint names and finite language controls
 
@@ -4641,6 +5844,28 @@ are separate gates.
 
 Table controls distinguish logical grid columns from physical cell vectors, reference-before and reference-after insertion, omitted boundaries, unequal widths, rectangular merges, empty vertical-merge rows and unmerged split no-ops. Invalid topology, opaque formatting cloning and late owner failures require exact whole-package rollback. Native and installed controls preserve source properties, bookmarks, related owners and reopen behavior.
 
+Semantic merge regressions cover origin and non-origin empty paragraphs,
+all-empty and mixed content, both orientations and reversed endpoints. They
+compare complete paragraphs and raw properties after an admitted complete
+input save/reopen, immediate merge and output reopen. Numbered document
+defaults and default paragraph chains qualify actual absent direct properties,
+effective numbering and real definitions before observing loss or retention.
+Selected, default, settings and conditional table contexts have ordinary
+positives, semantic cases and incomplete-chain retention controls.
+
+Imported context controls compare equal typed clean and opaque source owners,
+duplicate physical owners and aliased children, namespace-only positives and
+current ordinary, numbering and clear edits. Source-only Start/Empty grammar
+is tested separately from the unchanged finite current projection. Real public
+constructor controls cover mutable Table/Row/Cell, both nested constructors,
+related owners, local-cell and HTML construction, selected inner styles,
+complete neighbors, auto-traits and refusal atomicity. The installed binding
+control exercises actual returned, held and fresh owners, ordinary removal and
+section refusal on pinned Python3.9 and3.12 artifacts. Compiled semantic
+mutants require named assertion failures and exact restoration. Fixture or
+type failures are not semantic RED. Local controls do not replace final full,
+schema, Word, binding, hash, performance or integrated acceptance gates.
+
 Physical picture controls distinguish two occurrences sharing one relationship, preserve actual bytes and content type, and prove owner-local import and extent changes in body, cells, headers and text boxes. Options, aliases, foreign namespace lookalikes, source fingerprints, crop and anchors have positive and refusal controls. Internal links inspect actual anchors, tooltips, bookmark uniqueness, related source parts and absence of external link relationships. Current installed wheels require strict typing and stubtest with unchanged PowerPoint provenance. Native Word and pinned unattended LibreOffice captures remain independent evidence.
 
 Paired text-box controls inspect every physical counterpart, unequal typed run formatting, descendant cells, unselected owners and comment closure. Genuine logical counts, zero matches, asymmetric mapping, foreign MC and late failure determine atomicity. Passing a substring assertion or one selected branch never substitutes for complete physical-copy evidence.
@@ -4711,6 +5936,18 @@ notes and existing setter compatibility. The full integration run retains
 missing historical timeline and SmartArt oracle fixtures as unqualified.
 Focused applicable feature gates do not infer oracle credit from early returns
 or substitute package inspection for native application acceptance.
+
+F-X299 controls compare complete models, saved bytes, part maps, relationships,
+private field identities, first errors and original, candidate and held owners
+before any work assertion. They then observe actual metadata sharing and
+detach through the package Clone ledger, carried field ID storage, borrowed
+master storage, the import maximum reads and the OPC relationship checker,
+with the as-read comparisons and counter scans that select the skip still
+counted. Late picture refusal, cascading and mismatched replacement, sparse and
+high slide IDs with atomic exhaustion, and an unchanged opaque part across a
+delta commit have native controls. Debug through-ZIP and `assert_same_commit`
+stages stay visible in those counts. Binding consumers and the final catalogue
+run in the sprint union.
 
 ### Native PowerPoint reference admission
 
@@ -4917,6 +6154,8 @@ strict typing and current public behavior. Both CLI formats, resource modes,
 existing rendering paths and both WASM graphs are qualified. Verified affected
 archives, scoped checks and unchanged deterministic hashes complete the gate.
 
+Markdown timing qualification binds the exact fixture and route rosters, ordinary release artifacts, actual public calls, independent preflight checks and the monitored serial session. A reviewed replacement workload preserves the specified public boundaries and reports its new corpus and results with separate provenance. SDK runs distinguish the first export from subsequent exports of the same model. CLI runs include process start, open, export and publication. Report actual raw values and size growth, and keep different output work and semantic acceptance separate from the elapsed values.
+
 ## Typed content-control native Word qualification
 
 Word CJK line-metric controls classify synthetic raw font tables by actual OS/2 codepage coverage, not caller names or text script. Each supported bit and adjacent non-CJK bits, sizes, Windows and typographic alternatives, nonzero hhea gap, invalid hhea and old, missing or truncated OS/2 tables discriminate the policy. Shared font metrics and bundled-font coverage remain unchanged. Plain and rich CJK lines, inline objects, blank and break carriers, single, proportional, at-least and Exact modes test the existing Word restoration owner. Initial and float-induced reflow use the same face policy. Synthetic arithmetic does not qualify native compatibility. Independent Word PDFs with exact vendor-face glyph identity distinguish gap-free hhea from Windows and gap-inclusive metrics, and distinguish symmetric leading from proportional ascent/descent scaling. Native dense-form A7 still requires its eight source/state comparisons at the approved threshold. The fixed face classification is included in final source and memory applicability without an edit-history allocation.
@@ -4968,7 +6207,14 @@ replacement, activation at serial zero and later serials, every first-handle
 factory, held-epoch refusal, direct unbound hyperlink operations, image
 replacement/resize and serializer stream failure. First activation compares
 current native and reopened facts. No dormant fact or piece survives any call.
-Debug work and these local semantics do not qualify wallclock acceptance.
+Cold generation-index controls count finished-owner rereads separately from
+completed generation writes. The old cold insert and removal cases show both
+at the same positive count. The fused builder removes the reread and retains
+all real writes in order. Warm controls reuse authority without either event.
+An independent full-map check verifies each published generation and ordinal
+at first activation and after the target. Scope order, retained owners and
+refused and reopened outcomes have separate controls. Debug work and these
+local semantics do not qualify wallclock acceptance.
 
 Issue445 release qualification uses the exact 20 by 5 table at body sizes 0,
 500 and 2000, acquiring and reusing its 100 handles before sequential text,
@@ -5193,3 +6439,103 @@ and unchanged glyph tables without adding a font asset.
 ZIP migration controls retain actual old8 and new9 artifacts, with matched raw local/central name bytes and flags, CRC-valid payloads and independent header inspection. They cover UTF8 and CP437 identity, normalized alias rejection, traversal, limits, malformed names, ODT raw UTF8 refusal, ODP first stored mimetype, Unicode-path extras and opaque/resource retention. Existing signature/encryption and ODT/ODP/EPUB controls remain mandatory.
 
 Raw container header changes are attributed separately from ordered member names, inflated XML/media, compressed payloads, timestamps and permissions. The49 semantic/render hashes and deterministic pixels remain unchanged gates. The native upstream error identity gets an actual downstream consumer. Fresh affected ZIP9 native, installed-wheel and CLI qualifications supersede predecessor runtime claims, while original artifacts remain intact.
+
+## Neutral input allocation controls
+
+Protected Field source mapping controls distinguish whole physical owners from
+selected raw intervals through unequal masking, namespace insertion and actual
+shared-run materialization. Test the original bytes-only getter against its
+observed companion, including absent receipts and unchanged old errors. Real
+main, related, nested and paired owners must supply their own part and copy
+receipts. Generated gaps, partial overlap, repeated or backward pieces, stale
+roles and unavailable metadata must not manufacture contiguous raw origin.
+Measure actual map copies, growth, hashing and failed-prefix work separately.
+Source review and geometry controls do not replace public comparison,
+save/reopen, accept/reject or the complete native and installed acceptance.
+
+Focused input controls compare exact package payloads, held clones and reopen
+results before inspecting actual buffer identity. Capture controls compare raw
+bytes and source ranges across BOM and reader modes before inspecting emitted
+event payload identity. Numeric helper controls compare raw first-match values
+and complete errors with the owned attribute contract before checking temporary
+value copies. Capacity controls exercise both a lying ZIP size and an actual
+reserve-overflow decline. Pointer observations count only the activated local
+case. They provide no elapsed-time, allocation-total or RSS qualification.
+
+
+### Finite work-provider controls and catalogue custody
+
+The F295 LOCAL roster has31 source-defined members:16 existing predicates,
+five literal-kernel controls and ten primitive controls. Native Word/OXML/PPT/
+OPC libtests supply25 members, the separate default-feature Word binding
+libtest supplies four and an identified installed debug PPT producer supplies
+two. A Native dependency's cfg(test) counters are not visible in a binding
+producer. Required members must appear exactly once in the actual executable
+list and pass without ignored or skipped outcomes. The binding237 optional
+profile input must be absent, including no empty value. Native stack is8 MiB.
+
+| Ledger | Actual unit and boundary | Required interpretation |
+|---|---|---|
+| Model Clone | Eight entered/completed callee rows, Text and raw-body bytes | Preserve every declaration-order field/variant copy. Arc handles are not copied part payloads |
+| Native | Seven entered/success/non-success/unfinished rows and four extents | Result errors, Option absence and infallible completion retain their actual meanings |
+| Word writer | Eight outer/core, Whole/Frame and paused-context rows | Core success can precede outer failure. Direct Source core and paused work remain visible |
+| Word/PPT parsers | Named complete facades, reached root cores and input extents | Required-child facade refusal is distinct from successful core parsing |
+| OPC | Package/ZIP/read/write/entry/finish rows and metadata parsing | Offered/completed writes and actual expanded bytes are separate. Unknown partial output is not successful output |
+| Presentation/package Clone | Separate entered/completed callee pairs | A deck clone shares its package and nests no package clone. A write's detach and each owned stage reach the package callee |
+
+Primitive controls compare complete values, source/raw members, relationships
+and actual sharing after ending the window. The plain two-paragraph/two-run/
+two-Text clone fixture has exact typed-unit counts, with separate positive
+property and nonempty RawXml cases. Disposable MediaNamer continuations check
+its unchanged private Clone behavior without inventing structural access.
+An extra real clone, parser, writer or owner scan must preserve full semantics
+before the unchanged predicate rejects its actual additional work. Synthetic
+overflow and unfinished states are labelled lifecycle controls and never earn
+work credit. Restore the ordinary predicate and prove its next pass.
+
+The scalar-cell primitive observes original60/120/240 construction and actual
+nested, selector, correspondence, index and resource-refusal prefixes. It does
+not turn the initial scan-site schedule into a whole-call cap. Existing exact
+registry and old16 predicates remain binding. Full scalar optimization and its
+separate end-to-end criteria belong to F296. Future COW representations must
+revalidate copied-unit expectations while keeping direct positive activation.
+
+The original500 timing keys and two audits are promoted into existing Python
+carriers with isolated helper names. Their original recipes, fixture builders,
+call ordering, samples, cutoffs and thresholds are preserved by source AST and
+ordered-key guards. Eight original issue authorities retain exact source-body
+custody and their original final protocols, including Issue389's seven-row
+family join and the separate F291/F294 comparison authority. Mapping and actual
+collection are distinct from function execution and numerical acceptance.
+The `f295_final_growth` selector keeps these ordinary-release clocks and audits
+out of the LOCAL and ordinary functional CI phases. Final qualification still
+requires the original complete catalogue, public artifact/host proof and all
+original numerical, schema, memory, typing, WASM, archive, hash and pixel riders.
+
+## Shared media and derived work controls
+
+F-X301 controls assert complete output first, then the actual work at the
+real old site. Positioned payload conversions, caller selected-face copies,
+backend decodes, raster preparations, base64 and SHA input bytes, CRC folds and
+registry hash calls are counted where the work happens, never at a function
+entry. Each RED ran against a claim Base export with a test-only overlay. The
+overlay adds counters at the old sites plus `#[cfg(test)]` helpers and
+reference formulas, such as a copy of the shared image request size and the
+Base bitwise CRC fold, and changes no shipping path. Raster and PDF controls
+run with the optional window off, on and with worker creation refused, and
+assert per mode counts. Registry controls
+cover the complete key, staged success, permission, transfer, retention terms
+and the yield to each F-X300 optional owner, with a named mutant per leg. Pinned
+output digests are confirmed by a Base capture before any work assertion.
+
+Bookmark context controls distinguish origin-neutral inherited and local authored namespace declarations from deciding URI, opaque attribute, entity, quote, identity, boundary and QName changes. They retain literal default, duplicate, malformed, unknown and unsupported cases, verify original model/package and unaffected paragraph sharing, and confine internal keys to postcondition signatures. Actual Alias destinations, save/reopen, repeats and six raw refusals remain required alongside alignment and output custody.
+
+The bookmark publication no-op has real namespace-closure equality and exact original-source controls, plus text, formatting, opaque metadata, entity/quote, root/run, identity/order/boundary/QName and URI partners. Current-frame, actual run ownership, ambiguity/shared pointers, cached-result role7, leaf capture and unsupported-content negatives retain their old paths. A shared native batch covers that regression, namespace matrix and complete inventory/projection/partial consumers. Prior real Alias repeat failure supplies RED, with no old binary replay.
+
+Bookmark postcondition work controls separate the first paragraph-property
+collection from the later marker projection on accepted, edited, rejected
+and original views. The same-source work witness retains every first
+collector attempt and requires zero duplicate property queries. A qualified
+marker beside distinct property slots protects ordinal provenance. A real
+malformed property preserves the original first error before projection.
+Physical pending and separately reopened settled packages protect Run parity.

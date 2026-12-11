@@ -1,0 +1,7 @@
+# F-X405 Source15 Field capture material pass2
+
+Integrator material assessment. Defects0, smells0, nitpicks0. Q1764 is corrected in preparation3. Preparation1 and2 remain immutable. The explicit receipt key now identifies source packet35, prior CHECK packet17 and actual exit0. Only labels and handover explanation differ. Commands, test inputs, source/progress and fourteen generic utilities are unchanged.
+
+Authenticated helper12, Source15 checkpoint35, actual latest CHECK17, current355/modes/configuration30/HLD5, both plans, branch/Base/progress and ended source review75408356. Read all three controls, their genuine namespace producer and complete finite7 main. One fresh default lower LIB build precedes all three sole exact catalogues, then three independent bodies. Actual artifact/profile/features and both copied/target binary hashes are checked before execution. See .claude/scratch/F-X405-Source15-Field-native-preparation3-20261201/RUN.py:222.
+
+Compiler/setup/guard/catalogue/abnormal failure stops. Ordinary101 continues the other independent bodies but remains a failure, with actual assertion/setup frontier read manually. All three must pass for this current baseline. No OLD variant, automatic repair/retry or source write occurs. Actual child and external outer wait and log readback precede lane release. No semantic RED, LOCAL or provider acceptance follows automatically. Review ended here.

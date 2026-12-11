@@ -655,16 +655,15 @@ fn validate_keeps_its_verdict_when_the_reader_closes_stdout() {
     let deck = temp.path.join("valid.pptx");
     write_deck(&deck, &["valid"]);
 
-    // The reader goes away before the CLI has opened the deck, so the pass
-    // line meets a closed pipe.
-    let mut child = Command::new(env!("CARGO_BIN_EXE_rpptx"))
+    // No reader exists before the child can write its validation report.
+    let (reader, writer) = std::io::pipe().unwrap();
+    drop(reader);
+    let output = Command::new(env!("CARGO_BIN_EXE_rpptx"))
         .args(["validate", deck.to_str().unwrap()])
-        .stdout(Stdio::piped())
+        .stdout(writer)
         .stderr(Stdio::piped())
-        .spawn()
-        .expect("spawn rpptx CLI");
-    drop(child.stdout.take());
-    let output = child.wait_with_output().expect("wait for rpptx CLI");
+        .output()
+        .expect("run rpptx CLI");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(output.status.success(), "validate failed: {stderr}");
     assert!(stderr.is_empty(), "validate wrote stderr: {stderr}");
@@ -4118,13 +4117,13 @@ fn fx240_text_and_json_io_failures_exit_one_without_panicking() {
             if as_json {
                 command.arg("--json");
             }
-            let mut child = command
-                .stdout(Stdio::piped())
+            let (reader, writer) = std::io::pipe().unwrap();
+            drop(reader);
+            let result = command
+                .stdout(writer)
                 .stderr(Stdio::piped())
-                .spawn()
+                .output()
                 .unwrap();
-            drop(child.stdout.take());
-            let result = child.wait_with_output().unwrap();
             assert_eq!(
                 result.status.code(),
                 Some(1),

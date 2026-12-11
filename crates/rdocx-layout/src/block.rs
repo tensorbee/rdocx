@@ -1578,7 +1578,7 @@ pub(crate) struct ParagraphSemantics {
     pub tb_rl_exact_baseline: Option<(f64, bool)>,
     // Facing group edges are removed only on transient layout clones.
     pub border_group_before: bool,
-    pub source_node: Option<SourceNodeId>,
+    pub source_node: Option<Option<SourceNodeId>>,
     pub structure_id: Option<StructureId>,
     pub reflow_direction: TextDirection,
 }
@@ -1641,11 +1641,25 @@ impl SharedLayoutBlock {
     }
 }
 
+/// Actual private paint authorities. Ordinary frames depend on authored exact
+/// height, while rotated body text also requires the existing face metric.
+#[derive(Clone, Copy)]
+pub(crate) enum ParagraphPaintBaseline<'a> {
+    RotatedExact {
+        height: f64,
+        central: bool,
+        fm: &'a oxml_layout::FontManager,
+    },
+    OrdinaryFrameExact {
+        height: f64,
+    },
+}
+
 #[derive(Clone, Copy)]
 pub(crate) struct ParagraphView<'a> {
     pub line_start: usize,
     pub paint: Option<&'a WordParagraphPaint>,
-    pub baseline_policy: Option<(f64, bool, &'a oxml_layout::FontManager)>,
+    pub baseline_policy: Option<ParagraphPaintBaseline<'a>>,
     pub line_gaps: &'a [f64],
     pub border_group_before: bool,
     pub block: &'a ParagraphBlock,
@@ -1668,7 +1682,7 @@ impl ParagraphView<'_> {
     }
 
     pub fn source_node(self) -> Option<Option<SourceNodeId>> {
-        self.semantics.map(|semantics| semantics.source_node)
+        self.semantics.and_then(|semantics| semantics.source_node)
     }
 
     pub fn structure_id(self) -> Option<StructureId> {

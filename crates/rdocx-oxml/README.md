@@ -19,7 +19,7 @@ The archive row uses `cargo package --locked --allow-dirty --no-verify` with all
 
 | Measurement | Value | Version | Platform | Build mode | Input | Command | Statistic | Measured on |
 |---|---|---|---|---|---|---|---|---|
-| Crates.io archive: rdocx-oxml | 1,006,737 compressed bytes, 6,177,983 member bytes, 32 members | 0.17.0 | macOS 26.6.2, Apple M5 Max, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-oxml` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-11-09 |
+| Crates.io archive: rdocx-oxml | 1,310,624 compressed bytes, 8,162,171 member bytes, 32 members | 0.17.0 | macOS 27.2.1, arm64 | `cargo package --locked --allow-dirty --no-verify` | Tracked `rdocx-oxml` package inventory | `python3 scripts/readme_doctests.py --record-measurements` | gzip archive bytes, tar member bytes, tar member count | 2026-12-10 |
 
 ## Use it when
 
@@ -34,12 +34,14 @@ parts. The shared `oxml-*` crates remain format-neutral.
 ## Example
 
 ```rust,no_run
+use std::sync::Arc;
+
 use rdocx_oxml::{BodyContent, CT_Document, CT_P};
 
 let mut document = CT_Document::new();
 let mut paragraph = CT_P::new();
 paragraph.add_run("Low-level WordprocessingML");
-document.body.content.push(BodyContent::Paragraph(Box::new(paragraph)));
+document.body.content.push(Arc::new(BodyContent::Paragraph(Box::new(paragraph))));
 
 assert_eq!(document.body.paragraphs().count(), 1);
 ```

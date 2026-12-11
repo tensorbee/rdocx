@@ -1,0 +1,12 @@
+# F-X288, source3 affected review, pass3
+
+**Reviewer**: Codex Root, independent of implementation and carrier author.
+**Verdict**: 0 affected implementation/carrier defects, 0 smells, 0 nitpicks. Actual current compilation and product semantics remain unproved.
+
+Root read source3 handoff, exact mechanical delta, API applicability, prior actual receipt custody and unchanged controller. All26 manifest members,4,440 candidate and4,440 predecessor inputs, tools/contracts/reviews matched. Exactly4,439 candidate files match source2. Manifest is bcfe25141c0efc47243d2da5a5b2809ffec0f5bff7dad28fcda67302ac24ebe0 and source inputs55f714d00b50a72b2b121d22a3a217e178ae09bed55bf1818b8a77b3002fa57d.
+
+Root proved the entire engine source differs only by two calls inside issue288_same_owner_frame_edits_match_held_cold_and_reparsed_story. They now invoke the actual existing layout_document_with_reusable_engine rather than direct Engine.layout. The unchanged facade at `crates/rdocx-layout/src/lib.rs:652` calls layout_with_provenance and returns the WordLayoutResult required by the unchanged held/warm/cold assertions and positioned-text helper. No result wrapper, assertion, fixture, roster, production prefix, HLD or policy changed. This resolves the source premise behind the actual five E0308/E0609 diagnostics, not an observed type-check pass.
+
+The actual source2 check remains101/outer1 with no semantic predecessor/candidate/lint execution and all source/host guards true. Root retained its39 packet/source/raw files. All14 named prior receipt/control hashes matched. The prior recorder fault control actually passed0 with expected real child7 retained after guard failure. Whole controller and extracted function are byte-identical to source2, so that result remains applicable without rerun. It supplies no product pass.
+
+Actual controller remains SHA256d3b9bfa6490c9aea6e697137e75dca9addc576dc4642e54cdfe4461aa12ca01f. Prior clean affected production and recorder reviews remain applicable by exact byte identity, with this independent test-API delta review. Source3 fresh candidate-check-2 is unexecuted. Root may separately lease that scoped check with fresh host configuration admission. Predecessor3, candidate21 and lint remain separately unleased. Original7/0.5pt/source/font/native/public/schema/resource/full-union obligations and unexplained-0.08 residual remain. No current or old failed result is relabelled green.

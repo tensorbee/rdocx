@@ -3718,7 +3718,9 @@ mod tests {
         let mut fonts = FontManager::new_deterministic().unwrap();
         fonts.load_additional_fonts(&[oxml_layout::FontFile {
             family: "Wingdings".to_owned(),
-            data: include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf").to_vec(),
+            data: include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf")
+                .to_vec()
+                .into(),
         }]);
         let style = ResolvedRunStyle {
             latin_typeface: Some("Wingdings".to_owned()),
@@ -5396,7 +5398,7 @@ mod tests {
             let alias = "F206 physical contour control";
             fonts.load_additional_fonts(&[oxml_layout::FontFile {
                 family: alias.to_owned(),
-                data: source.clone(),
+                data: source.clone().into(),
             }]);
             let (logical, language) = match case {
                 "smcp-default" => ("office", "en"),

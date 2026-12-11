@@ -13,6 +13,7 @@ publish = true
 include = [
     "src/**/*",
     "fonts/*.ttf",
+    "fonts/*.ttf.zlib",
     "fonts/LICENSE-*",
     "fonts/NOTICE-*",
     "fonts/SUBSET-*.md",
@@ -32,6 +33,7 @@ fontdb = { version = "0.23", default-features = false, features = ["std"] }
 harfrust = { workspace = true }
 hypher = { workspace = true }
 icu_segmenter = { workspace = true }
+miniz_oxide = { workspace = true }
 ttf-parser = { workspace = true }
 unicode-bidi = { workspace = true }
 unicode-linebreak = { workspace = true }

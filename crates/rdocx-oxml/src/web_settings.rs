@@ -103,7 +103,7 @@ impl CT_WebSettings {
                     } else {
                         &root_prefixes
                     };
-                    let prefixes = word_prefixes_at(element, inherited)?;
+                    let prefixes = word_prefixes_at(element, inherited, None)?;
                     if !saw_root {
                         if !is_word_element(element.name().as_ref(), b"webSettings", &prefixes) {
                             return Err(OxmlError::MissingElement("webSettings root".to_owned()));

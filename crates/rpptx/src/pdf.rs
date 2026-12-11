@@ -1712,7 +1712,7 @@ impl Importer<'_> {
                 height: 1.0,
             },
             media_id: MediaId::from_bytes(&data),
-            data: data.clone(),
+            data: data.clone().into(),
             content_type,
         };
         page.layout.push(PositionedElement::Group(GroupElement {
@@ -3449,7 +3449,10 @@ fn embedded_fonts<'a>(
                     format!("embedded font bytes exceed limit {limit}"),
                 ));
             }
-            result.push(FontFile { family, data });
+            result.push(FontFile {
+                family,
+                data: data.into(),
+            });
         }
     }
     for (id, data) in decoded_maps {
@@ -5035,8 +5038,7 @@ fn append_link_overlay(
             index: slide_index,
             slide_count,
         })?;
-    let relationships = presentation
-        .package
+    let relationships = Arc::make_mut(&mut presentation.package)
         .part_rels
         .entry(slide.part_name.clone())
         .or_default();

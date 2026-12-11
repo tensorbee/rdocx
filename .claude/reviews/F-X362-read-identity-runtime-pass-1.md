@@ -1,0 +1,33 @@
+# F362 bounded read-identity runtime pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+The actual five selected bodies pass at the recorded lower e295 epoch. Their intended first premises are reached. This supports only the two identity methods and their opaque identity type at that epoch, not current Native custody, preservation, terminal continuity, Source roles, funding or complete F362 qualification.
+
+Field authored this source and these five tests. I authored adjacent continuity contracts and the earlier Native preparation component test. Those are comparison inputs only and are not independently recertified here. I did not author or run the reviewed identity delta. Fresh output was absent and untracked before review. Only this report was written. No Rust, rerun, live source, target, old controller/process probe, network, held tree, source fix, plan, scratch or status modification occurred.
+
+## Authentication and own executable
+
+Read runtime HANDOVER first, then all recorded selection, outcomes, raw streams, catalogue and source-preparation inputs. Authenticated all25 runtime members under manifest `bc59c279a989debdd47711dde7bc0ef10efac968718a40a3ab5a287ce175241a` and all13 source members under `47a84486c88b058b6d33eb00f3347781bc616e1497bf6a33ad91e5a6d4161e67`. Source: `.claude/scratch/F-X362-read-identity-run-20261121/MANIFEST.json:1` and `.claude/scratch/F-X362-read-identity-source-prep-20261121/MANIFEST.json:1`.
+
+The runtime INPUTS5567 object equals the complete source packet PREPARED5567 object. It has5567 unique paths and retains the exact source bytes/modes and recorded original Git identities. Prepared lower document hashes to `e29546cc88661029632eff97a446cee7237f560e4b4bc8aac625080c165522f1`. Root's sealed post-auth receipt reports all5567 post bytes/modes/membership exact. This is saved-input comparison and recorded actual post-auth evidence, not a forbidden new live-tree scan. Sources: runtime `INPUTS5567.json:1`, `SELECTION.json:5`, `ACTUAL-OUTCOMES.json:2` and source `PROTECTION.json:1`.
+
+Ordinary all-target check70491/d95c59 and own LIB compile6218/37555d both exit0. Each raw JSONL has zero compiler-message records and a successful build-finished record. The actual LIB artifact is the rdocx_oxml test target, opt1, debug assertions and overflow checks enabled, with no features, not a substituted Native executable. Its saved86 executable is20804840 bytes and authenticates to `4dce463c029f3ea0ad3780cdc7dd743d90aebcb8cc7732d46d24be2eebc71c46`. Sources: runtime `check.stdout.jsonl:33`, `compile.stdout.jsonl:31`, `COMPILE-ACTUAL.json:1` and `ACTUAL-COMMAND-RESULTS.json:2`. Selection records the pinned toolchain, locked/offline/jobs2 check and environment. This assessment does not invent additional command flags absent from those records. Source: runtime `SELECTION.json:8`.
+
+## Actual discriminators
+
+Own catalogue fdc680 contains all five selected exact names once at lines244-248. Discovery914cd8 and every actual body receipt report exit0. Each full stdout independently reports one pass, zero failures and1356 filtered. The five receipts are5909bc,073898,4e9213,946805 and a790e5. No caught-panic mechanism occurs in the additive bodies, and no panic appears in their raw stderr. Sources: runtime `catalogue.stdout.log:244`, `BODY-SELECTION.json:6`, `ACTUAL-COMMAND-RESULTS.json:19` and each `body1.stdout.log:2` through `body5.stdout.log:2`.
+
+- Joint/repeated/legacy reads actually print Ok1 before unwrapping. The executed later assertions cover decoded A&B, current clone, old identity retirement after replacement, different installation allocation, unchanged measured original-input state and legacy replacement without an installation token. Sources: runtime `body1.stderr.log:1` and source `TEST-ADDITION.rs:11`.
+- Same-byte separate Sources and two real operations reach their current/foreign checks. Actual foreign read returns the existing Source-membership InvalidValue. Surviving local identities are checked afterward, rather than classifying arbitrary setup failure as the intended result. Sources: runtime `body2.stderr.log:1` and source `TEST-ADDITION.rs:40`.
+- Actual permissive notes read succeeds Ok0 before the later assertions check empty body facts, absent document installation and retired identity. This is the real family-replacement boundary, not an assumed successful notes parse or proof about a nonempty note family. Sources: runtime `body3.stderr.log:1` and source `TEST-ADDITION.rs:77`.
+- The duplicate-root fixture first admits a177-byte Source. Both actual old and joint reads then return UnexpectedElement(w:body). The assertions compare error discriminant/message and only the explicit absent facts/ordinary-publication condition. They do not prove universal rollback of registry effects. Sources: runtime `body4.stderr.log:1` and source `TEST-ADDITION.rs:97`.
+- A real delivered PAGE publication precedes actual first physical copy Ok189. Its finished bytes equal the Source, then the actual second copy and subsequent joint read return normalized preflight-work refusal. Only after these reached stages do assertions establish old identity still current, sticky refusal unchanged and unchanged measured original-input state. There is no test debit/allowance mutation or recovery credit. Sources: runtime `body5.stderr.log:1` and source `TEST-ADDITION.rs:123`.
+
+Abbreviated runtime references mean `.claude/scratch/F-X362-read-identity-run-20261121/`. Abbreviated source references mean `.claude/scratch/F-X362-read-identity-source-prep-20261121/`.
+
+## Applicability
+
+The actual implementation separates installation identity from model semantics. The joint method returns the actual parsed model and identity after the shared reader succeeds. The checker first checks Source membership and then operation/install identity. It reads no current model and does not clear refusal. Sources: source `prepared/document.rs:7662`, `prepared/document.rs:7677` and `prepared/document.rs:7733`. Prior independent source assessment is comparison evidence, not the basis for inferring these runtime outcomes.
+
+The new unit Arc and handles retain their real storage/lifetime costs. No ABI/layout, allocation-failure, concurrency or performance campaign follows from these five bodies. No ScopedFieldReadPreservation, no-rewrite certification, unique Native model custody, terminal bypass, complete role/input union, copy funding, hard202/factory0/renderOk0, full feature, formal provider or final integrated gate is established. The unchanged old failed PAGE expectations and all broader Source/resource/scoped/microscope/final riders remain. Sources: source `CALL-MAP.md:21`, runtime `HANDOVER.md:7` and `ACTUAL-OUTCOMES.json:11`.

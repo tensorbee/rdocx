@@ -1,0 +1,15 @@
+# F-X392 current swap Word runtime pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Independent bounded assessment of Root's recorded Word pending-opening outcome. I did not perform or replay the UI actions. The four Word payloads authenticate against MANIFEST-WORD.json SHA-256 `40179f744c53b19c7004f054b744987524bda00e6e9a3f6ed480952abb2283d2`. All 102 separately sealed Native payloads still authenticate. Both Native pending and pristine working copy independently hash to `4fb2cafffcb4baafbf86b8d3ff310a5b407f0cdc9c8578e48855ae37fca32350`, 2500 bytes. The saved-pending output is absent. No package member content was needed for this review.
+
+The exact pending/path grant binds the prior independent Native review and manifest, requires fresh Word version 16.115.2 build 26112215 and permits only conditional ordinary opening/save/reopen. All actions are expressly excluded. This matches the approved protocol's first-repair stop, decline-repair and task-closure rules. See `.claude/scratch/F-X392-current-swap-producer-word-execution1-20261129/WORD/ROOT-PENDING-GRANT.json:2` and `.claude/scratch/F-X392-current-swap-producer-word-protocol1-20261129/PROTOCOL.md:34`.
+
+Root records a matching fresh version, an unreadable-content recovery prompt on the exact working copy, clicking No, dismissing two subsequent error dialogs and final absence of the task document and error UI. Those observations support the bounded admission-refusal disposition and conform to the instructed stop. There is no accepted repair or saved result. See `.claude/scratch/F-X392-current-swap-producer-word-execution1-20261129/WORD/WORD-PENDING-END.json:3` and `.claude/scratch/F-X392-current-swap-producer-word-execution1-20261129/WORD/WORD-PENDING-END.json:12`.
+
+The UI history is Root's attested supported-control observation, not my firsthand observation. No exported per-action tool receipt, screenshot or independently replayed UI chronology is supplied by this four-payload packet. The protocol explicitly requires that provenance limit remain honest. Hash authentication independently confirms the retained inputs and absent saved output, rather than independently proving what Word displayed. See `.claude/scratch/F-X392-current-swap-producer-word-protocol1-20261129/PROTOCOL.md:36` and `.claude/scratch/F-X392-current-swap-producer-word-execution1-20261129/WORD/HANDOVER.md:3`.
+
+SaveAs, reopened Word output, AcceptAll and RejectAll remain unvisited. No cause of Word's refusal, product regression, endpoint behavior, alternate producer approval, identity normalization, LOCAL or full F392 acceptance follows. The prior Native pending graph remains its own qualified observation. Preserve this failure and return to normal source/producer assessment without another opening or repaired-file inference under this grant. See `.claude/scratch/F-X392-current-swap-producer-word-execution1-20261129/WORD/WORD-PENDING-END.json:16` and `.claude/scratch/F-X392-current-swap-producer-word-execution1-20261129/WORD/HANDOVER.md:5`.
+
+END.

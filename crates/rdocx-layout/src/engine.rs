@@ -2,7 +2,7 @@
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, VecDeque};
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 #[cfg(test)]
 use std::cell::Cell;
@@ -39,7 +39,8 @@ use crate::block::{
 };
 use crate::convert;
 use crate::input::{
-    EmbeddedFontSource, LayoutInput, MediaRegistry, PictureDrawOwners, RevisionStyle, RevisionView,
+    EmbeddedFontSource, ImageData, LayoutInput, MediaRegistry, MediaRegistryBase,
+    PictureDrawOwners, RevisionStyle, RevisionView,
 };
 use crate::notes::NoteRegistry;
 use crate::paginator::{
@@ -124,7 +125,7 @@ pub(crate) fn body_layout_items(body: &CT_Body) -> Vec<MainStoryLayoutItem<'_>> 
     let mut items = Vec::new();
     for (body_index, content) in body.content.iter().enumerate() {
         let path = vec![body_index];
-        match content {
+        match content.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 items.push(MainStoryLayoutItem::Paragraph(paragraph, path))
             }
@@ -155,17 +156,15 @@ pub fn document_sections(document: &rdocx_oxml::document::CT_Document) -> Vec<&C
         .collect()
 }
 
-fn join_accepted_layout_paragraphs(prefix: CT_P, paragraph: &CT_P) -> Result<CT_P> {
-    let mut result = paragraph.clone();
-    for (index, run) in prefix.runs.into_iter().enumerate() {
-        if !result.insert_unwrapped_run(index, run) {
-            return Err(LayoutError::Layout(
-                "could not align a joined paragraph's run boundaries".to_owned(),
-            ));
-        }
-    }
-    result.hyperlinks.extend(prefix.hyperlinks);
-    Ok(result)
+#[derive(Clone, Copy)]
+struct JoinedParagraphPart<'a> {
+    paragraph: &'a CT_P,
+    source_node: Option<SourceNodeId>,
+}
+
+struct JoinedParagraphLayout<'a> {
+    parts: Vec<JoinedParagraphPart<'a>>,
+    anchor_ranges: Vec<(Option<SourceNodeId>, std::ops::Range<usize>)>,
 }
 
 /// The section properties that govern each main-story item, index for index.
@@ -468,7 +467,7 @@ impl SourceRegistry {
         };
 
         for (body_index, content) in input.document.body.content.iter().enumerate() {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => {
                     let id = registry.insert_node(WordSourcePath {
                         story: WordStory::Document,
@@ -702,6 +701,7 @@ impl SourceRegistry {
                 suppressed_numbering: false,
                 accepted_runs: project_paragraph_runs(paragraph, RevisionView::Accepted).len(),
                 text,
+                joined_text: None,
                 style: paragraph
                     .properties
                     .as_ref()
@@ -810,12 +810,58 @@ impl SourceRegistry {
                 "text box paint owner count mismatch".into(),
             ));
         }
-        for ((drawing, binding), anchor_paint) in block
-            .anchored
-            .iter_mut()
-            .zip(children)
-            .zip(&mut paint.anchors)
-        {
+        self.bind_text_box_anchors(&mut block.anchored, &mut paint.anchors, children)
+    }
+
+    fn bind_joined_text_boxes(
+        &self,
+        block: &mut ParagraphBlock,
+        paint: &mut WordParagraphPaint,
+        joined: &JoinedParagraphLayout<'_>,
+    ) -> Result<()> {
+        if paint.anchors.len() != block.anchored.len() {
+            return Err(LayoutError::Layout(
+                "text box paint owner count mismatch".into(),
+            ));
+        }
+        let mut cursor = 0;
+        for (owner, range) in &joined.anchor_ranges {
+            if range.start != cursor || range.end < range.start || range.end > block.anchored.len()
+            {
+                return Err(LayoutError::Layout(
+                    "joined text box source range mismatch".into(),
+                ));
+            }
+            cursor = range.end;
+            let Some(children) = owner.and_then(|owner| self.text_box_sources.get(&owner)) else {
+                continue;
+            };
+            if children.len() != range.len() {
+                return Err(LayoutError::Layout(
+                    "joined text box source count mismatch".into(),
+                ));
+            }
+            self.bind_text_box_anchors(
+                &mut block.anchored[range.clone()],
+                &mut paint.anchors[range.clone()],
+                children,
+            )?;
+        }
+        if cursor != block.anchored.len() {
+            return Err(LayoutError::Layout(
+                "joined text box source coverage mismatch".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn bind_text_box_anchors(
+        &self,
+        drawings: &mut [block::AnchoredDrawing],
+        paints: &mut [WordAnchorPaint],
+        children: &[TextBoxSourceBinding],
+    ) -> Result<()> {
+        for ((drawing, binding), anchor_paint) in drawings.iter_mut().zip(children).zip(paints) {
             if let block::AnchoredContent::Shape { text, .. } = &mut drawing.content {
                 let WordAnchorPaint::Shape { paragraphs } = anchor_paint else {
                     return Err(LayoutError::Layout(
@@ -1147,13 +1193,7 @@ fn read_effective_section_page_number(
     modeled_start: Option<usize>,
 ) -> Option<EffectiveSectionPageNumber> {
     use quick_xml::{events::Event, name::ResolveResult, reader::NsReader};
-    let mut writer = quick_xml::Writer::new(Vec::new());
-    section.to_xml(&mut writer).ok()?;
-    let mut xml =
-        b"<pageSource xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\">"
-            .to_vec();
-    xml.extend(writer.into_inner());
-    xml.extend_from_slice(b"</pageSource>");
+    let xml = section.page_number_analysis_xml().ok()?;
     let mut reader = NsReader::from_reader(xml.as_slice());
     let mut buffer = Vec::new();
     let mut depth = 0usize;
@@ -2846,21 +2886,40 @@ fn push_equations_before_order(
 fn projected_paragraph_text(para: &CT_P, view: RevisionView) -> Result<String> {
     let mut text = String::new();
     for projected in project_paragraph_runs(para, view) {
-        for content in &projected.run.content {
-            if let RunContent::Field(field) = content {
-                for stored in stored_note_cache_runs(field, None, view, None, false, None, false)? {
-                    text.push_str(&stored.run.text());
-                }
-            } else {
-                let run = CT_R {
-                    content: vec![content.clone()],
-                    ..CT_R::new("")
-                };
-                text.push_str(&run.text());
-            }
-        }
+        append_projected_navigation_run_text(&mut text, projected.run, view, false)?;
     }
     Ok(text)
+}
+
+fn is_generated_field_name(name: &str) -> bool {
+    matches!(name, "TOC" | "INDEX" | "TOA" | "BIBLIOGRAPHY")
+}
+
+fn append_projected_navigation_run_text(
+    text: &mut String,
+    run: &CT_R,
+    view: RevisionView,
+    exclude_generated: bool,
+) -> Result<()> {
+    for content in &run.content {
+        if let RunContent::Field(field) = content {
+            if exclude_generated
+                && is_generated_field_name(field.effective_instruction().name.as_str())
+            {
+                continue;
+            }
+            for stored in stored_note_cache_runs(field, None, view, None, false, None, false)? {
+                text.push_str(&stored.run.text());
+            }
+        } else {
+            let run = CT_R {
+                content: vec![content.clone()],
+                ..CT_R::new("")
+            };
+            text.push_str(&run.text());
+        }
+    }
+    Ok(())
 }
 
 fn projected_content_char_starts(run: &CT_R) -> Vec<usize> {
@@ -3079,6 +3138,11 @@ pub struct Engine {
     caller_font_aliases: Vec<(String, String)>,
     paragraph_cache_context: Option<ReusableEngineContext>,
     paragraph_cache: VecDeque<ParagraphCacheEntry>,
+    /// Disposable sorted `(fingerprint, ordinal)` rows over `paragraph_cache`.
+    /// None is not built in this phase, an empty vector a declined or empty index.
+    paragraph_lookup_index: Option<Vec<(u64, usize)>>,
+    /// Old-route scan visits since the last drop. They fund an index build.
+    paragraph_scan_visits_since_drop: usize,
     paragraph_cache_bytes: usize,
     paragraph_cache_hits: usize,
     paragraph_cache_builds: usize,
@@ -3113,6 +3177,9 @@ pub struct Engine {
     pending_header_footer_cache_peak_bytes: usize,
     header_footer_cache_reads_enabled: bool,
     restart_cache: Option<RestartCache>,
+    /// Sorted, sealed `(retained ordinal, owner)` rows proving that a
+    /// restart body entry was written from that exact plain allocation.
+    restart_owner_rows: Option<Vec<(usize, Weak<BodyContent>)>>,
     numbering_by_source: HashMap<SourceNodeId, ResolvedNumbering>,
     navigation_by_source: HashMap<SourceNodeId, crate::ParagraphNavigation>,
     bookmark_numbering: HashMap<String, ResolvedNumbering>,
@@ -3124,6 +3191,9 @@ pub struct Engine {
     last_field_source_xml: HashMap<FieldSource, Vec<u8>>,
     last_text_box_owner_indices: HashMap<WordStory, usize>,
     last_picture_draw_owners: PictureDrawOwners,
+    /// The last successful operation's complete image-key snapshot and
+    /// immutable mapping base, the lowest priority optional cache owner.
+    retained_media_registry: Option<RetainedMediaRegistry>,
     #[cfg(test)]
     owned_context_builds: usize,
     #[cfg(test)]
@@ -3144,6 +3214,92 @@ pub struct Engine {
     last_restart_identity_memo_peak_slots: usize,
     #[cfg(test)]
     last_restart_identity_memo_peak_bytes: usize,
+}
+
+/// The last successful operation's complete image-key snapshot, its
+/// immutable mapping base and their cached logical reservation.
+struct RetainedMediaRegistry {
+    images: HashMap<String, ImageData>,
+    base: Arc<MediaRegistryBase>,
+    bytes: usize,
+    slots: usize,
+}
+
+/// One operation's registry demand, published only after success.
+enum MediaRegistryStage {
+    Unprepared,
+    Retained,
+    Prepared(RetainedMediaRegistry),
+    Declined,
+}
+
+impl RetainedMediaRegistry {
+    /// Every key, MIME and immutable byte payload of the current map, with
+    /// pointer equality first and complete byte equality otherwise.
+    fn matches_images(&self, images: &HashMap<String, ImageData>) -> bool {
+        self.images.len() == images.len()
+            && self.images.iter().all(|(key, retained)| {
+                images.get(key).is_some_and(|current| {
+                    current.content_type == retained.content_type
+                        && (Arc::ptr_eq(&current.data, &retained.data) || {
+                            #[cfg(test)]
+                            fx300_count(&FX301_REGISTRY_KEY_BYTE_COMPARISONS);
+                            *current.data == *retained.data
+                        })
+                })
+            })
+    }
+
+    /// The optional snapshot for the base of the cold registry just built
+    /// from `images`. Every optional reservation or checked term failure
+    /// declines retention.
+    fn try_for_images(
+        images: &HashMap<String, ImageData>,
+        base: &Arc<MediaRegistryBase>,
+    ) -> Option<Self> {
+        #[cfg(test)]
+        if FX301_REGISTRY_DECLINE_SNAPSHOT.get() {
+            return None;
+        }
+        let mut snapshot = HashMap::new();
+        snapshot.try_reserve(images.len()).ok()?;
+        let mut bytes = std::mem::size_of::<Self>();
+        for (key, image) in images {
+            let mut owned_key = String::new();
+            owned_key.try_reserve_exact(key.len()).ok()?;
+            owned_key.push_str(key);
+            let mut content_type = String::new();
+            content_type
+                .try_reserve_exact(image.content_type.len())
+                .ok()?;
+            content_type.push_str(&image.content_type);
+            bytes = bytes
+                .checked_add(owned_key.capacity())?
+                .checked_add(content_type.capacity())?
+                .checked_add(shared_image_request_bytes(image.data.len())?)?;
+            snapshot.insert(
+                owned_key,
+                ImageData {
+                    data: Arc::clone(&image.data),
+                    content_type,
+                },
+            );
+        }
+        bytes = bytes.checked_add(
+            snapshot
+                .capacity()
+                .checked_mul(std::mem::size_of::<(String, ImageData)>())?,
+        )?;
+        #[cfg(test)]
+        fx300_count(&FX301_REGISTRY_BASE_ACCOUNTING);
+        let (base_bytes, base_slots) = base.checked_retention_terms()?;
+        Some(Self {
+            images: snapshot,
+            base: Arc::clone(base),
+            bytes: bytes.checked_add(base_bytes)?,
+            slots: images.len().checked_add(base_slots)?,
+        })
+    }
 }
 
 #[derive(Clone, PartialEq)]
@@ -3191,6 +3347,43 @@ struct ReusableEngineContext {
 thread_local! {
     static RETAINED_CONTEXT_FONT_BYTES_COMPARED: Cell<usize> = const { Cell::new(0) };
     static RESTART_BODY_IDENTITY_COMPUTATIONS: Cell<usize> = const { Cell::new(0) };
+    // F-X300 paragraph lookup observations: (ordinal, stage) where stage 0 is a
+    // fingerprint miss, 1 a complete-model inequality, 2 a later context
+    // mismatch after equality and 3 the chosen success.
+    static FX300_PARAGRAPH_TRACE: std::cell::RefCell<Vec<(usize, u8)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
+    static FX300_PARAGRAPH_INDEX_BUILD_ROWS: Cell<usize> = const { Cell::new(0) };
+    static FX300_PARAGRAPH_INDEX_SORT_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX300_PARAGRAPH_INDEX_SEARCH_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX300_PARAGRAPH_INDEX_FAIL_RESERVE: Cell<bool> = const { Cell::new(false) };
+    static FX300_PARAGRAPH_INDEX_RESERVE_ERRORS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_SEARCHES: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_HITS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_REMAPS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_SORT_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_SEARCH_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX300_RESTART_ROW_SEAL_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    // F-X301 registry observations: complete key byte comparisons of a
+    // nonidentical payload, completed base accounting passes and a forced
+    // optional snapshot decline.
+    static FX301_REGISTRY_KEY_BYTE_COMPARISONS: Cell<usize> = const { Cell::new(0) };
+    static FX301_REGISTRY_BASE_ACCOUNTING: Cell<usize> = const { Cell::new(0) };
+    static FX301_REGISTRY_DECLINE_SNAPSHOT: Cell<bool> = const { Cell::new(false) };
+}
+
+#[cfg(test)]
+fn fx300_paragraph_trace(ordinal: usize, stage: u8) {
+    FX300_PARAGRAPH_TRACE.with(|trace| trace.borrow_mut().push((ordinal, stage)));
+}
+
+#[cfg(test)]
+fn fx300_count(counter: &'static std::thread::LocalKey<Cell<usize>>) {
+    counter.set(
+        counter
+            .get()
+            .checked_add(1)
+            .expect("F-X300 counter overflow"),
+    );
 }
 
 fn retained_context_fonts_match(
@@ -3406,6 +3599,7 @@ struct ParagraphCacheKey {
     /// line advance, so a cache keyed without this would serve one section's
     /// blocks to the other.
     doc_grid: Option<CT_DocGrid>,
+    allow_singleton_script: bool,
 }
 
 struct ParagraphCacheEntry {
@@ -3494,6 +3688,8 @@ struct RestartCache {
     outlines: Vec<oxml_layout::OutlineEntry>,
     checkpoints: Vec<paginator::PaginationCheckpoint>,
     font_trace: Vec<FontId>,
+    /// Persistent manager font of each result-local font ID in `pages`.
+    result_font_ids: Vec<FontId>,
     bytes: usize,
 }
 
@@ -3521,16 +3717,26 @@ impl RestartBodyEntry {
         self.identity_matches(restart_body_identity(content).as_deref())
     }
 
+    /// Fingerprint first, then, only for a not-yet-computed slot, the sealed
+    /// row proving this entry was written from the same live allocation.
+    /// Every other case runs the old memoized writer.
     fn matches_memoized(
         &self,
-        content: &BodyContent,
-        index: usize,
+        owner: &Arc<BodyContent>,
+        current_index: usize,
         memo: &mut RestartBodyIdentityMemo,
+        retained_index: usize,
+        owner_rows: Option<&[(usize, Weak<BodyContent>)]>,
     ) -> bool {
-        if !self.fingerprint_matches(content) {
+        if !self.fingerprint_matches(owner.as_ref()) {
             return false;
         }
-        self.identity_matches(memo.identity(index, content))
+        if memo.is_not_computed(current_index)
+            && owner_rows.is_some_and(|rows| restart_owner_row_matches(rows, retained_index, owner))
+        {
+            return true;
+        }
+        self.identity_matches(memo.identity(current_index, owner))
     }
 
     #[cfg(test)]
@@ -3563,25 +3769,25 @@ impl RestartBodyEntry {
     #[cfg(test)]
     fn for_content(content: &BodyContent, view: RevisionView) -> Option<Self> {
         let identity = restart_body_identity(content)?;
-        Self::for_content_with_identity(content, view, identity)
+        Self::for_content_with_identity(&Arc::new(content.clone()), view, identity)
     }
 
     fn for_content_memoized(
-        content: &BodyContent,
+        owner: &Arc<BodyContent>,
         view: RevisionView,
         index: usize,
         memo: &mut RestartBodyIdentityMemo,
     ) -> Option<Self> {
-        let identity = memo.take_identity(index, content)?;
-        Self::for_content_with_identity(content, view, identity)
+        let identity = memo.take_identity(index, owner)?;
+        Self::for_content_with_identity(owner, view, identity)
     }
 
     fn for_content_with_identity(
-        content: &BodyContent,
+        owner: &Arc<BodyContent>,
         view: RevisionView,
         identity: Vec<u8>,
     ) -> Option<Self> {
-        match content {
+        match owner.as_ref() {
             BodyContent::Paragraph(paragraph) => {
                 let mut note_references = paragraph_note_references(paragraph, view).ok()?;
                 note_references.shrink_to_fit();
@@ -3657,14 +3863,21 @@ impl RestartBodyIdentityMemo {
         }
     }
 
-    fn compute(&mut self, index: usize, content: &BodyContent) {
+    fn is_not_computed(&self, index: usize) -> bool {
+        matches!(
+            self.slots.get(index),
+            Some(RestartBodyIdentitySlot::NotComputed)
+        )
+    }
+
+    fn compute(&mut self, index: usize, owner: &Arc<BodyContent>) {
         let Some(slot) = self.slots.get(index) else {
             return;
         };
         if !matches!(slot, RestartBodyIdentitySlot::NotComputed) {
             return;
         }
-        let identity = restart_body_identity(content);
+        let identity = restart_body_identity(owner.as_ref());
         #[cfg(test)]
         {
             self.computations = self.computations.saturating_add(1);
@@ -3686,16 +3899,16 @@ impl RestartBodyIdentityMemo {
         }
     }
 
-    fn identity(&mut self, index: usize, content: &BodyContent) -> Option<&[u8]> {
-        self.compute(index, content);
+    fn identity(&mut self, index: usize, owner: &Arc<BodyContent>) -> Option<&[u8]> {
+        self.compute(index, owner);
         match self.slots.get(index)? {
             RestartBodyIdentitySlot::Computed(identity) => Some(identity),
             RestartBodyIdentitySlot::NotComputed | RestartBodyIdentitySlot::Unserializable => None,
         }
     }
 
-    fn take_identity(&mut self, index: usize, content: &BodyContent) -> Option<Vec<u8>> {
-        self.compute(index, content);
+    fn take_identity(&mut self, index: usize, owner: &Arc<BodyContent>) -> Option<Vec<u8>> {
+        self.compute(index, owner);
         let RestartBodyIdentitySlot::Computed(identity) = self.slots.get_mut(index)? else {
             return None;
         };
@@ -3721,10 +3934,258 @@ fn restart_body_identity(content: &BodyContent) -> Option<Vec<u8>> {
     }
     let mut document = CT_Document::new();
     document.body.sect_pr = None;
-    document.body.content.push(content.clone());
+    document
+        .body
+        .content
+        .push(std::sync::Arc::new(content.clone()));
     let mut identity = document.to_xml().ok()?;
     identity.shrink_to_fit();
     Some(identity)
+}
+
+/// The complete plain restart-owner domain. Every field is named, so a new
+/// model field cannot qualify without a decision here. Plainness grants no
+/// writer, Source or note success by itself.
+fn restart_owner_is_plain(content: &BodyContent) -> bool {
+    fn run(value: &CT_R) -> bool {
+        let CT_R {
+            properties,
+            content,
+            extra_xml,
+            extra_xml_positions,
+            alt_drawings,
+        } = value;
+        properties.is_none()
+            && extra_xml.is_empty()
+            && extra_xml_positions.is_empty()
+            && alt_drawings.is_empty()
+            && content
+                .iter()
+                .all(|content| matches!(content, RunContent::Text(_)))
+    }
+    fn paragraph(value: &CT_P) -> bool {
+        let CT_P {
+            properties,
+            runs,
+            hyperlinks,
+            comment_ranges,
+            bookmark_markers,
+            extra_xml,
+            content_controls,
+            revisions,
+            equations,
+            rubies,
+        } = value;
+        properties.is_none()
+            && hyperlinks.is_empty()
+            && comment_ranges.is_empty()
+            && bookmark_markers.is_empty()
+            && extra_xml.is_empty()
+            && content_controls.is_empty()
+            && revisions.is_empty()
+            && equations.is_empty()
+            && rubies.is_empty()
+            && runs.iter().all(run)
+    }
+    fn cell(value: &CT_Tc) -> bool {
+        let CT_Tc {
+            properties,
+            content,
+            extra_xml,
+        } = value;
+        properties.is_none()
+            && extra_xml.is_empty()
+            && content.iter().all(|content| match content {
+                CellContent::Paragraph(value) => paragraph(value),
+                CellContent::Table(_) | CellContent::ContentControl(_) => false,
+            })
+    }
+    fn row(value: &CT_Row) -> bool {
+        let CT_Row {
+            table_property_exception,
+            properties,
+            cells,
+            extra_xml,
+            content_controls,
+        } = value;
+        table_property_exception.is_none()
+            && properties.is_none()
+            && extra_xml.is_empty()
+            && content_controls.is_empty()
+            && cells.iter().all(cell)
+    }
+    fn table(value: &CT_Tbl) -> bool {
+        let CT_Tbl {
+            properties,
+            grid,
+            rows,
+            extra_xml,
+            content_controls,
+        } = value;
+        // Current columns are layout data. A tracked grid change or a raw
+        // child is not.
+        let grid_plain = grid.as_ref().is_none_or(|grid| {
+            let rdocx_oxml::table::CT_TblGrid {
+                columns: _,
+                grid_change_xml,
+                extra_xml,
+            } = grid;
+            grid_change_xml.is_none() && extra_xml.is_empty()
+        });
+        properties.is_none()
+            && grid_plain
+            && extra_xml.is_empty()
+            && content_controls.is_empty()
+            && rows.iter().all(row)
+    }
+    match content {
+        BodyContent::Paragraph(value) => paragraph(value),
+        BodyContent::Table(value) => table(value),
+        BodyContent::ContentControl(_) | BodyContent::RawXml(_) => false,
+    }
+}
+
+/// Binary search the sealed rows for one retained ordinal, then hold a
+/// temporary upgrade only through the pointer comparison.
+fn restart_owner_row_matches(
+    rows: &[(usize, Weak<BodyContent>)],
+    retained_index: usize,
+    owner: &Arc<BodyContent>,
+) -> bool {
+    #[cfg(test)]
+    fx300_count(&FX300_RESTART_ROW_SEARCHES);
+    let Ok(position) = rows.binary_search_by(|(ordinal, _)| {
+        #[cfg(test)]
+        fx300_count(&FX300_RESTART_ROW_SEARCH_COMPARISONS);
+        ordinal.cmp(&retained_index)
+    }) else {
+        return false;
+    };
+    // Sealed rows are strictly increasing. The neighbours are a bounded guard.
+    let unique = position
+        .checked_sub(1)
+        .is_none_or(|before| rows[before].0 != retained_index)
+        && rows
+            .get(position + 1)
+            .is_none_or(|(after, _)| *after != retained_index);
+    if !unique {
+        return false;
+    }
+    let Some(strong) = rows[position].1.upgrade() else {
+        return false;
+    };
+    let same = Arc::ptr_eq(&strong, owner);
+    drop(strong);
+    #[cfg(test)]
+    if same {
+        fx300_count(&FX300_RESTART_ROW_HITS);
+    }
+    same
+}
+
+/// Produce the replacement rows once. Prefix rows keep their ordinals,
+/// suffix rows move by the length change, prefix wins any overlap, fresh
+/// rows bind only successful middle entries. The result is sorted once and
+/// sealed, and an ambiguous or out-of-range set drops only this metadata.
+fn restart_owner_rows_for_replacement(
+    old_rows: Option<Vec<(usize, Weak<BodyContent>)>>,
+    prefix: usize,
+    suffix: usize,
+    old_len: usize,
+    new_len: usize,
+    fresh: Vec<(usize, Weak<BodyContent>)>,
+) -> Option<Vec<(usize, Weak<BodyContent>)>> {
+    let suffix_start_new = new_len.checked_sub(suffix)?;
+    let suffix_start_old = old_len.checked_sub(suffix)?;
+    let mut rows = Vec::new();
+    rows.try_reserve_exact(
+        old_rows
+            .as_ref()
+            .map_or(0, Vec::len)
+            .checked_add(fresh.len())?,
+    )
+    .ok()?;
+    for (ordinal, owner) in old_rows.into_iter().flatten() {
+        #[cfg(test)]
+        fx300_count(&FX300_RESTART_ROW_REMAPS);
+        let target = if ordinal < prefix {
+            ordinal
+        } else if ordinal >= suffix_start_old {
+            let target = ordinal
+                .checked_sub(suffix_start_old)?
+                .checked_add(suffix_start_new)?;
+            // The producer took this ordinal from the prefix instead.
+            if target < prefix {
+                continue;
+            }
+            target
+        } else {
+            continue;
+        };
+        if target >= new_len {
+            continue;
+        }
+        rows.push((target, owner));
+    }
+    rows.extend(fresh);
+    rows.sort_unstable_by(|left, right| {
+        #[cfg(test)]
+        fx300_count(&FX300_RESTART_ROW_SORT_COMPARISONS);
+        left.0.cmp(&right.0)
+    });
+    let sealed = rows.windows(2).all(|pair| {
+        #[cfg(test)]
+        fx300_count(&FX300_RESTART_ROW_SEAL_COMPARISONS);
+        pair[0].0 < pair[1].0
+    }) && rows.last().is_none_or(|(ordinal, _)| *ordinal < new_len);
+    sealed.then_some(rows)
+}
+
+/// The logical allocation request one shared `Arc<BodyContent>` backing
+/// makes on the source-qualified target: two pointer-width counters with
+/// minimum alignment two, then the compiled payload, padded. This is a
+/// declared reservation, not an allocator-usable or RSS measurement. Other
+/// targets return None and keep the old writer without owner rows.
+fn restart_owner_backing_request_reservation() -> Option<usize> {
+    #[cfg(all(
+        target_arch = "aarch64",
+        target_os = "macos",
+        target_pointer_width = "64",
+        target_has_atomic = "ptr"
+    ))]
+    {
+        use std::alloc::Layout;
+        use std::sync::atomic::AtomicUsize;
+        let counter = Layout::new::<AtomicUsize>();
+        if counter.size() != 8 || counter.align() != 8 {
+            return None;
+        }
+        let (prefix, _) = Layout::from_size_align(0, 2).ok()?.extend(counter).ok()?;
+        let (prefix, _) = prefix.extend(counter).ok()?;
+        let (backing, _) = prefix.extend(Layout::new::<BodyContent>()).ok()?;
+        Some(backing.pad_to_align().size())
+    }
+    #[cfg(not(all(
+        target_arch = "aarch64",
+        target_os = "macos",
+        target_pointer_width = "64",
+        target_has_atomic = "ptr"
+    )))]
+    {
+        None
+    }
+}
+
+/// `Q = F + c*R + n*A_C` with checked arithmetic. A dead Weak keeps its
+/// backing, and two rows naming one allocation each reserve one backing.
+fn restart_owner_rows_charge(rows: &Vec<(usize, Weak<BodyContent>)>) -> Option<usize> {
+    let backing = restart_owner_backing_request_reservation()?;
+    std::mem::size_of::<Option<Vec<(usize, Weak<BodyContent>)>>>()
+        .checked_add(
+            rows.capacity()
+                .checked_mul(std::mem::size_of::<(usize, Weak<BodyContent>)>())?,
+        )?
+        .checked_add(rows.len().checked_mul(backing)?)
 }
 
 #[cfg(test)]
@@ -4033,7 +4494,7 @@ fn paragraph_note_references(paragraph: &CT_P, view: RevisionView) -> Result<Vec
 fn body_note_references(input: &LayoutInput) -> Result<Vec<NoteRef>> {
     let mut result = Vec::new();
     for content in &input.document.body.content {
-        if let BodyContent::Paragraph(paragraph) = content {
+        if let BodyContent::Paragraph(paragraph) = content.as_ref() {
             result.extend(paragraph_note_references(paragraph, input.revision_view)?);
         }
     }
@@ -4066,6 +4527,20 @@ struct FieldSubstitutionInputs {
 const CACHE_MAX_ENTRIES: usize = 5_216;
 const CACHE_MAX_BYTES: usize = 64 * 1024 * 1024;
 const PARAGRAPH_CACHE_MAX_ENTRIES: usize = 4_096;
+/// The oldest entries visited in the old order before an indexed search. It
+/// covers the two binary searches over the largest queue.
+const PARAGRAPH_INDEX_PROBE_LEN: usize = 26;
+const _: () = assert!(
+    PARAGRAPH_INDEX_PROBE_LEN
+        >= 2 * (PARAGRAPH_CACHE_MAX_ENTRIES.next_power_of_two().ilog2() as usize + 1)
+);
+
+/// `6 * n * (floor(log2 n) + 1)`, a ceiling on one index build's rows plus
+/// actual sort comparisons, proved for the pinned toolchain's standard
+/// library sort and requalified when that toolchain changes.
+fn index_build_budget(rows: usize) -> usize {
+    rows.saturating_mul(6 * (rows.ilog2() as usize + 1))
+}
 const PARAGRAPH_CACHE_MAX_BYTES: usize = 50 * 1024 * 1024;
 const TABLE_CACHE_MAX_ENTRIES: usize = 32;
 const TABLE_CACHE_MAX_BYTES: usize = 2 * 1024 * 1024;
@@ -4137,6 +4612,8 @@ impl Engine {
             caller_font_aliases: Vec::new(),
             paragraph_cache_context: None,
             paragraph_cache: VecDeque::new(),
+            paragraph_lookup_index: None,
+            paragraph_scan_visits_since_drop: 0,
             paragraph_cache_bytes: 0,
             paragraph_cache_hits: 0,
             paragraph_cache_builds: 0,
@@ -4171,6 +4648,7 @@ impl Engine {
             pending_header_footer_cache_peak_bytes: 0,
             header_footer_cache_reads_enabled: false,
             restart_cache: None,
+            restart_owner_rows: None,
             numbering_by_source: HashMap::new(),
             navigation_by_source: HashMap::new(),
             bookmark_numbering: HashMap::new(),
@@ -4182,6 +4660,7 @@ impl Engine {
             last_field_source_xml: HashMap::new(),
             last_text_box_owner_indices: HashMap::new(),
             last_picture_draw_owners: Vec::new(),
+            retained_media_registry: None,
             #[cfg(test)]
             owned_context_builds: 0,
             #[cfg(test)]
@@ -4216,8 +4695,51 @@ impl Engine {
 
     /// Create an engine whose font universe is supplied entirely by the
     /// layout input, without bundled or system-font discovery.
-    pub(crate) fn new_with_caller_fonts() -> Self {
+    #[doc(hidden)]
+    pub fn new_with_caller_fonts() -> Self {
         Self::with_font_manager(FontManager::new_with_fonts(Vec::new()))
+    }
+
+    /// Configure Word's finite optional pair permission before reading retained work.
+    pub fn set_word_open_type_pair_permission(&mut self, permission: Option<bool>) {
+        if !self
+            .font_manager
+            .set_optional_gpos_pair_kerning_permission(permission)
+        {
+            return;
+        }
+        self.discard_paragraph_lookup_index();
+        self.paragraph_cache_context = None;
+        self.paragraph_cache.clear();
+        self.paragraph_cache_bytes = 0;
+        self.pending_paragraph_cache = None;
+        self.pending_paragraph_cache_bytes = 0;
+        self.paragraph_cache_reads_enabled = false;
+        self.paragraph_cache_notes_match = false;
+        self.retained_context_matches_full = false;
+        self.table_cache.clear();
+        self.table_cache_bytes = 0;
+        self.pending_table_cache = None;
+        self.pending_table_cache_bytes = 0;
+        self.header_footer_cache.clear();
+        self.header_footer_cache_bytes = 0;
+        self.pending_header_footer_cache = None;
+        self.pending_header_footer_cache_bytes = 0;
+        self.header_footer_cache_reads_enabled = false;
+        self.restart_cache = None;
+        self.restart_owner_rows = None;
+        self.numbering_by_source.clear();
+        self.navigation_by_source.clear();
+        self.bookmark_numbering.clear();
+        self.bookmark_suppressed.clear();
+        self.last_body_fragments.clear();
+        self.last_page_sections.clear();
+        self.last_field_placements.clear();
+        self.last_bookmark_pages.clear();
+        self.last_field_source_xml.clear();
+        self.last_text_box_owner_indices.clear();
+        self.last_picture_draw_owners.clear();
+        self.retained_media_registry = None;
     }
 
     /// Set byte-free caller aliases from requested family to loaded family.
@@ -4243,10 +4765,21 @@ impl Engine {
         input: &LayoutInput,
         caller_font_aliases: &[(String, String)],
     ) -> Option<Self> {
+        Self::take_if_compatible_with_word_pair_permission(source, input, caller_font_aliases, None)
+    }
+
+    /// Transfer work only when the donor's actual Word pair policy and input agree.
+    pub fn take_if_compatible_with_word_pair_permission(
+        source: &mut Option<Self>,
+        input: &LayoutInput,
+        caller_font_aliases: &[(String, String)],
+        permission: Option<bool>,
+    ) -> Option<Self> {
         let caller_font_aliases = bounded_caller_aliases(caller_font_aliases);
         let has_wrapping_drawing = document_has_wrapping_drawing(input);
         let compatible = source.as_ref().is_some_and(|engine| {
-            engine.caller_font_aliases == caller_font_aliases
+            engine.font_manager.optional_gpos_pair_kerning_permission() == permission
+                && engine.caller_font_aliases == caller_font_aliases
                 && engine
                     .paragraph_cache_context
                     .as_ref()
@@ -4254,20 +4787,43 @@ impl Engine {
                         context.matches_input(input, &caller_font_aliases, has_wrapping_drawing)
                     })
                 && engine.pending_paragraph_cache.is_none()
+                && engine.pending_table_cache.is_none()
                 && engine.pending_header_footer_cache.is_none()
         });
-        compatible.then(|| source.take()).flatten()
+        let mut engine = compatible.then(|| source.take()).flatten()?;
+        // A registry match never authorizes transfer. After the old admission
+        // a stale optional mapping drops, and the transfer itself stands.
+        if engine
+            .retained_media_registry
+            .as_ref()
+            .is_some_and(|retained| !retained.matches_images(&input.images))
+        {
+            engine.retained_media_registry = None;
+        }
+        Some(engine)
     }
 
     /// Lay out the entire document.
     pub fn layout(&mut self, input: &LayoutInput) -> Result<LayoutResult> {
-        self.layout_inner(prepared_semantic_layout_input(input)?, None)
+        let result =
+            prepared_semantic_layout_input(input).and_then(|input| self.layout_inner(input, None));
+        self.clear_restart_owner_rows_on_error(result)
     }
 
-    pub(crate) fn measure_content(
+    /// Return a public wrapper's bound result unchanged. A refused layout,
+    /// including every early return, clears only the optional owner rows.
+    fn clear_restart_owner_rows_on_error<T>(&mut self, result: Result<T>) -> Result<T> {
+        if result.is_err() {
+            self.restart_owner_rows = None;
+        }
+        result
+    }
+
+    #[doc(hidden)]
+    pub fn measure_content(
         &mut self,
         input: &LayoutInput,
-        content: &BodyContent,
+        content: &std::sync::Arc<BodyContent>,
         available_width: f64,
         related_story_scope: Option<&str>,
     ) -> Result<(f64, Vec<Diagnostic>)> {
@@ -4275,9 +4831,27 @@ impl Engine {
             .load_embedded_fonts(&input.embedded_fonts)?;
         self.font_manager.load_additional_fonts(&input.fonts);
         self.font_manager.begin_layout();
-        let media = MediaRegistry::new(&input.images);
+        let mut stage = MediaRegistryStage::Unprepared;
+        let media = self.registry_for_images(&input.images, &mut stage);
+        let result =
+            self.measure_with_media(input, content, available_width, related_story_scope, &media);
+        // Only a successful measurement publishes its registry stage.
+        if result.is_ok() {
+            self.publish_media_registry(stage);
+        }
+        result
+    }
+
+    fn measure_with_media(
+        &mut self,
+        input: &LayoutInput,
+        content: &std::sync::Arc<BodyContent>,
+        available_width: f64,
+        related_story_scope: Option<&str>,
+        media: &MediaRegistry,
+    ) -> Result<(f64, Vec<Diagnostic>)> {
         let scoped_media = related_story_scope.map(|scope| media.scoped_to_part(scope));
-        let media = scoped_media.as_ref().unwrap_or(&media);
+        let media = scoped_media.as_ref().unwrap_or(media);
         let mut numbering = NumberingState::new();
         let mut diagnostics = Vec::new();
         // Caller-width measurement loads what whole-document layout loads, so
@@ -4294,7 +4868,12 @@ impl Engine {
         } else {
             None
         };
-        let height = match content {
+        let allow_singleton_script = related_story_scope.is_none()
+            // The physical role is the actual slot reference, never the
+            // payload allocation, which another slot or input may share.
+            && matches!(input.document.body.content.as_slice(), [owner] if std::ptr::eq(owner, content))
+            && singleton_script_body_paragraph(input).is_some();
+        let height = match content.as_ref() {
             BodyContent::Paragraph(paragraph) => layout_paragraph_with_grid(
                 paragraph,
                 available_width,
@@ -4305,6 +4884,7 @@ impl Engine {
                 &mut numbering,
                 &mut diagnostics,
                 doc_grid,
+                allow_singleton_script,
             )?
             .total_height(),
             BodyContent::Table(table) => crate::table::layout_table(
@@ -4335,12 +4915,15 @@ impl Engine {
         &mut self,
         input: &LayoutInput,
     ) -> Result<(LayoutResult, Vec<WordSourcePath>)> {
-        let input = prepared_semantic_layout_input(input)?;
-        let sources = SourceRegistry::for_input(input.as_ref())?;
-        let result = self.layout_inner(input, Some(&sources))?;
-        self.last_field_source_xml = sources.field_source_xml;
-        self.last_text_box_owner_indices = sources.text_box_owner_indices;
-        Ok((result, sources.nodes))
+        let result = (|| {
+            let input = prepared_semantic_layout_input(input)?;
+            let sources = SourceRegistry::for_input(input.as_ref())?;
+            let result = self.layout_inner(input, Some(&sources))?;
+            self.last_field_source_xml = sources.field_source_xml;
+            self.last_text_box_owner_indices = sources.text_box_owner_indices;
+            Ok((result, sources.nodes))
+        })();
+        self.clear_restart_owner_rows_on_error(result)
     }
 
     pub(crate) fn take_field_snapshot(
@@ -4457,6 +5040,8 @@ impl Engine {
         let line_number_context = prepare_word_line_numbers(input, &mut self.font_manager);
         let has_wrapping_drawing = document_has_wrapping_drawing(input);
 
+        // Context, pending and queue state below all change shared headroom.
+        self.discard_paragraph_lookup_index();
         if font_context_changed {
             self.paragraph_cache.clear();
             self.paragraph_cache_bytes = 0;
@@ -4507,6 +5092,7 @@ impl Engine {
             reset_restart_body_identity_computations();
         }
 
+        let mut media_stage = MediaRegistryStage::Unprepared;
         let mut reference_seed = None;
         let mut result = match self.layout_transaction(
             input,
@@ -4515,8 +5101,10 @@ impl Engine {
             None,
             None,
             &line_number_context,
+            &mut media_stage,
         ) {
             Ok((first, references)) if needs_ref_projection => {
+                self.discard_paragraph_lookup_index();
                 self.navigation_by_source.clear();
                 self.numbering_by_source.clear();
                 self.bookmark_numbering.clear();
@@ -4542,6 +5130,7 @@ impl Engine {
                         Some(&references),
                         None,
                         &line_number_context,
+                        &mut media_stage,
                     )
                     .map(|(result, _)| result);
                 reference_seed = Some(references);
@@ -4554,6 +5143,7 @@ impl Engine {
             result = result.and_then(|mut current| {
                 for _ in 0..4 {
                     let pages = note_reference_pages(&current);
+                    self.discard_paragraph_lookup_index();
                     self.navigation_by_source.clear();
                     self.numbering_by_source.clear();
                     self.bookmark_numbering.clear();
@@ -4573,6 +5163,7 @@ impl Engine {
                         reference_seed.as_ref(),
                         Some(&pages),
                         &line_number_context,
+                        &mut media_stage,
                     )?;
                     let stable = note_reference_pages(&next) == pages;
                     current = next;
@@ -4589,6 +5180,7 @@ impl Engine {
         {
             self.last_restart_identity_computations = restart_body_identity_computations();
         }
+        self.discard_paragraph_lookup_index();
         let pending = self.pending_paragraph_cache.take().unwrap_or_default();
         let pending_tables = self.pending_table_cache.take().unwrap_or_default();
         let pending_header_footers = self.pending_header_footer_cache.take().unwrap_or_default();
@@ -4635,6 +5227,7 @@ impl Engine {
             for entry in pending_header_footers {
                 self.publish_header_footer_cache_entry(entry);
             }
+            self.publish_media_registry(media_stage);
         }
         let current_fonts = self
             .font_manager
@@ -4685,6 +5278,7 @@ impl Engine {
         reference_seed: Option<&NumberingState>,
         note_pages: Option<&HashMap<NoteRef, usize>>,
         line_number_context: &(Option<paginator::WordLineNumberStyle>, Vec<Diagnostic>),
+        media_stage: &mut MediaRegistryStage,
     ) -> Result<(LayoutResult, NumberingState)> {
         let retained_context_matches = self.retained_context_matches_full;
         let styles = &input.styles;
@@ -4703,7 +5297,7 @@ impl Engine {
                 }
             }
         }
-        let media = MediaRegistry::new(&input.images);
+        let media = self.registry_for_images(&input.images, media_stage);
         let mut diagnostics = line_number_context.1.clone();
         if let Some(failure) = input
             .sequence_snapshot
@@ -4734,7 +5328,7 @@ impl Engine {
         let items = body_layout_items(&input.document.body);
         let item_sections = main_story_item_sections(&items, &final_sect_pr);
 
-        let mut carried: Option<CT_P> = None;
+        let mut carried = Vec::new();
         for (content, sect_pr_for_layout) in items.into_iter().zip(item_sections) {
             match content {
                 // Accepting a deleted or moved-away paragraph mark joins the
@@ -4748,18 +5342,13 @@ impl Engine {
                         && para.bookmark_markers.is_empty() =>
                 {
                     if !accepted_paragraph_is_blank(para) {
-                        carried = Some(match carried.take() {
-                            Some(prefix) => join_accepted_layout_paragraphs(prefix, para)?,
-                            None => para.accepted_view().into_owned(),
+                        carried.push(JoinedParagraphPart {
+                            paragraph: para,
+                            source_node: sources.and_then(|sources| sources.body_id(path[0])),
                         });
                     }
                 }
                 MainStoryLayoutItem::Paragraph(para, path) => {
-                    let joined = carried
-                        .take()
-                        .map(|prefix| join_accepted_layout_paragraphs(prefix, para))
-                        .transpose()?;
-                    let para = joined.as_ref().unwrap_or(para);
                     // Check if this paragraph ends a section (has sect_pr)
                     let para_sect_pr = para.properties.as_ref().and_then(|p| p.sect_pr.as_ref());
                     let geometry = sect_pr_to_geometry(sect_pr_for_layout);
@@ -4771,7 +5360,22 @@ impl Engine {
                             sources.id(&WordStory::Document, &path)
                         }
                     });
+                    let allow_singleton_script = singleton_script_body_paragraph(input)
+                        .is_some_and(|owner| std::ptr::eq(owner, para));
+                    let mut joined = if carried.is_empty() {
+                        None
+                    } else {
+                        carried.push(JoinedParagraphPart {
+                            paragraph: para,
+                            source_node: source,
+                        });
+                        Some(JoinedParagraphLayout {
+                            parts: std::mem::take(&mut carried),
+                            anchor_ranges: Vec::new(),
+                        })
+                    };
                     let mut block = self.layout_body_paragraph(
+                        joined.as_mut(),
                         para,
                         geometry.body_measure(),
                         styles,
@@ -4781,9 +5385,10 @@ impl Engine {
                         &mut diagnostics,
                         source,
                         sect_pr_for_layout.doc_grid.as_deref(),
+                        allow_singleton_script,
                     )?;
 
-                    if let (Some(registry), Some(source)) = (sources, source)
+                    if let Some(registry) = sources
                         && let SharedLayoutBlock::Owned {
                             block,
                             semantics: Some(semantics),
@@ -4791,11 +5396,19 @@ impl Engine {
                         } = &mut block
                         && let LayoutBlock::Paragraph(paragraph) = block.as_mut()
                     {
-                        registry.bind_text_boxes(
-                            paragraph,
-                            Arc::make_mut(&mut semantics.paint),
-                            Some(source),
-                        )?;
+                        if let Some(joined) = &joined {
+                            registry.bind_joined_text_boxes(
+                                paragraph,
+                                Arc::make_mut(&mut semantics.paint),
+                                joined,
+                            )?;
+                        } else {
+                            registry.bind_text_boxes(
+                                paragraph,
+                                Arc::make_mut(&mut semantics.paint),
+                                source,
+                            )?;
+                        }
                     }
 
                     if sect_pr_for_layout.text_direction.as_deref() == Some("tbRl") {
@@ -4883,6 +5496,7 @@ impl Engine {
                                 suppressed_numbering: false,
                                 accepted_runs: 0,
                                 text: String::new(),
+                                joined_text: None,
                                 style: None,
                             }
                         });
@@ -4894,6 +5508,43 @@ impl Engine {
                             facts.text = projected_paragraph_text(para, input.revision_view)?;
                             facts.style = para.properties.as_ref().and_then(|p| p.style_id.clone());
                         }
+                        facts.joined_text = if let Some(joined) = &joined {
+                            let mut display = String::new();
+                            // The producer appends the real recipient last exactly once.
+                            for part in joined.parts.iter().take(joined.parts.len() - 1) {
+                                let exclusions = part.source_node.and_then(|node| {
+                                    let snapshot = input.sequence_snapshot.as_ref()?;
+                                    snapshot
+                                        .navigation_exclusions
+                                        .get(snapshot.source_node(node)?)
+                                });
+                                if let Some(exclusions) = exclusions {
+                                    for (index, projected) in
+                                        project_paragraph_runs(part.paragraph, input.revision_view)
+                                            .into_iter()
+                                            .enumerate()
+                                    {
+                                        if exclusions.binary_search(&index).is_err() {
+                                            append_projected_navigation_run_text(
+                                                &mut display,
+                                                projected.run,
+                                                input.revision_view,
+                                                true,
+                                            )?;
+                                        }
+                                    }
+                                } else {
+                                    display.push_str(&projected_paragraph_text(
+                                        part.paragraph,
+                                        input.revision_view,
+                                    )?);
+                                }
+                            }
+                            display.push_str(&facts.text);
+                            Some(display)
+                        } else {
+                            None
+                        };
                         if facts.level.is_some() {
                             body_heading_sources.push(source);
                         }
@@ -5144,7 +5795,7 @@ impl Engine {
                 .content
                 .iter()
                 .zip(&sections[0].blocks)
-                .all(|(content, block)| match content {
+                .all(|(content, block)| match content.as_ref() {
                     BodyContent::Paragraph(paragraph) if block.paragraph().is_some() => {
                         paragraph_is_restart_record_source_safe(paragraph, styles)
                             && restart_record_block_is_safe(block)
@@ -5162,7 +5813,7 @@ impl Engine {
                 .iter()
                 .zip(&sections[0].blocks)
                 .all(|(content, block)| {
-                    !matches!(content, BodyContent::Paragraph(paragraph) if paragraph_has_field(paragraph))
+                    !matches!(content.as_ref(), BodyContent::Paragraph(paragraph) if paragraph_has_field(paragraph))
                         && restart_block_is_safe(block)
                 });
         let current_body_notes = body_note_references(input)?;
@@ -5193,7 +5844,13 @@ impl Engine {
                         .zip(&cache.body)
                         .enumerate()
                         .all(|(index, (content, retained))| {
-                            retained.matches_memoized(content, index, &mut restart_identity_memo)
+                            retained.matches_memoized(
+                                content,
+                                index,
+                                &mut restart_identity_memo,
+                                index,
+                                self.restart_owner_rows.as_deref(),
+                            )
                         })
             });
         let first_changed = reusable_restart.then(|| {
@@ -5208,7 +5865,13 @@ impl Engine {
                 .position(|(index, (current, previous))| {
                     cache.paint.get(index)
                         != producer_paints.as_ref().and_then(|paint| paint.get(index))
-                        || !previous.matches_memoized(current, index, &mut restart_identity_memo)
+                        || !previous.matches_memoized(
+                            current,
+                            index,
+                            &mut restart_identity_memo,
+                            index,
+                            self.restart_owner_rows.as_deref(),
+                        )
                 })
                 .unwrap_or_else(|| input.document.body.content.len().min(cache.body.len()))
         });
@@ -5225,7 +5888,13 @@ impl Engine {
                 .take_while(|((index, current), (old_index, previous))| {
                     cache.paint.get(*old_index)
                         == producer_paints.as_ref().and_then(|paint| paint.get(*index))
-                        && previous.matches_memoized(current, *index, &mut restart_identity_memo)
+                        && previous.matches_memoized(
+                            current,
+                            *index,
+                            &mut restart_identity_memo,
+                            *old_index,
+                            self.restart_owner_rows.as_deref(),
+                        )
                 })
                 .count()
         });
@@ -6165,15 +6834,23 @@ impl Engine {
 
         // Remap persistent manager ids to result-local ids and omit faces that
         // are no longer present in the current layout.
-        let fonts = if self.font_manager.every_loaded_font_is_current() {
-            self.font_manager.all_font_data()
+        let (fonts, mut result_font_ids) = if self.font_manager.every_loaded_font_is_current() {
+            // Dense loaded IDs in current order: the identity mapping.
+            (
+                self.font_manager.all_font_data(),
+                self.font_manager.current_layout_fonts().to_vec(),
+            )
         } else {
             let current_fonts = self.font_manager.current_layout_fonts().to_vec();
             canonicalize_layout_fonts(&mut pages, &self.font_manager, &current_fonts)?
         };
         if let Some(cache) = self.restart_cache.as_ref() {
+            // A retained final page carries the result-local IDs of its own
+            // layout, so it is restored only under this layout's same mapping.
+            let same_font_map = cache.result_font_ids == result_font_ids;
             for (page_index, reuse) in reuse_result_pages.into_iter().enumerate() {
                 if reuse
+                    && same_font_map
                     && cache.policies.get(page_index) == page_policies.get(page_index)
                     && let Some(retained) = cache.pages.get(page_index)
                 {
@@ -6192,6 +6869,8 @@ impl Engine {
             creator: Some("rdocx".to_string()),
         });
 
+        // Restart replacement changes aggregate headroom in every branch.
+        self.discard_paragraph_lookup_index();
         if restart_record_eligible
             && pages.len().max(checkpoints.len()) <= RESTART_CACHE_MAX_ENTRIES
             && let Some(raw_pages) = raw_pages.as_mut()
@@ -6205,6 +6884,8 @@ impl Engine {
             let suffix = common_suffix.unwrap_or(0);
             let new_len = input.document.body.content.len();
             let old_len = old_body.map_or(0, <[RestartBodyEntry]>::len);
+            let owner_keys = restart_owner_backing_request_reservation().is_some();
+            let mut fresh_owners = Vec::new();
             let mut body = input
                 .document
                 .body
@@ -6219,12 +6900,17 @@ impl Engine {
                         let old_index = old_len.saturating_sub(new_len - index);
                         return old_body.and_then(|body| body.get(old_index)).cloned();
                     }
-                    RestartBodyEntry::for_content_memoized(
+                    let entry = RestartBodyEntry::for_content_memoized(
                         content,
                         input.revision_view,
                         index,
                         &mut restart_identity_memo,
-                    )
+                    );
+                    // Only the actual successful writer's owner is bound.
+                    if owner_keys && entry.is_some() && restart_owner_is_plain(content) {
+                        fresh_owners.push((index, Arc::downgrade(content)));
+                    }
+                    entry
                 })
                 .collect::<Vec<_>>();
             let body_complete = body.len() == new_len;
@@ -6235,6 +6921,7 @@ impl Engine {
             outlines.shrink_to_fit();
             checkpoints.shrink_to_fit();
             font_trace.shrink_to_fit();
+            result_font_ids.shrink_to_fit();
             for fragments in &mut body_fragments {
                 fragments.shrink_to_fit();
             }
@@ -6254,6 +6941,7 @@ impl Engine {
                 outlines: outlines.clone(),
                 checkpoints,
                 font_trace,
+                result_font_ids,
                 bytes: 0,
             };
             candidate.outlines.shrink_to_fit();
@@ -6272,14 +6960,26 @@ impl Engine {
                 self.last_restart_candidate_bytes = bytes;
             }
             let entries = restart_cache_entries(&candidate);
+            let old_rows = self.restart_owner_rows.take();
             if self.restart_candidate_fits_aggregate(entries, bytes) {
                 candidate.bytes = bytes;
                 self.restart_cache = Some(candidate);
+                self.restart_owner_rows = restart_owner_rows_for_replacement(
+                    old_rows,
+                    prefix,
+                    suffix,
+                    old_len,
+                    new_len,
+                    fresh_owners,
+                );
+                self.enforce_restart_owner_rows_charge();
+                self.retire_registry_over_budget();
             } else {
                 self.restart_cache = None;
             }
         } else {
             self.restart_cache = None;
+            self.restart_owner_rows = None;
         }
         #[cfg(test)]
         {
@@ -6381,6 +7081,7 @@ impl Engine {
     #[allow(clippy::too_many_arguments)]
     fn layout_body_paragraph(
         &mut self,
+        mut joined: Option<&mut JoinedParagraphLayout<'_>>,
         paragraph: &CT_P,
         content_width: f64,
         styles: &CT_Styles,
@@ -6390,6 +7091,7 @@ impl Engine {
         diagnostics: &mut Vec<Diagnostic>,
         source_node: Option<SourceNodeId>,
         doc_grid: Option<&CT_DocGrid>,
+        allow_singleton_script: bool,
     ) -> Result<SharedLayoutBlock> {
         let excluded_owner = source_node
             .and_then(|node| input.sequence_snapshot.as_ref()?.source_node(node))
@@ -6399,12 +7101,14 @@ impl Engine {
                     .as_ref()
                     .is_some_and(|s| s.navigation_exclusions.contains_key(path))
             });
-        if !paragraph_is_cache_safe(paragraph, styles) || excluded_owner {
+        if joined.is_some() || !paragraph_is_cache_safe(paragraph, styles) || excluded_owner {
             // Traversal-sensitive content can change generated state consumed
             // by later blocks. The conservative boundary is the first such
             // block, after which no retained block is read in this layout.
             self.paragraph_cache_reads_enabled = false;
-            let (block, reflow_direction, paint) = layout_paragraph_with_source_and_direction(
+            let mut reflow_direction = TextDirection::Auto;
+            let (block, paint) = layout_paragraph_with_source_and_table(
+                joined.as_deref_mut(),
                 paragraph,
                 content_width,
                 styles,
@@ -6415,13 +7119,19 @@ impl Engine {
                 diagnostics,
                 source_node,
                 source_node,
+                None,
+                None,
+                None,
+                Some(&mut reflow_direction),
                 doc_grid,
+                false,
+                allow_singleton_script,
             )?;
             return Ok(SharedLayoutBlock::Owned {
                 semantics: Some(ParagraphSemantics {
                     tb_rl_exact_baseline: None,
                     border_group_before: false,
-                    source_node,
+                    source_node: joined.is_none().then_some(source_node),
                     structure_id: block.structure_id,
                     reflow_direction,
                     paint: Arc::new(paint),
@@ -6436,17 +7146,81 @@ impl Engine {
         let fingerprint = paragraph_fingerprint(paragraph);
         let notes_allow_reuse = self.paragraph_cache_notes_match
             || paragraph_note_references(paragraph, input.revision_view)?.is_empty();
-        if self.paragraph_cache_reads_enabled
-            && notes_allow_reuse
-            && let Some(entry) = self.paragraph_cache.iter().find(|entry| {
-                entry.fingerprint == fingerprint
-                    && entry.key.paragraph == *paragraph
-                    && entry.key.content_width_bits == content_width.to_bits()
-                    && entry.key.revision_view == input.revision_view
-                    && entry.key.revision_style == input.revision_style
-                    && entry.key.doc_grid.as_ref() == doc_grid
-            })
+        // The complete old predicate, in its old order. Full model equality
+        // precedes every later context check.
+        let candidate_matches = |_ordinal: usize, entry: &ParagraphCacheEntry| {
+            let same_fingerprint = entry.fingerprint == fingerprint;
+            let equal = same_fingerprint && entry.key.paragraph == *paragraph;
+            let matched = equal
+                && entry.key.content_width_bits == content_width.to_bits()
+                && entry.key.revision_view == input.revision_view
+                && entry.key.revision_style == input.revision_style
+                && entry.key.doc_grid.as_ref() == doc_grid
+                && entry.key.allow_singleton_script == allow_singleton_script;
+            #[cfg(test)]
+            fx300_paragraph_trace(
+                _ordinal,
+                u8::from(same_fingerprint) + u8::from(equal) + u8::from(matched),
+            );
+            matched
+        };
+        let reads = self.paragraph_cache_reads_enabled && notes_allow_reuse;
+        if reads
+            && self.paragraph_cache.len() > PARAGRAPH_INDEX_PROBE_LEN
+            && self.paragraph_scan_visits_since_drop
+                >= index_build_budget(self.paragraph_cache.len())
         {
+            self.prepare_paragraph_lookup_index();
+        }
+        // The index is only a collision filter. An old-order probe of the
+        // oldest 26 entries runs first, then only same-fingerprint ordinals
+        // beyond it, in the same forward order. A missing or declined index
+        // keeps the scan.
+        let found = match self
+            .paragraph_lookup_index
+            .as_deref()
+            .filter(|index| reads && !index.is_empty())
+        {
+            Some(index) => self
+                .paragraph_cache
+                .iter()
+                .enumerate()
+                .take(PARAGRAPH_INDEX_PROBE_LEN)
+                .find(|(ordinal, entry)| candidate_matches(*ordinal, entry))
+                .or_else(|| {
+                    let first = index.partition_point(|&(candidate, ordinal)| {
+                        #[cfg(test)]
+                        fx300_count(&FX300_PARAGRAPH_INDEX_SEARCH_COMPARISONS);
+                        (candidate, ordinal) < (fingerprint, PARAGRAPH_INDEX_PROBE_LEN)
+                    });
+                    let last = index.partition_point(|(candidate, _)| {
+                        #[cfg(test)]
+                        fx300_count(&FX300_PARAGRAPH_INDEX_SEARCH_COMPARISONS);
+                        *candidate <= fingerprint
+                    });
+                    index[first..last]
+                        .iter()
+                        .map(|(_, ordinal)| (*ordinal, &self.paragraph_cache[*ordinal]))
+                        .find(|(ordinal, entry)| candidate_matches(*ordinal, entry))
+                }),
+            None if reads => {
+                let mut visits = 0usize;
+                let found = self
+                    .paragraph_cache
+                    .iter()
+                    .enumerate()
+                    .find(|(ordinal, entry)| {
+                        visits += 1;
+                        candidate_matches(*ordinal, entry)
+                    });
+                // The old route's actual visits fund a later index build.
+                self.paragraph_scan_visits_since_drop =
+                    self.paragraph_scan_visits_since_drop.saturating_add(visits);
+                found
+            }
+            None => None,
+        };
+        if let Some((_, entry)) = found {
             diagnostics.extend(entry.diagnostics.iter().cloned());
             self.font_manager
                 .replay_font_trace_events(&entry.font_trace)?;
@@ -6456,7 +7230,7 @@ impl Engine {
                 semantics: ParagraphSemantics {
                     tb_rl_exact_baseline: None,
                     border_group_before: false,
-                    source_node,
+                    source_node: Some(source_node),
                     structure_id: None,
                     reflow_direction: entry.reflow_direction,
                     paint: Arc::clone(&entry.paint),
@@ -6467,7 +7241,9 @@ impl Engine {
 
         let diagnostics_start = diagnostics.len();
         self.font_manager.begin_paragraph_font_trace();
-        let block_result = layout_paragraph_with_source_and_direction(
+        let mut reflow_direction = TextDirection::Auto;
+        let block_result = layout_paragraph_with_source_and_table(
+            None,
             paragraph,
             content_width,
             styles,
@@ -6478,10 +7254,16 @@ impl Engine {
             diagnostics,
             Some(CACHE_SOURCE_NODE),
             source_node,
+            None,
+            None,
+            None,
+            Some(&mut reflow_direction),
             doc_grid,
+            false,
+            allow_singleton_script,
         );
         let font_trace = self.font_manager.finish_paragraph_font_events();
-        let (mut block, reflow_direction, paint) = block_result?;
+        let (mut block, paint) = block_result?;
         let paint = Arc::new(paint);
         self.paragraph_cache_builds += 1;
 
@@ -6503,6 +7285,7 @@ impl Engine {
                     revision_view: input.revision_view,
                     revision_style: input.revision_style,
                     doc_grid: doc_grid.cloned(),
+                    allow_singleton_script,
                 },
                 block: Arc::clone(&block),
                 paint: Arc::clone(&paint),
@@ -6516,7 +7299,7 @@ impl Engine {
                 semantics: ParagraphSemantics {
                     tb_rl_exact_baseline: None,
                     border_group_before: false,
-                    source_node,
+                    source_node: Some(source_node),
                     structure_id: None,
                     reflow_direction,
                     paint: Arc::clone(&paint),
@@ -6530,7 +7313,7 @@ impl Engine {
             semantics: Some(ParagraphSemantics {
                 tb_rl_exact_baseline: None,
                 border_group_before: false,
-                source_node,
+                source_node: Some(source_node),
                 structure_id: block.structure_id,
                 reflow_direction,
                 paint,
@@ -6719,10 +7502,247 @@ impl Engine {
         )
     }
 
+    /// Drop the disposable lookup index, including its capacity, before a
+    /// queue, context, permission, pending or restart headroom mutation.
+    fn discard_paragraph_lookup_index(&mut self) {
+        self.paragraph_lookup_index = None;
+        self.paragraph_scan_visits_since_drop = 0;
+    }
+
+    /// Keep the optional owner rows only while their charge fits the unused
+    /// aggregate space beside the unchanged payload, including the retained
+    /// restart record. Payload is never evicted or refused for them.
+    fn enforce_restart_owner_rows_charge(&mut self) {
+        let charged = match (&self.restart_owner_rows, &self.restart_cache) {
+            (None, _) => None,
+            (Some(rows), Some(cache)) => Some(
+                restart_owner_rows_charge(rows)
+                    .and_then(|charge| cache.bytes.checked_add(charge))
+                    .map(|bytes| (restart_cache_entries(cache), bytes)),
+            ),
+            (Some(_), None) => Some(None),
+        };
+        let Some(charged) = charged else {
+            return;
+        };
+        let fits = charged
+            .is_some_and(|(entries, bytes)| self.restart_candidate_fits_aggregate(entries, bytes));
+        if !fits {
+            self.restart_owner_rows = None;
+            return;
+        }
+        // The rows fit their old predicate. A registry that alone would make
+        // them fail yields first.
+        if let (Some((entries, bytes)), Some(retained)) = (charged, &self.retained_media_registry)
+            && !entries
+                .checked_add(retained.slots)
+                .zip(bytes.checked_add(retained.bytes))
+                .is_some_and(|(entries, bytes)| {
+                    self.restart_candidate_fits_aggregate(entries, bytes)
+                })
+        {
+            self.retained_media_registry = None;
+        }
+    }
+
+    /// The old retained and pending entries, the retained restart entries,
+    /// the payload bytes, the restart record and the owner-row charge `Q`.
+    fn registry_headroom_totals(&self) -> Option<(usize, usize)> {
+        let pending = |queue: Option<usize>| queue.unwrap_or(0);
+        let entries = self
+            .paragraph_cache
+            .len()
+            .checked_add(self.table_cache.len())?
+            .checked_add(self.header_footer_cache.len())?
+            .checked_add(pending(
+                self.pending_paragraph_cache.as_ref().map(VecDeque::len),
+            ))?
+            .checked_add(pending(
+                self.pending_table_cache.as_ref().map(VecDeque::len),
+            ))?
+            .checked_add(pending(
+                self.pending_header_footer_cache.as_ref().map(VecDeque::len),
+            ))?
+            .checked_add(self.restart_cache.as_ref().map_or(0, restart_cache_entries))?;
+        let mut bytes = self.cache_aggregate_bytes()?;
+        if let Some(rows) = &self.restart_owner_rows {
+            bytes = bytes.checked_add(restart_owner_rows_charge(rows)?)?;
+        }
+        Some((entries, bytes))
+    }
+
+    /// Whether a registry reservation fits the headroom every old owner and
+    /// the F-X300 optional owners leave.
+    fn media_registry_fits(&self, bytes: usize, slots: usize) -> bool {
+        self.registry_headroom_totals()
+            .and_then(|(entries, old_bytes)| {
+                Some((entries.checked_add(slots)?, old_bytes.checked_add(bytes)?))
+            })
+            .is_some_and(|(entries, bytes)| {
+                entries <= CACHE_MAX_ENTRIES && bytes <= CACHE_MAX_BYTES
+            })
+    }
+
+    /// Retire the optional registry when it no longer fits. Old work is never
+    /// evicted or refused for it.
+    fn retire_registry_over_budget(&mut self) {
+        if self
+            .retained_media_registry
+            .as_ref()
+            .is_some_and(|retained| !self.media_registry_fits(retained.bytes, retained.slots))
+        {
+            self.retained_media_registry = None;
+        }
+    }
+
+    /// The registry's cached `(bytes, slots)`, or zero without one.
+    fn registry_terms(&self) -> (usize, usize) {
+        self.retained_media_registry
+            .as_ref()
+            .map_or((0, 0), |retained| (retained.bytes, retained.slots))
+    }
+
+    /// The mapping for one old registry construction point. A prepared or
+    /// retained base serves only after the complete current key matches,
+    /// always with a fresh capture. A miss runs the complete cold algorithm.
+    fn registry_for_images(
+        &self,
+        images: &HashMap<String, ImageData>,
+        stage: &mut MediaRegistryStage,
+    ) -> MediaRegistry {
+        if let MediaRegistryStage::Prepared(candidate) = stage {
+            if candidate.matches_images(images) {
+                return MediaRegistry::from_base(Arc::clone(&candidate.base));
+            }
+            *stage = MediaRegistryStage::Unprepared;
+        }
+        if let Some(retained) = &self.retained_media_registry
+            && retained.matches_images(images)
+        {
+            *stage = MediaRegistryStage::Retained;
+            return MediaRegistry::from_base(Arc::clone(&retained.base));
+        }
+        let registry = MediaRegistry::new(images);
+        *stage = match RetainedMediaRegistry::try_for_images(images, &registry.base) {
+            Some(candidate) => MediaRegistryStage::Prepared(candidate),
+            None => MediaRegistryStage::Declined,
+        };
+        registry
+    }
+
+    /// Commit a successful operation's registry stage. Allocates nothing and
+    /// returns no error.
+    fn publish_media_registry(&mut self, stage: MediaRegistryStage) {
+        match stage {
+            MediaRegistryStage::Retained => self.retire_registry_over_budget(),
+            MediaRegistryStage::Prepared(candidate) => {
+                // Replacement excludes the previous reservation.
+                self.retained_media_registry = None;
+                if self.media_registry_fits(candidate.bytes, candidate.slots) {
+                    self.retained_media_registry = Some(candidate);
+                }
+            }
+            MediaRegistryStage::Declined | MediaRegistryStage::Unprepared => {
+                self.retained_media_registry = None;
+            }
+        }
+    }
+
+    /// The six retained and pending payload tiers, the one sum every
+    /// aggregate admission uses.
+    fn cache_tier_bytes(&self) -> Option<usize> {
+        self.paragraph_cache_bytes
+            .checked_add(self.table_cache_bytes)
+            .and_then(|bytes| bytes.checked_add(self.header_footer_cache_bytes))
+            .and_then(|bytes| bytes.checked_add(self.pending_paragraph_cache_bytes))
+            .and_then(|bytes| bytes.checked_add(self.pending_table_cache_bytes))
+            .and_then(|bytes| bytes.checked_add(self.pending_header_footer_cache_bytes))
+    }
+
+    /// The old retained and pending payload scalars plus the retained restart
+    /// record, without any index charge.
+    fn cache_aggregate_bytes(&self) -> Option<usize> {
+        self.cache_tier_bytes().and_then(|bytes| {
+            bytes.checked_add(self.restart_cache.as_ref().map_or(0, |cache| cache.bytes))
+        })
+    }
+
+    /// Whether an index of `capacity` rows fits only the unused paragraph and
+    /// aggregate space left by the unchanged payload.
+    fn paragraph_lookup_index_fits(&mut self, capacity: usize) -> bool {
+        let Some(charge) = capacity.checked_mul(std::mem::size_of::<(u64, usize)>()) else {
+            return false;
+        };
+        let aggregate = self
+            .cache_aggregate_bytes()
+            .and_then(|bytes| bytes.checked_add(charge))
+            .and_then(|bytes| match &self.restart_owner_rows {
+                Some(rows) => bytes.checked_add(restart_owner_rows_charge(rows)?),
+                None => Some(bytes),
+            });
+        let fits = self
+            .paragraph_cache_bytes
+            .checked_add(charge)
+            .is_some_and(|bytes| bytes <= PARAGRAPH_CACHE_MAX_BYTES)
+            && aggregate.is_some_and(|bytes| bytes <= CACHE_MAX_BYTES);
+        // The index fits its old predicate. A registry that alone would make
+        // its 64MiB comparison fail yields first.
+        if fits
+            && let Some(retained) = &self.retained_media_registry
+            && !aggregate
+                .and_then(|bytes| bytes.checked_add(retained.bytes))
+                .is_some_and(|bytes| bytes <= CACHE_MAX_BYTES)
+        {
+            self.retained_media_registry = None;
+        }
+        fits
+    }
+
+    /// Build the sorted `(fingerprint, ordinal)` rows over the current
+    /// retained queue. A refused admission or reservation records an empty
+    /// index and the caller keeps the old scan. Payload is never evicted.
+    fn prepare_paragraph_lookup_index(&mut self) {
+        if self.paragraph_lookup_index.is_some() {
+            return;
+        }
+        self.paragraph_lookup_index = Some(Vec::new());
+        let rows = self.paragraph_cache.len();
+        if rows == 0 || !self.paragraph_lookup_index_fits(rows) {
+            return;
+        }
+        let mut index = Vec::new();
+        #[cfg(test)]
+        let rows = if FX300_PARAGRAPH_INDEX_FAIL_RESERVE.get() {
+            usize::MAX
+        } else {
+            rows
+        };
+        if index.try_reserve_exact(rows).is_err() {
+            #[cfg(test)]
+            fx300_count(&FX300_PARAGRAPH_INDEX_RESERVE_ERRORS);
+            return;
+        }
+        if !self.paragraph_lookup_index_fits(index.capacity()) {
+            return;
+        }
+        for (ordinal, entry) in self.paragraph_cache.iter().enumerate() {
+            #[cfg(test)]
+            fx300_count(&FX300_PARAGRAPH_INDEX_BUILD_ROWS);
+            index.push((entry.fingerprint, ordinal));
+        }
+        index.sort_unstable_by(|left, right| {
+            #[cfg(test)]
+            fx300_count(&FX300_PARAGRAPH_INDEX_SORT_COMPARISONS);
+            left.cmp(right)
+        });
+        self.paragraph_lookup_index = Some(index);
+    }
+
     fn publish_paragraph_cache_entry(&mut self, entry: ParagraphCacheEntry) {
         if entry.bytes > PARAGRAPH_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         while self.paragraph_cache.len() >= PARAGRAPH_CACHE_MAX_ENTRIES
             || self.paragraph_cache_bytes.saturating_add(entry.bytes) > PARAGRAPH_CACHE_MAX_BYTES
         {
@@ -6739,6 +7759,8 @@ impl Engine {
         }
         self.paragraph_cache_bytes = bytes;
         self.paragraph_cache.push_back(entry);
+        self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
     }
 
     fn restart_candidate_fits_aggregate(
@@ -6765,12 +7787,7 @@ impl Engine {
             .and_then(|entries| entries.checked_add(pending_header_footer_entries))
             .and_then(|entries| entries.checked_add(candidate_entries));
         let bytes = self
-            .paragraph_cache_bytes
-            .checked_add(self.table_cache_bytes)
-            .and_then(|bytes| bytes.checked_add(self.header_footer_cache_bytes))
-            .and_then(|bytes| bytes.checked_add(self.pending_paragraph_cache_bytes))
-            .and_then(|bytes| bytes.checked_add(self.pending_table_cache_bytes))
-            .and_then(|bytes| bytes.checked_add(self.pending_header_footer_cache_bytes))
+            .cache_tier_bytes()
             .and_then(|bytes| bytes.checked_add(candidate_bytes));
         entries.is_some_and(|entries| entries <= CACHE_MAX_ENTRIES)
             && bytes.is_some_and(|bytes| bytes <= CACHE_MAX_BYTES)
@@ -6780,6 +7797,7 @@ impl Engine {
         if entry.bytes > PARAGRAPH_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         let Some(pending) = self.pending_paragraph_cache.as_mut() else {
             return;
         };
@@ -6806,12 +7824,15 @@ impl Engine {
                 .pending_paragraph_cache_peak_bytes
                 .max(self.pending_paragraph_cache_bytes);
         }
+        self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
     }
 
     fn publish_table_cache_entry(&mut self, entry: TableCacheEntry) {
         if entry.bytes > TABLE_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         while self.table_cache.len() >= TABLE_CACHE_MAX_ENTRIES
             || self.table_cache_bytes.saturating_add(entry.bytes) > TABLE_CACHE_MAX_BYTES
         {
@@ -6822,14 +7843,18 @@ impl Engine {
         }
         self.table_cache_bytes += entry.bytes;
         self.table_cache.push_back(entry);
+        self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
+        let (registry_bytes, registry_slots) = self.registry_terms();
         let restart_entries = self.restart_cache.as_ref().map_or(0, restart_cache_entries);
         let restart_bytes = self.restart_cache.as_ref().map_or(0, |cache| cache.bytes);
         debug_assert!(
-            self.paragraph_cache.len() + self.table_cache.len() + restart_entries
+            self.paragraph_cache.len() + self.table_cache.len() + restart_entries + registry_slots
                 <= CACHE_MAX_ENTRIES
         );
         debug_assert!(
-            self.paragraph_cache_bytes + self.table_cache_bytes + restart_bytes <= CACHE_MAX_BYTES
+            self.paragraph_cache_bytes + self.table_cache_bytes + restart_bytes + registry_bytes
+                <= CACHE_MAX_BYTES
         );
     }
 
@@ -6837,6 +7862,7 @@ impl Engine {
         if entry.bytes > TABLE_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         let Some(pending) = self.pending_table_cache.as_mut() else {
             return;
         };
@@ -6859,6 +7885,8 @@ impl Engine {
                 .pending_table_cache_peak_bytes
                 .max(self.pending_table_cache_bytes);
         }
+        self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
     }
 
     #[cfg(test)]
@@ -6873,6 +7901,7 @@ impl Engine {
         if entry.bytes > HEADER_FOOTER_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         while self.header_footer_cache.len() >= HEADER_FOOTER_CACHE_MAX_ENTRIES
             || self.header_footer_cache_bytes.saturating_add(entry.bytes)
                 > HEADER_FOOTER_CACHE_MAX_BYTES
@@ -6885,6 +7914,9 @@ impl Engine {
         }
         self.header_footer_cache_bytes += entry.bytes;
         self.header_footer_cache.push_back(entry);
+        self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
+        let (registry_bytes, registry_slots) = self.registry_terms();
         let restart_entries = self.restart_cache.as_ref().map_or(0, restart_cache_entries);
         let restart_bytes = self.restart_cache.as_ref().map_or(0, |cache| cache.bytes);
         debug_assert!(
@@ -6892,6 +7924,7 @@ impl Engine {
                 + self.table_cache.len()
                 + self.header_footer_cache.len()
                 + restart_entries
+                + registry_slots
                 <= CACHE_MAX_ENTRIES
         );
         debug_assert!(
@@ -6899,6 +7932,7 @@ impl Engine {
                 + self.table_cache_bytes
                 + self.header_footer_cache_bytes
                 + restart_bytes
+                + registry_bytes
                 <= CACHE_MAX_BYTES
         );
     }
@@ -6907,6 +7941,7 @@ impl Engine {
         if entry.bytes > HEADER_FOOTER_CACHE_MAX_BYTES {
             return;
         }
+        self.discard_paragraph_lookup_index();
         let Some(pending) = self.pending_header_footer_cache.as_mut() else {
             return;
         };
@@ -6934,6 +7969,8 @@ impl Engine {
                 .pending_header_footer_cache_peak_bytes
                 .max(self.pending_header_footer_cache_bytes);
         }
+        self.enforce_restart_owner_rows_charge();
+        self.retire_registry_over_budget();
     }
 }
 
@@ -7087,7 +8124,10 @@ fn raw_xml_is_exact_word_bookmark(raw: &[u8], marker: &BookmarkMarker) -> bool {
     let Ok(document) = CT_Document::from_xml(&document_xml) else {
         return false;
     };
-    let [BodyContent::Paragraph(parsed)] = document.body.content.as_slice() else {
+    let [parsed] = document.body.content.as_slice() else {
+        return false;
+    };
+    let BodyContent::Paragraph(parsed) = parsed.as_ref() else {
         return false;
     };
     let [(run_index, parsed_raw)] = parsed.extra_xml.as_slice() else {
@@ -7334,8 +8374,9 @@ fn table_semantics(
                                     paint: Arc::clone(&retained.paint),
                                     tb_rl_exact_baseline: None,
                                     border_group_before: retained.border_group_before,
-                                    source_node: sources
-                                        .and_then(|sources| sources.id(story, &source_path)),
+                                    source_node: Some(
+                                        sources.and_then(|sources| sources.id(story, &source_path)),
+                                    ),
                                     structure_id: None,
                                     reflow_direction: retained.reflow_direction,
                                 }),
@@ -7721,6 +8762,10 @@ fn table_key_retained_bytes(table: &CT_Tbl) -> usize {
                     .saturating_mul(std::mem::size_of::<CT_Revision>()),
             )
             .saturating_add(raw_vectors_bytes(&properties.revision_xml))
+            .saturating_add(raw_entries_bytes(
+                &properties.extra_xml,
+                properties.extra_xml.capacity(),
+            ))
     }
     fn cell_properties_bytes(properties: &rdocx_oxml::table::CT_TcPr) -> usize {
         properties
@@ -7925,7 +8970,7 @@ fn canonicalize_layout_fonts(
     pages: &mut [Arc<PageFrame>],
     font_manager: &FontManager,
     current_fonts: &[FontId],
-) -> Result<Vec<oxml_layout::FontData>> {
+) -> Result<(Vec<oxml_layout::FontData>, Vec<FontId>)> {
     fn collect(
         elements: &[PositionedElement],
         remap: &mut HashMap<FontId, FontId>,
@@ -7989,7 +9034,7 @@ fn canonicalize_layout_fonts(
         collect(&page.elements, &mut remap, &mut order);
     }
     let mut fonts = Vec::with_capacity(order.len());
-    for persistent_id in order {
+    for &persistent_id in &order {
         let mut font = font_manager.font_data(persistent_id)?;
         font.id = remap[&persistent_id];
         fonts.push(font);
@@ -7997,7 +9042,7 @@ fn canonicalize_layout_fonts(
     for page in pages {
         rewrite(&mut Arc::make_mut(page).elements, &remap);
     }
-    Ok(fonts)
+    Ok((fonts, order))
 }
 
 fn restart_block_is_safe<B: LayoutBlockLike>(block: &B) -> bool {
@@ -8123,6 +9168,7 @@ fn restart_cache_bytes(cache: &RestartCache) -> usize {
             cache
                 .font_trace
                 .capacity()
+                .saturating_add(cache.result_font_ids.capacity())
                 .saturating_mul(std::mem::size_of::<FontId>()),
         );
     let paint_bytes = cache
@@ -8216,6 +9262,24 @@ fn restart_cache_bytes(cache: &RestartCache) -> usize {
         .saturating_add(outline_bytes)
 }
 
+/// The logical allocation request of one `Arc<[u8]>` holding `len` image
+/// bytes: the pinned `repr(C, align(2))` pair of atomic counters extended by
+/// the byte array, padded to alignment. This is a request reservation, not
+/// allocator usable size. `None` on layout overflow, which callers charge as
+/// unfit rather than understating it.
+pub(crate) fn shared_image_request_bytes(len: usize) -> Option<usize> {
+    let atomic = std::alloc::Layout::new::<std::sync::atomic::AtomicUsize>();
+    let prefix = atomic
+        .extend(atomic)
+        .ok()?
+        .0
+        .align_to(2)
+        .ok()?
+        .pad_to_align();
+    let payload = std::alloc::Layout::array::<u8>(len).ok()?;
+    Some(prefix.extend(payload).ok()?.0.pad_to_align().size())
+}
+
 fn page_frame_retained_bytes(page: &PageFrame) -> usize {
     fn glyph_bytes(run: &GlyphRun) -> usize {
         run.text
@@ -8265,7 +9329,9 @@ fn page_frame_retained_bytes(page: &PageFrame) -> usize {
             PositionedElement::MultilingualText(run) => multilingual_glyph_bytes(run),
             PositionedElement::Image {
                 data, content_type, ..
-            } => data.capacity().saturating_add(content_type.capacity()),
+            } => shared_image_request_bytes(data.len())
+                .unwrap_or(usize::MAX)
+                .saturating_add(content_type.capacity()),
             PositionedElement::LinkAnnotation { url, .. } => url.capacity(),
             PositionedElement::Group(group) => group
                 .children
@@ -8809,7 +9875,7 @@ fn header_footer_cache_entry_bytes(
                 .saturating_add(
                     body.content
                         .iter()
-                        .map(|content| match content {
+                        .map(|content| match content.as_ref() {
                             BodyContent::Paragraph(paragraph) => {
                                 paragraph_key_retained_bytes(paragraph)
                             }
@@ -10979,12 +12045,14 @@ fn record_table_navigation(
                         crate::table::CellBlock::Paragraph(paragraph),
                         CellBlockSemantics::Paragraph(semantics),
                     ) => {
-                        if let Some((source, original)) = semantics.source_node.and_then(|node| {
-                            sources
-                                .navigation_sources
-                                .get(&node)
-                                .map(|facts| (node, facts))
-                        }) {
+                        if let Some((source, original)) =
+                            semantics.source_node.flatten().and_then(|node| {
+                                sources
+                                    .navigation_sources
+                                    .get(&node)
+                                    .map(|facts| (node, facts))
+                            })
+                        {
                             let mut facts = state
                                 .remove_navigation(source)
                                 .unwrap_or_else(|| original.clone());
@@ -11179,6 +12247,218 @@ fn computed_layout_field(
     (computed_value, field_kind)
 }
 
+fn singleton_script_rpr(properties: &rdocx_oxml::properties::CT_RPr, script: Option<&str>) -> bool {
+    use rdocx_oxml::properties::CT_RPr;
+    if properties.change.is_some()
+        || !properties.revision_markers.is_empty()
+        || !properties.revision_xml.is_empty()
+        || !properties.revision_xml_positions.is_empty()
+    {
+        return false;
+    }
+    properties
+        == &CT_RPr {
+            font_ascii: properties.font_ascii.clone(),
+            font_hansi: properties.font_hansi.clone(),
+            font_east_asia: properties.font_east_asia.clone(),
+            font_cs: properties.font_cs.clone(),
+            font_ascii_theme: properties.font_ascii_theme.clone(),
+            font_hansi_theme: properties.font_hansi_theme.clone(),
+            font_east_asia_theme: properties.font_east_asia_theme.clone(),
+            font_cs_theme: properties.font_cs_theme.clone(),
+            sz: properties.sz,
+            sz_cs: properties.sz_cs,
+            kern: properties.kern,
+            vert_align: script.map(str::to_owned),
+            ..Default::default()
+        }
+}
+
+fn singleton_script_ppr(properties: &rdocx_oxml::properties::CT_PPr) -> bool {
+    use rdocx_oxml::properties::CT_PPr;
+    let ordinary_spacing = match convert::line_spacing(properties) {
+        oxml_layout::LineSpacing::Single => true,
+        oxml_layout::LineSpacing::Multiple(value) => value.is_finite() && value > 0.0,
+        _ => false,
+    };
+    properties.space_before.is_none_or(|value| value.0 >= 0)
+        && properties.space_after.is_none_or(|value| value.0 >= 0)
+        && properties
+            .line_rule
+            .as_deref()
+            .is_none_or(|rule| rule == "auto")
+        && ordinary_spacing
+        && properties
+            == &CT_PPr {
+                space_before: properties.space_before,
+                space_after: properties.space_after,
+                line_spacing: properties.line_spacing,
+                line_rule: properties.line_rule.clone(),
+                ..Default::default()
+            }
+}
+
+fn singleton_script_section(section: &CT_SectPr) -> bool {
+    let CT_SectPr {
+        page_width,
+        page_height,
+        orientation: _,
+        margin_top,
+        margin_right,
+        margin_bottom,
+        margin_left,
+        gutter,
+        header_distance,
+        footer_distance,
+        section_type,
+        columns,
+        page_number,
+        footnote_pr,
+        endnote_pr,
+        paper_source,
+        page_borders,
+        line_numbers,
+        vertical_alignment,
+        text_direction,
+        doc_grid,
+        title_pg,
+        header_refs,
+        footer_refs,
+        extra_xml: _,
+        extra_xml_positions: _,
+        change,
+    } = section;
+    if page_width.is_some_and(|value| value.0 <= 0)
+        || page_height.is_some_and(|value| value.0 <= 0)
+        || [
+            margin_top,
+            margin_right,
+            margin_bottom,
+            margin_left,
+            gutter,
+            header_distance,
+            footer_distance,
+        ]
+        .into_iter()
+        .any(|value| value.is_some_and(|value| value.0 < 0))
+        || section_type.is_some()
+        || columns.is_some()
+        || page_number.is_some()
+        || footnote_pr.is_some()
+        || endnote_pr.is_some()
+        || paper_source.is_some()
+        || page_borders.is_some()
+        || line_numbers.is_some()
+        || vertical_alignment.is_some()
+        || text_direction.is_some()
+        || doc_grid.is_some()
+        || title_pg.is_some()
+        || !header_refs.is_empty()
+        || !footer_refs.is_empty()
+        || !section.retains_only_canonical_page_geometry()
+        || change.is_some()
+    {
+        return false;
+    }
+    let geometry = sect_pr_to_geometry(section);
+    geometry.body_measure().is_finite()
+        && geometry.body_measure() > 0.0
+        && geometry.page_height.is_finite()
+        && geometry.page_height - geometry.margin_top - geometry.margin_bottom > 0.0
+}
+
+// The returned reference is the actual sole owner in THIS input, never a matching value.
+fn singleton_script_body_paragraph(input: &LayoutInput) -> Option<&CT_P> {
+    let [paragraph] = input.document.body.content.as_slice() else {
+        return None;
+    };
+    let BodyContent::Paragraph(paragraph) = paragraph.as_ref() else {
+        return None;
+    };
+    let CT_P {
+        properties,
+        runs,
+        hyperlinks,
+        comment_ranges,
+        bookmark_markers,
+        extra_xml,
+        content_controls,
+        revisions,
+        equations,
+        rubies,
+    } = paragraph.as_ref();
+    if properties.is_some()
+        || !hyperlinks.is_empty()
+        || !comment_ranges.is_empty()
+        || !bookmark_markers.is_empty()
+        || !extra_xml.is_empty()
+        || !content_controls.is_empty()
+        || !revisions.is_empty()
+        || !equations.is_empty()
+        || !rubies.is_empty()
+        || !input.headers.is_empty()
+        || !input.footers.is_empty()
+        || !input.story_bodies.is_empty()
+        || input.footnotes.is_some()
+        || input.endnotes.is_some()
+        || !input.images.is_empty()
+        || !input.charts.is_empty()
+        || input.automatic_hyphenation
+        || input.document.background_xml.is_some()
+        || !input.document.background_extra_xml.is_empty()
+        || !input.document.root_attributes.is_empty()
+        || input.document.extra_namespaces.iter().any(|(name, uri)| {
+            (name == "xmlns:w"
+                && uri != "http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                || !name.starts_with("xmlns:")
+                || name.len() == 6
+        })
+        || input
+            .document
+            .body
+            .sect_pr
+            .as_ref()
+            .is_some_and(|section| !singleton_script_section(section))
+    {
+        return None;
+    }
+    let [run] = runs.as_slice() else {
+        return None;
+    };
+    let CT_R {
+        properties,
+        content,
+        extra_xml,
+        extra_xml_positions,
+        alt_drawings,
+    } = run;
+    let [RunContent::Text(text)] = content.as_slice() else {
+        return None;
+    };
+    if !extra_xml.is_empty()
+        || !extra_xml_positions.is_empty()
+        || !alt_drawings.is_empty()
+        || text.text.is_empty()
+        || !text
+            .text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphabetic() || byte == b' ')
+        || !text.text.as_bytes().first()?.is_ascii_alphabetic()
+        || !text.text.as_bytes().last()?.is_ascii_alphabetic()
+        || properties.as_ref().is_some_and(|rpr| {
+            !singleton_script_rpr(
+                rpr,
+                rpr.vert_align
+                    .as_deref()
+                    .filter(|value| *value == "superscript"),
+            )
+        })
+    {
+        return None;
+    }
+    Some(paragraph)
+}
+
 /// Lay out a single paragraph into a ParagraphBlock.
 pub fn layout_paragraph(
     para: &CT_P,
@@ -11215,8 +12495,10 @@ pub(crate) fn layout_paragraph_with_grid(
     num_state: &mut NumberingState,
     diagnostics: &mut Vec<Diagnostic>,
     doc_grid: Option<&CT_DocGrid>,
+    allow_singleton_script: bool,
 ) -> Result<ParagraphBlock> {
     layout_paragraph_with_source_and_table(
+        None,
         para,
         available_width,
         styles,
@@ -11233,6 +12515,7 @@ pub(crate) fn layout_paragraph_with_grid(
         None,
         doc_grid,
         false,
+        allow_singleton_script,
     )
     .map(|(block, _)| block)
 }
@@ -11249,6 +12532,7 @@ pub(crate) fn layout_paragraph_with_source(
     source_node: Option<SourceNodeId>,
 ) -> Result<ParagraphBlock> {
     layout_paragraph_with_source_and_table(
+        None,
         para,
         available_width,
         styles,
@@ -11264,6 +12548,7 @@ pub(crate) fn layout_paragraph_with_source(
         None,
         None,
         None,
+        false,
         false,
     )
     .map(|(block, _)| block)
@@ -11285,6 +12570,7 @@ pub(crate) fn layout_paragraph_with_source_and_direction(
 ) -> Result<(ParagraphBlock, TextDirection, WordParagraphPaint)> {
     let mut direction = TextDirection::Auto;
     let (block, paint) = layout_paragraph_with_source_and_table(
+        None,
         para,
         available_width,
         styles,
@@ -11300,6 +12586,7 @@ pub(crate) fn layout_paragraph_with_source_and_direction(
         None,
         Some(&mut direction),
         doc_grid,
+        false,
         false,
     )?;
     Ok((block, direction, paint))
@@ -11323,6 +12610,7 @@ pub(crate) fn layout_paragraph_with_source_in_table(
 ) -> Result<(ParagraphBlock, TextDirection, WordParagraphPaint)> {
     let mut direction = TextDirection::Auto;
     let (block, paint) = layout_paragraph_with_source_and_table(
+        None,
         para,
         available_width,
         styles,
@@ -11339,12 +12627,14 @@ pub(crate) fn layout_paragraph_with_source_in_table(
         Some(&mut direction),
         doc_grid,
         true,
+        false,
     )?;
     Ok((block, direction, paint))
 }
 
 #[allow(clippy::too_many_arguments)]
 fn layout_paragraph_with_source_and_table(
+    joined: Option<&mut JoinedParagraphLayout<'_>>,
     para: &CT_P,
     available_width: f64,
     styles: &CT_Styles,
@@ -11361,6 +12651,7 @@ fn layout_paragraph_with_source_and_table(
     reflow_direction_out: Option<&mut TextDirection>,
     doc_grid: Option<&CT_DocGrid>,
     in_table_cell: bool,
+    allow_singleton_script: bool,
 ) -> Result<(ParagraphBlock, WordParagraphPaint)> {
     // Resolve paragraph properties
     let para_style_id = para.properties.as_ref().and_then(|p| p.style_id.as_deref());
@@ -11395,6 +12686,9 @@ fn layout_paragraph_with_source_and_table(
         merge_direct_ppr(&mut effective_ppr, direct_ppr);
     }
 
+    let mut singleton_script_source =
+        allow_singleton_script && singleton_script_ppr(&effective_ppr);
+    let mut singleton_nominal_halfpoints = None;
     let exclusions = navigation_node.and_then(|node| {
         let snapshot = input.sequence_snapshot.as_ref()?;
         snapshot
@@ -11406,7 +12700,7 @@ fn layout_paragraph_with_source_and_table(
         .map(|(_, projected)| {
             let mut run = projected.run.clone();
             if exclusions.is_some() {
-                run.content.retain(|content| !matches!(content, RunContent::Field(field) if matches!(field.effective_instruction().name.as_str(), "TOC" | "INDEX" | "TOA" | "BIBLIOGRAPHY")));
+                run.content.retain(|content| !matches!(content, RunContent::Field(field) if is_generated_field_name(field.effective_instruction().name.as_str())));
             }
             run.text()
         }).collect::<String>();
@@ -11423,6 +12717,7 @@ fn layout_paragraph_with_source_and_table(
                 omitted_by_table: false,
                 level: heading_level,
                 text: heading_text.clone(),
+                joined_text: None,
                 style: (!cache_only)
                     .then(|| para_style_id.map(str::to_owned))
                     .flatten(),
@@ -11674,60 +12969,85 @@ fn layout_paragraph_with_source_and_table(
         }
     }
 
-    // Build hyperlink URL map: run index → URL
-    let mut run_hyperlink_url: std::collections::HashMap<usize, String> =
-        std::collections::HashMap::new();
-    for hl in &para.hyperlinks {
-        if let Some(ref rel_id) = hl.rel_id
-            && let Some(url) = input.hyperlink_urls.get(rel_id)
-        {
-            for run_idx in hl.run_start..hl.run_end {
-                run_hyperlink_url.insert(run_idx, url.clone());
-            }
-        }
-    }
-
-    // Physical typed runs reserve stable field identity before accepted
-    // selection, including deleted and inserted revision owners.
-    let field_indices = source_node
-        .map(|_| {
-            fn collect<'a>(
-                field: &'a rdocx_oxml::text::Field,
-                fields: &mut Vec<&'a rdocx_oxml::text::Field>,
-            ) {
-                fields.push(field);
-                for nested in field.all_nested_fields_in_source_order() {
-                    collect(nested, fields);
+    let singleton = [JoinedParagraphPart {
+        paragraph: para,
+        source_node,
+    }];
+    let parts = joined
+        .as_deref()
+        .map_or(singleton.as_slice(), |joined| joined.parts.as_slice());
+    let receiver_part = parts.len() - 1;
+    let mut part_field_indices = Vec::with_capacity(parts.len());
+    let mut part_hyperlinks = Vec::with_capacity(parts.len());
+    for part in parts {
+        let mut run_hyperlink_url = HashMap::new();
+        for hl in &part.paragraph.hyperlinks {
+            if let Some(rel_id) = &hl.rel_id
+                && let Some(url) = input.hyperlink_urls.get(rel_id)
+            {
+                for run_index in hl.run_start..hl.run_end {
+                    run_hyperlink_url.insert(run_index, url.clone());
                 }
             }
-            let mut fields = Vec::new();
-            for field in para
-                .source_runs()
-                .into_iter()
-                .flat_map(|run| &run.content)
-                .filter_map(|content| match content {
-                    RunContent::Field(field) => Some(field),
-                    _ => None,
-                })
-            {
-                collect(field, &mut fields);
-            }
-            fields
-                .into_iter()
-                .map(std::ptr::from_ref)
-                .zip(0u32..)
-                .collect::<HashMap<_, _>>()
-        })
-        .unwrap_or_default();
+        }
+        let field_indices = part
+            .source_node
+            .map(|_| {
+                fn collect<'a>(
+                    field: &'a rdocx_oxml::text::Field,
+                    fields: &mut Vec<&'a rdocx_oxml::text::Field>,
+                ) {
+                    fields.push(field);
+                    for nested in field.all_nested_fields_in_source_order() {
+                        collect(nested, fields);
+                    }
+                }
+                let mut fields = Vec::new();
+                for field in part
+                    .paragraph
+                    .source_runs()
+                    .into_iter()
+                    .flat_map(|run| &run.content)
+                    .filter_map(|content| match content {
+                        RunContent::Field(field) => Some(field),
+                        _ => None,
+                    })
+                {
+                    collect(field, &mut fields);
+                }
+                fields
+                    .into_iter()
+                    .map(std::ptr::from_ref)
+                    .zip(0u32..)
+                    .collect::<HashMap<_, _>>()
+            })
+            .unwrap_or_default();
+
+        part_field_indices.push(field_indices);
+        part_hyperlinks.push(run_hyperlink_url);
+    }
 
     // Process ordinary and revision-wrapped runs in their preserved order.
-    let mut projection_char_offset = 0usize;
+    let mut projection_char_offsets = vec![0usize; parts.len()];
     let mut equation_cursor = 0usize;
-    let original_runs = project_paragraph_runs(para, input.revision_view);
-    let projected_run_count = original_runs.len();
+    let original_runs = parts
+        .iter()
+        .enumerate()
+        .flat_map(|(part_index, part)| {
+            project_paragraph_runs(part.paragraph, input.revision_view)
+                .into_iter()
+                .enumerate()
+                .map(move |(local_index, run)| (part_index, local_index, run))
+        })
+        .collect::<Vec<_>>();
+    let projected_run_count = original_runs
+        .iter()
+        .filter(|(part, _, _)| *part == receiver_part)
+        .count();
     let mut prepared_runs = Vec::with_capacity(original_runs.len());
     let mut original_indices = Vec::with_capacity(original_runs.len());
-    for projected in &original_runs {
+    for (part_index, _, projected) in &original_runs {
+        let field_indices = &part_field_indices[*part_index];
         let mut indices = Vec::new();
         for (slot, content) in projected.run.content.iter().enumerate() {
             if let RunContent::Field(field) = content {
@@ -11754,11 +13074,11 @@ fn layout_paragraph_with_source_and_table(
         prepared_runs.push(prepared);
         original_indices.push(indices);
     }
-    let mut field_indices = field_indices;
     let projected_runs = original_runs
         .iter()
         .enumerate()
-        .map(|(index, projected)| {
+        .map(|(index, (part_index, _, projected))| {
+            let field_indices = &mut part_field_indices[*part_index];
             let run = prepared_runs[index].as_ref().unwrap_or(projected.run);
             for (slot, source_index) in &original_indices[index] {
                 if let (RunContent::Field(field), Some(source_index)) =
@@ -11773,11 +13093,13 @@ fn layout_paragraph_with_source_and_table(
                     }
                 }
             }
-            ProjectedRun { run, ..*projected }
+            (*part_index, ProjectedRun { run, ..*projected })
         })
         .collect::<Vec<_>>();
     let mut computed_fields = HashMap::new();
-    for projected in &projected_runs {
+    for (part_index, projected) in &projected_runs {
+        let source_node = parts[*part_index].source_node;
+        let field_indices = &part_field_indices[*part_index];
         for content in &projected.run.content {
             if let RunContent::Field(field) = content {
                 let source = source_node
@@ -11797,7 +13119,9 @@ fn layout_paragraph_with_source_and_table(
     }
     let mut stored_caches = Vec::with_capacity(projected_runs.len());
     let mut stored_char_lengths = Vec::with_capacity(projected_runs.len());
-    for projected in &projected_runs {
+    for (part_index, projected) in &projected_runs {
+        let source_node = parts[*part_index].source_node;
+        let field_indices = &part_field_indices[*part_index];
         let cache = if let [RunContent::Field(field)] = projected.run.content.as_slice() {
             let source = source_node
                 .zip(field_indices.get(&std::ptr::from_ref(field)).copied())
@@ -11839,9 +13163,11 @@ fn layout_paragraph_with_source_and_table(
         stored_caches.push(cache);
     }
     let mut expanded = Vec::new();
-    for (index, (projected, cache)) in projected_runs.into_iter().zip(&stored_caches).enumerate() {
-        let start = projection_char_offset;
-        projection_char_offset += stored_char_lengths[index];
+    for (index, ((part_index, projected), cache)) in
+        projected_runs.into_iter().zip(&stored_caches).enumerate()
+    {
+        let start = projection_char_offsets[part_index];
+        projection_char_offsets[part_index] += stored_char_lengths[index];
         if let Some(cache) = cache {
             let mut stored_start = start;
             for (cache_index, stored) in cache.iter().enumerate() {
@@ -11878,13 +13204,18 @@ fn layout_paragraph_with_source_and_table(
         stored_occurrence,
     ) in expanded
     {
+        let (part_index, local_index, _) = original_runs[projected_index];
+        let origin = parts[part_index];
+        let source_node = origin.source_node;
+        let field_indices = &part_field_indices[part_index];
+        let run_hyperlink_url = &part_hyperlinks[part_index];
         let run = projected.run;
-        if first {
+        if first && part_index == receiver_part {
             push_targeted_bookmark_markers(
                 &mut inline_items,
                 &mut multilingual_styles,
                 &current_bookmarks,
-                projected_index,
+                local_index,
                 input,
                 fm,
                 source_node,
@@ -11897,7 +13228,7 @@ fn layout_paragraph_with_source_and_table(
             .or_else(|| {
                 projected
                     .hyperlink_index
-                    .and_then(|index| para.hyperlinks.get(index))
+                    .and_then(|index| origin.paragraph.hyperlinks.get(index))
                     .and_then(|hyperlink| hyperlink.rel_id.as_deref())
                     .and_then(|rel_id| input.hyperlink_urls.get(rel_id).cloned())
             });
@@ -11909,10 +13240,10 @@ fn layout_paragraph_with_source_and_table(
         let toc_entry = toc_paragraph
             && projected
                 .hyperlink_index
-                .and_then(|index| para.hyperlinks.get(index))
+                .and_then(|index| origin.paragraph.hyperlinks.get(index))
                 .or_else(|| {
                     let run_index = projected.ordinary_run_index?;
-                    para.hyperlinks.iter().find(|hyperlink| {
+                    origin.paragraph.hyperlinks.iter().find(|hyperlink| {
                         (hyperlink.run_start..hyperlink.run_end).contains(&run_index)
                     })
                 })
@@ -11936,32 +13267,40 @@ fn layout_paragraph_with_source_and_table(
         if let Some(ref direct_rpr) = run.properties {
             effective_rpr.merge_from(direct_rpr);
         }
+        if singleton_script_source {
+            singleton_script_source = singleton_script_rpr(&effective_rpr, Some("superscript"))
+                && effective_rpr.sz.is_some_and(|size| size.0 > 0);
+            singleton_nominal_halfpoints = effective_rpr.sz.map(|size| size.0);
+        }
 
-        push_equations_before_order(
-            para,
-            projected.boundary,
-            projected.raw_order,
-            &mut equation_cursor,
-            &mut inline_items,
-            fm,
-            effective_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0),
-            resolve_run_color(&effective_rpr, input.theme.as_ref(), automatic_color),
-            available_width,
-            input.math_properties.as_ref(),
-            diagnostics,
-        )?;
+        if part_index == receiver_part {
+            push_equations_before_order(
+                para,
+                projected.boundary,
+                projected.raw_order,
+                &mut equation_cursor,
+                &mut inline_items,
+                fm,
+                effective_rpr.sz.map(|hp| hp.to_pt()).unwrap_or(11.0),
+                resolve_run_color(&effective_rpr, input.theme.as_ref(), automatic_color),
+                available_width,
+                input.math_properties.as_ref(),
+                diagnostics,
+            )?;
+        }
 
         // A ruby annotation owns its base runs, so the span is laid out once
         // at its first run and the rest of the span is skipped rather than
         // painted a second time on the ordinary run path.
         if let Some(run_index) = projected.ordinary_run_index
-            && let Some(ruby) = para
+            && let Some(ruby) = origin
+                .paragraph
                 .rubies
                 .iter()
                 .find(|ruby| ruby.base_range().contains(&run_index))
         {
             if ruby.base_start == run_index
-                && let Some(base_runs) = para.runs.get(ruby.base_range())
+                && let Some(base_runs) = origin.paragraph.runs.get(ruby.base_range())
                 && let Some(item) = ruby_inline_item(
                     ruby,
                     base_runs,
@@ -12043,12 +13382,12 @@ fn layout_paragraph_with_source_and_table(
         if stored_cache && first {
             let owner_run = prepared_runs[projected_index]
                 .as_ref()
-                .unwrap_or(original_runs[projected_index].run);
+                .unwrap_or(original_runs[projected_index].2.run);
             if let [RunContent::Field(field)] = owner_run.content.as_slice() {
                 push_sequence_context_markers(
                     field,
                     input.sequence_snapshot.as_deref().zip(source_node),
-                    &field_indices,
+                    field_indices,
                     font_id,
                     &mut inline_items,
                     &mut multilingual_styles,
@@ -12393,7 +13732,7 @@ fn layout_paragraph_with_source_and_table(
                     push_sequence_context_markers(
                         field,
                         input.sequence_snapshot.as_deref().zip(source_node),
-                        &field_indices,
+                        field_indices,
                         font_id,
                         &mut inline_items,
                         &mut multilingual_styles,
@@ -12828,6 +14167,10 @@ fn layout_paragraph_with_source_and_table(
     if let Some(paragraph_mark_rpr) = direct_ppr.and_then(|ppr| ppr.rpr.as_ref()) {
         equation_rpr.merge_from(paragraph_mark_rpr);
     }
+    singleton_script_source &= singleton_script_rpr(&equation_rpr, None)
+        && equation_rpr
+            .sz
+            .is_some_and(|size| size.0 > 0 && Some(size.0) == singleton_nominal_halfpoints);
     push_equations_before_order(
         para,
         usize::MAX,
@@ -13021,6 +14364,60 @@ fn layout_paragraph_with_source_and_table(
     let uses_exact_word_baseline = uses_multilingual_layout
         && effective_ppr.line_rule.as_deref() == Some("exact")
         && effective_ppr.line_spacing.is_some();
+    let singleton_script_recipe = if singleton_script_source {
+        (|| {
+            let mark = paragraph_mark?;
+            if !mark.ascent.is_finite()
+                || mark.ascent <= 0.0
+                || !mark.descent.is_finite()
+                || mark.descent < 0.0
+                || !mark.line_gap.is_finite()
+                || mark.line_gap < 0.0
+                || mark.ascent + mark.line_gap + mark.descent < 1.0
+            {
+                return None;
+            }
+            let [InlineItem::Text(segment)] = inline_items.as_mut_slice() else {
+                return None;
+            };
+            let style = multilingual_styles.get(&0)?;
+            if !matches!(style.origin, WordInputOrigin::Text)
+                || style.occurrence.is_some()
+                || style.annotation.is_some()
+                || segment.hyperlink_url.is_some()
+                || segment.field_kind.is_some()
+                || segment.field_source.is_some()
+                || segment.note.is_some()
+                || segment.note_reference_source.is_some()
+            {
+                return None;
+            }
+            let (display, rise) = convert::singleton_script_sizes(
+                fm,
+                segment.font_id,
+                singleton_nominal_halfpoints?,
+                &segment.text,
+            )?;
+            let metrics = fm.metrics(segment.font_id, display).ok()?;
+            if !metrics.ascent.is_finite()
+                || metrics.ascent <= 0.0
+                || !metrics.descent.is_finite()
+                || metrics.descent < 0.0
+                || !metrics.line_gap.is_finite()
+            {
+                return None;
+            }
+            let recipe = (segment.font_id, display, rise);
+            segment.font_size = display;
+            segment.baseline_offset = rise;
+            segment.ascent = metrics.ascent;
+            segment.descent = metrics.descent;
+            segment.line_gap = metrics.line_gap;
+            Some(recipe)
+        })()
+    } else {
+        None
+    };
     let structural_count = multilingual_styles
         .values()
         .filter(|style| style.origin == WordInputOrigin::Structural)
@@ -13106,6 +14503,18 @@ fn layout_paragraph_with_source_and_table(
         paragraph_mark,
     );
 
+    if let Some(recipe) = singleton_script_recipe
+        && !convert::restore_singleton_script_mark(
+            &mut lines,
+            line_params.line_spacing,
+            paragraph_mark.expect("script recipe retained its actual mark"),
+            recipe,
+        )
+    {
+        return Err(LayoutError::Layout(
+            "singleton Word script line proof changed".into(),
+        ));
+    }
     let mut result = block::build_paragraph_block(
         lines,
         space_before,
@@ -13124,16 +14533,42 @@ fn layout_paragraph_with_source_and_table(
     result.heading_text = heading_level.map(|_| heading_text);
     result.change_bar = change_bar_color(para, input);
     result.list = list_num_id.map(|num_id| (num_id, list_ilvl.min(8) as u8));
-    let (anchored, anchors) = collect_anchored_drawings(
-        para,
-        styles,
-        input,
-        media,
-        fm,
-        num_state,
-        diagnostics,
-        source_node,
-    )?;
+    let mut ranges = Vec::new();
+    let (anchored, anchors) = if joined.is_some() {
+        let mut anchored = Vec::new();
+        let mut anchors = Vec::new();
+        for part in parts {
+            let start = anchored.len();
+            let (part_drawings, part_paints) = collect_anchored_drawings(
+                part.paragraph,
+                styles,
+                input,
+                media,
+                fm,
+                num_state,
+                diagnostics,
+                part.source_node,
+            )?;
+            anchored.extend(part_drawings);
+            anchors.extend(part_paints);
+            ranges.push((part.source_node, start..anchored.len()));
+        }
+        (anchored, anchors)
+    } else {
+        collect_anchored_drawings(
+            para,
+            styles,
+            input,
+            media,
+            fm,
+            num_state,
+            diagnostics,
+            source_node,
+        )?
+    };
+    if let Some(receiver) = joined {
+        receiver.anchor_ranges = ranges;
+    }
     result.anchored = anchored;
     paint.anchors = anchors;
     // `inline_items` is finished with here and would otherwise be dropped, so
@@ -13672,8 +15107,8 @@ fn cell_has_semantic_revision(cell: &CT_Tc) -> bool {
     })
 }
 
-fn body_has_semantic_revision(body: &[BodyContent]) -> bool {
-    body.iter().any(|c| match c {
+fn body_has_semantic_revision(body: &[std::sync::Arc<BodyContent>]) -> bool {
+    body.iter().any(|c| match c.as_ref() {
         BodyContent::Paragraph(p) => paragraph_has_semantic_revision(p),
         BodyContent::Table(t) => table_has_semantic_revision(t),
         BodyContent::ContentControl(c) => control_has_semantic_revision(c),
@@ -13777,9 +15212,75 @@ fn prepare_layout_cell_projection(value: &mut CT_Tc) -> rdocx_oxml::Result<()> {
     Ok(())
 }
 
-fn prepare_layout_body_projection(values: &mut [BodyContent]) -> rdocx_oxml::Result<()> {
+/// Whether `prepare_layout_body_projection` can change a slot. It changes only revisions, which it
+/// reaches through paragraphs, controls, tables, rows, cells and the text
+/// bodies of run drawings and alternate drawings. A slot holding no revision
+/// and no drawing is left exactly as it is, and no error is possible there.
+fn layout_projection_may_touch(content: &BodyContent) -> bool {
+    fn paragraph(value: &CT_P) -> bool {
+        !value.revisions.is_empty()
+            || value
+                .content_controls
+                .iter()
+                .any(|(_, _, _, value)| control(value))
+            || value.runs.iter().any(run)
+    }
+    fn run(value: &CT_R) -> bool {
+        !value.alt_drawings.is_empty()
+            || value
+                .content
+                .iter()
+                .any(|content| matches!(content, RunContent::Drawing(_)))
+    }
+    fn control(value: &CT_Sdt) -> bool {
+        !value.revisions().is_empty()
+            || value.content.iter().any(|content| match content {
+                SdtContent::Paragraph(value) => paragraph(value),
+                SdtContent::Table(value) => table(value),
+                SdtContent::Row(value) => row(value),
+                SdtContent::Cell(value) => cell(value),
+                SdtContent::Run(value) => run(value),
+                SdtContent::ContentControl(value) => control(value),
+                SdtContent::RawXml(_) => false,
+            })
+    }
+    fn table(value: &CT_Tbl) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.rows.iter().any(row)
+    }
+    fn row(value: &CT_Row) -> bool {
+        value
+            .content_controls
+            .iter()
+            .any(|(_, _, value)| control(value))
+            || value.cells.iter().any(cell)
+    }
+    fn cell(value: &CT_Tc) -> bool {
+        value.content.iter().any(|content| match content {
+            CellContent::Paragraph(value) => paragraph(value),
+            CellContent::Table(value) => table(value),
+            CellContent::ContentControl(value) => control(value),
+        })
+    }
+    match content {
+        BodyContent::Paragraph(value) => paragraph(value),
+        BodyContent::Table(value) => table(value),
+        BodyContent::ContentControl(value) => control(value),
+        BodyContent::RawXml(_) => false,
+    }
+}
+
+fn prepare_layout_body_projection(
+    values: &mut [std::sync::Arc<BodyContent>],
+) -> rdocx_oxml::Result<()> {
     for value in values {
-        match value {
+        if !layout_projection_may_touch(value) {
+            continue;
+        }
+        match std::sync::Arc::make_mut(value) {
             BodyContent::Paragraph(p) => prepare_layout_paragraph_projection(p)?,
             BodyContent::Table(t) => prepare_layout_table_projection(t)?,
             BodyContent::ContentControl(c) => prepare_layout_control_projection(c)?,
@@ -13823,7 +15324,7 @@ fn document_has_page_ref(input: &LayoutInput, name: &str) -> bool {
 fn visit_document_paragraphs<'a>(input: &'a LayoutInput, visit: &mut impl FnMut(&'a CT_P)) {
     let accepted = input.revision_view == RevisionView::Accepted;
     for content in &input.document.body.content {
-        match content {
+        match content.as_ref() {
             BodyContent::Paragraph(paragraph) => visit(paragraph),
             BodyContent::Table(table) => visit_table_paragraphs(table, accepted, visit),
             BodyContent::ContentControl(control) => {
@@ -13837,7 +15338,7 @@ fn visit_document_paragraphs<'a>(input: &'a LayoutInput, visit: &mut impl FnMut(
 fn input_uses_page_note_restart(input: &LayoutInput) -> bool {
     input.note_defaults.iter().flatten().any(|policy| policy.num_restart.as_deref() == Some("eachPage"))
         || input.document.body.content.iter().any(|content| {
-            matches!(content, BodyContent::Paragraph(paragraph) if paragraph.properties.as_ref().and_then(|properties| properties.sect_pr.as_ref()).is_some_and(|section| {
+            matches!(content.as_ref(), BodyContent::Paragraph(paragraph) if paragraph.properties.as_ref().and_then(|properties| properties.sect_pr.as_ref()).is_some_and(|section| {
                 [section.footnote_pr.as_deref(), section.endnote_pr.as_deref()].into_iter().flatten().any(|policy| policy.num_restart.as_deref() == Some("eachPage"))
             }))
         })
@@ -13877,7 +15378,7 @@ fn note_labels(
         .content
         .iter()
         .enumerate()
-        .filter_map(|(index, content)| match content {
+        .filter_map(|(index, content)| match content.as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph
                 .properties
                 .as_ref()
@@ -13986,7 +15487,7 @@ fn note_labels(
                     }
                 }
             };
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => visit(paragraph),
                 BodyContent::Table(table) => visit_table_paragraphs(
                     table,
@@ -14228,7 +15729,7 @@ fn document_has_wrapping_drawing(input: &LayoutInput) -> bool {
         .body
         .content
         .iter()
-        .any(|content| match content {
+        .any(|content| match content.as_ref() {
             BodyContent::Paragraph(para) => paragraph_wraps(para, input.revision_view),
             BodyContent::Table(table) => {
                 table_floats(table)
@@ -14515,7 +16016,10 @@ fn collect_anchored_drawings(
                                         width,
                                         height,
                                     },
-                                    data: image.map_or_else(Vec::new, |image| image.data.clone()),
+                                    data: image.map_or_else(
+                                        || Arc::from([]),
+                                        |image| Arc::clone(&image.data),
+                                    ),
                                     content_type: image.map_or_else(String::new, |image| {
                                         image.content_type.clone()
                                     }),
@@ -15270,7 +16774,7 @@ fn layout_header_footer_variant(
     };
     let rich_body = input.story_bodies.get(&rich_story);
     let cache_safe = rich_body.is_none_or(|body| {
-        body.content.iter().all(|content| match content {
+        body.content.iter().all(|content| match content.as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph_is_cache_safe(paragraph, styles),
             _ => false,
         })
@@ -15461,6 +16965,10 @@ fn layout_header_footer_variant_uncached(
                 if let Some(direct) = &paragraph.properties {
                     properties.merge_from(direct);
                 }
+                let frame_exact_line_height = match convert::line_spacing(&properties) {
+                    oxml_layout::LineSpacing::Exact(height) => Some(height),
+                    _ => None,
+                };
                 let frame = properties
                     .frame
                     .filter(|frame| frame.drop_cap.as_deref().is_none_or(|kind| kind == "none"));
@@ -15488,6 +16996,7 @@ fn layout_header_footer_variant_uncached(
                 directions.push(paginator::HeaderFooterBlockSemantics {
                     paint: Arc::new(paint),
                     direction,
+                    frame_exact_line_height,
                     placement: frame.map_or(paginator::HeaderFooterPlacement::Flow, |properties| {
                         paginator::HeaderFooterPlacement::Frame {
                             properties,
@@ -17505,6 +19014,1744 @@ fn highlight_to_color(h: ST_HighlightColor) -> Option<Color> {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn row_property_raw_storage_is_charged_by_actual_capacity() {
+        let mut table = CT_Tbl::new();
+        let mut row = CT_Row::new();
+        row.properties = Some(rdocx_oxml::table::CT_TrPr::default());
+        table.rows.push(row);
+        let before = table_key_retained_bytes(&table);
+        let mut payload = Vec::with_capacity(127);
+        payload.extend_from_slice(b"<w:cnfStyle w:firstRow='1'/>");
+        let mut entries = Vec::with_capacity(5);
+        entries.push((usize::MAX, payload));
+        assert!(entries.capacity() > entries.len());
+        assert!(entries[0].1.capacity() > entries[0].1.len());
+        let actual =
+            entries.capacity() * std::mem::size_of::<(usize, Vec<u8>)>() + entries[0].1.capacity();
+        table.rows[0].properties.as_mut().unwrap().extra_xml = entries;
+        assert_eq!(
+            table_key_retained_bytes(&table).checked_sub(before),
+            Some(actual),
+            "retained-key cost includes real property tuple and payload spare capacity exactly once"
+        );
+    }
+
+    // F-X298 stage 2g, review pass 4 D1: the layout projection detaches only
+    // a slot it can change, here the paragraph holding a tracked insertion.
+    #[test]
+    fn fx298_layout_projection_detaches_only_revision_slots() {
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{}</w:body></w:document>"#,
+            r#"<w:p><w:r><w:t>a</w:t></w:r></w:p><w:p><w:ins w:id="1" w:author="R" w:date="2024-01-01T00:00:00Z"><w:r><w:t>b</w:t></w:r></w:ins></w:p><w:p><w:r><w:t>c</w:t></w:r></w:p><w:p><w:r><w:t>d</w:t></w:r></w:p>"#
+        );
+        let document = rdocx_oxml::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        assert!(super::body_has_semantic_revision(&document.body.content));
+        let mut copy = document.body.content.clone();
+        super::prepare_layout_body_projection(&mut copy).unwrap();
+        let detached = (0..copy.len())
+            .filter(|slot| !std::sync::Arc::ptr_eq(&copy[*slot], &document.body.content[*slot]))
+            .collect::<Vec<_>>();
+        eprintln!("FX298_LAYOUT_PROJECTION_SEMANTIC_READY {detached:?}");
+        assert_eq!(detached, vec![1], "only the revision slot detaches");
+    }
+
+    #[test]
+    fn issue290_singleton_role_edits_preserve_held_work_and_take_real_old_reflow() {
+        use rdocx_oxml::drawing::{AnchorAlignH, WrapType};
+        let text = "AVATAR To ".repeat(16).trim_end().to_owned();
+        let mut input = make_input_with_text(&text);
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
+            unreachable!()
+        };
+        paragraph.runs[0].properties = Some(CT_RPr {
+            font_ascii: Some("Carlito".into()),
+            font_hansi: Some("Carlito".into()),
+            sz: Some(rdocx_oxml::units::HalfPoint(22)),
+            kern: Some(rdocx_oxml::units::HalfPoint(23)),
+            vert_align: Some("superscript".into()),
+            ..Default::default()
+        });
+        let original_xml = input.document.to_xml().unwrap();
+        let script_runs = |layout: &LayoutResult| {
+            layout
+                .pages
+                .iter()
+                .flat_map(|page| compatibility_page_elements(page.as_ref()))
+                .filter_map(|element| match element {
+                    PositionedElement::Text(run) if !run.text.is_empty() => {
+                        Some((run.text.clone(), run.font_size, run.origin.x, run.origin.y))
+                    }
+                    PositionedElement::MultilingualText(run) if !run.logical_text.is_empty() => {
+                        Some((
+                            run.logical_text.clone(),
+                            run.font_size,
+                            run.origin.x,
+                            run.origin.y,
+                        ))
+                    }
+                    _ => None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let cold = |input: &LayoutInput| {
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.set_word_open_type_pair_permission(Some(false));
+            engine.layout(input).unwrap()
+        };
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.set_word_open_type_pair_permission(Some(false));
+        let held = engine.layout(&input).unwrap();
+        let held_runs = script_runs(&held);
+        assert!(!held_runs.is_empty());
+        assert_eq!(
+            held_runs
+                .iter()
+                .map(|run| run.0.as_str())
+                .collect::<String>(),
+            text
+        );
+        assert!(
+            held_runs.iter().all(|run| run.1 == 7.0),
+            "real positive script producer must activate first"
+        );
+        let positive_block = Arc::clone(
+            &engine
+                .paragraph_cache
+                .iter()
+                .find(|entry| entry.key.allow_singleton_script)
+                .expect("real positive cached owner")
+                .block,
+        );
+        assert_layout_results_equal(&held, &cold(&input));
+        let hits = engine.paragraph_cache_hits;
+        assert_layout_results_equal(&held, &engine.layout(&input).unwrap());
+        assert!(
+            engine.paragraph_cache_hits > hits,
+            "the positive block is actually read from the cache"
+        );
+
+        input.document.body.add_paragraph(CT_P::new());
+        let BodyContent::Paragraph(current_owner) = input.document.body.content[0].as_ref() else {
+            unreachable!()
+        };
+        let section = input.document.body.sect_pr.as_ref().unwrap();
+        let current_false_key = ParagraphCacheKey {
+            paragraph: current_owner.as_ref().clone(),
+            content_width_bits: sect_pr_to_geometry(section).body_measure().to_bits(),
+            revision_view: input.revision_view,
+            revision_style: input.revision_style,
+            doc_grid: section.doc_grid.as_deref().cloned(),
+            allow_singleton_script: false,
+        };
+        let current_fingerprint = paragraph_fingerprint(current_owner);
+        assert!(
+            !engine.paragraph_cache.iter().any(|entry| {
+                entry.fingerprint == current_fingerprint && entry.key == current_false_key
+            }),
+            "the opposite-role variant has not already been built"
+        );
+        let before_neighbor = engine.paragraph_cache_counts();
+        let with_neighbor = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&with_neighbor, &cold(&input));
+        let old_size = 11.0 * 0.58;
+        let neighbor_runs = script_runs(&with_neighbor);
+        assert!(!neighbor_runs.is_empty());
+        assert!(neighbor_runs.iter().all(|run| run.1 == old_size));
+        let after_neighbor = engine.paragraph_cache_counts();
+        assert_eq!(
+            after_neighbor.0, before_neighbor.0,
+            "no prior positive block can satisfy the current false-role lookup"
+        );
+        assert!(
+            after_neighbor.1 > before_neighbor.1,
+            "the new current-role block must actually be built"
+        );
+        let current_false_block = Arc::clone(
+            &engine
+                .paragraph_cache
+                .iter()
+                .find(|entry| {
+                    entry.fingerprint == current_fingerprint && entry.key == current_false_key
+                })
+                .expect("actual current owner with the complete false-role key")
+                .block,
+        );
+        assert!(!Arc::ptr_eq(&positive_block, &current_false_block));
+        // The cache may retain earlier variants. Actual current-key use, not
+        // global history removal, must preserve the old route on a warm read.
+        let repeated_neighbor = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&repeated_neighbor, &with_neighbor);
+        assert_layout_results_equal(&repeated_neighbor, &cold(&input));
+        let warm_neighbor = engine.paragraph_cache_counts();
+        assert!(warm_neighbor.0 > after_neighbor.0);
+        assert_eq!(warm_neighbor.1, after_neighbor.1);
+        let selected = engine
+            .paragraph_cache
+            .iter()
+            .find(|entry| {
+                entry.fingerprint == current_fingerprint && entry.key == current_false_key
+            })
+            .expect("current false-role entry remains selected by the complete key");
+        assert!(Arc::ptr_eq(&selected.block, &current_false_block));
+        assert_eq!(
+            script_runs(&held),
+            held_runs,
+            "held positive output remains immutable"
+        );
+        input.document.body.content.pop().unwrap();
+        assert_eq!(input.document.to_xml().unwrap(), original_xml);
+        let restored = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&restored, &cold(&input));
+        assert_layout_results_equal(&restored, &held);
+
+        // This is the existing real drawing producer, not a policy flag or
+        // synthetic reflow recipe. Its source adds an actual obstacle.
+        let wrapping =
+            make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 400.0, 60.0, 5.0);
+        let BodyContent::Paragraph(wrapping_owner) = wrapping.document.body.content[0].as_ref()
+        else {
+            unreachable!()
+        };
+        let drawing_run = wrapping_owner.runs.last().unwrap().clone();
+        assert!(matches!(
+            drawing_run.content.as_slice(),
+            [RunContent::Drawing(_)]
+        ));
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
+            unreachable!()
+        };
+        paragraph.runs.push(drawing_run);
+        input.images = wrapping.images;
+        let wrapping_xml = input.document.to_xml().unwrap();
+        let BodyContent::Paragraph(drawing_owner) = input.document.body.content[0].as_ref() else {
+            unreachable!()
+        };
+        assert!(
+            !paragraph_is_cache_safe(drawing_owner, &input.styles),
+            "the actual drawing producer takes the uncached branch"
+        );
+        let before_drawing = engine.paragraph_cache_counts();
+        let wrapped = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&wrapped, &cold(&input));
+        let wrapped_runs = script_runs(&wrapped);
+        assert!(!wrapped_runs.is_empty());
+        assert_eq!(
+            wrapped_runs
+                .iter()
+                .map(|run| run.0.as_str())
+                .collect::<String>(),
+            text
+        );
+        assert!(
+            wrapped_runs.iter().all(|run| run.1 == old_size),
+            "a real obstacle must never reuse the resized script block"
+        );
+        assert!(
+            wrapped_runs.iter().any(|run| run.2 >= 72.0 + 400.0 + 5.0),
+            "actual painted text must enter the source drawing's narrowed band"
+        );
+        let line_count = |runs: &[(String, f64, f64, f64)]| {
+            runs.iter()
+                .map(|run| run.3.to_bits())
+                .collect::<std::collections::BTreeSet<_>>()
+                .len()
+        };
+        assert!(
+            line_count(&wrapped_runs) > line_count(&held_runs),
+            "actual narrower line breaking must occur"
+        );
+        assert_eq!(
+            engine.paragraph_cache_counts(),
+            before_drawing,
+            "the real drawing owner must neither read nor build a paragraph cache entry"
+        );
+        assert_eq!(input.document.to_xml().unwrap(), wrapping_xml);
+        assert_eq!(script_runs(&held), held_runs);
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
+            unreachable!()
+        };
+        paragraph.runs.pop().unwrap();
+        input.images.clear();
+        assert_eq!(input.document.to_xml().unwrap(), original_xml);
+        let restored = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&restored, &held);
+        assert_layout_results_equal(&restored, &cold(&input));
+    }
+
+    #[test]
+    fn issue290_permission_change_invalidates_owned_work_and_transfer_is_conditional() {
+        let input = cacheable_header_footer_input("AVATAR To ordinary paragraph");
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.set_word_open_type_pair_permission(Some(false));
+        engine.layout(&input).unwrap();
+        assert!(!engine.paragraph_cache.is_empty());
+        assert!(!engine.header_footer_cache.is_empty());
+        assert!(engine.restart_cache.is_some());
+        let counts = (
+            engine.paragraph_cache_builds,
+            engine.header_footer_cache_builds,
+        );
+        let context = engine.paragraph_cache_context.clone();
+        let entries = engine.paragraph_cache.len();
+        engine.set_word_open_type_pair_permission(Some(false));
+        assert_eq!(engine.paragraph_cache.len(), entries);
+        assert!(engine.paragraph_cache_context == context);
+        let mut donor = Some(engine);
+        assert!(Engine::take_if_compatible(&mut donor, &input).is_none());
+        assert!(donor.is_some());
+        assert!(
+            Engine::take_if_compatible_with_word_pair_permission(
+                &mut donor,
+                &input,
+                &[],
+                Some(true)
+            )
+            .is_none()
+        );
+        assert!(donor.is_some());
+        let mut engine = Engine::take_if_compatible_with_word_pair_permission(
+            &mut donor,
+            &input,
+            &[],
+            Some(false),
+        )
+        .unwrap();
+        assert!(donor.is_none());
+        engine.pending_table_cache = Some(VecDeque::new());
+        let mut pending = Some(engine);
+        assert!(
+            Engine::take_if_compatible_with_word_pair_permission(
+                &mut pending,
+                &input,
+                &[],
+                Some(false)
+            )
+            .is_none()
+        );
+        let mut engine = pending.unwrap();
+        engine.set_word_open_type_pair_permission(Some(true));
+        assert!(engine.paragraph_cache_context.is_none() && engine.restart_cache.is_none());
+        assert!(
+            engine.paragraph_cache.is_empty()
+                && engine.table_cache.is_empty()
+                && engine.header_footer_cache.is_empty()
+        );
+        assert!(
+            engine.pending_paragraph_cache.is_none()
+                && engine.pending_table_cache.is_none()
+                && engine.pending_header_footer_cache.is_none()
+        );
+        assert_eq!(
+            (
+                engine.paragraph_cache_builds,
+                engine.header_footer_cache_builds
+            ),
+            counts
+        );
+        let warm = engine.layout(&input).unwrap();
+        let mut fresh = Engine::new_deterministic().unwrap();
+        fresh.set_word_open_type_pair_permission(Some(true));
+        assert_layout_results_equal(&warm, &fresh.layout(&input).unwrap());
+    }
+
+    fn fx300_take_paragraph_trace() -> Vec<(usize, u8)> {
+        FX300_PARAGRAPH_TRACE.with(|trace| std::mem::take(&mut *trace.borrow_mut()))
+    }
+
+    fn fx300_paragraph_input(count: usize) -> LayoutInput {
+        let mut input = make_input_with_text("fx300 paragraph 00");
+        for index in 1..count {
+            let mut paragraph = CT_P::new();
+            paragraph.add_run(&format!("fx300 paragraph {index:02}"));
+            input.document.body.add_paragraph(paragraph);
+        }
+        input
+    }
+
+    fn fx300_duplicate_entry(entry: &ParagraphCacheEntry, marker: &str) -> ParagraphCacheEntry {
+        ParagraphCacheEntry {
+            fingerprint: entry.fingerprint,
+            key: entry.key.clone(),
+            block: Arc::clone(&entry.block),
+            paint: Arc::clone(&entry.paint),
+            diagnostics: vec![Diagnostic {
+                message: marker.to_owned(),
+            }],
+            font_trace: entry.font_trace.clone(),
+            reflow_direction: entry.reflow_direction,
+            bytes: entry.bytes,
+        }
+    }
+
+    /// Read and reset (build rows, sort comparisons, search comparisons).
+    fn fx300_take_index_counters() -> (usize, usize, usize) {
+        (
+            FX300_PARAGRAPH_INDEX_BUILD_ROWS.replace(0),
+            FX300_PARAGRAPH_INDEX_SORT_COMPARISONS.replace(0),
+            FX300_PARAGRAPH_INDEX_SEARCH_COMPARISONS.replace(0),
+        )
+    }
+
+    fn fx300_assert_complete_index(engine: &Engine) {
+        let index = engine
+            .paragraph_lookup_index
+            .as_ref()
+            .expect("index prepared");
+        assert_eq!(index.len(), engine.paragraph_cache.len());
+        assert!(index.windows(2).all(|pair| pair[0] < pair[1]));
+        let mut ordinals = index
+            .iter()
+            .map(|(_, ordinal)| *ordinal)
+            .collect::<Vec<_>>();
+        ordinals.sort_unstable();
+        assert_eq!(
+            ordinals,
+            (0..engine.paragraph_cache.len()).collect::<Vec<_>>()
+        );
+        for (fingerprint, ordinal) in index {
+            assert_eq!(engine.paragraph_cache[*ordinal].fingerprint, *fingerprint);
+        }
+    }
+
+    fn fx300_has_diagnostic(output: &LayoutResult, marker: &str) -> bool {
+        output
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.message == marker)
+    }
+
+    #[test]
+    fn fx300_paragraph_index_preserves_eq_order_and_lifecycle() {
+        let mut failed = Vec::new();
+        fx300_paragraph_leg(&mut failed, "existing", fx300_paragraph_existing_leg);
+        fx300_paragraph_leg(&mut failed, "P-chain", fx300_paragraph_leg_chain);
+        fx300_paragraph_leg(&mut failed, "P-miss", fx300_paragraph_leg_miss);
+        fx300_paragraph_leg(&mut failed, "P-gate", fx300_paragraph_leg_gate);
+        fx300_paragraph_leg(&mut failed, "P-err", fx300_paragraph_leg_err);
+        fx300_paragraph_leg(&mut failed, "P-reduce", fx300_paragraph_leg_reduce);
+        assert!(failed.is_empty(), "failed legs {failed:?}");
+    }
+
+    fn fx300_paragraph_existing_leg() {
+        // Subcase 1: warm exact hits keep the cold output and the old counts.
+        let input = fx300_paragraph_input(12);
+        let mut engine = Engine::new_deterministic().unwrap();
+        let cold = engine.layout(&input).unwrap();
+        assert_eq!(engine.paragraph_cache_counts(), (0, 12));
+        assert_eq!(engine.paragraph_cache.len(), 12);
+        fx300_take_paragraph_trace();
+        fx300_take_index_counters();
+        let warm = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&cold, &warm);
+        assert_eq!(engine.paragraph_cache_counts(), (12, 12));
+        let warm_trace = fx300_take_paragraph_trace();
+        // Every lookup chose its own oldest exact owner.
+        let successes = warm_trace
+            .iter()
+            .filter(|(_, stage)| *stage == 3)
+            .map(|(ordinal, _)| *ordinal)
+            .collect::<Vec<_>>();
+        assert_eq!(successes, (0..12).collect::<Vec<_>>());
+        // Below the 26-row gate every lookup is the old oldest-first scan:
+        // 1 + 2 + ... + 12 visits, no build, no search, reset at the end.
+        let (built, sorted, searched) = fx300_take_index_counters();
+        assert_eq!(warm_trace.len(), 78);
+        assert_eq!(built, 0);
+        assert_eq!(sorted, 0);
+        assert_eq!(searched, 0);
+        assert!(engine.paragraph_lookup_index.is_none());
+        assert_eq!(engine.paragraph_scan_visits_since_drop, 0);
+
+        // Subcase 2: forced collision, every later context field after Eq,
+        // and two complete successes where the oldest must win.
+        let target = 5;
+        let fingerprint = engine.paragraph_cache[target].fingerprint;
+        let template = fx300_duplicate_entry(&engine.paragraph_cache[target], "unused");
+        let mut contexts = Vec::new();
+        for field in 0..5 {
+            let mut entry = fx300_duplicate_entry(&template, &format!("fx300 context {field}"));
+            match field {
+                0 => entry.key.revision_view = RevisionView::Tracked,
+                1 => entry.key.revision_style = crate::input::RevisionStyle::Legal,
+                2 => entry.key.doc_grid = Some(CT_DocGrid::default()),
+                // F-X290 withdrew the body distribution key field. A second
+                // width mismatch keeps five context duplicates after Eq.
+                3 => entry.key.content_width_bits ^= 2,
+                _ => entry.key.allow_singleton_script = !entry.key.allow_singleton_script,
+            }
+            contexts.push(entry);
+        }
+        // The original owner keeps its ordinal and now differs only in width.
+        engine.paragraph_cache[target].key.content_width_bits ^= 1;
+        engine.paragraph_cache[target].diagnostics = vec![Diagnostic {
+            message: "fx300 width".to_owned(),
+        }];
+        // An older unrelated model shares the fingerprint, so Eq must refuse it.
+        engine.paragraph_cache[2].fingerprint = fingerprint;
+        for entry in contexts {
+            engine.publish_paragraph_cache_entry(entry);
+        }
+        engine.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "fx300 first"));
+        engine.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "fx300 second"));
+        assert_eq!(engine.paragraph_cache.len(), 19);
+        fx300_take_index_counters();
+        let collided = engine.layout(&input).unwrap();
+        // The marker diagnostics are the intended difference, pages are not.
+        assert_eq!(cold.pages.len(), collided.pages.len());
+        for (left, right) in cold.pages.iter().zip(&collided.pages) {
+            assert_eq!(left.elements, right.elements);
+        }
+        assert!(fx300_has_diagnostic(&collided, "fx300 first"));
+        assert!(!fx300_has_diagnostic(&collided, "fx300 second"));
+        assert!(!fx300_has_diagnostic(&collided, "fx300 width"));
+        for field in 0..5 {
+            assert!(!fx300_has_diagnostic(
+                &collided,
+                &format!("fx300 context {field}")
+            ));
+        }
+        let trace = fx300_take_paragraph_trace();
+        // The target's same-fingerprint candidates keep old ordinal order:
+        // Eq refusal, width mismatch, five context mismatches, then success.
+        let target_rows = trace
+            .iter()
+            .copied()
+            .filter(|(ordinal, stage)| {
+                *stage > 0 && (*ordinal == 2 || *ordinal == target || *ordinal >= 12)
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            target_rows,
+            vec![
+                (2, 1),
+                (target, 2),
+                (12, 2),
+                (13, 2),
+                (14, 2),
+                (15, 2),
+                (16, 2),
+                (17, 3)
+            ]
+        );
+        // The refused paragraph 2 missed and was rebuilt, the rest hit.
+        assert_eq!(engine.paragraph_cache_counts(), (23, 13));
+
+        // Work: below the gate this is the exact old scan, including every
+        // fingerprint-miss visit, and no index is built.
+        assert_eq!(trace.iter().filter(|(_, stage)| *stage == 0).count(), 88);
+        assert_eq!(trace.len(), 106);
+        assert_eq!(fx300_take_index_counters().0, 0);
+        assert!(engine.paragraph_lookup_index.is_none());
+        assert_eq!(engine.paragraph_scan_visits_since_drop, 0);
+
+        // Subcase 3: every cache addition seam, permission and transfer.
+        let mut seams_input = cacheable_header_footer_input("fx300 seam body");
+        seams_input
+            .document
+            .body
+            .add_table(safe_table("fx300 seam table one"));
+        seams_input
+            .document
+            .body
+            .add_table(safe_table("fx300 seam table two"));
+        let mut seams = Engine::new_deterministic().unwrap();
+        seams.layout(&seams_input).unwrap();
+        assert!(seams.table_cache.len() >= 2 && seams.header_footer_cache.len() >= 2);
+        let first_table = seams.table_cache.pop_back().unwrap();
+        let second_table = seams.table_cache.pop_back().unwrap();
+        seams.table_cache_bytes = seams.table_cache.iter().map(|entry| entry.bytes).sum();
+        let first_part = seams.header_footer_cache.pop_back().unwrap();
+        let second_part = seams.header_footer_cache.pop_back().unwrap();
+        seams.header_footer_cache_bytes = seams
+            .header_footer_cache
+            .iter()
+            .map(|entry| entry.bytes)
+            .sum();
+        let paragraph_entry = fx300_duplicate_entry(seams.paragraph_cache.front().unwrap(), "a");
+        let staged_entry = fx300_duplicate_entry(seams.paragraph_cache.front().unwrap(), "b");
+        // Each seam starts from a built index and a nonzero visit count.
+        let prepared = |engine: &mut Engine| {
+            engine.prepare_paragraph_lookup_index();
+            fx300_assert_complete_index(engine);
+            engine.paragraph_scan_visits_since_drop = 1;
+        };
+        let dropped = |engine: &Engine, seam: &str| {
+            assert!(engine.paragraph_lookup_index.is_none(), "{seam} drops");
+            assert_eq!(engine.paragraph_scan_visits_since_drop, 0, "{seam} resets");
+        };
+        prepared(&mut seams);
+        seams.publish_paragraph_cache_entry(paragraph_entry);
+        dropped(&seams, "paragraph publish");
+        prepared(&mut seams);
+        seams.publish_table_cache_entry(first_table);
+        dropped(&seams, "table publish");
+        prepared(&mut seams);
+        seams.publish_header_footer_cache_entry(first_part);
+        dropped(&seams, "part publish");
+        seams.pending_paragraph_cache = Some(VecDeque::new());
+        seams.pending_table_cache = Some(VecDeque::new());
+        seams.pending_header_footer_cache = Some(VecDeque::new());
+        prepared(&mut seams);
+        seams.stage_paragraph_cache_entry(staged_entry);
+        dropped(&seams, "paragraph stage");
+        prepared(&mut seams);
+        seams.stage_table_cache_entry(second_table);
+        dropped(&seams, "table stage");
+        prepared(&mut seams);
+        seams.stage_header_footer_cache_entry(second_part);
+        dropped(&seams, "part stage");
+        assert_eq!(seams.pending_paragraph_cache.as_ref().unwrap().len(), 1);
+        assert_eq!(seams.pending_table_cache.as_ref().unwrap().len(), 1);
+        assert_eq!(seams.pending_header_footer_cache.as_ref().unwrap().len(), 1);
+        seams.pending_paragraph_cache = None;
+        seams.pending_paragraph_cache_bytes = 0;
+        seams.pending_table_cache = None;
+        seams.pending_table_cache_bytes = 0;
+        seams.pending_header_footer_cache = None;
+        seams.pending_header_footer_cache_bytes = 0;
+        // An unchanged permission keeps the index, the transfer carries it
+        // with its queue and a refusal leaves the donor untouched.
+        prepared(&mut seams);
+        seams.paragraph_scan_visits_since_drop = 5;
+        let before = seams.paragraph_lookup_index.clone();
+        seams.set_word_open_type_pair_permission(None);
+        assert_eq!(seams.paragraph_lookup_index, before);
+        assert_eq!(seams.paragraph_scan_visits_since_drop, 5);
+        let mut donor = Some(seams);
+        assert!(Engine::take_if_compatible(&mut donor, &input).is_none());
+        assert_eq!(donor.as_ref().unwrap().paragraph_lookup_index, before);
+        assert_eq!(donor.as_ref().unwrap().paragraph_scan_visits_since_drop, 5);
+        let mut seams = Engine::take_if_compatible(&mut donor, &seams_input).unwrap();
+        assert_eq!(seams.paragraph_lookup_index, before);
+        assert_eq!(seams.paragraph_scan_visits_since_drop, 5);
+        fx300_assert_complete_index(&seams);
+        seams.paragraph_scan_visits_since_drop = 1;
+        seams.set_word_open_type_pair_permission(Some(true));
+        dropped(&seams, "permission change");
+        seams.paragraph_scan_visits_since_drop = 7;
+        seams.discard_paragraph_lookup_index();
+        assert_eq!(seams.paragraph_scan_visits_since_drop, 0, "discard body");
+
+        // Subcase 4: exact paragraph and aggregate headroom, reservation
+        // refusal, all without changing payload admission.
+        let mut bounded = Engine::new_deterministic().unwrap();
+        bounded.layout(&input).unwrap();
+        let row = std::mem::size_of::<(u64, usize)>();
+        let template = fx300_duplicate_entry(bounded.paragraph_cache.front().unwrap(), "fill");
+        let mut fill = fx300_duplicate_entry(&template, "fill");
+        fill.bytes = PARAGRAPH_CACHE_MAX_BYTES - bounded.paragraph_cache_bytes - 13 * row;
+        bounded.publish_paragraph_cache_entry(fill);
+        assert_eq!(bounded.paragraph_cache.len(), 13);
+        assert_eq!(
+            bounded.paragraph_cache_bytes,
+            PARAGRAPH_CACHE_MAX_BYTES - 13 * row
+        );
+        bounded.prepare_paragraph_lookup_index();
+        fx300_assert_complete_index(&bounded);
+        let mut over = fx300_duplicate_entry(&template, "over");
+        over.bytes = 15;
+        bounded.publish_paragraph_cache_entry(over);
+        assert_eq!(bounded.paragraph_cache.len(), 14);
+        assert_eq!(
+            bounded.paragraph_cache_bytes,
+            PARAGRAPH_CACHE_MAX_BYTES - 13 * row + 15
+        );
+        bounded.prepare_paragraph_lookup_index();
+        assert_eq!(bounded.paragraph_lookup_index, Some(Vec::new()));
+        // A declined index keeps the old scan, its hits and its output.
+        fx300_take_paragraph_trace();
+        fx300_take_index_counters();
+        let hits = bounded.paragraph_cache_counts().0;
+        let declined = bounded.layout(&input).unwrap();
+        assert_layout_results_equal(&cold, &declined);
+        assert_eq!(bounded.paragraph_cache_counts().0, hits + 12);
+        assert!(
+            fx300_take_paragraph_trace()
+                .iter()
+                .any(|(_, stage)| *stage == 0)
+        );
+        assert_eq!(fx300_take_index_counters().0, 0);
+
+        let mut aggregate = Engine::new_deterministic().unwrap();
+        aggregate.layout(&input).unwrap();
+        let mut fill = fx300_duplicate_entry(&template, "fill");
+        fill.bytes = 40 * 1024 * 1024;
+        aggregate.publish_paragraph_cache_entry(fill);
+        assert_eq!(aggregate.paragraph_cache.len(), 13);
+        aggregate.pending_paragraph_cache = Some(VecDeque::new());
+        let headroom = CACHE_MAX_BYTES - aggregate.cache_aggregate_bytes().unwrap();
+        let mut pending = fx300_duplicate_entry(&template, "pending");
+        pending.bytes = headroom - 13 * row;
+        assert!(pending.bytes <= PARAGRAPH_CACHE_MAX_BYTES);
+        aggregate.stage_paragraph_cache_entry(pending);
+        aggregate.prepare_paragraph_lookup_index();
+        fx300_assert_complete_index(&aggregate);
+        let mut pending = fx300_duplicate_entry(&template, "pending");
+        pending.bytes = 1;
+        aggregate.stage_paragraph_cache_entry(pending);
+        assert!(aggregate.paragraph_lookup_index.is_none());
+        aggregate.prepare_paragraph_lookup_index();
+        assert_eq!(aggregate.paragraph_lookup_index, Some(Vec::new()));
+        assert_eq!(aggregate.paragraph_cache.len(), 13);
+        assert_eq!(aggregate.pending_paragraph_cache.as_ref().unwrap().len(), 2);
+        // The paragraph tier alone still had room, only the aggregate refused.
+        assert!(aggregate.paragraph_cache_bytes + 13 * row <= PARAGRAPH_CACHE_MAX_BYTES);
+
+        aggregate.discard_paragraph_lookup_index();
+        aggregate.pending_paragraph_cache = None;
+        aggregate.pending_paragraph_cache_bytes = 0;
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(true);
+        aggregate.prepare_paragraph_lookup_index();
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(false);
+        assert_eq!(aggregate.paragraph_lookup_index, Some(Vec::new()));
+        aggregate.discard_paragraph_lookup_index();
+        aggregate.prepare_paragraph_lookup_index();
+        fx300_assert_complete_index(&aggregate);
+
+        // Subcase 5: FIFO at the entry and byte ceilings is unchanged by
+        // interleaved index builds, and every rebuild maps current ordinals.
+        let mut control = Engine::new_deterministic().unwrap();
+        let mut indexed = Engine::new_deterministic().unwrap();
+        for index in 0..=PARAGRAPH_CACHE_MAX_ENTRIES {
+            let mut paragraph = CT_P::new();
+            paragraph.add_run(&format!("fx300 fifo {index}"));
+            let mut entry = fx300_duplicate_entry(&template, "fifo");
+            entry.fingerprint = paragraph_fingerprint(&paragraph);
+            entry.key.paragraph = paragraph;
+            entry.bytes = 4096;
+            let mut copy = fx300_duplicate_entry(&entry, "fifo");
+            copy.key = entry.key.clone();
+            control.publish_paragraph_cache_entry(entry);
+            indexed.publish_paragraph_cache_entry(copy);
+            if index % 512 == 0 || index == PARAGRAPH_CACHE_MAX_ENTRIES {
+                indexed.prepare_paragraph_lookup_index();
+                fx300_assert_complete_index(&indexed);
+            }
+        }
+        assert_eq!(indexed.paragraph_cache.len(), PARAGRAPH_CACHE_MAX_ENTRIES);
+        assert_eq!(indexed.paragraph_cache_bytes, control.paragraph_cache_bytes);
+        assert!(
+            indexed
+                .paragraph_cache
+                .iter()
+                .zip(&control.paragraph_cache)
+                .all(|(left, right)| left.fingerprint == right.fingerprint
+                    && left.key.paragraph == right.key.paragraph)
+        );
+
+        // Subcase 6: font context and alias changes disable reads, so no
+        // index is built, and the output is the fresh engine's.
+        let mut fonts = input.clone();
+        fonts.fonts.push(oxml_layout::FontFile {
+            family: "FX300 Caller".to_owned(),
+            data: oxml_layout::bundled_fonts::bundled_font_data()[0]
+                .1
+                .to_vec()
+                .into(),
+        });
+        fx300_take_index_counters();
+        let changed = engine.layout(&fonts).unwrap();
+        assert_eq!(fx300_take_index_counters().0, 0);
+        assert!(engine.paragraph_lookup_index.is_none());
+        assert_layout_results_equal(
+            &changed,
+            &Engine::new_deterministic().unwrap().layout(&fonts).unwrap(),
+        );
+        let aliases = [("FX300 Alias".to_owned(), "Carlito".to_owned())];
+        engine.set_caller_font_aliases(&aliases);
+        let aliased = engine.layout(&fonts).unwrap();
+        assert_eq!(fx300_take_index_counters().0, 0);
+        let mut fresh = Engine::new_deterministic().unwrap();
+        fresh.set_caller_font_aliases(&aliases);
+        assert_layout_results_equal(&aliased, &fresh.layout(&fonts).unwrap());
+
+        // Subcase 7: a Field paragraph never reaches the cache lookup.
+        let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut field = make_input_with_text("");
+        field.document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();
+        let mut field_engine = Engine::new_deterministic().unwrap();
+        let field_cold = field_engine.layout(&field).unwrap();
+        fx300_take_paragraph_trace();
+        fx300_take_index_counters();
+        let field_warm = field_engine.layout(&field).unwrap();
+        assert_layout_results_equal(&field_cold, &field_warm);
+        assert!(fx300_take_paragraph_trace().is_empty());
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+    }
+
+    /// Run one leg with zeroed counters and trace. A failed leg is recorded
+    /// and the next leg still runs, so one run reports every leg.
+    fn fx300_paragraph_leg(failed: &mut Vec<&'static str>, name: &'static str, leg: fn()) {
+        fx300_take_paragraph_trace();
+        fx300_take_index_counters();
+        FX300_PARAGRAPH_INDEX_RESERVE_ERRORS.set(0);
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(false);
+        let ok = std::panic::catch_unwind(leg).is_ok();
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(false);
+        eprintln!("FX300_LEG {name} {}", if ok { "ok" } else { "FAILED" });
+        if !ok {
+            failed.push(name);
+        }
+    }
+
+    fn fx300_paragraph_texts(texts: &[String], family: Option<&str>) -> LayoutInput {
+        let mut input = make_input_with_text("");
+        input.document.body.content.clear();
+        for text in texts {
+            let mut paragraph = CT_P::new();
+            let run = paragraph.add_run(text);
+            if let Some(family) = family {
+                run.properties.get_or_insert_default().font_ascii = Some(family.to_owned());
+            }
+            input.document.body.add_paragraph(paragraph);
+        }
+        input
+    }
+
+    /// A body of `fx300 paragraph NN` paragraphs, D_i for each index i.
+    fn fx300_paragraph_sequence(indices: &[usize]) -> LayoutInput {
+        fx300_paragraph_texts(
+            &indices
+                .iter()
+                .map(|index| format!("fx300 paragraph {index:02}"))
+                .collect::<Vec<_>>(),
+            None,
+        )
+    }
+
+    /// Per-lookup trace segments. Every lookup visits ordinal 0 first.
+    fn fx300_segments(trace: &[(usize, u8)]) -> Vec<Vec<(usize, u8)>> {
+        let mut segments: Vec<Vec<(usize, u8)>> = Vec::new();
+        for row in trace {
+            if row.0 == 0 || segments.is_empty() {
+                segments.push(Vec::new());
+            }
+            segments.last_mut().unwrap().push(*row);
+        }
+        segments
+    }
+
+    /// A fresh engine's first layout has reads off: no visit, no index work.
+    fn fx300_assert_cold_unread() {
+        assert!(fx300_take_paragraph_trace().is_empty());
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+    }
+
+    fn fx300_stage_zero(trace: &[(usize, u8)]) -> usize {
+        trace.iter().filter(|(_, stage)| *stage == 0).count()
+    }
+
+    fn fx300_paragraph_ceiling(rows: usize) -> usize {
+        let f = rows.ilog2() as usize;
+        2 * rows - 1 + (43 * f * rows).div_ceil(8)
+    }
+
+    fn fx300_assert_paragraph_sort(sort: usize, rows: usize) {
+        assert!(
+            rows - 1 <= sort && sort <= fx300_paragraph_ceiling(rows) - rows,
+            "sort {sort} for {rows} rows"
+        );
+    }
+
+    fn fx300_layout_counted(
+        engine: &mut Engine,
+        input: &LayoutInput,
+        hits: usize,
+        builds: usize,
+    ) -> LayoutResult {
+        let before = engine.paragraph_cache_counts();
+        let result = engine.layout(input).unwrap();
+        let after = engine.paragraph_cache_counts();
+        assert_eq!(
+            (after.0 - before.0, after.1 - before.1),
+            (hits, builds),
+            "one lookup per body paragraph"
+        );
+        result
+    }
+
+    /// The 64-paragraph chain engine with two forged collisions, a width
+    /// mismatch, five context duplicates and two complete successes.
+    fn fx300_chain_engine() -> Engine {
+        let mut chain = Engine::new_deterministic().unwrap();
+        let cold = fx300_paragraph_sequence(&(0..64).collect::<Vec<_>>());
+        fx300_layout_counted(&mut chain, &cold, 0, 64);
+        assert_eq!(
+            chain
+                .paragraph_cache
+                .iter()
+                .map(|entry| entry.fingerprint)
+                .collect::<std::collections::HashSet<_>>()
+                .len(),
+            64
+        );
+        let target = chain.paragraph_cache[40].fingerprint;
+        let template = fx300_duplicate_entry(&chain.paragraph_cache[40], "unused");
+        chain.paragraph_cache[10].fingerprint = target;
+        chain.paragraph_cache[30].fingerprint = target;
+        chain.paragraph_cache[40].key.content_width_bits ^= 1;
+        chain.paragraph_cache[40].diagnostics = vec![Diagnostic {
+            message: "fx300 width".to_owned(),
+        }];
+        for field in 0..5 {
+            let mut entry = fx300_duplicate_entry(&template, &format!("fx300 context {field}"));
+            match field {
+                0 => entry.key.revision_view = RevisionView::Tracked,
+                1 => entry.key.revision_style = crate::input::RevisionStyle::Legal,
+                2 => entry.key.doc_grid = Some(CT_DocGrid::default()),
+                // F-X290 withdrew the body distribution key field. A second
+                // width mismatch keeps five context duplicates after Eq.
+                3 => entry.key.content_width_bits ^= 2,
+                _ => entry.key.allow_singleton_script = !entry.key.allow_singleton_script,
+            }
+            chain.publish_paragraph_cache_entry(entry);
+        }
+        chain.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "fx300 first"));
+        chain.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "fx300 second"));
+        assert_eq!(chain.paragraph_cache.len(), 71);
+        assert_eq!(index_build_budget(71), 2_982);
+        chain
+    }
+
+    fn fx300_chain_prefix() -> Vec<usize> {
+        let mut indices = (0..64)
+            .filter(|index| *index != 10 && *index != 30)
+            .collect::<Vec<_>>();
+        indices.extend([63; 14]);
+        indices
+    }
+
+    fn fx300_d40_tail() -> Vec<(usize, u8)> {
+        let mut tail = vec![(30, 1), (40, 2)];
+        tail.extend((64..69).map(|ordinal| (ordinal, 2)));
+        tail.push((69, 3));
+        tail
+    }
+
+    fn fx300_paragraph_leg_chain() {
+        let mut chain = fx300_chain_engine();
+        // Doc A: one visit below B(71), so D40 still scans.
+        let mut doc_a = fx300_chain_prefix();
+        doc_a.extend([0; 18]);
+        doc_a.push(40);
+        let output_a = fx300_layout_counted(&mut chain, &fx300_paragraph_sequence(&doc_a), 95, 0);
+        let trace = fx300_take_paragraph_trace();
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (3_051, 2_940));
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+        let mut expected = vec![(10, 1)];
+        expected.extend(fx300_d40_tail());
+        let last = fx300_segments(&trace).pop().unwrap();
+        assert_eq!(last.len(), 70);
+        assert_eq!(
+            last.iter()
+                .copied()
+                .filter(|(_, stage)| *stage > 0)
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert_eq!(chain.paragraph_scan_visits_since_drop, 0);
+        let firsts = output_a
+            .diagnostics
+            .iter()
+            .filter(|diagnostic| diagnostic.message == "fx300 first")
+            .count();
+        assert_eq!(firsts, 2);
+        for marker in ["fx300 second", "fx300 width"]
+            .into_iter()
+            .map(str::to_owned)
+            .chain((0..5).map(|field| format!("fx300 context {field}")))
+        {
+            assert!(!fx300_has_diagnostic(&output_a, &marker), "{marker}");
+        }
+        // Doc B: exactly B(71) before D40, which builds, probes and searches.
+        let mut doc_b = fx300_chain_prefix();
+        doc_b.extend([0; 19]);
+        doc_b.extend([40, 25, 26, 0]);
+        let doc_b = fx300_paragraph_sequence(&doc_b);
+        let output_b = fx300_layout_counted(&mut chain, &doc_b, 99, 0);
+        let trace = fx300_take_paragraph_trace();
+        let (rows, sort, search) = fx300_take_index_counters();
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (3_070, 2_955));
+        assert_eq!((rows, search), (71, 32));
+        fx300_assert_paragraph_sort(sort, 71);
+        let segments = fx300_segments(&trace);
+        let tail = &segments[segments.len() - 4..];
+        let mut d40 = (0..26)
+            .map(|ordinal| (ordinal, u8::from(ordinal == 10)))
+            .collect::<Vec<_>>();
+        d40.extend(fx300_d40_tail());
+        assert_eq!(tail[0], d40);
+        let mut d25 = (0..25).map(|ordinal| (ordinal, 0)).collect::<Vec<_>>();
+        d25.push((25, 3));
+        assert_eq!(tail[1], d25);
+        let mut d26 = (0..26).map(|ordinal| (ordinal, 0)).collect::<Vec<_>>();
+        d26.push((26, 3));
+        assert_eq!(tail[2], d26);
+        assert_eq!(tail[3], [(0, 3)]);
+        assert!(trace.len() + rows + sort + search <= 2 * 3_106);
+        // P-decline: the same document with the reservation refused.
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(true);
+        FX300_PARAGRAPH_INDEX_RESERVE_ERRORS.set(0);
+        let declined = fx300_layout_counted(&mut chain, &doc_b, 99, 0);
+        FX300_PARAGRAPH_INDEX_FAIL_RESERVE.set(false);
+        let trace = fx300_take_paragraph_trace();
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (3_106, 2_991));
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+        assert_eq!(FX300_PARAGRAPH_INDEX_RESERVE_ERRORS.get(), 1);
+        assert_layout_results_equal(&output_b, &declined);
+        // P-start: the layout start drops and resets a stale count.
+        chain.paragraph_scan_visits_since_drop = 2_981;
+        fx300_layout_counted(
+            &mut chain,
+            &fx300_paragraph_sequence(&(0..10).collect::<Vec<_>>()),
+            10,
+            0,
+        );
+        assert_eq!(fx300_take_paragraph_trace().len(), 55);
+        assert_eq!(fx300_take_index_counters().0, 0);
+    }
+
+    fn fx300_paragraph_leg_miss() {
+        let mut missy = Engine::new_deterministic().unwrap();
+        let cold = fx300_paragraph_sequence(&(0..128).collect::<Vec<_>>());
+        fx300_layout_counted(&mut missy, &cold, 0, 128);
+        fx300_assert_cold_unread();
+        let mut texts = Vec::new();
+        for changed in 0..64 {
+            texts.extend((0..9).map(|_| "fx300 paragraph 00".to_owned()));
+            texts.push(format!("fx300 changed {changed}"));
+        }
+        fx300_layout_counted(&mut missy, &fx300_paragraph_texts(&texts, None), 576, 64);
+        let trace = fx300_take_paragraph_trace();
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (8_768, 8_192));
+        assert_eq!(fx300_take_index_counters(), (0, 0, 0));
+    }
+
+    fn fx300_paragraph_leg_gate() {
+        let mut at_gate = Engine::new_deterministic().unwrap();
+        fx300_layout_counted(
+            &mut at_gate,
+            &fx300_paragraph_sequence(&(0..26).collect::<Vec<_>>()),
+            0,
+            26,
+        );
+        fx300_assert_cold_unread();
+        let mut warm = (0..26).collect::<Vec<_>>();
+        warm.extend([25; 18]);
+        fx300_layout_counted(&mut at_gate, &fx300_paragraph_sequence(&warm), 44, 0);
+        assert_eq!(fx300_take_paragraph_trace().len(), 819);
+        assert_eq!(fx300_take_index_counters().0, 0, "no build at n = 26");
+        let mut above = Engine::new_deterministic().unwrap();
+        fx300_layout_counted(
+            &mut above,
+            &fx300_paragraph_sequence(&(0..27).collect::<Vec<_>>()),
+            0,
+            27,
+        );
+        fx300_assert_cold_unread();
+        let mut warm = (0..27).collect::<Vec<_>>();
+        warm.extend([26; 17]);
+        fx300_layout_counted(&mut above, &fx300_paragraph_sequence(&warm), 44, 0);
+        let trace = fx300_take_paragraph_trace();
+        assert_eq!(trace.len(), 837);
+        let (rows, sort, search) = fx300_take_index_counters();
+        assert_eq!((rows, search), (27, 12));
+        fx300_assert_paragraph_sort(sort, 27);
+        let mut last = (0..26).map(|ordinal| (ordinal, 0)).collect::<Vec<_>>();
+        last.push((26, 3));
+        assert_eq!(fx300_segments(&trace).pop().unwrap(), last);
+    }
+
+    fn fx300_paragraph_leg_err() {
+        // The corrupted-font fixture of the reviewed late-failure test.
+        let (valid_family, valid_bytes) = oxml_layout::bundled_fonts::bundled_font_data()[0];
+        let (invalid_family, invalid_source) = oxml_layout::bundled_fonts::bundled_font_data()[4];
+        let mut invalid_bytes = invalid_source.to_vec();
+        let table_count = u16::from_be_bytes([invalid_bytes[4], invalid_bytes[5]]) as usize;
+        let head_offset = (0..table_count)
+            .find_map(|table| {
+                let record = 12 + table * 16;
+                (&invalid_bytes[record..record + 4] == b"head").then(|| {
+                    u32::from_be_bytes(
+                        invalid_bytes[record + 8..record + 12]
+                            .try_into()
+                            .expect("head offset"),
+                    ) as usize
+                })
+            })
+            .expect("font has head table");
+        invalid_bytes[head_offset + 18..head_offset + 20].copy_from_slice(&0u16.to_be_bytes());
+        let fonts = vec![oxml_layout::FontFile {
+            family: invalid_family.to_owned(),
+            data: invalid_bytes.into(),
+        }];
+        let mut broken = Engine::with_font_manager(FontManager::new_with_fonts(vec![(
+            valid_family.to_owned(),
+            valid_bytes.to_vec(),
+        )]));
+        let texts = (0..64)
+            .map(|index| format!("fx300 paragraph {index:02}"))
+            .collect::<Vec<_>>();
+        let mut cold = fx300_paragraph_texts(&texts, Some(valid_family));
+        cold.fonts.clone_from(&fonts);
+        fx300_layout_counted(&mut broken, &cold, 0, 64);
+        assert_eq!(broken.paragraph_cache.len(), 64);
+        fx300_assert_cold_unread();
+        let mut warm_texts = texts.clone();
+        warm_texts.extend((0..10).map(|_| texts[63].clone()));
+        let mut warm = fx300_paragraph_texts(&warm_texts, Some(valid_family));
+        let mut failing = CT_P::new();
+        failing
+            .add_run("fx300 failing")
+            .properties
+            .get_or_insert_default()
+            .font_ascii = Some(invalid_family.to_owned());
+        warm.document.body.add_paragraph(failing);
+        warm.fonts.clone_from(&fonts);
+        let before = broken.paragraph_cache_counts();
+        assert!(broken.layout(&warm).is_err());
+        let after = broken.paragraph_cache_counts();
+        assert_eq!((after.0 - before.0, after.1 - before.1), (74, 0));
+        let trace = fx300_take_paragraph_trace();
+        let (rows, sort, search) = fx300_take_index_counters();
+        assert_eq!((rows, search), (64, 14));
+        fx300_assert_paragraph_sort(sort, 64);
+        assert_eq!(
+            fx300_segments(&trace).pop().unwrap(),
+            (0..26).map(|ordinal| (ordinal, 0)).collect::<Vec<_>>()
+        );
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (2_746, 2_672));
+        assert!(trace.len() + rows + sort + search <= 2 * 2_784);
+        // The layout tail dropped the index and reset the count.
+        assert!(broken.paragraph_lookup_index.is_none());
+        assert_eq!(broken.paragraph_scan_visits_since_drop, 0);
+        assert_eq!(broken.paragraph_cache.len(), 64);
+        fx300_layout_counted(&mut broken, &cold, 64, 0);
+        assert_eq!(fx300_take_paragraph_trace().len(), 2_080);
+        assert_eq!(fx300_take_index_counters().0, 0);
+    }
+
+    fn fx300_paragraph_leg_reduce() {
+        let mut engine = Engine::new_deterministic().unwrap();
+        let input = fx300_paragraph_sequence(&(0..256).collect::<Vec<_>>());
+        let cold = fx300_layout_counted(&mut engine, &input, 0, 256);
+        fx300_assert_cold_unread();
+        let warm = fx300_layout_counted(&mut engine, &input, 256, 0);
+        assert_layout_results_equal(&cold, &warm);
+        let trace = fx300_take_paragraph_trace();
+        let (rows, sort, search) = fx300_take_index_counters();
+        assert_eq!((rows, search), (256, 1_620));
+        fx300_assert_paragraph_sort(sort, 256);
+        assert_eq!((trace.len(), fx300_stage_zero(&trace)), (16_291, 16_035));
+        let segments = fx300_segments(&trace);
+        assert_eq!(segments.len(), 256);
+        for (lookup, segment) in segments.iter().enumerate() {
+            let expected = if lookup < 166 { lookup + 1 } else { 27 };
+            assert_eq!(segment.len(), expected, "segment {}", lookup + 1);
+        }
+        assert!(trace.len() + rows + sort + search < 32_896);
+    }
+
+    #[test]
+    fn issue290_singleton_domain_excludes_source_wrappers_contexts_and_other_owners() {
+        let original = make_input_with_text("Different ordinary text");
+        assert!(singleton_script_body_paragraph(&original).is_some());
+        for kind in 0..10 {
+            let mut input = original.clone();
+            match kind {
+                0 => input
+                    .document
+                    .body
+                    .content
+                    .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                        CT_P::new(),
+                    )))),
+                1 => input
+                    .document
+                    .body
+                    .content
+                    .push(std::sync::Arc::new(BodyContent::RawXml(Box::new(
+                        b"<w:p/>".to_vec(),
+                    )))),
+                2 => input.automatic_hyphenation = true,
+                3 => input.document.background_xml = Some("<w:background/>".into()),
+                4 => input.document.body.sect_pr.as_mut().unwrap().doc_grid = Some(Box::default()),
+                5 => {
+                    input.document.body.sect_pr.as_mut().unwrap().text_direction =
+                        Some("tbRl".into())
+                }
+                _ => {
+                    let BodyContent::Paragraph(paragraph) =
+                        std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                    else {
+                        unreachable!()
+                    };
+                    match kind {
+                        6 => paragraph.properties = Some(CT_PPr::default()),
+                        7 => paragraph.runs[0].extra_xml.push("<w:object/>".into()),
+                        8 => paragraph.runs[0].content.push(RunContent::Tab),
+                        _ => {
+                            paragraph.runs[0].properties = Some(CT_RPr {
+                                position: Some(0),
+                                ..Default::default()
+                            })
+                        }
+                    }
+                }
+            }
+            assert!(
+                singleton_script_body_paragraph(&input).is_none(),
+                "context {kind}"
+            );
+        }
+        assert!(!singleton_script_rpr(
+            &CT_RPr {
+                vert_align: Some("superscript".into()),
+                bold: Some(false),
+                ..Default::default()
+            },
+            Some("superscript")
+        ));
+        assert!(!singleton_script_ppr(&CT_PPr {
+            line_rule: Some("exact".into()),
+            line_spacing: Some(rdocx_oxml::units::Twips(360)),
+            ..Default::default()
+        }));
+    }
+
+    /// A body picture of rIdLogo plus one unused image row.
+    fn fx301_registry_input() -> LayoutInput {
+        use rdocx_oxml::drawing::{CT_Drawing, CT_Inline};
+        let mut input = make_input_with_text("fx301 registry");
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("").content = vec![RunContent::Drawing(CT_Drawing::inline(
+            CT_Inline::new("rIdLogo", 254_000, 254_000),
+        ))];
+        input
+            .document
+            .body
+            .content
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                paragraph,
+            ))));
+        for (id, data) in [("rIdLogo", vec![1, 2, 3, 4]), ("rIdUnused", vec![9, 8, 7])] {
+            input.images.insert(
+                id.into(),
+                ImageData {
+                    data: data.into(),
+                    content_type: "image/png".into(),
+                },
+            );
+        }
+        input
+    }
+
+    /// Cold registry work since the last call: hash calls, hashed bytes and
+    /// sort comparisons.
+    fn fx301_registry_work() -> (usize, usize, usize) {
+        crate::input::FX301_REGISTRY_WORK.with(|work| work.replace((0, 0, 0)))
+    }
+
+    fn fx301_cold_hashes(input: &LayoutInput) -> usize {
+        1 + input.images.len()
+    }
+
+    #[test]
+    fn fx301_restart_image_charge_uses_shared_request() {
+        let image = |data: std::sync::Arc<[u8]>| PositionedElement::Image {
+            rect: Rect {
+                x: 0.0,
+                y: 0.0,
+                width: 1.0,
+                height: 1.0,
+            },
+            data,
+            content_type: String::from("image/png"),
+            media_id: MediaId(1),
+        };
+        let page = |elements: Vec<PositionedElement>| PageFrame::new(1, 10.0, 10.0, elements);
+        let element = std::mem::size_of::<PositionedElement>();
+        let mime = String::from("image/png").capacity();
+        let request = |len| shared_image_request_bytes(len).unwrap();
+        // The pinned request is 16 counter bytes plus the payload, padded to 8.
+        assert_eq!((request(10), request(33), request(0)), (32, 56, 16));
+        // An old Vec with spare capacity and a tight one charge the same
+        // request for their length, never the historical capacity.
+        let mut spare = Vec::with_capacity(400);
+        spare.extend_from_slice(&[7u8; 10]);
+        let tight = vec![7u8; 10];
+        let spare_page = page(vec![image(spare.into())]);
+        let tight_page = page(vec![image(tight.into())]);
+        let fixed =
+            std::mem::size_of::<PageFrame>() + format!("{:?}", None::<oxml_layout::Paint>).len();
+        let one = fixed + element + request(10) + mime;
+        assert_eq!(page_frame_retained_bytes(&spare_page), one);
+        assert_eq!(page_frame_retained_bytes(&tight_page), one);
+        // Aliased occurrences are charged per occurrence, nested too.
+        let shared: std::sync::Arc<[u8]> = std::sync::Arc::from(&[1u8; 33][..]);
+        let group = PositionedElement::Group(oxml_layout::GroupElement {
+            transform: oxml_layout::Transform::IDENTITY,
+            clip: None,
+            opacity: 1.0,
+            effects: vec![],
+            children: vec![image(std::sync::Arc::clone(&shared))],
+        });
+        let marked = PositionedElement::MarkedContent {
+            structure: None,
+            children: vec![image(std::sync::Arc::clone(&shared))],
+        };
+        let aliased = page(vec![image(std::sync::Arc::clone(&shared)), group, marked]);
+        let group_effects = format!("{:?}", Vec::<oxml_layout::Effect>::new()).len();
+        assert_eq!(
+            page_frame_retained_bytes(&aliased),
+            fixed + 3 * element + 2 * element + 3 * (request(33) + mime) + group_effects
+        );
+        // The empty payload still reserves its counter prefix.
+        let empty = page(vec![image(std::sync::Arc::from(&[][..]))]);
+        assert_eq!(
+            page_frame_retained_bytes(&empty),
+            fixed + element + 16 + mime
+        );
+    }
+
+    #[test]
+    fn fx301_engine_registry_hits_only_complete_current_images() {
+        let input = fx301_registry_input();
+        let fresh =
+            |input: &LayoutInput| Engine::new_deterministic().unwrap().layout(input).unwrap();
+        let mut engine = Engine::new_deterministic().unwrap();
+        fx301_registry_work();
+        let cold = engine.layout(&input).unwrap();
+        let payload = input
+            .images
+            .values()
+            .map(|image| image.data.len())
+            .sum::<usize>();
+        let (hashes, hashed, _) = fx301_registry_work();
+        assert_eq!((hashes, hashed), (fx301_cold_hashes(&input), payload));
+
+        // Output first, then the work predicate: old warm layouts repeated
+        // the complete sort and hashing.
+        let warm = engine.layout(&input).unwrap();
+        let warm_work = fx301_registry_work();
+        assert_layout_results_equal(&warm, &cold);
+        assert_layout_results_equal(&warm, &fresh(&input));
+        assert_eq!(warm_work, (0, 0, 0));
+
+        // Detached measurement reuses the same complete mapping.
+        fx301_registry_work();
+        let measured = engine
+            .measure_content(&input, &input.document.body.content[1], 468.0, None)
+            .unwrap();
+        let measure_work = fx301_registry_work();
+        let measured_fresh = Engine::new_deterministic()
+            .unwrap()
+            .measure_content(&input, &input.document.body.content[1], 468.0, None)
+            .unwrap();
+        assert_eq!(measured.0, measured_fresh.0);
+        assert_eq!(measured.1, measured_fresh.1);
+        assert_eq!(measure_work, (0, 0, 0));
+
+        // Equal bytes in new allocations hit only after full equality.
+        FX301_REGISTRY_KEY_BYTE_COMPARISONS.set(0);
+        FX301_REGISTRY_BASE_ACCOUNTING.set(0);
+        let mut equal = input.clone();
+        for image in equal.images.values_mut() {
+            image.data = std::sync::Arc::from(&*image.data);
+        }
+        fx301_registry_work();
+        let equal_output = engine.layout(&equal).unwrap();
+        assert_eq!(fx301_registry_work(), (0, 0, 0));
+        assert_layout_results_equal(&equal_output, &cold);
+        assert_eq!(FX301_REGISTRY_KEY_BYTE_COMPARISONS.get(), 2);
+        assert_eq!(FX301_REGISTRY_BASE_ACCOUNTING.get(), 0);
+
+        // MIME only, a same-length byte edit, a remap and an added or removed
+        // unused row are all misses, even when drawn pixels are unchanged.
+        let mut variants = Vec::new();
+        let mut mime = input.clone();
+        mime.images.get_mut("rIdUnused").unwrap().content_type = "image/jpeg".into();
+        variants.push(mime);
+        let mut edited = input.clone();
+        edited.images.get_mut("rIdUnused").unwrap().data = vec![9, 8, 6].into();
+        variants.push(edited);
+        let mut remapped = input.clone();
+        let unused = remapped.images["rIdUnused"].clone();
+        remapped.images.insert("rIdLogo".into(), unused);
+        variants.push(remapped);
+        let mut removed = input.clone();
+        removed.images.remove("rIdUnused");
+        variants.push(removed);
+        let mut added = input.clone();
+        added.images.insert(
+            "rIdExtra".into(),
+            ImageData {
+                data: vec![5].into(),
+                content_type: "image/png".into(),
+            },
+        );
+        variants.push(added);
+        for variant in &variants {
+            fx301_registry_work();
+            FX301_REGISTRY_BASE_ACCOUNTING.set(0);
+            let output = engine.layout(variant).unwrap();
+            let hashes = fx301_registry_work().0;
+            let accounting = FX301_REGISTRY_BASE_ACCOUNTING.get();
+            assert_layout_results_equal(&output, &fresh(variant));
+            assert_eq!(hashes, fx301_cold_hashes(variant));
+            assert_eq!(accounting, 1);
+        }
+
+        // Insertion order alone changes nothing.
+        let mut reordered = input.clone();
+        let mut keys = input.images.keys().cloned().collect::<Vec<_>>();
+        keys.sort();
+        reordered.images = HashMap::new();
+        for key in keys.into_iter().rev() {
+            let image = input.images[&key].clone();
+            reordered.images.insert(key, image);
+        }
+        assert_layout_results_equal(&engine.layout(&reordered).unwrap(), &cold);
+    }
+
+    #[test]
+    fn fx301_registry_stage_commits_only_success() {
+        let a = fx301_registry_input();
+        let mut b = fx301_registry_input();
+        b.images.get_mut("rIdUnused").unwrap().data = vec![6, 6, 6].into();
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.layout(&a).unwrap();
+        fx301_registry_work();
+
+        // A failed measurement of B builds B's registry cold, keeps its
+        // original first cause and publishes nothing.
+        let raw = std::sync::Arc::new(BodyContent::RawXml(Box::new(b"<w:p/>".to_vec())));
+        let error = engine.measure_content(&b, &raw, 468.0, None).unwrap_err();
+        assert_eq!(
+            error.to_string(),
+            "layout error: only paragraphs and tables can be measured"
+        );
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&b));
+        // The bounded earlier success still serves A after a full key check.
+        let again = engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work(), (0, 0, 0));
+        assert_layout_results_equal(
+            &again,
+            &Engine::new_deterministic().unwrap().layout(&a).unwrap(),
+        );
+        fx301_registry_work();
+        // A successful B replaces it, and then A is cold again.
+        engine.layout(&b).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&b));
+        engine.layout(&b).unwrap();
+        assert_eq!(fx301_registry_work(), (0, 0, 0));
+        engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&a));
+
+        // A declined optional snapshot keeps cold-correct output and retires
+        // the older owner on a successful differing input.
+        FX301_REGISTRY_DECLINE_SNAPSHOT.set(true);
+        let declined = engine.layout(&b).unwrap();
+        FX301_REGISTRY_DECLINE_SNAPSHOT.set(false);
+        assert!(engine.retained_media_registry.is_none());
+        assert_layout_results_equal(
+            &declined,
+            &Engine::new_deterministic().unwrap().layout(&b).unwrap(),
+        );
+        fx301_registry_work();
+        engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&a));
+    }
+
+    #[test]
+    fn fx301_registry_follows_permission_and_transfer() {
+        let a = fx301_registry_input();
+        let mut b = fx301_registry_input();
+        b.images.get_mut("rIdUnused").unwrap().data = vec![6, 6, 6].into();
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.layout(&a).unwrap();
+        // The identical permission keeps its no-op and the registry.
+        engine.set_word_open_type_pair_permission(None);
+        fx301_registry_work();
+        engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work(), (0, 0, 0));
+        // A real permission change clears it with the other owned work.
+        engine.set_word_open_type_pair_permission(Some(false));
+        engine.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&a));
+        engine.set_word_open_type_pair_permission(None);
+        engine.layout(&a).unwrap();
+
+        // A successful measurement of B moves the registry but not the
+        // paragraph context. The transfer for A stays admitted and drops the
+        // stale optional mapping.
+        engine
+            .measure_content(&b, &b.document.body.content[1], 468.0, None)
+            .unwrap();
+        let mut source = Some(engine);
+        let mut taken =
+            Engine::take_if_compatible_with_word_pair_permission(&mut source, &a, &[], None)
+                .expect("old admission still succeeds");
+        assert!(source.is_none());
+        assert!(
+            taken.retained_media_registry.is_none(),
+            "stale B registry dropped"
+        );
+        fx301_registry_work();
+        taken.layout(&a).unwrap();
+        assert_eq!(fx301_registry_work().0, fx301_cold_hashes(&a));
+        // An incompatible permission keeps the donor and refuses transfer.
+        let mut donor = Some(taken);
+        assert!(
+            Engine::take_if_compatible_with_word_pair_permission(&mut donor, &a, &[], Some(true))
+                .is_none()
+        );
+        assert!(donor.is_some());
+    }
+
+    #[test]
+    fn fx301_registry_retention_terms_are_exact() {
+        // Empty and sentinel only.
+        let empty = MediaRegistry::new(&HashMap::new());
+        let base = &empty.base;
+        let (bytes, slots) = base.checked_retention_terms().unwrap();
+        assert_eq!(slots, 1);
+        let atomic = std::alloc::Layout::new::<std::sync::atomic::AtomicUsize>();
+        let prefix = atomic
+            .extend(atomic)
+            .unwrap()
+            .0
+            .align_to(2)
+            .unwrap()
+            .pad_to_align();
+        let base_request = prefix
+            .extend(std::alloc::Layout::new::<MediaRegistryBase>())
+            .unwrap()
+            .0
+            .pad_to_align()
+            .size();
+        let sentinel_bytes = base_request
+            + empty.media().capacity() * std::mem::size_of::<(MediaId, ImageData)>()
+            + shared_image_request_bytes(0).unwrap();
+        assert_eq!(bytes, sentinel_bytes);
+        // Aliased payloads are charged per occurrence, MIME per row.
+        let input = fx301_registry_input();
+        let mut images = input.images.clone();
+        let logo = images["rIdLogo"].clone();
+        images.insert("rIdAlias".into(), logo);
+        let registry = MediaRegistry::new(&images);
+        let retained = RetainedMediaRegistry::try_for_images(&images, &registry.base).unwrap();
+        let (base_bytes, base_slots) = registry.base.checked_retention_terms().unwrap();
+        let snapshot = std::mem::size_of::<RetainedMediaRegistry>()
+            + retained.images.capacity() * std::mem::size_of::<(String, ImageData)>()
+            + retained
+                .images
+                .iter()
+                .map(|(key, image)| {
+                    key.capacity()
+                        + image.content_type.capacity()
+                        + shared_image_request_bytes(image.data.len()).unwrap()
+                })
+                .sum::<usize>();
+        assert_eq!(retained.bytes, snapshot + base_bytes);
+        assert_eq!(retained.slots, 3 + base_slots);
+        // Three relationship rows map to two payloads plus the sentinel.
+        assert_eq!(base_slots, 3 + 3);
+        // The pinned Arc request is 16 bytes of counters padded to eight.
+        assert_eq!(shared_image_request_bytes(0), Some(16));
+        assert_eq!(shared_image_request_bytes(1), Some(24));
+        assert_eq!(shared_image_request_bytes(8), Some(24));
+        assert_eq!(shared_image_request_bytes(usize::MAX), None);
+    }
+
+    #[test]
+    fn fx301_registry_yields_to_f300_optional_owners() {
+        // I1 and I2, the paragraph index. Kills a registry that never yields
+        // and one that refuses the index in its place.
+        let mut input = fx300_paragraph_input(13);
+        input.images = fx301_registry_input().images;
+        let index_engine = || {
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.layout(&input).unwrap();
+            let template = fx300_duplicate_entry(engine.paragraph_cache.front().unwrap(), "f");
+            // Enough rows that one index charge exceeds the registry bytes.
+            let (registry_bytes, _) = engine.registry_terms();
+            while engine.paragraph_cache.len() * 16 <= registry_bytes + 32 {
+                engine.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "row"));
+            }
+            let mut fill = fx300_duplicate_entry(&template, "fill");
+            fill.bytes = 40 * 1024 * 1024;
+            engine.publish_paragraph_cache_entry(fill);
+            engine.pending_paragraph_cache = Some(VecDeque::new());
+            (engine, template)
+        };
+        for (leg, extra) in [("I1", 0usize), ("I2", 1)] {
+            let (mut engine, template) = index_engine();
+            assert!(engine.retained_media_registry.is_some(), "{leg}");
+            let (registry_bytes, _) = engine.registry_terms();
+            let charge = (engine.paragraph_cache.len()) * 16;
+            assert!(charge > registry_bytes, "{leg}");
+            let headroom = CACHE_MAX_BYTES - engine.registry_headroom_totals().unwrap().1;
+            let mut pending = fx300_duplicate_entry(&template, "pending");
+            pending.bytes = headroom - charge + extra;
+            engine.stage_paragraph_cache_entry(pending);
+            // Staging left room for the registry, not for registry and index.
+            assert!(engine.retained_media_registry.is_some(), "{leg}");
+            engine.prepare_paragraph_lookup_index();
+            if extra == 0 {
+                fx300_assert_complete_index(&engine);
+                assert!(engine.retained_media_registry.is_none(), "{leg}");
+            } else {
+                assert_eq!(engine.paragraph_lookup_index, Some(Vec::new()), "{leg}");
+                assert!(engine.retained_media_registry.is_some(), "{leg}");
+            }
+        }
+
+        // R1 and R2, the restart owner rows. Kills a registry that never
+        // yields and one that drops the rows in its place on qualified targets,
+        // and proves fallback on non-qualified targets.
+        let mut restart_input = fx300_restart_plain_input();
+        restart_input.images = fx301_registry_input().images;
+        if restart_owner_backing_request_reservation().is_none() {
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.layout(&restart_input).unwrap();
+            assert!(engine.restart_owner_rows.is_none());
+            assert!(engine.retained_media_registry.is_some());
+            return;
+        }
+        for (leg, over) in [("R1", false), ("R2", true)] {
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.layout(&restart_input).unwrap();
+            assert!(engine.restart_owner_rows.is_some(), "{leg}");
+            assert!(engine.retained_media_registry.is_some(), "{leg}");
+            let charge = fx300_independent_rows_charge(engine.restart_owner_rows.as_ref().unwrap());
+            let (registry_bytes, _) = engine.registry_terms();
+            assert!(charge > registry_bytes + 1, "{leg}");
+            let template = fx300_duplicate_entry(engine.paragraph_cache.front().unwrap(), "f");
+            let mut fill = fx300_duplicate_entry(&template, "fill");
+            fill.bytes = 40 * 1024 * 1024;
+            engine.publish_paragraph_cache_entry(fill);
+            engine.pending_paragraph_cache = Some(VecDeque::new());
+            let mut pending = fx300_duplicate_entry(&template, "pending");
+            pending.bytes = if over {
+                CACHE_MAX_BYTES - fx300_payload_aggregate(&engine) - charge + 1
+            } else {
+                CACHE_MAX_BYTES - fx300_payload_aggregate(&engine) - charge - (registry_bytes - 1)
+            };
+            engine.stage_paragraph_cache_entry(pending);
+            if over {
+                assert!(engine.restart_owner_rows.is_none(), "{leg}");
+                assert!(engine.retained_media_registry.is_some(), "{leg}");
+            } else {
+                assert!(engine.restart_owner_rows.is_some(), "{leg}");
+                assert!(engine.retained_media_registry.is_none(), "{leg}");
+            }
+        }
+    }
+
+    #[test]
+    fn fx301_registry_hit_then_index_retire_cycles() {
+        // Real layouts reach the 64MiB index refusal only with a multi-MiB
+        // restart record, so this drives the same registry_for_images,
+        // prepare_paragraph_lookup_index and publish_media_registry sequence
+        // that layout_inner runs, with pending work making the headroom tight.
+        let mut input = fx300_paragraph_input(13);
+        input.images = fx301_registry_input().images;
+        let mut engine = Engine::new_deterministic().unwrap();
+        engine.layout(&input).unwrap();
+        let template = fx300_duplicate_entry(engine.paragraph_cache.front().unwrap(), "f");
+        let (registry_bytes, _) = engine.registry_terms();
+        while engine.paragraph_cache.len() * 16 <= registry_bytes + 32 {
+            engine.publish_paragraph_cache_entry(fx300_duplicate_entry(&template, "row"));
+        }
+        let mut fill = fx300_duplicate_entry(&template, "fill");
+        fill.bytes = 40 * 1024 * 1024;
+        engine.publish_paragraph_cache_entry(fill);
+        let charge = engine.paragraph_cache.len() * 16;
+        let transaction = |engine: &mut Engine| {
+            engine.pending_paragraph_cache = Some(VecDeque::new());
+            let headroom = CACHE_MAX_BYTES - engine.registry_headroom_totals().unwrap().1;
+            let mut pending = fx300_duplicate_entry(&template, "pending");
+            pending.bytes = headroom - charge;
+            let mut stage = MediaRegistryStage::Unprepared;
+            fx301_registry_work();
+            engine.registry_for_images(&input.images, &mut stage);
+            let hashes = fx301_registry_work().0;
+            engine.stage_paragraph_cache_entry(pending);
+            let staged_registry = engine.retained_media_registry.is_some();
+            engine.prepare_paragraph_lookup_index();
+            let retired_by_index = engine.retained_media_registry.is_none();
+            // The tail discard and pending take precede publication.
+            engine.discard_paragraph_lookup_index();
+            engine.pending_paragraph_cache = None;
+            engine.pending_paragraph_cache_bytes = 0;
+            engine.publish_media_registry(stage);
+            (
+                hashes,
+                staged_registry && retired_by_index,
+                engine.retained_media_registry.is_some(),
+            )
+        };
+        // A Retained hit retired by the index, then a cold Prepared install,
+        // then the same pair again.
+        let cold = fx301_cold_hashes(&input);
+        assert_eq!(transaction(&mut engine), (0, true, false));
+        assert_eq!(transaction(&mut engine), (cold, false, true));
+        assert_eq!(transaction(&mut engine), (0, true, false));
+        assert_eq!(transaction(&mut engine), (cold, false, true));
+        // This replay fixes the tail order itself, so it cannot see a
+        // layout_inner that published the registry before its tail discard
+        // and pending take. No real layout can either. registry_headroom_totals
+        // counts the pending queues and never the index charge, so such a
+        // reorder changes the fit only when the tail clears, filters or evicts
+        // retained tiers while the 64MiB aggregate is tight. Even then it only
+        // declines an install the settled tail allows, never admits one over
+        // budget, and output is unchanged.
+    }
+
+    #[test]
+    fn fx301_one_shot_entry_points_start_cold() {
+        let input = fx301_registry_input();
+        let cold = fx301_cold_hashes(&input);
+        let content = std::sync::Arc::clone(&input.document.body.content[1]);
+        // A reused Engine reports warm work, the contrast for every cold leg.
+        let mut reused = Engine::new_deterministic().unwrap();
+        fx301_registry_work();
+        reused.layout(&input).unwrap();
+        assert_eq!(fx301_registry_work().0, cold);
+        reused.layout(&input).unwrap();
+        assert_eq!(fx301_registry_work().0, 0);
+        // Each one-shot public entry point builds its registry cold on every
+        // call, while another Engine still retains a base for the same images.
+        let mut caller = input.clone();
+        caller.fonts.push(oxml_layout::FontFile {
+            family: "Caller Carlito".to_owned(),
+            data: include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf")
+                .as_slice()
+                .into(),
+        });
+        for leg in 0..2 {
+            crate::layout_document_deterministic(&input).unwrap();
+            assert_eq!(fx301_registry_work().0, cold, "deterministic layout {leg}");
+            crate::layout_document_deterministic_with_provenance(&input).unwrap();
+            assert_eq!(fx301_registry_work().0, cold, "provenance layout {leg}");
+            crate::layout_document_with_caller_fonts_and_provenance(&caller).unwrap();
+            assert_eq!(fx301_registry_work().0, cold, "caller-font layout {leg}");
+            crate::measure_content_deterministic(&input, &content, 468.0, None).unwrap();
+            assert_eq!(fx301_registry_work().0, cold, "one-shot measurement {leg}");
+        }
+        assert!(reused.retained_media_registry.is_some());
+        reused.layout(&input).unwrap();
+        assert_eq!(fx301_registry_work().0, 0);
+    }
+
+    #[test]
     fn fx281_picture_owners_follow_fresh_cache_and_transaction_custody() {
         use rdocx_oxml::drawing::{CT_Anchor, CT_Drawing, CT_Inline};
         fn picture(id: &str, anchor: bool) -> CT_P {
@@ -17524,16 +20771,19 @@ mod tests {
         cell.content = vec![CellContent::Paragraph(picture("rIdCell", false))];
         row.cells.push(cell);
         table.rows.push(row);
-        input.document.body.content.extend([
-            BodyContent::Paragraph(Box::new(picture("rIdBody", false))),
-            BodyContent::Paragraph(Box::new(picture("rIdAnchor", true))),
-            BodyContent::Table(Box::new(table)),
-        ]);
+        input.document.body.content.extend(
+            [
+                BodyContent::Paragraph(Box::new(picture("rIdBody", false))),
+                BodyContent::Paragraph(Box::new(picture("rIdAnchor", true))),
+                BodyContent::Table(Box::new(table)),
+            ]
+            .map(std::sync::Arc::new),
+        );
         for id in ["rIdBody", "rIdAnchor", "rIdCell", "rIdUnused"] {
             input.images.insert(
                 id.into(),
                 ImageData {
-                    data: vec![1, 2, 3, 4],
+                    data: vec![1, 2, 3, 4].into(),
                     content_type: "image/png".into(),
                 },
             );
@@ -17545,12 +20795,35 @@ mod tests {
             ("rIdWatermark".into(), Some("rId-default-header".into())),
         ];
         expected.sort();
-        let mut engine = Engine::new_deterministic().unwrap();
-        for _ in 0..2 {
-            let mut actual = crate::layout_document_with_reusable_engine(&mut engine, &input)
+        let owners = |engine: &mut Engine, input: &LayoutInput| {
+            crate::layout_document_with_reusable_engine(engine, input)
                 .unwrap()
                 .picture_draw_owners()
-                .to_vec();
+                .to_vec()
+        };
+        let fresh_order =
+            |input: &LayoutInput| owners(&mut Engine::new_deterministic().unwrap(), input);
+        let cold_order = fresh_order(&input);
+        // The actual document order, not only its sorted membership.
+        assert_eq!(
+            cold_order,
+            vec![
+                ("rIdBody".into(), None),
+                ("rIdAnchor".into(), None),
+                ("rIdCell".into(), None),
+                ("rIdWatermark".into(), Some("rId-default-header".into())),
+            ]
+        );
+        let mut engine = Engine::new_deterministic().unwrap();
+        fx301_registry_work();
+        for layout in 0..2 {
+            let actual = owners(&mut engine, &input);
+            // The second layout reuses the retained base, and its fresh
+            // capture holds no first-layout rows.
+            let hashes = fx301_registry_work().0;
+            assert_eq!(hashes, [fx301_cold_hashes(&input), 0][layout]);
+            assert_eq!(actual, cold_order);
+            let mut actual = actual;
             actual.sort();
             assert_eq!(actual, expected);
         }
@@ -17558,6 +20831,25 @@ mod tests {
             engine.header_footer_cache_hits > 0,
             "VML owner replay must run"
         );
+        // Measurements served by the same base, one of them in a related
+        // story scope, record only into their own captures.
+        let unused = std::sync::Arc::new(BodyContent::Paragraph(Box::new(picture(
+            "rIdUnused",
+            false,
+        ))));
+        let watermark = std::sync::Arc::new(BodyContent::Paragraph(Box::new(picture(
+            "rIdWatermark",
+            false,
+        ))));
+        engine
+            .measure_content(&input, &unused, 468.0, None)
+            .unwrap();
+        engine
+            .measure_content(&input, &watermark, 468.0, Some("rId-default-header"))
+            .unwrap();
+        assert_eq!(fx301_registry_work().0, 0, "measurements reuse the base");
+        assert_eq!(owners(&mut engine, &input), cold_order);
+        assert_eq!(fx301_registry_work().0, 0);
         for entry in &engine.header_footer_cache {
             let owned_bytes = header_footer_cache_entry_bytes(
                 &entry.key,
@@ -17578,11 +20870,14 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(reference)));
-        let mut actual = crate::layout_document_with_reusable_engine(&mut engine, &input)
-            .unwrap()
-            .picture_draw_owners()
-            .to_vec();
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                reference,
+            ))));
+        // Each retried transaction starts an empty capture over one base.
+        let actual = owners(&mut engine, &input);
+        assert_eq!(fx301_registry_work().0, 0);
+        assert_eq!(actual, cold_order);
+        let mut actual = actual;
         actual.sort();
         assert_eq!(actual, expected);
         // A resolved related owner has its real story id, even with identical bytes.
@@ -17595,17 +20890,16 @@ mod tests {
             input.images.insert(
                 format!("rId-first-header\0{id}"),
                 ImageData {
-                    data: vec![1, 2, 3, 4],
+                    data: vec![1, 2, 3, 4].into(),
                     content_type: "image/png".into(),
                 },
             );
             expected.push((id.into(), Some("rId-first-header".into())));
         }
         expected.sort();
-        let mut actual = crate::layout_document_with_reusable_engine(&mut engine, &input)
-            .unwrap()
-            .picture_draw_owners()
-            .to_vec();
+        let actual = owners(&mut engine, &input);
+        assert_eq!(actual, fresh_order(&input));
+        let mut actual = actual;
         actual.sort();
         assert_eq!(actual, expected);
         input.images.remove("rId-default-header\0rIdWatermark");
@@ -17635,7 +20929,9 @@ mod tests {
         let mut input = make_input_with_text("");
         input.document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:del w:id="0" w:author="A"><w:fldSimple w:instr="SEQ Figure"><w:r><w:delText>DELETED-OLD</w:delText></w:r></w:fldSimple></w:del><w:ins w:id="1" w:author="A"><w:fldSimple w:instr="SEQ Figure"><w:r><w:t>REVISION-OLD</w:t></w:r></w:fldSimple></w:ins><w:fldSimple w:instr="SEQ Figure"><w:r><w:t>REGISTERED-OLD</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#).unwrap();
         let original_xml = input.document.to_xml().unwrap();
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         for (_, _, revision) in &mut paragraph.revisions {
@@ -17960,7 +21256,9 @@ mod tests {
                 .collect::<String>()
         };
         assert_eq!(text(&initial), "78");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs[0].content = vec![RunContent::Field(Field::new(r"SEQ Figure \r 20", "OLD"))];
@@ -17993,7 +21291,9 @@ mod tests {
         let mut input = make_input_with_text("");
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="REF target \p"><w:r><w:t>OLD-BEFORE</w:t></w:r></w:fldSimple><w:bookmarkStart w:id="1" w:name="target"/><w:r><w:t>TARGET</w:t></w:r><w:bookmarkEnd w:id="1"/><w:fldSimple w:instr="REF target \p"><w:r><w:t>OLD-AFTER</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
         input.document = CT_Document::from_xml(xml).unwrap();
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         let mut locked = Field::new(r"REF missing \p", "LOCKED");
@@ -18049,7 +21349,9 @@ mod tests {
         );
         let unchanged = evaluate_sequence_fields(&input).unwrap();
         assert_eq!(snapshot, unchanged);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph
@@ -18115,7 +21417,9 @@ mod tests {
     #[test]
     fn sequence_snapshot_counts_hidden_sources_and_preserves_ancestor_locks_and_cached_results() {
         let mut input = make_input_with_text("");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         paragraph.runs.clear();
@@ -18176,7 +21480,9 @@ mod tests {
             snapshot.source_field_context(FieldSource { node, index: 5 }),
             None
         );
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             unreachable!()
         };
         let RunContent::Field(outer) = &mut paragraph.runs[3].content[0] else {
@@ -18259,7 +21565,7 @@ mod tests {
     fn fx232_nested_controls_keep_inner_revision_colour_and_first_visible_bar() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="A"><w:r><w:t/></w:r></w:ins><w:sdt><w:sdtContent><w:del w:id="2" w:author="B"><w:r><w:delText>deleted</w:delText></w:r></w:del></w:sdtContent></w:sdt><w:ins w:id="3" w:author="A"><w:sdt><w:sdtContent><w:r><w:t>inserted</w:t></w:r><w:moveTo w:id="4" w:author="C"><w:r><w:t>moved</w:t></w:r></w:moveTo></w:sdtContent></w:sdt></w:ins></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("paragraph");
         };
         let projected = project_paragraph_runs(paragraph, RevisionView::Tracked);
@@ -18315,7 +21621,7 @@ mod tests {
             <w:r><w:t>Z</w:t></w:r>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
 
@@ -18339,7 +21645,7 @@ mod tests {
             <w:r><w:t>tail</w:t></w:r>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("control document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
 
@@ -18407,7 +21713,7 @@ mod tests {
             );
             let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes())
                 .expect("revision document parses");
-            let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
                 panic!("expected paragraph");
             };
 
@@ -18448,7 +21754,7 @@ mod tests {
             <w:ins w:id="1" w:author="Ada"><w:moveTo w:id="2" w:author="Ben"><w:r><w:t>nested</w:t></w:r></w:moveTo></w:ins>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         for view in [RevisionView::Accepted, RevisionView::Tracked] {
@@ -18467,7 +21773,7 @@ mod tests {
           </w:sdtContent></w:sdt>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
 
@@ -18491,7 +21797,7 @@ mod tests {
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
         let mut input = make_input_with_text("");
         input.document = document;
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -18566,7 +21872,7 @@ mod tests {
 
         assert_eq!(bookmark_text(&input, "bad"), None);
         assert_eq!(bookmark_text(&input, "empty").as_deref(), Some(""));
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[1] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[1].as_ref() else {
             panic!("expected target paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -18712,7 +22018,9 @@ mod tests {
         </w:p></w:body></w:document>"#;
         let mut document =
             rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         paragraph.hyperlinks[0].rel_id = Some("rId2".to_owned());
@@ -18750,7 +22058,9 @@ mod tests {
         </w:p></w:body></w:document>"#;
         let mut document =
             rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &mut document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         paragraph.remove_comment_anchors(&[5]);
@@ -18767,7 +22077,7 @@ mod tests {
             <w:del w:id="2" w:author="Ben"><w:r><w:delText>old</w:delText></w:r></w:del>
         </w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         assert_eq!(
@@ -18799,7 +22109,7 @@ mod tests {
         assert!(document_has_wrapping_drawing(&input));
 
         input.revision_view = RevisionView::Tracked;
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -18832,7 +22142,7 @@ mod tests {
         let mut input = make_input_with_text("");
         input.document = document;
         input.revision_view = RevisionView::Tracked;
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -18893,7 +22203,8 @@ mod tests {
 
         let mut accepted_input = input.clone();
         accepted_input.revision_view = RevisionView::Accepted;
-        let BodyContent::Paragraph(accepted_paragraph) = &accepted_input.document.body.content[0]
+        let BodyContent::Paragraph(accepted_paragraph) =
+            accepted_input.document.body.content[0].as_ref()
         else {
             panic!("expected paragraph");
         };
@@ -19029,7 +22340,7 @@ mod tests {
             );
             let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes())
                 .expect("nested revision document parses");
-            let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
                 panic!("expected paragraph");
             };
             assert_eq!(
@@ -19062,7 +22373,7 @@ mod tests {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:sdt><w:sdtContent><w:r><w:rPr><w:rPrChange w:id="3" w:author="Ada"><w:rPr><w:b/></w:rPr></w:rPrChange></w:rPr><w:t>controlled property</w:t></w:r></w:sdtContent></w:sdt></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml)
             .expect("controlled property revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         assert_eq!(
@@ -19128,7 +22439,7 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Ada"><w:r><w:t>added note</w:t></w:r></w:ins><w:del w:id="2" w:author="Ben"><w:r><w:delText>removed note</w:delText></w:r></w:del></w:p></w:body></w:document>"#,
         )
         .expect("note paragraph parses");
-        let BodyContent::Paragraph(paragraph) = &changed_note.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = changed_note.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         input.footnotes.as_mut().expect("footnote stream").footnotes[0].paragraphs =
@@ -19166,7 +22477,7 @@ mod tests {
     fn property_only_revisions_mark_the_tracked_paragraph() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:pPrChange w:id="1" w:author="Ada"><w:pPr><w:jc w:val="right"/></w:pPr></w:pPrChange></w:pPr><w:r><w:t>current</w:t></w:r></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         assert!(paragraph_has_visible_revision(paragraph));
@@ -19177,7 +22488,7 @@ mod tests {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Ada"/></w:p><w:p><w:ins w:id="2" w:author="Ben"><w:r><w:t/></w:r></w:ins></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision document parses");
         for content in &document.body.content {
-            let BodyContent::Paragraph(paragraph) = content else {
+            let BodyContent::Paragraph(paragraph) = content.as_ref() else {
                 panic!("expected paragraph");
             };
             assert!(!paragraph_has_visible_revision(paragraph));
@@ -19394,7 +22705,9 @@ mod tests {
         let restored = retained.as_mut().unwrap().layout(&input).unwrap();
         assert_layout_results_equal(&modern, &restored);
         // Floating tables retain their separately resolved anchor placement.
-        let BodyContent::Table(table) = &mut input.document.body.content[0] else {
+        let BodyContent::Table(table) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("table")
         };
         table.properties.as_mut().unwrap().float_position =
@@ -19427,7 +22740,7 @@ mod tests {
                 );
                 oxml_layout::FontFile {
                     family: family.to_owned(),
-                    data,
+                    data: data.into(),
                 }
             })
             .collect()
@@ -19463,8 +22776,7 @@ mod tests {
         engine.layout(&input).expect("prime caller-font layout");
         assert_eq!(engine.paragraph_cache_counts(), (0, 1));
 
-        let last = input.fonts[0]
-            .data
+        let last = Arc::make_mut(&mut input.fonts[0].data)
             .last_mut()
             .expect("generated font has padding");
         *last ^= 1;
@@ -19486,8 +22798,7 @@ mod tests {
         engine.layout(&input).expect("prime caller-font layout");
         let mut source = Some(engine);
 
-        let last = input.fonts[0]
-            .data
+        let last = Arc::make_mut(&mut input.fonts[0].data)
             .last_mut()
             .expect("generated font has padding");
         *last ^= 1;
@@ -19501,7 +22812,9 @@ mod tests {
     fn hyphenation_input(enabled: bool, language: Option<&str>, suppressed: bool) -> LayoutInput {
         let mut input = make_input_with_text("representation");
         input.automatic_hyphenation = enabled;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -19541,7 +22854,9 @@ mod tests {
     fn rtl_first_rich_paragraph_keeps_hyphenatable_english_in_visual_order() {
         let mut input = make_input_with_text("");
         input.automatic_hyphenation = true;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         let mut arabic = CT_R::new("العربية");
@@ -19604,7 +22919,9 @@ mod tests {
     fn explicit_rtl_hyphenatable_latin_spans_keep_resolved_even_level_order() {
         let mut input = make_input_with_text("ABC 123");
         input.automatic_hyphenation = true;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -19650,7 +22967,9 @@ mod tests {
     #[test]
     fn right_to_left_paragraph_resolves_start_alignment_and_indents_from_the_right() {
         let mut input = make_input_with_text("123 العربية");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -19724,7 +23043,9 @@ mod tests {
     #[test]
     fn run_level_direction_override_shapes_the_exact_source_span() {
         let mut input = make_input_with_text("");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -19766,7 +23087,7 @@ mod tests {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:bidi w:val="0"/></w:pPr><w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:rtl/><w:lang w:val="en-US" w:bidi="ar-SA"/></w:rPr><w:t>99</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
         let mut input = make_input_with_text("");
         input.document = rdocx_oxml::CT_Document::from_xml(xml).expect("field document parses");
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph")
         };
         let media = MediaRegistry::new(&input.images);
@@ -19811,7 +23132,9 @@ mod tests {
 
         let mut input =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 100.0, 40.0, 5.0);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -19833,7 +23156,7 @@ mod tests {
         pages.content = vec![RunContent::Field(Field::new("NUMPAGES", "ABC"))];
         paragraph.runs = vec![page, pages, drawing];
 
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph")
         };
         let media = MediaRegistry::new(&input.images);
@@ -19887,7 +23210,9 @@ mod tests {
         // Equal plain field values retain their own policy and old Text paint
         // beside a genuine rich sibling, with one global assembly ordinal set.
         let mut mixed = input.clone();
-        let BodyContent::Paragraph(paragraph) = &mut mixed.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut mixed.document.body.content[0])
+        else {
             unreachable!()
         };
         let drawing = paragraph.runs.pop().unwrap();
@@ -19904,7 +23229,7 @@ mod tests {
         }
         paragraph.runs.push(CT_R::new(" العربية  "));
         paragraph.runs.push(drawing);
-        let BodyContent::Paragraph(paragraph) = &mixed.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = mixed.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let (block, _, _) = layout_paragraph_with_source_and_direction(
@@ -19985,7 +23310,9 @@ mod tests {
     #[test]
     fn word_positioned_runs_keep_logical_order_with_visual_origins() {
         let mut input = make_input_with_text("");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -20036,7 +23363,9 @@ mod tests {
     #[test]
     fn absent_word_bidi_infers_one_rtl_base_for_reordering_alignment_and_indents() {
         let mut input = make_input_with_text("");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -20135,7 +23464,9 @@ mod tests {
         );
 
         let mut field = hyphenation_input(true, Some("en-US"), false);
-        let BodyContent::Paragraph(paragraph) = &mut field.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut field.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.runs[0].content = vec![RunContent::Field(Field::new("DATE", "representation"))];
@@ -20172,7 +23503,8 @@ mod tests {
         table.rows.push(row);
         let mut input = make_input_with_text("");
         input.automatic_hyphenation = true;
-        input.document.body.content = vec![BodyContent::Table(Box::new(table))];
+        input.document.body.content =
+            vec![std::sync::Arc::new(BodyContent::Table(Box::new(table)))];
 
         let text = output_text(&deterministic_layout(&input));
         assert!(text.iter().any(|item| item == "-"), "{text:?}");
@@ -20313,7 +23645,7 @@ mod tests {
         input.images.insert(
             "rId-default-header\0rIdWatermark".to_owned(),
             ImageData {
-                data: vec![1, 2, 3, 4],
+                data: vec![1, 2, 3, 4].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -20376,11 +23708,11 @@ mod tests {
         }
         input.document.body.content.insert(
             0,
-            BodyContent::Paragraph({
+            std::sync::Arc::new(BodyContent::Paragraph({
                 let mut paragraph = CT_P::new();
                 paragraph.add_run("inserted body source");
                 Box::new(paragraph)
-            }),
+            })),
         );
         let (warm, warm_sources) = engine
             .layout_with_provenance(&input)
@@ -20445,11 +23777,10 @@ mod tests {
         let mut first_section_end = CT_P::new();
         first_section_end.add_run("authored section with shared variants");
         first_section_end.properties.get_or_insert_default().sect_pr = Some(inherited_section);
-        inherited_input
-            .document
-            .body
-            .content
-            .insert(0, BodyContent::Paragraph(Box::new(first_section_end)));
+        inherited_input.document.body.content.insert(
+            0,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(first_section_end))),
+        );
         let mut inherited_engine = Engine::new_deterministic().expect("bundled fonts load");
         inherited_engine
             .layout_with_provenance(&inherited_input)
@@ -20485,12 +23816,13 @@ mod tests {
             );
         });
         assert_header_footer_context_miss(&base, "media bytes", |input| {
-            input
+            let image = input
                 .images
                 .get_mut("rId-default-header\0rIdWatermark")
-                .expect("watermark image")
-                .data
-                .push(5);
+                .expect("watermark image");
+            let mut grown = image.data.to_vec();
+            grown.push(5);
+            image.data = grown.into();
         });
         assert_header_footer_context_miss(&base, "watermark", |input| {
             input.headers.insert(
@@ -20529,7 +23861,7 @@ mod tests {
             let (family, data) = oxml_layout::bundled_fonts::bundled_font_data()[0];
             input.fonts.push(oxml_layout::FontFile {
                 family: family.to_owned(),
-                data: data.to_vec(),
+                data: data.to_vec().into(),
             });
         });
 
@@ -20628,7 +23960,9 @@ mod tests {
             hdr_ftr_type: HdrFtrType::Default,
             rel_id: "rIdHeader".to_owned(),
         });
-        let BodyContent::Paragraph(prefix) = &mut failing_input.document.body.content[0] else {
+        let BodyContent::Paragraph(prefix) =
+            std::sync::Arc::make_mut(&mut failing_input.document.body.content[0])
+        else {
             panic!("prefix paragraph");
         };
         prefix.properties.get_or_insert_default().sect_pr = Some(section);
@@ -20647,7 +23981,7 @@ mod tests {
         failing_input.document.body.add_paragraph(later);
         failing_input.fonts.push(oxml_layout::FontFile {
             family: invalid_family.to_owned(),
-            data: invalid_bytes,
+            data: invalid_bytes.into(),
         });
         let mut failing = Engine::with_font_manager(FontManager::new_with_fonts(vec![(
             valid_family.to_owned(),
@@ -20787,7 +24121,7 @@ mod tests {
     #[test]
     fn word_projection_leaves_break_segmentation_to_shared_layout() {
         let input = make_input_with_text("financial planning");
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let media = MediaRegistry::new(&input.images);
@@ -20927,7 +24261,9 @@ mod tests {
     #[test]
     fn rich_mixed_script_paragraph_retains_conditional_hyphenation() {
         let mut input = hyphenation_input(true, Some("en-US"), false);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         let mut arabic = CT_R::new(" العربية");
@@ -20953,7 +24289,9 @@ mod tests {
     fn one_mixed_text_node_uses_each_effective_word_language_slot() {
         let text = "Latin العربية 你好";
         let mut input = make_input_with_text(text);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.runs[0].properties = Some(rdocx_oxml::properties::CT_RPr {
@@ -21092,7 +24430,7 @@ mod tests {
         let data = cjk_word_metric_font_bytes();
         fm.load_additional_fonts(&[oxml_layout::FontFile {
             family: "Noto Sans SC".into(),
-            data: data.clone(),
+            data: data.clone().into(),
         }]);
         let id = fm.resolve_font(Some("Noto Sans SC"), false, false).unwrap();
         assert_eq!(fm.font_data(id).unwrap().data.as_ref(), data.as_slice());
@@ -21261,7 +24599,9 @@ mod tests {
                     make_input_with_text("")
                 };
                 if wrapped {
-                    let BodyContent::Paragraph(target) = &mut input.document.body.content[0] else {
+                    let BodyContent::Paragraph(target) =
+                        std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                    else {
                         panic!("paragraph")
                     };
                     let drawing = target.runs.pop().unwrap();
@@ -21271,7 +24611,9 @@ mod tests {
                     input.document = source.clone();
                 }
                 if exact {
-                    let BodyContent::Paragraph(target) = &mut input.document.body.content[0] else {
+                    let BodyContent::Paragraph(target) =
+                        std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                    else {
                         panic!("paragraph")
                     };
                     let properties = target.properties.as_mut().unwrap();
@@ -21280,7 +24622,7 @@ mod tests {
                 }
                 input.fonts = vec![oxml_layout::FontFile {
                     family: "Noto Sans SC".into(),
-                    data: cjk_word_metric_font_bytes(),
+                    data: cjk_word_metric_font_bytes().into(),
                 }];
                 let output = deterministic_layout(&input);
                 let runs = multilingual_runs(&output);
@@ -21469,7 +24811,9 @@ mod tests {
             .expect("cold layout succeeds");
         let after_cold = warm_engine.paragraph_cache_counts();
 
-        let BodyContent::Paragraph(changed) = &mut input.document.body.content[1] else {
+        let BodyContent::Paragraph(changed) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[1])
+        else {
             panic!("second body item is a paragraph");
         };
         changed.runs[0].content = vec![RunContent::Text(rdocx_oxml::text::CT_Text::new(
@@ -21496,7 +24840,8 @@ mod tests {
     fn paragraph_and_table_fingerprint_collisions_require_typed_equality() {
         let first = make_input_with_text("first collision candidate");
         let second = make_input_with_text("second collision candidate");
-        let BodyContent::Paragraph(second_paragraph) = &second.document.body.content[0] else {
+        let BodyContent::Paragraph(second_paragraph) = second.document.body.content[0].as_ref()
+        else {
             panic!("body item is a paragraph");
         };
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
@@ -21518,7 +24863,7 @@ mod tests {
         first.document.body.add_table(safe_table("first table"));
         let mut second = make_input_with_text("before first table");
         second.document.body.add_table(safe_table("second table"));
-        let BodyContent::Table(second_table) = &second.document.body.content[1] else {
+        let BodyContent::Table(second_table) = second.document.body.content[1].as_ref() else {
             panic!("body item is a table");
         };
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
@@ -21614,7 +24959,9 @@ mod tests {
             paragraph.add_run(&format!("note cache paragraph {index:03}"));
             input.document.body.add_paragraph(paragraph);
         }
-        let BodyContent::Paragraph(reference) = &mut input.document.body.content[20] else {
+        let BodyContent::Paragraph(reference) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[20])
+        else {
             panic!("note reference belongs to a paragraph");
         };
         let mut marker = CT_R::new("");
@@ -21657,7 +25004,9 @@ mod tests {
             for (styled, position) in [(false, 0), (true, 0), (false, 4), (true, 4), (true, -4)] {
                 let mut input = note_reference_cache_input(stream, false);
                 input.document.body.content = vec![input.document.body.content[20].clone()];
-                let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                else {
                     unreachable!()
                 };
                 let marker = paragraph.runs.last_mut().unwrap();
@@ -21741,7 +25090,9 @@ mod tests {
         engine.layout(&input).expect("cold note layout succeeds");
         assert_eq!(engine.paragraph_cache_counts(), (0, 700));
 
-        let BodyContent::Paragraph(reference) = &mut input.document.body.content[20] else {
+        let BodyContent::Paragraph(reference) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[20])
+        else {
             panic!("note reference belongs to a paragraph");
         };
         reference.runs.last_mut().expect("marker run").content = vec![RunContent::FootnoteRef {
@@ -21909,7 +25260,7 @@ mod tests {
             .body
             .content
             .iter_mut()
-            .filter_map(|content| match content {
+            .filter_map(|content| match std::sync::Arc::make_mut(content) {
                 BodyContent::Paragraph(paragraph) => Some(paragraph),
                 BodyContent::Table(_) | BodyContent::ContentControl(_) | BodyContent::RawXml(_) => {
                     None
@@ -21975,15 +25326,16 @@ mod tests {
         let mut input = mixed_editor_input();
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
         engine.layout(&input).expect("mixed cold layout");
-        let BodyContent::Table(changed) = input
-            .document
-            .body
-            .content
-            .iter_mut()
-            .filter(|content| matches!(content, BodyContent::Table(_)))
-            .nth(7)
-            .expect("eighth mixed table")
-        else {
+        let BodyContent::Table(changed) = std::sync::Arc::make_mut(
+            input
+                .document
+                .body
+                .content
+                .iter_mut()
+                .filter(|content| matches!(content.as_ref(), BodyContent::Table(_)))
+                .nth(7)
+                .expect("eighth mixed table"),
+        ) else {
             panic!("mixed body item is a table");
         };
         changed.rows[0].cells[0].paragraphs_mut()[0].runs[0].content = vec![RunContent::Text(
@@ -22036,11 +25388,10 @@ mod tests {
             let mut input = make_input_with_text("safe cached suffix");
             let mut engine = Engine::new_deterministic().expect("bundled fonts load");
             engine.layout(&input).expect("prime safe suffix");
-            input
-                .document
-                .body
-                .content
-                .insert(0, BodyContent::Paragraph(Box::new(unsafe_paragraph)));
+            input.document.body.content.insert(
+                0,
+                std::sync::Arc::new(BodyContent::Paragraph(Box::new(unsafe_paragraph))),
+            );
 
             let warm = engine.layout(&input).expect("warm unsafe-prefix layout");
             let cold = Engine::new_deterministic()
@@ -22082,7 +25433,9 @@ mod tests {
     fn warm_relayout_rebinds_font_tables_and_ids_to_the_current_result() {
         let mut input = make_input_with_text("font identity changes");
         {
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("body paragraph");
             };
             paragraph.runs[0]
@@ -22093,7 +25446,9 @@ mod tests {
 
         let mut warm_engine = Engine::new_deterministic().expect("bundled fonts load");
         warm_engine.layout(&input).expect("prime warm font state");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("body paragraph");
         };
         paragraph.runs[0]
@@ -22113,7 +25468,9 @@ mod tests {
     #[test]
     fn warm_relayout_canonicalizes_the_same_fonts_in_new_resolution_order() {
         let mut input = make_input_with_text("first family");
-        let BodyContent::Paragraph(first) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("body paragraph");
         };
         first.runs[0].properties.get_or_insert_default().font_ascii = Some("Carlito".to_owned());
@@ -22136,6 +25493,92 @@ mod tests {
             .expect("cold reordered layout");
         assert_eq!(format!("{warm:?}"), format!("{cold:?}"));
         assert_eq!(format!("{:?}", warm.fonts), format!("{:?}", cold.fonts));
+    }
+
+    #[test]
+    fn fx306_cached_pages_require_final_font_map() {
+        fn paragraph(text: &str, family: &str) -> BodyContent {
+            let mut paragraph = CT_P::new();
+            paragraph
+                .add_run(text)
+                .properties
+                .get_or_insert_default()
+                .font_ascii = Some(family.to_owned());
+            BodyContent::Paragraph(Box::new(paragraph))
+        }
+        let mut input = make_input_with_text("Opening paragraph");
+        for index in 0..150 {
+            input
+                .document
+                .body
+                .content
+                .push(std::sync::Arc::new(paragraph(
+                    &format!("Body paragraph {index}, long enough to wrap at the page width."),
+                    "Carlito",
+                )));
+        }
+        input
+            .document
+            .body
+            .content
+            .push(std::sync::Arc::new(paragraph(
+                "Last in a second family",
+                "Caladea",
+            )));
+        let last = input.document.body.content.len() - 1;
+        let cold = |input: &LayoutInput| {
+            Engine::new_deterministic()
+                .expect("bundled fonts load")
+                .layout(input)
+                .expect("cold layout")
+        };
+        let mut engine = Engine::new_deterministic().expect("bundled fonts load");
+        let first = engine.layout(&input).expect("first layout");
+        assert!(first.pages.len() >= 3, "{}", first.pages.len());
+        let map = |engine: &Engine| {
+            engine
+                .restart_cache
+                .as_ref()
+                .expect("restart record retained")
+                .result_font_ids
+                .clone()
+        };
+        let first_map = map(&engine);
+        assert_eq!(first_map.len(), first.fonts.len());
+
+        // Same final font map: compatible restart stays positive.
+        input.document.body.content[last] =
+            std::sync::Arc::new(paragraph("Last in the same second family", "Caladea"));
+        let warm = engine.layout(&input).expect("warm layout");
+        assert_eq!(format!("{warm:?}"), format!("{:?}", cold(&input)));
+        assert_eq!(map(&engine), first_map);
+        assert!(Arc::ptr_eq(&first.pages[0], &warm.pages[0]));
+
+        // The second family leaves, so the final map differs. Output still
+        // equals cold, and no retained final page from the old map returns.
+        let held = format!("{:?}", warm.pages);
+        input.document.body.content[last] =
+            std::sync::Arc::new(paragraph("Last now in the first family", "Carlito"));
+        let changed = engine.layout(&input).expect("changed map layout");
+        assert_eq!(format!("{changed:?}"), format!("{:?}", cold(&input)));
+        assert_ne!(map(&engine), first_map);
+        assert!(!Arc::ptr_eq(&warm.pages[0], &changed.pages[0]));
+        // The held pages, shared with the retained record that this layout
+        // remapped, read exactly as they did before it.
+        assert_eq!(format!("{:?}", warm.pages), held);
+
+        // The map's vector capacity is charged with the restart record.
+        let mut cache = engine
+            .restart_cache
+            .take()
+            .expect("restart record retained");
+        let before = restart_cache_bytes(&cache);
+        let capacity = cache.result_font_ids.capacity();
+        cache.result_font_ids.reserve_exact(capacity + 1_000);
+        assert_eq!(
+            restart_cache_bytes(&cache) - before,
+            (cache.result_font_ids.capacity() - capacity) * std::mem::size_of::<FontId>()
+        );
     }
 
     #[test]
@@ -22180,7 +25623,7 @@ mod tests {
         input.images.insert(
             "rIdImage".to_owned(),
             crate::input::ImageData {
-                data: vec![1, 2, 3],
+                data: vec![1, 2, 3].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -22197,7 +25640,8 @@ mod tests {
             family: "Embedded".to_owned(),
             data: oxml_layout::bundled_fonts::bundled_font_data()[0]
                 .1
-                .to_vec(),
+                .to_vec()
+                .into(),
         });
         let warm = warm_engine.layout(&input).expect("warm font mutation");
         let cold = Engine::new_deterministic()
@@ -22211,7 +25655,7 @@ mod tests {
         )
         .expect("contextual paragraphs parse");
         for content in &contextual.body.content {
-            let BodyContent::Paragraph(paragraph) = content else {
+            let BodyContent::Paragraph(paragraph) = content.as_ref() else {
                 continue;
             };
             assert!(!paragraph_is_cache_safe(paragraph, &input.styles));
@@ -22232,7 +25676,9 @@ mod tests {
         assert_eq!(source_engine.paragraph_cache_counts(), (0, 2));
 
         let mut receiver_input = source_input.clone();
-        let BodyContent::Paragraph(second) = &mut receiver_input.document.body.content[1] else {
+        let BodyContent::Paragraph(second) =
+            std::sync::Arc::make_mut(&mut receiver_input.document.body.content[1])
+        else {
             panic!("second body paragraph");
         };
         second.runs[0].content[0] =
@@ -22305,7 +25751,7 @@ mod tests {
         changed.images.insert(
             "rIdImage".to_owned(),
             crate::input::ImageData {
-                data: vec![1, 2, 3],
+                data: vec![1, 2, 3].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -22349,7 +25795,7 @@ mod tests {
         let mut changed = base.clone();
         changed.fonts.push(oxml_layout::FontFile {
             family: "Changed".to_owned(),
-            data: vec![1, 2, 3],
+            data: vec![1, 2, 3].into(),
         });
         assert_rejected("fonts", changed);
 
@@ -22369,7 +25815,7 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:wps="http://schemas.microsoft.com/office/word/2010/wordprocessingShape" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><w:body><w:p><w:r><w:t>ordinary text</w:t></w:r><w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor behindDoc="0"><wp:positionH relativeFrom="column"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="914400" cy="457200"/><wp:docPr id="1" name="Shape"/><a:graphic><a:graphicData><wps:wsp><wps:spPr><a:prstGeom prst="rect"/></wps:spPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></mc:Choice></mc:AlternateContent></w:r></w:p></w:body></w:document>"#,
         )
         .expect("AlternateContent drawing parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("body paragraph");
         };
         assert!(!paragraph.runs[1].alt_drawings.is_empty());
@@ -22396,11 +25842,10 @@ mod tests {
         input.document.body.content.insert(0, moved);
         let mut inserted = CT_P::new();
         inserted.add_run("new paragraph");
-        input
-            .document
-            .body
-            .content
-            .insert(1, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            1,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let (layout, sources) = engine
             .layout_with_provenance(&input)
             .expect("warm provenance layout");
@@ -22416,7 +25861,7 @@ mod tests {
                 let path = &sources[span.node.get() as usize - 1];
                 assert_eq!(path.story, WordStory::Document);
                 let BodyContent::Paragraph(paragraph) =
-                    &input.document.body.content[path.children[0]]
+                    input.document.body.content[path.children[0]].as_ref()
                 else {
                     panic!("source path resolves to a body paragraph");
                 };
@@ -22465,11 +25910,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("inserted before heading");
-        input
-            .document
-            .body
-            .content
-            .insert(0, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            0,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let warm = engine
             .layout_with_provenance(&input)
             .expect("warm heading layout");
@@ -22487,7 +25931,9 @@ mod tests {
     #[test]
     fn complex_heading_rebinds_rich_line_and_reflow_sources() {
         let mut input = make_input_with_text("العنوان المخزن");
-        if let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] {
+        if let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        {
             paragraph.properties = Some(CT_PPr {
                 style_id: Some("Heading1".to_owned()),
                 ..CT_PPr::default()
@@ -22495,7 +25941,7 @@ mod tests {
         } else {
             panic!("expected paragraph")
         }
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!("paragraph checked above")
         };
         let media = MediaRegistry::new(&input.images);
@@ -22546,7 +25992,7 @@ mod tests {
     #[test]
     fn cached_header_rebinds_hyphenated_reflow_sources() {
         let input = hyphenation_input(true, Some("en-US"), false);
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("expected paragraph")
         };
         let media = MediaRegistry::new(&input.images);
@@ -22744,7 +26190,9 @@ mod tests {
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
         engine.layout(&input).expect("initial layout succeeds");
 
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[357] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[357])
+        else {
             panic!("edited block is a paragraph")
         };
         paragraph.add_run(" changed");
@@ -22788,15 +26236,715 @@ mod tests {
             retained.fingerprint(),
             paragraph_fingerprint(candidate_paragraph)
         );
-        assert!(!retained.matches_memoized(&candidate, 0, &mut memo));
+        assert!(!retained.matches_memoized(&Arc::new(candidate.clone()), 0, &mut memo, 0, None));
         assert_eq!(memo.computations(), 1);
 
         let mut changed_text = candidate_paragraph.clone();
         changed_text.add_run("fingerprint miss");
         let changed_text = BodyContent::Paragraph(changed_text);
         let mut fingerprint_miss_memo = RestartBodyIdentityMemo::new(1);
-        assert!(!retained.matches_memoized(&changed_text, 0, &mut fingerprint_miss_memo));
+        assert!(!retained.matches_memoized(
+            &Arc::new(changed_text),
+            0,
+            &mut fingerprint_miss_memo,
+            0,
+            None
+        ));
         assert_eq!(fingerprint_miss_memo.computations(), 0);
+    }
+
+    /// Plain paragraphs and plain tables, one paragraph with run italic.
+    fn fx300_restart_plain_input() -> LayoutInput {
+        let mut input = make_input_with_text("fx300 restart 00");
+        for index in 1..30 {
+            if index % 7 == 0 {
+                input
+                    .document
+                    .body
+                    .add_table(safe_table(&format!("fx300 table {index:02}")));
+            } else {
+                let mut paragraph = CT_P::new();
+                paragraph.add_run(&format!("fx300 restart {index:02}"));
+                if index == 3 {
+                    paragraph.runs[0].properties = Some(CT_RPr {
+                        italic: Some(false),
+                        ..CT_RPr::default()
+                    });
+                }
+                input.document.body.add_paragraph(paragraph);
+            }
+        }
+        input
+    }
+
+    #[test]
+    fn fx300_restart_owner_success_fallback_and_sorted_storage() {
+        let mut input = fx300_restart_plain_input();
+        let blocks = input.document.body.content.len();
+        let mut engine = Engine::new_deterministic().unwrap();
+        let cold = engine.layout(&input).unwrap();
+        assert!(engine.restart_cache.is_some());
+        // The first layout runs the old writer once per block.
+        assert_eq!(engine.restart_identity_memo_computations(), blocks);
+
+        // Same live owners: all three traversals match.
+        let warm = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&cold, &warm);
+        assert_eq!(engine.last_rebuilt_page_range, Some(0..0));
+        let warm_writes = engine.restart_identity_memo_computations();
+
+        // A detached middle edit: the prefix and suffix still match.
+        set_body_paragraph_text(&mut input, 12, "fx300 restart edited");
+        let edited = engine.layout(&input).unwrap();
+        assert_layout_results_equal(
+            &edited,
+            &Engine::new_deterministic().unwrap().layout(&input).unwrap(),
+        );
+        let edited_writes = engine.restart_identity_memo_computations();
+
+        // A fingerprint-equal serialized change keeps exact bytes authoritative.
+        let BodyContent::Paragraph(language) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[3])
+        else {
+            panic!("block 3 is a paragraph");
+        };
+        language.runs[0].properties.as_mut().unwrap().italic = None;
+        let changed_language = engine.layout(&input).unwrap();
+        assert_layout_results_equal(
+            &changed_language,
+            &Engine::new_deterministic().unwrap().layout(&input).unwrap(),
+        );
+        let language_writes = engine.restart_identity_memo_computations();
+
+        // Equal-new owners: equal values in new allocations, old ones dead.
+        let mut equal_new = fx300_restart_plain_input();
+        set_body_paragraph_text(&mut equal_new, 12, "fx300 restart edited");
+        let BodyContent::Paragraph(language) =
+            std::sync::Arc::make_mut(&mut equal_new.document.body.content[3])
+        else {
+            panic!("block 3 is a paragraph");
+        };
+        language.runs[0].properties.as_mut().unwrap().italic = None;
+        drop(input);
+        let renewed = engine.layout(&equal_new).unwrap();
+        assert_layout_results_equal(&changed_language, &renewed);
+        assert_eq!(engine.last_rebuilt_page_range, Some(0..0));
+        let equal_new_writes = engine.restart_identity_memo_computations();
+
+        // A page-note retry runs a second transaction, but old eligibility
+        // disables retained-context reuse there. Negative control only.
+        let mut retry = fx300_restart_plain_input();
+        retry.note_defaults[0] = Some(rdocx_oxml::document::CT_NoteProperties {
+            num_restart: Some("eachPage".to_owned()),
+            ..Default::default()
+        });
+        assert!(input_uses_page_note_restart(&retry));
+        let mut retry_engine = Engine::new_deterministic().unwrap();
+        let retried = retry_engine.layout(&retry).unwrap();
+        assert_layout_results_equal(
+            &retried,
+            &Engine::new_deterministic().unwrap().layout(&retry).unwrap(),
+        );
+        let retry_writes = retry_engine.restart_identity_memo_computations();
+
+        // A reference second pass also runs a second transaction. Its old
+        // retained-context rule disables restart reuse in both transactions,
+        // so it is a second negative eligibility control. No positive retry
+        // activation is claimed.
+        let mut reference = fx300_restart_plain_input();
+        let styleref = rdocx_oxml::CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr=" STYLEREF Heading1 "><w:r><w:t>x</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        reference
+            .document
+            .body
+            .content
+            .push(Arc::clone(&styleref.body.content[0]));
+        assert!(document_has_ref_projection(&reference));
+        let mut reference_engine = Engine::new_deterministic().unwrap();
+        let reference_cold = reference_engine.layout(&reference).unwrap();
+        let reference_warm = reference_engine.layout(&reference).unwrap();
+        assert_layout_results_equal(&reference_cold, &reference_warm);
+        let reference_writes = reference_engine.restart_identity_memo_computations();
+
+        if restart_owner_backing_request_reservation().is_none() {
+            assert!(engine.restart_owner_rows.is_none());
+        } else {
+            // Work, after every semantic result above: the old writer runs only
+            // for nonplain, changed or not-proved owners.
+            assert_eq!(
+                (
+                    warm_writes,
+                    edited_writes,
+                    language_writes,
+                    equal_new_writes,
+                    retry_writes,
+                    reference_writes
+                ),
+                (1, 2, 1, blocks, 2 * blocks, 2 * (blocks + 1))
+            );
+
+            // GREEN-only: sidecar rows, traversal counts and owner-proof states.
+            let input = fx300_restart_plain_input();
+            let mut engine = Engine::new_deterministic().unwrap();
+            engine.layout(&input).unwrap();
+            let rows = engine.restart_owner_rows.as_ref().unwrap();
+            let plain = (0..blocks).filter(|index| *index != 3).collect::<Vec<_>>();
+            assert_eq!(
+                rows.iter().map(|(ordinal, _)| *ordinal).collect::<Vec<_>>(),
+                plain
+            );
+            for (ordinal, owner) in rows {
+                let strong = owner.upgrade().unwrap();
+                assert!(Arc::ptr_eq(&strong, &input.document.body.content[*ordinal]));
+            }
+            FX300_RESTART_ROW_SEARCHES.set(0);
+            FX300_RESTART_ROW_HITS.set(0);
+            FX300_RESTART_ROW_SEARCH_COMPARISONS.set(0);
+            FX300_RESTART_ROW_SEAL_COMPARISONS.set(0);
+            engine.layout(&input).unwrap();
+            // Each search is a binary search over the 29 sealed rows, at most
+            // ceil(log2 29) + 1 comparisons, and the replacement seals once.
+            let per_search = 29usize.next_power_of_two().ilog2() as usize + 1;
+            let comparisons = FX300_RESTART_ROW_SEARCH_COMPARISONS.get();
+            // Every search compares at least once, at most ceil(log2 29) + 1 times.
+            assert!(
+                FX300_RESTART_ROW_SEARCHES.get() <= comparisons
+                    && comparisons <= FX300_RESTART_ROW_SEARCHES.get() * per_search,
+                "{comparisons} matcher comparisons"
+            );
+            assert_eq!(FX300_RESTART_ROW_SEAL_COMPARISONS.get(), 28);
+            // Block 3 searches once, then its computed slot skips the rows.
+            assert_eq!(
+                (
+                    FX300_RESTART_ROW_SEARCHES.get(),
+                    FX300_RESTART_ROW_HITS.get()
+                ),
+                (30 + 29 + 29, 29 * 3)
+            );
+        }
+
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("fx300 owner");
+        let owner = Arc::new(BodyContent::Paragraph(Box::new(paragraph)));
+        let retained =
+            RestartBodyEntry::for_content(owner.as_ref(), RevisionView::Accepted).unwrap();
+        let rows = vec![(0, Arc::downgrade(&owner))];
+        let mut memo = RestartBodyIdentityMemo::new(1);
+        assert!(retained.matches_memoized(&owner, 0, &mut memo, 0, Some(&rows)));
+        assert_eq!(memo.computations(), 0);
+        // A computed slot keeps its old bytes and does not consult the rows.
+        let mut computed = RestartBodyIdentityMemo::new(1);
+        assert!(computed.identity(0, &owner).is_some());
+        let searches = FX300_RESTART_ROW_SEARCHES.get();
+        assert!(retained.matches_memoized(&owner, 0, &mut computed, 0, Some(&rows)));
+        assert_eq!(FX300_RESTART_ROW_SEARCHES.get(), searches);
+        // An unserializable slot stays a failure even with a live row.
+        let mut failed = RestartBodyIdentityMemo::new(1);
+        failed.slots[0] = RestartBodyIdentitySlot::Unserializable;
+        assert!(!retained.matches_memoized(&owner, 0, &mut failed, 0, Some(&rows)));
+        // A missing slot never reaches the rows.
+        let mut missing = RestartBodyIdentityMemo::new(1);
+        assert!(!retained.matches_memoized(&owner, 5, &mut missing, 0, Some(&rows)));
+        assert_eq!(missing.computations(), 0);
+        // Equal-new, wrong ordinal and duplicate rows all run the writer.
+        let equal_new = Arc::new(owner.as_ref().clone());
+        for (candidate, rows) in [
+            (&equal_new, rows.clone()),
+            (&owner, vec![(1, Arc::downgrade(&owner))]),
+            (
+                &owner,
+                vec![(0, Arc::downgrade(&owner)), (0, Arc::downgrade(&owner))],
+            ),
+        ] {
+            let mut memo = RestartBodyIdentityMemo::new(1);
+            assert!(retained.matches_memoized(candidate, 0, &mut memo, 0, Some(&rows)));
+            assert_eq!(memo.computations(), 1);
+        }
+        // A dead owner runs the writer against the current equal value.
+        let dead = Arc::downgrade(&owner);
+        drop(owner);
+        let mut memo = RestartBodyIdentityMemo::new(1);
+        assert!(retained.matches_memoized(&equal_new, 0, &mut memo, 0, Some(&[(0, dead)])));
+        assert_eq!(memo.computations(), 1);
+
+        // Producer remap: prefix kept, suffix moved, fresh middle, one sort.
+        let anchor = Arc::new(BodyContent::Paragraph(Box::new(CT_P::new())));
+        let weak = || Arc::downgrade(&anchor);
+        let old = [0, 1, 2, 5, 6, 7]
+            .into_iter()
+            .map(|ordinal| (ordinal, weak()))
+            .collect::<Vec<_>>();
+        FX300_RESTART_ROW_REMAPS.set(0);
+        FX300_RESTART_ROW_SEAL_COMPARISONS.set(0);
+        let produced =
+            restart_owner_rows_for_replacement(Some(old), 3, 3, 8, 10, vec![(4, weak())]).unwrap();
+        assert_eq!(FX300_RESTART_ROW_SEAL_COMPARISONS.get(), produced.len() - 1);
+        assert_eq!(
+            produced
+                .iter()
+                .map(|(ordinal, _)| *ordinal)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2, 4, 7, 8, 9]
+        );
+        assert_eq!(FX300_RESTART_ROW_REMAPS.get(), 6);
+        // Prefix priority over an overlapping suffix, the same allocation at
+        // two ordinals, then duplicate and impossible ranges refused.
+        let overlap = (0..5).map(|ordinal| (ordinal, weak())).collect::<Vec<_>>();
+        let produced =
+            restart_owner_rows_for_replacement(Some(overlap), 3, 3, 5, 3, Vec::new()).unwrap();
+        assert_eq!(
+            produced
+                .iter()
+                .map(|(ordinal, _)| *ordinal)
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+        assert!(Arc::ptr_eq(
+            &produced[0].1.upgrade().unwrap(),
+            &produced[2].1.upgrade().unwrap()
+        ));
+        assert!(
+            restart_owner_rows_for_replacement(
+                Some(vec![(1, weak())]),
+                2,
+                0,
+                4,
+                4,
+                vec![(1, weak())]
+            )
+            .is_none()
+        );
+        assert!(restart_owner_rows_for_replacement(None, 0, 6, 5, 5, Vec::new()).is_none());
+        assert!(restart_owner_rows_for_replacement(None, 0, 0, 3, 3, vec![(3, weak())]).is_none());
+
+        // The plain domain names every field. Each disqualifier is refused.
+        let plain_paragraph = || {
+            let mut paragraph = CT_P::new();
+            paragraph.add_run("plain");
+            paragraph
+        };
+        assert!(restart_owner_is_plain(&BodyContent::Paragraph(Box::new(
+            plain_paragraph()
+        ))));
+        assert!(restart_owner_is_plain(&BodyContent::Table(Box::new(
+            safe_table("plain")
+        ))));
+        let mut refused = Vec::new();
+        let mut value = plain_paragraph();
+        value.properties = Some(CT_PPr::default());
+        refused.push(BodyContent::Paragraph(Box::new(value)));
+        let mut value = plain_paragraph();
+        value.runs[0].properties = Some(CT_RPr::default());
+        refused.push(BodyContent::Paragraph(Box::new(value)));
+        let mut value = plain_paragraph();
+        value.extra_xml.push((0, b"<w:proofErr/>".to_vec()));
+        refused.push(BodyContent::Paragraph(Box::new(value)));
+        let field = rdocx_oxml::CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        refused.push(field.body.content[0].as_ref().clone());
+        let mut value = safe_table("nested");
+        value.rows[0].cells[0]
+            .content
+            .push(CellContent::Table(safe_table("inner")));
+        refused.push(BodyContent::Table(Box::new(value)));
+        let mut value = safe_table("row");
+        value.rows[0].table_property_exception = Some(b"<w:tblPrEx/>".to_vec());
+        refused.push(BodyContent::Table(Box::new(value)));
+        refused.push(BodyContent::RawXml(Box::new(b"<w:customXml/>".to_vec())));
+        // A grid with a tracked change record or a raw child is not plain.
+        let mut value = safe_table("grid change");
+        value.grid = Some(rdocx_oxml::table::CT_TblGrid {
+            grid_change_xml: Some(
+                br#"<w:tblGridChange w:id="1"><w:tblGrid/></w:tblGridChange>"#.to_vec(),
+            ),
+            ..Default::default()
+        });
+        refused.push(BodyContent::Table(Box::new(value)));
+        let mut value = safe_table("grid raw");
+        value.grid = Some(rdocx_oxml::table::CT_TblGrid {
+            extra_xml: vec![b"<w14:unknown/>".to_vec()],
+            ..Default::default()
+        });
+        refused.push(BodyContent::Table(Box::new(value)));
+        // Content control, revision, table control and malformed raw XML.
+        let parsed = rdocx_oxml::CT_Document::from_xml(
+            br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:sdt><w:sdtContent><w:p><w:r><w:t>control</w:t></w:r></w:p></w:sdtContent></w:sdt><w:p><w:ins w:id="1" w:author="R" w:date="2024-01-01T00:00:00Z"><w:r><w:t>tracked</w:t></w:r></w:ins></w:p></w:body></w:document>"#,
+        )
+        .unwrap();
+        let BodyContent::ContentControl(control) = parsed.body.content[0].as_ref() else {
+            panic!("slot 0 is a content control");
+        };
+        refused.push(parsed.body.content[0].as_ref().clone());
+        refused.push(parsed.body.content[1].as_ref().clone());
+        let mut value = safe_table("table control");
+        value
+            .content_controls
+            .push((0, 0, control.as_ref().clone()));
+        refused.push(BodyContent::Table(Box::new(value)));
+        let mut value = plain_paragraph();
+        value.extra_xml.push((0, b"<w:broken".to_vec()));
+        refused.push(BodyContent::Paragraph(Box::new(value)));
+        for (index, content) in refused.iter().enumerate() {
+            assert!(!restart_owner_is_plain(content), "refused case {index}");
+        }
+
+        // A real writer failure cannot follow layout validation. The single
+        // block writer serializes raw, control and field text verbatim, and
+        // its only fallible gate, Word owner admission, already ran on the
+        // whole document in prepared_semantic_layout_input. These nonplain
+        // owners all write successfully and none qualifies for a row.
+        let mut field_text = plain_paragraph();
+        field_text.runs[0].content = vec![RunContent::Field(rdocx_oxml::text::Field::new(
+            " PAGE \u{1} ",
+            "1\u{1}",
+        ))];
+        let mut unbound = plain_paragraph();
+        unbound.extra_xml.push((0, b"<zz:unbound/>".to_vec()));
+        for content in [
+            BodyContent::Paragraph(Box::new(field_text)),
+            BodyContent::Paragraph(Box::new(unbound)),
+        ] {
+            assert!(restart_body_identity(&content).is_some());
+            assert!(!restart_owner_is_plain(&content));
+        }
+
+        // A note failure after a successful writer is unreachable in layout:
+        // the transaction extracts every body paragraph's notes before any
+        // restart admission, and a plain owner has no Field to fail. This
+        // nonplain revision field writes, extracts and constructs an entry,
+        // and still gets no row.
+        let uri = format!("urn:{}", "u".repeat(400));
+        let runs = "<w:r><x:opaque/></w:r>".repeat(250);
+        let note_xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins xmlns:x="{uri}" w:id="1" w:author="Ada"><w:fldSimple w:instr="PAGE">{runs}</w:fldSimple></w:ins></w:p></w:body></w:document>"#
+        );
+        let note_document = CT_Document::from_xml(note_xml.as_bytes()).unwrap();
+        let note_owner = Arc::clone(&note_document.body.content[0]);
+        let BodyContent::Paragraph(note_paragraph) = note_owner.as_ref() else {
+            panic!("slot 0 is a paragraph");
+        };
+        let writer_ok = restart_body_identity(note_owner.as_ref()).is_some();
+        let notes_fail = paragraph_note_references(note_paragraph, RevisionView::Accepted).is_err();
+        let mut memo = RestartBodyIdentityMemo::new(1);
+        let entry = RestartBodyEntry::for_content_memoized(
+            &note_owner,
+            RevisionView::Accepted,
+            0,
+            &mut memo,
+        );
+        assert_eq!(
+            (writer_ok, notes_fail, entry.is_some(), memo.computations()),
+            (true, false, true, 1)
+        );
+        assert!(!restart_owner_is_plain(note_owner.as_ref()));
+    }
+
+    /// The checked logical request reservation for one shared owner backing,
+    /// computed independently of the production function.
+    fn fx300_independent_backing() -> usize {
+        let align = std::mem::align_of::<BodyContent>().max(8);
+        (16 + std::mem::size_of::<BodyContent>()).div_ceil(align) * align
+    }
+
+    fn fx300_independent_rows_charge(rows: &Vec<(usize, Weak<BodyContent>)>) -> usize {
+        std::mem::size_of::<Option<Vec<(usize, Weak<BodyContent>)>>>()
+            + rows.capacity() * std::mem::size_of::<(usize, Weak<BodyContent>)>()
+            + rows.len() * fx300_independent_backing()
+    }
+
+    fn fx300_payload_aggregate(engine: &Engine) -> usize {
+        engine.paragraph_cache_bytes
+            + engine.table_cache_bytes
+            + engine.header_footer_cache_bytes
+            + engine.pending_paragraph_cache_bytes
+            + engine.pending_table_cache_bytes
+            + engine.pending_header_footer_cache_bytes
+            + engine.restart_cache.as_ref().map_or(0, |cache| cache.bytes)
+    }
+
+    #[test]
+    fn fx300_restart_weak_charge_cow_and_lifecycle() {
+        let input = fx300_restart_plain_input();
+        let blocks = input.document.body.content.len();
+        let mut engine = Engine::new_deterministic().unwrap();
+        let cold = engine.layout(&input).unwrap();
+        if restart_owner_backing_request_reservation().is_none() {
+            assert!(engine.restart_owner_rows.is_none());
+            for owner in &input.document.body.content {
+                assert_eq!(Arc::weak_count(owner), 0);
+            }
+            return;
+        }
+        // Borrow only: a cloned row would be an added observer Weak.
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        assert_eq!(rows.len(), blocks - 1);
+        let charge = fx300_independent_rows_charge(rows);
+
+        // Weak effects on the caller's owners: one production Weak, no
+        // leaked temporary strong after a warm hit, get_mut refused,
+        // make_mut detaching without a deep clone, shared COW unchanged.
+        let warm = engine.layout(&input).unwrap();
+        assert_layout_results_equal(&cold, &warm);
+        let owned = input.clone();
+        for (ordinal, owner) in input.document.body.content.iter().enumerate() {
+            assert_eq!(Arc::strong_count(owner), 2, "input and its clone");
+            assert_eq!(Arc::weak_count(owner), usize::from(ordinal != 3));
+        }
+        drop(owned);
+        let mut unique = input.clone();
+        drop(input);
+        assert!(Arc::get_mut(&mut unique.document.body.content[0]).is_none());
+        assert!(Arc::get_mut(&mut unique.document.body.content[3]).is_some());
+        let before = Arc::as_ptr(&unique.document.body.content[0]);
+        set_body_paragraph_text(&mut unique, 0, "fx300 detached");
+        assert_ne!(Arc::as_ptr(&unique.document.body.content[0]), before);
+        assert_eq!(Arc::weak_count(&unique.document.body.content[0]), 0);
+        // The detached owner's row is now dead but still charged.
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        assert!(rows[0].1.upgrade().is_none());
+        assert_eq!(fx300_independent_rows_charge(rows), charge);
+        let detached = engine.layout(&unique).unwrap();
+        assert_layout_results_equal(
+            &detached,
+            &Engine::new_deterministic()
+                .unwrap()
+                .layout(&unique)
+                .unwrap(),
+        );
+        // The middle row now binds the new owner, and no production Weak
+        // still names the dead backing, so its last edge is gone.
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        assert!(Arc::ptr_eq(
+            &rows[0].1.upgrade().unwrap(),
+            &unique.document.body.content[0]
+        ));
+        assert!(
+            rows.iter()
+                .all(|(_, owner)| !std::ptr::addr_eq(owner.as_ptr(), before))
+        );
+
+        // A refused layout keeps its error and clears the optional rows.
+        let flow = "<w:p><w:r><w:t>CYCLE_FLOW</w:t></w:r></w:p>";
+        let plain_input = issue424_drawing_furniture_input("", flow);
+        let plain = crate::layout_document_deterministic_with_provenance(&plain_input).unwrap();
+        let baseline = issue424_positioned_text(&plain, "CYCLE_FLOW")[0].1;
+        let y = ((baseline - 10.0) * 20.0).round() as i32;
+        let footer = format!(
+            r#"<w:p><w:pPr><w:framePr w:w="2400" w:h="400" w:hRule="exact" w:hAnchor="margin" w:vAnchor="page" w:y="{y}" w:wrap="notBeside"/></w:pPr><w:r><w:t>CYCLE_FRAME</w:t></w:r></w:p>{flow}"#
+        );
+        let failing = issue424_drawing_furniture_input("", &footer);
+        let mut errors = Engine::new_deterministic().unwrap();
+        errors.layout(&unique).unwrap();
+        assert!(errors.restart_owner_rows.is_some());
+        let restart_before = errors.restart_cache.as_ref().map(|cache| cache.bytes);
+        let error = errors.layout(&failing).unwrap_err().to_string();
+        assert!(error.contains("repeats a non-stable state"), "{error}");
+        assert_eq!(
+            errors.restart_cache.as_ref().map(|cache| cache.bytes),
+            restart_before
+        );
+        let rows_after_failure = errors.restart_owner_rows.is_some();
+        let recovered = errors.layout(&unique).unwrap();
+        assert_layout_results_equal(&recovered, &detached);
+
+        // Six cache additions: old payload acceptance is unchanged, and the
+        // optional rows are kept at exact fit and dropped without slack.
+        let mut donor = Engine::new_deterministic().unwrap();
+        let mut donor_input = cacheable_header_footer_input("fx300 donor");
+        donor_input
+            .document
+            .body
+            .add_table(safe_table("fx300 donor table"));
+        donor.layout(&donor_input).unwrap();
+        let mut seam_rows = Vec::new();
+        for seam in 0..6 {
+            let mut seams = Engine::new_deterministic().unwrap();
+            seams.layout(&unique).unwrap();
+            let charge = fx300_independent_rows_charge(seams.restart_owner_rows.as_ref().unwrap());
+            let template = fx300_duplicate_entry(seams.paragraph_cache.front().unwrap(), "f");
+            let mut fill = fx300_duplicate_entry(&template, "fill");
+            fill.bytes = 40 * 1024 * 1024;
+            seams.publish_paragraph_cache_entry(fill);
+            seams.pending_paragraph_cache = Some(VecDeque::new());
+            seams.pending_table_cache = Some(VecDeque::new());
+            seams.pending_header_footer_cache = Some(VecDeque::new());
+            let slack = 1000;
+            let mut pending = fx300_duplicate_entry(&template, "pending");
+            pending.bytes = CACHE_MAX_BYTES - fx300_payload_aggregate(&seams) - charge - slack;
+            seams.stage_paragraph_cache_entry(pending);
+            assert_eq!(
+                fx300_payload_aggregate(&seams) + charge + slack,
+                CACHE_MAX_BYTES
+            );
+            let kept = seams.restart_owner_rows.is_some();
+            let payload = fx300_payload_aggregate(&seams);
+            let added = slack + 1;
+            match seam {
+                0 => {
+                    let mut entry = fx300_duplicate_entry(&template, "seam");
+                    entry.bytes = added;
+                    seams.publish_paragraph_cache_entry(entry);
+                }
+                1 => {
+                    let mut entry = fx300_duplicate_entry(&template, "seam");
+                    entry.bytes = added;
+                    seams.stage_paragraph_cache_entry(entry);
+                }
+                2 | 3 => {
+                    let mut entry = donor.table_cache.pop_front().unwrap_or_else(|| {
+                        donor.layout(&donor_input).unwrap();
+                        donor.table_cache.pop_front().unwrap()
+                    });
+                    donor.table_cache_bytes = 0;
+                    entry.bytes = added;
+                    if seam == 2 {
+                        seams.publish_table_cache_entry(entry);
+                    } else {
+                        seams.stage_table_cache_entry(entry);
+                    }
+                }
+                _ => {
+                    let mut entry = donor.header_footer_cache.pop_front().unwrap();
+                    donor.header_footer_cache_bytes = 0;
+                    entry.bytes = added;
+                    if seam == 4 {
+                        seams.publish_header_footer_cache_entry(entry);
+                    } else {
+                        seams.stage_header_footer_cache_entry(entry);
+                    }
+                }
+            }
+            // Payload admission accepted the addition exactly as before.
+            assert_eq!(fx300_payload_aggregate(&seams), payload + added);
+            seam_rows.push((kept, seams.restart_owner_rows.is_some()));
+        }
+
+        // Early public-wrapper errors: semantic preparation refuses before
+        // layout_inner runs. Each wrapper keeps its old error and clears only
+        // the optional rows.
+        let uri = format!("urn:{}", "u".repeat(400));
+        let runs = "<w:r><x:opaque/></w:r>".repeat(250);
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins xmlns:x="{uri}" w:id="1" w:author="Ada"><w:fldSimple w:instr="PAGE">{runs}</w:fldSimple></w:ins></w:p></w:body></w:document>"#
+        );
+        let mut early = make_input_with_text("");
+        early.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let expected_early = prepared_semantic_layout_input(&early)
+            .expect_err("preparation refuses before layout_inner")
+            .to_string();
+        let mut early_engine = Engine::new_deterministic().unwrap();
+        early_engine.layout(&unique).unwrap();
+        assert!(early_engine.restart_owner_rows.is_some());
+        let restart_before = early_engine.restart_cache.as_ref().map(|cache| cache.bytes);
+        assert_eq!(
+            early_engine.layout(&early).unwrap_err().to_string(),
+            expected_early
+        );
+        assert_eq!(
+            early_engine.restart_cache.as_ref().map(|cache| cache.bytes),
+            restart_before
+        );
+        let rows_after_early_layout = early_engine.restart_owner_rows.is_some();
+        let mut provenance_engine = Engine::new_deterministic().unwrap();
+        provenance_engine.layout_with_provenance(&unique).unwrap();
+        assert!(provenance_engine.restart_owner_rows.is_some());
+        assert_eq!(
+            provenance_engine
+                .layout_with_provenance(&early)
+                .unwrap_err()
+                .to_string(),
+            expected_early
+        );
+        let rows_after_early_provenance = provenance_engine.restart_owner_rows.is_some();
+
+        // Work and metadata after every semantic result above.
+        assert!(!rows_after_early_layout && !rows_after_early_provenance);
+        assert!(!rows_after_failure);
+        assert_eq!(seam_rows, vec![(true, false); 6]);
+
+        // GREEN-only: the production reservation and charge equal the
+        // independent target Layout relation.
+        let backing = restart_owner_backing_request_reservation().unwrap();
+        assert_eq!(backing, fx300_independent_backing());
+        assert!(backing >= 16 + std::mem::size_of::<BodyContent>());
+        assert_eq!(backing % std::mem::align_of::<BodyContent>().max(8), 0);
+        let rows = engine.restart_owner_rows.as_ref().unwrap();
+        assert_eq!(
+            restart_owner_rows_charge(rows),
+            Some(fx300_independent_rows_charge(rows))
+        );
+        assert_eq!(
+            restart_owner_rows_charge(&Vec::new()),
+            Some(std::mem::size_of::<Option<Vec<(usize, Weak<BodyContent>)>>>())
+        );
+
+        // The paragraph index shares the aggregate headroom left by payload
+        // and rows: exact fit admits, one byte less declines, rows stay.
+        let mut shared = Engine::new_deterministic().unwrap();
+        shared.layout(&unique).unwrap();
+        let template = fx300_duplicate_entry(shared.paragraph_cache.front().unwrap(), "f");
+        let mut fill = fx300_duplicate_entry(&template, "fill");
+        fill.bytes = 40 * 1024 * 1024;
+        shared.publish_paragraph_cache_entry(fill);
+        let index_charge = shared.paragraph_cache.len() * std::mem::size_of::<(u64, usize)>();
+        let rows_charge =
+            fx300_independent_rows_charge(shared.restart_owner_rows.as_ref().unwrap());
+        shared.pending_paragraph_cache = Some(VecDeque::new());
+        let mut pending = fx300_duplicate_entry(&template, "pending");
+        pending.bytes =
+            CACHE_MAX_BYTES - fx300_payload_aggregate(&shared) - rows_charge - index_charge;
+        shared.stage_paragraph_cache_entry(pending);
+        assert!(shared.restart_owner_rows.is_some());
+        shared.prepare_paragraph_lookup_index();
+        fx300_assert_complete_index(&shared);
+        let mut pending = fx300_duplicate_entry(&template, "pending");
+        pending.bytes = 1;
+        shared.stage_paragraph_cache_entry(pending);
+        shared.prepare_paragraph_lookup_index();
+        assert_eq!(shared.paragraph_lookup_index, Some(Vec::new()));
+        assert!(shared.restart_owner_rows.is_some());
+
+        // Compatible transfer moves the same rows with the Engine, a refusal
+        // leaves the donor's rows, and the receiver still hits them.
+        let rows_ptr = engine.restart_owner_rows.as_ref().unwrap().as_ptr();
+        let mut donor = Some(engine);
+        assert!(
+            Engine::take_if_compatible_with_word_pair_permission(
+                &mut donor,
+                &unique,
+                &[],
+                Some(true)
+            )
+            .is_none()
+        );
+        assert_eq!(
+            donor
+                .as_ref()
+                .unwrap()
+                .restart_owner_rows
+                .as_ref()
+                .unwrap()
+                .as_ptr(),
+            rows_ptr
+        );
+        let mut engine = Engine::take_if_compatible(&mut donor, &unique).unwrap();
+        assert_eq!(
+            engine.restart_owner_rows.as_ref().unwrap().as_ptr(),
+            rows_ptr
+        );
+        FX300_RESTART_ROW_HITS.set(0);
+        let transferred = engine.layout(&unique).unwrap();
+        assert_layout_results_equal(&transferred, &detached);
+        assert!(FX300_RESTART_ROW_HITS.get() > 0);
+        assert_eq!(engine.restart_identity_memo_computations(), 1);
+
+        // A permission change releases the rows and their dead backings.
+        engine.set_word_open_type_pair_permission(Some(true));
+        assert!(engine.restart_owner_rows.is_none());
     }
 
     #[test]
@@ -22850,11 +26998,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("inserted before shared payloads");
-        input
-            .document
-            .body
-            .content
-            .insert(0, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            0,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let warm = engine
             .layout_with_provenance(&input)
             .expect("warm shared layout");
@@ -23125,7 +27272,7 @@ mod tests {
             .document
             .body
             .content
-            .insert(0, BodyContent::Table(Box::new(table)));
+            .insert(0, std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         let mut table_engine = Engine::new_deterministic().expect("bundled fonts load");
         table_engine
             .layout_with_provenance(&table_input)
@@ -23349,11 +27496,10 @@ mod tests {
             custom_mark: None,
         }];
         note_paragraph.runs.push(note_run);
-        input
-            .document
-            .body
-            .content
-            .insert(1, BodyContent::Paragraph(Box::new(note_paragraph)));
+        input.document.body.content.insert(
+            1,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(note_paragraph))),
+        );
         let warm_insert = engine.layout(&input).expect("warm insertion layout");
         let cold_insert = Engine::new_deterministic()
             .expect("bundled fonts load")
@@ -23422,7 +27568,7 @@ mod tests {
                     .document
                     .body
                     .content
-                    .push(BodyContent::Table(Box::new(table)));
+                    .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
                 let mut engine = Engine::new_deterministic().expect("bundled fonts load");
                 if provenance {
                     engine.layout_with_provenance(&input).unwrap();
@@ -23433,11 +27579,10 @@ mod tests {
 
                 let mut inserted = CT_P::new();
                 inserted.add_run("inserted before table");
-                input
-                    .document
-                    .body
-                    .content
-                    .insert(0, BodyContent::Paragraph(Box::new(inserted)));
+                input.document.body.content.insert(
+                    0,
+                    std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+                );
                 for expected_hits in 1..=2 {
                     let mut fresh = Engine::new_deterministic().expect("bundled fonts load");
                     let (warm, cold) = if provenance {
@@ -23465,9 +27610,8 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(safe_nested_table(
-                "cached outer cell",
-                "cached nested cell",
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                safe_nested_table("cached outer cell", "cached nested cell"),
             ))));
         let mut engine = Engine::new_deterministic().expect("bundled fonts load");
         let cold = engine.layout(&input).expect("cold table layout");
@@ -23482,11 +27626,10 @@ mod tests {
             .expect("prime sourced table cache");
         let mut inserted = CT_P::new();
         inserted.add_run("inserted before table");
-        provenance_input
-            .document
-            .body
-            .content
-            .insert(1, BodyContent::Paragraph(Box::new(inserted)));
+        provenance_input.document.body.content.insert(
+            1,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let (provenance_layout, sources) = provenance_engine
             .layout_with_provenance(&provenance_input)
             .expect("warm sourced table layout");
@@ -23523,9 +27666,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Table(Box::new(safe_table(&format!(
-                    "table {index}"
-                )))));
+                .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                    safe_table(&format!("table {index}")),
+                ))));
         }
         let mut bounded_engine = Engine::new_deterministic().expect("bundled fonts load");
         bounded_engine
@@ -23589,7 +27732,12 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w14="http://schemas.microsoft.com/office/word/2010/wordml"><w:body><w:tbl><w:tr w:rsidR="00A1B2C3" w:rsidTr="00A1B2C4" w14:paraId="1A2B3C4D"><w:tc><w:p><w:r><w:t>identified row</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>"#,
         )
         .expect("identified row document parses");
-        let Some(BodyContent::Table(mut identified_row)) = document.body.content.into_iter().next()
+        let Some(BodyContent::Table(mut identified_row)) = document
+            .body
+            .content
+            .into_iter()
+            .next()
+            .map(std::sync::Arc::unwrap_or_clone)
         else {
             panic!("identified row table parses");
         };
@@ -23653,6 +27801,7 @@ mod tests {
         let mut input = make_input_with_text("");
         input.document.body.content = (0..paragraph_count)
             .map(|index| BodyContent::Paragraph(Box::new(page_spanning_prose_paragraph(index))))
+            .map(std::sync::Arc::new)
             .collect();
         input.core_properties = Some(rdocx_oxml::core_properties::CoreProperties {
             title: Some("Issue 67 page-spanning prose".to_owned()),
@@ -23665,7 +27814,9 @@ mod tests {
     }
 
     fn change_page_spanning_paragraph(input: &mut LayoutInput, index: usize, revision: usize) {
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[index] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[index])
+        else {
             panic!("page-spanning body entry is a paragraph");
         };
         let RunContent::Text(text) = &mut paragraph.runs[0].content[0] else {
@@ -23781,7 +27932,9 @@ mod tests {
 
         input.document.body.content.insert(
             160,
-            BodyContent::Paragraph(Box::new(page_spanning_prose_paragraph(999))),
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                page_spanning_prose_paragraph(999),
+            ))),
         );
         let warm_insert = engine.layout(&input).expect("warm insertion");
         let fresh_insert = Engine::new_deterministic()
@@ -23814,7 +27967,9 @@ mod tests {
         use rdocx_oxml::header_footer::{CT_HdrFtr, HdrFtrRef};
 
         let mut input = page_spanning_prose_restart_input(175);
-        let BodyContent::Paragraph(split) = &mut input.document.body.content[9] else {
+        let BodyContent::Paragraph(split) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[9])
+        else {
             panic!("split body entry is a paragraph");
         };
         let mut marker = CT_R::new("");
@@ -24020,7 +28175,9 @@ mod tests {
     #[test]
     fn restart_candidate_uses_available_aggregate_cache_budget() {
         let mut input = make_input_with_text("aggregate candidate");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("body entry is a paragraph");
         };
         paragraph.properties = Some(CT_PPr {
@@ -24092,11 +28249,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("ordinary inserted paragraph");
-        input
-            .document
-            .body
-            .content
-            .insert(640, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            640,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let warm_insert = engine.layout(&input).expect("warm insertion");
         assert!(
             engine.page_layout_invocation_count() <= 3,
@@ -24148,11 +28304,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("ordinary inserted paragraph");
-        input
-            .document
-            .body
-            .content
-            .insert(640, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            640,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let (warm_insert, warm_insert_sources) = engine
             .layout_with_provenance(&input)
             .expect("warm sourced insertion");
@@ -24191,11 +28346,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("inserted paragraph shifts every later source path");
-        input
-            .document
-            .body
-            .content
-            .insert(640, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            640,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let (warm, warm_sources) = engine
             .layout_with_provenance(&input)
             .expect("warm sourced insertion");
@@ -24240,11 +28394,10 @@ mod tests {
         set_body_paragraph_text(&mut input, 640, "ordinary prose before enter");
         let mut after_enter = CT_P::new();
         after_enter.add_run("ordinary prose after enter");
-        input
-            .document
-            .body
-            .content
-            .insert(641, BodyContent::Paragraph(Box::new(after_enter)));
+        input.document.body.content.insert(
+            641,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(after_enter))),
+        );
         let (warm_enter, warm_enter_sources) = engine
             .layout_with_provenance(&input)
             .expect("warm sourced Enter");
@@ -24334,7 +28487,9 @@ mod tests {
         };
 
         let mut numbered = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut numbered.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut numbered.document.body.content[20])
+        else {
             panic!("numbered body entry is a paragraph");
         };
         paragraph.properties.get_or_insert_default().num_id = Some(1);
@@ -24342,7 +28497,9 @@ mod tests {
 
         for instruction in ["PAGE", "DATE", "REF missing", "UNSUPPORTED"] {
             let mut field = restart_input();
-            let BodyContent::Paragraph(paragraph) = &mut field.document.body.content[20] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut field.document.body.content[20])
+            else {
                 panic!("field body entry is a paragraph");
             };
             let mut run = CT_R::new("");
@@ -24352,7 +28509,9 @@ mod tests {
         }
 
         let mut drawing = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut drawing.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut drawing.document.body.content[20])
+        else {
             panic!("drawing body entry is a paragraph");
         };
         let mut run = CT_R::new("");
@@ -24364,14 +28523,17 @@ mod tests {
         assert_no_checkpoints("drawing", drawing);
 
         let mut raw = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut raw.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut raw.document.body.content[20])
+        else {
             panic!("raw body entry is a paragraph");
         };
         paragraph.extra_xml.push((0, br#"<w:unknown/>"#.to_vec()));
         assert_no_checkpoints("raw child", raw);
 
         let mut foreign_bookmark = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut foreign_bookmark.document.body.content[20]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut foreign_bookmark.document.body.content[20])
         else {
             panic!("bookmark body entry is a paragraph");
         };
@@ -24393,7 +28555,7 @@ mod tests {
         ] {
             let mut duplicate_bookmark = restart_input();
             let BodyContent::Paragraph(paragraph) =
-                &mut duplicate_bookmark.document.body.content[20]
+                std::sync::Arc::make_mut(&mut duplicate_bookmark.document.body.content[20])
             else {
                 panic!("bookmark body entry is a paragraph");
             };
@@ -24404,7 +28566,8 @@ mod tests {
         }
 
         let mut nested_bookmark = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut nested_bookmark.document.body.content[20]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut nested_bookmark.document.body.content[20])
         else {
             panic!("bookmark body entry is a paragraph");
         };
@@ -24415,7 +28578,8 @@ mod tests {
         assert_no_checkpoints("non-empty bookmark root", nested_bookmark);
 
         let mut trailing_bookmark = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut trailing_bookmark.document.body.content[20]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut trailing_bookmark.document.body.content[20])
         else {
             panic!("bookmark body entry is a paragraph");
         };
@@ -24426,7 +28590,8 @@ mod tests {
         assert_no_checkpoints("trailing bookmark raw", trailing_bookmark);
 
         let mut stale_raw_before = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut stale_raw_before.document.body.content[20]
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut stale_raw_before.document.body.content[20])
         else {
             panic!("bookmark body entry is a paragraph");
         };
@@ -24439,13 +28604,15 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><x:bookmarkStart xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main" x:id="7" x:name="target"/><w:r><w:t>text</w:t></w:r><x:bookmarkEnd xmlns:x="http://schemas.openxmlformats.org/wordprocessingml/2006/main" x:id="7"/></w:p></w:body></w:document>"#,
         )
         .expect("locally aliased bookmarks parse");
-        let BodyContent::Paragraph(aliased) = &aliased.body.content[0] else {
+        let BodyContent::Paragraph(aliased) = aliased.body.content[0].as_ref() else {
             panic!("aliased bookmark body entry is a paragraph");
         };
         assert!(paragraph_bookmark_raw_is_exact(aliased));
 
         let mut multilingual = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut multilingual.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut multilingual.document.body.content[20])
+        else {
             panic!("multilingual body entry is a paragraph");
         };
         paragraph.runs[0].content = vec![RunContent::Text(rdocx_oxml::text::CT_Text::new(
@@ -24490,7 +28657,9 @@ mod tests {
                 },
             ),
         ] {
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[index] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[index])
+            else {
                 panic!("related story reference belongs to a paragraph");
             };
             let mut run = CT_R::new("");
@@ -24551,7 +28720,9 @@ mod tests {
                 r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:{kind} w:id="1" w:author="Reviewer"><w:r><w:rPr><w:rFonts w:ascii="FX232 Caller" w:hAnsi="FX232 Caller"/></w:rPr><w:t xml:space="preserve">{text}</w:t></w:r></w:{kind}></w:p></w:body></w:document>"#
             );
             let mut document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
-            let BodyContent::Paragraph(paragraph) = document.body.content.remove(0) else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::unwrap_or_clone(document.body.content.remove(0))
+            else {
                 panic!("paragraph");
             };
             *paragraph
@@ -24560,7 +28731,9 @@ mod tests {
         input.revision_view = RevisionView::Tracked;
         input.fonts.push(oxml_layout::FontFile {
             family: "FX232 Caller".into(),
-            data: include_bytes!("../../oxml-layout/fonts/Selawik-Regular.ttf").to_vec(),
+            data: include_bytes!("../../oxml-layout/fonts/Selawik-Regular.ttf")
+                .to_vec()
+                .into(),
         });
         let mut engine = Engine::new_deterministic().unwrap();
         for changed in [false, true] {
@@ -24592,7 +28765,7 @@ mod tests {
                 assert!(
                     warm.fonts
                         .iter()
-                        .any(|font| font.data.as_ref() == input.fonts[0].data.as_slice()),
+                        .any(|font| font.data.as_ref() == &*input.fonts[0].data),
                     "actual caller font must shape revised related stories"
                 );
                 let mut note_fragments = 0;
@@ -24661,7 +28834,7 @@ mod tests {
                 }
                 if unused {
                     for entry in &mut input.document.body.content {
-                        if let BodyContent::Paragraph(paragraph) = entry {
+                        if let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(entry) {
                             for run in &mut paragraph.runs {
                                 run.content.retain(|content| {
                                     !matches!(content, RunContent::EndnoteRef { .. })
@@ -24869,7 +29042,9 @@ mod tests {
         use rdocx_oxml::footnotes::{CT_Footnote, NoteType};
 
         let mut input = related_story_restart_input(700);
-        let BodyContent::Paragraph(last) = &mut input.document.body.content[699] else {
+        let BodyContent::Paragraph(last) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[699])
+        else {
             panic!("last body entry is a paragraph");
         };
         let mut marker = CT_R::new("");
@@ -24932,7 +29107,7 @@ mod tests {
         input.footnotes = None;
         input.endnotes = None;
         for content in &mut input.document.body.content {
-            let BodyContent::Paragraph(paragraph) = content else {
+            let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(content) else {
                 continue;
             };
             for run in &mut paragraph.runs {
@@ -25030,7 +29205,9 @@ mod tests {
         use rdocx_oxml::footnotes::{CT_Footnote, CT_Footnotes, NoteType};
 
         let mut input = make_input_with_text("body carrying a long note");
-        let BodyContent::Paragraph(first) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("first body entry is a paragraph");
         };
         let mut marker = CT_R::new("");
@@ -25075,7 +29252,9 @@ mod tests {
     }
 
     fn set_body_paragraph_text(input: &mut LayoutInput, index: usize, text: &str) {
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[index] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[index])
+        else {
             panic!("body entry is a paragraph");
         };
         paragraph.runs[0].content = vec![RunContent::Text(rdocx_oxml::text::CT_Text {
@@ -25086,7 +29265,9 @@ mod tests {
 
     fn substituted_restart_input() -> LayoutInput {
         let mut input = restart_input();
-        let BodyContent::Paragraph(fields) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(fields) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("body entry is a paragraph");
         };
         for (instruction, display) in [
@@ -25098,7 +29279,9 @@ mod tests {
             run.content = vec![RunContent::Field(Field::new(instruction, display))];
             fields.runs.push(run);
         }
-        let BodyContent::Paragraph(target) = &mut input.document.body.content[100] else {
+        let BodyContent::Paragraph(target) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[100])
+        else {
             panic!("body entry is a paragraph");
         };
         assert!(target.insert_bookmark_start(0, 46, "destination"));
@@ -25216,7 +29399,9 @@ mod tests {
         ));
 
         fn set_field_page_family(input: &mut LayoutInput, family: &str) {
-            let BodyContent::Paragraph(fields) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(fields) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("body entry is a paragraph");
             };
             for run in &mut fields.runs {
@@ -25339,6 +29524,7 @@ mod tests {
                 outlines: Vec::new(),
                 checkpoints: Vec::new(),
                 font_trace: Vec::new(),
+                result_font_ids: Vec::new(),
                 bytes: 0,
             };
             mutate(&mut candidate);
@@ -25369,6 +29555,9 @@ mod tests {
         });
         assert_capacity_rejected("font trace vector capacity is charged", |cache| {
             cache.font_trace = Vec::with_capacity(over_limit::<FontId>());
+        });
+        assert_capacity_rejected("result font map capacity is charged", |cache| {
+            cache.result_font_ids = Vec::with_capacity(over_limit::<FontId>());
         });
         assert_capacity_rejected("body payload capacity is charged", |cache| {
             cache.body.push(RestartBodyEntry::Paragraph {
@@ -25545,7 +29734,8 @@ mod tests {
         );
 
         let note_source = make_input_with_footnote(&["note in table"]);
-        let BodyContent::Paragraph(note_paragraph) = &note_source.document.body.content[0] else {
+        let BodyContent::Paragraph(note_paragraph) = note_source.document.body.content[0].as_ref()
+        else {
             panic!("note source is a paragraph");
         };
         let mut note_table_input = make_input_with_text("before note table");
@@ -25558,7 +29748,9 @@ mod tests {
         assert_fallback("note-bearing table", note_table_input);
 
         let mut sections = restart_input();
-        let BodyContent::Paragraph(first) = &mut sections.document.body.content[20] else {
+        let BodyContent::Paragraph(first) =
+            std::sync::Arc::make_mut(&mut sections.document.body.content[20])
+        else {
             panic!("paragraph");
         };
         first.properties.get_or_insert_default().sect_pr = Some(CT_SectPr::default_letter());
@@ -25572,7 +29764,9 @@ mod tests {
         assert_fallback("page background", background);
 
         let mut field = restart_input();
-        let BodyContent::Paragraph(paragraph) = &mut field.document.body.content[20] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut field.document.body.content[20])
+        else {
             panic!("paragraph");
         };
         let mut field_run = CT_R::new("");
@@ -25635,11 +29829,10 @@ mod tests {
 
         let mut inserted = CT_P::new();
         inserted.add_run("inserted stable line");
-        input
-            .document
-            .body
-            .content
-            .insert(60, BodyContent::Paragraph(Box::new(inserted)));
+        input.document.body.content.insert(
+            60,
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(inserted))),
+        );
         let warm_insert = engine.layout(&input).expect("warm insertion");
         let cold_insert = Engine::new_deterministic()
             .expect("bundled fonts load")
@@ -25661,11 +29854,11 @@ mod tests {
             .expect("prime sourced restart state");
         input.document.body.content.insert(
             60,
-            BodyContent::Paragraph({
+            std::sync::Arc::new(BodyContent::Paragraph({
                 let mut paragraph = CT_P::new();
                 paragraph.add_run("inserted sourced line");
                 Box::new(paragraph)
-            }),
+            })),
         );
         let (warm_insert, warm_insert_sources) = sourced_engine
             .layout_with_provenance(&input)
@@ -25745,7 +29938,9 @@ mod tests {
             valid_bytes.to_vec(),
         )]));
         let mut failing_input = make_input_with_text("cache-safe successful prefix");
-        let BodyContent::Paragraph(prefix) = &mut failing_input.document.body.content[0] else {
+        let BodyContent::Paragraph(prefix) =
+            std::sync::Arc::make_mut(&mut failing_input.document.body.content[0])
+        else {
             panic!("prefix paragraph");
         };
         prefix.runs[0].properties.get_or_insert_default().font_ascii =
@@ -25754,9 +29949,11 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(safe_nested_table(
-                "staged outer before failure",
-                "staged nested before failure",
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(
+                safe_nested_table(
+                    "staged outer before failure",
+                    "staged nested before failure",
+                ),
             ))));
         let mut later = CT_P::new();
         later
@@ -25767,7 +29964,7 @@ mod tests {
         failing_input.document.body.add_paragraph(later);
         failing_input.fonts.push(oxml_layout::FontFile {
             family: invalid_family.to_owned(),
-            data: invalid_bytes,
+            data: invalid_bytes.into(),
         });
         assert!(failing.layout(&failing_input).is_err());
         assert!(failing.paragraph_cache.is_empty());
@@ -25804,6 +30001,7 @@ mod tests {
                     revision_view: RevisionView::Accepted,
                     revision_style: crate::input::RevisionStyle::Plain,
                     doc_grid: None,
+                    allow_singleton_script: template.key.allow_singleton_script,
                 },
                 block: template.block.clone(),
                 diagnostics: template.diagnostics.clone(),
@@ -25912,12 +30110,20 @@ mod tests {
             grid_line_pitch_pt: None,
             paragraph_mark: None,
         }));
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("body paragraph");
         };
         let bytes = paragraph_cache_entry_bytes(paragraph, &block, Some(&paint), &[], 0);
         assert!(bytes > PARAGRAPH_CACHE_MAX_BYTES);
 
+        let source_permissions = {
+            let key = &engine
+                .paragraph_cache
+                .front()
+                .expect("actual template key retained")
+                .key;
+            key.allow_singleton_script
+        };
         engine.paragraph_cache.clear();
         engine.paragraph_cache_bytes = 0;
         engine.publish_paragraph_cache_entry(ParagraphCacheEntry {
@@ -25929,6 +30135,7 @@ mod tests {
                 revision_view: RevisionView::Accepted,
                 revision_style: crate::input::RevisionStyle::Plain,
                 doc_grid: None,
+                allow_singleton_script: source_permissions,
             },
             block: Arc::new(block),
             diagnostics: Vec::new(),
@@ -25992,7 +30199,7 @@ mod tests {
             .block
             .as_ref()
             .clone();
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("body paragraph");
         };
         let baseline = paragraph_cache_entry_bytes(paragraph, &block, Some(&paint), &[], 0);
@@ -26041,6 +30248,14 @@ mod tests {
         let bytes = paragraph_cache_entry_bytes(&paragraph, &block, Some(&paint), &[], 0);
         assert!(bytes > PARAGRAPH_CACHE_MAX_BYTES);
 
+        let source_permissions = {
+            let key = &engine
+                .paragraph_cache
+                .front()
+                .expect("actual template key retained")
+                .key;
+            key.allow_singleton_script
+        };
         engine.paragraph_cache.clear();
         engine.paragraph_cache_bytes = 0;
         engine.publish_paragraph_cache_entry(ParagraphCacheEntry {
@@ -26052,6 +30267,7 @@ mod tests {
                 revision_view: RevisionView::Accepted,
                 revision_style: crate::input::RevisionStyle::Plain,
                 doc_grid: None,
+                allow_singleton_script: source_permissions,
             },
             block,
             diagnostics: Vec::new(),
@@ -26330,7 +30546,7 @@ mod tests {
     fn accepted_and_tracked_views_record_projection_local_ranges() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>A</w:t></w:r><w:del w:id="1" w:author="Ada"><w:r><w:delText>B</w:delText></w:r></w:del><w:ins w:id="2" w:author="Ada"><w:r><w:t>C</w:t></w:r></w:ins></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("revision XML parses");
-        let BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
 
@@ -26377,10 +30593,316 @@ mod tests {
     }
 
     #[test]
+    fn fx395_ordinary_accepted_join_keeps_each_glyphs_original_paragraph_source() {
+        let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>P</w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>Z</w:t></w:r></w:p><w:p><w:r><w:rPr><w:strike/></w:rPr><w:t>Q</w:t></w:r></w:p></w:body></w:document>"#;
+        let document = rdocx_oxml::CT_Document::from_xml(xml).unwrap();
+        assert!(document.body.accepted_paragraph_joins_next(0));
+        let paragraphs = document.body.paragraphs().collect::<Vec<_>>();
+        assert_eq!(
+            paragraphs
+                .iter()
+                .map(|p| p.accepted_text())
+                .collect::<Vec<_>>(),
+            ["PZ", "Q"]
+        );
+        assert!(
+            paragraphs
+                .iter()
+                .flat_map(|p| p.source_runs())
+                .flat_map(|run| &run.content)
+                .all(|item| !matches!(item, RunContent::Field(_)))
+        );
+        let before = document.clone();
+        let bytes = document.to_xml().unwrap();
+        let mut input = make_input_with_text("");
+        input.document = document;
+        let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let glyphs = output
+            .layout
+            .pages
+            .iter()
+            .flat_map(|page| compatibility_page_elements(page))
+            .filter_map(|element| match element {
+                PositionedElement::Text(run) => Some(run),
+                _ => None,
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            glyphs
+                .iter()
+                .map(|run| run.text.as_str())
+                .collect::<String>(),
+            "PZQ"
+        );
+        for (label, body, start, end) in [("P", 0, 0, 1), ("Z", 0, 1, 2), ("Q", 1, 0, 1)] {
+            let run = glyphs
+                .iter()
+                .find(|run| run.text == label)
+                .expect("separate ordinary glyph formatting");
+            let source = run.source.expect("ordinary glyph is sourced");
+            let path = output.source_node(source.node);
+            assert!(
+                matches!(path, Some(WordSourcePath { story: WordStory::Document, children }) if children == &[body]),
+                "ordinary {label}: node={:?} path={path:?} chars={}..{} expected_body={body}",
+                source.node,
+                source.char_start,
+                source.char_end
+            );
+            assert_eq!(
+                (source.char_start, source.char_end),
+                (start, end),
+                "ordinary {label}: path={path:?}"
+            );
+        }
+        assert_eq!(input.document, before);
+        assert_eq!(input.document.to_xml().unwrap(), bytes);
+        eprintln!("F395_ORDINARY_JOIN real noField PZ/Q source/body/scalar/noMutation qualified");
+    }
+
+    #[test]
+    fn fx395_nested_fields_keep_computation_marks_drawing_and_join_source_axes() {
+        use rdocx_oxml::drawing::{CT_Drawing, CT_Inline};
+        let png = vec![
+            137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1,
+            8, 6, 0, 0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 8, 29, 99, 96, 96, 96,
+            248, 15, 0, 1, 4, 1, 0, 30, 115, 156, 64, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+        ];
+        let mut image = CT_R::new("");
+        image.content = vec![RunContent::Drawing(CT_Drawing {
+            inline: Some(CT_Inline::new("rIdF395Image", 127_000, 127_000)),
+            anchor: None,
+        })];
+        let mut image_xml = Vec::new();
+        image
+            .to_xml(&mut quick_xml::Writer::new(&mut image_xml))
+            .unwrap();
+        let image_xml = String::from_utf8(image_xml).unwrap();
+        for owner in ["sdt", "ins", "moveTo"] {
+            for joined in [false, true] {
+                for computed in [false, true] {
+                    let instruction = if computed { "PAGE" } else { "DATE" };
+                    let field = format!(
+                        r#"<w:fldSimple w:instr="{instruction}"><w:r><w:rPr><w:b w:val="0"/><w:i w:val="0"/></w:rPr><w:t>!</w:t></w:r><w:hyperlink r:id="rIdF395Link"><w:r><w:rPr><w:b w:val="0"/><w:i w:val="0"/></w:rPr><w:t>x</w:t></w:r></w:hyperlink></w:fldSimple>"#
+                    );
+                    let nested = if owner == "sdt" {
+                        format!("<w:sdt><w:sdtContent>{field}</w:sdtContent></w:sdt>")
+                    } else {
+                        format!(r#"<w:{owner} w:id="8" w:author="Ada">{field}</w:{owner}>"#)
+                    };
+                    let deleted_mark = if joined {
+                        r#"<w:del w:id="9" w:author="Ada"/>"#
+                    } else {
+                        ""
+                    };
+                    let xml = format!(
+                        r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body><w:p><w:pPr><w:rPr><w:b/><w:i/>{deleted_mark}</w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>P</w:t></w:r>{nested}{image_xml}<w:r><w:rPr><w:i/></w:rPr><w:t>Z</w:t></w:r></w:p><w:p><w:r><w:rPr><w:strike/></w:rPr><w:t>Q</w:t></w:r></w:p></w:body></w:document>"#
+                    );
+                    let document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
+                    assert_eq!(document.body.accepted_paragraph_joins_next(0), joined);
+                    let paragraph = document.body.paragraphs().next().unwrap();
+                    let paths = paragraph.accepted_run_paths();
+                    let physical = paths
+                        .iter()
+                        .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                        .collect::<Vec<_>>();
+                    let before = document.clone();
+                    let bytes = document.to_xml().unwrap();
+                    for preserve in [false, true] {
+                        let (view, boundaries) = if preserve {
+                            paragraph.accepted_view_with_field_owners()
+                        } else {
+                            (paragraph.accepted_view(), Vec::new())
+                        };
+                        let shape = view
+                            .runs
+                            .iter()
+                            .map(|run| {
+                                if run
+                                    .content
+                                    .iter()
+                                    .any(|item| matches!(item, RunContent::Field(_)))
+                                {
+                                    format!("Field({})", run.text())
+                                } else if run
+                                    .content
+                                    .iter()
+                                    .any(|item| matches!(item, RunContent::Drawing(_)))
+                                {
+                                    "Drawing".to_owned()
+                                } else {
+                                    run.text()
+                                }
+                            })
+                            .collect::<Vec<_>>();
+                        eprintln!(
+                            "F395_LAYOUT_SHAPE owner={owner} joined={joined} computed={computed} preserve={preserve} shape={shape:?} links={:?} boundaries={boundaries:?}",
+                            view.hyperlinks
+                        );
+                        assert_eq!(shape, ["P", "!", "x", "Drawing", "Z"]);
+                        assert_eq!(view.runs.iter().map(CT_R::text).collect::<String>(), "P!xZ");
+                        assert_eq!(view.hyperlinks.len(), 1);
+                        assert_eq!(view.hyperlinks[0].rel_id.as_deref(), Some("rIdF395Link"));
+                        assert_eq!(
+                            (view.hyperlinks[0].run_start, view.hyperlinks[0].run_end),
+                            (2, 3)
+                        );
+                    }
+                    let mut input = make_input_with_text("");
+                    input.document = document;
+                    let defaults = input
+                        .styles
+                        .doc_defaults
+                        .get_or_insert_with(Default::default)
+                        .rpr
+                        .get_or_insert_with(Default::default);
+                    defaults.bold = Some(true);
+                    defaults.italic = Some(true);
+                    input.images.insert(
+                        "rIdF395Image".to_owned(),
+                        ImageData {
+                            data: png.clone().into(),
+                            content_type: "image/png".into(),
+                        },
+                    );
+                    input.hyperlink_urls.insert(
+                        "rIdF395Link".to_owned(),
+                        "https://example.invalid/layout".into(),
+                    );
+                    let output =
+                        crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                    let elements = output
+                        .layout
+                        .pages
+                        .iter()
+                        .flat_map(|page| compatibility_page_elements(page))
+                        .collect::<Vec<_>>();
+                    let visible = elements
+                        .iter()
+                        .filter_map(|element| match element {
+                            PositionedElement::Text(run) => Some(run.text.as_str()),
+                            PositionedElement::MultilingualText(run) => {
+                                Some(run.logical_text.as_str())
+                            }
+                            _ => None,
+                        })
+                        .collect::<String>();
+                    let expected = if computed { "P1ZQ" } else { "P!xZQ" };
+                    assert_eq!(
+                        visible, expected,
+                        "owner={owner} joined={joined} computed={computed}"
+                    );
+                    let images = elements
+                        .iter()
+                        .enumerate()
+                        .filter_map(|(at, element)| match element {
+                            PositionedElement::Image {
+                                data, content_type, ..
+                            } => Some((at, data, content_type)),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    assert_eq!(images.len(), 1);
+                    assert_eq!(images[0].1.as_ref(), png.as_slice());
+                    assert_eq!(images[0].2, "image/png");
+                    let image_at = images[0].0;
+                    let before_image = elements[..image_at]
+                        .iter()
+                        .filter_map(|element| match element {
+                            PositionedElement::Text(run) => Some(run.text.as_str()),
+                            _ => None,
+                        })
+                        .collect::<String>();
+                    let after_image = elements[image_at + 1..]
+                        .iter()
+                        .filter_map(|element| match element {
+                            PositionedElement::Text(run) => Some(run.text.as_str()),
+                            _ => None,
+                        })
+                        .collect::<String>();
+                    assert_eq!(before_image, if computed { "P1" } else { "P!x" });
+                    assert_eq!(after_image, "ZQ");
+                    let prefix = elements
+                        .iter()
+                        .find_map(|element| match element {
+                            PositionedElement::Text(run) if run.text == "P" => Some(run),
+                            _ => None,
+                        })
+                        .expect("actual inherited bold/italic prefix");
+                    assert!(
+                        prefix.bold && prefix.italic,
+                        "real defaults must reach ordinary text"
+                    );
+                    let child_runs = elements
+                        .iter()
+                        .filter_map(|element| match element {
+                            PositionedElement::Text(run)
+                                if (computed && run.text == "1")
+                                    || (!computed
+                                        && (run.text.contains('!') || run.text == "x")) =>
+                            {
+                                Some(run)
+                            }
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>();
+                    assert!(!child_runs.is_empty(), "actual selected field glyphs");
+                    for run in child_runs {
+                        assert!(
+                            !run.bold && !run.italic,
+                            "explicit child false must clear real inherited marks: {run:?}"
+                        );
+                    }
+                    for (label, body, start, end) in [("Z", 0, 3, 4), ("Q", 1, 0, 1)] {
+                        let run = elements
+                            .iter()
+                            .find_map(|element| match element {
+                                PositionedElement::Text(run) if run.text == label => Some(run),
+                                _ => None,
+                            })
+                            .expect("distinct ordinary suffix glyph");
+                        let source = run.source.expect("ordinary suffix retains source");
+                        assert_eq!(
+                            (source.char_start, source.char_end),
+                            (start, end),
+                            "{owner}/{joined}/{computed}/{label}"
+                        );
+                        let source_path = output.source_node(source.node);
+                        if !matches!(source_path, Some(WordSourcePath { story: WordStory::Document, children }) if children == &[body])
+                        {
+                            eprintln!(
+                                "F395_SOURCE_NODE owner={owner} joined={joined} computed={computed} label={label} node={:?} path={source_path:?} chars={}..{} expected_body={body}",
+                                source.node, source.char_start, source.char_end
+                            );
+                        }
+                        assert!(
+                            matches!(source_path, Some(WordSourcePath { story: WordStory::Document, children }) if children == &[body]),
+                            "{owner}/{joined}/{computed}/{label}"
+                        );
+                    }
+                    assert_eq!(input.document, before);
+                    assert_eq!(input.document.to_xml().unwrap(), bytes);
+                    let current = input.document.body.paragraphs().next().unwrap();
+                    assert_eq!(current.accepted_run_paths(), paths);
+                    assert_eq!(
+                        paths
+                            .iter()
+                            .map(|path| current.accepted_run(path).unwrap().clone())
+                            .collect::<Vec<_>>(),
+                        physical
+                    );
+                    eprintln!(
+                        "F395_LAYOUT owner={owner} joined={joined} computed={computed} selected-value/marks/drawing/source/physical/noMutation qualified"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn field_projection_ownership_disambiguates_repeated_literal_ranges() {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>DATE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>a</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#;
         let document = rdocx_oxml::CT_Document::from_xml(xml).expect("complex field parses");
-        let BodyContent::Paragraph(parsed) = &document.body.content[0] else {
+        let BodyContent::Paragraph(parsed) = document.body.content[0].as_ref() else {
             panic!("expected paragraph");
         };
         let [RunContent::Field(complex)] = parsed.runs[0].content.as_slice() else {
@@ -26412,7 +30934,9 @@ mod tests {
 
         for (content, expected_projection, expected_literals) in cases {
             let mut input = make_input_with_text("");
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("expected paragraph");
             };
             let mut run = CT_R::new("");
@@ -26608,7 +31132,9 @@ mod tests {
     fn fx195_cache_trace_retains_distinct_requests_sharing_one_fallback() {
         let capture = |requested: &str| {
             let mut input = make_input_with_text("same contributing text");
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("expected paragraph");
             };
             paragraph.runs[0].properties = Some(rdocx_oxml::properties::CT_RPr {
@@ -26699,7 +31225,8 @@ mod tests {
                     .iter()
                     .enumerate()
                     .map(|(index, requested)| {
-                        let BodyContent::Paragraph(paragraph) = &input.document.body.content[index]
+                        let BodyContent::Paragraph(paragraph) =
+                            input.document.body.content[index].as_ref()
                         else {
                             panic!("ordinary Latin paragraph");
                         };
@@ -26795,7 +31322,9 @@ mod tests {
     #[test]
     fn fx195_cache_trace_multilingual_probe_is_not_a_contribution() {
         let mut input = make_input_with_text("कार्यालय");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph");
         };
         paragraph.runs[0].properties = Some(rdocx_oxml::properties::CT_RPr {
@@ -26804,7 +31333,7 @@ mod tests {
             font_cs: Some("Carlito".into()),
             ..Default::default()
         });
-        let paragraph = match &input.document.body.content[0] {
+        let paragraph = match input.document.body.content[0].as_ref() {
             BodyContent::Paragraph(paragraph) => paragraph,
             _ => unreachable!(),
         };
@@ -26915,7 +31444,7 @@ mod tests {
             }
         };
         for content in &mut input.document.body.content {
-            if let BodyContent::Paragraph(paragraph) = content {
+            if let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(content) {
                 request(paragraph, "Body Requested");
             }
         }
@@ -26942,7 +31471,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         let mut engine = Engine::new_deterministic().unwrap();
         let cold = engine.layout(&input).unwrap();
         let families = |events: &Vec<FontTraceEvent>| {
@@ -27013,7 +31542,7 @@ mod tests {
                 .paint,
         );
         let block = engine.paragraph_cache.front().unwrap().block.as_ref();
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
         let baseline = paragraph_cache_entry_bytes(paragraph, block, Some(&paint), &[], 0);
@@ -27048,7 +31577,9 @@ mod tests {
         let mut input = make_input_with_text("i");
         let mut snapshots = Vec::new();
         for kern in [None, Some(rdocx_oxml::units::HalfPoint(0))] {
-            let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 unreachable!()
             };
             paragraph.runs[0].properties = Some(CT_RPr {
@@ -27058,7 +31589,7 @@ mod tests {
             let warm = engine.layout(&input).unwrap();
             let fresh = Engine::new_deterministic().unwrap().layout(&input).unwrap();
             assert_eq!(format!("{warm:?}"), format!("{fresh:?}"));
-            let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+            let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
                 unreachable!()
             };
             let paint = engine
@@ -27789,7 +32320,7 @@ mod tests {
         let mut input = make_input_with_text("");
         input.document = CT_Document::from_xml(br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Body Requested" w:hAnsi="Body Requested"/></w:rPr><w:t>item</w:t></w:r><w:r><w:sym w:font="Symbol Requested" w:char="0041"/></w:r><w:fldSimple w:instr="FOO"><w:r><w:rPr><w:rFonts w:ascii="Field Requested" w:hAnsi="Field Requested"/></w:rPr><w:t>field</w:t></w:r></w:fldSimple><w:ruby><w:rubyPr/><w:rt><w:r><w:rPr><w:rFonts w:ascii="Ruby Requested" w:hAnsi="Ruby Requested"/></w:rPr><w:t>ruby</w:t></w:r></w:rt><w:rubyBase><w:r><w:rPr><w:rFonts w:ascii="Base Requested" w:hAnsi="Base Requested"/></w:rPr><w:t>base</w:t></w:r></w:rubyBase></w:ruby></w:p></w:body></w:document>"#).unwrap();
         input.numbering = Some(rdocx_oxml::numbering::CT_Numbering::from_xml(br#"<w:numbering xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:rPr><w:rFonts w:ascii="Marker Requested" w:hAnsi="Marker Requested"/></w:rPr></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="1"/></w:num></w:numbering>"#).unwrap());
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             unreachable!()
         };
         assert_eq!(paragraph.rubies.len(), 1, "genuine typed ruby owner");
@@ -27836,7 +32367,9 @@ mod tests {
     #[test]
     fn caller_font_and_deterministic_provenance_variants_return_complete_maps() {
         let mut input = make_input_with_text("caller font provenance");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph");
         };
         paragraph.runs[0].properties = Some(rdocx_oxml::properties::CT_RPr {
@@ -27846,7 +32379,9 @@ mod tests {
         });
         input.fonts.push(oxml_layout::FontFile {
             family: "Caller Carlito".to_owned(),
-            data: include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf").to_vec(),
+            data: include_bytes!("../../oxml-layout/fonts/Carlito-Regular.ttf")
+                .to_vec()
+                .into(),
         });
 
         let normal = crate::layout_document_with_provenance(&input).expect("caller font layout");
@@ -27858,7 +32393,7 @@ mod tests {
                     .layout
                     .fonts
                     .iter()
-                    .any(|font| font.data.as_ref() == input.fonts[0].data.as_slice()),
+                    .any(|font| font.data.as_ref() == &*input.fonts[0].data),
                 "the caller-provided font bytes shaped the result"
             );
             let runs = result
@@ -28389,14 +32924,14 @@ mod tests {
         input.images.insert(
             "rIdStory\0rIdInline".to_string(),
             ImageData {
-                data: vec![1, 2, 3],
+                data: vec![1, 2, 3].into(),
                 content_type: "image/png".to_string(),
             },
         );
         input.images.insert(
             "rIdStory\0rIdAnchor".to_string(),
             ImageData {
-                data: vec![4, 5, 6],
+                data: vec![4, 5, 6].into(),
                 content_type: "image/jpeg".to_string(),
             },
         );
@@ -28481,7 +33016,7 @@ mod tests {
                     content_type,
                     media_id,
                     ..
-                } => Some((data.as_slice(), content_type.as_str(), *media_id)),
+                } => Some((&**data, content_type.as_str(), *media_id)),
                 _ => None,
             })
             .collect::<Vec<_>>();
@@ -28496,14 +33031,14 @@ mod tests {
         input.images.insert(
             "rIdHeader\0rIdOrdinary".to_owned(),
             ImageData {
-                data: vec![1],
+                data: vec![1].into(),
                 content_type: "image/png".to_owned(),
             },
         );
         input.images.insert(
             "rIdHeader\0rIdWatermark".to_owned(),
             ImageData {
-                data: vec![2],
+                data: vec![2].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -28532,7 +33067,7 @@ mod tests {
             panic!("expected watermark image");
         };
         assert_eq!(*media_id, expected);
-        assert_eq!(data, &[2]);
+        assert_eq!(&**data, &[2]);
         assert!(diagnostics.is_empty());
     }
 
@@ -29637,11 +34172,13 @@ mod tests {
         paragraph
             .runs
             .push(cross_reference_run("SEQ Figure", "COUNTER-OLD"));
-        input.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
+        input.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            paragraph,
+        )))];
         let bytes = input.document.to_xml().unwrap();
         input.document = rdocx_oxml::document::CT_Document::from_xml(&bytes).unwrap();
         assert_eq!(input.document.to_xml().unwrap(), bytes);
-        let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref() else {
             panic!("paragraph");
         };
         assert_eq!(
@@ -29962,7 +34499,7 @@ mod tests {
         images.insert(
             "rId1".to_string(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_string(),
             },
         );
@@ -30068,7 +34605,9 @@ mod tests {
         let mut input =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 400.0, 40.0, 5.0);
         input.automatic_hyphenation = true;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.runs[0] = rdocx_oxml::text::CT_R::new("representation representation");
@@ -30087,7 +34626,9 @@ mod tests {
 
         let mut input =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 100.0, 40.0, 5.0);
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -30122,7 +34663,9 @@ mod tests {
         let mut input =
             make_wrapping_document(WrapType::Square, Some(AnchorAlignH::Left), 100.0, 40.0, 5.0);
         input.automatic_hyphenation = true;
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         paragraph.properties = Some(CT_PPr {
@@ -30331,7 +34874,7 @@ mod tests {
         images.insert(
             "rId1".to_string(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_string(),
             },
         );
@@ -30429,7 +34972,7 @@ mod tests {
         images.insert(
             "rId1".to_string(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_string(),
             },
         );
@@ -30782,7 +35325,7 @@ mod tests {
         images.insert(
             "rId1".to_string(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_string(),
             },
         );
@@ -30984,7 +35527,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(fields)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                fields,
+            ))));
 
         let mut numbered = CT_P::new();
         numbered.properties = Some(CT_PPr {
@@ -30999,7 +35544,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(numbered)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                numbered,
+            ))));
 
         let mut plain = CT_P::new();
         plain.add_run("plain target");
@@ -31009,7 +35556,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(plain)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(plain))));
 
         let text = output_text(&deterministic_layout(&input));
         assert!(text.iter().any(|value| value == "1"), "{text:?}");
@@ -31055,7 +35602,8 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:ins w:id="1" w:author="Ada"><w:fldSimple w:instr="REF numbered_target \n"><w:r><w:t>stored number</w:t></w:r></w:fldSimple></w:ins></w:p></w:body></w:document>"#,
         )
         .expect("revision-wrapped field parses");
-        let BodyContent::Paragraph(field_paragraph) = &field_document.body.content[0] else {
+        let BodyContent::Paragraph(field_paragraph) = field_document.body.content[0].as_ref()
+        else {
             panic!("expected field paragraph")
         };
 
@@ -31070,7 +35618,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(field_paragraph.clone()));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(
+                    field_paragraph.clone(),
+                )));
 
             let mut target = CT_P::new();
             target.properties = Some(CT_PPr {
@@ -31085,7 +35635,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(target)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    target,
+                ))));
 
             let before = input.document.to_xml().unwrap();
             let text = output_text(&deterministic_layout(&input));
@@ -31115,7 +35667,8 @@ mod tests {
             br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:fldSimple w:instr="REF numbered_target"><w:r><w:t>stored number</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#,
         )
         .expect("field document parses");
-        let BodyContent::Paragraph(mut field_paragraph) = field_document.body.content[0].clone()
+        let BodyContent::Paragraph(mut field_paragraph) =
+            std::sync::Arc::unwrap_or_clone(field_document.body.content[0].clone())
         else {
             panic!("expected field paragraph")
         };
@@ -31133,7 +35686,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(field_paragraph));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(field_paragraph)));
 
         let mut target = CT_P::new();
         target.properties = Some(CT_PPr {
@@ -31148,7 +35701,9 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Paragraph(Box::new(target)));
+            .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                target,
+            ))));
 
         let text = output_text(&deterministic_layout(&input));
         let joined = text.concat();
@@ -31183,7 +35738,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(target)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    target,
+                ))));
 
             let mut note_reference = CT_P::new();
             let mut reference_run = CT_R::new("");
@@ -31202,7 +35759,9 @@ mod tests {
                 .document
                 .body
                 .content
-                .push(BodyContent::Paragraph(Box::new(note_reference)));
+                .push(std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                    note_reference,
+                ))));
 
             let mut note_paragraph = CT_P::new();
             note_paragraph.runs.push(cross_reference_run(
@@ -31348,7 +35907,9 @@ mod tests {
         let xml = br#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>PAGE</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:b/><w:i/></w:rPr><w:t>99</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#;
         let mut input = make_input_with_text("");
         input.document = rdocx_oxml::CT_Document::from_xml(xml).expect("field document parses");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("expected paragraph")
         };
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -31390,7 +35951,7 @@ mod tests {
             .document
             .body
             .content
-            .push(BodyContent::Table(Box::new(table)));
+            .push(std::sync::Arc::new(BodyContent::Table(Box::new(table))));
         input.document.body.add_paragraph(target_paragraph(
             &[(4, "destination", 0, 1)],
             "target",
@@ -31574,14 +36135,14 @@ mod tests {
         })];
         image_paragraph.runs.push(image_run);
         input.document.body.content = vec![
-            BodyContent::Table(Box::new(table)),
-            BodyContent::Paragraph(Box::new(image_paragraph)),
-            BodyContent::RawXml(Box::new(br#"<w:custom/>"#.to_vec())),
+            std::sync::Arc::new(BodyContent::Table(Box::new(table))),
+            std::sync::Arc::new(BodyContent::Paragraph(Box::new(image_paragraph))),
+            std::sync::Arc::new(BodyContent::RawXml(Box::new(br#"<w:custom/>"#.to_vec()))),
         ];
         input.images.insert(
             "rIdImage".to_owned(),
             ImageData {
-                data: vec![0u8; 8],
+                data: vec![0u8; 8].into(),
                 content_type: "image/png".to_owned(),
             },
         );
@@ -31614,7 +36175,9 @@ mod tests {
         assert_eq!(primed.len(), input.document.body.content.len());
         assert!(primed.iter().all(|fragments| !fragments.is_empty()));
 
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[70] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[70])
+        else {
             panic!("restart fixture body item is a paragraph");
         };
         paragraph.runs[0].content = vec![RunContent::Text(rdocx_oxml::text::CT_Text::new(
@@ -31770,6 +36333,7 @@ mod tests {
                 });
                 BodyContent::Paragraph(Box::new(paragraph))
             })
+            .map(std::sync::Arc::new)
             .collect();
         for (count_by, start, expected) in [
             (None, None, vec![]),
@@ -32326,9 +36890,9 @@ mod tests {
                 text(&initial).contains("authoritative old text"),
                 "{story:?}"
             );
-            let BodyContent::Paragraph(paragraph) =
-                &mut input.story_bodies.get_mut(&story).unwrap().content[0]
-            else {
+            let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(
+                &mut input.story_bodies.get_mut(&story).unwrap().content[0],
+            ) else {
                 panic!("rich paragraph")
             };
             paragraph.runs[0] = CT_R::new("authoritative new text");
@@ -32652,7 +37216,7 @@ mod tests {
             let mut pending = Vec::new();
             let mut output = String::new();
             for item in &mut doc.body.content {
-                let BodyContent::Paragraph(paragraph) = item else {
+                let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(item) else {
                     panic!("drawing fixture paragraphs");
                 };
                 if let Some(frame) = paragraph.properties.as_mut().and_then(|p| p.frame.take()) {
@@ -32759,7 +37323,9 @@ mod tests {
             let mut input = issue424_furniture_input("", content);
             input.document.body.sect_pr.as_mut().unwrap().margin_bottom =
                 Some(rdocx_oxml::Twips(bottom));
-            let BodyContent::Paragraph(p) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(p) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("body");
             };
             p.runs[0] = CT_R::new(&"Body line. ".repeat(4000));
@@ -32820,6 +37386,563 @@ mod tests {
         format!(
             r#"<w:r><w:drawing><wp:anchor behindDoc="{behind}"><wp:positionH relativeFrom="page"><wp:posOffset>1016000</wp:posOffset></wp:positionH><wp:positionV relativeFrom="{relative}"><wp:posOffset>{offset}</wp:posOffset></wp:positionV><wp:extent cx="127000" cy="127000"/><wp:wrapNone/><wp:docPr id="1" name="Frame anchor"/><a:graphic><a:graphicData><wps:wsp><wps:spPr><a:prstGeom prst="rect"/><a:solidFill><a:srgbClr val="{color}"/></a:solidFill></wps:spPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#
         )
+    }
+
+    fn issue288_exact_frame_input(
+        footer: bool,
+        width: i32,
+        height: i32,
+        line: i32,
+        y: i32,
+        extra: &str,
+    ) -> LayoutInput {
+        let anchor = if footer { "text" } else { "margin" };
+        let run = |text: &str| {
+            format!(
+                r#"<w:r><w:rPr><w:rFonts w:ascii="Liberation Sans" w:hAnsi="Liberation Sans"/><w:sz w:val="22"/></w:rPr><w:t>{text}</w:t></w:r>"#
+            )
+        };
+        let story = format!(
+            r#"<w:p><w:pPr><w:framePr w:w="{width}" w:h="{height}" w:hRule="exact" w:x="0" w:y="{y}" w:hAnchor="text" w:vAnchor="{anchor}" {extra}/><w:spacing w:before="0" w:after="0" w:line="{line}" w:lineRule="exact"/></w:pPr>{}</w:p><w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr>{}</w:p>"#,
+            run("FRAME_TARGET"),
+            run("FLOW_TARGET")
+        );
+        issue424_furniture_input(
+            if footer { "" } else { &story },
+            if footer { &story } else { "" },
+        )
+    }
+
+    // Existing-API semantic controls: these exact bodies also compile against
+    // the unchanged predecessor. Metadata/classifier tests are separate.
+    #[test]
+    fn issue288_exact_frame_line_height_changes_paint_without_font_changes() {
+        let mut positions = Vec::new();
+        let mut painted_sizes = Vec::new();
+        for line in [240, 360] {
+            let input = issue288_exact_frame_input(false, 2880, 400, line, 2000, "");
+            let before = format!("{input:?}");
+            let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+            assert_eq!(output.layout.pages.len(), 1);
+            let frame = issue424_positioned_text(&output, "FRAME_TARGET");
+            assert_eq!(frame.len(), 1);
+            assert_eq!(issue424_positioned_text(&output, "FLOW_TARGET").len(), 1);
+            let mut size = Vec::new();
+            oxml_layout::walk(
+                &output.layout.pages[0].elements,
+                &mut |element, _| match element {
+                    PositionedElement::Text(run) if run.text == "FRAME_TARGET" => {
+                        size.push(run.font_size)
+                    }
+                    PositionedElement::MultilingualText(run)
+                        if run.logical_text == "FRAME_TARGET" =>
+                    {
+                        size.push(run.font_size)
+                    }
+                    _ => {}
+                },
+            );
+            assert_eq!(size, vec![11.0]);
+            painted_sizes.push(size);
+            positions.push(frame[0]);
+            assert_eq!(format!("{input:?}"), before);
+        }
+        assert_eq!(painted_sizes[0], painted_sizes[1]);
+        eprintln!("F288_SEMANTIC_READY exact_height layouts=2 inventories_preserved=true");
+        assert!(
+            (positions[1].1 - positions[0].1 - 4.8).abs() < 1e-8,
+            "authored exact-height response, not raw font ascent: {positions:?}"
+        );
+    }
+
+    #[test]
+    fn issue288_footer_uses_one_visible_rect_and_actual_width_for_following_flow() {
+        let mut failures = Vec::new();
+        for (width, y) in [(2880, 0), (4320, 0), (2880, 2000), (4320, 2000)] {
+            let input = issue288_exact_frame_input(true, width, 400, 240, y, "");
+            let before = format!("{input:?}");
+            let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+            assert_eq!(output.layout.pages.len(), 1);
+            let frame = issue424_positioned_text(&output, "FRAME_TARGET");
+            let flow = issue424_positioned_text(&output, "FLOW_TARGET");
+            assert_eq!((frame.len(), flow.len()), (1, 1));
+            assert_eq!(issue424_positioned_text(&output, "BODY_MARK").len(), 1);
+            if !(frame[0].1 > 0.0 && frame[0].1 < 792.0)
+                || (flow[0].0 - 72.0 - f64::from(width) / 20.0).abs() > 1e-8
+            {
+                failures.push((width, y, frame, flow));
+            }
+            assert_eq!(format!("{input:?}"), before);
+        }
+        eprintln!("F288_SEMANTIC_READY footer_width layouts=4 inventories_preserved=true");
+        assert!(
+            failures.is_empty(),
+            "same visible geometry must reserve its real width: {failures:?}"
+        );
+    }
+
+    #[test]
+    fn issue288_header_and_footer_declared_height_have_distinct_placement_response() {
+        let mut outcomes = Vec::new();
+        for footer in [false, true] {
+            let mut baselines = Vec::new();
+            let mut flows = Vec::new();
+            for height in [400, 600] {
+                let input = issue288_exact_frame_input(footer, 4320, height, 360, 2000, "");
+                let before = format!("{input:?}");
+                let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                assert_eq!(output.layout.pages.len(), 1);
+                let frame = issue424_positioned_text(&output, "FRAME_TARGET");
+                let flow = issue424_positioned_text(&output, "FLOW_TARGET");
+                assert_eq!((frame.len(), flow.len()), (1, 1));
+                baselines.push(frame[0].1);
+                flows.push(flow[0]);
+                assert_eq!(format!("{input:?}"), before);
+            }
+            assert_eq!(flows[0], flows[1]);
+            outcomes.push((footer, baselines[1] - baselines[0]));
+        }
+        eprintln!("F288_SEMANTIC_READY declared_height layouts=4 inventories_preserved=true");
+        assert!(
+            outcomes
+                .iter()
+                .all(|(footer, delta)| (*delta - if *footer { -10.0 } else { 0.0 }).abs() < 1e-8),
+            "declared source-height geometry, not a measured residual: {outcomes:?}"
+        );
+    }
+
+    fn issue288_actual_frame_content(
+        input: &LayoutInput,
+        footer: bool,
+    ) -> (HeaderFooterVariantContent, PageGeometry) {
+        let geometry = sect_pr_to_geometry(input.document.body.sect_pr.as_ref().unwrap());
+        let (kind, id, part) = if footer {
+            (HeaderFooterStoryKind::Footer, "F", &input.footers["F"])
+        } else {
+            (HeaderFooterStoryKind::Header, "H", &input.headers["H"])
+        };
+        let mut fm = FontManager::new_deterministic().unwrap();
+        let content = layout_header_footer_variant_uncached(
+            kind,
+            id,
+            part,
+            input,
+            &input.styles,
+            &MediaRegistry::new(&input.images),
+            &mut fm,
+            &mut NumberingState::new(),
+            &mut Vec::new(),
+            None,
+            false,
+            geometry.text_measure(),
+            geometry.clone(),
+        )
+        .unwrap();
+        (content, geometry)
+    }
+
+    #[test]
+    fn issue288_real_reader_anchor_lock_collision_keeps_present_values_on_old_path() {
+        let mut fallback = Vec::new();
+        for (attribute, expected) in [
+            ("", None),
+            (r#"w:anchorLock="false""#, Some(false)),
+            (r#"w:anchorLock="future""#, Some(false)),
+            (r#"w:anchorLock="true""#, Some(true)),
+        ] {
+            let input = issue288_exact_frame_input(true, 2880, 400, 240, 2000, attribute);
+            let before = format!("{input:?}");
+            let (content, geometry) = issue288_actual_frame_content(&input, true);
+            let paginator::HeaderFooterPlacement::Frame {
+                properties,
+                paragraphs,
+            } = &content.directions[0].placement
+            else {
+                panic!("real frame");
+            };
+            assert_eq!(properties.anchor_lock, expected);
+            let qualified = paginator::ordinary_exact_frame(
+                properties,
+                &content.blocks[..*paragraphs],
+                &content.directions[..*paragraphs],
+                &geometry,
+            );
+            assert_eq!(qualified, expected.is_none());
+            let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+            let frame = issue424_positioned_text(&output, "FRAME_TARGET");
+            let flow = issue424_positioned_text(&output, "FLOW_TARGET");
+            assert_eq!((frame.len(), flow.len()), (1, 1));
+            if expected.is_some() {
+                assert!(frame[0].1 > 792.0, "present value retains raw placement");
+                assert_eq!(flow[0].0, 72.0);
+                fallback.push((frame, flow));
+            } else {
+                assert!(frame[0].1 < 792.0);
+                assert_eq!(flow[0].0, 216.0);
+            }
+            assert_eq!(format!("{input:?}"), before);
+        }
+        assert!(fallback.windows(2).all(|pair| pair[0] == pair[1]));
+    }
+
+    #[test]
+    fn issue288_original_anchor_shapes_have_actual_positive_group_metadata() {
+        let mut count = 0;
+        for footer in [false, true] {
+            for anchor in [None, Some("margin"), Some("page"), Some("text")] {
+                if !footer && anchor == Some("text") {
+                    continue;
+                }
+                let mut input = issue288_exact_frame_input(footer, 2880, 400, 240, 2000, "");
+                let (id, story) = if footer {
+                    (
+                        "F",
+                        WordStory::Footer {
+                            relationship_id: "F".into(),
+                        },
+                    )
+                } else {
+                    (
+                        "H",
+                        WordStory::Header {
+                            relationship_id: "H".into(),
+                        },
+                    )
+                };
+                let part = if footer {
+                    input.footers.get_mut(id).unwrap()
+                } else {
+                    input.headers.get_mut(id).unwrap()
+                };
+                part.paragraphs[0]
+                    .properties
+                    .as_mut()
+                    .unwrap()
+                    .frame
+                    .as_mut()
+                    .unwrap()
+                    .v_anchor = anchor.map(str::to_owned);
+                let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(
+                    &mut input.story_bodies.get_mut(&story).unwrap().content[0],
+                ) else {
+                    panic!("paragraph");
+                };
+                paragraph
+                    .properties
+                    .as_mut()
+                    .unwrap()
+                    .frame
+                    .as_mut()
+                    .unwrap()
+                    .v_anchor = anchor.map(str::to_owned);
+                let before = format!("{input:?}");
+                let (content, geometry) = issue288_actual_frame_content(&input, footer);
+                let paginator::HeaderFooterPlacement::Frame {
+                    properties,
+                    paragraphs,
+                } = &content.directions[0].placement
+                else {
+                    panic!("real frame");
+                };
+                assert_eq!(*paragraphs, 1);
+                assert_eq!(content.directions[0].frame_exact_line_height, Some(12.0));
+                assert!(
+                    properties
+                        .extra_attributes
+                        .iter()
+                        .all(|(name, _)| name == "xmlns" || name.starts_with("xmlns:"))
+                );
+                assert!(
+                    paginator::ordinary_exact_frame(
+                        properties,
+                        &content.blocks[..1],
+                        &content.directions[..1],
+                        &geometry
+                    ),
+                    "footer={footer}, anchor={anchor:?}"
+                );
+                assert!(
+                    content.directions[0].retained_bytes()
+                        >= std::mem::size_of::<paginator::HeaderFooterBlockSemantics>()
+                );
+                let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                assert_eq!(issue424_positioned_text(&output, "FRAME_TARGET").len(), 1);
+                assert_eq!(issue424_positioned_text(&output, "FLOW_TARGET").len(), 1);
+                assert_eq!(format!("{input:?}"), before);
+                count += 1;
+            }
+        }
+        assert_eq!(count, 7);
+        eprintln!(
+            "F288_PRIVATE_LAYOUT_SIZES semantics={} baseline_policy={} baseline_align={}",
+            std::mem::size_of::<paginator::HeaderFooterBlockSemantics>(),
+            std::mem::size_of::<crate::block::ParagraphPaintBaseline<'_>>(),
+            std::mem::align_of::<crate::block::ParagraphPaintBaseline<'_>>()
+        );
+    }
+
+    #[test]
+    fn issue288_complete_group_rejects_unsupported_properties_and_content() {
+        let input = issue288_exact_frame_input(false, 2880, 400, 240, 2000, "");
+        let (content, geometry) = issue288_actual_frame_content(&input, false);
+        let paginator::HeaderFooterPlacement::Frame { properties, .. } =
+            &content.directions[0].placement
+        else {
+            panic!("frame");
+        };
+        assert!(paginator::ordinary_exact_frame(
+            properties,
+            &content.blocks[..1],
+            &content.directions[..1],
+            &geometry
+        ));
+        let mut around = properties.as_ref().clone();
+        around.wrap = Some("around".into());
+        around
+            .extra_attributes
+            .push(("xmlns:proof".into(), "urn:proof".into()));
+        assert!(paginator::ordinary_exact_frame(
+            &around,
+            &content.blocks[..1],
+            &content.directions[..1],
+            &geometry
+        ));
+        for case in [
+            "width",
+            "height",
+            "rule",
+            "oversized",
+            "negative",
+            "align",
+            "space",
+            "wrap",
+            "unknown",
+            "extra",
+            "line",
+            "mixed",
+            "empty",
+            "border",
+            "offset",
+            "gap",
+            "nan",
+            "baseline",
+            "field",
+            "note",
+            "hyperlink",
+            "tab",
+            "image",
+            "group",
+            "figure",
+            "anchor",
+        ] {
+            let mut properties = properties.as_ref().clone();
+            let mut blocks = content.blocks[..1].to_vec();
+            let mut facts = content.directions[..1].to_vec();
+            let segment = match &blocks[0].lines[0].items[0] {
+                oxml_layout::LineItem::Text(value) | oxml_layout::LineItem::Marker(value) => {
+                    value.clone()
+                }
+                oxml_layout::LineItem::MultilingualText(value) => value.base().clone(),
+                _ => panic!("actual text"),
+            };
+            blocks[0].lines[0].items[0] = oxml_layout::LineItem::Text(segment);
+            match case {
+                "width" => properties.w = None,
+                "height" => properties.h = Some(rdocx_oxml::Twips(0)),
+                "rule" => properties.h_rule = Some("auto".into()),
+                "oversized" => properties.h = Some(rdocx_oxml::Twips(16000)),
+                "negative" => properties.y = Some(rdocx_oxml::Twips(-1)),
+                "align" => properties.y_align = Some("top".into()),
+                "space" => properties.h_space = Some(rdocx_oxml::Twips(1)),
+                "wrap" => properties.wrap = Some("notBeside".into()),
+                "unknown" => properties.h_anchor = Some("future".into()),
+                "extra" => properties
+                    .extra_attributes
+                    .push(("x:future".into(), "v".into())),
+                "line" => facts[0].frame_exact_line_height = None,
+                "mixed" => {
+                    blocks.push(blocks[0].clone());
+                    facts.push(facts[0].clone());
+                    facts[1].frame_exact_line_height = None;
+                }
+                "empty" => blocks[0].lines[0].items.clear(),
+                "border" => blocks[0].borders = Some(Default::default()),
+                "offset" => blocks[0].content_offset_top = 1.0,
+                "gap" => facts[0].flow_gap = -1.0,
+                "nan" => blocks[0].lines[0].height = f64::NAN,
+                "tab" => {
+                    blocks[0].lines[0].items[0] = oxml_layout::LineItem::Tab {
+                        width: 1.0,
+                        leader: None,
+                        align: oxml_layout::TabAlign::Left,
+                        gap: 1.0,
+                    }
+                }
+                "image" => {
+                    blocks[0].lines[0].items[0] = oxml_layout::LineItem::Image {
+                        width: 1.0,
+                        height: 1.0,
+                        media_id: oxml_layout::MediaId(1),
+                    }
+                }
+                "group" => {
+                    blocks[0].lines[0].items[0] = oxml_layout::LineItem::Group {
+                        width: 1.0,
+                        height: 1.0,
+                        baseline: None,
+                        group: oxml_layout::GroupElement {
+                            transform: oxml_layout::Transform::IDENTITY,
+                            clip: None,
+                            opacity: 1.0,
+                            effects: Vec::new(),
+                            children: Vec::new(),
+                        },
+                    }
+                }
+                "figure" => {
+                    blocks[0].lines[0].items[0] = oxml_layout::LineItem::Figure {
+                        item: Box::new(blocks[0].lines[0].items[0].clone()),
+                        alternate_text: "figure".into(),
+                        structure_id: None,
+                    }
+                }
+                "anchor" => Arc::make_mut(&mut facts[0].paint)
+                    .anchors
+                    .push(crate::block::WordAnchorPaint::Image),
+                _ => {
+                    let oxml_layout::LineItem::Text(segment) = &mut blocks[0].lines[0].items[0]
+                    else {
+                        panic!("text");
+                    };
+                    match case {
+                        "baseline" => segment.baseline_offset = 1.0,
+                        "field" => segment.field_kind = Some(oxml_layout::FieldKind::Page),
+                        "note" => {
+                            segment.note = Some(oxml_layout::NoteRef {
+                                stream: oxml_layout::NoteStream::Footnote,
+                                id: 1,
+                            })
+                        }
+                        "hyperlink" => segment.hyperlink_url = Some("https://example.com".into()),
+                        _ => unreachable!(),
+                    }
+                }
+            }
+            assert!(
+                !paginator::ordinary_exact_frame(&properties, &blocks, &facts, &geometry),
+                "{case}"
+            );
+        }
+        // A complete multi-paragraph group checks each paragraph's own height.
+        let mut blocks = content.blocks[..1].to_vec();
+        let mut facts = content.directions[..1].to_vec();
+        blocks.push(blocks[0].clone());
+        facts.push(facts[0].clone());
+        let mut properties = properties.as_ref().clone();
+        properties.h = Some(rdocx_oxml::Twips(600));
+        facts[1].frame_exact_line_height = Some(18.0);
+        blocks[1].lines[0].height = 18.0;
+        assert!(paginator::ordinary_exact_frame(
+            &properties,
+            &blocks,
+            &facts,
+            &geometry
+        ));
+        properties.h = Some(rdocx_oxml::Twips(400));
+        assert!(!paginator::ordinary_exact_frame(
+            &properties,
+            &blocks,
+            &facts,
+            &geometry
+        ));
+    }
+
+    #[test]
+    fn issue288_same_owner_frame_edits_match_held_cold_and_reparsed_story() {
+        for footer in [false, true] {
+            let mut input = issue288_exact_frame_input(footer, 2880, 400, 240, 2000, "");
+            let mut engine = Engine::new_deterministic().unwrap();
+            let held = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+            let held_frame = issue424_positioned_text(&held, "FRAME_TARGET");
+            for (line, height) in [(360, 400), (360, 600), (240, 400)] {
+                let (id, story) = if footer {
+                    (
+                        "F",
+                        WordStory::Footer {
+                            relationship_id: "F".into(),
+                        },
+                    )
+                } else {
+                    (
+                        "H",
+                        WordStory::Header {
+                            relationship_id: "H".into(),
+                        },
+                    )
+                };
+                let part = if footer {
+                    input.footers.get_mut(id).unwrap()
+                } else {
+                    input.headers.get_mut(id).unwrap()
+                };
+                let properties = part.paragraphs[0].properties.as_mut().unwrap();
+                properties.line_spacing = Some(rdocx_oxml::Twips(line));
+                properties.frame.as_mut().unwrap().h = Some(rdocx_oxml::Twips(height));
+                let BodyContent::Paragraph(paragraph) = std::sync::Arc::make_mut(
+                    &mut input.story_bodies.get_mut(&story).unwrap().content[0],
+                ) else {
+                    panic!("paragraph");
+                };
+                paragraph.properties = part.paragraphs[0].properties.clone();
+                let owner = &part.paragraphs[0] as *const CT_P;
+                let before = format!("{input:?}");
+                let warm =
+                    crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+                let cold = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                assert_eq!(
+                    format!("{:?}", warm.layout.pages),
+                    format!("{:?}", cold.layout.pages)
+                );
+                assert_eq!(issue424_positioned_text(&held, "FRAME_TARGET"), held_frame);
+                let mut reopened = input.clone();
+                let part = if footer {
+                    &input.footers[id]
+                } else {
+                    &input.headers[id]
+                };
+                assert_eq!(&part.paragraphs[0] as *const CT_P, owner);
+                let bytes = if footer {
+                    part.to_xml_footer().unwrap()
+                } else {
+                    part.to_xml_header().unwrap()
+                };
+                let parsed = rdocx_oxml::header_footer::CT_HdrFtr::from_xml(&bytes).unwrap();
+                if footer {
+                    reopened.footers.insert(id.into(), parsed);
+                } else {
+                    reopened.headers.insert(id.into(), parsed);
+                }
+                let mut document = CT_Document::new();
+                document.body = input.story_bodies[&story].clone();
+                reopened.story_bodies.insert(
+                    story,
+                    CT_Document::from_xml(&document.to_xml().unwrap())
+                        .unwrap()
+                        .body,
+                );
+                let reopened =
+                    crate::layout_document_deterministic_with_provenance(&reopened).unwrap();
+                assert_eq!(
+                    issue424_positioned_text(&warm, "FRAME_TARGET"),
+                    issue424_positioned_text(&reopened, "FRAME_TARGET")
+                );
+                assert_eq!(
+                    issue424_positioned_text(&warm, "FLOW_TARGET"),
+                    issue424_positioned_text(&reopened, "FLOW_TARGET")
+                );
+                assert_eq!(format!("{input:?}"), before);
+            }
+        }
     }
 
     #[test]
@@ -33088,7 +38211,7 @@ mod tests {
             CT_Footnote{id:0,note_type:NoteType::ContinuationSeparator,paragraphs:vec![parse("<w:r><w:continuationSeparator/></w:r>")]},
             CT_Footnote{id:1,note_type:NoteType::Normal,paragraphs:(0..130).map(|i| {
                 let doc=CT_Document::from_xml(format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{}</w:body></w:document>"#,p(&format!("NOTE_{i:03}"))).as_bytes()).unwrap();
-                let BodyContent::Paragraph(p)=doc.body.content.into_iter().next().unwrap() else {panic!("paragraph")};*p
+                let BodyContent::Paragraph(p)=std::sync::Arc::unwrap_or_clone(doc.body.content.into_iter().next().unwrap()) else {panic!("paragraph")};*p
             }).collect()},
         ]});
         // Separator paragraphs inherit the same12pt source spacing as Normal.
@@ -33491,7 +38614,9 @@ mod tests {
         }
         // Actual public Word output must apply omitted kern as explicit off.
         let mut input = make_input_with_text("AVATAR To fi");
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         paragraph.runs[0].properties = Some(CT_RPr {
@@ -33541,7 +38666,8 @@ mod tests {
                 kern: inherited.map(rdocx_oxml::units::HalfPoint),
                 ..Default::default()
             });
-            let BodyContent::Paragraph(paragraph) = &mut threshold_input.document.body.content[0]
+            let BodyContent::Paragraph(paragraph) =
+                std::sync::Arc::make_mut(&mut threshold_input.document.body.content[0])
             else {
                 unreachable!()
             };
@@ -33633,8 +38759,8 @@ mod tests {
                     let mut field_paragraph = CT_P::new();
                     field_paragraph.runs.push(field_run);
                     input.document.body.content = vec![
-                        BodyContent::Paragraph(Box::new(heading)),
-                        BodyContent::Paragraph(Box::new(field_paragraph)),
+                        std::sync::Arc::new(BodyContent::Paragraph(Box::new(heading))),
+                        std::sync::Arc::new(BodyContent::Paragraph(Box::new(field_paragraph))),
                     ];
                     let source = input.document.to_xml().unwrap();
                     let mut engine = Engine::new_deterministic().unwrap();
@@ -34088,7 +39214,7 @@ mod tests {
             input.document.body.content = noted.document.body.content;
             if endnote {
                 for item in &mut input.document.body.content {
-                    if let BodyContent::Paragraph(p) = item {
+                    if let BodyContent::Paragraph(p) = std::sync::Arc::make_mut(item) {
                         for run in &mut p.runs {
                             for content in &mut run.content {
                                 if let RunContent::FootnoteRef { id, custom_mark } = content {
@@ -34238,6 +39364,7 @@ mod tests {
                     p.add_run(&format!("BODY_{i}"));
                     BodyContent::Paragraph(Box::new(p))
                 })
+                .map(std::sync::Arc::new)
                 .collect();
             let section = input.document.body.sect_pr.as_mut().unwrap();
             if columns {
@@ -34293,9 +39420,9 @@ mod tests {
         // distinct observations, rather than fitting either to LibreOffice.
         let exact_furniture = (0..5).map(|_| r#"<w:p><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:t>FURNITURE</w:t></w:r></w:p>"#).collect::<String>();
         let mut bottom_input = issue424_furniture_input(&exact_furniture, &exact_furniture);
-        bottom_input.document.body.content = vec![BodyContent::Paragraph(Box::new(
+        bottom_input.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
             CT_P::from_xml_fragment(br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:t>BODY_MARK</w:t></w:r></w:p>"#).unwrap(),
-        ))];
+        )))];
         bottom_input
             .document
             .body
@@ -34376,9 +39503,10 @@ mod tests {
                         } else {
                             xml
                         };
-                        input.document.body.content = vec![BodyContent::Paragraph(Box::new(
-                            CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),
-                        ))];
+                        input.document.body.content =
+                            vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+                                CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),
+                            )))];
                         let before = format!("{input:?}");
                         let mut engine = Engine::new_deterministic().unwrap();
                         let output =
@@ -34449,8 +39577,8 @@ mod tests {
                     r#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr>{border}<w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/><w:sz w:val="{}"/></w:rPr><w:t>BODY_MARK</w:t></w:r></w:p>"#,
                     font_size * 2
                 );
-                input.document.body.content = vec![BodyContent::Paragraph(Box::new(
-                    CT_P::from_xml_fragment(xml.as_bytes()).unwrap(),
+                input.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(
+                    Box::new(CT_P::from_xml_fragment(xml.as_bytes()).unwrap()),
                 ))];
                 let mut engine = Engine::new_deterministic().unwrap();
                 let output = engine.layout(&input).unwrap();
@@ -34479,7 +39607,9 @@ mod tests {
         let mut input = issue424_furniture_input(&header, "");
         input.document.body.sect_pr.as_mut().unwrap().page_height = Some(rdocx_oxml::Twips(10800));
         let paragraph = CT_P::from_xml_fragment(br#"<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="exact"/></w:pPr><w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial"/></w:rPr><w:t>BODY_MARK</w:t></w:r></w:p>"#).unwrap();
-        input.document.body.content = vec![BodyContent::Paragraph(Box::new(paragraph))];
+        input.document.body.content = vec![std::sync::Arc::new(BodyContent::Paragraph(Box::new(
+            paragraph,
+        )))];
         let mut probe = CT_P::new();
         probe.add_run("CACHE_PROBE_INITIAL");
         input.document.body.add_paragraph(probe);
@@ -34595,7 +39725,9 @@ mod tests {
                 "rotated displacement must be applied once: {direction}, {a:?}, {b:?}, {ga:?}, {gb:?}"
             );
             assert!((b.x - a.x).abs() > 100.0, "must exercise rotated movement");
-            let BodyContent::Paragraph(p) = &mut input.document.body.content[0] else {
+            let BodyContent::Paragraph(p) =
+                std::sync::Arc::make_mut(&mut input.document.body.content[0])
+            else {
                 panic!("paragraph")
             };
             p.runs = vec![CT_R::new("BODY_MARK changed same-owner line")];
@@ -34839,7 +39971,9 @@ mod tests {
             .unwrap();
         input.sequence_snapshot = Some(Arc::new(snapshot));
         assert!(crate::layout_document_deterministic_with_provenance(&input).is_ok());
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph");
         };
         paragraph.runs[0] = CT_R::new("CHANGED");
@@ -35052,6 +40186,28 @@ mod tests {
             section_page_number_format(&CT_SectPr::default_letter()).as_deref(),
             Some("decimal")
         );
+    }
+
+    #[test]
+    fn q3335_page_restart_with_a_retained_size_uses_the_analysis_wrapper_binding() {
+        for (numbering, format) in [
+            (r#"<w:pgNumType w:start="7"/>"#.to_owned(), "decimal"),
+            (
+                format!(
+                    r#"<q:pgNumType xmlns:q="{}" xmlns:w="urn:foreign" q:start="7" q:fmt="lowerRoman" w:fmt="upperLetter"/>"#,
+                    rdocx_oxml::namespace::W_NS
+                ),
+                "lowerRoman",
+            ),
+        ] {
+            let numbering = format!(r#"<w:pgSz w:w="12240" w:h="15840"/>{numbering}"#);
+            let input = issue423_input(&numbering, "PAGE", false);
+            let model = input.document.clone();
+            let section = input.document.body.sect_pr.as_ref().unwrap();
+            assert_eq!(section_page_number_format(section).as_deref(), Some(format));
+            assert_eq!(section_page_number_start(section), Some(7));
+            assert_eq!(input.document, model);
+        }
     }
 
     #[test]
@@ -35753,7 +40909,9 @@ mod tests {
         );
         let mut input = make_input_with_footnote(&["note body"]);
         input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -35848,7 +41006,9 @@ mod tests {
         let mut engine = Engine::new_deterministic().unwrap();
         let first = engine.layout_with_provenance(&input).unwrap();
         assert!(output_text(&first.0).concat().contains("first"));
-        let BodyContent::Paragraph(paragraph) = &mut input.document.body.content[0] else {
+        let BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut input.document.body.content[0])
+        else {
             panic!("paragraph")
         };
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
@@ -35895,7 +41055,8 @@ mod tests {
                     inserted && deleted,
                     "stored Tracked projection retains actual inner formatting"
                 );
-                let BodyContent::Paragraph(paragraph) = &input.document.body.content[0] else {
+                let BodyContent::Paragraph(paragraph) = input.document.body.content[0].as_ref()
+                else {
                     unreachable!()
                 };
                 let media = MediaRegistry::new(&input.images);
@@ -35955,5 +41116,629 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn fx395_joined_fields_keep_locked_and_current_child_parent_authority() {
+        use rdocx_oxml::content_control::SdtContent;
+        let cases = [
+            ("sdt", "computed", "PAGE", false, "old", "1"),
+            ("ins", "locked", "PAGE", true, "old", "old"),
+            ("ins", "child-scalar", "DATE", false, "new", "new"),
+            ("sdt", "child-typed", "DATE", false, "typed", "typed"),
+            (
+                "sdt",
+                "child-typed-unrefreshed",
+                "DATE",
+                false,
+                "typed",
+                "typed",
+            ),
+            ("sdt", "parent-scalar", "DATE", false, "parent", "parent"),
+            ("ins", "parent-clear", "DATE", false, "", ""),
+        ];
+        let mut completed = 0;
+        for (owner, state, child_instruction, locked, stored, displayed) in cases {
+            for joined in [false, true] {
+                let lock = if locked { r#" w:fldLock="true""# } else { "" };
+                let field = format!(
+                    r#"<w:fldSimple w:instr="DATE"{lock}><w:fldSimple w:instr="{child_instruction}"><w:r><w:rPr><w:b w:val="0"/><w:i w:val="0"/></w:rPr><w:t>old</w:t></w:r></w:fldSimple></w:fldSimple>"#
+                );
+                let content = if owner == "sdt" {
+                    format!("<w:sdt><w:sdtContent>{field}</w:sdtContent></w:sdt>")
+                } else {
+                    format!(r#"<w:ins w:id="7" w:author="Ada">{field}</w:ins>"#)
+                };
+                let xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="9" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>P</w:t></w:r>{content}<w:r><w:rPr><w:i/></w:rPr><w:t>Z</w:t></w:r></w:p><w:p><w:r><w:rPr><w:strike/></w:rPr><w:t>Q</w:t></w:r></w:p></w:body></w:document>"#
+                );
+                let xml = if joined {
+                    xml
+                } else {
+                    xml.replace(
+                        r#"<w:pPr><w:rPr><w:del w:id="9" w:author="Ada"/></w:rPr></w:pPr>"#,
+                        "",
+                    )
+                };
+                let mut input = make_input_with_text("");
+                input.document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
+                assert_eq!(input.document.body.accepted_paragraph_joins_next(0), joined);
+                let BodyContent::Paragraph(paragraph) =
+                    std::sync::Arc::make_mut(&mut input.document.body.content[0])
+                else {
+                    panic!("actual original paragraph");
+                };
+                let run = if owner == "sdt" {
+                    let SdtContent::Run(run) = &mut paragraph.content_controls[0].3.content[0]
+                    else {
+                        panic!("actual inline SDT Field carrier");
+                    };
+                    run
+                } else {
+                    &mut paragraph.revisions[0]
+                        .2
+                        .physical_content_paragraph_mut()
+                        .unwrap()
+                        .unwrap()
+                        .runs[0]
+                };
+                let RunContent::Field(parent) = &mut run.content[0] else {
+                    panic!("actual original outer Field");
+                };
+                assert_eq!(parent.cached_fields_in_source_order().len(), 1);
+                assert_eq!(parent.cached_result, "old");
+                assert_eq!(parent.effective_display(), "old");
+                let ordered_before = parent.stored_ordered_result().is_some();
+                let cache_before = parent.cached_result_runs().is_some();
+                match state {
+                    "child-scalar" => {
+                        parent.cached_field_mut(0).unwrap().cached_result = "new".into()
+                    }
+                    "child-typed" | "child-typed-unrefreshed" => {
+                        let mut current = CT_R::new("typed");
+                        current.properties = Some(CT_RPr {
+                            bold: Some(false),
+                            italic: Some(true),
+                            ..Default::default()
+                        });
+                        parent
+                            .cached_field_mut(0)
+                            .unwrap()
+                            .set_cached_runs(vec![current])
+                            .unwrap();
+                    }
+                    "parent-scalar" => parent.cached_result = "parent".into(),
+                    "parent-clear" => parent.cached_result.clear(),
+                    _ => {}
+                }
+                if matches!(state, "child-typed" | "child-typed-unrefreshed") {
+                    assert_eq!(
+                        parent.cached_result, "old",
+                        "child edit does not refresh parent scalar"
+                    );
+                    assert_eq!(
+                        parent.cached_fields_in_source_order()[0].effective_display(),
+                        "typed"
+                    );
+                    assert!(
+                        parent.cached_result_runs().is_none(),
+                        "stale parent scalar cannot expose current typed cache"
+                    );
+                    eprintln!(
+                        "F395_CACHE_PROJECTION state={state} ownerProjection={}",
+                        parent.cached_result_owner_projection().unwrap().is_some()
+                    );
+                    if state == "child-typed" {
+                        parent.refresh_cached_field_projection();
+                        assert_eq!(parent.cached_result, "typed");
+                        assert!(
+                            parent.cached_result_runs().is_some(),
+                            "refreshed parent scalar admits actual current typed child graph"
+                        );
+                    }
+                }
+                eprintln!(
+                    "F395_CACHE joined={joined} state={state} orderedBefore={ordered_before} cacheBefore={cache_before} scalar={:?} display={:?} orderedNow={} cacheNow={} children={}",
+                    parent.cached_result,
+                    parent.effective_display(),
+                    parent.stored_ordered_result().is_some(),
+                    parent.cached_result_runs().is_some(),
+                    parent.cached_fields_in_source_order().len()
+                );
+                assert_eq!(
+                    parent.effective_display(),
+                    stored,
+                    "current source premise {state}"
+                );
+                let before = input.document.clone();
+                let bytes = input.document.to_xml().unwrap();
+                let paragraph = input.document.body.paragraphs().next().unwrap();
+                let paths = paragraph.accepted_run_paths();
+                let physical = paths
+                    .iter()
+                    .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                    .collect::<Vec<_>>();
+                let context_snapshot = evaluate_sequence_fields(&input).unwrap();
+                let output = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                let elements = output
+                    .layout
+                    .pages
+                    .iter()
+                    .flat_map(|page| compatibility_page_elements(page))
+                    .collect::<Vec<_>>();
+                let glyphs = elements
+                    .iter()
+                    .filter_map(|item| match item {
+                        PositionedElement::Text(run) => Some(run),
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    glyphs
+                        .iter()
+                        .map(|run| run.text.as_str())
+                        .collect::<String>(),
+                    format!("P{displayed}ZQ"),
+                    "{state}"
+                );
+                for (label, body, start, end) in [
+                    ("P", 0, 0, 1),
+                    (
+                        "Z",
+                        0,
+                        1 + stored.chars().count(),
+                        2 + stored.chars().count(),
+                    ),
+                    ("Q", 1, 0, 1),
+                ] {
+                    let glyph = glyphs.iter().find(|glyph| glyph.text == label).unwrap();
+                    let source = glyph.source.expect("ordinary original source");
+                    assert_eq!(
+                        (source.char_start as usize, source.char_end as usize),
+                        (start, end),
+                        "{state}/{label}"
+                    );
+                    assert!(
+                        matches!(output.source_node(source.node), Some(WordSourcePath { story: WordStory::Document, children }) if children == &[body])
+                    );
+                }
+                if !displayed.is_empty() {
+                    let field_glyph = glyphs
+                        .iter()
+                        .find(|glyph| glyph.text == displayed)
+                        .expect("actual current Field display");
+                    assert!(
+                        field_glyph.source.is_none(),
+                        "generated/stored Field text is not ordinary source text"
+                    );
+                    let source = field_glyph.field_source.expect("actual Field source");
+                    assert!(
+                        matches!(output.source_node(source.node), Some(WordSourcePath { story: WordStory::Document, children }) if children == &[0])
+                    );
+                    if matches!(state, "computed" | "locked" | "child-typed") {
+                        assert_eq!(source.index, 1, "actual nested cached child preorder");
+                        let context_path = output.source_node(source.node).unwrap();
+                        let context_source = FieldSource {
+                            node: context_snapshot.source_id(context_path).unwrap(),
+                            index: source.index,
+                        };
+                        let context = context_snapshot
+                            .source_field_context(context_source)
+                            .unwrap();
+                        assert_eq!((context.1, context.2), (locked, true));
+                    }
+                    if state == "child-typed-unrefreshed" {
+                        assert_eq!(
+                            source.index, 0,
+                            "actual outer scalar fallback, independently qualified by rejected cache projection"
+                        );
+                        assert!(
+                            !field_glyph.italic,
+                            "scalar fallback does not borrow rejected child properties"
+                        );
+                    }
+                    if state == "computed" {
+                        assert_eq!(field_glyph.field_kind, Some(FieldKind::Page));
+                    }
+                    if state == "locked" {
+                        assert!(field_glyph.field_kind.is_none());
+                    }
+                    if state == "child-typed" {
+                        assert!(!field_glyph.bold && field_glyph.italic);
+                    }
+                }
+                assert_eq!(input.document, before);
+                assert_eq!(input.document.to_xml().unwrap(), bytes);
+                let paragraph = input.document.body.paragraphs().next().unwrap();
+                assert_eq!(paragraph.accepted_run_paths(), paths);
+                assert_eq!(
+                    paths
+                        .iter()
+                        .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                        .collect::<Vec<_>>(),
+                    physical
+                );
+                completed += 1;
+                eprintln!(
+                    "F395_CURRENT joined={joined} owner={owner} state={state} displayed={displayed:?} source/Field/lock/current/physical/noMutation qualified"
+                );
+            }
+        }
+        assert_eq!(completed, 14);
+    }
+
+    #[test]
+    fn q3263_joined_navigation_keeps_physical_recipient_and_logical_display() {
+        for marker in ["del", "moveFrom"] {
+            for prefix in [vec!["JOINED "], vec!["ONE ", "TWO "], vec![""]] {
+                let mut body = String::new();
+                for (index, text) in prefix.iter().enumerate() {
+                    body.push_str(&format!(r#"<w:p><w:pPr><w:rPr><w:{marker} w:id="{}" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#, index + 1));
+                }
+                body.push_str(r#"<w:p><w:pPr><w:pStyle w:val="CustomHeading"/><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>OMEGA</w:t></w:r></w:p><w:p><w:r><w:t>AFTER</w:t></w:r></w:p>"#);
+                let xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>"#
+                );
+                let mut input = make_input_with_text("");
+                input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let before = input.document.to_xml().unwrap();
+                let mut engine = Engine::new_deterministic().unwrap();
+                let cold =
+                    crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+                let warm =
+                    crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+                let expected = format!("{}OMEGA", prefix.concat());
+                for output in [&cold, &warm] {
+                    let (node, path, level, text, style, ..) = output
+                        .paragraph_navigation()
+                        .find(|(_, path, ..)| {
+                            path.story == WordStory::Document && path.children == [prefix.len()]
+                        })
+                        .unwrap();
+                    assert_eq!(path.children, [prefix.len()]);
+                    assert_eq!(level, Some(1));
+                    assert_eq!(text, expected);
+                    assert_eq!(style, Some("CustomHeading"));
+                    let by_source = output.paragraph_navigation_source(node).unwrap();
+                    assert_eq!(by_source.0, path);
+                    assert_eq!(by_source.1, level);
+                    assert_eq!(by_source.2, text);
+                    assert_eq!(by_source.3, style);
+                }
+                assert_eq!(input.document.to_xml().unwrap(), before);
+                input.revision_view = RevisionView::Tracked;
+                let tracked = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+                let (_, _, _, text, ..) = tracked
+                    .paragraph_navigation()
+                    .find(|(_, path, ..)| {
+                        path.story == WordStory::Document && path.children == [prefix.len()]
+                    })
+                    .unwrap();
+                assert_eq!(text, "OMEGA");
+            }
+        }
+    }
+
+    #[test]
+    fn q3263_joined_navigation_exclusions_follow_each_actual_part() {
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t>LEFT</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON1</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION First"><w:r><w:t>KEEP1</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>R1</w:t></w:r><w:r><w:t>R2</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON2</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION Second"><w:r><w:t>KEEP2</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        input
+            .story_part_names
+            .insert(WordStory::Document, "/word/document.xml".into());
+        let mut snapshot = evaluate_sequence_fields(&input).unwrap();
+        snapshot
+            .set_navigation_exclusions(
+                &input,
+                vec![
+                    (
+                        WordSourcePath {
+                            story: WordStory::Document,
+                            children: vec![0],
+                        },
+                        vec![1],
+                    ),
+                    (
+                        WordSourcePath {
+                            story: WordStory::Document,
+                            children: vec![1],
+                        },
+                        vec![2],
+                    ),
+                ],
+            )
+            .unwrap();
+        input.sequence_snapshot = Some(Arc::new(snapshot));
+        let before = input.document.to_xml().unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let (node, path, _, text, ..) = result
+            .paragraph_navigation()
+            .find(|(_, path, ..)| path.children == [1])
+            .unwrap();
+        assert_eq!(path.story, WordStory::Document);
+        assert_eq!(text, "LEFTKEEP1R1R2");
+        assert_eq!(result.paragraph_navigation_source(node).unwrap().2, text);
+        assert_eq!(input.document.to_xml().unwrap(), before);
+    }
+
+    #[test]
+    fn q3319_joined_navigation_empty_exclusions_filter_only_carried_generated_results() {
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t>LEFT</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON1</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION First"><w:r><w:t>KEEP1</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>R1</w:t></w:r><w:r><w:t>R2</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON2</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION Second"><w:r><w:t>KEEP2</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mut input = make_input_with_text("");
+        input.document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        input
+            .story_part_names
+            .insert(WordStory::Document, "/word/document.xml".into());
+        let mut snapshot = evaluate_sequence_fields(&input).unwrap();
+        snapshot
+            .set_navigation_exclusions(
+                &input,
+                vec![
+                    (
+                        WordSourcePath {
+                            story: WordStory::Document,
+                            children: vec![0],
+                        },
+                        vec![],
+                    ),
+                    (
+                        WordSourcePath {
+                            story: WordStory::Document,
+                            children: vec![1],
+                        },
+                        vec![],
+                    ),
+                ],
+            )
+            .unwrap();
+        input.sequence_snapshot = Some(Arc::new(snapshot));
+        let before = input.document.to_xml().unwrap();
+        let result = crate::layout_document_deterministic_with_provenance(&input).unwrap();
+        let (node, path, _, text, ..) = result
+            .paragraph_navigation()
+            .find(|(_, path, ..)| path.children == [1])
+            .unwrap();
+        assert_eq!(path.story, WordStory::Document);
+        // Empty source exclusions exercise the carried generated-kind filter.
+        // The recipient uses its existing projection for explicit exclusions.
+        assert_eq!(text, "LEFTKEEP1R1R2");
+        assert_eq!(result.paragraph_navigation_source(node).unwrap().2, text);
+        assert_eq!(input.document.to_xml().unwrap(), before);
+    }
+
+    #[test]
+    fn q3322_ordinary_unjoined_recipient_has_its_own_exclusion_projection() {
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:t>LEFT</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON1</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION First"><w:r><w:t>KEEP1</w:t></w:r></w:fldSimple></w:p><w:p><w:pPr><w:outlineLvl w:val="0"/></w:pPr><w:r><w:t>R1</w:t></w:r><w:r><w:t>R2</w:t></w:r><w:fldSimple w:instr="TOC"><w:r><w:t>POISON2</w:t></w:r></w:fldSimple><w:fldSimple w:instr="CITATION Second"><w:r><w:t>KEEP2</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let mark = r#"<w:del w:id="1" w:author="Ada"/>"#;
+        assert_eq!(xml.matches(mark).count(), 1);
+        let ordinary_xml = xml.replacen(mark, "", 1);
+        let receiver_begin = xml.find("</w:p>").unwrap() + "</w:p>".len();
+        let receiver_end = xml.rfind("</w:body>").unwrap();
+        let receiver_xml = &xml[receiver_begin..receiver_end];
+        assert_eq!(ordinary_xml.matches(receiver_xml).count(), 1);
+        for (excluded, expected) in [
+            (Some(vec![2]), "R1R2"),
+            (Some(Vec::new()), "R1R2"),
+            (None, "R1R2POISON2KEEP2"),
+        ] {
+            let mut input = make_input_with_text("");
+            input.document = CT_Document::from_xml(ordinary_xml.as_bytes()).unwrap();
+            input
+                .story_part_names
+                .insert(WordStory::Document, "/word/document.xml".into());
+            assert!(!input.document.body.accepted_paragraph_joins_next(0));
+            assert!(!input.document.body.accepted_paragraph_joins_next(1));
+            let mut snapshot = evaluate_sequence_fields(&input).unwrap();
+            if let Some(excluded) = excluded {
+                snapshot
+                    .set_navigation_exclusions(
+                        &input,
+                        vec![
+                            (
+                                WordSourcePath {
+                                    story: WordStory::Document,
+                                    children: vec![0],
+                                },
+                                vec![],
+                            ),
+                            (
+                                WordSourcePath {
+                                    story: WordStory::Document,
+                                    children: vec![1],
+                                },
+                                excluded,
+                            ),
+                        ],
+                    )
+                    .unwrap();
+            }
+            input.sequence_snapshot = Some(Arc::new(snapshot));
+            let before = input.document.to_xml().unwrap();
+            let mut engine = Engine::new_deterministic().unwrap();
+            let result = crate::layout_document_with_reusable_engine(&mut engine, &input).unwrap();
+            let (node, path, _, text, ..) = result
+                .paragraph_navigation()
+                .find(|(_, path, ..)| path.children == [1])
+                .unwrap();
+            assert_eq!(path.story, WordStory::Document);
+            assert_eq!(text, expected);
+            assert_eq!(
+                result.paragraph_navigation_source(node).unwrap().2,
+                expected
+            );
+            let physical = result.navigation_by_source.get(&node).unwrap();
+            assert_eq!(physical.text, expected);
+            assert!(physical.joined_text.is_none());
+            assert_eq!(input.document.to_xml().unwrap(), before);
+        }
+    }
+
+    #[test]
+    fn fx395_joined_drawing_textbox_origins_keep_receiver_navigation_and_fragments() {
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:pPr><w:rPr><w:del w:id="1" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>A</w:t></w:r></w:p><w:p><w:pPr><w:rPr><w:del w:id="2" w:author="Ada"/></w:rPr></w:pPr><w:r><w:rPr><w:i/></w:rPr><w:t>B</w:t></w:r></w:p><w:p><w:bookmarkStart w:id="7" w:name="here"/><w:r><w:rPr><w:strike/></w:rPr><w:t>C</w:t></w:r><w:bookmarkEnd w:id="7"/></w:p><w:p><w:fldSimple w:instr="PAGEREF here"><w:r><w:t>9</w:t></w:r></w:fldSimple><w:r><w:t>N</w:t></w:r></w:p></w:body></w:document>"#.to_owned();
+        // Same normally parsed WPS shape route as issue424_drawing_furniture_input.
+        let mut xml = xml.replace("<w:document ", "<w:document xmlns:wp=\"http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing\" xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" xmlns:wps=\"http://schemas.microsoft.com/office/word/2010/wordprocessingShape\" ");
+        for (id, host, label) in [(1, "A", "box-a"), (3, "C", "box-c")] {
+            let anchor = format!(
+                r#"<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="0" locked="0" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="margin"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="paragraph"><wp:posOffset>0</wp:posOffset></wp:positionV><wp:extent cx="2540000" cy="508000"/><wp:wrapSquare wrapText="bothSides"/><wp:docPr id="{id}" name="joined textbox"/><wp:cNvGraphicFramePr/><a:graphic><a:graphicData uri="http://schemas.microsoft.com/office/word/2010/wordprocessingShape"><wps:wsp><wps:cNvSpPr txBox="1"/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2540000" cy="508000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></wps:spPr><wps:txbx><w:txbxContent><w:p><w:r><w:t>{label}</w:t></w:r></w:p></w:txbxContent></wps:txbx><wps:bodyPr lIns="0" tIns="0" rIns="0" bIns="0"><a:noAutofit/></wps:bodyPr></wps:wsp></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>"#
+            );
+            let opening = format!("<w:t>{host}</w:t></w:r>");
+            assert_eq!(xml.matches(&opening).count(), 1);
+            xml = xml.replacen(&opening, &format!("{opening}{anchor}"), 1);
+        }
+        let mut input = make_input_with_text("");
+        input.document = rdocx_oxml::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        input
+            .story_part_names
+            .insert(WordStory::Document, "/word/document.xml".into());
+        for (body, label) in [(0, "box-a"), (2, "box-c")] {
+            let BodyContent::Paragraph(paragraph) = input.document.body.content[body].as_ref()
+            else {
+                panic!("actual original paragraph")
+            };
+            assert_eq!(paragraph.runs.len(), 2);
+            let [RunContent::Drawing(drawing)] = paragraph.runs[1].content.as_slice() else {
+                panic!("normally parsed drawing")
+            };
+            let anchor = drawing.anchor.as_ref().expect("real parsed anchor");
+            assert!(anchor.raw_xml.is_some());
+            assert!(!anchor.behind_doc);
+            let shape = anchor.shape.as_ref().expect("actual parsed WPS shape");
+            assert!(shape.text.is_empty(), "parsed block body is authoritative");
+            let body = shape
+                .text_body
+                .as_ref()
+                .expect("actual parsed textbox body");
+            assert_eq!(body.paragraphs().map(CT_P::text).collect::<String>(), label);
+        }
+        assert!(input.document.body.accepted_paragraph_joins_next(0));
+        assert!(input.document.body.accepted_paragraph_joins_next(1));
+        assert!(!input.document.body.accepted_paragraph_joins_next(2));
+        assert!(document_has_wrapping_drawing(&input));
+        let before = input.document.clone();
+        let bytes = input.document.to_xml().unwrap();
+        let mut engine = Engine::new_deterministic().unwrap();
+        let (cold, sources) = engine.layout_with_provenance(&input).unwrap();
+        assert!(engine.last_body_fragments[0].is_empty());
+        assert!(engine.last_body_fragments[1].is_empty());
+        assert!(!engine.last_body_fragments[2].is_empty());
+        assert!(!engine.last_body_fragments[3].is_empty());
+        let receiver = SourceNodeId::new(
+            (sources
+                .iter()
+                .position(|path| path.story == WordStory::Document && path.children == [2])
+                .unwrap()
+                + 1) as u32,
+        )
+        .unwrap();
+        let following = SourceNodeId::new(
+            (sources
+                .iter()
+                .position(|path| path.story == WordStory::Document && path.children == [3])
+                .unwrap()
+                + 1) as u32,
+        )
+        .unwrap();
+        assert_eq!(
+            engine.navigation_by_source.get(&receiver).unwrap().text,
+            "C"
+        );
+        assert_eq!(
+            engine.navigation_by_source.get(&following).unwrap().text,
+            "9N"
+        );
+        assert_eq!(
+            engine
+                .navigation_by_source
+                .get(&receiver)
+                .unwrap()
+                .joined_text
+                .as_deref(),
+            Some("ABC")
+        );
+        assert!(
+            engine
+                .navigation_by_source
+                .get(&following)
+                .unwrap()
+                .joined_text
+                .is_none()
+        );
+        let mut observations = Vec::new();
+        for page in &cold.pages {
+            oxml_layout::walk(&page.elements, &mut |element, _| {
+                if let PositionedElement::Text(run) = element {
+                    observations.push(run.clone());
+                }
+            });
+        }
+        for (label, body) in [("A", 0), ("B", 1), ("C", 2)] {
+            let run = observations.iter().find(|run| run.text == label).unwrap();
+            let source = run.source.unwrap();
+            assert_eq!((source.char_start, source.char_end), (0, 1));
+            assert_eq!(
+                sources[source.node.get() as usize - 1],
+                WordSourcePath {
+                    story: WordStory::Document,
+                    children: vec![body]
+                }
+            );
+        }
+        for run in &observations {
+            eprintln!(
+                "F395_TEXTBOX_OBSERVATION text={:?} source={:?} path={:?}",
+                run.text,
+                run.source,
+                run.source
+                    .and_then(|source| sources.get(source.node.get() as usize - 1))
+            );
+        }
+        for (label, body) in [("box-a", 0), ("box-c", 2)] {
+            let owned = observations.iter().filter_map(|run| {
+                let source = run.source?;
+                let path = &sources[source.node.get() as usize - 1];
+                matches!(&path.story, WordStory::TextBox { owner_children, .. } if owner_children == &[body, 1, 0]).then_some((run, source, path))
+            }).collect::<Vec<_>>();
+            assert!(
+                !owned.is_empty(),
+                "actual original textbox owner {body} must paint"
+            );
+            let mut next = 0;
+            let mut text = String::new();
+            for (run, source, path) in owned {
+                assert_eq!(path.children, [0], "actual sole textbox paragraph");
+                assert_eq!(
+                    source.char_start, next,
+                    "contiguous original textbox scalar coverage"
+                );
+                assert_eq!(
+                    source.char_end - source.char_start,
+                    run.text.chars().count() as u32
+                );
+                next = source.char_end;
+                text.push_str(&run.text);
+            }
+            assert_eq!(text, label, "complete source-owned textbox glyph aggregate");
+            assert_eq!(
+                next as usize,
+                label.chars().count(),
+                "complete original scalar extent"
+            );
+        }
+        let (warm, warm_sources) = engine.layout_with_provenance(&input).unwrap();
+        let (fresh, fresh_sources) = Engine::new_deterministic()
+            .unwrap()
+            .layout_with_provenance(&input)
+            .unwrap();
+        assert_layout_results_equal(&cold, &warm);
+        assert_layout_results_equal(&warm, &fresh);
+        assert_eq!(sources, warm_sources);
+        assert_eq!(warm_sources, fresh_sources);
+        assert_eq!(input.document, before);
+        assert_eq!(input.document.to_xml().unwrap(), bytes);
+        eprintln!(
+            "F395_JOINED_DRAWING actualA/B/C/textboxorigins/receiverNavigation/fragments/wrap/warmFresh/noMutation qualified"
+        );
     }
 }

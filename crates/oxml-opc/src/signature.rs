@@ -2474,6 +2474,90 @@ mod tests {
         assert!(report.coverage_complete);
     }
 
+    /// F-X299 signing first-error control. Signing reaches the shared graph
+    /// leaf before signing material is read, so a graph refusal is still the
+    /// first error when the certificate is also invalid. An as-read part set
+    /// skips only its uniqueness recheck, never the root or a changed set.
+    #[test]
+    fn fx299_signing_keeps_graph_first_error_beside_as_read_sets() {
+        let xml = br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="urn:opaque" Target="document.xml"/></Relationships>"#;
+        let as_read = || {
+            let parsed = Relationships::from_xml(xml).unwrap();
+            assert!(parsed.is_as_read());
+            parsed
+        };
+        let subject = || {
+            let mut package = unsigned_package();
+            package.set_part_rels("/word/document.xml", as_read());
+            package
+        };
+        let snapshot = |package: &OpcPackage| {
+            let mut rels = package
+                .part_rels
+                .iter()
+                .map(|(owner, set)| (owner.clone(), set.items.clone()))
+                .collect::<Vec<_>>();
+            rels.sort_by(|a, b| a.0.cmp(&b.0));
+            (
+                package.parts.clone(),
+                package.package_rels.items.clone(),
+                rels,
+            )
+        };
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                crate::relationship::FX299_ID_WORK.set(None);
+            }
+        }
+        let _reset = Reset;
+
+        let mut changed = subject();
+        let mut duplicate = as_read();
+        duplicate.items.push(duplicate.items[0].clone());
+        assert!(!duplicate.is_as_read());
+        changed.set_part_rels("/word/other.xml", duplicate);
+        changed.set_part("/word/other.xml", b"<other/>".to_vec());
+        let before = snapshot(&changed);
+        crate::relationship::FX299_ID_WORK.set(Some([0; 2]));
+        let changed_error = changed.sign(&test_private_key(), b"not a certificate");
+        let changed_work = crate::relationship::FX299_ID_WORK.replace(None).unwrap();
+        assert!(matches!(changed_error, Err(OpcError::InvalidRelationship)));
+        assert_eq!(snapshot(&changed), before);
+
+        let mut root = subject();
+        root.package_rels
+            .items
+            .push(root.package_rels.items[0].clone());
+        let before = snapshot(&root);
+        crate::relationship::FX299_ID_WORK.set(Some([0; 2]));
+        let root_error = root.sign(&test_private_key(), b"not a certificate");
+        let root_work = crate::relationship::FX299_ID_WORK.replace(None).unwrap();
+        assert!(matches!(root_error, Err(OpcError::InvalidRelationship)));
+        assert_eq!(snapshot(&root), before);
+
+        let mut valid = subject();
+        assert!(matches!(
+            valid.sign(&test_private_key(), b"not a certificate"),
+            Err(OpcError::InvalidSigningCertificate(_))
+        ));
+        let report = valid
+            .sign(&test_private_key(), &test_certificate())
+            .unwrap();
+        assert_eq!(report.signature_part, "/_xmlsignatures/sig1.xml");
+        let reopened = OpcPackage::from_reader(Cursor::new(package_bytes(&valid))).unwrap();
+        let verified = reopened.verify_signatures().unwrap().remove(0);
+        assert!(verified.cryptographically_valid);
+        eprintln!(
+            "F299_CONTROL_PASS signing-first-error changed={changed_work:?} root={root_work:?} as-read-sign=valid"
+        );
+        assert_eq!(
+            [changed_work[0], root_work[0]],
+            [2, 1],
+            "signing checks the root and the changed set and skips only the as-read set"
+        );
+    }
+
     fn unsigned_package() -> OpcPackage {
         let mut package = OpcPackage::with_main_part(
             "/word/document.xml",

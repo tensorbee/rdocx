@@ -1,0 +1,31 @@
+# F-X358 Source24 checkpoint12 applied pass 6
+
+Independent applied audit of the different author's immutable INTERFACE-CHECKPOINT12 increment. Defects: 0. Smells: 0. Nitpicks: 0. No source, progress, canonical, controller, compiler, runtime or target changes were made.
+
+## Findings and assessed repair
+
+No new finding in this bounded increment. The changes implement the captured canonical Q2184/Q2185 disposition at INTERFACE-CHECKPOINT12/canonical.md:10539-10564 without changing its admitted parser policy or wider graph scope.
+
+All source references below are within `.claude/scratch/F-X358-implementation-source24-20261202/INTERFACE-CHECKPOINT12/SOURCE/`. The actual twelve bag merge seats match OWNER-MIRROR-CENSUS exactly. In crates/rdocx-oxml/src/text.rs they are :17938,:19099,:19508,:23470,:31305,:31477,:31496. In crates/rdocx-oxml/src/content_control.rs they are :2534,:3535,:3835,:3875,:3957. Each immediately mirrors the destination's accumulated work.invalid into its existing sticky publication-failed flag. CT_R now reads the destination rather than only its local incoming invalid at text.rs:17939. The existing merge already includes that incoming invalid, so the old incoming failure remains represented while a new overflow caused by the destination is no longer missed.
+
+The single normalized owner merges at text.rs:7627, reads the accumulated invalid into a local bool at :7628 and ORs its existing flag at :7629. The local read respects the actual MutexGuard borrow. No incoming flag, counter merge order, counter/add implementation, take/reset, row/value order, error or None return is changed. append_ruby_publications retains its original transfer at :23407-23468, merges the actual taken child holder at :23470 and resets the consumed child's flag afterward at :23472. The added postcondition does not refund work or create source rows.
+
+The amended existing Simple control at text.rs:76675-76681 preserves the exact old unknown-reference XML as a real None/Some accepted positive and independently asserts authored cached text first&missing. The actual literal includes its trailing entity semicolon. It does not harden that permissive path. The later malformed input at :76682 uses actual byte0xFF only in the second Text of the original two-run shape. It asserts the existing InvalidValue variant and exact old/new full message at :76683-76687, plus no successful rows and a reached work prefix at :76688-76689. The old Empty tail remains exact at :76690-76697. The real decoder text.rs:16112-16116 first checks decoding into InvalidValue and retains the permissive entity fallback afterward, supporting this distinction without a new error variant or platform-specific message oracle.
+
+The new existing-module owner body at text.rs:76379 obtains its child from a genuine bold-property run parser, with one actual X token and no logical Field rows. It measures healthy and MAX-destination transfer, exact physical extent and actual token at :76386-76405, then consumed-child empty/default state and repeated sticky behavior at :76406-76412. It creates no source fact or physical row by hand. Its real late CT_R decode error into token-payload MAX at :76414-76424 retains the original error while asserting the accumulated invalid/failed owner, reached capacity and no successful rows. The normalized postcondition is tested before the finalizer at :76426-76437. The separate finalizer control at :76440-76454 executes the real Cache path push/pop with path_entries MAX and distinguishes internal accumulated invalid from the still-false in-flight flag. The unchanged finalizer must catch that internal invalid state. The old add/merge/finalizer implementations are not patched to fit the test.
+
+The fixed1-byte X and5-byte first terms and positive reached range-work premises follow the actual literal/parser operations. No executed result or allocator-internal total is used to learn an expected count. Old0/3/8 and14/55/52/6 bodies remain byte-exact.
+
+## Authentication and preservation
+
+Read HANDOVER first and authenticated6781 bytes SHA25611b4ec56ae9a1fa725fa714b87f6c6488908815a963b8b00a111f020b31ce95c. Inspected the manifest's actual top-level array and authenticated all40 path/bytes/sha256 members. Its6057-byte SHA256 is062adbf46abf9d82110012bff56cfa29ec2de33c68c9d2122b8d587ed27f89b6. Final text is3282097 bytes SHA25629dcc601654976a4756bb0e0aecd2fdb6a2e82a57cedb2e2096a7605e6ef23f4. Final content_control is239520 bytes SHA2560d5689ff1c2492391bfbadd8adefd773f6504c3bac53be868d9eeea4e4897ee8.
+
+Applied the complete CP11-to-CP12 diff in memory to both BEFORE images and recovered both exact SOURCE images. Applied the inverse and recovered both BEFORE images exactly. The complete diff confines production changes to the thirteen postconditions, with one existing fixture amendment and one added control. SourceFact/error/None semantics outside that approved change remain byte-exact.
+
+Compared captured CP11/CP12 inventories: only text.rs and content_control.rs differ among7807 tracked paths and355 source members. Config29/HLD5 and complete index stages/modes match. Authenticated all28 before/after whole-body pins against the actual immutable source images:27 unchanged, one exact approved Simple amendment. This includes the complete failed Empty-overflow control and all13 previously passed bodies. The owner census was independently recomputed from every actual source packet merge occurrence, rather than accepted as a count alone. The complete inverse also preserves surrounding old merge/add/finalizer source and unchanged incoming flags.
+
+## Limits
+
+Current CP12 is uncompiled and all16 recommended focused bodies remain UNRUN. Root6162/ab37c8 historical CP11 thirteenPASS/twoFAIL is not CP12 GREEN. Root21277/e3f2de is unrelated Source109 diagnostic check exit101, not Native or this lower behavior qualification. This audit executes neither method.
+
+The deferred join, wider graph/ancestor, namespace, source/fact holds, strict predicate, alias and Native lifecycle/evaluator work remain acknowledged incomplete scope. They receive no adoption, provider/LOCAL/G1 completion waiver or final evidence here. Return to Root for separately authorized focused qualification. END.

@@ -1,0 +1,17 @@
+# F-X398 Q1022 Q1023 observer successor review, pass 1
+
+Verdict: 0 defects, 0 smells, 0 nitpicks in this exact test-only correction. Approval covers the finite two-body sequence. Actual suffix/hook/public qualification remains pending.
+
+Read HANDOVER first. Authenticated all13 ordinary members of active398 F-X398-Q1022-Q1023-observer-source1-20261125, MANIFEST SHA-256 `1eb2b585eb14613ae3adbfe6f2277b1e7a766fb1d5eecff2c2d26c05a804571b`. Read complete64-line diff, requirements, both complete functions and protocol. Independently verified live13, two unique complete-function forward/inverse equations, full generated forward diff and unchanged production prefix. Entire e617 becomes7f4767904bb9bc77a49ea0dddae5cecc114582a8774de72ddcb9177d62a98d95. Terminal four-row function, other test bodies and all12 source peers remain exact. No application occurred.
+
+At candidate-comparison.rs:28571 the prior observer moves its existing story_wrapper(tracked,lc) before the leaf loop and reuses the same returned bytes afterward for the existing output tree. The nested observer at:29059 uses the same existing helper with its ACTUAL receiving lc. The helper copies body bytes verbatim and supplies the real source frame and returned offset. No declaration or context is invented from prefix spelling.
+
+Both loops check original leaf bounds, translate BOTH endpoints with checked addition, require the translated wrapper slice to equal the original tracked range bytes, then derive publication_parent_at from the complete wrapped document at the translated start. source_content_model still receives the SAME original leaf slice under that actual derived parent. This restores the omitted real inherited frame while preserving actual emitted local shadows/default declarations. It neither changes the producer nor closes a hypothetical replacement fragment.
+
+The prior observer accepts only qualified Text or DeletedText, matching its existing private source-domain recoding and the nested observer's prior behavior. Exact payload and scalar-extent checks remain. Arbitrary raw content, missing role, wrong range or wrong value still fails. No semantic action, source record, ID, owner or receipt is altered to satisfy the observer.
+
+All genuine residual preflight, actual source registration, nonempty actual owner-filtered leaves, FIXED payload, suffix ordinary-mark checks, nested six-owner/seven-slot/barrier/Whole/source and before/later leaf positives remain exact. Metadata-neutral public lifecycles, rich shell/graph, current input invariance, both policies and repeat remain exact. The earlier nonempty/bounds observations are not relabelled as completed namespace/payload or public qualification.
+
+BATCH requires fresh Native LIB, two positive exact catalogues and only these two independent bodies once with source13/config/environment/target/stack guards and diagnostic/export flags absent. No extra CHECK, retry, unaffected body or midbatch edit is implied. Source approval does not override the existing compiler lane schedule. Pinned rustfmt0 is retained author evidence, not new reviewer compilation. Candidate is unapplied, uncompiled and unrun.
+
+Prior terminal policies and other passed scopes retain their exact applicability. Mutants remain unfrozen, and HLD/scoped/full microscope/final riders remain pending. Defects: 0. Smells: 0. Nitpicks: 0. End of this review pass. No source, progress, runtime, Cargo, process, target, executable or network operation was performed.

@@ -1,0 +1,51 @@
+# F-X394 B3 selected lookup and transaction proposal1, independent contract review pass1
+
+Review date: 2026-12-04. Reviewer: Codex, not proposal author72. Scope is the exact bounded B3 proposal, its current source-derived transport and transaction composition, and conservation of A1 to A14. It is not a whole-plan approval or implementation review.
+
+Defects: 1. Smells: 0. Nitpicks: 0. D/S/N: 1/0/0.
+
+## Identity and actual inputs
+
+Read .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B3-SELECTED-LOOKUP-TRANSACTION-PROPOSAL1-20261204/HANDOVER.md first, then the entire proposal, manifest, pins, both caller inventories and source excerpts. Read the actual sole canonical F394 reader/forwarding and acceptance contracts, adopted B1/B2/B4 and actual current Root source at the affected seats. Repository instructions and the complete canonical workflow were already read in the preceding tasks.
+
+Authenticated PROPOSAL22535 bytes SHA-25688f730d24ab455f5153e6d3be0eb9a42201801ec20926c960e06d1088441f766 and MANIFEST775 bytes SHA-2567c3681c73ac31f512f181a11e9e70f44fbf7e13b8a52a53b3199b523d28b0fda. All six manifest members and all current canonical PINS entries matched. The sole plan is316341 bytes SHA-256c6fecadb3d003120a18adc8513416857eb252477b013227c86b157a7ba1d45ff. Current progress is84978 bytes SHA-256da178f305d97f7f3bf6d58c8e81f2a702ce143ffd90fe7eb7f3f6f4239c5ba50.
+
+Independently searched canonical rdocx and binding Rust source for all seven changed Native symbols. The resulting109 call/definition occurrences across11 files match SCALAR-CALLER-INVENTORY.json exactly, including test and template seats. Receiver type and active/inactive disposition still require implementation-time migration as the proposal explicitly states.
+
+Additional actual canonical lower inputs read to trace the selected producer are text.rs2304347 bytes SHA-256558c79bbf65cfecd54078bdc00c4ded850126a9eece325d6ce47264c28c3fb51, paragraph_properties.rs267539 bytes SHA-256f5684a8509c93b7ef1d41b86778cc2776dc719fd13e309d5cce1cb2f1805b738 and numbering.rs316333 bytes SHA-25606559344185e57f3ac9e8fbdac6da0b0d03efe3cd37f1acdde3291ed16a04e2c. These actual source reads supplement the packet's pins and excerpts. They are not moving worker inputs.
+
+## Defect 1, the claimed current lower transport retains a bypassed property entry
+
+.claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B3-SELECTED-LOOKUP-TRANSACTION-PROPOSAL1-20261204/PROPOSAL.md:38 says the lower implementation is exactly the already-selected direct reader path and routes parse_scoped_ppr_with_observation into the actual CT_PPr tabs branches. The inherited exact selected map at .claude/plans/F-X394-design.md:1598 adds the operands to parse_scoped_ppr_with_observation, then at :1599 adds them to CT_PPr::from_xml_with_property_observation, and at :1600 factors CT_Tabs::from_source_xml. That map is no longer the executing current chain.
+
+Current crates/rdocx-oxml/src/numbering.rs:1675 delegates to parse_scoped_ppr_with_styles_observation. Its substantive parser directly calls CT_PPr::from_xml_with_styles_observation at :1705. It never calls the selected CT_PPr::from_xml_with_property_observation. That latter method is currently a wrapper into the styles-aware parser at crates/rdocx-oxml/src/paragraph_properties.rs:1042. Adding borrowed operands only along the named selected methods cannot deliver them to the real property loop.
+
+The actual Start and Empty tabs branches in that loop also call CT_Tabs::from_source_xml_with_styles_observation directly, at crates/rdocx-oxml/src/paragraph_properties.rs:1253 and :1444. They bypass the old public CT_Tabs::from_source_xml wrapper at crates/rdocx-oxml/src/borders.rs:1029. The actual source-root reader calls its styles-aware tab loop at :1057, which reaches the real numeric constructor at :956 and :984. None of those newly intervening substantive styles-aware transport signatures/callers is reconciled in the proposal's exact lower implementation selection.
+
+This is a concrete current contract-closure gap in the selected numeric mechanism, separate from the acknowledged hyperlink operand blocker. Implementing only the inherited explicit map leaves dead optional parameters or an unconnected offer before the numeric expression. Reconcile the offered/pending borrowed operands through the actual styles-aware shared chain, with an actual caller census and explicit inactive ordinary/style callers. Preserve all existing begin/finish/assignment observations, Result order and old no-facts public signatures. Do not reroute around the styles producer, add a second parser or imply the new operands exist today. The seven Native edges are not the defect. No compiler or runtime failure is claimed.
+
+## Bounded components that remain sound
+
+The seven Native forwarding functions and call seats are concrete. One saves_as-local optional numeric owner starts empty, is sequentially reborrowed for receiver and other, and cannot persist into their Documents, B2 host storage or later publication. The existing four-family F297 object remains separate. The authored, block-proof and kept-model guards precede the sole candidate parse fallback at crates/rdocx/src/document.rs:31125 to31145. Its old swallowed parse error and subsequent serialized-main inequality remain explicit at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B3-SELECTED-LOOKUP-TRANSACTION-PROPOSAL1-20261204/PROPOSAL.md:32. No absent reader is manufactured merely to use a memo.
+
+The selected sorted exact-key Vec uses current lexemes and successful i32 values only. Pending-first/offered-second lookup, fallible entry/key growth, optional retention decline, successful whole-read publication, move replacement and failed-read preservation are explicit at proposal lines42 to46. The costs include actual compared bytes, capacity and key copies, simultaneous bags and potentially quadratic descending insertion moves. The proposal's broader receipt/index cost0 is narrowly the absent new object, not total lookup0. Existing F297, block-proof and B2 current/context/full-value/partition work remain charged at :48.
+
+All unselected Native and lower callers and independent/debug references are inactive offers, not alternate Source permissions. The B4 same-route reference keeps its separate generic-ZIP purpose, required current write_to_buffer reconciliation and its own work window at proposal :36 and :82. No new global reference switch or provider-proof disabling is selected.
+
+Receiver preparation plus reread or ZIP write remains before other preparation at crates/rdocx/src/document.rs:33220. Model validation, staging, comments comparison and ordered Field/style/preflight/ID/signature/related/drawing/refresh/flush work remain live at :33427 and :33616. Footnote refresh installs its reached state before later comments failure at :35838. The proposal correctly treats these as real failed prefixes, not atomic absence of staged work.
+
+The structural/raw/note/add-note and binding route table preserves their separate actual prefixes and no-op/publication policies. General removal's two direct whole writes are present at crates/rdocx/src/document.rs:46664 and :46666. replace_story_content uses initial flush, actual source placement, reconciliation and prepare/reopen at :40911 to40964. remove_note retains main installation before note installation at :45062. Comment reconciliation's source/candidate flushes and scans precede no-decrease/undefined-decrease returns at crates/rdocx/src/comments.rs:5896. The2+2*O expression is expressly limited to its named explicit sites, not all transactions or serialization work.
+
+The three production opaque-query callers are real at crates/rdocx/src/document.rs:31067, :31216 and :52066. Current versus masked keys, actual clones/maps/scans and failed optional canonical producer followed by the authoritative writer remain distinct at :30752 and :30819. The serializer's existing reused-root refusal retries once with kept=None, then may choose its original whole writer at :13158. The proposed two-attempt/frame maxima and one explicit terminal fallback are component control-flow bounds, not false caps on nested writers or total bytes. Optional metadata decline adds no retry.
+
+## A1 to A14 and mandatory remaining approval blocker
+
+The proposal conserves all14 criteria at .claude/scratch/F-X394-current-readiness-reconciliation1-20261129/B3-SELECTED-LOOKUP-TRANSACTION-PROPOSAL1-20261204/PROPOSAL.md:88. No supplied call, synthetic/public input, positive control, original scaling rule, error/Source/private/held lifecycle, physical alias/context condition, original comparison count, sensitivity, latency decision, resource disclosure or provider/final gate is waived.
+
+A5/A9 are explicitly NOT solved by eliminating the broad receipt. Actual paragraph properties execute before the repeated pure hyperlink membership map in crates/rdocx-oxml/src/text.rs:23143 and :23171. Distinct fresh writers can repeat that pure calculation, while neither B2 geometry nor the selected tab-reader memo transports its calculated operand. The concrete missing producer/storage/delivery capability at proposal :90 to94 therefore remains an approval blocker. Keeping that blocker honest is appropriate for this bounded proposal and is not an additional finding. A future substantive operand mechanism or genuine complete selected-kernel evidence must satisfy the original A5/A9 obligation. No empty broad index, reclassification as mandatory live work or clean component review can replace it.
+
+## Disposition
+
+This bounded pass is nonzero for the current lower forwarding gap. Root should reconcile that concrete chain separately and retain the unresolved hyperlink operand decision, complete B4/reference/public-latency qualification and every original acceptance gate. No whole F394 approval, source grant, implementation or performance outcome follows. No question ID is reserved.
+
+Only this cited report was written. Ordinary source and canonical contracts were read, not changed. No moving or held worker, stopped controller, Cargo, executable, target, runtime artifact, process, network or resource probe was accessed or run. Review ends here without remediation.

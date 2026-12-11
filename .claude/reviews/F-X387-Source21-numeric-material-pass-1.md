@@ -1,0 +1,21 @@
+# F-X387 Source21 numeric material pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Independent narrow source review of the other author's passive Source21 witness. I authored an earlier nested-boundary helper. That unchanged algorithm is excluded from reapproval here. I authored neither this witness nor the Source19 carrier/policy repair. No source, progress, runtime or scratch file was changed in this pass.
+
+Authenticated all17 packet members against manifest `2cda84d9a1e43bd12a6a7ec2be11eb689e6da5bbf8ac9549d98ad402861eef2e`, current7109 tracked payloads, source355 and config30. Current worker HEAD is `bef4ff6611bfc0061a78ea66673a30f44b55496e`. Comparison matches `4df00d86027a3168dde8a448416cb1ff94e83f3011d72db1fe659bfeabb614e7`. Independently replayed both forward and inverse diffs in memory with exact line checks. They recover the actual frozen AFTER and prior Source20 BEFORE bytes. The current Root6d0 and historical worker679d plan identities remain as attributed.
+
+The three changed loops at `crates/rdocx/src/comparison.rs:42005`, `:42253` and `:42354` enumerate their actual fixed case order. Family1 is Mixed,2 the four-cell bank and3 the public cached-alias bank. Each original compare call executes once with its original receiver and operands. All118 compare_with_options sites and their argument sequences remain unchanged, and all68 ordinary compare sites remain. The original fixtures, expected outcomes and assertions remain, including the original unwrap frontier.
+
+Each loop resets the existing work record before enabling the existing probe. It retains the actual Result once, disables both probe_enabled and probe_helper_active immediately on normal return, observes only its class and the actual handoff/work/route/checkpoint/pending counters, then performs the original unwrap. The numeric RETURN is not a claim that the call or its later assertions passed. No retry, independent comparison, forced work result or new field/initializer is added. Panic is not claimed to produce a RETURN or to complete a later partner.
+
+The sole shipping-prefix addition at `crates/rdocx/src/comparison.rs:1939` is cfg(test), gated by that existing probe flag, inside the actual unchanged acceptance mismatch. Removing it restores the entire old shipping prefix byte exactly. It observes the already-held first differing paired body item with the actual five GuardItem equality components. For differing fields it emits the paired lengths and first differing paired Field's actual ten equality components. The display comparison uses the same field_guard_display_eq or segments fallback as GuardField::eq at `:14262`. The optional Text row is expressly the first paired Text/Text atom, with its actual atom index and owner/property/residual/text equality bits. It does not pretend that this atom is necessarily the first differing atom.
+
+The zip-based item and Field selection has an honest bounded limit: a length-only suffix mismatch can have no differing paired row. Field lengths are observed only once a paired differing item is found. The original acceptance error still reports its actual mismatch frontier. The material and handover do not promise complete nested mismatch localization from these bits. Numeric ordinals must be taken from this future actual execution, never retroactively assigned to Source20 failures.
+
+The enabled existing Q1577 output is the retained numeric sequence/call, role, count, range, path-length and reason protocol. The added outputs contain numbers and equality bits only. They print no XML, model Debug, string value, package payload or raw environment. The broad RDOCX_POLICY_DIAGNOSTICS path remains outside the selected witness and must stay disabled in the execution environment. There is no parser/getter, source-owner construction, acceptance/equality change, allowance or Source credit.
+
+Source21 remains UNCOMPILED and UNRUN. This clean material review authorizes no runtime by itself, repairs none of the three semantic failures and supplies no LOCAL or final qualification. The temporary patch needs its exact guarded inverse before strict/scoped completion or integration. All original failed evidence, literals, oracles and full story obligations remain intact.
+
+Review END.

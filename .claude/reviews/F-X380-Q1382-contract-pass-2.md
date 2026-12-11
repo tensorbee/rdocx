@@ -1,0 +1,47 @@
+# F-X380 Q1382 and Q1387 complete producer contract, pass 2
+
+**Defects: 0. Smells: 0. Nitpicks: 0.** Q1387 closes pass1's selected-versus-active factory inventory gap with concrete existing operands. The complete affected contract is ready for Root adoption. This is contract closure, not implementation approval, an executed Some admission, source-work qualification or LOCAL completion.
+
+## Authentication and independence
+
+Read HANDOVER0514622bb69e73fe491999cf3f32694215e3ac4c76f4bcb9e69bceaca23aed79 first. Authenticated all7 payloads under manifestb30a9944b162fd32d4e00ea03b4e096dbcd72ef05c5c42d5efc677e2f5f4e693 and all11 source pins. Proposed image028d92cd84d04891e565144f2dffe10c1ccbcbc619c71c0c15942132d4be1bb8 equals the entire105413-byte canonical610f487f prefix plus the exact amendment. Amendment3 is byte-exact at the start of amendment4, followed by explicit overrides.
+
+Read the complete successor, prior D1, immutable Base278c32c5 template/cache/OPC/lower-reader primaries and frozen suffix4 field6f30e48c/document8767c8aa. No live F401 or F406 worker, private donor, Word, compiler, target or process was read. I authored an earlier F380 reference-transport proposal, not this new producer/cache/selected-ingress mechanism. This independently reviews the complete affected Q1382/Q1387 contract and carries the unchanged nonfinding assessment from pass1, not an implementation microscope.
+
+## D1 closure at the actual factory
+
+The old mismatch was real: Base document.rs1564 used related_story_parts, which follows current active H/F references through31320/31421/56952. Frozen field.rs.suffix4:6349 and:11513 select H/F dependencies from qualified relationship attributes in projected main XML. A prior-only section reference can belong to the latter set without the former.
+
+The successor now places an explicit bounded acquisition roster in DocumentFragment::from_part_source after the actual projected main Source and before related acquisition. `.claude/scratch/F-X380-Q1382-producer-amendment4-20261129/AMENDMENT.md:69-85` supplies the existing callable package_authoritative_body_fragment(main.as_bytes(), false, empty_scope), existing relationship_ids_in_xml, actual candidate main relationship table, internal H/F type filter, resolved target spelling, shared target Arc and existing take/put methods. No missing API, visibility change, new carrier or origin inference is needed.
+
+The projection helper at frozen document.rs.suffix4:17240 retains complete selected paragraph items, including prior property payload, while excluding the unselected final root section for false. The existing namespace closure makes its sibling sequence usable by the existing NsReader scanner at field suffix4:12194. The lower prior-section adapter at Base rdocx-oxml/revision.rs2326 supplies the actual typed input route. A claim of prior admission still requires the new real constructor test, not a raw nested-markup guess.
+
+The candidate relationship lookup is material and correct. Frozen document.rs.suffix4:36428 first transports nonmain relationship targets into candidate main relationships, and:36495 patches the selected Source before composing projected main. The old document's same-numbered relationship can therefore denote a different target. AMENDMENT:81 requires the actual post-projection candidate table and its resolved target, with a specific nonmain-remap discriminator at:111.
+
+Projection changes main bytes/relationship metadata, not the H/F target storage. The candidate clones the real prepared document before projection. Its shared target Arc is consequently an actual existing original/current operand for the retained lineage/cache method, rather than a foreign byte clone. Initial name correction still requires both normalized identity and real original Arc, and still mints using the found stored key. Current entries still require the actual registered Arc, with stale removal/invalidation and no equal-byte fallback.
+
+Old active/notes/comments acquisition order remains first. New targets append only from the selected qualified census, filtering internal H/F relationships. Exact spelling dedup preserves each required resolved wire name. Canonical private cache identity permits the second spelling to reuse the genuine same-source acquisition. The resolved-spelling TemplateFragmentSources and ScopedDocumentRead maps stay unchanged, so loader lookups and from_fragment_read pair the successful Source with the actual reopened Arc. This now reaches retain_fragment_original_inputs and the selected-owner collector instead of assuming current modeled sections are complete.
+
+Qualified here retains the existing P scanner's exact predicate: the relationship attribute's expanded namespace is R_NS and its local name is id/embed/link. Foreign attribute lookalikes are excluded. There is no added Word-element filter that would discard an opaque element's genuine qualified relationship attribute. That existing P dependency policy, and the distinct Word qualification used by style/list slot edits, must remain unchanged.
+
+## Complete source, ownership and Result composition
+
+The initial case/Arc/stored-key correction, all five private related-cache sites, case-aware shared transport lookup and real parent/original associations remain selected. Their Base callables and ownership/lifetimes were assessed in pass1 and are unchanged. Canonicalizing the private cache does not canonicalize serialized relationships, alter reader roles or turn equal bytes into authority.
+
+Post-P completion remains after the old required parent typed read at field suffix4:8399 and before S discovery. Actual copied producers, including copy_fragment_part's real set_part/new Arc even for an equivalent target, supply their retained completed batches. The existing helper at:5806 consumes actual source/edit/operation operands with compose/repeat/finish. Final-original receipts replace stale intermediate chains. Cache hits do not repeat production, empty batches do not invoke that helper, and consistency equality is checked only after the genuine copy/receipt association. No P allocation replay or whole-original restoration is selected.
+
+The resulting current Source and actual current Arc are registered before return even when S is empty. A later same-operation factory now visits a prior-only selected target as well as current active ones, obtains the genuine current cache entry through another spelling, constructs its resolved wire map and retains the next selected owner. A first-copy observation cannot replace that complete chain. S-fresh copying continues from the actual completed P frame and existing scalar publisher, with correct original/current correspondence and no foreign-source substitution.
+
+The successor explicitly narrows the old priority statement. AMENDMENT:99-103 governs new initial projected-body census and newly reached selected-target acquisition before P. Their actual existing XML/Source/resource errors may now precede old related/P errors. The older absolute sentence at:36 does not override this specific later exception. Once factory ingress succeeds, complete-P errors and its old parent read remain before post-P producer completion and S. None/Bytes does not call this Some factory and retains its old ordinary path. Missing IDs, absent targets, external and other relationship types are not promoted into valid Source owners or given a new factory missing-target error.
+
+Initial census costs are real even when there is no S publication. Selected-body output, scanner visits, decoded IDs, key copies and dedup work are explicitly measured at:95. Actual initial Source admission and post-P producer costs remain separately charged under unchanged limits. The empty-S producer exception at:38 does not claim zero total Source work or free metadata/XML allocation. No default materializer, quota renewal, new registry/type/field/signature or arbitrary public refusal is introduced.
+
+## Deciding obligations and limits
+
+The new cases at AMENDMENT:109-114 discriminate prior-only versus current section, selection/final-section exclusion, nonmain ID remapping, empty-S current publication followed by another real factory, changed-S output, foreign-equal/stale Arc negatives and four distinct error phases. Unselected-target tests must establish actual admission and distinguish unchanged old active acquisition from newly appended target work. A failure before that deciding boundary supplies no exclusion proof. Constrained-source errors require actual reached limits, not a guessed default refusal.
+
+Actual initial/future factory Source, current Arc, scope/reader role, independent H/K/REF/old-user graphs and per-phase work remain required. Source preflight and actual tests must verify the proposed body/roster rather than infer completeness from one active-header fixture. There is no global theorem about arbitrary public mutations or fabricated current parts.
+
+The complete original24 labels, all Source5 literal oracles, genuine Some/Bytes modes, error/atomicity controls and installed SAME-INPUT Python LOCAL remain. All source implementation, OLD/FIXED where applicable, source/artifact authentication, meaningful sensitivity/restoration, HLD, strict scoped, independent working microscope, provider/integration and final riders remain unperformed by this review. No F374 unblocking or other completion is implied.
+
+Only this report was written. Defects:0. Smells:0. Nitpicks:0. END.

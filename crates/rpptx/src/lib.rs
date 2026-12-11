@@ -71,12 +71,12 @@ use oxml_media::{
     ImageFormat, MediaNamer, audio_video_signature_matches, is_safe_content_type, probe, resolve,
 };
 use oxml_opc::content_types;
-use oxml_opc::relationship::{Relationship, rel_types};
+use oxml_opc::relationship::{Relationship, RelationshipLookup, rel_types};
 #[cfg(feature = "digital-signatures")]
 pub use oxml_opc::{
     CoveredRelationship, SignatureIssue, SignatureReport, SignerCertificateIdentity,
 };
-use oxml_opc::{OpcError, Relationships, write_atomic_file};
+use oxml_opc::{OpcError, PackageLookup, Relationships, write_atomic_file};
 pub use oxml_opc::{OpcPackage, PackageReadLimits};
 #[cfg(feature = "render")]
 pub use oxml_pdf::{PdfConformance, RasterFormat, RasterOptions, RasterOutput};
@@ -160,7 +160,7 @@ pub use animation::{
     AnimationExportOptions, AnimationFormat, AnimationSegment, AnimationTransition,
     DeterministicAnimation, GifLoopBehavior,
 };
-#[cfg(feature = "default-template")]
+#[cfg(feature = "html-import")]
 pub use html::{HtmlDiagnostic, HtmlImageResource, HtmlReadResult};
 pub use html::{PresentationTextExport, PresentationTextExportOptions};
 #[cfg(feature = "default-template")]
@@ -381,6 +381,47 @@ fn semantic_pixel_bytes(width: usize, height: usize) -> std::result::Result<usiz
     Ok(size.unwrap_or(0))
 }
 
+/// The reflected PNG CRC polynomial folded eight bits at a time, one entry
+/// per byte value, built at compile time from the same bit steps.
+const SEMANTIC_PNG_CRC_TABLE: [u32; 256] = {
+    let mut table = [0u32; 256];
+    let mut value = 0;
+    while value < 256 {
+        let mut crc = value as u32;
+        let mut bit = 0;
+        while bit < 8 {
+            crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
+            bit += 1;
+        }
+        table[value] = crc;
+        value += 1;
+    }
+    table
+};
+
+#[cfg(test)]
+thread_local! {
+    /// Runtime CRC table lookups in this test thread, one per folded byte.
+    pub(crate) static FX301_CRC_TABLE_FOLDS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Payload bytes hashed by semantic export SHA-256.
+    pub(crate) static FX301_SEMANTIC_SHA_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Payload bytes encoded by semantic export base64.
+    pub(crate) static FX301_SEMANTIC_BASE64_BYTES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    /// Force the optional derived-text reservation to decline.
+    pub(crate) static FX301_DECLINE_PICTURE_TEXT: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// The PNG CRC of one chunk's type and payload bytes.
+fn semantic_png_crc32(bytes: &[u8]) -> u32 {
+    let mut crc = !0u32;
+    for byte in bytes {
+        #[cfg(test)]
+        FX301_CRC_TABLE_FOLDS.with(|folds| folds.set(folds.get() + 1));
+        crc = (crc >> 8) ^ SEMANTIC_PNG_CRC_TABLE[((crc ^ u32::from(*byte)) & 0xff) as usize];
+    }
+    !crc
+}
+
 pub(crate) fn validate_semantic_picture(
     data: &[u8],
     format: oxml_media::ImageFormat,
@@ -409,16 +450,10 @@ pub(crate) fn validate_semantic_picture(
                 if matches!(kind, b"acTL" | b"fcTL" | b"fdAT") {
                     return Err("animated PNG body is unsupported");
                 }
-                let mut crc = !0u32;
-                for byte in &data[position + 4..end - 4] {
-                    crc ^= u32::from(*byte);
-                    for _ in 0..8 {
-                        crc = (crc >> 1) ^ (0xedb88320 & 0u32.wrapping_sub(crc & 1));
-                    }
-                }
+                let crc = semantic_png_crc32(&data[position + 4..end - 4]);
                 let expected =
                     u32::from_be_bytes(data[end - 4..end].try_into().map_err(|_| invalid())?);
-                if !crc != expected {
+                if crc != expected {
                     return Err(invalid());
                 }
                 if kind == b"IEND" {
@@ -1191,11 +1226,35 @@ pub struct ThemeFonts {
     pub complex_script: String,
 }
 
+#[cfg(all(test, debug_assertions))]
+std::thread_local! {
+    static PRESENTATION_CLONE_OBSERVATION: std::cell::RefCell<(bool, [u64; 2], bool)> = const { std::cell::RefCell::new((false, [0; 2], false)) };
+}
+#[cfg(all(test, debug_assertions))]
+fn note_presentation_clone(completed: bool) {
+    PRESENTATION_CLONE_OBSERVATION.with(|state| {
+        let mut state = state.borrow_mut();
+        if !state.0 {
+            return;
+        }
+        let slot = usize::from(completed);
+        if let Some(value) = state.1[slot].checked_add(1) {
+            state.1[slot] = value;
+        } else {
+            state.2 = true;
+        }
+    });
+}
+
 /// An opened PresentationML package and its ordered slide read model.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
+#[cfg_attr(not(all(test, debug_assertions)), derive(Clone))]
 pub struct Presentation {
-    package: OpcPackage,
-    media_store: MediaStore,
+    // Package and media metadata are shared between clones and copied on
+    // the first write through Arc::make_mut, so a candidate copy costs two
+    // pointers and an edit copies the metadata once.
+    package: Arc<OpcPackage>,
+    media_store: Arc<MediaStore>,
     presentation_part: String,
     presentation: CT_Presentation,
     core_properties: Option<CoreProperties>,
@@ -1224,6 +1283,42 @@ pub struct Presentation {
     // What the last opening of a package read from bytes parsed, which
     // staging and commits reuse. None for a package built in memory.
     parsed: Option<Arc<Parsed>>,
+}
+
+#[cfg(all(test, debug_assertions))]
+impl Clone for Presentation {
+    fn clone(&self) -> Self {
+        note_presentation_clone(false);
+        let cloned = Self {
+            package: Arc::clone(&self.package),
+            media_store: Arc::clone(&self.media_store),
+            presentation_part: self.presentation_part.clone(),
+            presentation: self.presentation.clone(),
+            core_properties: self.core_properties.clone(),
+            core_properties_part_name: self.core_properties_part_name.clone(),
+            core_properties_dirty: self.core_properties_dirty,
+            application_properties: self.application_properties.clone(),
+            custom_properties: self.custom_properties.clone(),
+            comment_authors_part: self.comment_authors_part.clone(),
+            comment_authors: self.comment_authors.clone(),
+            comment_authors_dirty: self.comment_authors_dirty,
+            notes_master_part: self.notes_master_part.clone(),
+            notes_master: self.notes_master.clone(),
+            notes_master_dirty: self.notes_master_dirty,
+            handout_master_part: self.handout_master_part.clone(),
+            handout_master: self.handout_master.clone(),
+            handout_master_dirty: self.handout_master_dirty,
+            embedded_invalidated_signatures: self.embedded_invalidated_signatures.clone(),
+            package_signatures_invalidated: self.package_signatures_invalidated,
+            layouts: self.layouts.clone(),
+            masters: self.masters.clone(),
+            themes: self.themes.clone(),
+            slides: self.slides.clone(),
+            parsed: self.parsed.clone(),
+        };
+        note_presentation_clone(true);
+        cloned
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -1257,7 +1352,8 @@ struct ThemeRecord {
 /// the part again, when the staged package still shares those bytes.
 #[derive(Debug)]
 struct Parsed {
-    package: OpcPackage,
+    // Never written: a candidate's first write copies its own package.
+    package: Arc<OpcPackage>,
     presentation: (String, CT_Presentation),
     slides: HashMap<String, Arc<SlideRecord>>,
     layouts: HashMap<String, Arc<LayoutRecord>>,
@@ -1266,8 +1362,27 @@ struct Parsed {
     handout_master: Option<(String, Arc<CT_HandoutMaster>)>,
     // The text field identities of each XML part the package holds, but a
     // part whose XML a scan refuses, carried from what the last opening
-    // parsed while the part bytes are the same.
-    field_ids: HashMap<String, Vec<String>>,
+    // parsed while the part bytes are the same. A carried list is shared,
+    // and a refused scan leaves no entry.
+    field_ids: HashMap<String, Arc<Vec<String>>>,
+}
+
+#[cfg(test)]
+std::thread_local! {
+    static FX299_IMPORT_MAX_VISITS: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+    static FX299_FORCE_OLD_IMPORT_MAX: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Counts one actual slide-ID read of the import maximum while a test observes it.
+#[cfg(test)]
+fn note_fx299_import_max_visit() {
+    FX299_IMPORT_MAX_VISITS.with(|slot| {
+        if let Some(visits) = slot.get() {
+            slot.set(Some(
+                visits.checked_add(1).expect("F299 maximum visit overflow"),
+            ));
+        }
+    });
 }
 
 impl Parsed {
@@ -1279,7 +1394,7 @@ impl Parsed {
                 .collect()
         }
         Self {
-            package: presentation.package.clone(),
+            package: Arc::clone(&presentation.package),
             presentation: (
                 presentation.presentation_part.clone(),
                 presentation.presentation.clone(),
@@ -1308,8 +1423,8 @@ impl Parsed {
                             .filter(|_| earlier.same_bytes(&presentation.package, name))
                     });
                     let ids = match carried {
-                        Some(ids) => ids.clone(),
-                        None => part_field_identities(name, bytes).ok()?,
+                        Some(ids) => Arc::clone(ids),
+                        None => Arc::new(part_field_identities(name, bytes).ok()?),
                     };
                     Some((name.clone(), ids))
                 })
@@ -3183,7 +3298,10 @@ const STORED_TABLE_URI: &str = "http://schemas.openxmlformats.org/drawingml/2006
 /// existing live-model issues are appended after the stored ones.
 pub fn validate_presentation_file<P: AsRef<Path>>(path: P) -> Result<Vec<ValidationIssue>> {
     let bytes = std::fs::read(path.as_ref()).map_err(OpcError::from)?;
-    let package = match OpcPackage::from_reader(Cursor::new(&bytes)) {
+    let package = match OpcPackage::from_reader_with_limits_unretained(
+        Cursor::new(&bytes),
+        PackageReadLimits::UNBOUNDED,
+    ) {
         Ok(package) => package,
         Err(OpcError::InvalidXmlCharacter {
             part, code_point, ..
@@ -4044,6 +4162,31 @@ fn stored_content_type_issues(package: &OpcPackage) -> Vec<ValidationIssue> {
 }
 
 impl Presentation {
+    /// Start an inactive actual Clone callee observation. Nested begin preserves it.
+    #[cfg(all(test, debug_assertions))]
+    pub(crate) fn begin_clone_work_observation() -> bool {
+        PRESENTATION_CLONE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if state.0 {
+                return false;
+            }
+            *state = (true, [0; 2], false);
+            true
+        })
+    }
+    /// End before inspection. Unfinished or overflowed Clone work is invalid.
+    #[cfg(all(test, debug_assertions))]
+    pub(crate) fn end_clone_work_observation() -> Option<([u64; 2], bool)> {
+        PRESENTATION_CLONE_OBSERVATION.with(|state| {
+            let mut state = state.borrow_mut();
+            if !state.0 {
+                return None;
+            }
+            state.0 = false;
+            Some((state.1, state.2 || state.1[0] != state.1[1]))
+        })
+    }
+
     /// Creates an empty 16:9 presentation from the bundled standard template.
     #[cfg(feature = "default-template")]
     pub fn new() -> Result<Self> {
@@ -4065,6 +4208,17 @@ impl Presentation {
     /// Opens a presentation from in-memory `.pptx` bytes.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self> {
         Self::from_read_package(OpcPackage::from_reader(Cursor::new(bytes))?)
+    }
+
+    /// [`Self::from_bytes`] for an operation-local presentation that is
+    /// dropped: identical reads, admission and errors, without the package's
+    /// optional compressed-entry retention.
+    #[cfg(any(feature = "default-template", feature = "render"))]
+    fn from_bytes_unretained(bytes: &[u8]) -> Result<Self> {
+        Self::from_read_package(OpcPackage::from_reader_with_limits_unretained(
+            Cursor::new(bytes),
+            PackageReadLimits::UNBOUNDED,
+        )?)
     }
 
     /// Opens a password-protected Agile-encrypted presentation from bytes.
@@ -4127,14 +4281,23 @@ impl Presentation {
             .ok_or(Error::UnsupportedPackageClass {
                 content_type: main_content_type,
             })?;
+        #[cfg(test)]
+        let lookup_allowed = !write_tests::F296_DISABLE_LOOKUPS.get();
+        #[cfg(not(test))]
+        let lookup_allowed = true;
+        let package_lookup = lookup_allowed.then(|| package.try_lookup()).flatten();
         let presentation =
             match parsed.and_then(|parsed| parsed.presentation(&package, &presentation_part)) {
                 Some(presentation) => presentation.clone(),
-                None => CT_Presentation::from_xml(required_part(&package, &presentation_part)?)
-                    .map_err(|error| Error::MalformedPart {
-                        part_name: presentation_part.clone(),
-                        message: error.to_string(),
-                    })?,
+                None => CT_Presentation::from_xml(required_part(
+                    &package,
+                    package_lookup.as_ref(),
+                    &presentation_part,
+                )?)
+                .map_err(|error| Error::MalformedPart {
+                    part_name: presentation_part.clone(),
+                    message: error.to_string(),
+                })?,
             };
         let core_properties_relationship =
             package.package_rels.get_by_type(rel_types::CORE_PROPERTIES);
@@ -4144,7 +4307,7 @@ impl Presentation {
         let core_properties_part_name = core_properties_relationship
             .map(|relationship| OpcPackage::resolve_rel_target("/", &relationship.target));
         let core_properties = if let Some(part_name) = &core_properties_part_name {
-            let xml = required_part(&package, part_name)?;
+            let xml = required_part(&package, package_lookup.as_ref(), part_name)?;
             Some(
                 CoreProperties::from_xml(xml).map_err(|error| Error::MalformedPart {
                     part_name: part_name.clone(),
@@ -4156,40 +4319,79 @@ impl Presentation {
         };
         let application_properties = property_part(
             &package,
+            package_lookup.as_ref(),
             rel_types::EXTENDED_PROPERTIES,
             content_types::EXTENDED_PROPERTIES,
         )?
         .map(|name| {
-            AppProperties::from_xml(required_part(&package, &name)?).map_err(|error| {
-                invalid_shape_mutation("application properties", error.to_string())
-            })
+            AppProperties::from_xml(required_part(&package, package_lookup.as_ref(), &name)?)
+                .map_err(|error| {
+                    invalid_shape_mutation("application properties", error.to_string())
+                })
         })
         .transpose()?;
         let custom_properties = property_part(
             &package,
+            package_lookup.as_ref(),
             rel_types::CUSTOM_PROPERTIES,
             content_types::CUSTOM_PROPERTIES,
         )?
         .map(|name| {
-            CustomProperties::from_xml(required_part(&package, &name)?)
+            CustomProperties::from_xml(required_part(&package, package_lookup.as_ref(), &name)?)
                 .map_err(|error| invalid_shape_mutation("custom properties", error.to_string()))
         })
         .transpose()?;
-        let layouts = resolve_layouts(&package, &presentation_part, &presentation, parsed)?;
-        let masters = resolve_master_records(&package, &presentation_part, &presentation, parsed)?;
+        let presentation_relationships = package_lookup.as_ref().map_or_else(
+            || package.get_part_rels(&presentation_part),
+            |view| view.get_part_rels(&presentation_part),
+        );
+        let presentation_id_lookup = presentation_relationships
+            .filter(|_| lookup_allowed)
+            .and_then(Relationships::try_lookup);
+        let layouts = resolve_layouts(
+            &package,
+            package_lookup.as_ref(),
+            &presentation_part,
+            &presentation,
+            parsed,
+            presentation_id_lookup.as_ref(),
+        )?;
+        let masters = resolve_master_records(
+            &package,
+            package_lookup.as_ref(),
+            &presentation_part,
+            &presentation,
+            parsed,
+            presentation_id_lookup.as_ref(),
+        )?;
         let themes = Vec::new();
         let (comment_authors_part, comment_authors) =
-            resolve_comment_authors(&package, &presentation_part)?;
-        let (notes_master_part, notes_master) =
-            resolve_notes_master(&package, &presentation_part, parsed)?;
-        let (handout_master_part, handout_master) =
-            resolve_handout_master(&package, &presentation_part, parsed)?;
+            resolve_comment_authors(&package, package_lookup.as_ref(), &presentation_part)?;
+        let (notes_master_part, notes_master) = resolve_notes_master(
+            &package,
+            package_lookup.as_ref(),
+            &presentation_part,
+            parsed,
+        )?;
+        let (handout_master_part, handout_master) = resolve_handout_master(
+            &package,
+            package_lookup.as_ref(),
+            &presentation_part,
+            parsed,
+        )?;
 
-        let presentation_relationships = package.get_part_rels(&presentation_part);
         let mut slides = Vec::with_capacity(presentation.slide_ids.len());
         for slide_id in &presentation.slide_ids {
-            let relationship = presentation_relationships
-                .and_then(|relationships| relationships.get_by_id(&slide_id.relationship_id))
+            let relationship = presentation_id_lookup
+                .as_ref()
+                .map_or_else(
+                    || {
+                        presentation_relationships.and_then(|relationships| {
+                            relationships.get_by_id(&slide_id.relationship_id)
+                        })
+                    },
+                    |view| view.get_by_id(&slide_id.relationship_id),
+                )
                 .ok_or_else(|| Error::MissingRelationship {
                     source_part: presentation_part.clone(),
                     relationship_id: slide_id.relationship_id.clone(),
@@ -4205,13 +4407,14 @@ impl Presentation {
                 continue;
             }
             note_commit_work(|work| work.parsed += 1);
-            let slide_xml = required_part(&package, &slide_part)?;
+            let slide_xml = required_part(&package, package_lookup.as_ref(), &slide_part)?;
             let slide = CT_Slide::from_xml(slide_xml).map_err(|error| Error::MalformedPart {
                 part_name: slide_part.clone(),
                 message: error.to_string(),
             })?;
-            let notes = resolve_notes(&package, &slide_part)?;
-            let comments = resolve_comments(&package, &slide_part, &slide)?;
+            let notes = resolve_notes(&package, package_lookup.as_ref(), &slide_part)?;
+            let comments =
+                resolve_comments(&package, package_lookup.as_ref(), &slide_part, &slide)?;
             slides.push(Arc::new(SlideRecord {
                 id: slide_id.id,
                 part_name: slide_part,
@@ -4227,9 +4430,11 @@ impl Presentation {
             }
         })?;
 
+        drop(presentation_id_lookup);
+        drop(package_lookup);
         Ok(Self {
-            package,
-            media_store,
+            package: Arc::new(package),
+            media_store: Arc::new(media_store),
             presentation_part,
             presentation,
             core_properties,
@@ -4289,7 +4494,7 @@ impl Presentation {
         );
         note_commit_work(|work| work.zip_writes += 1);
         let mut output = Cursor::new(Vec::new());
-        self.saved_package()?.write_to(&mut output)?;
+        self.saved_package()?.write_to_buffer(&mut output)?;
         Ok(output.into_inner())
     }
 
@@ -4321,9 +4526,13 @@ impl Presentation {
         }
         note_commit_work(|work| work.zip_writes += 1);
         let mut output = Cursor::new(Vec::new());
-        package.write_to(&mut output)?;
+        package.write_to_buffer(&mut output)?;
         output.set_position(0);
-        Ok(OpcPackage::from_reader(output)?)
+        // Every caller drops this read-back package, so it retains nothing.
+        Ok(OpcPackage::from_reader_with_limits_unretained(
+            output,
+            PackageReadLimits::UNBOUNDED,
+        )?)
     }
 
     /// Whether this presentation and `other` save to the same bytes: what
@@ -4389,7 +4598,7 @@ impl Presentation {
             package_signatures_invalidated,
         )?;
         let mut output = Cursor::new(Vec::new());
-        package.write_to(&mut output)?;
+        package.write_to_buffer(&mut output)?;
         Ok(output.into_inner())
     }
 
@@ -4465,7 +4674,7 @@ impl Presentation {
             )
             .into());
         }
-        self.package = candidate;
+        self.package = Arc::new(candidate);
         Ok(report)
     }
 
@@ -4933,7 +5142,7 @@ impl Presentation {
             // owner. Cached pre-change slide records cannot validate new bounds.
             let mut bytes = Cursor::new(Vec::new());
             package.write_to(&mut bytes)?;
-            let candidate = Self::from_bytes(bytes.get_ref())?;
+            let candidate = Self::from_bytes_unretained(bytes.get_ref())?;
             let (proposed, _) = autofit_inventory(&candidate, &package, None, false)?;
             for (location, change) in &plans {
                 if !matches!(change, AuthoringChange::Shape(_)) {
@@ -5220,7 +5429,7 @@ impl Presentation {
         }
         let mut package = self.staged_package(true)?;
         validate_autofit_authoring_namespaces(
-            required_part(&package, &location.owner_part)?,
+            required_part(&package, None, &location.owner_part)?,
             &location.owner_part,
         )?;
         // The owners of a slide part take their contexts from that slide
@@ -5562,7 +5771,7 @@ impl Presentation {
                 part_name: self.core_properties_part_name.clone(),
             });
         }
-        let mut package = self.package.clone();
+        let mut package = self.package.as_ref().clone();
         self.media_store.write_new_parts(&mut package);
         if let Some(properties) = self
             .core_properties
@@ -6432,20 +6641,20 @@ impl Presentation {
                 .to_xml()
                 .map_err(|error| invalid_shape_mutation("core properties", error.to_string()))?
         };
-        candidate
-            .package
-            .set_part(&self.core_properties_part_name, xml);
-        candidate.package.content_types.add_override(
-            &self.core_properties_part_name,
-            content_types::CORE_PROPERTIES,
-        );
+        Arc::make_mut(&mut candidate.package).set_part(&self.core_properties_part_name, xml);
+        Arc::make_mut(&mut candidate.package)
+            .content_types
+            .add_override(
+                &self.core_properties_part_name,
+                content_types::CORE_PROPERTIES,
+            );
         if candidate
             .package
             .package_rels
             .get_by_type(rel_types::CORE_PROPERTIES)
             .is_none()
         {
-            candidate.package.package_rels.add(
+            Arc::make_mut(&mut candidate.package).package_rels.add(
                 rel_types::CORE_PROPERTIES,
                 self.core_properties_part_name.trim_start_matches('/'),
             );
@@ -6461,15 +6670,11 @@ impl Presentation {
             return Ok(None);
         };
         let mut candidate = self.clone();
-        candidate
-            .package
-            .remove_part(&self.core_properties_part_name);
-        candidate
-            .package
+        Arc::make_mut(&mut candidate.package).remove_part(&self.core_properties_part_name);
+        Arc::make_mut(&mut candidate.package)
             .content_types
             .remove_override(&self.core_properties_part_name);
-        candidate
-            .package
+        Arc::make_mut(&mut candidate.package)
             .package_rels
             .items
             .retain(|rel| rel.rel_type != rel_types::CORE_PROPERTIES);
@@ -6507,11 +6712,12 @@ impl Presentation {
         let mut candidate = self.clone();
         let xml = if let Some(name) = property_part(
             &self.package,
+            None,
             rel_types::EXTENDED_PROPERTIES,
             content_types::EXTENDED_PROPERTIES,
         )? {
             patch_application_properties(
-                required_part(&self.package, &name)?,
+                required_part(&self.package, None, &name)?,
                 self.application_properties.as_ref().ok_or_else(|| {
                     invalid_shape_mutation(
                         "application properties",
@@ -6524,7 +6730,7 @@ impl Presentation {
             generated
         };
         publish_property_part(
-            &mut candidate.package,
+            Arc::make_mut(&mut candidate.package),
             rel_types::EXTENDED_PROPERTIES,
             content_types::EXTENDED_PROPERTIES,
             "/docProps/app.xml",
@@ -6542,13 +6748,15 @@ impl Presentation {
         let mut candidate = self.clone();
         if let Some(name) = property_part(
             &candidate.package,
+            None,
             rel_types::EXTENDED_PROPERTIES,
             content_types::EXTENDED_PROPERTIES,
         )? {
-            candidate.package.remove_part(&name);
-            candidate.package.content_types.remove_override(&name);
-            candidate
-                .package
+            Arc::make_mut(&mut candidate.package).remove_part(&name);
+            Arc::make_mut(&mut candidate.package)
+                .content_types
+                .remove_override(&name);
+            Arc::make_mut(&mut candidate.package)
                 .package_rels
                 .items
                 .retain(|rel| rel.rel_type != rel_types::EXTENDED_PROPERTIES);
@@ -6623,12 +6831,13 @@ impl Presentation {
         }
         let part = property_part(
             &self.package,
+            None,
             rel_types::CUSTOM_PROPERTIES,
             content_types::CUSTOM_PROPERTIES,
         )?;
         let xml = if let Some(part) = part {
             patch_custom_property(
-                required_part(&self.package, &part)?,
+                required_part(&self.package, None, &part)?,
                 &name,
                 Some((&property, &value)),
             )?
@@ -6638,7 +6847,7 @@ impl Presentation {
                 .map_err(|e| invalid_shape_mutation("custom properties", e.to_string()))?
         };
         publish_property_part(
-            &mut candidate.package,
+            Arc::make_mut(&mut candidate.package),
             rel_types::CUSTOM_PROPERTIES,
             content_types::CUSTOM_PROPERTIES,
             "/docProps/custom.xml",
@@ -6654,12 +6863,13 @@ impl Presentation {
         let mut candidate = self.clone();
         let part = property_part(
             &self.package,
+            None,
             rel_types::CUSTOM_PROPERTIES,
             content_types::CUSTOM_PROPERTIES,
         )?
         .ok_or_else(|| invalid_shape_mutation("custom properties", "property bundle is absent"))?;
-        let xml = patch_custom_property(required_part(&self.package, &part)?, name, None)?;
-        candidate.package.set_part(&part, xml);
+        let xml = patch_custom_property(required_part(&self.package, None, &part)?, name, None)?;
+        Arc::make_mut(&mut candidate.package).set_part(&part, xml);
         candidate
             .custom_properties
             .as_mut()
@@ -6798,11 +7008,11 @@ impl Presentation {
             return Ok(());
         }
         let mut candidate = self.clone();
-        candidate.package = self.staged_package(true)?;
+        candidate.package = Arc::new(self.staged_package(true)?);
         let part = self
             .master_part(master_index)?
             .ok_or_else(|| invalid_shape_mutation("master text style", "master owner is absent"))?;
-        let source = required_part(&candidate.package, &part)?;
+        let source = required_part(&candidate.package, None, &part)?;
         let (children, root_end) =
             property_child_ranges(source, rpptx_oxml::namespace::P_NS, "sldMaster")?;
         let styles = children
@@ -6934,7 +7144,7 @@ impl Presentation {
         changed_source.splice(begin..end, changed);
         let master = CT_SlideMaster::from_xml(&changed_source)
             .map_err(|error| footer_malformed(&part, error.to_string()))?;
-        candidate.package.set_part(&part, changed_source);
+        Arc::make_mut(&mut candidate.package).set_part(&part, changed_source);
         Arc::make_mut(&mut candidate.masters[master_index]).master = Ok(master);
         Arc::make_mut(&mut candidate.masters[master_index]).dirty = false;
         candidate.commit_owned_parts(None)?;
@@ -6977,7 +7187,7 @@ impl Presentation {
             return Ok(());
         }
         let mut candidate = self.clone();
-        candidate.package = self.staged_package(true)?;
+        candidate.package = Arc::new(self.staged_package(true)?);
         if follow {
             candidate.owner_data_mut(owner)?.background = None;
         } else {
@@ -7002,7 +7212,7 @@ impl Presentation {
             });
             let background = if let Some((source_owner, background)) = inherited {
                 let source_part = self.owner_part_name(source_owner)?;
-                let source = required_part(&candidate.package, source_part)?;
+                let source = required_part(&candidate.package, None, source_part)?;
                 let raw = background.raw_xml();
                 let positions = source
                     .windows(raw.len())
@@ -7046,7 +7256,7 @@ impl Presentation {
                         ));
                     }
                     let target = OpcPackage::resolve_rel_target(source_part, &relationship.target);
-                    required_part(&candidate.package, &target)?;
+                    required_part(&candidate.package, None, &target)?;
                     let existing = relationships
                         .items
                         .iter()
@@ -7068,8 +7278,7 @@ impl Presentation {
                 portable = rewrite_exact_rel_ids(&portable, &remapped).map_err(|error| {
                     invalid_shape_mutation("follow master background", error.to_string())
                 })?;
-                candidate
-                    .package
+                Arc::make_mut(&mut candidate.package)
                     .set_part_rels(&destination_part, relationships);
                 rpptx_oxml::slide_parts::CT_Background::from_xml(&portable).map_err(|error| {
                     invalid_shape_mutation("follow master background", error.to_string())
@@ -7177,7 +7386,7 @@ impl Presentation {
             && let Some(placeholder) = shape_placeholder(target)
         {
             let (layout, master) = self.layout_and_master(index)?;
-            if let Some(transform) = inherited_xfrm(placeholder, layout, &master)
+            if let Some(transform) = inherited_xfrm(placeholder, layout, master)
                 .filter(|transform| transform.offset.is_some() && transform.extent.is_some())
             {
                 return Ok(transform.clone());
@@ -7662,9 +7871,9 @@ impl Presentation {
                 .collect::<Vec<_>>();
             if retained.len() != relationships.items.len() {
                 let retained = relationships.rebind_for_import(retained, &HashMap::new())?;
-                candidate.package.set_part_rels(&part, retained);
-                prune_unreachable_parts(&mut candidate.package, &released);
-                candidate.media_store = candidate.media_store.rescan(&candidate.package);
+                Arc::make_mut(&mut candidate.package).set_part_rels(&part, retained);
+                prune_unreachable_parts(Arc::make_mut(&mut candidate.package), &released);
+                candidate.media_store = Arc::new(candidate.media_store.rescan(&candidate.package));
             }
         }
         candidate.commit_owned_parts(Some(owner.part()))?;
@@ -7963,7 +8172,7 @@ impl Presentation {
             } else {
                 OpcPackage::resolve_rel_target(source, &relation.target)
             };
-            let bytes = required_part(&package, &target)?;
+            let bytes = required_part(&package, None, &target)?;
             let content_type = package.content_types.content_type_for(&target);
             match relation.rel_type.as_str() {
                 rel_types::SLIDE => {
@@ -8232,7 +8441,7 @@ impl Presentation {
                 "source theme content type is not supported",
             ));
         }
-        let xml = required_part(source, &source_theme)?;
+        let xml = required_part(source, None, &source_theme)?;
         oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(xml)
             .map_err(|error| footer_malformed(&source_theme, error.to_string()))?;
         let schemes = ["clrScheme", "fontScheme", "fmtScheme"]
@@ -8247,13 +8456,13 @@ impl Presentation {
         }
         let staged = self.staged_package(true)?;
         let mut candidate = self.clone();
-        candidate.package = staged.clone();
+        candidate.package = Arc::new(staged.clone());
         let mut themes = HashSet::new();
         for index in 0..self.master_count() {
             themes.insert(self.theme_part_for_edit(index)?);
         }
         for part in themes {
-            let destination = required_part(&staged, &part)?;
+            let destination = required_part(&staged, None, &part)?;
             let mut patched = destination.to_vec();
             let mut edits = Vec::new();
             for (name, scheme) in ["clrScheme", "fontScheme", "fmtScheme"]
@@ -8305,11 +8514,12 @@ impl Presentation {
                         OpcPackage::resolve_rel_target(&source_theme, &relationship.target);
                     preflight_internal_transfer_image(source, &image_part, "apply theme")?;
                     let filename = image_part.rsplit('/').next().unwrap_or("image");
-                    let image = required_part(source, &image_part)?;
-                    let copied =
-                        candidate
-                            .media_store
-                            .insert(&mut candidate.package, image, filename);
+                    let image = required_part(source, None, &image_part)?;
+                    let copied = Arc::make_mut(&mut candidate.media_store).insert(
+                        Arc::make_mut(&mut candidate.package),
+                        image,
+                        filename,
+                    );
                     if candidate.package.content_types.content_type_for(&copied)
                         != source.content_types.content_type_for(&image_part)
                     {
@@ -8330,10 +8540,8 @@ impl Presentation {
             }
             oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(&patched)
                 .map_err(|error| footer_malformed(&part, error.to_string()))?;
-            candidate.package.set_part(&part, patched);
-            candidate
-                .package
-                .set_part_rels(&part, destination_relationships);
+            Arc::make_mut(&mut candidate.package).set_part(&part, patched);
+            Arc::make_mut(&mut candidate.package).set_part_rels(&part, destination_relationships);
         }
         if import_masters {
             let source_deck = source_deck.as_ref().ok_or_else(|| {
@@ -8384,8 +8592,7 @@ impl Presentation {
                         )]);
                         let changed =
                             retarget_import_relationships(&relationships.to_xml()?, &changes)?;
-                        candidate
-                            .package
+                        Arc::make_mut(&mut candidate.package)
                             .part_rels
                             .insert(slide.part_name.clone(), changed);
                     }
@@ -8414,7 +8621,7 @@ impl Presentation {
         let allowed: HashSet<_> = parts.iter().cloned().collect();
         let mut images = HashSet::new();
         for part in &parts {
-            let xml = required_part(&source_package, part)?;
+            let xml = required_part(&source_package, None, part)?;
             let (namespace, root, content_type) = if part == &master_part {
                 (
                     rpptx_oxml::namespace::P_NS,
@@ -8500,14 +8707,14 @@ impl Presentation {
         let mut mapping = HashMap::new();
         for part in &parts {
             let fresh = fresh_related_part_name(&self.package, part);
-            self.package.set_part(&fresh, Vec::new());
+            Arc::make_mut(&mut self.package).set_part(&fresh, Vec::new());
             mapping.insert(part.clone(), fresh);
         }
         for image in images {
             let filename = image.rsplit('/').next().unwrap_or("image");
-            let copied = self.media_store.insert(
-                &mut self.package,
-                required_part(&source_package, &image)?,
+            let copied = Arc::make_mut(&mut self.media_store).insert(
+                Arc::make_mut(&mut self.package),
+                required_part(&source_package, None, &image)?,
                 filename,
             );
             if self.package.content_types.content_type_for(&copied)
@@ -8526,7 +8733,7 @@ impl Presentation {
                 .content_types
                 .content_type_for(part)
                 .ok_or_else(|| footer_malformed(part, "selected source content type is absent"))?;
-            let mut xml = required_part(&source_package, part)?.to_vec();
+            let mut xml = required_part(&source_package, None, part)?.to_vec();
             if part == &master_part {
                 let mut next = self
                     .masters
@@ -8554,8 +8761,8 @@ impl Presentation {
                 }
                 xml = reassign_imported_layout_ids(&xml, &ids)?;
             }
-            self.package.set_part(destination, xml);
-            self.package
+            Arc::make_mut(&mut self.package).set_part(destination, xml);
+            Arc::make_mut(&mut self.package)
                 .content_types
                 .add_override(destination, content_type);
             if let Some(relationships) = source_package.get_part_rels(part) {
@@ -8576,7 +8783,7 @@ impl Presentation {
                             .ok_or_else(|| footer_malformed(part, "selected closure is incomplete"))
                     })
                     .collect::<Result<HashMap<_, _>>>()?;
-                self.package.set_part_rels(
+                Arc::make_mut(&mut self.package).set_part_rels(
                     destination,
                     retarget_import_relationships(&relationships.to_xml()?, &changes)?,
                 );
@@ -8612,14 +8819,13 @@ impl Presentation {
             .get_by_id(&relationship_id)
             .expect("allocated master relationship");
         let relationships = edit_master_layout_relationship(&source_relationships, added, false)?;
-        self.package
-            .set_part_rels(&self.presentation_part, relationships);
-        let presentation_source = required_part(&self.package, &self.presentation_part)?;
+        Arc::make_mut(&mut self.package).set_part_rels(&self.presentation_part, relationships);
+        let presentation_source = required_part(&self.package, None, &self.presentation_part)?;
         let changed = append_imported_master_id(presentation_source, id, &relationship_id)?;
         self.presentation = CT_Presentation::from_xml(&changed)
             .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?;
-        self.package.set_part(&self.presentation_part, changed);
-        let master = CT_SlideMaster::from_xml(required_part(&self.package, &new_master)?)
+        Arc::make_mut(&mut self.package).set_part(&self.presentation_part, changed);
+        let master = CT_SlideMaster::from_xml(required_part(&self.package, None, &new_master)?)
             .map_err(|error| footer_malformed(&new_master, error.to_string()))?;
         self.masters.push(Arc::new(MasterRecord {
             id: Some(id),
@@ -8643,7 +8849,7 @@ impl Presentation {
     /// Changes the owning theme's name without rewriting unrelated source XML.
     pub fn set_theme_name(&mut self, master_index: usize, name: &str) -> Result<()> {
         let part = self.theme_part_for_edit(master_index)?;
-        let source = required_part(&self.package, &part)?;
+        let source = required_part(&self.package, None, &part)?;
         let owner = theme_source_owner(source, &["theme"])?
             .ok_or_else(|| invalid_shape_mutation("edit theme name", "theme root is absent"))?;
         let bytes = if owner.attributes.iter().any(|(key, _, _)| key == "name") {
@@ -8658,7 +8864,7 @@ impl Presentation {
                 owner.start + reader.buffer_position() as usize - if owner.empty { 2 } else { 1 };
             let mut bytes = source[..insertion].to_vec();
             bytes.extend_from_slice(
-                format!(" name=\"{}\"", quick_xml::escape::escape(name)).as_bytes(),
+                format!(" name=\"{}\"", escape_attribute_value(name)).as_bytes(),
             );
             bytes.extend_from_slice(&source[insertion..]);
             bytes
@@ -8668,7 +8874,7 @@ impl Presentation {
         }
         CT_OfficeStyleSheet::from_xml(&bytes).map_err(|error| footer_malformed(&part, error))?;
         let mut candidate = self.clone();
-        candidate.package.set_part(&part, bytes);
+        Arc::make_mut(&mut candidate.package).set_part(&part, bytes);
         candidate.commit_owned_parts(None)?;
         *self = candidate;
         Ok(())
@@ -8692,7 +8898,7 @@ impl Presentation {
             ));
         }
         let part = self.theme_part_for_edit(master_index)?;
-        let source = required_part(&self.package, &part)?;
+        let source = required_part(&self.package, None, &part)?;
         let mut selected = None;
         for choice in [
             "srgbClr",
@@ -8750,7 +8956,7 @@ impl Presentation {
         }
         CT_OfficeStyleSheet::from_xml(&bytes).map_err(|error| footer_malformed(&part, error))?;
         let mut candidate = self.clone();
-        candidate.package.set_part(&part, bytes);
+        Arc::make_mut(&mut candidate.package).set_part(&part, bytes);
         candidate.commit_owned_parts(None)?;
         *self = candidate;
         Ok(())
@@ -8784,7 +8990,7 @@ impl Presentation {
             }
         };
         let part = self.theme_part_for_edit(master_index)?;
-        let source = required_part(&self.package, &part)?;
+        let source = required_part(&self.package, None, &part)?;
         let path = [
             "theme",
             "themeElements",
@@ -8801,7 +9007,7 @@ impl Presentation {
         }
         CT_OfficeStyleSheet::from_xml(&bytes).map_err(|error| footer_malformed(&part, error))?;
         let mut candidate = self.clone();
-        candidate.package.set_part(&part, bytes);
+        Arc::make_mut(&mut candidate.package).set_part(&part, bytes);
         candidate.commit_owned_parts(None)?;
         *self = candidate;
         Ok(())
@@ -8819,6 +9025,7 @@ impl Presentation {
             })?;
         let theme = oxml_drawing::theme::CT_OfficeStyleSheet::from_xml(required_part(
             &self.package,
+            None,
             &theme_part,
         )?)
         .map_err(|error| Error::MalformedPart {
@@ -8966,7 +9173,7 @@ impl Presentation {
                     OpcPackage::resolve_rel_target(&record.part_name, &relationship.target);
                 match relationship.rel_type.as_str() {
                     rel_types::SLIDE_MASTER => {
-                        required_part(&source_package, &target)?;
+                        required_part(&source_package, None, &target)?;
                     }
                     rel_types::IMAGE => preflight_internal_transfer_image(
                         &source_package,
@@ -9007,17 +9214,16 @@ impl Presentation {
                 );
             }
         }
-        candidate.package.set_part(
+        Arc::make_mut(&mut candidate.package).set_part(
             &part,
-            required_part(&source_package, &record.part_name)?.to_vec(),
+            required_part(&source_package, None, &record.part_name)?.to_vec(),
         );
-        candidate.package.set_part_rels(&part, relationships);
+        Arc::make_mut(&mut candidate.package).set_part_rels(&part, relationships);
         let content_type = source_package
             .content_types
             .content_type_for(&record.part_name)
             .ok_or_else(|| footer_malformed(&record.part_name, "layout content type is absent"))?;
-        candidate
-            .package
+        Arc::make_mut(&mut candidate.package)
             .content_types
             .add_override(&part, content_type);
         let master_part = candidate.masters[master_index].part_name.clone();
@@ -9026,8 +9232,7 @@ impl Presentation {
             .get_part_rels(&master_part)
             .ok_or_else(|| footer_malformed(&master_part, "master relationships are absent"))?
             .to_xml()?;
-        let relationship_id = candidate
-            .package
+        let relationship_id = Arc::make_mut(&mut candidate.package)
             .get_part_rels_mut(&master_part)
             .ok_or_else(|| footer_malformed(&master_part, "master relationships are absent"))?
             .add(
@@ -9042,18 +9247,17 @@ impl Presentation {
             .clone();
         let edited_relationships =
             edit_master_layout_relationship(&relationship_source, &added_relationship, false)?;
-        candidate
-            .package
+        Arc::make_mut(&mut candidate.package)
             .part_rels
             .insert(master_part.clone(), edited_relationships);
-        let master_source = required_part(&source_package, &master_part)?;
+        let master_source = required_part(&source_package, None, &master_part)?;
         let edited_master = Arc::make_mut(&mut candidate.masters[master_index])
             .master
             .as_mut()
             .map_err(|error| footer_malformed(&master_part, error))?
             .append_slide_layout_id(master_source, id, &relationship_id)
             .map_err(|error| footer_malformed(&master_part, error))?;
-        candidate.package.set_part(&master_part, edited_master);
+        Arc::make_mut(&mut candidate.package).set_part(&master_part, edited_master);
         Arc::make_mut(&mut candidate.masters[master_index]).dirty = false;
         candidate.layouts.push(Arc::new(LayoutRecord {
             part_name: part.clone(),
@@ -9122,14 +9326,14 @@ impl Presentation {
         let mut media = HashSet::new();
         collect_media_targets(&candidate.package, &record.part_name, &mut media);
         let source_package = self.staged_package(true)?;
-        let master_source = required_part(&source_package, &master_part)?;
+        let master_source = required_part(&source_package, None, &master_part)?;
         let edited_master = Arc::make_mut(&mut candidate.masters[master_index])
             .master
             .as_mut()
             .map_err(|error| footer_malformed(&master_part, error))?
             .remove_slide_layout_id(master_source, &selected_id)
             .map_err(|error| footer_malformed(&master_part, error))?;
-        candidate.package.set_part(&master_part, edited_master);
+        Arc::make_mut(&mut candidate.package).set_part(&master_part, edited_master);
         Arc::make_mut(&mut candidate.masters[master_index]).dirty = false;
         let relationships = candidate
             .package
@@ -9140,19 +9344,17 @@ impl Presentation {
             .expect("checked selected master relationship");
         let edited_relationships =
             edit_master_layout_relationship(&relationships.to_xml()?, selected_relationship, true)?;
-        candidate
-            .package
+        Arc::make_mut(&mut candidate.package)
             .part_rels
             .insert(master_part.clone(), edited_relationships);
-        candidate.package.remove_part(&record.part_name);
-        candidate.package.remove_part_rels(&record.part_name);
-        candidate
-            .package
+        Arc::make_mut(&mut candidate.package).remove_part(&record.part_name);
+        Arc::make_mut(&mut candidate.package).remove_part_rels(&record.part_name);
+        Arc::make_mut(&mut candidate.package)
             .content_types
             .remove_override(&record.part_name);
         candidate.layouts.remove(index);
-        prune_unreachable_parts(&mut candidate.package, &media);
-        candidate.media_store = candidate.media_store.rescan(&candidate.package);
+        prune_unreachable_parts(Arc::make_mut(&mut candidate.package), &media);
+        candidate.media_store = Arc::new(candidate.media_store.rescan(&candidate.package));
         candidate.commit_owned_parts(None)?;
         *self = candidate;
         Ok(())
@@ -9434,13 +9636,12 @@ impl Presentation {
                 .common_slide_data
                 .shape_tree
                 .children,
-            (old_layout, &old_master),
-            (new_layout, &new_master),
+            (old_layout, old_master),
+            (new_layout, new_master),
         );
         let slide_part = &staged.slides[slide_index].part_name;
         let target = relative_part_target(slide_part, &staged.layouts[layout_index].part_name);
-        staged
-            .package
+        Arc::make_mut(&mut staged.package)
             .get_part_rels_mut(slide_part)
             .and_then(|relationships| {
                 relationships
@@ -9491,11 +9692,11 @@ impl Presentation {
             return Ok(None);
         };
         let (layout, master) = self.layout_and_master(layout_index)?;
-        Ok(inherited_xfrm(placeholder, layout, &master).cloned())
+        Ok(inherited_xfrm(placeholder, layout, master).cloned())
     }
 
     #[cfg(feature = "render")]
-    fn layout_and_master(&self, layout_index: usize) -> Result<(&CT_SlideLayout, CT_SlideMaster)> {
+    fn layout_and_master(&self, layout_index: usize) -> Result<(&CT_SlideLayout, &CT_SlideMaster)> {
         let record = &self.layouts[layout_index];
         let master_part =
             related_internal_part(&self.package, &record.part_name, rel_types::SLIDE_MASTER)?
@@ -9512,10 +9713,10 @@ impl Presentation {
                 message: "layout master is not in presentation inventory".into(),
             })?
             .master
-            .clone()
+            .as_ref()
             .map_err(|message| Error::MalformedPart {
                 part_name: master_part,
-                message,
+                message: message.clone(),
             })?;
         Ok((&record.layout, master))
     }
@@ -9537,7 +9738,7 @@ impl Presentation {
         }
         self.comment_authors_part = Some(DEFAULT_POWERPOINT_AUTHORS_PART.to_owned());
         let target = relative_part_target(&self.presentation_part, DEFAULT_POWERPOINT_AUTHORS_PART);
-        self.package
+        Arc::make_mut(&mut self.package)
             .get_or_create_part_rels(&self.presentation_part)
             .add(rel_types::POWERPOINT_AUTHORS, &target);
         Ok(())
@@ -9599,10 +9800,12 @@ impl Presentation {
             )
             .next_part_name("xml");
             let slide_part = staged.slides[slide_index].part_name.clone();
-            let relationship_id = staged.package.get_or_create_part_rels(&slide_part).add(
-                rel_types::POWERPOINT_COMMENTS,
-                &relative_part_target(&slide_part, &comment_part),
-            );
+            let relationship_id = Arc::make_mut(&mut staged.package)
+                .get_or_create_part_rels(&slide_part)
+                .add(
+                    rel_types::POWERPOINT_COMMENTS,
+                    &relative_part_target(&slide_part, &comment_part),
+                );
             Arc::make_mut(&mut staged.slides[slide_index])
                 .slide
                 .ensure_modern_comment_relationship(&relationship_id)
@@ -10144,10 +10347,10 @@ impl Presentation {
         let notes_xml = notes
             .to_xml()
             .map_err(|error| invalid_slide_mutation(OPERATION, error.to_string()))?;
-        self.package.set_part(&notes_part, notes_xml);
-        self.package.set_part_rels(&notes_part, notes_relationships);
-        self.package.set_part_rels(&slide_part, slide_relationships);
-        self.package
+        Arc::make_mut(&mut self.package).set_part(&notes_part, notes_xml);
+        Arc::make_mut(&mut self.package).set_part_rels(&notes_part, notes_relationships);
+        Arc::make_mut(&mut self.package).set_part_rels(&slide_part, slide_relationships);
+        Arc::make_mut(&mut self.package)
             .content_types
             .add_override(&notes_part, content_types::NOTES_SLIDE);
         Arc::make_mut(&mut self.slides[slide_index]).notes = Some(NotesRecord {
@@ -10159,7 +10362,7 @@ impl Presentation {
 
     #[cfg(any(feature = "default-template", feature = "render"))]
     fn add_default_notes_master_in_place(&mut self) -> Result<()> {
-        let template = Self::from_bytes(DEFAULT_TEMPLATE)?;
+        let template = Self::from_bytes_unretained(DEFAULT_TEMPLATE)?;
         let (Some(template_master_part), Some(master)) =
             (template.notes_master_part, template.notes_master)
         else {
@@ -10188,25 +10391,24 @@ impl Presentation {
             self.package.parts.keys().map(String::as_str),
         )
         .next_part_name("xml");
-        self.package.set_part(
+        Arc::make_mut(&mut self.package).set_part(
             &master_part,
-            required_part(&template.package, &template_master_part)?.to_vec(),
+            required_part(&template.package, None, &template_master_part)?.to_vec(),
         );
-        self.package.set_part(
+        Arc::make_mut(&mut self.package).set_part(
             &theme_part,
-            required_part(&template.package, &template_theme_part)?.to_vec(),
+            required_part(&template.package, None, &template_theme_part)?.to_vec(),
         );
         let mut master_relationships = Relationships::new();
         master_relationships.add(
             rel_types::THEME,
             &relative_part_target(&master_part, &theme_part),
         );
-        self.package
-            .set_part_rels(&master_part, master_relationships);
-        self.package
+        Arc::make_mut(&mut self.package).set_part_rels(&master_part, master_relationships);
+        Arc::make_mut(&mut self.package)
             .content_types
             .add_override(&master_part, content_types::NOTES_MASTER);
-        self.package
+        Arc::make_mut(&mut self.package)
             .content_types
             .add_override(&theme_part, content_types::THEME);
         let mut presentation_relationships = self
@@ -10221,7 +10423,7 @@ impl Presentation {
         self.presentation
             .ensure_notes_master_relationship(&relationship_id)
             .map_err(|error| footer_malformed(&self.presentation_part, error.to_string()))?;
-        self.package
+        Arc::make_mut(&mut self.package)
             .set_part_rels(&self.presentation_part, presentation_relationships);
         self.notes_master_part = Some(master_part);
         self.notes_master = Some(master);
@@ -10512,7 +10714,7 @@ impl Presentation {
         jump_targets.extend(copied_targets);
 
         let mut staged = self.clone();
-        staged.package = staged.staged_package(true)?;
+        staged.package = Arc::new(staged.staged_package(true)?);
         let original_main_ids = staged
             .package
             .get_part_rels(&staged.presentation_part)
@@ -10575,6 +10777,18 @@ impl Presentation {
             &mut part_copies,
         )?;
         staged.import_classic_comment_graphs(source, &source_package, indexes, &mut part_copies)?;
+        let mut previous_slide_id_max = staged
+            .presentation
+            .slide_ids
+            .iter()
+            .map(|slide| {
+                #[cfg(test)]
+                note_fx299_import_max_visit();
+                slide.id
+            })
+            .max()
+            .unwrap_or(255)
+            .max(255);
         for (offset, (index, layout, slide_part)) in copies.iter().enumerate() {
             let layout_part = match layout {
                 ImportLayout::Destination(layout_index) => {
@@ -10587,17 +10801,18 @@ impl Presentation {
             let mut record = SlideRecord::clone(&source.slides[*index]);
             if !table_styles.is_empty() {
                 record.slide =
-                    CT_Slide::from_xml(required_part(&source_package, &record.part_name)?)
+                    CT_Slide::from_xml(required_part(&source_package, None, &record.part_name)?)
                         .map_err(|error| footer_malformed(&record.part_name, error.to_string()))?;
                 if let Some(notes) = &mut record.notes {
-                    notes.notes =
-                        CT_NotesSlide::from_xml(required_part(&source_package, &notes.part_name)?)
-                            .map_err(|error| {
-                                footer_malformed(&notes.part_name, error.to_string())
-                            })?;
+                    notes.notes = CT_NotesSlide::from_xml(required_part(
+                        &source_package,
+                        None,
+                        &notes.part_name,
+                    )?)
+                    .map_err(|error| footer_malformed(&notes.part_name, error.to_string()))?;
                 }
             }
-            staged.copy_slide_from_in_place(
+            let copied = staged.copy_slide_from_in_place(
                 &source_package,
                 record,
                 inserted + offset,
@@ -10607,12 +10822,16 @@ impl Presentation {
                     source,
                     source_index: *index,
                     slide_part,
+                    previous_slide_id_max,
                     jump_targets: &jump_targets,
                     diagnostics: &mut diagnostics,
                     part_copies: &mut part_copies,
                     diagram_copies: &mut diagram_copies,
                 }),
             )?;
+            #[cfg(test)]
+            note_fx299_import_max_visit();
+            previous_slide_id_max = previous_slide_id_max.max(staged.slides[copied].id);
         }
         if options.keep_sections && !source.sections().is_empty() {
             let source_indexes = copies
@@ -10817,31 +11036,35 @@ impl Presentation {
         collect_media_targets(&self.package, &record.part_name, &mut media_candidates);
         if let Some(notes) = &record.notes {
             collect_media_targets(&self.package, &notes.part_name, &mut media_candidates);
-            self.package.remove_part(&notes.part_name);
-            self.package.remove_part_rels(&notes.part_name);
-            self.package.content_types.remove_override(&notes.part_name);
+            Arc::make_mut(&mut self.package).remove_part(&notes.part_name);
+            Arc::make_mut(&mut self.package).remove_part_rels(&notes.part_name);
+            Arc::make_mut(&mut self.package)
+                .content_types
+                .remove_override(&notes.part_name);
         }
         if let Some(comments) = &record.comments {
-            self.package.remove_part(&comments.part_name);
-            self.package.remove_part_rels(&comments.part_name);
-            self.package
+            Arc::make_mut(&mut self.package).remove_part(&comments.part_name);
+            Arc::make_mut(&mut self.package).remove_part_rels(&comments.part_name);
+            Arc::make_mut(&mut self.package)
                 .content_types
                 .remove_override(&comments.part_name);
         }
-        self.package.remove_part(&record.part_name);
-        self.package.remove_part_rels(&record.part_name);
-        self.package
+        Arc::make_mut(&mut self.package).remove_part(&record.part_name);
+        Arc::make_mut(&mut self.package).remove_part_rels(&record.part_name);
+        Arc::make_mut(&mut self.package)
             .content_types
             .remove_override(&record.part_name);
-        if let Some(relationships) = self.package.get_part_rels_mut(&self.presentation_part) {
+        if let Some(relationships) =
+            Arc::make_mut(&mut self.package).get_part_rels_mut(&self.presentation_part)
+        {
             relationships
                 .items
                 .retain(|relationship| relationship.id != presentation_relationship_id);
         }
         self.presentation.slide_ids.remove(index);
         self.slides.remove(index);
-        prune_unreachable_parts(&mut self.package, &media_candidates);
-        self.media_store = self.media_store.rescan(&self.package);
+        prune_unreachable_parts(Arc::make_mut(&mut self.package), &media_candidates);
+        self.media_store = Arc::new(self.media_store.rescan(&self.package));
         Ok(())
     }
 
@@ -10860,7 +11083,9 @@ impl Presentation {
         candidates: &mut HashSet<String>,
     ) -> Result<()> {
         for record in &mut self.slides {
-            let Some(relationships) = self.package.get_part_rels_mut(&record.part_name) else {
+            let Some(relationships) =
+                Arc::make_mut(&mut self.package).get_part_rels_mut(&record.part_name)
+            else {
                 continue;
             };
             let released: HashSet<String> = relationships
@@ -10910,7 +11135,8 @@ impl Presentation {
     }
 
     fn duplicate_slide_in_place(&mut self, index: usize) -> Result<usize> {
-        let source_package = self.package.clone();
+        // An immutable snapshot: the copy's first write detaches self.package.
+        let source_package = Arc::clone(&self.package);
         let source = SlideRecord::clone(&self.slides[index]);
         self.copy_slide_from_in_place(
             &source_package,
@@ -10953,14 +11179,26 @@ impl Presentation {
             )
             .next_part_name("xml"),
         };
-        let id = self
-            .presentation
-            .slide_ids
-            .iter()
-            .map(|slide| slide.id)
-            .max()
-            .unwrap_or(255)
-            .max(255)
+        let previous_slide_id_max = match &import {
+            #[cfg(test)]
+            Some(_) if FX299_FORCE_OLD_IMPORT_MAX.get() => None,
+            Some(import) => Some(import.previous_slide_id_max),
+            None => None,
+        };
+        let id = previous_slide_id_max
+            .unwrap_or_else(|| {
+                self.presentation
+                    .slide_ids
+                    .iter()
+                    .map(|slide| {
+                        #[cfg(test)]
+                        note_fx299_import_max_visit();
+                        slide.id
+                    })
+                    .max()
+                    .unwrap_or(255)
+                    .max(255)
+            })
             .checked_add(1)
             .ok_or(Error::SlideIdExhausted)?;
         let copy_part_graphs = import.is_some();
@@ -10976,7 +11214,7 @@ impl Presentation {
         });
         let notes = if let (Some(source_notes), Some(notes_part)) = (&source.notes, &notes_part) {
             let xml = if import.is_some() {
-                required_part(source_package, &source_notes.part_name)?.to_vec()
+                required_part(source_package, None, &source_notes.part_name)?.to_vec()
             } else {
                 source_notes
                     .notes
@@ -11001,8 +11239,8 @@ impl Presentation {
             };
             let (mut relationships, mut relationship_map) = duplicate_relationship_scope(
                 source_package,
-                &mut self.package,
-                &mut self.media_store,
+                Arc::make_mut(&mut self.package),
+                Arc::make_mut(&mut self.media_store),
                 &source_notes.part_name,
                 notes_part,
                 &source_relationships,
@@ -11064,11 +11302,11 @@ impl Presentation {
                 part_name: notes_part.clone(),
                 message: error.to_string(),
             })?;
-            self.package.set_part(notes_part, xml);
-            self.package
+            Arc::make_mut(&mut self.package).set_part(notes_part, xml);
+            Arc::make_mut(&mut self.package)
                 .part_rels
                 .insert(notes_part.clone(), relationships);
-            self.package
+            Arc::make_mut(&mut self.package)
                 .content_types
                 .add_override(notes_part, content_types::NOTES_SLIDE);
             Some(NotesRecord {
@@ -11092,7 +11330,7 @@ impl Presentation {
                 .next_part_name("xml")
             });
         let slide_xml = if import.is_some() {
-            required_part(source_package, &source.part_name)?.to_vec()
+            required_part(source_package, None, &source.part_name)?.to_vec()
         } else {
             source
                 .slide
@@ -11117,8 +11355,8 @@ impl Presentation {
         };
         let (slide_relationships, relationship_map) = duplicate_relationship_scope(
             source_package,
-            &mut self.package,
-            &mut self.media_store,
+            Arc::make_mut(&mut self.package),
+            Arc::make_mut(&mut self.media_store),
             &source.part_name,
             &slide_part,
             &source_relationships,
@@ -11165,15 +11403,15 @@ impl Presentation {
                     .map_err(malformed)?;
                 // The part is written now so that the next copy of this call
                 // names its comment part after it.
-                self.package
+                Arc::make_mut(&mut self.package)
                     .set_part(&part_name, comments.to_xml().map_err(malformed)?);
-                self.package
+                Arc::make_mut(&mut self.package)
                     .content_types
                     .add_override(&part_name, content_types::POWERPOINT_COMMENTS);
                 if let Some(relationships) =
                     source_package.get_part_rels(&source_comments.part_name)
                 {
-                    self.package
+                    Arc::make_mut(&mut self.package)
                         .set_part_rels(&part_name, relationships.clone());
                 }
                 Some(CommentRecord {
@@ -11200,11 +11438,11 @@ impl Presentation {
                 message: error.to_string(),
             }
         })?;
-        self.package.set_part(&slide_part, slide_xml);
-        self.package.set_part_rels(&slide_part, slide_relationships);
-        self.package
+        Arc::make_mut(&mut self.package).set_part(&slide_part, slide_xml);
+        Arc::make_mut(&mut self.package).set_part_rels(&slide_part, slide_relationships);
+        Arc::make_mut(&mut self.package)
             .set_part_rels(&self.presentation_part, presentation_relationships);
-        self.package
+        Arc::make_mut(&mut self.package)
             .content_types
             .add_override(&slide_part, content_types::SLIDE);
 
@@ -11250,19 +11488,19 @@ impl Presentation {
             })?;
         let master = self.adopt_source_master(source_package, &source_master, adopted)?;
 
-        let bytes = required_part(source_package, layout)?.to_vec();
+        let bytes = required_part(source_package, None, layout)?.to_vec();
         let copied = CT_SlideLayout::from_xml(&bytes).map_err(|error| Error::MalformedPart {
             part_name: layout.to_owned(),
             message: error.to_string(),
         })?;
         let part_name = fresh_related_part_name(&self.package, layout);
-        self.package.set_part(&part_name, bytes);
-        self.package
+        Arc::make_mut(&mut self.package).set_part(&part_name, bytes);
+        Arc::make_mut(&mut self.package)
             .content_types
             .add_override(&part_name, content_types::SLIDE_LAYOUT);
         let relationships =
             self.copy_formatting_relationships(source_package, layout, &part_name, Some(&master))?;
-        self.package.set_part_rels(&part_name, relationships);
+        Arc::make_mut(&mut self.package).set_part_rels(&part_name, relationships);
 
         let id = self.next_master_or_layout_id()?;
         let mut master_relationships = self
@@ -11276,17 +11514,17 @@ impl Presentation {
         );
         let master_relationships = master_relationships
             .rebind_for_import(master_relationships.items.clone(), &HashMap::new())?;
-        self.package.set_part_rels(&master, master_relationships);
+        Arc::make_mut(&mut self.package).set_part_rels(&master, master_relationships);
         let malformed = |error: OxmlError| Error::MalformedPart {
             part_name: master.clone(),
             message: error.to_string(),
         };
-        let master_xml = required_part(&self.package, &master)?;
+        let master_xml = required_part(&self.package, None, &master)?;
         let mut model = CT_SlideMaster::from_xml(master_xml).map_err(malformed)?;
         let master_xml = model
             .append_slide_layout_id(master_xml, id, &relationship_id)
             .map_err(malformed)?;
-        self.package.set_part(&master, master_xml);
+        Arc::make_mut(&mut self.package).set_part(&master, master_xml);
         self.layouts.push(Arc::new(LayoutRecord {
             part_name: part_name.clone(),
             layout: copied,
@@ -11317,7 +11555,7 @@ impl Presentation {
             part_name: master.to_owned(),
             message: error.to_string(),
         };
-        let mut bytes = required_part(source_package, master)?.to_vec();
+        let mut bytes = required_part(source_package, None, master)?.to_vec();
         let mut model = CT_SlideMaster::from_xml(&bytes).map_err(malformed)?;
         for (_, relationship) in model.slide_layout_ids().map_err(malformed)? {
             bytes = model
@@ -11325,16 +11563,15 @@ impl Presentation {
                 .map_err(malformed)?;
         }
         let part_name = fresh_related_part_name(&self.package, master);
-        self.package.set_part(&part_name, bytes);
-        self.package
+        Arc::make_mut(&mut self.package).set_part(&part_name, bytes);
+        Arc::make_mut(&mut self.package)
             .content_types
             .add_override(&part_name, content_types::SLIDE_MASTER);
         let relationships =
             self.copy_formatting_relationships(source_package, master, &part_name, None)?;
-        self.package.set_part_rels(&part_name, relationships);
+        Arc::make_mut(&mut self.package).set_part_rels(&part_name, relationships);
         let id = self.next_master_or_layout_id()?;
-        let relationship_id = self
-            .package
+        let relationship_id = Arc::make_mut(&mut self.package)
             .get_or_create_part_rels(&self.presentation_part)
             .add(
                 rel_types::SLIDE_MASTER,
@@ -11381,9 +11618,12 @@ impl Presentation {
                             &resolved,
                             "import slide",
                         )?;
-                        let bytes = required_part(source_package, &resolved)?.to_vec();
-                        self.media_store
-                            .insert(&mut self.package, &bytes, &resolved)
+                        let bytes = required_part(source_package, None, &resolved)?.to_vec();
+                        Arc::make_mut(&mut self.media_store).insert(
+                            Arc::make_mut(&mut self.package),
+                            &bytes,
+                            &resolved,
+                        )
                     }
                     (rel_type @ (TAGS_RELATIONSHIP | VML_DRAWING_RELATIONSHIP), _)
                     | (rel_type @ rel_types::THEME, None) => {
@@ -11395,8 +11635,8 @@ impl Presentation {
                         )?;
                         duplicate_part_graph(
                             source_package,
-                            &mut self.package,
-                            &mut self.media_store,
+                            Arc::make_mut(&mut self.package),
+                            Arc::make_mut(&mut self.media_store),
                             &resolved,
                             &mut copies,
                         )?
@@ -11448,13 +11688,12 @@ impl Presentation {
             highest = highest.max(master.id.unwrap_or_default());
         }
         for part_name in self.master_parts() {
-            let ids =
-                master_layout_ids(required_part(&self.package, &part_name)?).map_err(|error| {
-                    Error::MalformedPart {
-                        part_name: part_name.clone(),
-                        message: error.to_string(),
-                    }
-                })?;
+            let ids = master_layout_ids(required_part(&self.package, None, &part_name)?).map_err(
+                |error| Error::MalformedPart {
+                    part_name: part_name.clone(),
+                    message: error.to_string(),
+                },
+            )?;
             for (id, _) in ids.entries {
                 highest = highest.max(id);
             }
@@ -11487,7 +11726,7 @@ impl Presentation {
         let source_part = import_table_style_part(source_package, &source.presentation_part)?;
         let source_xml = source_part
             .as_deref()
-            .map(|part| required_part(source_package, part).map(<[u8]>::to_vec))
+            .map(|part| required_part(source_package, None, part).map(<[u8]>::to_vec))
             .transpose()?;
         let source_styles = source_xml
             .as_deref()
@@ -11499,7 +11738,7 @@ impl Presentation {
         let destination_part = import_table_style_part(&self.package, &self.presentation_part)?;
         let mut destination_xml = destination_part
             .as_deref()
-            .map(|part| required_part(&self.package, part).map(<[u8]>::to_vec))
+            .map(|part| required_part(&self.package, None, part).map(<[u8]>::to_vec))
             .transpose()?
             .unwrap_or_else(|| format!(r#"<a:tblStyleLst xmlns:a="{A_NS}"/>"#).into_bytes());
         let original_table_xml = destination_xml.clone();
@@ -11736,20 +11975,21 @@ impl Presentation {
                             ));
                         }
                         let copied = fresh_related_part_name(&self.package, &source_target);
-                        self.package.set_part(
+                        Arc::make_mut(&mut self.package).set_part(
                             &copied,
-                            required_part(source_package, &source_target)?.to_vec(),
+                            required_part(source_package, None, &source_target)?.to_vec(),
                         );
                         if let Some(content_type) = source_package
                             .content_types
                             .content_type_for(&source_target)
                         {
-                            self.package
+                            Arc::make_mut(&mut self.package)
                                 .content_types
                                 .add_override(&copied, content_type);
                         }
                         if let Some(relationships) = source_package.get_part_rels(&source_target) {
-                            self.package.set_part_rels(&copied, relationships.clone());
+                            Arc::make_mut(&mut self.package)
+                                .set_part_rels(&copied, relationships.clone());
                         }
                         copies.insert(source_target, copied.clone());
                         copied
@@ -11806,13 +12046,13 @@ impl Presentation {
                     appended,
                 );
             }
-            self.package.set_part(&destination_owner, destination_xml);
-            self.package.content_types.add_override(
+            Arc::make_mut(&mut self.package).set_part(&destination_owner, destination_xml);
+            Arc::make_mut(&mut self.package).content_types.add_override(
                 &destination_owner,
                 "application/vnd.openxmlformats-officedocument.presentationml.tableStyles+xml",
             );
             if destination_part.is_none() {
-                self.package
+                Arc::make_mut(&mut self.package)
                     .part_rels
                     .entry(self.presentation_part.clone())
                     .or_default()
@@ -11855,7 +12095,7 @@ impl Presentation {
                     "preallocated table resource relationship collision".into(),
                 ));
             }
-            self.package.set_part_rels(&destination_owner, merged);
+            Arc::make_mut(&mut self.package).set_part_rels(&destination_owner, merged);
         }
         for part in parts {
             let bytes =
@@ -11968,7 +12208,7 @@ impl Presentation {
                 "preallocated global dependency relationship collision",
             ));
         }
-        self.package.set_part_rels(&self.presentation_part, merged);
+        Arc::make_mut(&mut self.package).set_part_rels(&self.presentation_part, merged);
         Ok(())
     }
 
@@ -12048,7 +12288,7 @@ impl Presentation {
             let mut copy = existing.clone().unwrap_or_else(|| entry.clone());
             for (kind, id) in entry.faces() {
                 let source_part = source.checked_font_target(id)?;
-                let bytes = required_part(source_package, &source_part)?;
+                let bytes = required_part(source_package, None, &source_part)?;
                 if let Some(owned) = source_package
                     .get_part_rels(&source_part)
                     .and_then(|rels| rels.items.iter().find(|rel| !relationship_is_external(rel)))
@@ -12093,12 +12333,13 @@ impl Presentation {
                         part.clone()
                     } else {
                         let part = fresh_related_part_name(&self.package, &source_part);
-                        self.package.set_part(&part, bytes.to_vec());
-                        self.package
+                        Arc::make_mut(&mut self.package).set_part(&part, bytes.to_vec());
+                        Arc::make_mut(&mut self.package)
                             .content_types
                             .add_override(&part, EMBEDDED_FONT_CONTENT_TYPE);
                         if let Some(relationships) = source_package.get_part_rels(&source_part) {
-                            self.package.set_part_rels(&part, relationships.clone());
+                            Arc::make_mut(&mut self.package)
+                                .set_part_rels(&part, relationships.clone());
                         }
                         copies.insert(source_part.clone(), part.clone());
                         part
@@ -12143,8 +12384,7 @@ impl Presentation {
         if !new_relationships.is_empty() {
             let relationships =
                 destination_relationships.rebind_for_import(reserved.items, &HashMap::new())?;
-            self.package
-                .set_part_rels(&self.presentation_part, relationships);
+            Arc::make_mut(&mut self.package).set_part_rels(&self.presentation_part, relationships);
         }
         if transferred {
             if self
@@ -12190,7 +12430,7 @@ impl Presentation {
                 if seen.insert(comment_part.clone()) {
                     source_parts.push((
                         comment_part.clone(),
-                        required_part(source_package, &comment_part)?.to_vec(),
+                        required_part(source_package, None, &comment_part)?.to_vec(),
                     ));
                 }
             }
@@ -12207,8 +12447,10 @@ impl Presentation {
                     let part =
                         OpcPackage::resolve_rel_target(&record.part_name, &relationship.target);
                     if seen.insert(part.clone()) {
-                        all_parts
-                            .push((part.clone(), required_part(source_package, &part)?.to_vec()));
+                        all_parts.push((
+                            part.clone(),
+                            required_part(source_package, None, &part)?.to_vec(),
+                        ));
                     }
                 }
             }
@@ -12299,16 +12541,16 @@ impl Presentation {
                     let part =
                         OpcPackage::resolve_rel_target(&record.part_name, &relationship.target);
                     if seen.insert(part.clone()) {
-                        destination_parts.push(required_part(&self.package, &part)?.to_vec());
+                        destination_parts.push(required_part(&self.package, None, &part)?.to_vec());
                     }
                 }
             }
         }
         let imported = import_classic_comments(
-            required_part(source_package, &source_authors)?,
+            required_part(source_package, None, &source_authors)?,
             destination_authors
                 .as_deref()
-                .map(|part| required_part(&self.package, part))
+                .map(|part| required_part(&self.package, None, part))
                 .transpose()?,
             &source_parts,
             &destination_parts,
@@ -12320,7 +12562,7 @@ impl Presentation {
         let author_part = destination_authors
             .unwrap_or_else(|| fresh_related_part_name(&self.package, &source_authors));
         copies.insert(source_authors.clone(), author_part.clone());
-        self.package.set_part(&author_part, imported.authors_xml);
+        Arc::make_mut(&mut self.package).set_part(&author_part, imported.authors_xml);
         let author_type = source_package
             .content_types
             .content_type_for(&source_authors)
@@ -12328,12 +12570,11 @@ impl Presentation {
                 part_name: source_authors.clone(),
                 message: "classic authors have no content type".into(),
             })?;
-        self.package
+        Arc::make_mut(&mut self.package)
             .content_types
             .add_override(&author_part, author_type);
-        let relationships = self
-            .package
-            .get_or_create_part_rels(&self.presentation_part);
+        let relationships =
+            Arc::make_mut(&mut self.package).get_or_create_part_rels(&self.presentation_part);
         if relationships
             .get_by_type(CLASSIC_COMMENT_AUTHORS_RELATIONSHIP)
             .is_none()
@@ -12352,13 +12593,15 @@ impl Presentation {
                     part_name: source_part.clone(),
                     message: "classic comments have no content type".into(),
                 })?;
-            self.package
+            Arc::make_mut(&mut self.package)
                 .set_part(&part, imported.comment_parts[&source_part].clone());
-            self.package.content_types.add_override(&part, content_type);
+            Arc::make_mut(&mut self.package)
+                .content_types
+                .add_override(&part, content_type);
             if source_package.get_part_rels(&source_part).is_some()
                 || dependencies.contains_key(&source_part)
             {
-                self.package.set_part_rels(
+                Arc::make_mut(&mut self.package).set_part_rels(
                     &part,
                     imported_relationships
                         .remove(&source_part)
@@ -12574,11 +12817,11 @@ impl Presentation {
             }
         })?;
 
-        self.package.set_part(&slide_part, slide_xml);
-        self.package.set_part_rels(&slide_part, slide_relationships);
-        self.package
+        Arc::make_mut(&mut self.package).set_part(&slide_part, slide_xml);
+        Arc::make_mut(&mut self.package).set_part_rels(&slide_part, slide_relationships);
+        Arc::make_mut(&mut self.package)
             .set_part_rels(&self.presentation_part, presentation_relationships);
-        self.package
+        Arc::make_mut(&mut self.package)
             .content_types
             .add_override(&slide_part, content_types::SLIDE);
         self.presentation.slide_ids.push(slide_id);
@@ -12642,9 +12885,13 @@ impl Presentation {
         let (width, height) = picture_dimensions(image_data, image_filename, width, height)?;
         let id = ShapeIdAllocator::scan(&self.owner_data(owner)?.shape_tree).allocate();
 
-        let mut package = self.package.clone();
-        let mut media_store = self.media_store.clone();
-        let media_part = media_store.insert(&mut package, image_data, image_filename);
+        let mut package = Arc::clone(&self.package);
+        let mut media_store = Arc::clone(&self.media_store);
+        let media_part = Arc::make_mut(&mut media_store).insert(
+            Arc::make_mut(&mut package),
+            image_data,
+            image_filename,
+        );
         let mut relationships = package
             .get_part_rels(&slide_part)
             .cloned()
@@ -12673,7 +12920,7 @@ impl Presentation {
         )
         .map_err(|error| invalid_shape_construction("add picture", error))?;
 
-        package.set_part_rels(&slide_part, relationships);
+        Arc::make_mut(&mut package).set_part_rels(&slide_part, relationships);
         self.package = package;
         self.media_store = media_store;
         let tree = &mut self.owner_data_mut(owner)?.shape_tree;
@@ -12747,10 +12994,11 @@ impl Presentation {
             });
         }
         let slide_part = candidate.slides[slide_index].part_name.clone();
-        let media_part =
-            candidate
-                .media_store
-                .insert(&mut candidate.package, image_data, image_filename);
+        let media_part = Arc::make_mut(&mut candidate.media_store).insert(
+            Arc::make_mut(&mut candidate.package),
+            image_data,
+            image_filename,
+        );
         let mut rels = candidate
             .package
             .get_part_rels(&slide_part)
@@ -12799,7 +13047,7 @@ impl Presentation {
                 .ok_or_else(|| invalid_shape_mutation(OPERATION, "picture has no image fill"))?
                 .source_rect = Some(rect);
         }
-        candidate.package.set_part_rels(&slide_part, rels);
+        Arc::make_mut(&mut candidate.package).set_part_rels(&slide_part, rels);
         *child_at_mut(
             &mut Arc::make_mut(&mut candidate.slides[slide_index])
                 .slide
@@ -12908,9 +13156,11 @@ impl Presentation {
         picture_dimensions(image_data, filename, None, None)?;
         let mut candidate = self.clone();
         let slide_part = candidate.owner_part_name(owner.owner())?.to_owned();
-        let media_part = candidate
-            .media_store
-            .insert(&mut candidate.package, image_data, filename);
+        let media_part = Arc::make_mut(&mut candidate.media_store).insert(
+            Arc::make_mut(&mut candidate.package),
+            image_data,
+            filename,
+        );
         let mut relationships = candidate
             .package
             .get_part_rels(&slide_part)
@@ -12932,7 +13182,7 @@ impl Presentation {
                     &relative_part_target(&slide_part, &media_part),
                 )
             });
-        candidate.package.set_part_rels(&slide_part, relationships);
+        Arc::make_mut(&mut candidate.package).set_part_rels(&slide_part, relationships);
         let source = format!(
             r#"<a:blipFill xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" rotWithShape="1"><a:blip r:embed="{}"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>"#,
             quick_xml::escape::escape(&id)
@@ -13043,9 +13293,9 @@ impl Presentation {
             !unused
         });
         if !released.is_empty() {
-            self.package.set_part_rels(&part_name, relationships);
-            prune_unreachable_parts(&mut self.package, &released);
-            self.media_store = self.media_store.rescan(&self.package);
+            Arc::make_mut(&mut self.package).set_part_rels(&part_name, relationships);
+            prune_unreachable_parts(Arc::make_mut(&mut self.package), &released);
+            self.media_store = Arc::new(self.media_store.rescan(&self.package));
         }
         Ok(())
     }
@@ -13078,7 +13328,7 @@ impl Presentation {
             relationship_id,
             rel_types::IMAGE,
         )?;
-        let bytes = required_part(&self.package, &part_name)?;
+        let bytes = required_part(&self.package, None, &part_name)?;
         let content_type = self
             .package
             .content_types
@@ -13226,16 +13476,16 @@ impl Presentation {
             .map_or("", |(_, extension)| extension)
             .to_owned();
         if part_users == 1 && ImageFormat::from_extension(&extension) == Some(format) {
-            staged.package.set_part(&old_part, image_data.to_vec());
+            Arc::make_mut(&mut staged.package).set_part(&old_part, image_data.to_vec());
             register_content_type(
-                &mut staged.package,
+                Arc::make_mut(&mut staged.package),
                 &old_part,
                 &extension,
                 format.content_type(),
             );
         } else {
-            let new_part = staged.media_store.insert(
-                &mut staged.package,
+            let new_part = Arc::make_mut(&mut staged.media_store).insert(
+                Arc::make_mut(&mut staged.package),
                 image_data,
                 &format!("image.{}", format.extension()),
             );
@@ -13246,9 +13496,12 @@ impl Presentation {
                 .expect("picture relationship exists");
             relationship.target = relative_part_target(&slide_part, &new_part);
         }
-        staged.package.set_part_rels(&slide_part, relationships);
-        prune_unreachable_parts(&mut staged.package, &HashSet::from([old_part]));
-        staged.media_store = staged.media_store.rescan(&staged.package);
+        Arc::make_mut(&mut staged.package).set_part_rels(&slide_part, relationships);
+        prune_unreachable_parts(
+            Arc::make_mut(&mut staged.package),
+            &HashSet::from([old_part]),
+        );
+        staged.media_store = Arc::new(staged.media_store.rescan(&staged.package));
         if matches!(owner, ShapeOwner::Slide(_)) {
             self.commit_candidate(staged)
         } else {
@@ -13351,7 +13604,9 @@ impl Presentation {
             .map_err(|error| invalid_shape_mutation(OPERATION, error.to_string()))?;
         let after = staged.owner_relationship_ids(owner)?;
         let mut candidates = HashSet::new();
-        if let Some(relationships) = staged.package.get_part_rels_mut(&slide_part) {
+        if let Some(relationships) =
+            Arc::make_mut(&mut staged.package).get_part_rels_mut(&slide_part)
+        {
             relationships.items.retain(|relationship| {
                 if !before.contains(&relationship.id) || after.contains(&relationship.id) {
                     return true;
@@ -13365,8 +13620,8 @@ impl Presentation {
                 false
             });
         }
-        prune_unreachable_parts(&mut staged.package, &candidates);
-        staged.media_store = staged.media_store.rescan(&staged.package);
+        prune_unreachable_parts(Arc::make_mut(&mut staged.package), &candidates);
+        staged.media_store = Arc::new(staged.media_store.rescan(&staged.package));
         if matches!(owner, ShapeOwner::Slide(_)) {
             self.commit_candidate(staged)
         } else {
@@ -13672,7 +13927,7 @@ impl Presentation {
             !before.contains(&relationship.id) || after.contains(&relationship.id)
         });
         let mut candidate = self.clone();
-        candidate.package = self.staged_package(true)?;
+        candidate.package = Arc::new(self.staged_package(true)?);
         match owner {
             ShapeOwner::Slide(index) => {
                 Arc::make_mut(&mut candidate.slides[index]).slide =
@@ -13692,10 +13947,10 @@ impl Presentation {
                 Arc::make_mut(&mut candidate.masters[index]).dirty = false;
             }
         }
-        candidate.package.set_part(&part_name, rewritten);
-        candidate.package.set_part_rels(&part_name, relationships);
-        prune_unreachable_parts(&mut candidate.package, &removed_parts);
-        candidate.media_store = candidate.media_store.rescan(&candidate.package);
+        Arc::make_mut(&mut candidate.package).set_part(&part_name, rewritten);
+        Arc::make_mut(&mut candidate.package).set_part_rels(&part_name, relationships);
+        prune_unreachable_parts(Arc::make_mut(&mut candidate.package), &removed_parts);
+        candidate.media_store = Arc::new(candidate.media_store.rescan(&candidate.package));
         candidate.commit_owned_parts(None)?;
         *self = candidate;
         Ok(())
@@ -14016,12 +14271,12 @@ impl Presentation {
                 !before.contains(&relationship.id) || after.contains(&relationship.id)
             });
         }
-        let mut package = self.package.clone();
-        package.set_part_rels(&part_name, relationships);
-        let media = if prune_unreachable_parts(&mut package, &removed_parts) {
-            self.media_store.rescan(&package)
+        let mut package = Arc::clone(&self.package);
+        Arc::make_mut(&mut package).set_part_rels(&part_name, relationships);
+        let media = if prune_unreachable_parts(Arc::make_mut(&mut package), &removed_parts) {
+            Arc::new(self.media_store.rescan(&package))
         } else {
-            self.media_store.clone()
+            Arc::clone(&self.media_store)
         };
         Arc::make_mut(&mut self.slides[slide_index]).slide = slide;
         self.package = package;
@@ -14090,7 +14345,7 @@ impl Presentation {
         else {
             return Ok(infos);
         };
-        let layout = CT_SlideLayout::from_xml(required_part(&self.package, &layout_part)?)
+        let layout = CT_SlideLayout::from_xml(required_part(&self.package, None, &layout_part)?)
             .map_err(|error| Error::MalformedPart {
                 part_name: layout_part.clone(),
                 message: error.to_string(),
@@ -14107,7 +14362,7 @@ impl Presentation {
         else {
             return Ok(infos);
         };
-        let master = CT_SlideMaster::from_xml(required_part(&self.package, &master_part)?)
+        let master = CT_SlideMaster::from_xml(required_part(&self.package, None, &master_part)?)
             .map_err(|error| Error::MalformedPart {
                 part_name: master_part.clone(),
                 message: error.to_string(),
@@ -14164,7 +14419,7 @@ impl Presentation {
         })?;
 
         let mut staged = self.clone();
-        staged.package.set_part(&data_part, xml);
+        Arc::make_mut(&mut staged.package).set_part(&data_part, xml);
         // Editing diagram data does not introduce a new shape XML admission gate.
         // Keep all pre-existing validation categories blocking as before.
         let issues = staged
@@ -14240,10 +14495,11 @@ impl Presentation {
                 .shape_tree,
         )
         .allocate();
-        let poster_part =
-            staged
-                .media_store
-                .insert(&mut staged.package, poster.bytes, poster.filename);
+        let poster_part = Arc::make_mut(&mut staged.media_store).insert(
+            Arc::make_mut(&mut staged.package),
+            poster.bytes,
+            poster.filename,
+        );
         let mut relationships = staged
             .package
             .get_part_rels(&slide_part)
@@ -14255,8 +14511,8 @@ impl Presentation {
         );
         let (standard_relationship_id, microsoft_relationship_id, picture_source) =
             add_media_relationships(
-                &mut staged.package,
-                &mut staged.media_store,
+                Arc::make_mut(&mut staged.package),
+                Arc::make_mut(&mut staged.media_store),
                 &slide_part,
                 &mut relationships,
                 kind,
@@ -14308,7 +14564,7 @@ impl Presentation {
                 settings.trigger,
             )
             .map_err(|error| invalid_media_mutation("add media", error.to_string()))?;
-        staged.package.set_part_rels(&slide_part, relationships);
+        Arc::make_mut(&mut staged.package).set_part_rels(&slide_part, relationships);
         self.commit_candidate(staged)?;
         self.slides[slide_index]
             .slide
@@ -14366,8 +14622,8 @@ impl Presentation {
             })
             .collect::<Result<Vec<_>>>()?;
         let (standard_id, microsoft_id, picture_source) = add_media_relationships(
-            &mut staged.package,
-            &mut staged.media_store,
+            Arc::make_mut(&mut staged.package),
+            Arc::make_mut(&mut staged.media_store),
             &slide_part,
             &mut relationships,
             media.kind,
@@ -14415,9 +14671,9 @@ impl Presentation {
             }
             false
         });
-        staged.package.set_part_rels(&slide_part, relationships);
-        prune_unreachable_parts(&mut staged.package, &candidates);
-        staged.media_store = staged.media_store.rescan(&staged.package);
+        Arc::make_mut(&mut staged.package).set_part_rels(&slide_part, relationships);
+        prune_unreachable_parts(Arc::make_mut(&mut staged.package), &candidates);
+        staged.media_store = Arc::new(staged.media_store.rescan(&staged.package));
         self.commit_candidate(staged)
     }
 
@@ -14444,7 +14700,9 @@ impl Presentation {
             return Ok(None);
         }
         let part_name = OpcPackage::resolve_rel_target(&record.part_name, &relationship.target);
-        Ok(Some(required_part(&self.package, &part_name)?.to_vec()))
+        Ok(Some(
+            required_part(&self.package, None, &part_name)?.to_vec(),
+        ))
     }
 
     /// Removes one media picture and only its relationship-owned package candidates.
@@ -14503,9 +14761,9 @@ impl Presentation {
             }
             false
         });
-        staged.package.set_part_rels(&slide_part, relationships);
-        prune_unreachable_parts(&mut staged.package, &candidates);
-        staged.media_store = staged.media_store.rescan(&staged.package);
+        Arc::make_mut(&mut staged.package).set_part_rels(&slide_part, relationships);
+        prune_unreachable_parts(Arc::make_mut(&mut staged.package), &candidates);
+        staged.media_store = Arc::new(staged.media_store.rescan(&staged.package));
         self.commit_candidate(staged)
     }
 
@@ -14513,7 +14771,7 @@ impl Presentation {
     pub fn chart_data(&self, slide_index: usize, shape_id: u32) -> Result<(ChartKind, ChartData)> {
         let (_, _, chart_part, _, _) =
             self.chart_owner(slide_index, shape_id, "read chart data")?;
-        oxml_chart::read_chart_data(required_part(&self.package, &chart_part)?)
+        oxml_chart::read_chart_data(required_part(&self.package, None, &chart_part)?)
             .map_err(|error| invalid_chart_mutation("read chart data", error.to_string()))
     }
 
@@ -14568,7 +14826,7 @@ impl Presentation {
     pub fn chart_type(&self, slide_index: usize, shape_id: u32) -> Result<Option<i64>> {
         let (_, _, chart_part) =
             self.chart_source_owner(slide_index, shape_id, "read chart type")?;
-        oxml_chart::read_chart_type(required_part(&self.package, &chart_part)?)
+        oxml_chart::read_chart_type(required_part(&self.package, None, &chart_part)?)
             .map_err(|error| invalid_chart_mutation("read chart type", error.to_string()))
     }
 
@@ -14580,7 +14838,7 @@ impl Presentation {
     ) -> Result<(Vec<usize>, String, String, String, String)> {
         let (path, relationship_id, chart_part) =
             self.chart_source_owner(slide_index, shape_id, operation)?;
-        let chart_xml = required_part(&self.package, &chart_part)?;
+        let chart_xml = required_part(&self.package, None, &chart_part)?;
         let workbook_id = oxml_chart::chart_workbook_relationship_id(chart_xml)
             .map_err(|error| invalid_chart_mutation(operation, error.to_string()))?
             .ok_or_else(|| {
@@ -14607,6 +14865,7 @@ impl Presentation {
                 if !relationship_is_external(relationship) {
                     required_part(
                         &self.package,
+                        None,
                         &OpcPackage::resolve_rel_target(&chart_part, &relationship.target),
                     )?;
                 }
@@ -14624,7 +14883,7 @@ impl Presentation {
     /// Read effective settings of one uniquely owned chart.
     pub fn chart_legend(&self, slide_index: usize, shape_id: u32) -> Result<LegendSettings> {
         let (_, _, chart, _, _) = self.chart_owner(slide_index, shape_id, "read chart legend")?;
-        oxml_chart::chart_legend_settings(required_part(&self.package, &chart)?)
+        oxml_chart::chart_legend_settings(required_part(&self.package, None, &chart)?)
             .map_err(|e| invalid_chart_mutation("read chart legend", e.to_string()))
     }
 
@@ -14638,7 +14897,7 @@ impl Presentation {
         overlay: Option<bool>,
     ) -> Result<()> {
         let (_, _, chart, _, _) = self.chart_owner(slide_index, shape_id, "set chart legend")?;
-        let bytes = required_part(&self.package, &chart)?;
+        let bytes = required_part(&self.package, None, &chart)?;
         let candidate = oxml_chart::set_chart_legend(bytes, visible, position, overlay)
             .map_err(|e| invalid_chart_mutation("set chart legend", e.to_string()))?;
         if candidate == bytes {
@@ -14657,8 +14916,8 @@ impl Presentation {
         const OPERATION: &str = "replace chart data";
         let (_, _, old_chart, _, old_workbook) =
             self.chart_owner(slide_index, shape_id, OPERATION)?;
-        let chart_bytes = required_part(&self.package, &old_chart)?;
-        let workbook_bytes = required_part(&self.package, &old_workbook)?;
+        let chart_bytes = required_part(&self.package, None, &old_chart)?;
+        let workbook_bytes = required_part(&self.package, None, &old_workbook)?;
         let (chart_candidate, workbook_candidate) =
             oxml_chart::replace_chart_data(chart_bytes, workbook_bytes, data)
                 .map_err(|error| invalid_chart_mutation(OPERATION, error.to_string()))?;
@@ -14771,24 +15030,20 @@ impl Presentation {
             chart_relationships_candidate(original_chart_relationships, &chart_relationships)?;
         let relationships =
             chart_relationships_candidate(&original_slide_relationships, &relationships)?;
-        staged.package.set_part_rels(&slide_part, relationships);
-        staged.package.set_part(&chart_part, chart_candidate);
+        Arc::make_mut(&mut staged.package).set_part_rels(&slide_part, relationships);
+        Arc::make_mut(&mut staged.package).set_part(&chart_part, chart_candidate);
         if let Some(bytes) = workbook_candidate {
-            staged.package.set_part(&workbook_part, bytes);
+            Arc::make_mut(&mut staged.package).set_part(&workbook_part, bytes);
         }
-        staged
-            .package
-            .set_part_rels(&chart_part, chart_relationships);
-        staged
-            .package
+        Arc::make_mut(&mut staged.package).set_part_rels(&chart_part, chart_relationships);
+        Arc::make_mut(&mut staged.package)
             .content_types
             .add_override(&chart_part, content_types::CHART);
-        staged
-            .package
+        Arc::make_mut(&mut staged.package)
             .content_types
             .add_override(&workbook_part, content_types::EMBEDDED_WORKBOOK);
         prune_unreachable_parts(
-            &mut staged.package,
+            Arc::make_mut(&mut staged.package),
             &HashSet::from([old_chart, old_workbook]),
         );
         staged.commit_owned_parts(None)?;
@@ -14821,15 +15076,19 @@ impl Presentation {
         let chart_part = chart_unused_part(&self.package, "/ppt/charts/chart", ".xml");
         let workbook_part = chart_unused_part(&self.package, "/ppt/embeddings/Workbook", ".xlsx");
 
-        let mut package = self.package.clone();
-        let slide_relationship_id = package.get_or_create_part_rels(&slide_part).add(
-            rel_types::CHART,
-            &relative_part_target(&slide_part, &chart_part),
-        );
-        let workbook_relationship_id = package.get_or_create_part_rels(&chart_part).add(
-            rel_types::PACKAGE,
-            &relative_part_target(&chart_part, &workbook_part),
-        );
+        let mut package = Arc::clone(&self.package);
+        let slide_relationship_id = Arc::make_mut(&mut package)
+            .get_or_create_part_rels(&slide_part)
+            .add(
+                rel_types::CHART,
+                &relative_part_target(&slide_part, &chart_part),
+            );
+        let workbook_relationship_id = Arc::make_mut(&mut package)
+            .get_or_create_part_rels(&chart_part)
+            .add(
+                rel_types::PACKAGE,
+                &relative_part_target(&chart_part, &workbook_part),
+            );
         let (chart_xml, workbook_bytes) =
             oxml_chart::authored_chart_parts(kind, data, &workbook_relationship_id)
                 .map_err(|error| invalid_chart_mutation("add chart", error.to_string()))?;
@@ -14844,12 +15103,12 @@ impl Presentation {
             .to_xml()
             .map_err(|error| invalid_chart_mutation("add chart", error.to_string()))?;
 
-        package.set_part(&chart_part, chart_xml);
-        package.set_part(&workbook_part, workbook_bytes);
-        package
+        Arc::make_mut(&mut package).set_part(&chart_part, chart_xml);
+        Arc::make_mut(&mut package).set_part(&workbook_part, workbook_bytes);
+        Arc::make_mut(&mut package)
             .content_types
             .add_override(&chart_part, content_types::CHART);
-        package
+        Arc::make_mut(&mut package)
             .content_types
             .add_override(&workbook_part, content_types::EMBEDDED_WORKBOOK);
 
@@ -16343,7 +16602,7 @@ fn patch_theme_attribute(
     if original == value {
         return Ok(source.to_vec());
     }
-    let escaped = quick_xml::escape::escape(value);
+    let escaped = escape_attribute_value(value);
     let mut result = source[..*begin].to_vec();
     result.extend_from_slice(escaped.as_bytes());
     result.extend_from_slice(&source[*end..]);
@@ -16838,7 +17097,7 @@ fn media_infos_for_slide(
                 }
             } else {
                 let part_name = OpcPackage::resolve_rel_target(slide_part, &relationship.target);
-                required_part(package, &part_name)?;
+                required_part(package, None, &part_name)?;
                 let content_type = package
                     .content_types
                     .content_type_for(&part_name)
@@ -17366,7 +17625,7 @@ fn stage_source_master_defaults(
     )?;
     let mapped_defaults = CT_TextListStyle::from_xml(&xml)
         .map_err(|error| footer_malformed(master_part, error.to_string()))?;
-    let mut master = CT_SlideMaster::from_xml(required_part(package, master_part)?)
+    let mut master = CT_SlideMaster::from_xml(required_part(package, None, master_part)?)
         .map_err(|error| footer_malformed(master_part, error.to_string()))?;
     master
         .inherit_presentation_text_defaults(&mapped_defaults)
@@ -17685,14 +17944,14 @@ fn stage_source_notes_appearance(
     }
     let master_relationship = masters[0];
     let master_part = OpcPackage::resolve_rel_target(notes_part, &master_relationship.target);
-    let master_xml = required_part(package, &master_part)?.to_vec();
+    let master_xml = required_part(package, None, &master_part)?.to_vec();
     let destination_master_part = destination
         .notes_master_part
         .as_deref()
         .ok_or_else(|| footer_malformed(notes_part, "destination notes master is absent"))?;
     admit_source_notes_master_metadata(
         &master_xml,
-        required_part(&destination.package, destination_master_part)?,
+        required_part(&destination.package, None, destination_master_part)?,
         &master_part,
     )?;
     let master_relationships = package
@@ -17728,7 +17987,7 @@ fn stage_source_notes_appearance(
         .map_err(|error| footer_malformed(&master_part, error.to_string()))?;
     let mut master = CT_NotesMaster::from_xml(&rewritten)
         .map_err(|error| footer_malformed(&master_part, error.to_string()))?;
-    let mut note = CT_NotesSlide::from_xml(required_part(package, notes_part)?)
+    let mut note = CT_NotesSlide::from_xml(required_part(package, None, notes_part)?)
         .map_err(|error| footer_malformed(notes_part, error.to_string()))?;
     let source_flags = master.header_footer.as_ref();
     let destination_flags = destination
@@ -17759,7 +18018,7 @@ fn stage_source_notes_appearance(
         ));
     }
     let theme_part = OpcPackage::resolve_rel_target(&master_part, &theme_relationships[0].target);
-    let original_theme = required_part(package, &theme_part)?.to_vec();
+    let original_theme = required_part(package, None, &theme_part)?.to_vec();
     package.set_part_rels(notes_part, relationships);
     let theme_xml =
         transfer_imported_property_resources(package, &theme_part, notes_part, &original_theme)?;
@@ -17864,6 +18123,7 @@ fn stage_source_notes_appearance(
             })?;
     let destination_theme = CT_OfficeStyleSheet::from_xml(required_part(
         &destination.package,
+        None,
         &destination_theme_part,
     )?)
     .map_err(|error| footer_malformed(&destination_theme_part, error.to_string()))?;
@@ -18991,6 +19251,10 @@ struct SlideImportContext<'a> {
     source: &'a Presentation,
     source_index: usize,
     slide_part: &'a str,
+    // The largest slide ID of the staged presentation, at least 255, before
+    // this copy. The import loop scans it once and then advances it by each
+    // inserted record, because its other steps leave the slide IDs alone.
+    previous_slide_id_max: u32,
     jump_targets: &'a HashMap<String, String>,
     diagnostics: &'a mut Vec<String>,
     part_copies: &'a mut HashMap<String, String>,
@@ -19154,7 +19418,7 @@ fn preflight_cross_presentation_transfer(
             ));
         }
         let resolved = OpcPackage::resolve_rel_target(&source.part_name, &relationship.target);
-        required_part(source_package, &resolved)?;
+        required_part(source_package, None, &resolved)?;
         if relationship.rel_type == rel_types::IMAGE {
             preflight_internal_transfer_image(
                 source_package,
@@ -19576,7 +19840,7 @@ fn import_table_part(
     selected: &mut HashSet<Option<String>>,
     mapping: Option<&HashMap<Option<String>, String>>,
 ) -> Result<Vec<u8>> {
-    let xml = required_part(package, part)?;
+    let xml = required_part(package, None, part)?;
     let mut local = HashSet::new();
     let result = match package.content_types.content_type_for(part) {
         Some(content_types::SLIDE) => {
@@ -19869,7 +20133,7 @@ fn preflight_source_formatting(
                 message: format!("formatting owner must have content type {expected}"),
             });
         }
-        required_part(package, &part)?;
+        required_part(package, None, &part)?;
         if !visited.insert(part.clone()) {
             continue;
         }
@@ -19884,7 +20148,7 @@ fn preflight_source_formatting(
             match relationship.rel_type.as_str() {
                 rel_types::SLIDE_MASTER if layout => pending.push((target, false)),
                 rel_types::SLIDE_LAYOUT if !layout => {
-                    required_part(package, &target)?;
+                    required_part(package, None, &target)?;
                 }
                 rel_types::IMAGE => {
                     preflight_internal_transfer_image(package, &target, "import slide")?
@@ -19995,7 +20259,7 @@ fn preflight_import_scope(
             rel_types::NOTES_MASTER if !slide => {}
             rel_types::SLIDE => {}
             rel_types::COMMENTS if slide => {
-                required_part(source_package, &resolved)?;
+                required_part(source_package, None, &resolved)?;
                 if let Some(owned) = source_package.get_part_rels(&resolved).and_then(|owned| {
                     owned
                         .items
@@ -20033,7 +20297,7 @@ fn preflight_import_scope(
                 preflight_internal_transfer_image(source_package, &resolved, OPERATION)?;
             }
             _ if is_audio_video_relationship(rel_type) => {
-                required_part(source_package, &resolved)?;
+                required_part(source_package, None, &resolved)?;
             }
             _ if slide && is_diagram_relationship(rel_type) => {
                 preflight_diagram_part_graph(
@@ -20091,7 +20355,7 @@ fn preflight_carried_part_graph(
     if !visited.insert(part.to_owned()) {
         return Ok(());
     }
-    required_part(source_package, part)?;
+    required_part(source_package, None, part)?;
     let chart = matches!(relationship_type, rel_types::CHART | CHART_EX_RELATIONSHIP);
     let relationships = source_package
         .get_part_rels(part)
@@ -20135,7 +20399,7 @@ fn preflight_internal_transfer_image(
     image_part: &str,
     operation: &'static str,
 ) -> Result<()> {
-    required_part(source_package, image_part)?;
+    required_part(source_package, None, image_part)?;
     if source_package
         .get_part_rels(image_part)
         .is_some_and(|relationships| !relationships.items.is_empty())
@@ -20171,7 +20435,7 @@ fn preflight_diagram_part_graph(
             ));
         }
         visited.insert(part.clone());
-        required_part(source_package, &part)?;
+        required_part(source_package, None, &part)?;
         let Some(relationships) = source_package.get_part_rels(&part) else {
             continue;
         };
@@ -20180,7 +20444,7 @@ fn preflight_diagram_part_graph(
                 continue;
             }
             let resolved = OpcPackage::resolve_rel_target(&part, &relationship.target);
-            required_part(source_package, &resolved)?;
+            required_part(source_package, None, &resolved)?;
             if relationship.rel_type == rel_types::IMAGE {
                 preflight_internal_transfer_image(source_package, &resolved, operation)?;
             } else if is_diagram_relationship(&relationship.rel_type) {
@@ -20250,10 +20514,10 @@ fn duplicate_relationship_scope(
                 _ => OpcPackage::resolve_rel_target(source_part, &relationship.target),
             };
             let resolved = if relationship.rel_type == rel_types::IMAGE {
-                let bytes = required_part(source_package, &resolved)?.to_vec();
+                let bytes = required_part(source_package, None, &resolved)?.to_vec();
                 media_store.insert(destination_package, &bytes, &resolved)
             } else if is_audio_video_relationship(&relationship.rel_type) {
-                let bytes = required_part(source_package, &resolved)?;
+                let bytes = required_part(source_package, None, &resolved)?;
                 if destination_package.get_part(&resolved) == Some(bytes) {
                     // A duplicate inside one deck keeps sharing its media
                     // part, wherever that part is stored.
@@ -20316,11 +20580,12 @@ fn duplicate_relationship_scope(
         let Some(copied_data) = diagram_copies.get(&source_data) else {
             continue;
         };
-        let mut data = CT_DiagramData::from_xml(required_part(destination_package, copied_data)?)
-            .map_err(|error| Error::MalformedPart {
-            part_name: copied_data.clone(),
-            message: error.to_string(),
-        })?;
+        let mut data =
+            CT_DiagramData::from_xml(required_part(destination_package, None, copied_data)?)
+                .map_err(|error| Error::MalformedPart {
+                    part_name: copied_data.clone(),
+                    message: error.to_string(),
+                })?;
         data.remap_drawing_relationship(&relationship_map)
             .map_err(|error| Error::MalformedPart {
                 part_name: copied_data.clone(),
@@ -20360,11 +20625,14 @@ fn duplicate_diagram_part_graph(
     }
     let root = fresh_related_part_name(destination_package, source_part);
     copies.insert(source_part.to_owned(), root.clone());
-    destination_package.set_part(&root, required_part(source_package, source_part)?.to_vec());
+    destination_package.set_part(
+        &root,
+        required_part(source_package, None, source_part)?.to_vec(),
+    );
     let mut pending = vec![source_part.to_owned()];
     while let Some(part) = pending.pop() {
         let destination_part = copies[&part].clone();
-        let source_xml = required_part(source_package, &part)?;
+        let source_xml = required_part(source_package, None, &part)?;
         if let Some(content_type) = source_package.content_types.content_type_for(&part) {
             destination_package
                 .content_types
@@ -20382,7 +20650,7 @@ fn duplicate_diagram_part_graph(
             } else {
                 let resolved = OpcPackage::resolve_rel_target(&part, &relationship.target);
                 let copied = if relationship.rel_type == rel_types::IMAGE {
-                    let bytes = required_part(source_package, &resolved)?.to_vec();
+                    let bytes = required_part(source_package, None, &resolved)?.to_vec();
                     media_store.insert(destination_package, &bytes, &resolved)
                 } else if is_diagram_relationship(&relationship.rel_type) {
                     if let Some(existing) = copies.get(&resolved) {
@@ -20398,8 +20666,10 @@ fn duplicate_diagram_part_graph(
                         }
                         let copied = fresh_related_part_name(destination_package, &resolved);
                         copies.insert(resolved.clone(), copied.clone());
-                        destination_package
-                            .set_part(&copied, required_part(source_package, &resolved)?.to_vec());
+                        destination_package.set_part(
+                            &copied,
+                            required_part(source_package, None, &resolved)?.to_vec(),
+                        );
                         pending.push(resolved);
                         copied
                     }
@@ -20450,7 +20720,7 @@ fn duplicate_part_graph(
     if let Some(existing) = copies.get(source_part) {
         return Ok(existing.clone());
     }
-    let bytes = required_part(source_package, source_part)?.to_vec();
+    let bytes = required_part(source_package, None, source_part)?.to_vec();
     let destination_part = fresh_related_part_name(destination_package, source_part);
     copies.insert(source_part.to_owned(), destination_part.clone());
     destination_package.set_part(&destination_part, bytes);
@@ -20475,7 +20745,7 @@ fn duplicate_part_graph(
         } else {
             let resolved = OpcPackage::resolve_rel_target(source_part, &relationship.target);
             let copied = if relationship.rel_type == rel_types::IMAGE {
-                let bytes = required_part(source_package, &resolved)?.to_vec();
+                let bytes = required_part(source_package, None, &resolved)?.to_vec();
                 media_store.insert(destination_package, &bytes, &resolved)
             } else {
                 duplicate_part_graph(
@@ -20691,12 +20961,13 @@ fn validate_smartart_relationship_roles(
         &relationship_ids.colors,
         rel_types::DIAGRAM_COLORS,
     )?;
-    let data = CT_DiagramData::from_xml(required_part(package, &data_part)?).map_err(|error| {
-        Error::MalformedPart {
-            part_name: data_part.clone(),
-            message: error.to_string(),
-        }
-    })?;
+    let data =
+        CT_DiagramData::from_xml(required_part(package, None, &data_part)?).map_err(|error| {
+            Error::MalformedPart {
+                part_name: data_part.clone(),
+                message: error.to_string(),
+            }
+        })?;
     if let Some(drawing_id) = data.drawing_relationship_id() {
         require_internal_related_part(
             package,
@@ -20724,7 +20995,7 @@ fn require_internal_related_part(
     require_relationship_type(source_part, relationship, expected_type)?;
     reject_external(source_part, relationship)?;
     let target = OpcPackage::resolve_rel_target(source_part, &relationship.target);
-    required_part(package, &target)?;
+    required_part(package, None, &target)?;
     Ok(target)
 }
 
@@ -21151,6 +21422,17 @@ fn custom_value_xml(value: &CustomPropertyValue) -> Result<String> {
     ))
 }
 
+// The pinned quick-xml escape plus tab, line feed and carriage return as
+// decimal references, the rule `oxml_core` custom property writing follows,
+// because attribute value normalization on read turns each literal one into a
+// space.
+fn escape_attribute_value(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+}
+
 fn patch_custom_property(
     source: &[u8],
     name: &str,
@@ -21197,9 +21479,9 @@ fn patch_custom_property(
         if let Some((property, value)) = replacement {
             let xml = format!(
                 "<property xmlns=\"{NS}\" fmtid=\"{}\" pid=\"{}\" name=\"{}\">{value}</property>",
-                quick_xml::escape::escape(&property.fmtid),
+                escape_attribute_value(&property.fmtid),
                 property.pid,
-                quick_xml::escape::escape(name)
+                escape_attribute_value(name)
             );
             let mut result = source[..insertion].to_vec();
             result.extend(xml.as_bytes());
@@ -21316,6 +21598,7 @@ fn patch_custom_property(
 
 fn property_part(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     rel_type: &str,
     content_type: &str,
 ) -> Result<Option<String>> {
@@ -21331,7 +21614,7 @@ fn property_part(
     };
     reject_external("/", rel)?;
     let name = OpcPackage::resolve_rel_target("/", &rel.target);
-    required_part(package, &name)?;
+    required_part(package, lookup, &name)?;
     if package.content_types.content_type_for(&name) != Some(content_type) {
         return Err(invalid_shape_mutation(
             "properties",
@@ -21349,7 +21632,7 @@ fn publish_property_part(
     bytes: Vec<u8>,
 ) -> Result<()> {
     let name =
-        property_part(package, rel_type, content_type)?.unwrap_or_else(|| default.to_owned());
+        property_part(package, None, rel_type, content_type)?.unwrap_or_else(|| default.to_owned());
     if package.package_rels.get_by_type(rel_type).is_none() {
         if package.contains_part(&name) {
             return Err(invalid_shape_mutation(
@@ -21574,15 +21857,26 @@ fn infer_picture_dimension(
 
 fn resolve_master_records(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
     presentation: &CT_Presentation,
     parsed: Option<&Parsed>,
+    id_lookup: Option<&RelationshipLookup<'_>>,
 ) -> Result<Vec<Arc<MasterRecord>>> {
     let mut masters = Vec::with_capacity(presentation.slide_master_ids.len());
     for entry in &presentation.slide_master_ids {
-        let relationship = package
-            .get_part_rels(presentation_part)
-            .and_then(|rels| rels.get_by_id(&entry.relationship_id))
+        let relationship = id_lookup
+            .map_or_else(
+                || {
+                    lookup
+                        .map_or_else(
+                            || package.get_part_rels(presentation_part),
+                            |view| view.get_part_rels(presentation_part),
+                        )
+                        .and_then(|rels| rels.get_by_id(&entry.relationship_id))
+                },
+                |view| view.get_by_id(&entry.relationship_id),
+            )
             .ok_or_else(|| Error::MissingRelationship {
                 source_part: presentation_part.to_owned(),
                 relationship_id: entry.relationship_id.clone(),
@@ -21596,7 +21890,7 @@ fn resolve_master_records(
             continue;
         }
         note_commit_work(|work| work.parsed += 1);
-        let master = CT_SlideMaster::from_xml(required_part(package, &part_name)?)
+        let master = CT_SlideMaster::from_xml(required_part(package, lookup, &part_name)?)
             .map_err(|error| error.to_string());
         masters.push(Arc::new(MasterRecord {
             id: entry.id,
@@ -21610,16 +21904,27 @@ fn resolve_master_records(
 
 fn resolve_layouts(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
     presentation: &CT_Presentation,
     parsed: Option<&Parsed>,
+    id_lookup: Option<&RelationshipLookup<'_>>,
 ) -> Result<Vec<Arc<LayoutRecord>>> {
-    let presentation_relationships = package.get_part_rels(presentation_part);
+    let presentation_relationships = lookup.map_or_else(
+        || package.get_part_rels(presentation_part),
+        |view| view.get_part_rels(presentation_part),
+    );
     let mut layouts = Vec::new();
     let mut seen = HashSet::new();
     for master in &presentation.slide_master_ids {
-        let relationship = presentation_relationships
-            .and_then(|relationships| relationships.get_by_id(&master.relationship_id))
+        let relationship = id_lookup
+            .map_or_else(
+                || {
+                    presentation_relationships
+                        .and_then(|relationships| relationships.get_by_id(&master.relationship_id))
+                },
+                |view| view.get_by_id(&master.relationship_id),
+            )
             .ok_or_else(|| Error::MissingRelationship {
                 source_part: presentation_part.to_owned(),
                 relationship_id: master.relationship_id.clone(),
@@ -21627,8 +21932,11 @@ fn resolve_layouts(
         require_relationship_type(presentation_part, relationship, rel_types::SLIDE_MASTER)?;
         reject_external(presentation_part, relationship)?;
         let master_part = OpcPackage::resolve_rel_target(presentation_part, &relationship.target);
-        required_part(package, &master_part)?;
-        let Some(master_relationships) = package.get_part_rels(&master_part) else {
+        required_part(package, lookup, &master_part)?;
+        let Some(master_relationships) = lookup.map_or_else(
+            || package.get_part_rels(&master_part),
+            |view| view.get_part_rels(&master_part),
+        ) else {
             continue;
         };
         for relationship in master_relationships
@@ -21646,7 +21954,7 @@ fn resolve_layouts(
                 continue;
             }
             note_commit_work(|work| work.parsed += 1);
-            let xml = required_part(package, &part_name)?;
+            let xml = required_part(package, lookup, &part_name)?;
             let layout = CT_SlideLayout::from_xml(xml).map_err(|error| Error::MalformedPart {
                 part_name: part_name.clone(),
                 message: error.to_string(),
@@ -22039,8 +22347,7 @@ impl Presentation {
                 staged.package.parts.keys().map(String::as_str),
             )
             .next_part_name("fntdata");
-            let id = staged
-                .package
+            let id = Arc::make_mut(&mut staged.package)
                 .get_or_create_part_rels(&staged.presentation_part)
                 .add(
                     rel_types::FONT,
@@ -22048,9 +22355,9 @@ impl Presentation {
                 );
             (id, part)
         };
-        staged.package.set_part(&part, eot);
+        Arc::make_mut(&mut staged.package).set_part(&part, eot);
         register_content_type(
-            &mut staged.package,
+            Arc::make_mut(&mut staged.package),
             &part,
             "fntdata",
             EMBEDDED_FONT_CONTENT_TYPE,
@@ -22203,12 +22510,12 @@ impl Presentation {
         {
             return Ok(());
         }
-        self.package
+        Arc::make_mut(&mut self.package)
             .get_part_rels_mut(&self.presentation_part)
             .unwrap()
             .items
             .retain(|rel| rel.id != id);
-        prune_unreachable_parts(&mut self.package, &HashSet::from([part]));
+        prune_unreachable_parts(Arc::make_mut(&mut self.package), &HashSet::from([part]));
         Ok(())
     }
 
@@ -22701,9 +23008,16 @@ fn relative_part_target(source_part: &str, target_part: &str) -> String {
         .join("/")
 }
 
-fn required_part<'a>(package: &'a OpcPackage, part_name: &str) -> Result<&'a [u8]> {
-    package
-        .get_part(part_name)
+fn required_part<'a>(
+    package: &'a OpcPackage,
+    lookup: Option<&PackageLookup<'a>>,
+    part_name: &str,
+) -> Result<&'a [u8]> {
+    lookup
+        .map_or_else(
+            || package.get_part(part_name),
+            |view| view.get_part(part_name),
+        )
         .ok_or_else(|| Error::MissingPart {
             part_name: part_name.to_owned(),
         })
@@ -22741,9 +23055,13 @@ fn reject_external(source_part: &str, relationship: &Relationship) -> Result<()>
 
 fn resolve_comment_authors(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
 ) -> Result<(Option<String>, CommentAuthorList)> {
-    let Some(relationships) = package.get_part_rels(presentation_part) else {
+    let Some(relationships) = lookup.map_or_else(
+        || package.get_part_rels(presentation_part),
+        |view| view.get_part_rels(presentation_part),
+    ) else {
         return Ok((None, CommentAuthorList::new()));
     };
     let matches = relationships.get_all_by_type(rel_types::POWERPOINT_AUTHORS);
@@ -22759,18 +23077,17 @@ fn resolve_comment_authors(
     };
     reject_external(presentation_part, relationship)?;
     let part_name = OpcPackage::resolve_rel_target(presentation_part, &relationship.target);
-    let authors =
-        CommentAuthorList::from_xml(required_part(package, &part_name)?).map_err(|error| {
-            Error::MalformedPart {
-                part_name: part_name.clone(),
-                message: error.to_string(),
-            }
+    let authors = CommentAuthorList::from_xml(required_part(package, lookup, &part_name)?)
+        .map_err(|error| Error::MalformedPart {
+            part_name: part_name.clone(),
+            message: error.to_string(),
         })?;
     Ok((Some(part_name), authors))
 }
 
 fn resolve_comments(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     slide_part: &str,
     slide: &CT_Slide,
 ) -> Result<Option<CommentRecord>> {
@@ -22781,7 +23098,10 @@ fn resolve_comments(
                 part_name: slide_part.to_owned(),
                 message: error.to_string(),
             })?;
-    let relationships = package.get_part_rels(slide_part);
+    let relationships = lookup.map_or_else(
+        || package.get_part_rels(slide_part),
+        |view| view.get_part_rels(slide_part),
+    );
     let typed = relationships
         .map(|items| items.get_all_by_type(rel_types::POWERPOINT_COMMENTS))
         .unwrap_or_default();
@@ -22814,12 +23134,13 @@ fn resolve_comments(
     require_relationship_type(slide_part, relationship, rel_types::POWERPOINT_COMMENTS)?;
     reject_external(slide_part, relationship)?;
     let part_name = OpcPackage::resolve_rel_target(slide_part, &relationship.target);
-    let comments = CommentList::from_xml(required_part(package, &part_name)?).map_err(|error| {
-        Error::MalformedPart {
-            part_name: part_name.clone(),
-            message: error.to_string(),
-        }
-    })?;
+    let comments =
+        CommentList::from_xml(required_part(package, lookup, &part_name)?).map_err(|error| {
+            Error::MalformedPart {
+                part_name: part_name.clone(),
+                message: error.to_string(),
+            }
+        })?;
     Ok(Some(CommentRecord {
         part_name,
         comments,
@@ -22829,10 +23150,14 @@ fn resolve_comments(
 
 fn resolve_notes_master(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
     parsed: Option<&Parsed>,
 ) -> Result<(Option<String>, Option<Arc<CT_NotesMaster>>)> {
-    let Some(relationships) = package.get_part_rels(presentation_part) else {
+    let Some(relationships) = lookup.map_or_else(
+        || package.get_part_rels(presentation_part),
+        |view| view.get_part_rels(presentation_part),
+    ) else {
         return Ok((None, None));
     };
     let matches = relationships.get_all_by_type(rel_types::NOTES_MASTER);
@@ -22853,7 +23178,7 @@ fn resolve_notes_master(
     }
     note_commit_work(|work| work.parsed += 1);
     let master =
-        CT_NotesMaster::from_xml(required_part(package, &part_name)?).map_err(|error| {
+        CT_NotesMaster::from_xml(required_part(package, lookup, &part_name)?).map_err(|error| {
             Error::MalformedPart {
                 part_name: part_name.clone(),
                 message: error.to_string(),
@@ -22864,10 +23189,14 @@ fn resolve_notes_master(
 
 fn resolve_handout_master(
     package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
     presentation_part: &str,
     parsed: Option<&Parsed>,
 ) -> Result<(Option<String>, Option<Arc<CT_HandoutMaster>>)> {
-    let Some(relationships) = package.get_part_rels(presentation_part) else {
+    let Some(relationships) = lookup.map_or_else(
+        || package.get_part_rels(presentation_part),
+        |view| view.get_part_rels(presentation_part),
+    ) else {
         return Ok((None, None));
     };
     let matches = relationships.get_all_by_type(rel_types::HANDOUT_MASTER);
@@ -22887,13 +23216,12 @@ fn resolve_handout_master(
         return Ok((Some(part_name), Some(master)));
     }
     note_commit_work(|work| work.parsed += 1);
-    let master =
-        CT_HandoutMaster::from_xml(required_part(package, &part_name)?).map_err(|error| {
-            Error::MalformedPart {
-                part_name: part_name.clone(),
-                message: error.to_string(),
-            }
-        })?;
+    let master = CT_HandoutMaster::from_xml(required_part(package, lookup, &part_name)?).map_err(
+        |error| Error::MalformedPart {
+            part_name: part_name.clone(),
+            message: error.to_string(),
+        },
+    )?;
     Ok((Some(part_name), Some(Arc::new(master))))
 }
 
@@ -22949,8 +23277,15 @@ fn validate_collaboration_model(
     Ok(())
 }
 
-fn resolve_notes(package: &OpcPackage, slide_part: &str) -> Result<Option<NotesRecord>> {
-    let Some(relationships) = package.get_part_rels(slide_part) else {
+fn resolve_notes(
+    package: &OpcPackage,
+    lookup: Option<&PackageLookup<'_>>,
+    slide_part: &str,
+) -> Result<Option<NotesRecord>> {
+    let Some(relationships) = lookup.map_or_else(
+        || package.get_part_rels(slide_part),
+        |view| view.get_part_rels(slide_part),
+    ) else {
         return Ok(None);
     };
     let notes_relationships = relationships.get_all_by_type(rel_types::NOTES_SLIDE);
@@ -22965,7 +23300,7 @@ fn resolve_notes(package: &OpcPackage, slide_part: &str) -> Result<Option<NotesR
     };
     reject_external(slide_part, relationship)?;
     let part_name = OpcPackage::resolve_rel_target(slide_part, &relationship.target);
-    let xml = required_part(package, &part_name)?;
+    let xml = required_part(package, lookup, &part_name)?;
     let notes = CT_NotesSlide::from_xml(xml).map_err(|error| Error::MalformedPart {
         part_name: part_name.clone(),
         message: error.to_string(),
@@ -23126,6 +23461,7 @@ impl<'a> SlideMut<'a> {
     }
 
     /// Appends a preset shape without a theme style for HTML and ODP imports.
+    #[cfg(feature = "default-template")]
     pub(crate) fn add_unstyled_shape(
         &mut self,
         preset: &str,
@@ -23420,6 +23756,7 @@ fn preset_member(
     Ok(ShapeTreeChild::Shape(shape))
 }
 
+#[cfg(feature = "default-template")]
 fn unstyled_preset_member(
     id: u32,
     preset: &str,
@@ -24844,10 +25181,11 @@ impl<'a> TableMut<'a> {
                         "table style part has wrong content type".to_owned(),
                     ));
                 }
-                let styles = import_table_styles(required_part(&presentation.package, &part)?)
-                    .map_err(|error| {
-                        invalid_table_mutation("set table style", error.to_string())
-                    })?;
+                let styles =
+                    import_table_styles(required_part(&presentation.package, None, &part)?)
+                        .map_err(|error| {
+                            invalid_table_mutation("set table style", error.to_string())
+                        })?;
                 let matches = styles
                     .styles
                     .iter()
@@ -26768,7 +27106,7 @@ fn caller_font_files(font_files: &[(&str, &[u8])]) -> Vec<oxml_layout::FontFile>
         .iter()
         .map(|(family, data)| oxml_layout::FontFile {
             family: (*family).to_owned(),
-            data: data.to_vec(),
+            data: Arc::from(*data),
         })
         .collect()
 }
@@ -26868,7 +27206,7 @@ fn render_notes_pages(
     let presentation_part = package
         .main_document_part()
         .ok_or(Error::MissingMainDocument)?;
-    let presentation = CT_Presentation::from_xml(required_part(package, &presentation_part)?)
+    let presentation = CT_Presentation::from_xml(required_part(package, None, &presentation_part)?)
         .map_err(|error| Error::MalformedPart {
             part_name: presentation_part.clone(),
             message: error.to_string(),
@@ -26884,23 +27222,24 @@ fn render_notes_pages(
             rel_types::NOTES_MASTER,
             content_types::NOTES_MASTER,
         )?;
-        let notes_master = CT_NotesMaster::from_xml(required_part(package, &notes_master_part)?)
-            .map_err(|error| Error::MalformedPart {
-                part_name: notes_master_part.clone(),
-                message: error.to_string(),
-            })?;
+        let notes_master =
+            CT_NotesMaster::from_xml(required_part(package, None, &notes_master_part)?).map_err(
+                |error| Error::MalformedPart {
+                    part_name: notes_master_part.clone(),
+                    message: error.to_string(),
+                },
+            )?;
         let theme_part = render_exact_related_part(
             package,
             &notes_master_part,
             rel_types::THEME,
             content_types::THEME,
         )?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?).map_err(
-            |error| Error::MalformedPart {
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
+            .map_err(|error| Error::MalformedPart {
                 part_name: theme_part,
                 message: error.to_string(),
-            },
-        )?;
+            })?;
         (notes_master_part, notes_master, theme)
     } else {
         // Native-authenticated Office 16:9 notes geometry, kept entirely in
@@ -26961,7 +27300,7 @@ fn render_notes_pages(
     let mut diagnostics = assembly.layout.diagnostics.clone();
     let mut seen_font_facts = assembly.font_manager.current_font_diagnostics().to_vec();
     for (slide_index, prepared) in assembly.slides.iter().enumerate() {
-        let notes = resolve_notes(package, &prepared.slide_part)?;
+        let notes = resolve_notes(package, None, &prepared.slide_part)?;
         if let Some(notes) = &notes {
             validate_notes_export_graph(
                 package,
@@ -27128,7 +27467,7 @@ fn render_handout_pages(
     let presentation_part = package
         .main_document_part()
         .ok_or(Error::MissingMainDocument)?;
-    let presentation = CT_Presentation::from_xml(required_part(package, &presentation_part)?)
+    let presentation = CT_Presentation::from_xml(required_part(package, None, &presentation_part)?)
         .map_err(|error| Error::MalformedPart {
             part_name: presentation_part.clone(),
             message: error.to_string(),
@@ -27145,24 +27484,22 @@ fn render_handout_pages(
             content_types::HANDOUT_MASTER,
         )?;
         let handout_master =
-            CT_HandoutMaster::from_xml(required_part(package, &handout_master_part)?).map_err(
-                |error| Error::MalformedPart {
+            CT_HandoutMaster::from_xml(required_part(package, None, &handout_master_part)?)
+                .map_err(|error| Error::MalformedPart {
                     part_name: handout_master_part.clone(),
                     message: error.to_string(),
-                },
-            )?;
+                })?;
         let theme_part = render_exact_related_part(
             package,
             &handout_master_part,
             rel_types::THEME,
             content_types::THEME,
         )?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?).map_err(
-            |error| Error::MalformedPart {
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
+            .map_err(|error| Error::MalformedPart {
                 part_name: theme_part,
                 message: error.to_string(),
-            },
-        )?;
+            })?;
         (handout_master_part, handout_master, theme)
     } else {
         let source = br#"<p:handoutMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/></p:handoutMaster>"#;
@@ -27259,7 +27596,7 @@ fn render_exact_related_part(
     let relationship = matches[0];
     reject_external(source_part, relationship)?;
     let target = OpcPackage::resolve_rel_target(source_part, &relationship.target);
-    required_part(package, &target)?;
+    required_part(package, None, &target)?;
     let actual = package.content_types.content_type_for(&target);
     if actual != Some(content_type) {
         return Err(render_failure(format!(
@@ -27314,7 +27651,7 @@ fn validate_notes_export_graph(
     if let Some(relationship) = slide_relationships.first() {
         reject_external(notes_part, relationship)?;
         let slide = OpcPackage::resolve_rel_target(notes_part, &relationship.target);
-        required_part(package, &slide)?;
+        required_part(package, None, &slide)?;
         let actual = package.content_types.content_type_for(&slide);
         if actual != Some(content_types::SLIDE) {
             return Err(render_failure(format!(
@@ -28403,7 +28740,7 @@ fn apply_authoring_change(
     location: &TextFrameLocation,
     change: &AuthoringChange,
 ) -> Result<bool> {
-    let original = required_part(package, &location.owner_part)?.to_vec();
+    let original = required_part(package, None, &location.owner_part)?.to_vec();
     let content_type = package
         .content_types
         .content_type_for(&location.owner_part)
@@ -28907,11 +29244,11 @@ fn autofit_inventory(
         let layout_part = render_related_part(package, &record.part_name, rel_types::SLIDE_LAYOUT)?;
         let master_part = render_related_part(package, &layout_part, rel_types::SLIDE_MASTER)?;
         let theme_part = render_related_part(package, &master_part, rel_types::THEME)?;
-        let layout = CT_SlideLayout::from_xml(required_part(package, &layout_part)?)
+        let layout = CT_SlideLayout::from_xml(required_part(package, None, &layout_part)?)
             .map_err(|e| render_failure(format!("{layout_part}: {e}")))?;
-        let master = CT_SlideMaster::from_xml(required_part(package, &master_part)?)
+        let master = CT_SlideMaster::from_xml(required_part(package, None, &master_part)?)
             .map_err(|e| render_failure(format!("{master_part}: {e}")))?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?)
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
             .map_err(|e| render_failure(format!("{theme_part}: {e}")))?;
         let mut ctx = ResolveCtx::new(
             &theme,
@@ -28948,10 +29285,11 @@ fn autofit_inventory(
     if slide_part.is_none()
         && let Some(notes_master_part) = &presentation.notes_master_part
     {
-        let notes_master = CT_NotesMaster::from_xml(required_part(package, notes_master_part)?)
-            .map_err(|e| render_failure(format!("{notes_master_part}: {e}")))?;
+        let notes_master =
+            CT_NotesMaster::from_xml(required_part(package, None, notes_master_part)?)
+                .map_err(|e| render_failure(format!("{notes_master_part}: {e}")))?;
         let theme_part = render_related_part(package, notes_master_part, rel_types::THEME)?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?)
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
             .map_err(|e| render_failure(format!("{theme_part}: {e}")))?;
         let style = notes_master
             .notes_style
@@ -28962,11 +29300,13 @@ fn autofit_inventory(
             let layout_part =
                 render_related_part(package, &first.part_name, rel_types::SLIDE_LAYOUT)?;
             let master_part = render_related_part(package, &layout_part, rel_types::SLIDE_MASTER)?;
-            let mut shell_layout = CT_SlideLayout::from_xml(required_part(package, &layout_part)?)
-                .map_err(|e| render_failure(e.to_string()))?;
+            let mut shell_layout =
+                CT_SlideLayout::from_xml(required_part(package, None, &layout_part)?)
+                    .map_err(|e| render_failure(e.to_string()))?;
             shell_layout.common_slide_data.shape_tree = CT_ShapeTree::new();
-            let mut shell_master = CT_SlideMaster::from_xml(required_part(package, &master_part)?)
-                .map_err(|e| render_failure(e.to_string()))?;
+            let mut shell_master =
+                CT_SlideMaster::from_xml(required_part(package, None, &master_part)?)
+                    .map_err(|e| render_failure(e.to_string()))?;
             // Notes export resolves already composed complete text bodies with
             // empty inheritance trees. Do not merge notes-master bodyPr into
             // an overlaid physical notes-slide text body during measurement.
@@ -29068,17 +29408,17 @@ fn autofit_inventory(
     for part in part_names {
         let common = match package.content_types.content_type_for(part) {
             Some(content_types::SLIDE_MASTER) => Some(
-                CT_SlideMaster::from_xml(required_part(package, part)?)
+                CT_SlideMaster::from_xml(required_part(package, None, part)?)
                     .map_err(|e| render_failure(e.to_string()))?
                     .common_slide_data,
             ),
             Some(content_types::SLIDE_LAYOUT) => Some(
-                CT_SlideLayout::from_xml(required_part(package, part)?)
+                CT_SlideLayout::from_xml(required_part(package, None, part)?)
                     .map_err(|e| render_failure(e.to_string()))?
                     .common_slide_data,
             ),
             Some(content_types::NOTES_MASTER) => Some(
-                CT_NotesMaster::from_xml(required_part(package, part)?)
+                CT_NotesMaster::from_xml(required_part(package, None, part)?)
                     .map_err(|e| render_failure(e.to_string()))?
                     .common_slide_data,
             ),
@@ -29096,7 +29436,7 @@ fn autofit_inventory(
         {
             // Text in opaque diagram/chart owners has no writable facade body.
             // Retain each qualified body as unmeasured, not as a visible frame.
-            let bytes = required_part(package, part)?;
+            let bytes = required_part(package, None, part)?;
             for (ordinal, mode) in opaque_autofit_modes(bytes)?.into_iter().enumerate() {
                 if mode == AutofitMode::None {
                     continue;
@@ -29542,7 +29882,7 @@ fn prepare_render_context(
     let presentation_part = package
         .main_document_part()
         .ok_or(Error::MissingMainDocument)?;
-    let presentation = CT_Presentation::from_xml(required_part(package, &presentation_part)?)
+    let presentation = CT_Presentation::from_xml(required_part(package, None, &presentation_part)?)
         .map_err(|error| Error::MalformedPart {
             part_name: presentation_part.clone(),
             message: error.to_string(),
@@ -29584,32 +29924,27 @@ fn prepare_render_context(
         let master_part = render_related_part(package, &layout_part, rel_types::SLIDE_MASTER)?;
         let theme_part = render_related_part(package, &master_part, rel_types::THEME)?;
         let mut slide =
-            CT_Slide::from_xml(required_part(package, &slide_part)?).map_err(|error| {
+            CT_Slide::from_xml(required_part(package, None, &slide_part)?).map_err(|error| {
                 Error::MalformedPart {
                     part_name: slide_part.clone(),
                     message: error.to_string(),
                 }
             })?;
-        let mut layout =
-            CT_SlideLayout::from_xml(required_part(package, &layout_part)?).map_err(|error| {
-                Error::MalformedPart {
-                    part_name: layout_part.clone(),
-                    message: error.to_string(),
-                }
+        let mut layout = CT_SlideLayout::from_xml(required_part(package, None, &layout_part)?)
+            .map_err(|error| Error::MalformedPart {
+                part_name: layout_part.clone(),
+                message: error.to_string(),
             })?;
-        let mut master =
-            CT_SlideMaster::from_xml(required_part(package, &master_part)?).map_err(|error| {
-                Error::MalformedPart {
-                    part_name: master_part.clone(),
-                    message: error.to_string(),
-                }
+        let mut master = CT_SlideMaster::from_xml(required_part(package, None, &master_part)?)
+            .map_err(|error| Error::MalformedPart {
+                part_name: master_part.clone(),
+                message: error.to_string(),
             })?;
-        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, &theme_part)?).map_err(
-            |error| Error::MalformedPart {
+        let theme = CT_OfficeStyleSheet::from_xml(required_part(package, None, &theme_part)?)
+            .map_err(|error| Error::MalformedPart {
                 part_name: theme_part.clone(),
                 message: error.to_string(),
-            },
-        )?;
+            })?;
         let (slide_media, slide_media_failures, slide_hyperlinks, slide_charts, slide_diagrams) =
             render_scoped_resources(
                 package,
@@ -30045,7 +30380,7 @@ fn render_table_styles(
         return Ok(None);
     };
     let target = OpcPackage::resolve_rel_target(presentation_part, &relationship.target);
-    CT_TableStyleList::from_xml(required_part(package, &target)?)
+    CT_TableStyleList::from_xml(required_part(package, None, &target)?)
         .map(Some)
         .map_err(|error| Error::MalformedPart {
             part_name: target,
@@ -30340,7 +30675,7 @@ fn render_compatible_media(
                                 width,
                                 height,
                             },
-                            data: bytes.to_vec(),
+                            data: Arc::from(bytes),
                             content_type: content_type.to_owned(),
                             media_id,
                         },
@@ -31813,7 +32148,7 @@ impl Presentation {
             let xml = layout
                 .to_xml()
                 .map_err(|error| footer_malformed(&record.part_name, error))?;
-            staged.package.set_part(&record.part_name, xml);
+            Arc::make_mut(&mut staged.package).set_part(&record.part_name, xml);
             Arc::make_mut(record).layout = layout;
         }
         staged
@@ -31834,7 +32169,7 @@ impl Presentation {
             let xml = master
                 .to_xml()
                 .map_err(|error| footer_malformed(&master_part, error))?;
-            staged.package.set_part(&master_part, xml);
+            Arc::make_mut(&mut staged.package).set_part(&master_part, xml);
         }
         if !changed && staged.presentation == self.presentation {
             return Ok(false);
@@ -32353,6 +32688,1295 @@ impl Presentation {
 
 #[cfg(test)]
 mod write_tests {
+    fn fx307_png_payload(seed: u64) -> Vec<u8> {
+        let mut image = b"\x89PNG\r\n\x1a\n".to_vec();
+        let mut state = seed;
+        for _ in 0..4096 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            image.extend_from_slice(&state.to_le_bytes());
+        }
+        image
+    }
+
+    fn fx307_zip_members(bytes: &[u8]) -> Vec<(String, zip::CompressionMethod, Vec<u8>)> {
+        use std::io::Read as _;
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        (0..archive.len())
+            .map(|index| {
+                let mut entry = archive.by_index(index).unwrap();
+                let mut data = Vec::new();
+                entry.read_to_end(&mut data).unwrap();
+                (
+                    entry.name().unwrap().into_owned(),
+                    entry.compression(),
+                    data,
+                )
+            })
+            .collect()
+    }
+
+    fn fx307_media_method(bytes: &[u8], image: &[u8]) -> zip::CompressionMethod {
+        let members = fx307_zip_members(bytes);
+        let media = members
+            .iter()
+            .filter(|(_, _, data)| data.as_slice() == image)
+            .collect::<Vec<_>>();
+        assert_eq!(media.len(), 1, "one exact media payload");
+        assert!(media[0].0.ends_with(".png"), "{}", media[0].0);
+        media[0].1
+    }
+
+    #[cfg(feature = "default-template")]
+    #[test]
+    fn fx307_ppt_stored_media_and_repeat_to_bytes() {
+        let image = fx307_png_payload(0x0f17);
+        let mut deck = Presentation::new().unwrap();
+        deck.add_slide(6).unwrap();
+        deck.add_picture(
+            0,
+            &image,
+            "fx307.png",
+            Emu(0),
+            Emu(0),
+            Some(Emu(100)),
+            Some(Emu(100)),
+        )
+        .unwrap();
+        let first = deck.to_bytes().unwrap();
+        let reopened = Presentation::from_bytes(&first).unwrap();
+        let second = reopened.to_bytes().unwrap();
+        assert_eq!(reopened.to_bytes().unwrap(), second);
+        assert_eq!(second, first, "unchanged reopen saves the same bytes");
+        let directory =
+            std::env::temp_dir().join(format!("rpptx-fx307-ppt-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&directory);
+        std::fs::create_dir_all(&directory).unwrap();
+        let destination = directory.join("fx307.pptx");
+        reopened.save(&destination).unwrap();
+        assert_eq!(std::fs::read(&destination).unwrap(), second);
+        std::fs::remove_dir_all(&directory).unwrap();
+        let as_show = reopened
+            .to_bytes_as(PresentationPackageClass::Slideshow)
+            .unwrap();
+        assert!(
+            reopened
+                .saves_as(&Presentation::from_bytes(&first).unwrap())
+                .unwrap()
+        );
+        eprintln!("FX307_PPT_SEMANTIC_READY bytes={}", second.len());
+        for bytes in [&first, &second, &as_show] {
+            assert_eq!(
+                fx307_media_method(bytes, &image),
+                zip::CompressionMethod::Stored
+            );
+        }
+
+        // The kept reopened package captures, its facade saves raw copy the
+        // unchanged entries, and save comparison reads capture nothing.
+        #[cfg(debug_assertions)]
+        {
+            let mut kept = None;
+            let opened = fx307_observe_package_work(|| {
+                kept = Some(Presentation::from_bytes(&second).unwrap());
+            });
+            let kept = kept.unwrap();
+            let mut saved = Vec::new();
+            let saving = fx307_observe_package_work(|| saved = kept.to_bytes().unwrap());
+            let mut converted = Vec::new();
+            let converting = fx307_observe_package_work(|| {
+                converted = kept
+                    .to_bytes_as(PresentationPackageClass::Slideshow)
+                    .unwrap();
+            });
+            // Without a parsed baseline, saves_as takes the read-back ZIP fallback.
+            let mut through_zip = kept.clone();
+            through_zip.parsed = None;
+            let mut same = None;
+            let comparing =
+                fx307_observe_package_work(|| same = Some(through_zip.saves_as(&kept).unwrap()));
+            assert_eq!(saved, second, "raw copy keeps the canonical bytes");
+            assert_eq!(converted, as_show);
+            assert_eq!(same, Some(true));
+            eprintln!(
+                "FX307_PPT_WORK opened_capture={:?} save_raw={:?} convert_raw={:?} compare_capture={:?}",
+                opened[6], saving[7], converting[7], comparing[6]
+            );
+            assert_eq!(comparing[6][0], 0, "save comparison reads capture nothing");
+            if FX307_RETAINS {
+                assert!(opened[6][1] > 0, "the kept package captures");
+                assert!(saving[7][1] > 0, "PowerPoint to_bytes raw copies");
+                assert!(converting[7][1] > 0, "PowerPoint to_bytes_as raw copies");
+            } else {
+                assert_eq!([opened[6][0], saving[7][0], converting[7][0]], [0; 3]);
+            }
+        }
+    }
+
+    /// Run `operation` under one package work observation and return its rows.
+    #[cfg(debug_assertions)]
+    fn fx307_observe_package_work(operation: impl FnOnce()) -> [[u64; 4]; 8] {
+        assert!(oxml_opc::OpcPackage::begin_package_work_observation());
+        operation();
+        let (work, _, invalid) = oxml_opc::OpcPackage::end_package_work_observation().unwrap();
+        assert!(!invalid);
+        work
+    }
+
+    /// Optional compressed-entry retention is qualified only on this target.
+    #[cfg(debug_assertions)]
+    const FX307_RETAINS: bool = cfg!(all(
+        target_arch = "aarch64",
+        target_os = "macos",
+        target_pointer_width = "64",
+        target_has_atomic = "ptr"
+    ));
+
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    fn fx299_metadata_subject() -> Presentation {
+        let mut deck = Presentation::new().unwrap();
+        deck.add_slide(6).unwrap();
+        deck.add_picture(
+            0,
+            b"\x89PNG\r\n\x1a\nF299 retained",
+            "retained.png",
+            Emu(0),
+            Emu(0),
+            Some(Emu(100)),
+            Some(Emu(100)),
+        )
+        .unwrap();
+        Presentation::from_bytes(&deck.to_bytes().unwrap()).unwrap()
+    }
+
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn fx299_package_clone_keeps_semantics_before_metadata_sharing() {
+        let original = fx299_metadata_subject();
+        let held = original.clone();
+        let candidate = original.clone();
+        f295_assert_complete_presentation_clone(&candidate, &original);
+        f295_assert_complete_presentation_clone(&held, &original);
+        assert!(candidate.saves_as(&original).unwrap());
+        let name = original.package.parts.keys().min().unwrap();
+        assert!(!name.is_empty());
+        let original_key = original.package.parts.get_key_value(name).unwrap().0;
+        let candidate_key = candidate.package.parts.get_key_value(name).unwrap().0;
+        eprintln!("F299_SEMANTIC_READY package-clone full-clone-and-save held=true");
+        assert_eq!(
+            original_key.as_ptr(),
+            candidate_key.as_ptr(),
+            "F299_WORK_RED package metadata key backing must be shared before mutation"
+        );
+    }
+
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn fx299_media_clone_keeps_semantics_before_metadata_sharing() {
+        let original = fx299_metadata_subject();
+        let held = original.clone();
+        let candidate = original.clone();
+        f295_assert_complete_presentation_clone(&candidate, &original);
+        f295_assert_complete_presentation_clone(&held, &original);
+        assert!(candidate.saves_as(&original).unwrap());
+        let (id, bucket) = original.media_store.by_id.iter().next().unwrap();
+        assert!(!bucket.is_empty());
+        let other = &candidate.media_store.by_id[id];
+        assert_eq!(bucket.len(), other.len());
+        assert!(Arc::ptr_eq(&bucket[0].bytes, &other[0].bytes));
+        eprintln!(
+            "F299_SEMANTIC_READY media-clone full-clone-and-save payload-already-shared=true"
+        );
+        assert_eq!(
+            bucket.as_ptr(),
+            other.as_ptr(),
+            "F299_WORK_RED media metadata bucket backing must be shared before mutation"
+        );
+    }
+
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn fx299_field_carry_keeps_source_before_nonempty_vector_sharing() {
+        let original = fx299_metadata_subject();
+        let mut package = original.staged_package(true).unwrap();
+        let part = "/custom/field-ids.xml";
+        package.set_part(part, format!(
+            r#"<x xmlns:a="{A_NS}"><a:fld id="{{aabbccdd-0000-0000-0000-000000000001}}"/><a:fld id="second"/></x>"#
+        ).into_bytes());
+        let deck = original.reopen(package).unwrap();
+        let first = Parsed::of(&deck, None);
+        let carried = Parsed::of(&deck, Some(&first));
+        assert_eq!(first.field_ids, carried.field_ids);
+        assert_eq!(
+            field_identities(&deck.package, Some(&first)).unwrap(),
+            field_identities(&deck.package, Some(&carried)).unwrap()
+        );
+        assert!(first.package.same_package_as(&carried.package));
+        let ids = first.field_ids(&deck.package, part).unwrap();
+        let next = carried.field_ids(&deck.package, part).unwrap();
+        assert_eq!(ids, ["{AABBCCDD-0000-0000-0000-000000000001}", "SECOND"]);
+        let mut equal_new = deck.staged_package(true).unwrap();
+        equal_new.set_part(part, deck.package.parts[part].to_vec());
+        assert!(first.field_ids(&equal_new, part).is_none());
+        let mut invalid = deck.staged_package(true).unwrap();
+        invalid.set_part(
+            part,
+            format!(r#"<x xmlns:a="{A_NS}"><a:fld id="one" id="two"/></x>"#).into_bytes(),
+        );
+        let invalid = Presentation::from_package(invalid).unwrap();
+        let invalid_parsed = Parsed::of(&invalid, Some(&first));
+        assert!(!invalid_parsed.field_ids.contains_key(part));
+        assert!(field_identities(&invalid.package, Some(&invalid_parsed)).is_err());
+        eprintln!(
+            "F299_SEMANTIC_READY field-carry nonempty=true equal-new-miss=true invalid-not-empty=true"
+        );
+        assert_eq!(
+            ids.as_ptr(),
+            next.as_ptr(),
+            "F299_WORK_RED successful nonempty field vector backing must be shared on qualified carry"
+        );
+    }
+
+    #[cfg(all(debug_assertions, feature = "default-template", feature = "render"))]
+    #[test]
+    fn fx299_master_lookup_keeps_geometry_errors_before_borrowed_storage() {
+        let mut original = fx299_metadata_subject();
+        // The setter reads both old and new chains before its actual publication.
+        original.set_slide_layout(0, 0).unwrap();
+        let saved = original.to_bytes().unwrap();
+        let layout_index = original.slide_layout_index(0).unwrap();
+        let master_part = related_internal_part(
+            &original.package,
+            &original.layouts[layout_index].part_name,
+            rel_types::SLIDE_MASTER,
+        )
+        .unwrap()
+        .unwrap();
+        let master_index = original
+            .masters
+            .iter()
+            .position(|r| r.part_name == master_part)
+            .unwrap();
+        let stored = original.masters[master_index].master.as_ref().unwrap();
+        let layout = &original.layouts[layout_index].layout;
+        let target = layout
+            .common_slide_data
+            .shape_tree
+            .children
+            .iter()
+            .find(|child| {
+                shape_placeholder(child)
+                    .and_then(|placeholder| inherited_xfrm(placeholder, layout, stored))
+                    .is_some_and(|transform| {
+                        transform.offset.is_some() && transform.extent.is_some()
+                    })
+            })
+            .expect("actual template placeholder has inherited positioned geometry");
+        let placeholder = shape_placeholder(target).unwrap();
+        let geometry = inherited_xfrm(placeholder, layout, stored).unwrap().clone();
+        assert_eq!(
+            original.inherited_transform(0, placeholder).unwrap(),
+            Some(geometry.clone())
+        );
+        assert_eq!(
+            original
+                .part_inherited_target_transform(
+                    ShapeOwner::Layout(layout_index),
+                    target,
+                    "F299 geometry"
+                )
+                .unwrap(),
+            geometry
+        );
+        let (_, actual) = original.layout_and_master(layout_index).unwrap();
+        assert_eq!(actual.to_xml().unwrap(), stored.to_xml().unwrap());
+        assert!(!stored.common_slide_data.shape_tree.children.is_empty());
+        let mut refused = original.clone();
+        Arc::make_mut(&mut refused.masters[master_index]).master =
+            Err("F299 retained imported master".into());
+        let error = refused.layout_and_master(layout_index).unwrap_err();
+        assert!(
+            matches!(error, Error::MalformedPart { ref part_name, ref message }
+            if part_name == &master_part && message == "F299 retained imported master")
+        );
+        assert_eq!(original.to_bytes().unwrap(), saved);
+        eprintln!("F299_SEMANTIC_READY master-lookup complete-master-xml=true retained-error=true");
+        assert_eq!(
+            actual.common_slide_data.shape_tree.children.as_ptr(),
+            stored.common_slide_data.shape_tree.children.as_ptr(),
+            "F299_WORK_RED lookup must borrow actual master children rather than clone them"
+        );
+    }
+
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn fx299_import_keeps_complete_output_before_maximum_visit_budget() {
+        let mut destination = Presentation::new().unwrap();
+        for _ in 0..2 {
+            destination.add_slide(6).unwrap();
+        }
+        for (index, id) in [900, 1700].into_iter().enumerate() {
+            destination.presentation.slide_ids[index].id = id;
+            Arc::make_mut(&mut destination.slides[index]).id = id;
+        }
+        let destination = Presentation::from_bytes(&destination.to_bytes().unwrap()).unwrap();
+        let mut source = Presentation::new().unwrap();
+        for _ in 0..3 {
+            source.add_slide(6).unwrap();
+        }
+        let source = Presentation::from_bytes(&source.to_bytes().unwrap()).unwrap();
+        let options = ImportSlideOptions {
+            layout_index: Some(6),
+            insert_index: Some(1),
+            ..Default::default()
+        };
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                FX299_IMPORT_MAX_VISITS.set(None);
+                FX299_FORCE_OLD_IMPORT_MAX.set(false);
+            }
+        }
+        let _reset = Reset;
+        let mut reference = destination.clone();
+        FX299_FORCE_OLD_IMPORT_MAX.set(true);
+        let expected = reference
+            .import_slides(&source, &[0, 1, 2], &options, &[])
+            .unwrap();
+        FX299_FORCE_OLD_IMPORT_MAX.set(false);
+        let mut actual = destination.clone();
+        FX299_IMPORT_MAX_VISITS.set(Some(0));
+        let result = actual
+            .import_slides(&source, &[0, 1, 2], &options, &[])
+            .unwrap();
+        let visits = FX299_IMPORT_MAX_VISITS.replace(None).unwrap();
+        assert_eq!(result, expected);
+        assert_eq!(result.0, [1, 2, 3]);
+        assert_eq!(
+            actual
+                .presentation
+                .slide_ids
+                .iter()
+                .map(|s| s.id)
+                .collect::<Vec<_>>(),
+            [900, 1701, 1702, 1703, 1700]
+        );
+        assert!(actual.saves_as(&reference).unwrap());
+        assert!(actual.package.same_package_as(&reference.package));
+        assert_eq!(actual.package.parts, reference.package.parts);
+        assert_eq!(
+            field_identities(&actual.package, actual.parsed.as_deref()).unwrap(),
+            field_identities(&reference.package, reference.parsed.as_deref()).unwrap()
+        );
+        assert_eq!(destination.slides.len(), 2);
+        assert_eq!(source.slides.len(), 3);
+        eprintln!(
+            "F299_SEMANTIC_READY bulk-import same-old-output=true sparse-id-order=true max-visits={visits}"
+        );
+        assert_eq!(
+            visits,
+            2 + 3,
+            "F299_WORK_RED one initial maximum scan plus actual inserted-ID reads required"
+        );
+    }
+
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn fx299_existing_fallbacks_keep_refusals_and_noop_source() {
+        let mut original = fx299_metadata_subject();
+        let held = original.clone();
+        let saved = original.to_bytes().unwrap();
+        assert_eq!(
+            original.try_replace_text("absent F299", "changed").unwrap(),
+            0
+        );
+        assert_eq!(original.to_bytes().unwrap(), saved);
+        assert_eq!(
+            original
+                .import_slides(&held, &[], &Default::default(), &[])
+                .unwrap(),
+            (vec![], vec![])
+        );
+        let duplicate = original
+            .import_slides(&held, &[0, 0], &Default::default(), &[])
+            .unwrap_err();
+        assert!(
+            matches!(duplicate, Error::InvalidPresentationMutation { message, .. }
+            if message == "duplicate selected source slide")
+        );
+        let before_failure = original.clone();
+        let failed = original
+            .shapes_mut(0, &[])
+            .unwrap()
+            .add_picture(
+                b"F299 distinct unprobeable non-image payload",
+                "invalid.png",
+                Emu(0),
+                Emu(0),
+                None,
+                None,
+            )
+            .is_err();
+        assert!(
+            failed,
+            "new unsupported picture must refuse through actual staged path"
+        );
+        // shapes_mut detaches the live slide by design, so the refusal is
+        // compared by value and bytes rather than by slide pointer identity.
+        assert_eq!(original.slides.len(), before_failure.slides.len());
+        for (a, b) in original.slides.iter().zip(&before_failure.slides) {
+            assert_eq!(a.id, b.id);
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(
+                a.slide.to_xml().map_err(|error| error.to_string()),
+                b.slide.to_xml().map_err(|error| error.to_string())
+            );
+        }
+        assert_eq!(original.package.parts, before_failure.package.parts);
+        assert_eq!(
+            original.to_bytes().unwrap(),
+            before_failure.to_bytes().unwrap()
+        );
+        assert_eq!(original.to_bytes().unwrap(), saved);
+        assert_eq!(held.to_bytes().unwrap(), saved);
+        eprintln!(
+            "F299_CONTROL_PASS complete-fallback no-hit empty duplicate picture-refusal held"
+        );
+    }
+
+    // F-X299 acceptance controls. Each compares complete semantic state
+    // first, prints its marker, then asserts the intended work.
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    fn fx299_package_key(deck: &Presentation) -> *const u8 {
+        let name = deck.package.parts.keys().min().unwrap();
+        deck.package.parts.get_key_value(name).unwrap().0.as_ptr()
+    }
+
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    fn fx299_media_bucket(deck: &Presentation) -> *const MediaEntry {
+        let (_, bucket) = deck
+            .media_store
+            .by_id
+            .iter()
+            .min_by_key(|(id, _)| id.0)
+            .unwrap();
+        assert!(!bucket.is_empty());
+        bucket.as_ptr()
+    }
+
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    fn fx299_assert_same_owners(actual: &Presentation, source: &Presentation) {
+        assert!(actual.package.same_package_as(&source.package));
+        assert_eq!(actual.package.parts, source.package.parts);
+        assert_eq!(actual.slides.len(), source.slides.len());
+        for (a, b) in actual.slides.iter().zip(&source.slides) {
+            assert_eq!(a.id, b.id);
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(
+                a.slide.to_xml().map_err(|error| error.to_string()),
+                b.slide.to_xml().map_err(|error| error.to_string())
+            );
+        }
+        assert_eq!(actual.layouts.len(), source.layouts.len());
+        for (a, b) in actual.layouts.iter().zip(&source.layouts) {
+            assert!(Arc::ptr_eq(a, b));
+        }
+        assert_eq!(actual.masters.len(), source.masters.len());
+        for (a, b) in actual.masters.iter().zip(&source.masters) {
+            assert!(Arc::ptr_eq(a, b));
+        }
+        match (&actual.parsed, &source.parsed) {
+            (Some(a), Some(b)) => assert!(Arc::ptr_eq(a, b)),
+            (None, None) => {}
+            _ => panic!("parsed baseline ownership"),
+        }
+        assert_eq!(
+            actual.media_store.by_id.len(),
+            source.media_store.by_id.len()
+        );
+        for (id, bucket) in &source.media_store.by_id {
+            let other = &actual.media_store.by_id[id];
+            assert_eq!(other.len(), bucket.len());
+            for (a, b) in other.iter().zip(bucket) {
+                assert_eq!(a.part_name, b.part_name);
+                assert!(Arc::ptr_eq(&a.bytes, &b.bytes));
+                assert_eq!(a.extension, b.extension);
+                assert_eq!(a.content_type, b.content_type);
+                assert_eq!(a.newly_inserted, b.newly_inserted);
+            }
+        }
+        let mut actual_names = actual.media_store.namer.clone();
+        let mut source_names = source.media_store.namer.clone();
+        let mut actual_media_names = actual.media_store.media_namer.clone();
+        let mut source_media_names = source.media_store.media_namer.clone();
+        for extension in ["png", "jpg", "svg"] {
+            assert_eq!(
+                actual_names.next_part_name(extension),
+                source_names.next_part_name(extension)
+            );
+            assert_eq!(
+                actual_media_names.next_part_name(extension),
+                source_media_names.next_part_name(extension)
+            );
+        }
+    }
+
+    /// A1. A late picture refusal after the local package and media edits
+    /// leaves the shared deck, its media store and parsed baseline intact.
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn ppt_metadata_cow_keeps_failed_candidate_isolated() {
+        let mut original = fx299_metadata_subject();
+        let held = original.clone();
+        let saved = original.to_bytes().unwrap();
+        let late = b"\x89PNG\r\n\x1a\nF299 late refusal payload";
+        assert!(Presentation::begin_clone_work_observation());
+        assert!(OpcPackage::begin_clone_work_observation());
+        // Explicit sizes pass picture_dimensions, so the media insertion and
+        // relationship edit run before CT_Picture refuses the negative extent.
+        let staged = original
+            .shapes_mut(0, &[])
+            .unwrap()
+            .add_picture(
+                late,
+                "late.png",
+                Emu(0),
+                Emu(0),
+                Some(Emu(-1)),
+                Some(Emu(1)),
+            )
+            .map(|_| ())
+            .unwrap_err();
+        let direct = original
+            .add_picture(
+                0,
+                late,
+                "late.png",
+                Emu(0),
+                Emu(0),
+                Some(Emu(-1)),
+                Some(Emu(1)),
+            )
+            .map(|_| ())
+            .unwrap_err();
+        let (package_work, package_invalid) = OpcPackage::end_clone_work_observation().unwrap();
+        let (clone_work, clone_invalid) = Presentation::end_clone_work_observation().unwrap();
+        assert!(!package_invalid && !clone_invalid);
+        for error in [&staged, &direct] {
+            assert!(
+                matches!(error, Error::InvalidShapeMutation { operation, .. } if *operation == "add picture"),
+                "{error:?}"
+            );
+        }
+        assert_eq!(staged.to_string(), direct.to_string());
+        assert_eq!(
+            clone_work,
+            [1, 1],
+            "the public staged picture candidate remains"
+        );
+        fx299_assert_same_owners(&original, &held);
+        fx299_assert_same_owners(&held, &original);
+        assert_eq!(original.to_bytes().unwrap(), saved);
+        assert_eq!(held.to_bytes().unwrap(), saved);
+        let mut published = original.clone();
+        published
+            .add_picture(
+                0,
+                late,
+                "late.png",
+                Emu(0),
+                Emu(0),
+                Some(Emu(1)),
+                Some(Emu(1)),
+            )
+            .unwrap();
+        assert_ne!(published.to_bytes().unwrap(), saved);
+        assert_eq!(original.to_bytes().unwrap(), saved);
+        eprintln!(
+            "F299_SEMANTIC_READY a1-failed-candidate same-owners=true held=true package-clones={package_work:?}"
+        );
+        assert_eq!(
+            (fx299_package_key(&original), fx299_media_bucket(&original)),
+            (fx299_package_key(&held), fx299_media_bucket(&held)),
+            "F299_WORK_RED refused candidates must leave the shared metadata owners"
+        );
+        assert_eq!(
+            package_work,
+            [2, 2],
+            "F299_WORK_RED only the two local picture transactions detach the package"
+        );
+    }
+
+    /// A2. A parsed delta commit of a changed slide and new notes gives the
+    /// whole-path result, and carries an unchanged opaque part's field IDs.
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn ppt_delta_commit_matches_checked_whole_path() {
+        let (deck, _, _) = issue403_deck(3);
+        let opaque = "/custom/f299-opaque.xml";
+        let mut package = deck.staged_package(true).unwrap();
+        package.set_part(
+            opaque,
+            format!(
+                r#"<x xmlns:a="{A_NS}" xmlns:z="urn:f299"><z:keep/><a:fld id="{{11111111-0000-0000-0000-000000000001}}" type="slidenum"/></x>"#
+            )
+            .into_bytes(),
+        );
+        let bytes = deck.reopen(package).unwrap().to_bytes().unwrap();
+        let mut parsed = Presentation::from_bytes(&bytes).unwrap();
+        let mut whole = Presentation::from_package(parsed.staged_package(true).unwrap()).unwrap();
+        assert!(parsed.parsed.is_some() && whole.parsed.is_none());
+        let before = parsed.parsed.clone().unwrap();
+        let before_ids = before.field_ids(&parsed.package, opaque).unwrap().to_vec();
+        assert_eq!(before_ids, ["{11111111-0000-0000-0000-000000000001}"]);
+        let before_ptr = before.field_ids[opaque].as_ptr();
+        let mut counts = Vec::new();
+        for deck in [&mut parsed, &mut whole] {
+            counts.push(
+                deck.try_replace_slide_text(0, "text", "F299 changed slide", false, None)
+                    .unwrap(),
+            );
+            deck.set_notes_text(0, "F299 changed notes").unwrap();
+        }
+        assert_eq!(counts, [1, 1]);
+        assert_eq!(parsed.to_bytes().unwrap(), whole.to_bytes().unwrap());
+        assert!(parsed.saves_as(&whole).unwrap());
+        assert_eq!(parsed.package.parts, whole.package.parts);
+        assert_eq!(
+            field_identities(&parsed.package, parsed.parsed.as_deref()).unwrap(),
+            field_identities(&whole.package, None).unwrap()
+        );
+        let after = parsed.parsed.clone().unwrap();
+        assert!(!Arc::ptr_eq(&before, &after));
+        assert_eq!(
+            after.field_ids(&parsed.package, opaque).unwrap(),
+            before_ids.as_slice()
+        );
+        let slide_part = parsed.slides[0].part_name.clone();
+        let notes_part = parsed.slides[0].notes.as_ref().unwrap().part_name.clone();
+        for part in [&slide_part, &notes_part] {
+            assert_eq!(
+                after.field_ids(&parsed.package, part).unwrap(),
+                part_field_identities(part, &parsed.package.parts[part.as_str()])
+                    .unwrap()
+                    .as_slice()
+            );
+        }
+        assert!(!before.same_bytes(&parsed.package, &slide_part));
+        let parsed_saved = parsed.to_bytes().unwrap();
+        let whole_saved = whole.to_bytes().unwrap();
+        let first = parsed
+            .replace_slide_xml(0, "<p:sld xmlns:p=\"urn:wrong\"/>")
+            .unwrap_err();
+        let second = whole
+            .replace_slide_xml(0, "<p:sld xmlns:p=\"urn:wrong\"/>")
+            .unwrap_err();
+        assert_eq!(first.to_string(), second.to_string());
+        assert_eq!(parsed.to_bytes().unwrap(), parsed_saved);
+        assert_eq!(whole.to_bytes().unwrap(), whole_saved);
+        eprintln!(
+            "F299_SEMANTIC_READY a2-delta-commit whole-path-equal=true field-rescan=true first-refusal=true"
+        );
+        assert_eq!(
+            after.field_ids[opaque].as_ptr(),
+            before_ptr,
+            "F299_WORK_RED an unchanged part's field ID vector must be shared on qualified carry"
+        );
+    }
+
+    /// A3. No-hit, cascading and mismatched replacement keep their counts,
+    /// formatting, first error and publication, without copying metadata.
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn ppt_changed_records_keep_replace_contract() {
+        let (mut original, _, _) = issue403_deck(3);
+        let held = original.clone();
+        let saved = original.to_bytes().unwrap();
+        assert!(matches!(
+            original.try_replace_text("", "x"),
+            Err(Error::InvalidSlideMutation { .. })
+        ));
+        assert!(matches!(
+            original.try_replace_all_expected(&[("text", "x", None), ("", "y", None)]),
+            Err(Error::InvalidSlideMutation { .. })
+        ));
+        assert_eq!(original.try_replace_text("absent F299", "x").unwrap(), 0);
+        assert_eq!(original.to_bytes().unwrap(), saved);
+        assert!(
+            original
+                .unchanged_slides_since(&held)
+                .iter()
+                .enumerate()
+                .all(|(index, origin)| *origin == Some(index))
+        );
+        let mut cascade = original.clone();
+        let counts = cascade
+            .try_replace_all_expected(&[("text", "F299 a", None), ("F299 a", "F299 b", None)])
+            .unwrap()
+            .unwrap();
+        assert!(counts[0] > 0);
+        assert_eq!(counts[0], counts[1]);
+        let mut per_slide = original.clone();
+        for index in 0..per_slide.slides.len() {
+            per_slide
+                .try_replace_slide_text(index, "text", "F299 a", true, None)
+                .unwrap();
+            per_slide
+                .try_replace_slide_text(index, "F299 a", "F299 b", true, None)
+                .unwrap();
+        }
+        assert_eq!(cascade.to_bytes().unwrap(), per_slide.to_bytes().unwrap());
+        assert_ne!(cascade.to_bytes().unwrap(), saved);
+        let mut mismatch = original.clone();
+        let refused = mismatch
+            .try_replace_all_expected(&[
+                ("text", "F299 c", None),
+                ("F299 c", "F299 d", Some(counts[0] + 1)),
+            ])
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(
+            (refused.index, refused.expected, refused.found),
+            (1, counts[0] + 1, counts[0])
+        );
+        assert_eq!(refused.placeholder, "F299 c");
+        assert_eq!(mismatch.to_bytes().unwrap(), saved);
+        assert!(
+            mismatch
+                .unchanged_slides_since(&held)
+                .iter()
+                .enumerate()
+                .all(|(index, origin)| *origin == Some(index))
+        );
+        assert_eq!(held.to_bytes().unwrap(), saved);
+        fx299_assert_same_owners(&original, &held);
+        // A no-hit or cascading replacement over a source whose staging
+        // refuses must still report that refusal and publish nothing. The
+        // source keeps an occupied core part outside the core relationship
+        // and has dirty core properties, so staged_package(false) refuses.
+        let mut occupied = original.package.as_ref().clone();
+        assert!(
+            occupied
+                .package_rels
+                .get_by_type(rel_types::CORE_PROPERTIES)
+                .is_some()
+        );
+        occupied
+            .package_rels
+            .items
+            .retain(|rel| rel.rel_type != rel_types::CORE_PROPERTIES);
+        assert!(occupied.contains_part(DEFAULT_CORE_PROPERTIES_PART));
+        let mut occupied_bytes = std::io::Cursor::new(Vec::new());
+        occupied.write_to(&mut occupied_bytes).unwrap();
+        let mut invalid = Presentation::from_bytes(&occupied_bytes.into_inner()).unwrap();
+        invalid.core_properties_mut().subject = Some("F299 occupied".to_owned());
+        let collision = |error: Error| {
+            matches!(error, Error::CorePropertiesPartCollision { ref part_name }
+                if part_name == DEFAULT_CORE_PROPERTIES_PART)
+        };
+        assert!(collision(invalid.to_bytes().unwrap_err()));
+        let invalid_held = invalid.clone();
+        assert!(collision(
+            invalid.try_replace_text("absent F299", "x").unwrap_err()
+        ));
+        assert!(collision(
+            invalid
+                .try_replace_all_expected(&[("absent F299", "x", None)])
+                .unwrap_err()
+        ));
+        assert!(collision(
+            invalid
+                .try_replace_all_expected(&[("text", "F299 a", None), ("F299 a", "F299 b", None)])
+                .unwrap_err()
+        ));
+        assert!(
+            invalid
+                .unchanged_slides_since(&invalid_held)
+                .iter()
+                .enumerate()
+                .all(|(index, origin)| *origin == Some(index))
+        );
+        assert_eq!(invalid.package.parts, invalid_held.package.parts);
+        assert!(collision(invalid.to_bytes().unwrap_err()));
+        eprintln!(
+            "F299_SEMANTIC_READY a3-replace no-hit=0 cascade={counts:?} mismatch-atomic=true first-error=true no-hit-invalid-source=refused"
+        );
+        assert_eq!(
+            [
+                fx299_package_key(&original),
+                fx299_package_key(&cascade),
+                fx299_package_key(&mismatch)
+            ],
+            [fx299_package_key(&held); 3],
+            "F299_WORK_RED replacement candidates must share unchanged package metadata"
+        );
+    }
+
+    /// A4. Bulk import keeps exact sparse and high slide IDs, part names,
+    /// order and atomic exhaustion, and other publishers keep their scans.
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn ppt_structural_index_keeps_sequence_and_owners() {
+        fn deck_with_ids(ids: &[u32]) -> Presentation {
+            let mut deck = Presentation::new().unwrap();
+            for _ in ids {
+                deck.add_slide(6).unwrap();
+            }
+            for (index, id) in ids.iter().enumerate() {
+                deck.presentation.slide_ids[index].id = *id;
+                Arc::make_mut(&mut deck.slides[index]).id = *id;
+            }
+            Presentation::from_bytes(&deck.to_bytes().unwrap()).unwrap()
+        }
+        fn ids(deck: &Presentation) -> Vec<u32> {
+            deck.presentation.slide_ids.iter().map(|s| s.id).collect()
+        }
+        fn parts(deck: &Presentation) -> Vec<String> {
+            deck.slides.iter().map(|s| s.part_name.clone()).collect()
+        }
+        struct Reset;
+        impl Drop for Reset {
+            fn drop(&mut self) {
+                FX299_IMPORT_MAX_VISITS.set(None);
+                FX299_FORCE_OLD_IMPORT_MAX.set(false);
+            }
+        }
+        let _reset = Reset;
+        let mut source = Presentation::new().unwrap();
+        for _ in 0..3 {
+            source.add_slide(6).unwrap();
+        }
+        let source = Presentation::from_bytes(&source.to_bytes().unwrap()).unwrap();
+        let options = ImportSlideOptions {
+            layout_index: Some(6),
+            insert_index: Some(1),
+            ..Default::default()
+        };
+        let import = |deck: &mut Presentation, indexes: &[usize], old: bool| {
+            FX299_FORCE_OLD_IMPORT_MAX.set(old);
+            if !old {
+                FX299_IMPORT_MAX_VISITS.set(Some(0));
+            }
+            let result = deck.import_slides(&source, indexes, &options, &[]);
+            FX299_FORCE_OLD_IMPORT_MAX.set(false);
+            (result, FX299_IMPORT_MAX_VISITS.replace(None))
+        };
+
+        let destination = deck_with_ids(&[900, 5000]);
+        let held = destination.clone();
+        let held_bytes = held.to_bytes().unwrap();
+        let mut reference = destination.clone();
+        let (expected, _) = import(&mut reference, &[0, 1, 2], true);
+        let mut actual = destination.clone();
+        let (result, sparse_visits) = import(&mut actual, &[0, 1, 2], false);
+        assert_eq!(result.unwrap(), expected.unwrap());
+        assert_eq!(ids(&actual), [900, 5001, 5002, 5003, 5000]);
+        assert_eq!(parts(&actual), parts(&reference));
+        assert!(actual.saves_as(&reference).unwrap());
+
+        for deck in [&mut actual, &mut reference] {
+            deck.add_slide(6).unwrap();
+            deck.duplicate_slide(0).unwrap();
+            deck.move_slide(1, 6).unwrap();
+            deck.remove_slide(1).unwrap();
+        }
+        assert_eq!(ids(&actual), [900, 5002, 5003, 5000, 5004, 5005]);
+        assert_eq!(parts(&actual), parts(&reference));
+        assert!(actual.saves_as(&reference).unwrap());
+        let (expected, _) = import(&mut reference, &[2, 0], true);
+        let (result, _) = import(&mut actual, &[2, 0], false);
+        assert_eq!(result.unwrap(), expected.unwrap());
+        assert_eq!(
+            ids(&actual),
+            [900, 5006, 5007, 5002, 5003, 5000, 5004, 5005]
+        );
+        assert_eq!(parts(&actual), parts(&reference));
+        assert!(actual.saves_as(&reference).unwrap());
+
+        let high = deck_with_ids(&[900, 2_147_483_646]);
+        let high_bytes = high.to_bytes().unwrap();
+        let mut reference = high.clone();
+        let (expected, _) = import(&mut reference, &[0, 1, 2], true);
+        let mut actual = high.clone();
+        let (result, exhausted_visits) = import(&mut actual, &[0, 1, 2], false);
+        let (result, expected) = (result.unwrap_err(), expected.unwrap_err());
+        assert_eq!(result.to_string(), expected.to_string());
+        assert!(
+            matches!(&result, Error::MalformedPart { message, .. } if message.contains("2147483648")),
+            "{result:?}"
+        );
+        assert_eq!(actual.to_bytes().unwrap(), high_bytes);
+        assert_eq!(reference.to_bytes().unwrap(), high_bytes);
+        assert_eq!(ids(&actual), [900, 2_147_483_646]);
+        let mut single = high.clone();
+        let (result, _) = import(&mut single, &[0], false);
+        assert_eq!(result.unwrap().0, [1]);
+        assert_eq!(ids(&single), [900, 2_147_483_647, 2_147_483_646]);
+        assert_eq!(held.to_bytes().unwrap(), held_bytes);
+        assert_eq!(destination.to_bytes().unwrap(), held_bytes);
+        eprintln!(
+            "F299_SEMANTIC_READY a4-structural same-old-ids=true publishers=true atomic-exhaustion=true visits={sparse_visits:?}/{exhausted_visits:?}"
+        );
+        assert_eq!(
+            (sparse_visits, exhausted_visits),
+            (Some(2 + 3), Some(2 + 1)),
+            "F299_WORK_RED one initial maximum scan plus actual successful inserted-ID reads"
+        );
+    }
+
+    /// A5. Every layout's master lookup gives the stored geometry and error,
+    /// before and after mutation and reopen, borrowing the current record.
+    #[cfg(all(debug_assertions, feature = "default-template", feature = "render"))]
+    #[test]
+    fn master_geometry_borrows_current_record() {
+        let mut deck = fx299_metadata_subject();
+        // Slide 1 holds the inheriting placeholders, slide 0 is relaid out.
+        deck.add_slide(1).unwrap();
+        let geometry_layout = deck.slide_layout_index(1).unwrap();
+        let before = deck.slide_layout_index(0).unwrap();
+        let target = (0..deck.layouts.len())
+            .find(|index| {
+                *index != before
+                    && !deck.layouts[*index]
+                        .layout
+                        .common_slide_data
+                        .shape_tree
+                        .children
+                        .is_empty()
+            })
+            .unwrap();
+        deck.set_slide_layout(0, target).unwrap();
+        assert_eq!(deck.slide_layout_index(0), Some(target));
+        let reopened = Presentation::from_bytes(&deck.to_bytes().unwrap()).unwrap();
+        let mut pairs = Vec::new();
+        for current in [&deck, &reopened] {
+            for layout_index in 0..current.layouts.len() {
+                let master_part = related_internal_part(
+                    &current.package,
+                    &current.layouts[layout_index].part_name,
+                    rel_types::SLIDE_MASTER,
+                )
+                .unwrap()
+                .unwrap();
+                let stored = current
+                    .masters
+                    .iter()
+                    .find(|record| record.part_name == master_part)
+                    .unwrap()
+                    .master
+                    .as_ref()
+                    .unwrap();
+                let (layout, master) = current.layout_and_master(layout_index).unwrap();
+                assert!(std::ptr::eq(layout, &current.layouts[layout_index].layout));
+                assert_eq!(master.to_xml().unwrap(), stored.to_xml().unwrap());
+                assert!(!stored.common_slide_data.shape_tree.children.is_empty());
+                pairs.push((
+                    master.common_slide_data.shape_tree.children.as_ptr() as usize,
+                    stored.common_slide_data.shape_tree.children.as_ptr() as usize,
+                ));
+            }
+            assert_eq!(current.slide_layout_index(1), Some(geometry_layout));
+            let layout = &current.layouts[geometry_layout].layout;
+            let (_, master) = current.layout_and_master(geometry_layout).unwrap();
+            let mut positioned = 0;
+            for child in &current.slides[1]
+                .slide
+                .common_slide_data
+                .shape_tree
+                .children
+            {
+                let Some(placeholder) = shape_placeholder(child) else {
+                    continue;
+                };
+                let expected = inherited_xfrm(placeholder, layout, master).cloned();
+                positioned += usize::from(expected.is_some());
+                assert_eq!(
+                    current.inherited_transform(1, placeholder).unwrap(),
+                    expected
+                );
+            }
+            assert!(positioned > 0);
+        }
+        let master_part = related_internal_part(
+            &deck.package,
+            &deck.layouts[geometry_layout].part_name,
+            rel_types::SLIDE_MASTER,
+        )
+        .unwrap()
+        .unwrap();
+        let master_index = deck
+            .masters
+            .iter()
+            .position(|record| record.part_name == master_part)
+            .unwrap();
+        let saved = deck.to_bytes().unwrap();
+        let mut refused = deck.clone();
+        Arc::make_mut(&mut refused.masters[master_index]).master =
+            Err("F299 retained imported master".into());
+        for layout_index in 0..refused.layouts.len() {
+            if related_internal_part(
+                &refused.package,
+                &refused.layouts[layout_index].part_name,
+                rel_types::SLIDE_MASTER,
+            )
+            .unwrap()
+                != Some(master_part.clone())
+            {
+                continue;
+            }
+            let error = refused.layout_and_master(layout_index).unwrap_err();
+            assert!(
+                matches!(&error, Error::MalformedPart { part_name, message }
+                    if part_name == &master_part && message == "F299 retained imported master"),
+                "{error:?}"
+            );
+        }
+        let placeholder = refused.slides[1]
+            .slide
+            .common_slide_data
+            .shape_tree
+            .children
+            .iter()
+            .find_map(shape_placeholder)
+            .unwrap();
+        assert!(matches!(
+            refused.inherited_transform(1, placeholder).unwrap_err(),
+            Error::MalformedPart { message, .. } if message == "F299 retained imported master"
+        ));
+        assert_eq!(deck.to_bytes().unwrap(), saved);
+        eprintln!(
+            "F299_SEMANTIC_READY a5-master geometry=true error=true lookups={}",
+            pairs.len()
+        );
+        assert!(
+            pairs.iter().all(|(actual, stored)| actual == stored),
+            "F299_WORK_RED every lookup must borrow the current master record"
+        );
+    }
+
+    /// A6. The metadata copies a fixed-owner commit makes do not grow with
+    /// the deck, and the whole-path ZIP fallback stays visible.
+    #[cfg(all(debug_assertions, feature = "default-template"))]
+    #[test]
+    fn ppt_metadata_work_stays_fixed_across_deck_size() {
+        let mut observed = Vec::new();
+        for slides in [2, 6] {
+            let (mut deck, _, _) = issue403_deck(slides);
+            let held = deck.clone();
+            let saved = deck.to_bytes().unwrap();
+            let mut whole = Presentation::from_package(deck.staged_package(true).unwrap()).unwrap();
+            let _ = take_commit_work();
+            assert!(OpcPackage::begin_clone_work_observation());
+            deck.set_layout_name(0, Some("F299 fixed owner")).unwrap();
+            let (work, invalid) = OpcPackage::end_clone_work_observation().unwrap();
+            let parsed_commit = take_commit_work();
+            whole.set_layout_name(0, Some("F299 fixed owner")).unwrap();
+            let whole_commit = take_commit_work();
+            assert!(!invalid);
+            assert_eq!(held.to_bytes().unwrap(), saved);
+            assert_eq!(
+                deck.layouts[0].layout.common_slide_data.name.as_deref(),
+                Some("F299 fixed owner")
+            );
+            assert_eq!(deck.to_bytes().unwrap(), whole.to_bytes().unwrap());
+            let reopened = Presentation::from_bytes(&deck.to_bytes().unwrap()).unwrap();
+            assert!(reopened.saves_as(&deck).unwrap());
+            assert_eq!(parsed_commit[3], 0, "parsed commit rereads in memory");
+            assert_eq!(
+                whole_commit[3], 1,
+                "the in-memory deck keeps its ZIP fallback"
+            );
+            observed.push(work);
+        }
+        eprintln!(
+            "F299_SEMANTIC_READY a6-fixed-owner same-output=true fallback-visible=true package-clones={observed:?}"
+        );
+        // One owned commit stage, plus the debug through-ZIP rerun's stage
+        // and the two stages assert_same_commit compares, which stay visible.
+        assert_eq!(
+            observed,
+            [[4, 4]; 2],
+            "F299_WORK_RED only the owned staged packages copy metadata, at any deck size"
+        );
+    }
+
+    thread_local! {
+        pub(super) static F296_DISABLE_LOOKUPS: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    }
+
+    #[test]
+    fn f296_ppt_load_lookup_keeps_slide_master_order_and_errors() {
+        struct Restore(bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                F296_DISABLE_LOOKUPS.set(self.0);
+            }
+        }
+        let open = |package: OpcPackage, indexed: bool, earlier| {
+            let _restore = Restore(F296_DISABLE_LOOKUPS.replace(!indexed));
+            Presentation::from_package_reusing(package, earlier)
+        };
+        let mut template = Presentation::new().unwrap();
+        for layout in [6, 1, 6] {
+            template.add_slide(layout).unwrap();
+        }
+        let input = template.to_bytes().unwrap();
+        let opened = Presentation::from_bytes(&input).unwrap();
+        let package = opened.package.as_ref().clone();
+        let before = package
+            .zip_entries()
+            .unwrap()
+            .into_iter()
+            .map(|(name, data)| (name, data.into_owned()))
+            .collect::<Vec<_>>();
+        for staged in [false, true] {
+            let earlier = staged.then(|| {
+                (
+                    opened.parsed.as_deref().unwrap(),
+                    opened.media_store.as_ref(),
+                )
+            });
+            let old = open(package.clone(), false, earlier).unwrap();
+            let indexed = open(package.clone(), true, earlier).unwrap();
+            assert_eq!(old.to_bytes().unwrap(), indexed.to_bytes().unwrap());
+            assert_eq!(old.presentation, indexed.presentation);
+            assert_eq!(
+                old.slides
+                    .iter()
+                    .map(|slide| (slide.id, &slide.part_name))
+                    .collect::<Vec<_>>(),
+                indexed
+                    .slides
+                    .iter()
+                    .map(|slide| (slide.id, &slide.part_name))
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                old.layouts
+                    .iter()
+                    .map(|layout| &layout.part_name)
+                    .collect::<Vec<_>>(),
+                indexed
+                    .layouts
+                    .iter()
+                    .map(|layout| &layout.part_name)
+                    .collect::<Vec<_>>()
+            );
+            assert_eq!(
+                old.masters
+                    .iter()
+                    .map(|master| (master.id, &master.part_name))
+                    .collect::<Vec<_>>(),
+                indexed
+                    .masters
+                    .iter()
+                    .map(|master| (master.id, &master.part_name))
+                    .collect::<Vec<_>>()
+            );
+            for ((old, indexed), original) in
+                old.slides.iter().zip(&indexed.slides).zip(&opened.slides)
+            {
+                assert_eq!(old.slide.to_xml().unwrap(), indexed.slide.to_xml().unwrap());
+                if staged {
+                    assert!(Arc::ptr_eq(old, original));
+                    assert!(Arc::ptr_eq(indexed, original));
+                }
+            }
+            for ((old, indexed), original) in old
+                .layouts
+                .iter()
+                .zip(&indexed.layouts)
+                .zip(&opened.layouts)
+            {
+                if staged {
+                    assert!(Arc::ptr_eq(old, original));
+                    assert!(Arc::ptr_eq(indexed, original));
+                }
+            }
+            for ((old, indexed), original) in old
+                .masters
+                .iter()
+                .zip(&indexed.masters)
+                .zip(&opened.masters)
+            {
+                if staged {
+                    assert!(Arc::ptr_eq(old, original));
+                    assert!(Arc::ptr_eq(indexed, original));
+                }
+            }
+        }
+        let first_slide = &opened.slides[0].part_name;
+        let second_slide = &opened.slides[1].part_name;
+        for kind in ["missing", "wrong_type", "external", "malformed"] {
+            let mut damaged = package.clone();
+            damaged.set_part(second_slide, b"<broken-second".to_vec());
+            match kind {
+                "missing" => {
+                    damaged.remove_part(first_slide);
+                }
+                "malformed" => damaged.set_part(first_slide, b"<broken-first".to_vec()),
+                _ => {
+                    let id = &opened.presentation.slide_ids[0].relationship_id;
+                    let relationship = damaged
+                        .get_part_rels_mut(&opened.presentation_part)
+                        .unwrap()
+                        .items
+                        .iter_mut()
+                        .find(|r| &r.id == id)
+                        .unwrap();
+                    if kind == "wrong_type" {
+                        relationship.rel_type = rel_types::IMAGE.into();
+                    } else {
+                        relationship.target_mode = Some("eXtErNaL".into());
+                    }
+                }
+            }
+            let Err(old) = open(damaged.clone(), false, None) else {
+                panic!("old load must refuse");
+            };
+            let Err(indexed) = open(damaged, true, None) else {
+                panic!("indexed load must refuse");
+            };
+            assert_eq!(
+                old.to_string(),
+                indexed.to_string(),
+                "first error changed: {kind}"
+            );
+            match old {
+                Error::MissingPart { part_name } if kind == "missing" => {
+                    assert_eq!(part_name, *first_slide)
+                }
+                Error::WrongRelationshipType {
+                    relationship_id, ..
+                } if kind == "wrong_type" => assert_eq!(
+                    relationship_id,
+                    opened.presentation.slide_ids[0].relationship_id
+                ),
+                Error::ExternalRelationship {
+                    relationship_id, ..
+                } if kind == "external" => assert_eq!(
+                    relationship_id,
+                    opened.presentation.slide_ids[0].relationship_id
+                ),
+                Error::MalformedPart { part_name, .. } if kind == "malformed" => {
+                    assert_eq!(part_name, *first_slide)
+                }
+                other => panic!("unexpected first refusal for {kind}: {other}"),
+            }
+        }
+        assert_eq!(
+            package
+                .zip_entries()
+                .unwrap()
+                .into_iter()
+                .map(|(name, data)| (name, data.into_owned()))
+                .collect::<Vec<_>>(),
+            before
+        );
+        assert_eq!(opened.to_bytes().unwrap(), input);
+    }
+
     #[test]
     fn issue435_field_inventory_preserves_legacy_namespace_selection_at_large_depth() {
         let xml = format!(
@@ -32554,15 +34178,15 @@ mod write_tests {
                     let part = deck.slides[1].part_name.clone();
                     let mut relations = deck.package.get_part_rels(&part).cloned().unwrap();
                     let id = relations.add(rel_types::CHART, "../charts/chart1.xml");
-                    deck.package.set_part_rels(&part, relations);
+                    Arc::make_mut(&mut deck.package).set_part_rels(&part, relations);
                     let frame = fx215_second_frame(&mut deck, 1, &id);
                     assert_eq!(deck.chart_data(1, frame).unwrap().1, old_data);
                 }
                 _ => unreachable!(),
             }
-            deck.package
+            Arc::make_mut(&mut deck.package)
                 .set_part("/ppt/custom/f226-orphan.xml", b"<orphan/>".to_vec());
-            deck.package
+            Arc::make_mut(&mut deck.package)
                 .content_types
                 .add_override("/ppt/custom/f226-orphan.xml", "application/xml");
             let original_chart = deck.package.get_part(&old_chart).unwrap().to_vec();
@@ -32579,7 +34203,7 @@ mod write_tests {
                     &format!("Id=\"{new_id}\""),
                     &format!("f:row=\"keep\" Id=\"{new_id}\""),
                 );
-            deck.package.set_part_rels(
+            Arc::make_mut(&mut deck.package).set_part_rels(
                 &slide_part,
                 Relationships::from_xml(raw.as_bytes()).unwrap(),
             );
@@ -32699,7 +34323,7 @@ mod write_tests {
             r#"<c:chartSpace xmlns:c="{}"><c:chart><c:plotArea><c:barChart><c:barDir val="bar"/><c:grouping val="stacked"/><c:ser><c:idx val="0"/><c:order val="0"/><c:val><c:numRef><c:f>Sheet1!$B$2:$B$5</c:f></c:numRef></c:val></c:ser><c:axId val="1"/><c:axId val="2"/></c:barChart></c:plotArea></c:chart></c:chartSpace>"#,
             oxml_chart::C_NS
         );
-        deck.package.set_part(&chart, sparse.into_bytes());
+        Arc::make_mut(&mut deck.package).set_part(&chart, sparse.into_bytes());
         let before = deck.to_bytes().unwrap();
         assert_eq!(deck.chart_type(0, id).unwrap(), Some(58));
         assert!(
@@ -32714,14 +34338,13 @@ mod write_tests {
             oxml_chart::C_NS
         );
         let mut unknown = deck.clone();
-        unknown.package.set_part(&chart, unsupported.into_bytes());
+        Arc::make_mut(&mut unknown.package).set_part(&chart, unsupported.into_bytes());
         assert_eq!(unknown.chart_type(0, id).unwrap(), None);
         let mut invalid = deck.clone();
-        invalid.package.set_part(&chart, b"<broken".to_vec());
+        Arc::make_mut(&mut invalid.package).set_part(&chart, b"<broken".to_vec());
         assert!(invalid.chart_type(0, id).is_err());
         let mut wrong_type = deck.clone();
-        wrong_type
-            .package
+        Arc::make_mut(&mut wrong_type.package)
             .content_types
             .add_override(&chart, "application/xml");
         assert!(wrong_type.chart_type(0, id).is_err());
@@ -32851,21 +34474,22 @@ mod write_tests {
         let (mut deck, id, _) = fx215_native_deck();
         let (_, _, chart, _, workbook) = deck.chart_owner(0, id, "test").unwrap();
         let sidecar = "/ppt/custom/legend-opaque.xml";
-        deck.package.set_part(
+        Arc::make_mut(&mut deck.package).set_part(
             sidecar,
             b"<opaque xmlns='urn:producer' exact='yes'/>".to_vec(),
         );
-        deck.package
+        Arc::make_mut(&mut deck.package)
             .content_types
             .add_override(sidecar, "application/xml");
-        deck.package.get_or_create_part_rels(&chart).add(
-            "urn:producer:legend",
-            &relative_part_target(&chart, sidecar),
-        );
+        Arc::make_mut(&mut deck.package)
+            .get_or_create_part_rels(&chart)
+            .add(
+                "urn:producer:legend",
+                &relative_part_target(&chart, sidecar),
+            );
         deck.add_slide(6).unwrap();
         let owner = deck.slides[1].part_name.clone();
-        let rid = deck
-            .package
+        let rid = Arc::make_mut(&mut deck.package)
             .get_or_create_part_rels(&owner)
             .add(rel_types::CHART, &relative_part_target(&owner, &chart));
         let other = fx215_second_frame(&mut deck, 1, &rid);
@@ -32927,19 +34551,20 @@ mod write_tests {
                 b"<colour xmlns='urn:test' marker='colour'/>".as_slice(),
             ),
         ] {
-            deck.package.set_part(part, bytes.to_vec());
-            deck.package
+            Arc::make_mut(&mut deck.package).set_part(part, bytes.to_vec());
+            Arc::make_mut(&mut deck.package)
                 .content_types
                 .add_override(part, "application/xml");
-            deck.package.get_or_create_part_rels(&chart).add(
-                &format!("http://schemas.microsoft.com/office/2011/relationships/{kind}"),
-                &relative_part_target(&chart, part),
-            );
+            Arc::make_mut(&mut deck.package)
+                .get_or_create_part_rels(&chart)
+                .add(
+                    &format!("http://schemas.microsoft.com/office/2011/relationships/{kind}"),
+                    &relative_part_target(&chart, part),
+                );
         }
         deck.add_slide(6).unwrap();
         let other_part = deck.slides[1].part_name.clone();
-        let rid = deck
-            .package
+        let rid = Arc::make_mut(&mut deck.package)
             .get_or_create_part_rels(&other_part)
             .add(rel_types::CHART, &relative_part_target(&other_part, &chart));
         let other = fx215_second_frame(&mut deck, 1, &rid);
@@ -33003,8 +34628,7 @@ mod write_tests {
             .non_visual_id()
             .unwrap();
         let (_, _, other_chart, other_workbook_id, _) = deck.chart_owner(0, other, "test").unwrap();
-        let rel = deck
-            .package
+        let rel = Arc::make_mut(&mut deck.package)
             .get_part_rels_mut(&other_chart)
             .unwrap()
             .items
@@ -33037,8 +34661,7 @@ mod write_tests {
                     data.series[0].1.pop();
                 }
                 2 => {
-                    let rel = deck
-                        .package
+                    let rel = Arc::make_mut(&mut deck.package)
                         .get_part_rels_mut(&chart)
                         .unwrap()
                         .items
@@ -33055,7 +34678,7 @@ mod write_tests {
                         .get_by_id(&workbook_id)
                         .unwrap()
                         .clone();
-                    deck.package
+                    Arc::make_mut(&mut deck.package)
                         .get_part_rels_mut(&chart)
                         .unwrap()
                         .items
@@ -33065,10 +34688,9 @@ mod write_tests {
                     let bytes = String::from_utf8(deck.package.get_part(&chart).unwrap().to_vec())
                         .unwrap()
                         .replace("Sheet1!", "[outside.xlsx]Sheet1!");
-                    deck.package.set_part(&chart, bytes.into_bytes());
+                    Arc::make_mut(&mut deck.package).set_part(&chart, bytes.into_bytes());
                 }
-                5 => deck
-                    .package
+                5 => Arc::make_mut(&mut deck.package)
                     .content_types
                     .add_override(&chart, "application/xml"),
                 _ => unreachable!(),
@@ -33101,7 +34723,7 @@ mod write_tests {
                 .replace("</Relationships>", "<f:opaque marker='retained'/></q:Relationships>")
                 .replace("<Relationship ", "<q:Relationship f:attribute='untouched' ");
             let relationships = Relationships::from_xml(raw.as_bytes()).unwrap();
-            deck.package.set_part_rels(part, relationships);
+            Arc::make_mut(&mut deck.package).set_part_rels(part, relationships);
         }
         let retained_chart_graph = deck
             .package
@@ -33136,16 +34758,15 @@ mod write_tests {
         let (mut deck, id, _) = fx215_native_deck();
         let (_, rid, _, _, _) = deck.chart_owner(0, id, "test").unwrap();
         fx215_second_frame(&mut deck, 0, &rid);
-        deck.package
-            .set_part("/ppt/charts/CHART2.XML", b"<foreign/>".to_vec());
-        deck.package
+        Arc::make_mut(&mut deck.package).set_part("/ppt/charts/CHART2.XML", b"<foreign/>".to_vec());
+        Arc::make_mut(&mut deck.package)
             .content_types
             .add_override("/ppt/charts/CHART2.XML", "application/xml");
-        deck.package.set_part(
+        Arc::make_mut(&mut deck.package).set_part(
             "/ppt/embeddings/WORKBOOK2.XLSX",
             b"foreign workbook".to_vec(),
         );
-        deck.package
+        Arc::make_mut(&mut deck.package)
             .content_types
             .add_override("/ppt/embeddings/WORKBOOK2.XLSX", "application/octet-stream");
         deck.replace_chart_data(0, id, &fx215_native_replacement())
@@ -33396,7 +35017,7 @@ mod write_tests {
                     .unwrap_or_default();
                 let theme_part = deck.theme_part_for_edit(0).unwrap();
                 let theme = CT_OfficeStyleSheet::from_xml(
-                    required_part(&deck.package, &theme_part).unwrap(),
+                    required_part(&deck.package, None, &theme_part).unwrap(),
                 )
                 .unwrap();
                 let context = ResolveCtx::new(
@@ -33447,7 +35068,8 @@ mod write_tests {
         deck.add_slide(1).unwrap();
         let part = deck.master_part(0).unwrap().unwrap();
         let mut package = deck.staged_package(true).unwrap();
-        let source = String::from_utf8(required_part(&package, &part).unwrap().to_vec()).unwrap();
+        let source =
+            String::from_utf8(required_part(&package, None, &part).unwrap().to_vec()).unwrap();
         let close = source.rfind("</").unwrap();
         let mut source = source.clone();
         source.insert_str(close, "<x:retained xmlns:x='urn:opaque' keep='&#65;'/>");
@@ -33511,14 +35133,14 @@ mod write_tests {
             Some(4000)
         );
         assert!(
-            String::from_utf8(required_part(&deck.package, &part).unwrap().to_vec())
+            String::from_utf8(required_part(&deck.package, None, &part).unwrap().to_vec())
                 .unwrap()
                 .contains("<x:retained xmlns:x='urn:opaque' keep='&#65;'/>")
         );
         for (name, bytes) in &before.parts {
             if name != &part {
                 assert_eq!(
-                    required_part(&deck.staged_package(true).unwrap(), name).unwrap(),
+                    required_part(&deck.staged_package(true).unwrap(), None, name).unwrap(),
                     bytes.as_slice()
                 );
             }
@@ -33574,7 +35196,7 @@ mod write_tests {
         ] {
             let mut package = original.staged_package(true).unwrap();
             let source =
-                String::from_utf8(required_part(&package, &part).unwrap().to_vec()).unwrap();
+                String::from_utf8(required_part(&package, None, &part).unwrap().to_vec()).unwrap();
             let changed = if opaque == "attribute" {
                 source.replacen(
                     "<p:bgRef ",
@@ -33641,7 +35263,8 @@ mod write_tests {
         let before = destination.to_bytes().unwrap();
         for part in selected {
             let mut package = source.staged_package(true).unwrap();
-            let xml = String::from_utf8(required_part(&package, &part).unwrap().to_vec()).unwrap();
+            let xml =
+                String::from_utf8(required_part(&package, None, &part).unwrap().to_vec()).unwrap();
             let close = xml.rfind("</").unwrap();
             let mut changed = xml.clone();
             changed.insert_str(close, &format!("<x:retained xmlns:x=\"urn:opaque\" xmlns:z=\"{}\" z:embed=\"missing\" keep=\"&#65;\"/>", rpptx_oxml::namespace::R_NS));
@@ -33693,6 +35316,7 @@ mod write_tests {
             assert_eq!(
                 required_part(
                     &deck.package,
+                    None,
                     &OpcPackage::resolve_rel_target(part, &relationship.target)
                 )
                 .unwrap(),
@@ -33707,8 +35331,8 @@ mod write_tests {
             assert!(!deck.has_explicit_background_at(owner).unwrap());
         }
         assert_eq!(
-            required_part(&deck.staged_package(true).unwrap(), &master_part).unwrap(),
-            required_part(&original, &master_part).unwrap()
+            required_part(&deck.staged_package(true).unwrap(), None, &master_part).unwrap(),
+            required_part(&original, None, &master_part).unwrap()
         );
         let before = deck.to_bytes().unwrap();
         assert!(
@@ -34112,12 +35736,9 @@ mod write_tests {
             rel_types::SLIDE_LAYOUT,
             &relative_part_target("/custom/retained.xml", &cloned_part),
         );
-        obstructed
-            .package
+        Arc::make_mut(&mut obstructed.package)
             .set_part("/custom/retained.xml", b"<retained/>".to_vec());
-        obstructed
-            .package
-            .set_part_rels("/custom/retained.xml", unknown);
+        Arc::make_mut(&mut obstructed.package).set_part_rels("/custom/retained.xml", unknown);
         let before = obstructed.to_bytes().unwrap();
         assert!(obstructed.remove_layout(clone).is_err());
         assert_eq!(
@@ -34142,7 +35763,7 @@ mod write_tests {
         for present in [true, false] {
             let mut deck = Presentation::new().unwrap();
             let part = deck.theme_part_for_edit(0).unwrap();
-            let original = required_part(&deck.package, &part).unwrap();
+            let original = required_part(&deck.package, None, &part).unwrap();
             let owner = theme_source_owner(original, &["theme"]).unwrap().unwrap();
             let mut reader = NsReader::from_reader(&original[owner.start..]);
             let mut buffer = Vec::new();
@@ -34155,11 +35776,11 @@ mod write_tests {
             let mut source = original[..owner.start].to_vec();
             source.extend_from_slice(opening.as_bytes());
             source.extend_from_slice(&original[head_end..]);
-            deck.package.set_part(&part, source.clone());
+            Arc::make_mut(&mut deck.package).set_part(&part, source.clone());
             let before = deck.staged_package(true).unwrap();
             let name = "A \"quoted\" & <name>";
             deck.set_theme_name(0, name).unwrap();
-            let current = required_part(&deck.package, &part).unwrap();
+            let current = required_part(&deck.package, None, &part).unwrap();
             let expected = if present {
                 String::from_utf8(source.clone())
                     .unwrap()
@@ -34199,6 +35820,421 @@ mod write_tests {
         }
     }
 
+    #[cfg(feature = "default-template")]
+    #[test]
+    fn fx317_theme_name_whitespace_round_trips_on_both_paths() {
+        const FX317_WHITESPACE: [(&str, &str); 6] = [
+            ("A\tB", "A&#9;B"),
+            ("A\nB", "A&#10;B"),
+            ("A\rB", "A&#13;B"),
+            ("A\r\nB", "A&#13;&#10;B"),
+            ("A\t\tB", "A&#9;&#9;B"),
+            ("\tAB\t", "&#9;AB&#9;"),
+        ];
+        const FX317_CONTROLS: [(&str, &str); 4] = [
+            ("Plain Name", "Plain Name"),
+            ("A  B", "A  B"),
+            ("", ""),
+            (
+                "A \"q\" & <n> 'x'",
+                "A &quot;q&quot; &amp; &lt;n&gt; &apos;x&apos;",
+            ),
+        ];
+
+        // Where the fixture's root `name` is written: over a source
+        // attribute in its own quote, or inserted before the closing `>`.
+        enum Fx317Root {
+            Replace {
+                attribute: &'static str,
+                quote: char,
+            },
+            Insert {
+                at: usize,
+            },
+        }
+
+        // F1 to F4 of the plan, each from `Presentation::new()`, with the
+        // root start tag found through `theme_source_owner` and one event.
+        fn fx317_fixture(fixture: &str) -> (Presentation, String, Vec<u8>, Fx317Root) {
+            let mut deck = Presentation::new().unwrap();
+            let part = deck.theme_part_for_edit(0).unwrap();
+            let original = required_part(&deck.package, None, &part).unwrap().to_vec();
+            let owner = theme_source_owner(&original, &["theme"]).unwrap().unwrap();
+            let mut reader = NsReader::from_reader(&original[owner.start..]);
+            let mut buffer = Vec::new();
+            reader.read_event_into(&mut buffer).unwrap();
+            let head_end = owner.start + reader.buffer_position() as usize;
+            let head = std::str::from_utf8(&original[owner.start..head_end]).unwrap();
+            assert!(head.ends_with(" name=\"Office Theme\">"), "{head}");
+            assert_eq!(
+                String::from_utf8_lossy(&original)
+                    .matches("name=\"Office Theme\"")
+                    .count(),
+                1
+            );
+            let opening = match fixture {
+                "F1" => {
+                    let root = Fx317Root::Replace {
+                        attribute: "name=\"Office Theme\"",
+                        quote: '"',
+                    };
+                    return (deck, part, original, root);
+                }
+                "F2" => head.replacen(" name=\"Office Theme\"", "", 1),
+                "F3" | "F4" => format!(
+                    "<a:theme xmlns:a=\"{A_NS}\" xmlns:x='urn:foreign' x:keep='a > b' x:name='shadow'{}>",
+                    if fixture == "F3" {
+                        " name='Before'"
+                    } else {
+                        ""
+                    },
+                ),
+                _ => unreachable!("{fixture}"),
+            };
+            let mut source = original[..owner.start].to_vec();
+            source.extend_from_slice(opening.as_bytes());
+            source.extend_from_slice(&original[head_end..]);
+            Arc::make_mut(&mut deck.package).set_part(&part, source.clone());
+            let root = if fixture == "F3" {
+                Fx317Root::Replace {
+                    attribute: "name='Before'",
+                    quote: '\'',
+                }
+            } else {
+                Fx317Root::Insert {
+                    at: owner.start + opening.len() - 1,
+                }
+            };
+            (deck, part, source, root)
+        }
+
+        fn fx317_expected(source: &[u8], root: &Fx317Root, written: &str) -> Vec<u8> {
+            match root {
+                Fx317Root::Replace { attribute, quote } => String::from_utf8(source.to_vec())
+                    .unwrap()
+                    .replacen(attribute, &format!("name={quote}{written}{quote}"), 1)
+                    .into_bytes(),
+                Fx317Root::Insert { at } => {
+                    let mut bytes = source[..*at].to_vec();
+                    bytes.extend_from_slice(format!(" name=\"{written}\"").as_bytes());
+                    bytes.extend_from_slice(&source[*at..]);
+                    bytes
+                }
+            }
+        }
+
+        fn fx317_parts(bytes: &[u8]) -> Vec<(String, Vec<u8>)> {
+            let package = OpcPackage::from_reader(Cursor::new(bytes.to_vec())).unwrap();
+            let mut parts = package
+                .parts
+                .iter()
+                .map(|(name, bytes)| (name.clone(), bytes.to_vec()))
+                .collect::<Vec<_>>();
+            parts.sort();
+            parts
+        }
+
+        // Every leg is recorded, so one run reports each failing leg.
+        fn fx317_check<T: PartialEq + std::fmt::Debug>(
+            failures: &mut Vec<String>,
+            label: &str,
+            actual: T,
+            expected: T,
+        ) {
+            if actual == expected {
+                println!("FX317 PASS {label}");
+            } else {
+                let message = format!("{label}: actual {actual:?}, expected {expected:?}");
+                println!("FX317 FAIL {message}");
+                failures.push(message);
+            }
+        }
+
+        fn fx317_bytes(failures: &mut Vec<String>, label: &str, actual: &[u8], expected: &[u8]) {
+            if actual == expected {
+                println!("FX317 PASS {label}");
+                return;
+            }
+            let at = actual
+                .iter()
+                .zip(expected)
+                .position(|(left, right)| left != right)
+                .unwrap_or(actual.len().min(expected.len()));
+            let window = |bytes: &[u8]| {
+                String::from_utf8_lossy(&bytes[at.saturating_sub(24)..(at + 40).min(bytes.len())])
+                    .into_owned()
+            };
+            let message = format!(
+                "{label}: first difference at byte {at}, actual {:?}, expected {:?}",
+                window(actual),
+                window(expected)
+            );
+            println!("FX317 FAIL {message}");
+            failures.push(message);
+        }
+
+        let mut failures = Vec::new();
+
+        // A1 (F1, F3 replace), A2 (F2, F4 insert) and A3 (controls, other
+        // parts, re-set after reopen), each against the whole theme part.
+        for fixture in ["F1", "F2", "F3", "F4"] {
+            for (name, written) in FX317_WHITESPACE.iter().chain(FX317_CONTROLS.iter()) {
+                let label = format!("A1-A3 {fixture} {name:?}");
+                let (mut deck, part, source, root) = fx317_fixture(fixture);
+                let before = deck.to_bytes().unwrap();
+                if let Err(error) = deck.set_theme_name(0, name) {
+                    fx317_check(&mut failures, &label, Err(error.to_string()), Ok(()));
+                    continue;
+                }
+                let expected = fx317_expected(&source, &root, written);
+                let live = required_part(&deck.package, None, &part).unwrap();
+                fx317_bytes(
+                    &mut failures,
+                    &format!("{label} live part"),
+                    live,
+                    &expected,
+                );
+                let saved = deck.to_bytes().unwrap();
+                let (theme, others): (Vec<_>, Vec<_>) = fx317_parts(&saved)
+                    .into_iter()
+                    .partition(|(entry, _)| entry == &part);
+                fx317_bytes(
+                    &mut failures,
+                    &format!("{label} saved part"),
+                    &theme[0].1,
+                    &expected,
+                );
+                let before_others = fx317_parts(&before)
+                    .into_iter()
+                    .filter(|(entry, _)| entry != &part)
+                    .collect::<Vec<_>>();
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} other parts"),
+                    others == before_others,
+                    true,
+                );
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} live name"),
+                    deck.theme(0).unwrap().unwrap().name.as_deref(),
+                    Some(*name),
+                );
+                let mut reopened = Presentation::from_bytes(&saved).unwrap();
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} reopened name"),
+                    reopened.theme(0).unwrap().unwrap().name.as_deref(),
+                    Some(*name),
+                );
+                reopened.set_theme_name(0, name).unwrap();
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} reopened re-set bytes"),
+                    reopened.to_bytes().unwrap() == saved,
+                    true,
+                );
+                deck.set_theme_name(0, name).unwrap();
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} live re-set bytes"),
+                    deck.to_bytes().unwrap() == saved,
+                    true,
+                );
+            }
+        }
+
+        // A4, opened reference spellings and a literal tab.
+        let (mut deck, part, source, _) = fx317_fixture("F1");
+        let source = String::from_utf8(source).unwrap();
+        let spelled = source.replacen("name=\"Office Theme\"", "name=\"a&#9;b&#x9;c&#10;d\"", 1);
+        Arc::make_mut(&mut deck.package).set_part(&part, spelled.clone().into_bytes());
+        let spelled_name = Some("a\tb\tc\nd");
+        fx317_check(
+            &mut failures,
+            "A4 spelled read",
+            deck.theme(0).unwrap().unwrap().name.as_deref(),
+            spelled_name,
+        );
+        let saved = deck.to_bytes().unwrap();
+        let saved_theme = fx317_parts(&saved)
+            .into_iter()
+            .find(|(entry, _)| entry == &part)
+            .unwrap()
+            .1;
+        fx317_bytes(
+            &mut failures,
+            "A4 spelled saved part",
+            &saved_theme,
+            spelled.as_bytes(),
+        );
+        deck.set_theme_name(0, "a\tb\tc\nd").unwrap();
+        fx317_check(
+            &mut failures,
+            "A4 spelled re-set bytes",
+            deck.to_bytes().unwrap() == saved,
+            true,
+        );
+        assert_eq!(
+            spelled
+                .matches("<a:accent1><a:srgbClr val=\"4F81BD\"/>")
+                .count(),
+            1
+        );
+        deck.set_theme_color(0, "accent1", RgbColor::new(1, 2, 3))
+            .unwrap();
+        let colored = spelled.replacen(
+            "<a:accent1><a:srgbClr val=\"4F81BD\"/>",
+            "<a:accent1><a:srgbClr val=\"010203\"/>",
+            1,
+        );
+        fx317_bytes(
+            &mut failures,
+            "A4 spelled after color part",
+            required_part(&deck.package, None, &part).unwrap(),
+            colored.as_bytes(),
+        );
+        let reopened = Presentation::from_bytes(&deck.to_bytes().unwrap()).unwrap();
+        fx317_check(
+            &mut failures,
+            "A4 spelled after color reopened name",
+            reopened.theme(0).unwrap().unwrap().name.as_deref(),
+            spelled_name,
+        );
+        let (mut deck, part, _, _) = fx317_fixture("F1");
+        let literal = source.replacen("name=\"Office Theme\"", "name=\"a\tb\"", 1);
+        Arc::make_mut(&mut deck.package).set_part(&part, literal.into_bytes());
+        fx317_check(
+            &mut failures,
+            "A4 literal tab read",
+            deck.theme(0).unwrap().unwrap().name.as_deref(),
+            Some("a b"),
+        );
+        let before = deck.to_bytes().unwrap();
+        deck.set_theme_name(0, "a b").unwrap();
+        fx317_check(
+            &mut failures,
+            "A4 literal tab set space bytes",
+            deck.to_bytes().unwrap() == before,
+            true,
+        );
+
+        // A5, the siblings sharing `patch_theme_attribute`.
+        let control = "edit theme font failed: typeface contains a control character";
+        for (typeface, message) in [
+            ("A\tB", control),
+            ("A\nB", control),
+            (
+                "A\u{1}B",
+                "edit theme font failed: invalid value: theme typeface holds U+0001 at character 2, a character XML 1.0 cannot carry",
+            ),
+        ] {
+            let (mut deck, _, _, _) = fx317_fixture("F1");
+            let before = deck.to_bytes().unwrap();
+            let result = deck
+                .set_theme_font(0, true, "latin", typeface)
+                .map_err(|error| error.to_string());
+            fx317_check(
+                &mut failures,
+                &format!("A5 font {typeface:?} refusal"),
+                result,
+                Err(message.to_owned()),
+            );
+            fx317_check(
+                &mut failures,
+                &format!("A5 font {typeface:?} bytes"),
+                deck.to_bytes().unwrap() == before,
+                true,
+            );
+        }
+        let (mut deck, part, _, _) = fx317_fixture("F1");
+        assert_eq!(
+            source
+                .matches("<a:accent2><a:srgbClr val=\"C0504D\"/>")
+                .count(),
+            1
+        );
+        assert_eq!(
+            source
+                .matches("<a:minorFont><a:latin typeface=\"Calibri\"/>")
+                .count(),
+            1
+        );
+        deck.set_theme_color(0, "accent2", RgbColor::new(0x11, 0x22, 0x33))
+            .unwrap();
+        deck.set_theme_font(0, false, "latin", "Carlito & <Co>")
+            .unwrap();
+        let siblings = source
+            .replacen(
+                "<a:accent2><a:srgbClr val=\"C0504D\"/>",
+                "<a:accent2><a:srgbClr val=\"112233\"/>",
+                1,
+            )
+            .replacen(
+                "<a:minorFont><a:latin typeface=\"Calibri\"/>",
+                "<a:minorFont><a:latin typeface=\"Carlito &amp; &lt;Co&gt;\"/>",
+                1,
+            );
+        fx317_bytes(
+            &mut failures,
+            "A5 color and font part",
+            required_part(&deck.package, None, &part).unwrap(),
+            siblings.as_bytes(),
+        );
+
+        // A6, the non-XML refusal on F1 and F2 only, whose `name` value or
+        // insertion point starts at line 2, column 80.
+        for fixture in ["F1", "F2"] {
+            for (name, line, column) in [("A\u{1}B", 2, 81), ("A\nB\u{1}", 2, 87)] {
+                let label = format!("A6 {fixture} {name:?}");
+                let (mut deck, part, _, _) = fx317_fixture(fixture);
+                let before = deck.to_bytes().unwrap();
+                let result = deck.set_theme_name(0, name);
+                let message = result.as_ref().map_err(ToString::to_string).err();
+                match result {
+                    Err(Error::Package(OpcError::InvalidXmlCharacter {
+                        part: refused,
+                        code_point,
+                        line: refused_line,
+                        column: refused_column,
+                    })) => fx317_check(
+                        &mut failures,
+                        &format!("{label} refusal"),
+                        (refused, code_point, refused_line, refused_column),
+                        (part.clone(), 1, line, column),
+                    ),
+                    other => fx317_check(
+                        &mut failures,
+                        &format!("{label} refusal"),
+                        format!("{other:?}"),
+                        "InvalidXmlCharacter".to_owned(),
+                    ),
+                }
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} message"),
+                    message,
+                    Some(format!(
+                        "/ppt/theme/theme1.xml holds U+0001 at line {line}, column {column}, a character XML 1.0 cannot carry"
+                    )),
+                );
+                fx317_check(
+                    &mut failures,
+                    &format!("{label} bytes"),
+                    deck.to_bytes().unwrap() == before,
+                    true,
+                );
+            }
+        }
+
+        assert!(
+            failures.is_empty(),
+            "{} FX317 legs failed:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
+    }
+
     #[test]
     fn fx209_theme_slots_preserve_other_parts_and_refuse_atomically() {
         let mut source_deck = Presentation::new().unwrap();
@@ -34214,8 +36250,7 @@ mod write_tests {
                 1,
             );
         assert!(alias_theme.contains("x:keep='&#65;'"));
-        source_deck
-            .package
+        Arc::make_mut(&mut source_deck.package)
             .set_part(&theme_part, alias_theme.as_bytes().to_vec());
         source_deck
             .set_theme_color(0, "accent1", RgbColor::new(17, 34, 51))
@@ -34592,7 +36627,7 @@ mod write_tests {
             let owner_part = deck.owner_part_name(owner).unwrap().to_owned();
             let source_package = deck.staged_package(true).unwrap();
             let owner_xml = String::from_utf8(
-                required_part(&source_package, &owner_part)
+                required_part(&source_package, None, &owner_part)
                     .unwrap()
                     .to_vec(),
             )
@@ -35085,7 +37120,7 @@ mod write_tests {
         let id = deck.embedded_fonts().unwrap()[0].faces[0]
             .relationship_id
             .clone();
-        deck.package
+        Arc::make_mut(&mut deck.package)
             .get_part_rels_mut(&deck.presentation_part)
             .unwrap()
             .items
@@ -35143,7 +37178,7 @@ mod write_tests {
             false,
             &[oxml_layout::FontFile {
                 family: "FX220 Alias 1999".to_owned(),
-                data: caller.to_vec(),
+                data: caller.to_vec().into(),
             }],
         )
         .unwrap();
@@ -35183,8 +37218,7 @@ mod write_tests {
             let xml = String::from_utf8(deck.presentation.to_xml().unwrap()).unwrap().replace("</p:presentation>", &format!("<p:extLst><p:ext uri=\"retention\"><x:payload xmlns:x=\"urn:fx220-removal\" r:embed=\"{}\"/></p:ext></p:extLst></p:presentation>", face.relationship_id));
             deck.presentation = CT_Presentation::from_xml(xml.as_bytes()).unwrap();
         }
-        let rels = deck
-            .package
+        let rels = Arc::make_mut(&mut deck.package)
             .get_part_rels_mut(&deck.presentation_part)
             .unwrap();
         let relation = rels
@@ -35197,10 +37231,9 @@ mod write_tests {
             1 => rels.items.retain(|rel| rel.id != face.relationship_id),
             2 => relation.target_mode = Some("External".to_owned()),
             3 => {
-                deck.package.remove_part(face.part_name.as_deref().unwrap());
+                Arc::make_mut(&mut deck.package).remove_part(face.part_name.as_deref().unwrap());
             }
-            4 => deck
-                .package
+            4 => Arc::make_mut(&mut deck.package)
                 .content_types
                 .add_override(face.part_name.as_deref().unwrap(), "image/png"),
             _ => unreachable!(),
@@ -35378,11 +37411,16 @@ mod write_tests {
         manager.load_additional_fonts(&[
             oxml_layout::FontFile {
                 family: "Caladea".to_owned(),
-                data: snapshot[0].faces[0].data.as_deref().unwrap().to_vec(),
+                data: snapshot[0].faces[0]
+                    .data
+                    .as_deref()
+                    .unwrap()
+                    .to_vec()
+                    .into(),
             },
             oxml_layout::FontFile {
                 family: "Caladea".to_owned(),
-                data: caller.to_vec(),
+                data: caller.to_vec().into(),
             },
         ]);
         let id = manager.resolve_font(Some("Caladea"), false, false).unwrap();
@@ -35723,11 +37761,11 @@ mod write_tests {
     fn unnormalized_opaque_part_counts_reread_zip_fallback() {
         let bytes = Presentation::new().unwrap().to_bytes().unwrap();
         let mut deck = Presentation::from_bytes(&bytes).unwrap();
-        deck.package
+        Arc::make_mut(&mut deck.package)
             .content_types
             .add_default("bin", "application/octet-stream");
         let authored = "ppt/media/opaque.bin";
-        deck.package.set_part(authored, b"OPAQUE-PART".to_vec());
+        Arc::make_mut(&mut deck.package).set_part(authored, b"OPAQUE-PART".to_vec());
         take_commit_work();
         let mut properties = deck.core_properties().cloned().unwrap_or_default();
         properties.title = Some("counted fallback".to_owned());
@@ -35867,7 +37905,7 @@ mod write_tests {
         let master_part =
             render_related_part(&package, &layout_part, rel_types::SLIDE_MASTER).unwrap();
         let mut master =
-            CT_SlideMaster::from_xml(required_part(&package, &master_part).unwrap()).unwrap();
+            CT_SlideMaster::from_xml(required_part(&package, None, &master_part).unwrap()).unwrap();
         let mut transform = CT_Transform2D::default();
         transform.offset = Some(CT_Point2D {
             x: Emu(914400),
@@ -36783,7 +38821,7 @@ mod write_tests {
         let master_part =
             render_related_part(&package, &layout_part, rel_types::SLIDE_MASTER).unwrap();
         let mut master =
-            CT_SlideMaster::from_xml(required_part(&package, &master_part).unwrap()).unwrap();
+            CT_SlideMaster::from_xml(required_part(&package, None, &master_part).unwrap()).unwrap();
         let mut transform = CT_Transform2D::default();
         transform.offset = Some(CT_Point2D {
             x: Emu(914400),
@@ -36898,7 +38936,7 @@ mod write_tests {
                 let mut package = deck.staged_package(false).unwrap();
                 let part = deck.slides[0].part_name.clone();
                 let mut slide =
-                    CT_Slide::from_xml(required_part(&package, &part).unwrap()).unwrap();
+                    CT_Slide::from_xml(required_part(&package, None, &part).unwrap()).unwrap();
                 let ShapeTreeChild::Shape(shape) =
                     &mut slide.common_slide_data.shape_tree.children[0]
                 else {
@@ -36982,7 +39020,7 @@ mod write_tests {
             .unwrap();
         let mut package = deck.staged_package(false).unwrap();
         let part = deck.slides[0].part_name.clone();
-        let mut slide = CT_Slide::from_xml(required_part(&package, &part).unwrap()).unwrap();
+        let mut slide = CT_Slide::from_xml(required_part(&package, None, &part).unwrap()).unwrap();
         let fonts = r#"<a:latin typeface="Old" pitchFamily="34" charset="0" x:keep="latin"/><a:ea typeface="Old" pitchFamily="35" charset="1" x:keep="ea"/><a:cs typeface="Old" pitchFamily="36" charset="2" x:keep="cs"/>"#;
         let xml = format!(
             r#"<p:txBody xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:x="urn:font-owner"><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr>{fonts}</a:defRPr></a:pPr><a:r><a:rPr>{fonts}</a:rPr><a:t>direct</a:t></a:r><a:fld id="{{00000000-0000-0000-0000-000000000001}}" type="slidenum"><a:rPr>{fonts}</a:rPr><a:t>field</a:t></a:fld><a:endParaRPr>{fonts}</a:endParaRPr></a:p></p:txBody>"#
@@ -37002,7 +39040,7 @@ mod write_tests {
         let saved = deck.to_bytes().unwrap();
         let reopened = Presentation::from_bytes(&saved).unwrap();
         let after = reopened.staged_package(false).unwrap();
-        let xml = std::str::from_utf8(required_part(&after, &part).unwrap()).unwrap();
+        let xml = std::str::from_utf8(required_part(&after, None, &part).unwrap()).unwrap();
         for (slot, pitch, charset) in [("latin", 34, 0), ("ea", 35, 1), ("cs", 36, 2)] {
             assert_eq!(xml.matches(&format!("typeface=\"Carlito\" pitchFamily=\"{pitch}\" charset=\"{charset}\" x:keep=\"{slot}\"")).count(),4,"{xml}");
         }
@@ -37046,20 +39084,23 @@ mod write_tests {
             let member = ShapeTreeChild::GraphicFrame(Box::new(frame));
             let output = match kind {
                 content_types::SLIDE_LAYOUT => {
-                    let mut v = CT_SlideLayout::from_xml(required_part(&package, &source).unwrap())
-                        .unwrap();
+                    let mut v =
+                        CT_SlideLayout::from_xml(required_part(&package, None, &source).unwrap())
+                            .unwrap();
                     v.common_slide_data.shape_tree.children.push(member);
                     v.to_xml().unwrap()
                 }
                 content_types::SLIDE_MASTER => {
-                    let mut v = CT_SlideMaster::from_xml(required_part(&package, &source).unwrap())
-                        .unwrap();
+                    let mut v =
+                        CT_SlideMaster::from_xml(required_part(&package, None, &source).unwrap())
+                            .unwrap();
                     v.common_slide_data.shape_tree.children.push(member);
                     v.to_xml().unwrap()
                 }
                 _ => {
-                    let mut v = CT_NotesMaster::from_xml(required_part(&package, &source).unwrap())
-                        .unwrap();
+                    let mut v =
+                        CT_NotesMaster::from_xml(required_part(&package, None, &source).unwrap())
+                            .unwrap();
                     v.common_slide_data.shape_tree.children.push(member);
                     v.to_xml().unwrap()
                 }
@@ -37127,7 +39168,8 @@ mod write_tests {
                 r#"<mc:AlternateContent xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:p="{P_NS}" xmlns:a="{A_NS}"><mc:Choice Requires="p"><p:sp><p:nvSpPr><p:cNvPr id="200" name="Opaque owner"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/><p:txBody><a:bodyPr><a:normAutofit/></a:bodyPr><a:lstStyle/><a:p><a:r><a:t>Opaque text</a:t></a:r></a:p></p:txBody></p:sp></mc:Choice></mc:AlternateContent>"#
             );
             let original =
-                String::from_utf8(required_part(&package, &source).unwrap().to_vec()).unwrap();
+                String::from_utf8(required_part(&package, None, &source).unwrap().to_vec())
+                    .unwrap();
             assert!(original.contains("</p:spTree>"));
             let output = original
                 .replace("</p:spTree>", &format!("{raw}</p:spTree>"))
@@ -37218,7 +39260,7 @@ mod write_tests {
         let master_part =
             render_related_part(&package, &layout_part, rel_types::SLIDE_MASTER).unwrap();
         let mut master =
-            CT_SlideMaster::from_xml(required_part(&package, &master_part).unwrap()).unwrap();
+            CT_SlideMaster::from_xml(required_part(&package, None, &master_part).unwrap()).unwrap();
         let mut transform = CT_Transform2D::default();
         transform.offset = Some(CT_Point2D {
             x: Emu(914400),
@@ -37271,6 +39313,103 @@ mod write_tests {
         let saved = deck.to_bytes().unwrap();
         assert!(!deck.refresh_autofit(&[]).unwrap().changed);
         assert_eq!(saved, deck.to_bytes().unwrap());
+    }
+
+    /// The default-template notes master read and the autofit staged-deck
+    /// reopen drop their presentations, so neither performs capture work.
+    #[cfg(all(debug_assertions, feature = "render"))]
+    #[test]
+    fn fx307_autofit_and_notes_template_reads_capture_nothing() {
+        let observe = |operation: &mut dyn FnMut()| {
+            assert!(OpcPackage::begin_package_work_observation());
+            operation();
+            let (work, _, invalid) = OpcPackage::end_package_work_observation().unwrap();
+            assert!(!invalid);
+            work
+        };
+        let mut source = Presentation::new().unwrap();
+        source.add_slide(6).unwrap();
+        let mut package = source.staged_package(true).unwrap();
+        let master = source.notes_master_part.clone().unwrap();
+        package.remove_part(&master);
+        package.remove_part_rels(&master);
+        package.content_types.remove_override(&master);
+        package
+            .get_or_create_part_rels(&source.presentation_part)
+            .items
+            .retain(|rel| rel.rel_type != rel_types::NOTES_MASTER);
+        // Reopen from bytes so commits take the parsed in-memory reread.
+        let stripped = Presentation::from_package(package)
+            .unwrap()
+            .to_bytes()
+            .unwrap();
+        let mut deck = Presentation::from_bytes(&stripped).unwrap();
+        assert!(
+            deck.notes_master.is_none(),
+            "the notes master comes from the template"
+        );
+        let notes = observe(&mut || {
+            deck.set_notes_text(0, "iiiiWWWW\nSecond notes\nThird notes")
+                .unwrap();
+        });
+        assert!(deck.notes_master.is_some());
+        let part = deck.slides[0].notes.as_ref().unwrap().part_name.clone();
+        let body = first_notes_body_mut(
+            &mut Arc::make_mut(&mut deck.slides[0])
+                .notes
+                .as_mut()
+                .unwrap()
+                .notes
+                .common_slide_data
+                .shape_tree
+                .children,
+        )
+        .unwrap();
+        body.body_properties.autofit = Some(TextAutofit::ShapeAutofit);
+        for index in 0..body.paragraph_count() {
+            let paragraph = body.paragraph_mut(index).unwrap();
+            for run in &mut paragraph.runs {
+                if let TextRun::Run(run) = run {
+                    run.properties
+                        .get_or_insert_with(CT_TextCharacterProperties::default)
+                        .font_size = Some(2000);
+                }
+            }
+        }
+        let mut result = None;
+        let refreshing = observe(&mut || result = Some(deck.refresh_autofit(&[]).unwrap()));
+        let result = result.unwrap();
+        let update = result
+            .updates
+            .iter()
+            .find(|u| u.location.owner_part == part && u.mode == AutofitMode::Shape)
+            .unwrap();
+        assert!(update.changed, "the Shape owner reaches the staged reopen");
+        let saved = deck.to_bytes().unwrap();
+        assert!(!deck.refresh_autofit(&[]).unwrap().changed);
+        assert_eq!(saved, deck.to_bytes().unwrap());
+        eprintln!(
+            "FX307_PPT_LOCAL_READS notes_capture={:?} refresh_capture={:?} parts={}",
+            notes[6],
+            refreshing[6],
+            deck.package.parts.len()
+        );
+        // Debug builds repeat each commit through the ZIP on a copy without
+        // a parsed baseline (`checked_commit`), and that check reopen reads
+        // and captures every ordinary part once. Nothing else may capture.
+        let check_reopen = if FX307_RETAINS {
+            deck.package.parts.len() as u64
+        } else {
+            0
+        };
+        assert_eq!(
+            notes[6][0], check_reopen,
+            "the template read captures nothing"
+        );
+        assert_eq!(
+            refreshing[6][0], check_reopen,
+            "the staged reopen captures nothing"
+        );
     }
 
     #[cfg(feature = "render")]
@@ -37379,7 +39518,8 @@ mod write_tests {
         let package = deck.staged_package(false).unwrap();
         let slide_part = deck.slides[0].part_name.clone();
         let original =
-            String::from_utf8(required_part(&package, &slide_part).unwrap().to_vec()).unwrap();
+            String::from_utf8(required_part(&package, None, &slide_part).unwrap().to_vec())
+                .unwrap();
         let edited = original
             .replacen(
                 &format!(r#"<p:cNvPr id="{second}""#),
@@ -37845,7 +39985,7 @@ mod write_tests {
     fn issue431_fit_report_resolves_notes_placeholders_by_type_and_reports_reasons() {
         let edited = |deck: &Presentation, part: &str, edit: &dyn Fn(&str) -> String| {
             let mut package = deck.staged_package(false).unwrap();
-            let xml = std::str::from_utf8(required_part(&package, part).unwrap()).unwrap();
+            let xml = std::str::from_utf8(required_part(&package, None, part).unwrap()).unwrap();
             let changed = edit(xml);
             assert_ne!(changed, xml);
             package.set_part(part, changed.into_bytes());
@@ -37908,8 +40048,8 @@ mod write_tests {
         let before_package = OpcPackage::from_reader(Cursor::new(before.clone())).unwrap();
         let after_package = OpcPackage::from_reader(Cursor::new(after)).unwrap();
         assert_eq!(
-            required_part(&before_package, &notes_part).unwrap(),
-            required_part(&after_package, &notes_part).unwrap()
+            required_part(&before_package, None, &notes_part).unwrap(),
+            required_part(&after_package, None, &notes_part).unwrap()
         );
         assert!(
             refreshed
@@ -38411,7 +40551,7 @@ mod write_tests {
         let (input, layout) = presentation
             .render_deterministic_with_fonts(&inputs)
             .unwrap();
-        assert_eq!(input.fonts[0].data.as_slice(), bytes.as_slice());
+        assert_eq!(&*input.fonts[0].data, bytes.as_slice());
         assert!(
             layout
                 .fonts
@@ -38680,7 +40820,7 @@ mod write_tests {
     #[test]
     fn fx216_formatting_reuse_compares_complete_relationship_scope() {
         let presentation = Presentation::new().unwrap();
-        let original = presentation.package.clone();
+        let original = presentation.package.as_ref().clone();
         let part = "/ppt/slideLayouts/slideLayout7.xml";
         let relationships = original.get_part_rels(part).unwrap();
         let xml = String::from_utf8(relationships.to_xml().unwrap()).unwrap();
@@ -38726,22 +40866,22 @@ mod write_tests {
             let mut package = Presentation::new().unwrap().package;
             let destination_part = "/ppt/notesSlides/notesSlide1.xml";
             let target = "/media/actual-image.png";
-            package.set_part(target, b"original stored resource".to_vec());
+            Arc::make_mut(&mut package).set_part(target, b"original stored resource".to_vec());
             let relative = relative_part_target(source_part, target);
             let source_rels = format!(
                 r#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships" xmlns:z="urn:metadata"><Relationship Id="picture" Type="{}" Target="{relative}" z:keep='&#65;'/></Relationships>"#,
                 rel_types::IMAGE
             );
-            package.set_part_rels(
+            Arc::make_mut(&mut package).set_part_rels(
                 source_part,
                 Relationships::from_xml(source_rels.as_bytes()).unwrap(),
             );
             let mut existing = Relationships::new();
             existing.add_with_id("picture", rel_types::IMAGE, "../media/existing.png");
-            package.set_part_rels(destination_part, existing);
+            Arc::make_mut(&mut package).set_part_rels(destination_part, existing);
             let xml=br#"<a:buBlip xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><a:blip r:embed="picture"/></a:buBlip>"#;
             let rewritten = transfer_imported_property_resources(
-                &mut package,
+                Arc::make_mut(&mut package),
                 source_part,
                 destination_part,
                 xml,
@@ -39001,20 +41141,16 @@ mod write_tests {
     #[test]
     fn fx205_application_and_custom_updates_preserve_source_identity() {
         let mut original = Presentation::new().unwrap();
-        original.package.set_part("/docProps/app.xml",br#"<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:e="urn:opaque" e:root="keep"><Company e:flag="keep">before</Company><!--keep--><e:payload e:val="exact"/></Properties>"#.to_vec());
+        Arc::make_mut(&mut original.package).set_part("/docProps/app.xml",br#"<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties" xmlns:e="urn:opaque" e:root="keep"><Company e:flag="keep">before</Company><!--keep--><e:payload e:val="exact"/></Properties>"#.to_vec());
         let custom=br#"<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/custom-properties" xmlns:vt="http://schemas.openxmlformats.org/officeDocument/2006/docPropsVTypes" xmlns:e="urn:opaque" e:root="keep"><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="7" name="Exact"><vt:lpwstr e:flag="keep">before</vt:lpwstr></property><property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="8" name="Opaque"><vt:vector size="0" baseType="lpstr"/></property></Properties>"#;
-        original
-            .package
-            .set_part("/docProps/custom.xml", custom.to_vec());
-        original
-            .package
+        Arc::make_mut(&mut original.package).set_part("/docProps/custom.xml", custom.to_vec());
+        Arc::make_mut(&mut original.package)
             .content_types
             .add_override("/docProps/custom.xml", content_types::CUSTOM_PROPERTIES);
-        original
-            .package
+        Arc::make_mut(&mut original.package)
             .package_rels
             .add(rel_types::CUSTOM_PROPERTIES, "docProps/custom.xml");
-        let mut p = Presentation::from_package(original.package).unwrap();
+        let mut p = Presentation::from_package(Arc::unwrap_or_clone(original.package)).unwrap();
         let mut app = p.application_properties().unwrap().clone();
         app.company = Some("changed".to_owned());
         p.set_application_properties(app.clone()).unwrap();
@@ -39133,10 +41269,9 @@ mod write_tests {
     fn fx205_checked_core_updates_retain_opaque_source_and_refuse_ambiguity() {
         let mut original = Presentation::new().unwrap();
         let source = br#"<c:coreProperties xmlns:c="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:d="http://purl.org/dc/elements/1.1/" xmlns:e="urn:opaque" e:flag="exact"><d:title e:old="retired">before</d:title><!--keep--><e:owner e:x="1">opaque&amp;payload</e:owner><d:creator>imported</d:creator></c:coreProperties>"#;
-        original
-            .package
-            .set_part("/docProps/core.xml", source.to_vec());
-        let mut presentation = Presentation::from_package(original.package.clone()).unwrap();
+        Arc::make_mut(&mut original.package).set_part("/docProps/core.xml", source.to_vec());
+        let mut presentation =
+            Presentation::from_package(original.package.as_ref().clone()).unwrap();
         let mut properties = presentation.core_properties().unwrap().clone();
         properties.title = Some("new & title".to_owned());
         presentation
@@ -39167,10 +41302,8 @@ mod write_tests {
             "</c:coreProperties>",
             "<d:title>duplicate</d:title></c:coreProperties>",
         );
-        original
-            .package
-            .set_part("/docProps/core.xml", duplicate.into_bytes());
-        let mut duplicate = Presentation::from_package(original.package.clone()).unwrap();
+        Arc::make_mut(&mut original.package).set_part("/docProps/core.xml", duplicate.into_bytes());
+        let mut duplicate = Presentation::from_package(original.package.as_ref().clone()).unwrap();
         let before = duplicate.to_bytes().unwrap();
         let mut properties = duplicate.core_properties().unwrap().clone();
         properties.title = Some("changed".to_owned());
@@ -39242,16 +41375,14 @@ mod write_tests {
         assert!(image_parts(&reopened).is_empty());
         assert_eq!(reopened.to_bytes().unwrap(), bytes);
         let part = presentation.slides[0].part_name.clone();
-        presentation.package.set_part(
+        Arc::make_mut(&mut presentation.package).set_part(
             "/ppt/media/imported-unused.png",
             render_bound_png_header(3, 3),
         );
-        presentation
-            .package
+        Arc::make_mut(&mut presentation.package)
             .content_types
             .add_override("/ppt/media/imported-unused.png", "image/png");
-        let orphan_id = presentation
-            .package
+        let orphan_id = Arc::make_mut(&mut presentation.package)
             .get_or_create_part_rels(&part)
             .add(rel_types::IMAGE, "../media/imported-unused.png");
         presentation
@@ -39523,8 +41654,7 @@ mod write_tests {
         );
 
         let mut missing_content_type = Presentation::new().unwrap();
-        missing_content_type
-            .package
+        Arc::make_mut(&mut missing_content_type.package)
             .set_part("/ppt/untyped/payload.unknown", vec![1]);
         assert_has_issue(&missing_content_type, |issue| {
             matches!(
@@ -39561,8 +41691,7 @@ mod write_tests {
 
         let mut unreachable = presentation_with_slide();
         let slide_part = unreachable.slides[0].part_name.clone();
-        unreachable
-            .package
+        Arc::make_mut(&mut unreachable.package)
             .get_or_create_part_rels(&slide_part)
             .add(rel_types::IMAGE, "../media/missing.png");
         assert_has_issue(&unreachable, |issue| {
@@ -39615,11 +41744,9 @@ mod write_tests {
         });
 
         let mut orphan_media = Presentation::new().unwrap();
-        orphan_media
-            .package
+        Arc::make_mut(&mut orphan_media.package)
             .set_part("/ppt/media/orphan.png", b"orphan".to_vec());
-        orphan_media
-            .package
+        Arc::make_mut(&mut orphan_media.package)
             .content_types
             .add_default("png", "image/png");
         assert_has_issue(&orphan_media, |issue| {
@@ -39639,7 +41766,9 @@ mod write_tests {
 
         let mut missing_layout = presentation_with_slide();
         let slide_part = missing_layout.slides[0].part_name.clone();
-        missing_layout.package.part_rels.remove(&slide_part);
+        Arc::make_mut(&mut missing_layout.package)
+            .part_rels
+            .remove(&slide_part);
         assert_has_issue(&missing_layout, |issue| {
             matches!(issue, ValidationIssue::MissingLayoutRel { slide: 0 })
         });
@@ -39656,8 +41785,7 @@ mod write_tests {
             &missing_theme.presentation_part,
             &master_relationship.target,
         );
-        missing_theme
-            .package
+        Arc::make_mut(&mut missing_theme.package)
             .get_or_create_part_rels(&master_part)
             .items
             .retain(|relationship| relationship.rel_type != rel_types::THEME);
@@ -39670,11 +41798,9 @@ mod write_tests {
     fn validate_collects_all_issues_in_deterministic_order() {
         let mut presentation = presentation_with_slide();
         presentation.presentation.slide_ids[0].id = 1;
-        presentation
-            .package
+        Arc::make_mut(&mut presentation.package)
             .set_part("/ppt/media/orphan.png", b"orphan".to_vec());
-        presentation
-            .package
+        Arc::make_mut(&mut presentation.package)
             .content_types
             .add_default("png", "image/png");
         let first = presentation.validate();
@@ -39832,8 +41958,7 @@ mod write_tests {
         let layout = deck.slide_layout_index(0).unwrap();
         let (master_part, mut master) = deck.layout_master_part(layout).unwrap();
         master.header_footer = None;
-        deck.package
-            .set_part(&master_part, master.to_xml().unwrap());
+        Arc::make_mut(&mut deck.package).set_part(&master_part, master.to_xml().unwrap());
         deck = Presentation::from_package(deck.staged_package(true).unwrap()).unwrap();
         Arc::make_mut(&mut deck.layouts[layout])
             .layout
@@ -39841,8 +41966,7 @@ mod write_tests {
         assert_eq!(deck.slide_header_footer_policy(0).unwrap(), None);
         assert!(!deck.slide_header_footer(0).unwrap().slide_number);
         master.header_footer = Some(CT_HeaderFooter::new(Some(false), None, Some(true), None));
-        deck.package
-            .set_part(&master_part, master.to_xml().unwrap());
+        Arc::make_mut(&mut deck.package).set_part(&master_part, master.to_xml().unwrap());
         deck = Presentation::from_package(deck.staged_package(true).unwrap()).unwrap();
         assert_eq!(
             deck.slide_header_footer_policy(0).unwrap(),
@@ -39874,7 +41998,7 @@ mod write_tests {
             !owned.slide_number && owned.footer.is_none() && owned.date == HeaderFooterDate::Off
         );
         let layout_part = deck.layouts[layout].part_name.clone();
-        deck.package
+        Arc::make_mut(&mut deck.package)
             .set_part(&layout_part, deck.layouts[layout].layout.to_xml().unwrap());
         let reopened = Presentation::from_bytes(&deck.to_bytes().unwrap()).unwrap();
         assert_eq!(
@@ -40466,11 +42590,9 @@ mod write_tests {
             "new duplicate identities stay invalid"
         );
         let mut unrelated_invalid = imported.clone();
-        unrelated_invalid
-            .package
+        Arc::make_mut(&mut unrelated_invalid.package)
             .set_part("/ppt/media/orphan.png", b"orphan".to_vec());
-        unrelated_invalid
-            .package
+        Arc::make_mut(&mut unrelated_invalid.package)
             .content_types
             .add_default("png", "image/png");
         assert!(
@@ -40558,8 +42680,7 @@ mod write_tests {
     fn add_slide_allocates_after_the_highest_existing_part_suffix() {
         let mut presentation = Presentation::new().unwrap();
         let sentinel = b"existing sparse slide".to_vec();
-        presentation
-            .package
+        Arc::make_mut(&mut presentation.package)
             .set_part("/ppt/slides/slide7.xml", sentinel.clone());
 
         presentation.add_slide(0).unwrap();
@@ -40668,9 +42789,8 @@ mod write_tests {
         let layout_part = deck.layouts[index].part_name.clone();
         // Import the edited layout as a real package part. The layout cache is
         // read-only through the public API and is not a layout editing facade.
-        deck.package
-            .set_part(&layout_part, source_layout_part.clone());
-        deck = Presentation::from_package(deck.package.clone()).unwrap();
+        Arc::make_mut(&mut deck.package).set_part(&layout_part, source_layout_part.clone());
+        deck = Presentation::from_package(deck.package.as_ref().clone()).unwrap();
         assert_eq!(
             deck.package.get_part(&layout_part),
             Some(source_layout_part.as_slice())
@@ -41093,7 +43213,7 @@ mod write_tests {
             .get_part(&original_layout)
             .unwrap()
             .to_vec();
-        presentation.package.set_part(relocated_layout, layout_xml);
+        Arc::make_mut(&mut presentation.package).set_part(relocated_layout, layout_xml);
         Arc::make_mut(&mut presentation.layouts[0]).part_name = relocated_layout.to_owned();
         presentation.add_slide(0).unwrap();
         let record = &presentation.slides[0];
@@ -42499,6 +44619,531 @@ mod write_tests {
             combined
         );
         assert_eq!(presentation.to_bytes().unwrap(), combined_before);
+    }
+
+    #[cfg(debug_assertions)]
+    #[cfg(feature = "default-template")]
+    fn f295_assert_complete_presentation_clone(actual: &Presentation, source: &Presentation) {
+        assert!(actual.package.same_package_as(&source.package));
+        assert_eq!(actual.package.parts, source.package.parts);
+        assert_eq!(actual.presentation_part, source.presentation_part);
+        assert_eq!(
+            actual
+                .presentation
+                .to_xml()
+                .map_err(|error| error.to_string()),
+            source
+                .presentation
+                .to_xml()
+                .map_err(|error| error.to_string())
+        );
+        assert_eq!(
+            actual
+                .core_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .core_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        assert_eq!(
+            actual.core_properties_part_name,
+            source.core_properties_part_name
+        );
+        assert_eq!(actual.core_properties_dirty, source.core_properties_dirty);
+        assert_eq!(
+            actual
+                .application_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .application_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        assert_eq!(
+            actual
+                .custom_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .custom_properties
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        assert_eq!(actual.comment_authors_part, source.comment_authors_part);
+        assert_eq!(
+            actual
+                .comment_authors
+                .to_xml()
+                .map_err(|error| error.to_string()),
+            source
+                .comment_authors
+                .to_xml()
+                .map_err(|error| error.to_string())
+        );
+        assert_eq!(actual.comment_authors_dirty, source.comment_authors_dirty);
+        assert_eq!(actual.notes_master_part, source.notes_master_part);
+        assert_eq!(actual.notes_master_dirty, source.notes_master_dirty);
+        assert_eq!(
+            actual
+                .notes_master
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .notes_master
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        match (&actual.notes_master, &source.notes_master) {
+            (Some(a), Some(b)) => assert!(Arc::ptr_eq(a, b)),
+            (None, None) => {}
+            _ => panic!("notes master ownership"),
+        }
+        assert_eq!(actual.handout_master_part, source.handout_master_part);
+        assert_eq!(actual.handout_master_dirty, source.handout_master_dirty);
+        assert_eq!(
+            actual
+                .handout_master
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string())),
+            source
+                .handout_master
+                .as_ref()
+                .map(|value| value.to_xml().map_err(|error| error.to_string()))
+        );
+        match (&actual.handout_master, &source.handout_master) {
+            (Some(a), Some(b)) => assert!(Arc::ptr_eq(a, b)),
+            (None, None) => {}
+            _ => panic!("handout master ownership"),
+        }
+        assert_eq!(
+            actual.embedded_invalidated_signatures,
+            source.embedded_invalidated_signatures
+        );
+        assert_eq!(
+            actual.package_signatures_invalidated,
+            source.package_signatures_invalidated
+        );
+        assert_eq!(actual.layouts.len(), source.layouts.len());
+        for (a, b) in actual.layouts.iter().zip(&source.layouts) {
+            assert!(Arc::ptr_eq(a, b));
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(a.dirty, b.dirty);
+            assert_eq!(
+                a.layout.to_xml().map_err(|error| error.to_string()),
+                b.layout.to_xml().map_err(|error| error.to_string())
+            );
+        }
+        assert_eq!(actual.masters.len(), source.masters.len());
+        for (a, b) in actual.masters.iter().zip(&source.masters) {
+            assert!(Arc::ptr_eq(a, b));
+            assert_eq!(a.id, b.id);
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(a.dirty, b.dirty);
+            assert_eq!(
+                a.master
+                    .as_ref()
+                    .map(|value| value.to_xml().map_err(|error| error.to_string())),
+                b.master
+                    .as_ref()
+                    .map(|value| value.to_xml().map_err(|error| error.to_string()))
+            );
+        }
+        assert_eq!(actual.themes.len(), source.themes.len());
+        for (a, b) in actual.themes.iter().zip(&source.themes) {
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(a.dirty, b.dirty);
+            assert_eq!(
+                a.theme.to_xml().map_err(|error| error.to_string()),
+                b.theme.to_xml().map_err(|error| error.to_string())
+            );
+        }
+        assert_eq!(actual.slides.len(), source.slides.len());
+        for (a, b) in actual.slides.iter().zip(&source.slides) {
+            assert!(Arc::ptr_eq(a, b));
+            assert_eq!(a.id, b.id);
+            assert_eq!(a.part_name, b.part_name);
+            assert_eq!(
+                a.slide.to_xml().map_err(|error| error.to_string()),
+                b.slide.to_xml().map_err(|error| error.to_string())
+            );
+            assert_eq!(
+                a.notes.as_ref().map(|value| (
+                    &value.part_name,
+                    value.notes.to_xml().map_err(|error| error.to_string())
+                )),
+                b.notes.as_ref().map(|value| (
+                    &value.part_name,
+                    value.notes.to_xml().map_err(|error| error.to_string())
+                ))
+            );
+            assert_eq!(
+                a.comments.as_ref().map(|value| (
+                    &value.part_name,
+                    value.dirty,
+                    value.comments.to_xml().map_err(|error| error.to_string())
+                )),
+                b.comments.as_ref().map(|value| (
+                    &value.part_name,
+                    value.dirty,
+                    value.comments.to_xml().map_err(|error| error.to_string())
+                ))
+            );
+        }
+        match (&actual.parsed, &source.parsed) {
+            (Some(a), Some(b)) => {
+                assert!(Arc::ptr_eq(a, b));
+                assert!(a.package.same_package_as(&b.package));
+                assert_eq!(a.field_ids, b.field_ids);
+            }
+            (None, None) => {}
+            _ => panic!("parsed baseline ownership"),
+        }
+        assert_eq!(
+            actual.media_store.by_id.len(),
+            source.media_store.by_id.len()
+        );
+        for (id, bucket) in &source.media_store.by_id {
+            let actual_bucket = &actual.media_store.by_id[id];
+            assert_eq!(actual_bucket.len(), bucket.len());
+            for (a, b) in actual_bucket.iter().zip(bucket) {
+                assert_eq!(a.part_name, b.part_name);
+                assert_eq!(a.bytes, b.bytes);
+                assert!(Arc::ptr_eq(&a.bytes, &b.bytes));
+                assert_eq!(a.extension, b.extension);
+                assert_eq!(a.content_type, b.content_type);
+                assert_eq!(a.newly_inserted, b.newly_inserted);
+            }
+        }
+        let mut actual_names = actual.media_store.namer.clone();
+        let mut source_names = source.media_store.namer.clone();
+        let mut actual_media_names = actual.media_store.media_namer.clone();
+        let mut source_media_names = source.media_store.media_namer.clone();
+        for extension in ["png", "jpg", "svg"] {
+            let expected = source_names.next_part_name(extension);
+            assert!(!source.package.parts.contains_key(&expected));
+            assert_eq!(actual_names.next_part_name(extension), expected);
+            let expected = source_media_names.next_part_name(extension);
+            assert!(!source.package.parts.contains_key(&expected));
+            assert_eq!(actual_media_names.next_part_name(extension), expected);
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[cfg(feature = "default-template")]
+    #[test]
+    fn f295_presentation_clone_counts_real_callee_work() {
+        let (source, _, _) = issue403_deck(3);
+        let frozen = source.to_bytes().unwrap();
+        for copies in [1, 2, 1] {
+            assert!(Presentation::begin_clone_work_observation());
+            assert!(OpcPackage::begin_clone_work_observation());
+            let first = source.clone();
+            let second = (copies == 2).then(|| source.clone());
+            let (package_work, package_invalid) = OpcPackage::end_clone_work_observation().unwrap();
+            let (work, invalid) = Presentation::end_clone_work_observation().unwrap();
+            f295_assert_complete_presentation_clone(&first, &source);
+            if let Some(second) = second {
+                f295_assert_complete_presentation_clone(&second, &source);
+            }
+            assert_eq!(source.to_bytes().unwrap(), frozen);
+            assert!(!invalid && !package_invalid);
+            assert_eq!(work, [copies, copies]);
+            // F-X299: a clone shares the package metadata until a write.
+            assert_eq!(package_work, [0, 0]);
+            eprintln!("F295_PRESENTATION_CLONE_SEMANTIC_READY copies={copies}");
+            let predicate = || {
+                assert_eq!(work[1], 1);
+                assert_eq!(package_work[1], 0);
+            };
+            if copies == 2 {
+                assert!(std::panic::catch_unwind(predicate).is_err());
+            } else {
+                predicate();
+            }
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[cfg(feature = "default-template")]
+    #[test]
+    fn f295_complete_part_parser_units_keep_real_failures() {
+        let (source, _, _) = issue403_deck(3);
+        let source = Presentation::from_bytes(&source.to_bytes().unwrap()).unwrap();
+        {
+            let xml = source
+                .package
+                .get_part(&source.slides[0].part_name)
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::slide_parts::{
+                CT_Slide, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_Slide::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_Slide::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_Slide::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[0] = [copies as u64, copies as u64, 0, 0];
+                all[3] = all[0];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[0] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_Slide copies={copies}");
+                let predicate = || assert_eq!(work[0][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:sld xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:sld>"#;
+            let expected_error = CT_Slide::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_Slide::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[0], [1, 0, 1, 0]);
+            assert_eq!(work[3], [1, 1, 0, 0]);
+            assert_eq!(extent[0], missing.len() as u64);
+        }
+        {
+            let xml = source
+                .package
+                .get_part(&source.layouts[0].part_name)
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::slide_parts::{
+                CT_SlideLayout, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_SlideLayout::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_SlideLayout::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_SlideLayout::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[1] = [copies as u64, copies as u64, 0, 0];
+                all[4] = all[1];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[1] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_SlideLayout copies={copies}");
+                let predicate = || assert_eq!(work[1][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:sldLayout xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:sldLayout>"#;
+            let expected_error = CT_SlideLayout::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_SlideLayout::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[1], [1, 0, 1, 0]);
+            assert_eq!(work[4], [1, 1, 0, 0]);
+            assert_eq!(extent[1], missing.len() as u64);
+        }
+        {
+            let xml = source
+                .package
+                .get_part(&source.masters[0].part_name)
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::slide_parts::{
+                CT_SlideMaster, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_SlideMaster::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_SlideMaster::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_SlideMaster::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[2] = [copies as u64, copies as u64, 0, 0];
+                all[5] = all[2];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[2] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_SlideMaster copies={copies}");
+                let predicate = || assert_eq!(work[2][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:sldMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:sldMaster>"#;
+            let expected_error = CT_SlideMaster::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_SlideMaster::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[2], [1, 0, 1, 0]);
+            assert_eq!(work[5], [1, 1, 0, 0]);
+            assert_eq!(extent[2], missing.len() as u64);
+        }
+        {
+            let xml = source
+                .package
+                .get_part(&source.slides[1].notes.as_ref().unwrap().part_name)
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::notes_parts::{
+                CT_NotesSlide, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_NotesSlide::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_NotesSlide::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_NotesSlide::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[0] = [copies as u64, copies as u64, 0, 0];
+                all[3] = all[0];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[0] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_NotesSlide copies={copies}");
+                let predicate = || assert_eq!(work[0][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:notes xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:notes>"#;
+            let expected_error = CT_NotesSlide::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_NotesSlide::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[0], [1, 0, 1, 0]);
+            assert_eq!(work[3], [1, 1, 0, 0]);
+            assert_eq!(extent[0], missing.len() as u64);
+        }
+        {
+            let xml = source
+                .package
+                .get_part(&source.notes_master_part.as_ref().unwrap().clone())
+                .unwrap()
+                .to_vec();
+            use rpptx_oxml::notes_parts::{
+                CT_NotesMaster, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_NotesMaster::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_NotesMaster::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_NotesMaster::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[1] = [copies as u64, copies as u64, 0, 0];
+                all[4] = all[1];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[1] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_NotesMaster copies={copies}");
+                let predicate = || assert_eq!(work[1][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:notesMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:notesMaster>"#;
+            let expected_error = CT_NotesMaster::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_NotesMaster::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[1], [1, 0, 1, 0]);
+            assert_eq!(work[4], [1, 1, 0, 0]);
+            assert_eq!(extent[1], missing.len() as u64);
+        }
+        {
+            let xml = r#"<p:handoutMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr/></p:spTree></p:cSld><p:clrMap accent1="accent1" accent2="accent2" accent3="accent3" accent4="accent4" accent5="accent5" accent6="accent6" bg1="lt1" bg2="lt2" folHlink="folHlink" hlink="hlink" tx1="dk1" tx2="dk2"/><p:hf hdr="1"/></p:handoutMaster>"#.as_bytes().to_vec();
+            use rpptx_oxml::notes_parts::{
+                CT_HandoutMaster, begin_part_parse_observation, end_part_parse_observation,
+            };
+            let expected = CT_HandoutMaster::from_xml(&xml).unwrap();
+            for copies in [1, 2, 1] {
+                assert!(begin_part_parse_observation());
+                let first = CT_HandoutMaster::from_xml(&xml).unwrap();
+                let second = (copies == 2).then(|| CT_HandoutMaster::from_xml(&xml).unwrap());
+                let (work, extent, invalid) = end_part_parse_observation().unwrap();
+                assert_eq!(first, expected);
+                if let Some(second) = second {
+                    assert_eq!(second, expected);
+                }
+                assert!(!invalid);
+                let mut all = [[0; 4]; 6];
+                all[2] = [copies as u64, copies as u64, 0, 0];
+                all[5] = all[2];
+                assert_eq!(work, all);
+                let mut bytes = [0; 3];
+                bytes[2] = (xml.len() * copies) as u64;
+                assert_eq!(extent, bytes);
+                eprintln!("F295_PPT_PARSE_SEMANTIC_READY kind=CT_HandoutMaster copies={copies}");
+                let predicate = || assert_eq!(work[2][1], 1, "one complete part facade");
+                if copies == 2 {
+                    assert!(std::panic::catch_unwind(predicate).is_err());
+                } else {
+                    predicate();
+                }
+            }
+            let missing = br#"<p:handoutMaster xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"></p:handoutMaster>"#;
+            let expected_error = CT_HandoutMaster::from_xml(missing).unwrap_err().to_string();
+            assert!(begin_part_parse_observation());
+            let result = CT_HandoutMaster::from_xml(missing);
+            let (work, extent, invalid) = end_part_parse_observation().unwrap();
+            assert_eq!(result.unwrap_err().to_string(), expected_error);
+            assert!(!invalid);
+            assert_eq!(work[2], [1, 0, 1, 0]);
+            assert_eq!(work[5], [1, 1, 0, 0]);
+            assert_eq!(extent[2], missing.len() as u64);
+        }
     }
 }
 

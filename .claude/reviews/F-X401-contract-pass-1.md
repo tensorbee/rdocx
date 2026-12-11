@@ -1,0 +1,43 @@
+# F-X401 independent contract closure, pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+## Contract and source identity
+
+Independent assessment of the entire sole draft `.claude/plans/F-X401-design.md`, SHA `b82df7c8f37cf841913a5c310e60b9dc1263f3f7962bd00dad19590a5c00cf8a`. The author is f401_design. I prepared earlier ordinary-boundary causal evidence but did not author this plan. Read AGENTS, CLAUDE, WORKFLOW, the canonical design validation requirements, applicable HLD sections and namespace/composition risk guidance. Current branch is sprint/s96.1 and F401 remains pending/unclaimed at `docs/sprints/CURRENT_SPRINT.md:141` and `docs/sprints/BACKLOG.md:1001`. No status or approval is inferred from this review.
+
+The plan names exactly the two actual ordinary Start-section boundaries. It does not absorb F399's PPr change, alter the F400 checked adapter or broaden document-to-body transport at lower document15409. Their separate defect and evidence histories remain explicit. This is a bounded ordinary namespace preservation contract, with no new API, file/module, reader framework or Source authority.
+
+## Mechanism and precedence closure
+
+The body branch exists at `crates/rdocx-oxml/src/document.rs:15016`. It has actual rich inherited word_prefixes, explicit owner_bindings, current section event, already computed effective prefixes and the existing call at15022. Existing namespace_bindings at numbering667 supplies a complete decoded inherited base. merged_owner_bindings at numbering1906 implements explicit later-value precedence. local_namespace_overrides at numbering1871 with an empty inherited argument retains EVERY actual declaration, including a local value redundant with the rich inherited map. The sequence prescribed at plan line22 therefore closes the explicit-owner conflict that a relative delta alone could miss: inherited rich facts, explicit owner facts, then actual root declarations.
+
+The prior-section branch exists at `crates/rdocx-oxml/src/revision.rs:2326`. Its actual word_prefixes is the revision's effective inherited scope, and its nested section event is available before construction. This branch has no separate explicit owner operand. The plan correctly selects inherited base plus all actual nested declarations, retaining the current reader/root/consumer and result wrapper. PriorTableProperties and other content actions remain outside scope. It does not infer another owner map from a rendered destination.
+
+Both boundaries already execute word_prefixes_at before local namespace validation. Keeping the existing local decode point and helpers preserves mandatory declaration/attribute failures and their order. No later opaque-child scan or new validation is moved ahead of them. The common section parser, raw closure, root-attribute and page-number handling, observation frames, ordinary writer and schema order remain unchanged. No new panics, default conversions or collection/lifetime policy is selected by the design.
+
+The caller matrix at plan lines30 through46 covers PPr, checked Start, direct body, prior projection, Empty, rootless and duplicate body sections. The explicit body wrapper at document14843 is callable for actual supplied-context tests. Empty paths at document11126/15056 have root attributes but no children. Rootless section wrappers at11206 through11228 receive only actual explicit scope and do not reconstruct unavailable ancestor declarations. Later body sections remain the unchanged opaque branch. The test plan also names the actual page-number preservation control. This avoids solving only the recorded body example while leaving the other section boundary or an untouched event form implicit.
+
+## Prior constructor and public Native evidence are callable
+
+The proposed prior fixture does not rely on a future constructor. `CT_Revision::from_raw` exists crate-private at `crates/rdocx-oxml/src/revision.rs:612`, returns Option, and requires an author on its normal path. `content()` is a real public borrowed getter at859 and retained_xml at608 exposes the stored record without rebuilding its projection. The current ordinary nonordered content path at785 calls the prior-section branch. The supported foreign-x example at revision2920 and actual PriorSectionProperties assertion at2943 support the proposed shape.
+
+Plan line111 correctly requires actual Some and actual PriorSectionProperties before a preservation assertion can earn OLD semantic RED. It tests serialization of that extracted typed section under a canonical wrapper lacking x, independently of unchanged retained revision raw XML. Constructor None, malformed refusal or a test setup error cannot become a killed fault. Successful prior admission and actual OLD/FIXED behavior remain unperformed implementation obligations, not assumed from this source trace.
+
+Native A6 uses real existing package creation, header ownership, ordinary main-part import and public Document save/reopen. Plan lines115 through117 obtain the actual relationship ID and internal target from the package, then check imported IDs, header text, section and unrelated paragraph. The added paragraph forces ordinary publication instead of relying on an unchanged-byte bypass. The exact foreign-x element/attribute/count/order vector and protected payload are required before and after package reopen. Canonical root w avoids the existing reserved-prefix Native refusal rather than waiving it. Lower foreign-w cases remain the independent lexical-promotion discriminator.
+
+The existing public methods and OPC operations are callable. Native section(0) yields SectionRef::properties, header_text returns the existing optional text, and Document::to_bytes installs staged normalized owners only after its established checks. No new getter, checked-replacement surrogate or integration_test.rs overlap is required. The installed Python ordinary import/save/header smoke remains a final gate and is not replaced by Native execution.
+
+## Acceptance, risk and delivery boundaries
+
+A1 throughA7 separately cover body semantic RED/GREEN, real explicit/local precedence, admitted prior projection, complete caller/root/census controls, exact per-entry failures, Native package custody and two isolated reverts with exact restoration. The precedence row at plan line93 includes a redundant local declaration that must override a conflicting explicit owner. It is not satisfied by merely merging two agreeing maps. Exact namespace-qualified facts and literal payload assertions reject substring-only custody or self-derived expected vectors. Specific early/late errors remain required, with ordinary fallback distinguished from strict checked refusal.
+
+The supported Native unit configuration is explicit at plan line130: no default features, render/html-import enabled, pinned toolchain, locked/offline, unique target, jobs2 and one compiler lane. Existing no-default build failures are not accepted as test outcomes. HLD04/10/12/14 are a concrete current-intent work list. Scope leases at plan line74 retain F399 ownership of PPr/styles/integration_test.rs, with F401 limited to existing lower document/revision and Native document test modules. No formal dependency or provider completion is invented.
+
+Independent baseline inventory78677229 is correctly consumed as static data. All seven historical main documents can reach the ordinary body section route, unlike F400's checked adapter. Their inspected sections are canonical typed inputs, and no prior-section payload occurs in the56 inspected Word XML parts. These facts do not prove future unchanged output. Plan lines153 onward retain source/generator reconciliation and all49 actual deterministic integrated comparisons, with no baseline re-recording. Risk rows preserve parser/schema-order, multiple-consumer, scope/empty/error, installed and final metadata obligations without replacing local regression.
+
+The contract is semantically closed for the two bounded repairs. Root approval/claim and all actual implementation evidence remain pending. Required actual OLD body and admitted prior results, fixed controls, both sensitivities/restorations, Native forced-save publication, scoped verification, independent working microscope and original F399 composition must still be obtained. Final installed, Word/schema, immutable hash and full sprint gates remain unperformed. No external parity or runtime qualification is supplied by this design review.
+
+Only this assigned report was written. No source/test/plan/status change, compiler, target, product, held-tree or excluded investigation occurred.
+
+END. Review lease released after required exact-report validation.

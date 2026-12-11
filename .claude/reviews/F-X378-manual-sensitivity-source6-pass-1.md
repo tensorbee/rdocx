@@ -1,0 +1,15 @@
+# F-X378 Source6 manual sensitivity protocol, pass 1
+
+Verdict: 0 defects, 0 smells, 0 nitpicks. This is independent static protocol/operator review, not an executed variant or a semantic kill.
+
+Read HANDOVER first, then PROTOCOL, applicability, request, all ten operators and full-image differences, inverse/preservation bindings and the complete proposed runner. Authenticated all53 members under manifest51cf9653b8e0812352d305beab8e77747bec8c01670e679c702f365d592dec7d. Every exact operator uniquely reconstructs its declared Source6 mutant, and each reverse operation reconstructs the complete fixed file. Original test tails are unchanged. The inherited M03 to M09 faults retain their original selection and disclosed masking limitations. M10 and M11 omit only their respective unsupported-reference flag. M12 moves only the opaque skip ahead of logical correspondence. These are isolated faults, not changes to expectations or fixtures.
+
+The proposed runner at one_variant_proposed.py:92 requires one declared variant, exact request/runner/operator/source/configuration/proof bindings, actual fixed-baseline disposition and an explicit exclusive lease. It checks355 file memberships,76 directories and17 configuration operands, permitting only the exact selected mutant during the run. The precise current Source6 test/provenance controls remain bound. Its input scope excludes all held worktrees.
+
+Only LIB, sole positive exact CAT and one BODY can run. Build/setup/catalogue failures stop dependent commands. The actual successful Cargo manifest/lib/test profile, features, fresh executable and successful build-finished select the copied and hashed artifact. No stale binary fallback is present. M03 to M09 use the original32-row body. M10 to M12 use the independently reviewed active-opaque body. Each raw child result remains distinct from semantic classification. There is no whitelist, automatic next variant, retry or synthesized kill.
+
+The owned child is waited before source restoration. Finally restores only exact known mutant bytes to saved exact fixed bytes and then checks complete source/configuration membership and content. Unknown owned bytes refuse overwrite and remain explicit failure. Saved GOOD/MUTANT and PRE support recovery after a forced interruption, without a guarantee that finally runs after a process crash. No process sweep, unrelated cleanup or forced git action is included.
+
+Actual Source6 opaque baseline6c1c2c12 and supported Source5 baselinec3e7ca5a remain separate observations. Historical Source3 M01/M02 assertions and restoration retain their original epochs. Nonoverlapping operator sites are not silently promoted to whole-runtime equivalence. Root must decide their bounded applicability and each new variant's actual frontier separately. Any required final restored GOOD, source-work controls, clean microscope, scoped/HLD/integration/provider checkpoint and final riders remain unearned.
+
+Defects:0. Smells:0. Nitpicks:0. Only this report was written during review. No worker source, runtime, Cargo, target, status or protocol was changed. END.

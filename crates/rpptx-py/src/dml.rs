@@ -482,13 +482,13 @@ impl PyFillFormat {
     }
 
     fn fill(&self, py: Python<'_>) -> PyResult<Option<rpptx::Fill>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "fill", self.target.suffix())?;
         current_fill(&presentation, &self.path, self.target)
     }
 
     fn set(&self, py: Python<'_>, fill: rpptx::Fill) -> PyResult<()> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         write_fill(py, &mut presentation, &self.path, self.target, fill)?;
         let owner = self.path.owner_generation();
         presentation
@@ -511,7 +511,7 @@ impl PyFillFormat {
     ) -> PyResult<()> {
         let mut fill = self.gradient_fill(py)?;
         edit(&mut fill)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         write_fill(
             py,
             &mut presentation,
@@ -527,7 +527,7 @@ impl PyFillFormat {
             .path
             .owner_generation()
             .ok_or_else(|| PyValueError::new_err("gradient owner has no checked generation"))?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         if let Some(state) = presentation
             .gradient_stops
             .iter()
@@ -561,7 +561,7 @@ impl PyFillFormat {
 
     fn stop_index(&self, py: Python<'_>, token: u64) -> PyResult<usize> {
         self.gradient_fill(py)?;
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         presentation
             .gradient_stops
             .iter()
@@ -630,7 +630,7 @@ impl PyFillFormat {
         }
         self.fill(py)?;
         let (bytes, filename) = image_bytes(image_file)?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let owner = fill_owner(&presentation, &self.path, self.target)?;
         let mut candidate = presentation.inner.clone();
         candidate
@@ -704,7 +704,7 @@ impl PyFillFormat {
         if opacity != 100_000 {
             transforms.push(rpptx::ColorTransform::Alpha(rpptx::Percent1000(opacity)));
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         write_fill(
             py,
             &mut presentation,
@@ -955,7 +955,7 @@ impl PyGradientStops {
             Ok(())
         })?;
         tokens.remove(index);
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let state = presentation
             .gradient_stops
             .iter_mut()
@@ -970,7 +970,7 @@ impl PyGradientStops {
         let position = stop_position(finite_percentage(position, "gradient stop position")?)?;
         let format = self.format(py);
         let mut tokens = format.stop_tokens(py)?;
-        let token = self.presentation.borrow(py).next_gradient_stop;
+        let token = self.presentation.try_borrow(py)?.next_gradient_stop;
         let next = token.checked_add(1).ok_or_else(|| {
             pyo3::exceptions::PyOverflowError::new_err("gradient stop generation exhausted")
         })?;
@@ -999,7 +999,7 @@ impl PyGradientStops {
             Ok(())
         })?;
         tokens.insert(inserted, token);
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let state = presentation
             .gradient_stops
             .iter_mut()
@@ -1151,7 +1151,7 @@ impl PyColorFormat {
         } else {
             None
         };
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "color", self.source.suffix())?;
         Ok(match self.source {
             ColorSource::Fill { target, .. } => {
@@ -1188,7 +1188,7 @@ impl PyColorFormat {
         if !matches!(self.source, ColorSource::Shadow) {
             return self.color(py);
         }
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "color", self.source.suffix())?;
         Ok(current_shadow(&presentation, &self.path)?
             .map_or_else(|| default_outer_shadow().color, |shadow| shadow.color))
@@ -1224,7 +1224,7 @@ impl PyColorFormat {
                     other => return Err(not_a_pattern(other.as_ref())),
                 };
                 fill.background = Some(color);
-                let mut presentation = self.presentation.borrow_mut(py);
+                let mut presentation = self.presentation.try_borrow_mut(py)?;
                 return write_fill(
                     py,
                     &mut presentation,
@@ -1235,7 +1235,7 @@ impl PyColorFormat {
             }
             _ => {}
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         validate_path(py, &presentation, &self.path, "color", self.source.suffix())?;
         let (target, solidify) = match self.source {
             ColorSource::Fill { target, solidify } => (target, solidify),
@@ -1533,7 +1533,7 @@ impl PyLineFormat {
     fn validate(&self, py: Python<'_>) -> PyResult<()> {
         validate_path(
             py,
-            &self.presentation.borrow(py),
+            &*self.presentation.try_borrow(py)?,
             &self.path,
             "line",
             self.target.line_suffix(),
@@ -1576,7 +1576,7 @@ impl PyLineFormat {
     #[getter]
     fn width(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         self.validate(py)?;
-        let width = current_line(&self.presentation.borrow(py), &self.path, self.target)?
+        let width = current_line(&*self.presentation.try_borrow(py)?, &self.path, self.target)?
             .and_then(|line| line.width)
             .unwrap_or(0);
         length(py, Some(rpptx::Emu(i64::from(width))))
@@ -1591,7 +1591,7 @@ impl PyLineFormat {
                 "line width must be between 0 and {MAX_LINE_WIDTH_EMU} EMU, got {width}"
             )));
         }
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         let mut line = current_line(&presentation, &self.path, self.target)?.unwrap_or_default();
         line.width = Some(width as u32);
         write_line(py, &mut presentation, &self.path, self.target, line)
@@ -1601,7 +1601,7 @@ impl PyLineFormat {
     #[getter]
     fn dash_style(&self, py: Python<'_>) -> PyResult<Option<Py<PyAny>>> {
         self.validate(py)?;
-        let dash = current_line(&self.presentation.borrow(py), &self.path, self.target)?
+        let dash = current_line(&*self.presentation.try_borrow(py)?, &self.path, self.target)?
             .as_ref()
             .and_then(|line| match &line.dash {
                 Some(rpptx::LineDash::Preset(dash)) => Some(dash.value),
@@ -1616,7 +1616,7 @@ impl PyLineFormat {
     fn set_dash_style(&self, py: Python<'_>, value: Option<i32>) -> PyResult<()> {
         self.validate(py)?;
         let dash = value.map(dash_from_value).transpose()?;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         update_line(
             py,
             &mut presentation,
@@ -1681,7 +1681,7 @@ pub struct PyLineEndFormat {
 
 impl PyLineEndFormat {
     fn end(&self, py: Python<'_>) -> PyResult<Option<rpptx::LineEnd>> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         let suffix = if self.tail {
             ".line.tail_end"
         } else {
@@ -1706,7 +1706,7 @@ impl PyLineEndFormat {
     ) -> PyResult<()> {
         self.end(py)?;
         let tail = self.tail;
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         update_line(
             py,
             &mut presentation,
@@ -1915,7 +1915,7 @@ impl PyShadowFormat {
         py: Python<'_>,
         read: impl FnOnce(Option<rpptx::CT_EffectList>) -> T,
     ) -> PyResult<T> {
-        let presentation = self.presentation.borrow(py);
+        let presentation = self.presentation.try_borrow(py)?;
         validate_path(py, &presentation, &self.path, "shadow", ".shadow")?;
         Ok(read(current_effects(&presentation, &self.path)?))
     }
@@ -1931,7 +1931,7 @@ impl PyShadowFormat {
     }
 
     fn write(&self, py: Python<'_>, effects: Option<rpptx::CT_EffectList>) -> PyResult<()> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         validate_path(py, &presentation, &self.path, "shadow", ".shadow")?;
         write_effects(py, &mut presentation, &self.path, effects)
     }
@@ -1941,7 +1941,7 @@ impl PyShadowFormat {
         py: Python<'_>,
         change: impl FnOnce(&mut rpptx::CT_OuterShadowEffect),
     ) -> PyResult<()> {
-        let mut presentation = self.presentation.borrow_mut(py);
+        let mut presentation = self.presentation.try_borrow_mut(py)?;
         validate_path(py, &presentation, &self.path, "shadow", ".shadow")?;
         edit_shadow(py, &mut presentation, &self.path, change)
     }

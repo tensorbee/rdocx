@@ -1,0 +1,33 @@
+# F-X405 Q1817 building-block contract review, pass 1
+
+Verdict: 1 defect, 0 smells, 0 nitpicks. The complete proposed continuation is not ready for adoption. The original-host plus supplied-Body entry design and public API shapes are otherwise bounded, subject to the missing typed-comment reader closure below. No implementation or runtime qualification follows.
+
+## Authentication and review boundary
+
+All six members authenticate against `.claude/scratch/F-X405-Q1817-building-block-body-direction1-20261201/MANIFEST.json`, SHA-256 `387211a0ca5d412cf6079e19ec200d27f9f3a73c63e9c70e000a8bff3d493656`. The canonical plan pin is 937603 bytes, `1a042986e7d2eb81c2b13c9607d854ccd5062ee8b5159249627f8cc6272bff0c`. All 191 immutable Rust inputs authenticate against SOURCE-INPUTS, using the recorded source images or ordinary Git objects. The exact selected-token caller census was independently reproduced across those inputs. All 13 excerpt ranges match their actual source images.
+
+The Q1810 direction3 manifest and all six members also authenticate. Its shared wrapper signature agrees with Q1817. This review does not approve direction3 as a whole, its separately unresolved residual wrapper contract or moving implementation. I authored none of the Q1817 proposal or selected implementation. No native tool, Cargo, target or controller was used.
+
+## D1. Q1818: selected comment ownership reparses still lose the inherited Body parent
+
+`.claude/scratch/F-X405-Q1817-building-block-body-direction1-20261201/PROPOSAL.md:137` classifies the old ownership scans as Reader-only, without model acquisition, and preserves their signatures. That classification is false for the selected true-removal path. It defeats the same-parent continuation promised immediately before and after that paragraph.
+
+The actual selected reconciliation branch calls `source.comment_ownership_at(owner)` and `self.comment_ownership_at(owner)` at `.claude/scratch/F-X405-implementation-checkpoint13-20261201/after/crates/rdocx/src/comments.rs:5979`. Actual removal then calls `self.comment_ownership_at(owner)` again at line 6024. The wrapper at line 5492 invokes `comment_owned_graph_at` with parsed None and capture None. The substantive core at line 5024 selects the actual definitions part, then at lines 5040-5045 calls `CT_Comments::from_xml(xml)` when capture is None. This is a typed Word owner parse, not merely the lexical marker or definition-entry scanner.
+
+The lower ordinary entry at `.claude/scratch/F-X405-implementation-checkpoint9-20261201/after/crates/rdocx-oxml/src/comments.rs:61` passes inherited None. Its shared core at line 70 creates and finishes an initial reader account in that case. Consequently the proposed root does not accumulate this genuinely reached work, and a spent selected parent is not propagated to these reads. A final root finish cannot retroactively transfer those charges. This is a source-proven prospective contract gap, not an executed failure.
+
+Close the finite ownership-wrapper/core handoff with the same actual optional parent and explicit caller dispositions. The three selected ownership reads must reach the existing substantive graph core and its existing contextual CT_Comments reader with Some(parent). Preserve the old no-decrease and undefined-definition early returns, parse multiplicity, logical/source identity checks and first-error order. Keep ordinary unrelated callers explicitly None under their separate migration debt. Extend the census through the existing graph entry rather than treating its name as a terminal. Required controls must actually reach defined comment removal and its typed parses, including late refusal after a real prefix, without deleting an old read or granting Source authority.
+
+## Remaining assessed contract
+
+The purpose-bound lower constructor adds the actual supplied Body to the existing original host model/raw-slot fold once. It uses existing WordOwner::Body identity, checked reservation and deduplication, not an output-derived account or a new root kind. The concrete Vec Body writer reuses the substantive whole-Body emitter once with an inherited parent and no acquisition or finish. Both additive doc-hidden public lower symbols, API8, five HLD files and SemVer exposure are disclosed.
+
+The two public replacement roots remain distinct. The direct replacement checks stale part and ordinal before acquisition and candidate cloning. The update alias preserves its old snapshot, duplicate-name and dependency-backed-Body guards first. The shared preparation core returns a staged result, leaving each root to finish after the old result identity/equality checks and before commit. Body equality does not bypass drawing, comment or reopen work. Borrowed original inputs do not escape numeric acquisition, and neither candidate nor reopened output earns additional capacity.
+
+The first literal replacement policy retains its actual old lexical oddity. The selected declaration producer bills the real namespace attribute before emission, after old UTF8 conversion, and the absent-literal branch still gates successful output on parent status. The shared glossary wrapper takes the same optional parent shape as direction3, preserving old prefix selection, copied Body attributes and XML errors. Q1815 or a coherent reviewed composition remains a prerequisite, not current callable availability.
+
+The proposed drawing serializer, source/self flushes, source setter and prepare/reopen path carry the same account through existing substantive cores. Their required pub(crate) visibilities name existing crate-visible operand types. Comment range selection, source slices, deletion order, identifier retirement and lexical companion parsing retain their existing policies. The defect above concerns the remaining hidden typed ownership reads, not permission to change their source proof or output semantics.
+
+The census includes 12 actual direct replacement test calls and the real update alias delegation, plus ordinary aliases and optional-core consumers. Unselected None facades are explicitly retained as existing debt, not certified as independent roots. Directed entry, namespace, comment-removal, prefix/refusal, old-error and atomicity cases are prospective requirements. None has current Q1817 runtime or provider-completion credit. New storage and work must remain truthfully measured at actual incurrence, with no quota extension or output invoice.
+
+Smells: 0. Nitpicks: 0. Full original acceptance, LOCAL, provider ancestry, HLD implementation, source composition and final riders remain pending. End of review. No remediation was performed.

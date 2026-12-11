@@ -338,6 +338,52 @@ contains four stroke-antialias pixel changes across `invoice` and `quote`. The
 other five samples remain exact, and normal check mode requires exact equality
 against that reviewed baseline.
 
+**Font resource names are dense.** The `/Font` dictionary and every `Tf`
+operator use one private map from layout `FontId` to `F0`, `F1` and so on,
+assigned in first layout-font order over the prepared fonts. The numeric
+`FontId` stays a reference into the layout's own font data. Source selection,
+including the last duplicate source, the first error and the duplicate
+reference allocation of the old writer, run unchanged before naming. An unused
+invalid source causes no error and its `FontId` gets no name. An invalid
+duplicate source shadowed by a valid last source of the same `FontId` causes
+no error either. That `FontId` is named, and the name binds the valid last
+source.
+
+**One XObject per exact image identity.** The writer publishes one image
+XObject, and one soft mask when the image has alpha, for each identity: the
+exact encoded bytes, the declared MIME and the decoder route those two select.
+`MediaId`, relationship, dimensions and decoded geometry never decide
+identity. Each entry holds the layout's own shared encoded `Arc`, so no walk
+loan escapes. A digest bucket index finds candidates. The same `Arc` matches
+without a byte comparison, and otherwise a full byte comparison decides. If
+a bucket reservation declines, the whole index is dropped and every later
+lookup searches all entries in order, so a decline never causes a duplicate.
+Every occurrence keeps its own `/Im` name, placement and paint, and maps to the
+first successful owner. Entries and references keep first successful
+occurrence order. An invalid image installs no identity and is decoded again
+at each occurrence, with the old omission. The serial walk, the window
+creation-failure fallback and the last unpaired occurrence look up before
+decoding. A window pair keeps the two-job window schedule, decodes both members and
+looks up in the original serial consumer, so a repeat inside a pair still
+decodes. Output is the same in every mode.
+
+**Qualified PNGs keep their own stream.** After the ordinary decoder accepts a
+PNG, a private proof checks the exact container: signature, one 13-byte IHDR
+with 8-bit grayscale or RGB, standard methods and no interlace, consecutive
+IDAT chunks and an empty IEND that ends the bytes. It inflates the whole IDAT
+stream with a checked Adler-32 into a buffer one byte longer than the expected
+rows, requires every input byte consumed and exactly the expected output, and
+reconstructs every row, filter 0 to 4 only, to compare it with the ordinary
+decoded pixels. Only then is the unchanged IDAT written with `FlateDecode` and
+the PNG optimum predictor, so the pixels are exactly the old ones. Alpha,
+palette, Adam7, ancillary chunks, loose filters, trailing data and any
+declined reservation take the old raw compression path. The ordinary decoder
+already refuses a bit depth other than 8, so a 16-bit PNG never reaches the
+proof and keeps its old omission. No new refusal or size
+limit is added. The proof runs on the caller when an entry is published, and a
+qualified image forms no colour and alpha compression pair. JPEG pass-through
+is unchanged.
+
 **The writer is reproducible.** One layout produces one byte sequence, every
 run and every process. It carries no creation date and no file identifier, and
 every container it iterates to produce output is ordered rather than hashed:
@@ -454,6 +500,46 @@ Raster glyph outlines apply the selected face coordinates before painting.
 Stroke construction operates in point-space geometry, with the same synthesis
 width, round joins and caps and baseline shear as PDF. Independent outline and
 analytic rectangle controls distinguish paint geometry from advance metrics.
+
+## Optional two-job export window
+
+The default-off `oxml-pdf` `parallel` feature lets the PDF writer and the
+rasteriser run some pure jobs of a completed layout on one worker. Layout,
+pagination, shaping, field evaluation, font discovery and resolution and
+PowerPoint slide lowering stay sequential before any job. Feature off, every
+wasm32 build and a host reporting at most one available thread take the
+complete ordinary sequential route.
+
+A window is one caller job and one worker job. The later job runs on a scoped
+worker with a requested 2 MiB stack, the earlier job runs on the caller, and
+the worker is joined exactly once. No second worker and no next pair start
+while a later result is held, so at most two jobs are active and at most one
+later result is pending. A last unpaired job runs on the caller. Worker
+creation failure happens before either job starts and replays the pair on the
+ordinary sequential route.
+
+| Stage | Job | Pairing and serial frontier |
+|---|---|---|
+| Font preparation | Source lookup and complete `prepare_font` with its own exclusive `FontUsage` loan | Adjacent used FontIds in BTree order. Each successful font is inserted before the next outcome is selected. All preparation precedes PDF allocation |
+| Font stream compression | Existing level 6 zlib compression | Subset and ToUnicode CMap of one font. The subset stream is written before the CMap outcome is selected |
+| Image decode | Complete `decode_image` | Two nonempty occurrences of one direct page, a page with no group or marked content whose nonempty images sniff as PNG or JPEG. Other pages keep the walker. References are allocated on the caller only after a successful decode |
+| Image pixel compression | Existing level 6 zlib compression | Color and alpha of one non-JPEG entry with a soft mask. The color XObject is written before the mask outcome is selected. JPEG stays pass-through |
+| Page content | Complete `build_page_content` and compression | Adjacent flat pages, whose content has no group or marked-content container. A page with either container builds on the caller, so the fixed worker stack never adds recursion depth. The earlier page's stream, dictionary, resources and annotation references are written before the later outcome is selected |
+| PNG and JPEG raster | Complete page rendering and existing encoder | Adjacent selections in caller order whose pages have no background and only filled rectangles, lines, text runs and empty or PNG/JPEG images |
+| Legacy all-pages PNG | The existing per-page operation | Adjacent direct pages. An omitted earlier page is normal progress |
+
+The single-page PNG wrapper and TIFF container output stay sequential.
+`render_pages` validates the whole request once before any job, in the
+existing error order. Workers never allocate PDF object IDs, write the PDF or
+share mutable writer, font manager, document or binding state.
+
+Outcomes follow original source order. An earlier ordinary error wins over a
+later error or panic, and the later result is dropped unpublished. An earlier
+panic resumes after the join. A later panic resumes only after the earlier
+computation and its original serial consumer succeeded. Exported bytes, object
+numbering, resource names, page order and checked errors are identical with
+the feature on and off. Actual allocation failure keeps its existing channel.
+A dropped later panic can still print through the process panic hook.
 
 ## The SVG backend
 
@@ -625,8 +711,8 @@ and coverage segmentation, clusters, offsets, and line fitting. Exact Word line
 spacing places rich text on the Word baseline at 0.8 of the largest run em for
 the line.
 
-Every other Word line, on the rich and the Latin-only path alike, is measured
-the way Word measures it. Each run takes the metrics Windows reports for its
+By default, other Word lines on the rich and Latin-only paths use the
+existing Word metric policy. Each run takes the metrics Windows reports for its
 font: the OS/2 `usWinAscent` and `usWinDescent`, plus the external leading, the
 part of the `hhea` line gap the Windows extent does not already cover, which
 Word puts above the ascent. A face that sets `USE_TYPO_METRICS` is measured on
@@ -977,6 +1063,66 @@ context through legacy Unicode shaping chunks, wrapping and automatic hyphenatio
 Atomic list labels retain whole-marker shaping and grouping. Structural field markers
 retain their synthetic zero-advance glyphs. Neutral and PowerPoint shaping defaults
 remain separate from the Word producer.
+
+Word generates a resolved numbering marker before converting ordinary runs.
+A paragraph with no direct properties, runs or text can therefore carry visible
+numbering inherited from document defaults, paragraph styles or selected table
+styles. Empty text is not proof that a grid edit may consume that paragraph.
+Checked consuming edits preserve this content by refusing an unproved current
+context, without changing renderer cascade, list counters or marker shaping.
+
+## Finite Word compatibility shaping and body metrics
+
+Document permission is independent of the nominal kern threshold. A false
+permission suppresses an explicit true request only for the actual initialized
+Latin/LTR/no-language buffer containing ASCII letters and spaces with a letter,
+and the actual selected static physical face. Complete checked GPOS/GSUB1.0 and
+supported GDEF1.0 metadata must show an exclusive ordinary Latin kern feature,
+noncontextual PairPos2 xAdvance-only positioning, directly or through one
+Extension9, and only supported unrelated SinglePos programs. Every script,
+language, feature, lookup reference and required-feature sentinel is checked.
+GSUB kern/vkrn, shared lookup programs, devices, unsupported versions, failed
+lazy children, AAT/raw kern and variable domains retain the old request.
+Unrelated substitutions remain the backend's work. Both real shaping owners
+use the exact text they pushed. Unknown metadata adds no new error.
+
+Ordinary body paragraphs keep the existing Word tuple split of ascent and
+descent in initial layout and reflow. A raw physical hhea redistribution with an
+equal integer natural total is not applied. The Word 16 Calibri 48 pt first
+baseline lies 0.10 pt from that split and 0.79 pt from the hhea split.
+
+The singleton script domain requires the whole main input to contain one
+real direct no-pPr paragraph, one ordinary run and one ASCII-letter/space Text,
+with no other body, raw, control, revision, related-story, note, drawing, grid or
+background source. Geometry-only horizontal final sections and finite resolved
+ordinary spacing are admitted. The final section may retain an exact canonical
+Word page-size record, an exact canonical page-margin record with all seven
+modeled fields, or both. Each payload must match the live typed geometry.
+The renderer proves these records in place and leaves their source bytes
+unchanged. The ODT projection uses the same proof before its strict typed
+default Letter comparison.
+Exhaustive finite run/mark property prototypes
+allow only font slots/themes, sizes, nominal kern and the script declaration.
+The run has effective superscript and a positive explicit nominal halfpoint
+size. Its independently resolved unscripted mark has the same nominal size.
+
+For the actual static selected face, positive bounded OS2 superscript YSize and
+YOffset with zero XOffset yield checked integer halfpoints by floor of nominal
+halfpoints times recommendation divided by units-per-em. Both quotients must be
+positive and smaller than nominal. This is an intended finite engineering rule,
+not a universal Word law. Early fallback shaping and font errors stay in order.
+Only a complete late proof changes display size, rise and actual glyph metrics
+before the mandatory final shaper. Missing optional evidence leaves old values.
+The common line takes the actual nominal mark ascent plus gap and descent, with
+Single natural height or the existing Multiple arithmetic association. There is
+no fixed baseline, fitted offset, grid quantization, font substitution or XML
+size rewrite. Positive wrapping is outside this whole-input domain.
+
+Full body and actual-owner measurement use the same predicate and substantive
+producer. Whole-input role is checked before cache lookup. Added owners or
+obstacles remove permission, while detached value-equal clones stay old. A
+failed positive ownership premise or body/measurement discrepancy blocks
+qualification rather than becoming a successful fallback-specific comparison.
 
 Native parity remains unqualified for three measured legacy compatibility
 kerning/superscript cases, with maximum difference4.946208pt, and one exact
@@ -1585,6 +1731,45 @@ Monochrome Unicode substitutes preserve the measured semantic symbol, not
 original Wingdings outlines, dimensions or advances. U2610 checkbox coverage
 is separate from the WingdingsA7 section-square mapping.
 
+### Cache candidate order, offsets and restart authority
+
+The shaping memo keeps its newest-first exact-key choice and the Word
+paragraph cache its oldest-first choice. Their sorted fingerprint indexes visit
+only same-fingerprint candidates, in those orders, and each candidate still
+runs complete model equality before any width, revision, grid or script
+context check. A collision grants only a candidate.
+An indexed lookup first visits the newest 24 shaping entries or the oldest 26
+paragraph entries in the old order, then only same-fingerprint candidates
+beyond that window, so every equality and context check runs on the same
+entries in the same order as the old scan, and output is unchanged.
+
+The monotone line splitter carries checked scalar offsets through its plain and
+multilingual seams instead of recounting prefixes. Arbitrary hyphenation ranges
+keep their independent derivation, and checked uncertainty falls back to it.
+The multilingual break pass skips only the ICU segmenter when no character has
+the ComplexContext line-break class. UAX14 opportunities and the final
+multilingual filter always run.
+
+The ICU word segmenter runs in its LSTM-only mode. The pass keeps an ICU
+boundary only when the characters on both sides have the ComplexContext class,
+so the Chinese and Japanese dictionary of the automatic mode never decides an
+opportunity. Raw LSTM and automatic vectors differ for Chinese and Japanese
+text, while the effective opportunities are pinned equal on same-byte Thai,
+Lao, Khmer, Myanmar, Chinese, Japanese, Korean, Latin, mixed, adjacent-script,
+punctuation, combining, surrogate and protected-split samples. A later
+mismatch returns the pass to the automatic mode.
+
+Built-in faces are inflated from their compressed assets on first byte request.
+Their decoded bytes, face order, family, style, weight, stretch, monospace flag
+and face index equal the original TTF files and their actual fontdb parse, so
+font identity, selection and shaping are unchanged.
+
+A restart body entry matches only after its fingerprint. A not yet computed
+memo slot may then accept a sealed row whose temporary upgrade is the same
+allocation as the current input owner. Every equal-new, dead, different,
+nonplain, failed or already computed case runs the old identity writer, so
+exact serialized bytes remain authoritative. Output is unchanged.
+
 ### Word-only Wingdings 2 mapping
 
 Qualified numbering bullets and explicit `w:sym` runs in `Wingdings 2` map both
@@ -1886,6 +2071,14 @@ pairs and checkpoints occupy aligned slots inside the 1,024-entry partition, and
 all pair payloads and exact inputs count toward the 64 MiB aggregate ceiling. A
 mismatch reshapes the page. A bound failure drops the whole restart record.
 
+The record also keeps the persistent font of each result-local `FontId` in its
+published pages, charged with the record's other vectors. A retained final page
+is restored only when this layout's final mapping, after carrier replay and
+canonicalization, is the same sequence. Otherwise the newly remapped page is
+published, and neither the retained pages nor any held result is rewritten.
+The earlier restart guards already decline the cases tested, so this check is
+a defensive refinement rather than a repair of an observed wrong font.
+
 A thousand-page document with one safe page-boundary paragraph per page keeps
 the complete restart record under these limits. Editing paragraph 500 through
 the deterministic bundled-fallback facade paginates at most two pages, retains
@@ -1961,6 +2154,20 @@ resource admission precedes recursive work, and preparation errors propagate.
 Revision-free inputs stay borrowed. Revision source registration, snapshot
 derivation and layout share the prepared owner. The caller's raw XML remains
 authoritative and unchanged.
+
+Accepted paragraph-mark joins carry the original paragraphs' selected typed
+runs into one shaping flow. Each part retains its real paragraph node,
+node-local Field indices and Unicode-scalar source counter. Field computation,
+current cache authority, locks and ordinary normalization follow the same path
+as unjoined paragraphs, before stored results expand for shaping. The receiving
+paragraph supplies paragraph properties, geometry, numbering and navigation.
+Its equations and bookmarks use its own local run boundaries. Hyperlink lookup
+and drawing ownership use each original part, including the actual child textbox
+bindings. The receiving body-fragment placement does not relabel prefix glyphs.
+Joined multi-owner blocks bypass the one-source paragraph cache and preserve
+per-item text, Field, note and reflow sources through painting. Ordinary cache
+keys and source rebinding remain unchanged. Exporter-flattened run indices are
+not physical source or Field identities.
 
 `LayoutInput::revision_view` selects the accepted or tracked projection before
 Word text shaping. One ordered projection combines ordinary runs and typed
@@ -2103,7 +2310,7 @@ physical table settles once against prior tables in story order. Its whole
 settled rectangle supplies every row, wrap reservation and paint position.
 Floating ownership and table-only overlap follow ECMA-376 17.4.56 and 17.4.57.
 Drawings and ordinary frames do not enter the table-only overlap relation.
-Same-story ordinary header/footer flow ignores paragraph-frame obstacles.
+Same-story ordinary header/footer flow retains its existing paragraph-frame obstacle policy except for the finite exact-text footer domain below.
 Tables and drawings retain their own wrapping policy. Selected prepared frame
 rectangles reserve actual intersecting main-body bands through the existing
 body wrap policy. Paint and body obstacles share one physical rectangle on
@@ -2124,15 +2331,21 @@ and zero height is automatic. Explicit values remain authoritative. Imported
 attributes are unchanged. Drop and margin drop-cap modes keep the existing
 unsupported fallback and do not enter ordinary positioned frame layout.
 
-Native Word parity is not qualified for seven observed ordinary furniture-frame
-cases. The margin, omitted and page vertical-anchor controls in both header and
-footer have a0.551202pt maximum measured edge difference, exceeding the
-unchanged0.5pt criterion. In the explicit-text-anchor footer control, the
-library frame lies outside the page and following ordinary footer text stays
-144pt left of Word's position. Same-story flow ignoring frame obstacles is the
-current mechanism, with that observed failure rather than a general Word
-compatibility guarantee. Authored offsets and nominal11pt/16pt source fonts
-remain authoritative. Pending S96.1 F-X288 owns the user-approved seven-case
+Ordinary horizontal furniture frames have a finite exact-text policy. The complete group requires explicit positive fixed width/height and exact height rule, nonnegative explicit offsets, supported anchor tokens, no alignment, anchor lock or nonzero wrap distances, and absent/around square wrapping. Only namespace declarations may remain as extra attributes. Every paragraph must retain its own finite positive style-resolved exact height, actual lines of that height, finite ordinary text and no field, note, hyperlink, baseline shift, border, anchored object or private field/annotation occurrence. The complete priced group must fit the declared height. Unknown or unavailable state and every present anchor lock retain the old path, including explicit false and unknown lexical values that the typed reader maps to the same false value.
+
+Within that domain, paint uses0.8 times each paragraph's authored exact height without changing font size, glyph metrics, advances or line boxes. Rotated body paint retains its existing separate policy. A qualified footer with explicit text anchor and positive authored y selects min(raw_y,page_height-declared_height) only for positive bottom overflow of a finite horizontally contained rectangle. Header, other anchors, aligned, nonexact, oversized, negative and unsupported cases retain prior placement. This is a bounded intended geometric policy, not a universal Word-origin or export-quantization law.
+
+The same final rectangle is stored for paint and main-body clearance. Qualified text footers also offer that exact square obstacle to own-story flow for both fitting and overflowing placements. Existing real reflow recomputes origin, paragraph bands and reservations, accepting only the existing stable state or retaining the32-candidate repeated-state refusal. Frame content itself is not flow height. There is no paint-only displacement or second rectangle.
+
+Native Word parity remains unqualified for seven observed ordinary furniture-frame
+cases. Retained predecessor margin, omitted and page vertical-anchor controls
+in both header and footer have a0.551202pt maximum measured edge difference,
+exceeding the unchanged0.5pt criterion. The retained explicit-text-anchor footer
+comparison has off-page library frame paint and ordinary footer text144pt left
+of Word's position. The finite intended repair above remains subject to the original same-source
+metrics and lifecycle gates. Earlier own-story-ignore failures remain actual
+failed evidence, rather than a general Word compatibility guarantee. Authored offsets and nominal11pt/16pt source fonts
+remain authoritative. In-progress S96.1 F-X288 owns the user-approved seven-case
 release carry, and Issue424 remains open. This boundary does not extend to
 body frames or drop caps, alter the original failed measurements, or waive
 other native/schema qualification. Row-split differences are separate.
@@ -2259,8 +2472,10 @@ page identity, displayed integer and formatted text are separate facts.
 Layout substitution and eligible saved-cache updates share the doc-hidden
 `format_page_field_result` policy in the existing layout engine. The companion
 `section_page_number_format` and restart projection share one private effective
-numbering provider. It positively qualifies the modeled first owner through
-the section writer's retained namespace context before admitting direct Word
+numbering provider. It writes the section inside the reader's isolated Word
+namespace envelope. The section writer sees that envelope during emission, so
+retained geometry and direct page numbering use the same qualified context.
+The provider qualifies the modeled first owner before admitting direct Word
 numbering duplicates. For the imported duplicate recovery qualified against
 Word, later explicit format and start attributes independently replace those
 values, while omitted attributes and empty elements retain prior values.
@@ -2761,6 +2976,19 @@ The inserted field therefore uses the same rebuild and pagination path as a
 producer-authored dynamic TOC after headings change. The generated right tab
 uses the section text width, falling back to the Letter default when the width
 is absent, non-positive, or outside the supported twip range.
+Explicit rebuild can convert a positively admitted adjacent main-body
+heading-simple owner to an empty balanced complex envelope before this same
+pipeline. Its explicit heading range and optional h/z switches use the existing
+field evaluator. The conversion is not an ordinary save, field-update or layout
+normalization, and does not admit INDEX, TOA or other simple selectors. Heading
+discovery, accepted source/omission rules, bookmark allocation, entry styles,
+section geometry, deterministic bundled-font pagination and placed PAGEREF
+substitution remain the existing authorities. Conversion never predicts a
+bookmark, page or formatted label, changes nominal fonts or relaxes geometry.
+A missing entry style is appended to the original styles bytes when the shared
+append predicate holds. Its final read must equal the generated successor, so
+style resolution, fonts and layout receive the same model inputs.
+
 When field boundaries occupy TOC entries, rebuild places begin and separator
 in the first generated entry and end in the last, without adding blank entry
 paragraphs. One entry owns both boundaries. Zero entries retain balanced
@@ -2833,6 +3061,33 @@ including the alias-aware caller-font route, annotate before caching or returnin
 the owned bundle. Unsupported and undecodable sentences retain relationship and
 story identity and appear once in diagnostics before encoding. Missing VML
 parts keep their existing unresolved sentence.
+
+### Output-neutral decoded image reuse
+
+The PDF writer reuses a successful decode through its exact image identity,
+described under "One XObject per exact image identity" above, and keeps no
+separate decode memo. That identity uses the same MIME, decoder route and
+immutable bytes a decode memo would key on, and it publishes every successful
+decode, so a memo could never hit. Every occurrence keeps its own `/Im` name and
+paint and maps to its identity's one XObject and optional soft mask. Failures
+are decoded again at each occurrence and never stored. With the optional
+`parallel` window on, both members of a window pair still decode, and the
+serial walk, the creation-failure fallback and the last unpaired occurrence
+look the identity up before decoding.
+
+The rasteriser keeps one recent successful prepared pixmap per public raster
+operation. Pages on the calling thread share that operation memo. A worker
+page of a spawned pair uses a fresh memo that drops with its job, so no mutable
+memo crosses workers. Every occurrence keeps its own transform, clip, mask,
+opacity and bilinear paint. One PowerPoint slide lowering converts each
+selected media slot to a shared payload once, after that occurrence's own
+crop, geometry and tile budget checks. PDF object deduplication and the PNG
+predictor stream are the output changes described above.
+
+Retained restart pages charge each image occurrence the pinned `Arc<[u8]>`
+allocation request for its length, 16 counter bytes padded to alignment 8 on
+the qualified target, instead of a Vec capacity. Aliased occurrences are
+charged per occurrence. Overflow declines the cache.
 
 ## Chart numeric labels
 
@@ -3343,3 +3598,6 @@ face-selection verdict. HLD12 defines the evidence boundary.
 
 Neither that native limit nor fallback weakens genuine regular, bold, italic
 and bold-italic selection in our renderer or caller overrides.
+
+Font names reach resolution decoded, so
+`w:rFonts w:ascii="Courier&#32;New"` resolves as `Courier New`.

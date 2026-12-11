@@ -173,7 +173,7 @@ pub fn text(file: &Path, json_output: bool) -> Result<()> {
         let mut paragraphs = Vec::new();
         let mut joining = Vec::new();
         for (body_index, content) in document.body.content.iter().enumerate() {
-            match content {
+            match content.as_ref() {
                 BodyContent::Paragraph(paragraph) => {
                     joining.push(paragraph.as_ref());
                     if !document.body.accepted_paragraph_joins_next(body_index) {
@@ -373,6 +373,7 @@ fn converted_story_parts(stories: &[StoryText]) -> Vec<(StoryKind, &str, Vec<&st
 }
 
 /// Append the stories after the Markdown body, each part under a bold label.
+/// Story text and part names are escaped as the body writer escapes its text.
 fn push_markdown_stories(markdown: &mut String, stories: &[StoryText]) {
     let parts = converted_story_parts(stories);
     if parts.is_empty() {
@@ -389,10 +390,14 @@ fn push_markdown_stories(markdown: &mut String, stories: &[StoryText]) {
         markdown.push_str("---\n\n");
     }
     for (kind, part_name, texts) in parts {
-        markdown.push_str(&format!("**{}** ({part_name})\n\n", story_kind_name(kind)));
+        markdown.push_str(&format!(
+            "**{}** ({})\n\n",
+            story_kind_name(kind),
+            rdocx_html::escape_markdown_text(part_name)
+        ));
         for text in texts.iter().map(|text| text.trim()) {
             if !text.is_empty() {
-                markdown.push_str(text);
+                markdown.push_str(&rdocx_html::escape_markdown_text(text));
                 markdown.push_str("\n\n");
             }
         }
@@ -439,7 +444,7 @@ pub fn layout(
         .unwrap_or_default();
     let refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let layout = if refs.is_empty() {
         if system_fonts {
@@ -850,7 +855,7 @@ pub fn convert(
         .unwrap_or_default();
     let font_refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let output_path = match output {
         Some(p) => p.to_path_buf(),
@@ -1164,7 +1169,7 @@ fn diff_streams(file: &Path, doc: &Document) -> Result<(Vec<DiffStream>, Vec<Str
     let mut cells = Vec::new();
     let mut table_number = 0;
     for (body_index, content) in document.body.content.iter().enumerate() {
-        if let BodyContent::Table(table) = content {
+        if let BodyContent::Table(table) = content.as_ref() {
             table_number += 1;
             let mut paragraphs = Vec::new();
             collect_table_paragraphs(body_index, &[], table, &mut paragraphs);
@@ -2324,7 +2329,7 @@ pub fn render(
         .unwrap_or_default();
     let font_refs = fonts
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let render_options = rdocx::RenderOptions {
         revision_view: options.revision_view,

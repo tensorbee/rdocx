@@ -1,0 +1,35 @@
+# F358 Q370 common tests, source pass 1
+
+Defects: 2. Smells: 0. Nitpicks: 0.
+
+Disposition: return for the two bounded observer corrections before selecting these tests as the common Before/Fixed generation. Current construction and intended primary frontiers are meaningful, but the observer does not yet prove the promised full line sequence and explicit property serialization. No production fix, source lease, compiler/test result, semantic RED or Q370 closure is claimed. The reviewer did not author these tests.
+
+## D1: filtered vectors do not prove the pre-recognition complex sequence
+
+`.claude/scratch/F-X358-q370-common-tests-prep-20261120/prepared-text.rs:32457` collects markers, instructions and text into independent filtered vectors. It checks begin/separate/end order inside the marker vector, but not the instruction/result positions relative to those markers or the neighboring text positions relative to the Field boundary. The observer retains event order in rows, but these assertions discard that relationship.
+
+For example, line events begin, separate, instruction, result, end produce the same asserted vectors as begin, instruction, separate, result, end. This is a static consequence of the filtering, not a candidate execution. The canonical current projector accepts instruction text only before separation at `.claude/scratch/F-X358-q370-common-tests-prep-20261120/before-text.rs:15747`, so the distinction is semantic.
+
+This matters specifically to the imported body's first-stage contract. At `.claude/scratch/F-X358-q370-common-tests-prep-20261120/prepared-text.rs:32588`, the two line assertions are the positive preservation premises immediately before the expected current rt typed-count failure. The later reopen checks can reject malformed output on a prospective Fixed run, but they are unreached on that intended Before failure. They therefore cannot establish that the imported raw complex sequence was semantically preserved before reporting recognition RED. The required actual sequence is explicit at `.claude/scratch/F-X358-ordinary-native-closure-20261120/Q370-COMMON-REGRESSION-CONTRACT.md:51` and the imported preservation boundary at `:78`.
+
+Compare the actual ordered, qualified line-event stream, including begin/instruction/separate/result/end and authored neighboring text, rather than only its projections. Retain the separate begin-count assertion first so authored missing-begin remains the intended Before frontier. Add observer qualification negatives that move instruction/result across the markers, without changing production or manufacturing a Field carrier. This finding does not assert that all three complete bodies would falsely pass every malformed sequence.
+
+## D2: explicit RubyPr child order and values are not observed
+
+`.claude/scratch/F-X358-q370-common-tests-prep-20261120/prepared-text.rs:32398` records only the Ruby-level rubyPr/rt/rubyBase child entries. Its final order assertion at `:32448` compares those three outer children. No rows record qualified rubyAlign/hps/hpsRaise/hpsBaseText/lid/dirty children or their val attributes. The authored helper supplies those values at `:32510`, but that establishes input construction, not their emitted order or preservation.
+
+The imported body's property check is only properties().is_some() at `.claude/scratch/F-X358-q370-common-tests-prep-20261120/prepared-text.rs:32582`. None of the three reached reopen sections compares actual Ruby properties. Thus an output with changed hps or missing dirty can leave original/held model equality, accepted text, Field instruction/cache and current reopen assertions unchanged. Reordering property children is also invisible to the observer. This does not prove the explicit serialization order required at `.claude/scratch/F-X358-ordinary-native-closure-20261120/Q370-COMMON-REGRESSION-CONTRACT.md:51`.
+
+Observe the actual Word-qualified property child order and decoded qualified val attributes against the explicit fixture values. Include negative qualification for omitted, changed, reordered and wrongly qualified property data. Compare actual reopened properties when those assertions are reached. Preserve the intended authored missing-marker frontier and the imported preservation-before-typed-count frontier, with earlier malformed-property failures reported honestly.
+
+## Authenticated scope and sound existing premises
+
+All 25 listed members and lengths authenticate to manifest `ec15099de0f75e4afa46a1f8de24e60e47c65ea57ec466dd030cce8dc0d66b32`. Complete Before text hashes4da428ea and prepared text hashes `e642dc979e7d8073e9f03de4daa0b48d5393c8d678000f7dee44ce95bf1daeba`. Removing the one ADDITION restores all original bytes. Independently interpreted actual forward/inverse unified diffs for both retained generations, reconstructing their complete counterparts. The actual prefix/suffix hashes and all three per-body hashes match TEST-PROOF. The 5,567-entry inventories differ only at the prospective text.rs entry. The actual current four source snapshots match their declared pins. See `.claude/scratch/F-X358-q370-common-tests-prep-20261120/MANIFEST.json:2` and `TEST-PROOF.json:2`.
+
+Exactly three test bodies are added in the existing module. All original production and test bytes, including every preserved20 selector's existing function, remain intact. Generation1 is retained, and the final addition differs by the three explicit pre-write held equality assertions, retaining all post-write equality. No generation has been compiled or executed. See `.claude/scratch/F-X358-q370-common-tests-prep-20261120/GENERATION1/ADDITION.txt:175` and final `ADDITION.txt:175`.
+
+The actual authored Field::from_raw Complex construction, Ruby COW accessors and complete property values use current APIs. The base/rt setups remain distinct and have actual model/display/cache/held premises before ordinary writer success. Their missing markers cannot be recovered from an authored imported raw baseline. The imported full literal has no placeholders, and its first intended typed-count check is after the ordinary output assertions. Its lack of typed recognition is not described as imported byte loss. The real fragment wrapper supplies inherited Word namespace context, and the ASCII-local Text observer does not claim a general entity decoder. No new projection type, default registry, private span/ordered owner, origin or Source allowance is used.
+
+The same sealed corrected common generation must later be retained on Before and Fixed. Constructor, compiler, resource, namespace, property or earlier preservation feedback is not the intended semantic RED. Scalar/lock/scoped/simple secondary cases remain explicitly deferred at `.claude/scratch/F-X358-q370-common-tests-prep-20261120/HANDOVER.md:17`, without manufactured setup or runtime credit. Existing20 evidence is not invalidated or expanded by this review. Full B1-B4 and Native/export/default/geometry/final acceptance remain pending.
+
+Only this report was written. Review ends without remediation.

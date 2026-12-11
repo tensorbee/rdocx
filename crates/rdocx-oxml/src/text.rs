@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
-use quick_xml::name::{Namespace, ResolveResult};
+use quick_xml::name::{Namespace, QName, ResolveResult};
 use quick_xml::{NsReader, Reader, Writer, XmlVersion};
 
 use crate::content_control::{CT_Sdt, SdtContent, SdtOwner};
@@ -48,17 +48,13 @@ pub(crate) fn validate_word_owner_fragment(xml: &[u8], root: &[u8], checked: boo
     let mut buffer = Vec::new();
     loop {
         let (namespace, event) = reader.read_resolved_event_into(&mut buffer)?;
+        admit_story_event(&event)?;
         let word = matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == crate::namespace::W_NS.as_bytes()
             || std::str::from_utf8(uri).ok().and_then(|uri| quick_xml::escape::unescape(uri).ok()).is_some_and(|uri| uri == crate::namespace::W_NS));
         let mut modeled = word && stack.last().is_none_or(|frame| frame.name.is_some());
         let mut property_leaf = false;
         let mut sdt_owner = stack.last().and_then(|frame| frame.sdt_owner);
         match event {
-            Event::DocType(_) => {
-                return Err(OxmlError::InvalidValue(
-                    "element XML cannot contain a DTD or entity declaration".into(),
-                ));
-            }
             Event::Start(ref element) | Event::Empty(ref element) => {
                 let name = element.local_name();
                 let local = name.as_ref();
@@ -362,6 +358,9 @@ thread_local! {
     pub(crate) static SIMPLE_SELECTOR_FOLD_EVENTS: Cell<usize> = const { Cell::new(0) };
     pub(crate) static SIMPLE_SELECTOR_REUSES: Cell<usize> = const { Cell::new(0) };
     pub(crate) static SIMPLE_SELECTOR_SCANS: Cell<usize> = const { Cell::new(0) };
+    // Expanded names compared or hashed by the duplicate attribute check,
+    // including the names moved into the set when it starts hashing.
+    static ATTRIBUTE_DUPLICATE_PROBES: Cell<usize> = const { Cell::new(0) };
 }
 
 static NEXT_FIELD_SOURCE_ID: AtomicU64 = AtomicU64::new(1);
@@ -378,17 +377,56 @@ pub(crate) const ROOT_WP_BINDING: u8 = 4;
 thread_local! {
     static ROOT_BINDINGS: Cell<u8> = const { Cell::new(0) };
     static EMITTED_BINDINGS: RefCell<Option<Rc<EmittedBindings>>> = const { RefCell::new(None) };
+    static PROTECTED_NON_WORD_PREFIXES: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
     #[cfg(test)]
     static RUN_METADATA_VISITS: Cell<usize> = const { Cell::new(0) };
 }
 
+/// Guard keeping non-Word namespace prefixes that a post-writer will rebind on
+/// an enclosing modeled owner protected from redundant-declaration omission.
+#[doc(hidden)]
+pub struct ProtectedNonWordNamespaceScope(Vec<String>);
+
+impl Drop for ProtectedNonWordNamespaceScope {
+    fn drop(&mut self) {
+        let previous = std::mem::take(&mut self.0);
+        PROTECTED_NON_WORD_PREFIXES.with(|slot| *slot.borrow_mut() = previous);
+    }
+}
+
+/// Protect non-Word prefixes from redundant-declaration omission for the scope
+/// of this guard (merged with any active outer guard and restored on drop).
+#[doc(hidden)]
+pub fn protect_non_word_namespace_prefixes(
+    prefixes: Vec<String>,
+) -> ProtectedNonWordNamespaceScope {
+    PROTECTED_NON_WORD_PREFIXES.with(|slot| {
+        let mut active = slot.borrow_mut();
+        let previous = active.clone();
+        for prefix in prefixes {
+            if !prefix.is_empty() && prefix != "w" && !active.iter().any(|known| known == &prefix) {
+                active.push(prefix);
+            }
+        }
+        ProtectedNonWordNamespaceScope(previous)
+    })
+}
+
+fn is_protected_non_word_prefix(prefix: &str) -> bool {
+    prefix != "w"
+        && PROTECTED_NON_WORD_PREFIXES.with(|slot| slot.borrow().iter().any(|p| p == prefix))
+}
+
 /// Keep part-root guarantees in scope only while that part is serialized.
 /// Nested serializations restore the caller's guarantees, including on unwind.
+#[derive(Clone)]
 struct EmittedBindings {
     parent: Option<Rc<EmittedBindings>>,
     local: Vec<(String, String)>,
     omission_policy: u8,
     late_w14: bool,
+    // Operation-local namespace data from an actually decoded complete root record.
+    paragraph_frame: Option<Rc<Vec<(String, String)>>>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -398,6 +436,16 @@ pub(crate) enum XmlWriteRole {
 }
 
 pub(crate) struct RootBindingScope(u8, Option<Rc<EmittedBindings>>);
+
+impl RootBindingScope {
+    pub(crate) fn retain_paragraph_frame(&mut self, frame: Rc<Vec<(String, String)>>) {
+        EMITTED_BINDINGS.with(|current| {
+            if let Some(current) = current.borrow_mut().as_mut() {
+                Rc::make_mut(current).paragraph_frame = Some(frame);
+            }
+        });
+    }
+}
 
 pub(crate) fn root_binding_scope(bindings: u8) -> RootBindingScope {
     RootBindingScope(
@@ -436,7 +484,7 @@ fn emitted_scope(
     late_w14: bool,
     policy: u8,
 ) -> Result<RootBindingScope> {
-    let mut local = raw_namespace_declarations(start)?;
+    let mut local = raw_namespace_declarations(start, None)?;
     if replace && !local.iter().any(|(prefix, _)| prefix.is_empty()) {
         local.push((String::new(), String::new()));
     }
@@ -479,6 +527,7 @@ fn install_emitted_scope(
         local,
         omission_policy: policy,
         late_w14,
+        paragraph_frame: None,
     });
     let guard = RootBindingScope(ROOT_BINDINGS.with(Cell::get), previous);
     EMITTED_BINDINGS.with(|current| *current.borrow_mut() = Some(frame));
@@ -506,6 +555,97 @@ pub(crate) fn emitted_bindings() -> EmittedBindingSnapshot {
 }
 
 impl EmittedBindingSnapshot {
+    pub(crate) fn is_active(&self) -> bool {
+        self.0.is_some()
+    }
+
+    pub(crate) fn publication_word_name(&self) -> Result<GeneratedWordName<'_>> {
+        if self.paragraph_frame().is_some() {
+            generated_word_name_in_actual_frame(&self.genuine_bindings_for(&[]))
+        } else {
+            Ok(GeneratedWordName::fixed("w"))
+        }
+    }
+
+    pub(crate) fn paragraph_frame(&self) -> Option<&Rc<Vec<(String, String)>>> {
+        let mut next = self.0.as_deref();
+        while let Some(frame) = next {
+            if let Some(original) = &frame.paragraph_frame {
+                return Some(original);
+            }
+            next = frame.parent.as_deref();
+        }
+        None
+    }
+
+    // This view reports actual emitted declarations, not the legacy implicit w.
+    pub(crate) fn genuine_bindings_for(&self, raw: &[u8]) -> Vec<(&str, &str)> {
+        let mut scope = Vec::new();
+        let mut next = self.0.as_deref();
+        while let Some(frame) = next {
+            for (prefix, namespace) in frame.local.iter().rev() {
+                if !scope.iter().any(|(known, _)| *known == prefix.as_str()) {
+                    scope.push((prefix.as_str(), namespace.as_str()));
+                }
+            }
+            next = frame.parent.as_deref();
+        }
+        if !scope.iter().any(|(prefix, _)| *prefix == "w14")
+            && self.guarantees_w14_name()
+            && uses_w14_qualified_name(raw)
+        {
+            scope.push(("w14", W14_NS));
+        }
+        scope
+    }
+
+    pub(crate) fn retained_raw_bindings_for(&self, raw: &[u8]) -> Vec<(&str, &str)> {
+        if self.paragraph_frame().is_some() {
+            self.genuine_bindings_for(raw)
+        } else {
+            self.bindings_for(raw)
+        }
+    }
+
+    // Source callers supply an actual parent frame. It overrides only legacy
+    // defaults, while declarations emitted by the current writer stay nearer.
+    pub(crate) fn source_destination_bindings_for<'a>(
+        &'a self,
+        raw: &[u8],
+        source_context: Option<&'a [(&'a str, &'a str)]>,
+    ) -> Vec<(&'a str, &'a str)> {
+        let mut destination = if self.paragraph_frame().is_some() {
+            Vec::new()
+        } else {
+            self.bindings_for(raw)
+        };
+        for (prefix, uri) in source_context.unwrap_or(&[]) {
+            destination.retain(|(known, _)| known != prefix);
+            destination.push((prefix, uri));
+        }
+        for (prefix, uri) in self.genuine_bindings_for(raw) {
+            destination.retain(|(known, _)| *known != prefix);
+            destination.push((prefix, uri));
+        }
+        destination
+    }
+
+    pub(crate) fn namespace_for_parts(&self, stem: &str, suffix: &str) -> Option<&str> {
+        let mut next = self.0.as_deref();
+        while let Some(frame) = next {
+            if let Some((_, namespace)) = frame
+                .local
+                .iter()
+                .rev()
+                .find(|(prefix, _)| prefix.strip_prefix(stem) == Some(suffix))
+            {
+                return Some(namespace);
+            }
+            next = frame.parent.as_deref();
+        }
+        None
+    }
+
     pub(crate) fn has_foreign_word_binding(&self) -> bool {
         let mut next = self.0.as_deref();
         while let Some(frame) = next {
@@ -596,7 +736,7 @@ enum GeneratedWordPrefix<'a> {
 #[derive(Clone, Copy)]
 pub(crate) struct GeneratedWordName<'a> {
     prefix: GeneratedWordPrefix<'a>,
-    declaration: bool,
+    pub(crate) declaration: bool,
 }
 
 impl<'a> GeneratedWordName<'a> {
@@ -607,7 +747,7 @@ impl<'a> GeneratedWordName<'a> {
         }
     }
 
-    fn prefix_len(&self) -> usize {
+    pub(crate) fn prefix_len(&self) -> usize {
         match self.prefix {
             GeneratedWordPrefix::Existing(prefix) => prefix.len(),
             GeneratedWordPrefix::Fresh(seed, 0) => seed.len(),
@@ -617,13 +757,162 @@ impl<'a> GeneratedWordName<'a> {
         }
     }
 
-    fn render(&self) -> String {
+    pub(crate) fn render(&self) -> String {
         match self.prefix {
             GeneratedWordPrefix::Existing(prefix) => prefix.to_owned(),
             GeneratedWordPrefix::Fresh(seed, 0) => seed.to_owned(),
             GeneratedWordPrefix::Fresh(seed, index) => format!("{seed}{index}"),
         }
     }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct PropertyReplayContext<'a> {
+    pub(crate) role: XmlWriteRole,
+    pub(crate) original: Option<&'a [(&'a str, &'a str)]>,
+    pub(crate) foreign_word_namespace: Option<&'a str>,
+    pub(crate) emission: Option<&'a FieldXmlEmission>,
+}
+
+impl PropertyReplayContext<'_> {
+    pub(crate) fn scoped_publication(&self) -> bool {
+        self.role == XmlWriteRole::Publication && self.original.is_some()
+    }
+
+    pub(crate) fn check_raw(&self, raw: &[u8]) -> Result<()> {
+        if self.scoped_publication() {
+            let destination = emitted_bindings();
+            check_raw_namespace_meaning(
+                raw,
+                self.original.expect("scoped original"),
+                &destination.genuine_bindings_for(raw),
+            )?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn write_raw<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        raw: &[u8],
+    ) -> Result<()> {
+        self.write_raw_in(writer, raw, false)
+    }
+
+    pub(crate) fn write_ppr_raw<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        raw: &[u8],
+    ) -> Result<()> {
+        self.write_raw_in(writer, raw, true)
+    }
+
+    fn write_raw_in<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        raw: &[u8],
+        strip_mid_tag_word: bool,
+    ) -> Result<()> {
+        let (produced, prepaid) =
+            prepare_raw_with_word_override_in(raw, self.foreign_word_namespace, self.emission)?;
+        self.check_raw(&produced)?;
+        let word_stripped = if strip_mid_tag_word && self.foreign_word_namespace.is_none() {
+            without_publication_word_declaration(&produced, self.role)?
+        } else {
+            Cow::Borrowed(produced.as_ref())
+        };
+        let stripped = without_publication_redundant_declarations(&word_stripped, self.role)?;
+        let _transport = self
+            .emission
+            .filter(|_| prepaid)
+            .map(|emission| emission.prepaid_xml_transport(&stripped))
+            .transpose()?;
+        writer.get_mut().write_all(&stripped)?;
+        Ok(())
+    }
+}
+
+pub(crate) fn scoped_property_names(role: XmlWriteRole) -> bool {
+    role == XmlWriteRole::Publication && emitted_bindings().paragraph_frame().is_some()
+}
+
+// The start contains the actual final declarations. Only the supplied real
+// retained attributes are checked, not generated Word attributes on that start.
+pub(crate) fn check_retained_property_attributes(
+    start: &BytesStart<'_>,
+    retained: &[(String, String)],
+    original: &[(&str, &str)],
+    destination: &[(&str, &str)],
+) -> Result<()> {
+    fn namespace<'a>(prefix: &str, bindings: &[(&str, &'a str)]) -> Option<&'a str> {
+        if prefix == "xml" {
+            Some("http://www.w3.org/XML/1998/namespace")
+        } else {
+            bindings
+                .iter()
+                .find(|(known, _)| *known == prefix)
+                .map(|(_, uri)| *uri)
+        }
+    }
+    let local = raw_namespace_declarations(start, None)?;
+    let mut before = original.to_vec();
+    let mut after = destination.to_vec();
+    for (prefix, uri) in &local {
+        let key = if prefix.is_empty() {
+            "xmlns".to_owned()
+        } else {
+            format!("xmlns:{prefix}")
+        };
+        if retained.iter().any(|(name, _)| *name == key) {
+            before.retain(|(known, _)| *known != prefix);
+            before.push((prefix, uri));
+        }
+        after.retain(|(known, _)| *known != prefix);
+        after.push((prefix, uri));
+    }
+    for (name, value) in retained {
+        if name == "xmlns" || name.starts_with("xmlns:") {
+            continue;
+        }
+        let mut matches = 0;
+        for attribute in start.attributes() {
+            let attribute = attribute?;
+            if attribute.key.as_ref() != name.as_bytes() {
+                continue;
+            }
+            matches += 1;
+            if attribute.value.as_ref() != value.as_bytes() {
+                return Err(OxmlError::InvalidValue(
+                    "retained property attribute bytes would change".into(),
+                ));
+            }
+            let prefix = name.split_once(':').map(|(prefix, _)| prefix);
+            let old = prefix.and_then(|prefix| namespace(prefix, &before));
+            let new = prefix.and_then(|prefix| namespace(prefix, &after));
+            if old != new {
+                return Err(OxmlError::InvalidValue(
+                    "retained raw XML namespace meaning would change".into(),
+                ));
+            }
+            let decoded =
+                attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
+            for dependency in
+                root_attribute_value_prefixes(old, attribute.key.local_name().as_ref(), &decoded)
+            {
+                if namespace(dependency, &before) != namespace(dependency, &after) {
+                    return Err(OxmlError::InvalidValue(
+                        "retained raw XML namespace meaning would change".into(),
+                    ));
+                }
+            }
+        }
+        if matches != 1 {
+            return Err(OxmlError::InvalidValue(
+                "retained property attribute occurrence would change".into(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn generated_word_name<'a>(
@@ -667,6 +956,22 @@ pub(crate) fn generated_word_name<'a>(
     })
 }
 
+fn generated_word_name_in_actual_frame<'a>(
+    bindings: &[(&'a str, &str)],
+) -> Result<GeneratedWordName<'a>> {
+    if !bindings.contains(&("w", crate::namespace::W_NS))
+        && let Some((prefix, _)) = bindings
+            .iter()
+            .find(|(prefix, uri)| !prefix.is_empty() && *uri == crate::namespace::W_NS)
+    {
+        return Ok(GeneratedWordName {
+            prefix: GeneratedWordPrefix::Existing(prefix),
+            declaration: false,
+        });
+    }
+    generated_word_name(bindings)
+}
+
 pub(crate) fn generated_word_start<'name>(
     start: BytesStart<'name>,
     original: &[String],
@@ -686,16 +991,22 @@ pub(crate) fn generated_word_start_in<'name>(
     let snapshot = emitted_bindings();
     let mut bindings = if role == XmlWriteRole::Source {
         source_context.map_or_else(|| field_scope_bindings(original), |scope| scope.to_vec())
+    } else if snapshot.paragraph_frame().is_some() {
+        snapshot.genuine_bindings_for(&[])
     } else {
         snapshot.bindings()
     };
-    let declarations = raw_namespace_declarations(&start)?;
+    let declarations = raw_namespace_declarations(&start, None)?;
     for (prefix, namespace) in &declarations {
         bindings.retain(|(known, _)| *known != prefix);
         bindings.push((prefix, namespace));
     }
     let word = crate::namespace::W_NS;
-    let plan = generated_word_name(&bindings)?;
+    let plan = if snapshot.paragraph_frame().is_some() {
+        generated_word_name_in_actual_frame(&bindings)?
+    } else {
+        generated_word_name(&bindings)?
+    };
     let local_name = start.local_name();
     let local = std::str::from_utf8(local_name.as_ref())?;
     let name_len = plan
@@ -735,7 +1046,7 @@ pub(crate) fn restore_generated_word_binding(start: &mut BytesStart<'_>) -> Resu
 }
 
 fn needs_generated_word_binding(start: &BytesStart<'_>) -> Result<bool> {
-    let local = raw_namespace_declarations(start)?;
+    let local = raw_namespace_declarations(start, None)?;
     let snapshot = emitted_bindings();
     Ok(!local.iter().any(|(prefix, _)| prefix == "w") && snapshot.has_foreign_word_binding())
 }
@@ -744,10 +1055,86 @@ fn namespace_declaration(name: &[u8]) -> bool {
     name == b"xmlns" || name.starts_with(b"xmlns:")
 }
 
-pub(crate) fn root_attribute_namespace<'a>(
+/// The shared admission check of one story event: no story element may
+/// contain a document type or entity declaration.
+pub(crate) fn admit_story_event(event: &Event<'_>) -> Result<()> {
+    match event {
+        Event::DocType(_) => Err(OxmlError::InvalidValue(
+            "element XML cannot contain a DTD or entity declaration".into(),
+        )),
+        _ => Ok(()),
+    }
+}
+
+/// The shared admission check applied to a whole story part, the reply's
+/// guard on namespace resolution and parent marker visibility. It refuses a
+/// part that is not valid UTF-8, which covers every element name, attribute
+/// key, namespace declaration prefix, text, comment, CDATA section,
+/// reference, processing instruction and XML declaration. One
+/// namespace-resolving tokenizer pass then refuses at the first tokenizer or
+/// namespace binding error, the first event [`admit_story_event`] refuses and
+/// the first start or self-closing element [`admit_element_attributes`]
+/// refuses. The typed read applies those two functions too, the attribute
+/// check to paragraph and run roots only.
+///
+/// It is not stricter than the typed read on its own. The pass resolves a
+/// prefix through `NsReader`, which binds the raw declaration value, while
+/// the typed read applies XML 1.0 attribute value normalization to it, which
+/// resolves references and turns a literal TAB, LF or CR, and a CR LF pair,
+/// into a space. So prefixes declared as `urn:x` and `urn:&#120;`, or as
+/// `urn:x y` and `urn:x`, a TAB and `y`, give two expanded names here and
+/// one in the typed read, which refuses `q:a` beside `r:a` as a duplicate
+/// where this pass admits it. Normalization changes nothing else. So on
+/// success it returns whether a namespace declaration value, prefixed or
+/// default, holds a literal TAB, LF or CR, found in the same pass and only
+/// on an element whose raw attributes hold one, a check that saves cost and
+/// changes no answer, which nothing counts, and a caller that also
+/// refuses a declaration value holding `&` gets every duplicate expanded
+/// name refusal of the typed read, as rdocx's
+/// `story_source_needs_complete_read` does.
+#[doc(hidden)]
+pub fn admit_story_xml(xml: &[u8]) -> Result<bool> {
+    std::str::from_utf8(xml)?;
+    let whitespace = |byte: &u8| matches!(byte, b'\t' | b'\n' | b'\r');
+    let mut declares_whitespace = false;
+    let mut reader = NsReader::from_reader(xml);
+    loop {
+        let event = reader.read_event()?;
+        admit_story_event(&event)?;
+        match event {
+            Event::Start(element) | Event::Empty(element) => {
+                admit_element_attributes(
+                    &element,
+                    |name| match reader.resolver().resolve_attribute(QName(name)).0 {
+                        ResolveResult::Bound(namespace) => {
+                            std::str::from_utf8(namespace.into_inner()).ok()
+                        }
+                        _ => None,
+                    },
+                    |_, _, _, _| Ok(()),
+                )?;
+                declares_whitespace = declares_whitespace
+                    || element.attributes_raw().iter().any(whitespace)
+                        && element.attributes().flatten().any(|attribute| {
+                            namespace_declaration(attribute.key.0)
+                                && attribute.value.iter().any(whitespace)
+                        });
+            }
+            Event::Eof => return Ok(declares_whitespace),
+            // admit_story_event has refused a document type declaration, and
+            // the UTF-8 check above covers every other payload.
+            _ => {}
+        }
+    }
+}
+
+/// The namespace of a qualified attribute `name`, the `xml` namespace for
+/// the `xml` prefix and otherwise what `namespace_of` binds the full name's
+/// prefix to. An unqualified name has none, and an unbound prefix refuses.
+fn attribute_namespace<'n>(
     name: &[u8],
-    bindings: &[(&str, &'a str)],
-) -> Result<Option<&'a str>> {
+    namespace_of: &impl Fn(&[u8]) -> Option<&'n str>,
+) -> Result<Option<&'n str>> {
     let Some(separator) = name.iter().position(|byte| *byte == b':') else {
         return Ok(None);
     };
@@ -755,16 +1142,84 @@ pub(crate) fn root_attribute_namespace<'a>(
     if prefix == b"xml" {
         return Ok(Some("http://www.w3.org/XML/1998/namespace"));
     }
-    bindings
-        .iter()
-        .find(|(candidate, _)| candidate.as_bytes() == prefix)
-        .map(|(_, namespace)| Some(*namespace))
-        .ok_or_else(|| {
-            OxmlError::InvalidValue(format!(
-                "root attribute prefix `{}` is unbound",
-                String::from_utf8_lossy(prefix)
-            ))
-        })
+    namespace_of(name).map(Some).ok_or_else(|| {
+        OxmlError::InvalidValue(format!(
+            "root attribute prefix `{}` is unbound",
+            String::from_utf8_lossy(prefix)
+        ))
+    })
+}
+
+/// Whether `key` repeats an expanded name already admitted, and records it.
+/// Below `LINEAR_ATTRIBUTES` names it scans `expanded`, which is cheaper than
+/// hashing for the few attributes most elements have. From that many on the
+/// names move to `hashed`, so an element with many attributes is checked in
+/// linear time.
+/// Every duplicate check of `admit_element_attributes` goes through it, so
+/// tests count the names it compares or hashes.
+fn repeats_expanded_name<'n, 'k>(
+    expanded: &mut Vec<(Option<&'n str>, &'k [u8])>,
+    hashed: &mut HashSet<(Option<&'n str>, &'k [u8])>,
+    key: (Option<&'n str>, &'k [u8]),
+) -> bool {
+    const LINEAR_ATTRIBUTES: usize = 16;
+    if expanded.len() < LINEAR_ATTRIBUTES {
+        #[cfg(test)]
+        ATTRIBUTE_DUPLICATE_PROBES.with(|probes| probes.set(probes.get() + expanded.len()));
+        let duplicate = expanded.contains(&key);
+        expanded.push(key);
+        return duplicate;
+    }
+    #[cfg(test)]
+    ATTRIBUTE_DUPLICATE_PROBES.with(|probes| probes.set(probes.get() + 1));
+    if hashed.is_empty() {
+        #[cfg(test)]
+        ATTRIBUTE_DUPLICATE_PROBES.with(|probes| probes.set(probes.get() + expanded.len()));
+        hashed.extend(expanded.iter().copied());
+    }
+    !hashed.insert(key)
+}
+
+/// The shared admission check of one element's attributes. The typed read
+/// applies it to each paragraph and run root, and the reply's tokenizer pass
+/// to every element of a story part, so the two cannot drift.
+///
+/// Each attribute must be well formed and its value must decode with
+/// `decoded_and_normalized_value`. A namespace declaration is checked for
+/// nothing more. Every other attribute must have a UTF-8 name and an
+/// expanded name no earlier attribute has. An unprefixed attribute has no
+/// namespace. The `xml` prefix resolves to the XML namespace without
+/// `namespace_of`, and any other prefix must be one that `namespace_of`
+/// binds, given the full qualified name. In
+/// document order, each admitted attribute is passed to `admitted` with its
+/// name, decoded value, namespace and local name before the next is checked.
+pub(crate) fn admit_element_attributes<'n>(
+    start: &BytesStart<'_>,
+    namespace_of: impl Fn(&[u8]) -> Option<&'n str>,
+    mut admitted: impl FnMut(&str, Cow<'_, str>, Option<&'n str>, &[u8]) -> Result<()>,
+) -> Result<()> {
+    let mut expanded = Vec::<(Option<&'n str>, &[u8])>::new();
+    let mut hashed = HashSet::<(Option<&'n str>, &[u8])>::new();
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        let name = attribute.key.0;
+        let value =
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
+        if namespace_declaration(name) {
+            continue;
+        }
+        let namespace = attribute_namespace(name, &namespace_of)?;
+        let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
+        let key = (namespace, local);
+        if repeats_expanded_name(&mut expanded, &mut hashed, key) {
+            return Err(OxmlError::InvalidValue(format!(
+                "duplicate expanded root attribute `{}`",
+                String::from_utf8_lossy(local)
+            )));
+        }
+        admitted(std::str::from_utf8(name)?, value, namespace, local)?;
+    }
+    Ok(())
 }
 
 /// Prefix dependencies of the known namespace-valued root attributes.
@@ -803,49 +1258,41 @@ pub(crate) struct RootAttributePlan {
 impl RootAttributePlan {
     pub(crate) fn read(start: &BytesStart<'_>, bindings: &[(&str, &str)]) -> Result<Self> {
         let mut attributes = Vec::new();
-        let mut expanded = HashSet::new();
         let mut used_prefixes = Vec::new();
-        for attribute in start.attributes() {
-            let attribute = attribute?;
-            let name = attribute.key.as_ref();
-            let value =
-                attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
-            // A namespace declaration is not retained for its own sake. The loop
-            // below re-declares exactly the prefixes these attributes use, and the
-            // alias machinery declares the rest on the elements that use them, so
-            // recording a declaration here would emit it twice.
-            if namespace_declaration(name) {
-                continue;
-            }
+        let namespace_of = |name: &[u8]| {
+            let prefix = &name[..name.iter().position(|byte| *byte == b':').unwrap_or(0)];
+            bindings
+                .iter()
+                .find(|(candidate, _)| candidate.as_bytes() == prefix)
+                .map(|(_, namespace)| *namespace)
+        };
+        // A namespace declaration is not retained for its own sake. The loop
+        // below re-declares exactly the prefixes these attributes use, and the
+        // alias machinery declares the rest on the elements that use them, so
+        // recording a declaration here would emit it twice.
+        admit_element_attributes(start, namespace_of, |name, value, namespace, local| {
             let value = value.into_owned();
-            let namespace = root_attribute_namespace(name, bindings)?;
-            let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
             for prefix in root_attribute_value_prefixes(namespace, local, &value) {
                 if prefix == "xml" || !bindings.iter().any(|(bound, _)| *bound == prefix) {
                     continue;
                 }
                 if !used_prefixes
                     .iter()
-                    .any(|candidate| candidate == prefix.as_bytes())
+                    .any(|candidate: &Vec<u8>| candidate == prefix.as_bytes())
                 {
                     used_prefixes.push(prefix.as_bytes().to_vec());
                 }
             }
-            if !expanded.insert((namespace, local.to_vec())) {
-                return Err(OxmlError::InvalidValue(format!(
-                    "duplicate expanded root attribute `{}`",
-                    String::from_utf8_lossy(local)
-                )));
-            }
-            if let Some(separator) = name.iter().position(|byte| *byte == b':')
-                && let prefix = &name[..separator]
+            if let Some(separator) = name.bytes().position(|byte| byte == b':')
+                && let prefix = &name.as_bytes()[..separator]
                 && prefix != b"xml"
                 && !used_prefixes.iter().any(|candidate| candidate == prefix)
             {
                 used_prefixes.push(prefix.to_vec());
             }
-            attributes.push((std::str::from_utf8(name)?.to_owned(), value));
-        }
+            attributes.push((name.to_owned(), value));
+            Ok(())
+        })?;
         Ok(Self {
             attributes,
             used_prefixes,
@@ -937,7 +1384,7 @@ fn retain_foreign_word_alias_declaration(
     root: &BytesStart<'_>,
     word_prefixes: &[String],
 ) -> Result<Vec<u8>> {
-    let declarations = raw_namespace_declarations(root)?;
+    let declarations = raw_namespace_declarations(root, None)?;
     if !declarations
         .iter()
         .any(|(prefix, namespace)| prefix == "w" && namespace != crate::namespace::W_NS)
@@ -1008,31 +1455,12 @@ impl RootMergeAttribute<'_> {
             Self::Encoded(attribute) => {
                 Ok(attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, decoder)?)
             }
-            Self::Decoded { value, .. } => {
-                // The removed metadata writer emitted referenced whitespace as
-                // literal whitespace. Publication decoded that canonical record
-                // once more, while Source copied it verbatim. Use the same
-                // normalizer with only literal whitespace selected: decoded
-                // ampersands are plain text, not new entity references.
-                Ok(quick_xml::escape::normalize_attribute_value(
-                    value,
-                    1,
-                    |byte| matches!(*byte, b'\t' | b'\r' | b'\n'),
-                    |output, text, index, replacement| {
-                        output.push(replacement);
-                        index
-                            + if text.as_bytes()[index] == b'\r'
-                                && text.as_bytes().get(index + 1) == Some(&b'\n')
-                            {
-                                2
-                            } else {
-                                1
-                            }
-                    },
-                    |_| None,
-                )
-                .map_err(quick_xml::Error::from)?)
-            }
+            // The removed metadata writer is emulated here: Publication decoded
+            // the canonical record once more, while Source copied it verbatim.
+            // That record writes tab, line feed and carriage return as
+            // references, so the decode gives back the exact value. Decoded
+            // ampersands are plain text, not new entity references.
+            Self::Decoded { value, .. } => Ok(Cow::Borrowed(value)),
         }
     }
     fn push_source(
@@ -1042,7 +1470,9 @@ impl RootMergeAttribute<'_> {
     ) -> Result<()> {
         let value_len = match self {
             Self::Encoded(attribute) => attribute.value.len(),
-            Self::Decoded { value, .. } => escaped_source_len(value)?,
+            Self::Decoded { name, value } => {
+                escaped_attribute_value_len(std::str::from_utf8(name)?, value)?
+            }
         };
         let length = self
             .name()
@@ -1058,7 +1488,7 @@ impl RootMergeAttribute<'_> {
         match self {
             Self::Encoded(attribute) => target.push_attribute(attribute.clone()),
             Self::Decoded { name, value } => {
-                target.push_attribute((std::str::from_utf8(name)?, *value))
+                push_attribute_value(target, std::str::from_utf8(name)?, value)
             }
         }
         Ok(())
@@ -1225,8 +1655,13 @@ impl RootAttributePlan {
             visit(b" ");
             visit(name);
             visit(b"=\"");
+            let piece = if namespace_declaration(name) {
+                escaped_source_piece
+            } else {
+                escaped_attribute_piece
+            };
             for &byte in value.as_bytes() {
-                visit(escaped_source_piece(byte).unwrap_or(std::slice::from_ref(&byte)));
+                visit(piece(byte).unwrap_or(std::slice::from_ref(&byte)));
             }
             visit(b"\"");
         }
@@ -1392,8 +1827,24 @@ fn merge_root_attributes(
             }
         }
     }
+    let mut used_root_prefixes = HashSet::<String>::new();
+    if !foreign_bindings.is_empty() {
+        for attribute in input.attributes() {
+            let attribute = attribute?;
+            let lexical_name = std::str::from_utf8(attribute.name())?;
+            if lexical_name == "xmlns" || lexical_name.starts_with("xmlns:") {
+                continue;
+            }
+            if let Some((prefix, _)) = lexical_name.split_once(':') {
+                used_root_prefixes.insert(prefix.to_owned());
+            }
+        }
+    }
     let mut producer_prefixes = Vec::new();
-    for (foreign, namespace) in foreign_bindings {
+    for (foreign, namespace) in &foreign_bindings {
+        if !used_root_prefixes.contains(foreign.as_str()) {
+            continue;
+        }
         let mut suffix = 0usize;
         let prefix = loop {
             let prefix = if suffix == 0 {
@@ -1409,7 +1860,7 @@ fn merge_root_attributes(
             })?;
         };
         if let Some(emission) = emission {
-            let escaped = escaped_source_len(&namespace)?;
+            let escaped = escaped_source_len(namespace)?;
             let length = 6usize
                 .checked_add(prefix.len())
                 .and_then(|n| n.checked_add(4))
@@ -1420,14 +1871,14 @@ fn merge_root_attributes(
             emission.reserve_inner_xml(length)?;
         }
         target.push_attribute((format!("xmlns:{prefix}").as_str(), namespace.as_str()));
-        producer_prefixes.push((foreign, prefix));
+        producer_prefixes.push((foreign.clone(), prefix));
     }
     for attribute in input.attributes() {
         let attribute = attribute?;
         let name = attribute.name();
         let lexical_name = std::str::from_utf8(name)?;
         if lexical_name.strip_prefix("xmlns:").is_some_and(|prefix| {
-            producer_prefixes
+            foreign_bindings
                 .iter()
                 .any(|(foreign, _)| foreign == prefix)
         }) {
@@ -1495,7 +1946,10 @@ fn merge_root_attributes(
             } else {
                 Some(name.len())
             };
-            let escaped = escaped_source_len(&value)?;
+            let escaped = match producer {
+                Some(_) => escaped_attribute_len(&value)?,
+                None => escaped_attribute_value_len(name, &value)?,
+            };
             let length = key
                 .and_then(|n| n.checked_add(4))
                 .and_then(|n| n.checked_add(escaped))
@@ -1505,9 +1959,9 @@ fn merge_root_attributes(
             emission.reserve_inner_xml(length)?;
         }
         if let Some((prefix, local)) = producer {
-            target.push_attribute((format!("{prefix}:{local}").as_str(), value.as_ref()));
+            push_attribute_value(target, &format!("{prefix}:{local}"), &value);
         } else {
-            target.push_attribute((name, value.as_ref()));
+            push_attribute_value(target, name, &value);
         }
     }
     Ok(())
@@ -1587,7 +2041,7 @@ fn root_attribute_record_without_w14_identities(raw: &[u8]) -> Result<Option<Vec
     }
     let mut record = BytesStart::new(std::str::from_utf8(ROOT_ATTRIBUTES_ELEMENT)?);
     for (name, value) in &attributes {
-        record.push_attribute((name.as_str(), value.as_str()));
+        push_attribute_value(&mut record, name.as_str(), value.as_str());
     }
     // The record declares exactly the prefixes its attributes use, so a
     // declaration only the dropped identities used goes with them.
@@ -1598,7 +2052,7 @@ fn root_attribute_record_without_w14_identities(raw: &[u8]) -> Result<Option<Vec
                 .split_once(':')
                 .is_some_and(|(used, _)| used == prefix)
         }) {
-            record.push_attribute((name.as_str(), value.as_str()));
+            push_attribute_value(&mut record, name.as_str(), value.as_str());
         }
     }
     let mut writer = Writer::new(Vec::new());
@@ -1667,10 +2121,24 @@ fn uses_w14_qualified_name(xml: &[u8]) -> bool {
 }
 
 /// `CT_Text` — The text content of a run, with optional xml:space="preserve".
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 pub struct CT_Text {
     pub text: String,
     pub preserve_space: bool,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_Text {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(5, false, 0, 0);
+        let cloned = Self {
+            text: self.text.clone(),
+            preserve_space: self.preserve_space,
+        };
+        crate::document::note_model_clone(5, true, self.text.len(), 0);
+        cloned
+    }
 }
 
 impl CT_Text {
@@ -1940,7 +2408,11 @@ pub(crate) fn discard_checked_paragraph(paragraph: CT_P) {
                 {
                     pending.push(CheckedDiscard::Revision(Box::new(revision)));
                 }
+                // A payload still shared elsewhere stays owned there.
                 for content in body.content {
+                    let Some(content) = std::sync::Arc::into_inner(content) else {
+                        continue;
+                    };
                     match content {
                         crate::document::BodyContent::Paragraph(paragraph) => {
                             pending.push(CheckedDiscard::Paragraph(paragraph))
@@ -3501,6 +3973,8 @@ impl Drop for WordPayloadTransport<'_> {
 }
 
 struct NormalizedOutputWork {
+    property_validation_reads: usize,
+    property_validation_bytes: usize,
     allowance: usize,
     emitted: usize,
     refused: bool,
@@ -3869,6 +4343,8 @@ impl WordOperationWork {
             template_word_capture: None,
             template_field_registry: None,
             normalized_output: Arc::new(std::sync::Mutex::new(NormalizedOutputWork {
+                property_validation_reads: 0,
+                property_validation_bytes: 0,
                 allowance: 0,
                 emitted: 0,
                 refused: false,
@@ -5183,6 +5659,64 @@ fn append_escaped_source(output: &mut Vec<u8>, value: &str) {
     output.extend_from_slice(&value.as_bytes()[start..]);
 }
 
+// Attribute values. The pinned quick-xml selector plus tab, line feed and
+// carriage return as decimal references, because attribute value
+// normalization on read turns each literal one into a space. F-X312 writes
+// relationship values the same way. Namespace declaration values keep the
+// text selector, see `push_attribute_value`.
+fn escaped_attribute_piece(byte: u8) -> Option<&'static [u8]> {
+    match byte {
+        b'\t' => Some(b"&#9;"),
+        b'\n' => Some(b"&#10;"),
+        b'\r' => Some(b"&#13;"),
+        _ => escaped_source_piece(byte),
+    }
+}
+
+/// Bytes one attribute value occupies once `append_escaped_attribute` writes it.
+fn escaped_attribute_len(value: &str) -> Result<usize> {
+    value
+        .bytes()
+        .try_fold(0usize, |sum, byte| {
+            sum.checked_add(escaped_attribute_piece(byte).map_or(1, <[u8]>::len))
+        })
+        .ok_or_else(|| OxmlError::InvalidValue("escaped attribute length overflow".into()))
+}
+
+/// Bytes one attribute named `name` occupies once `push_attribute_value`
+/// writes it.
+fn escaped_attribute_value_len(name: &str, value: &str) -> Result<usize> {
+    if namespace_declaration(name.as_bytes()) {
+        escaped_source_len(value)
+    } else {
+        escaped_attribute_len(value)
+    }
+}
+
+pub(crate) fn append_escaped_attribute(output: &mut Vec<u8>, value: &str) {
+    let mut start = 0;
+    for (index, byte) in value.bytes().enumerate() {
+        if let Some(escaped) = escaped_attribute_piece(byte) {
+            output.extend_from_slice(&value.as_bytes()[start..index]);
+            output.extend_from_slice(escaped);
+            start = index + 1;
+        }
+    }
+    output.extend_from_slice(&value.as_bytes()[start..]);
+}
+
+/// Pushes one attribute through the attribute selector, or through the text
+/// selector for `xmlns` and `xmlns:*`.
+pub(crate) fn push_attribute_value(start: &mut BytesStart<'_>, name: &str, value: &str) {
+    let mut escaped = Vec::with_capacity(value.len());
+    if namespace_declaration(name.as_bytes()) {
+        append_escaped_source(&mut escaped, value);
+    } else {
+        append_escaped_attribute(&mut escaped, value);
+    }
+    start.push_attribute((name.as_bytes(), escaped.as_slice()));
+}
+
 /// Output work supplied only by an actual parent Field producer.
 /// The metadata-only Arc does not own a model or source buffer.
 pub(crate) struct FieldXmlEmission {
@@ -5428,7 +5962,9 @@ fn field_source_pieces_equal(pieces: &[FieldSourcePiece<'_>], raw: &[u8]) -> boo
             }
             FieldSourcePiece::Escaped(value) => {
                 for byte in value.bytes() {
-                    if !matches(escaped_source_piece(byte).unwrap_or(std::slice::from_ref(&byte))) {
+                    if !matches(
+                        escaped_attribute_piece(byte).unwrap_or(std::slice::from_ref(&byte)),
+                    ) {
                         return false;
                     }
                 }
@@ -5547,7 +6083,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         local: &str,
         value: &str,
     ) -> Result<()> {
-        let escaped = escaped_source_len(value)?;
+        let escaped = escaped_attribute_len(value)?;
         let length = plan
             .prefix_len()
             .checked_add(1)
@@ -5564,8 +6100,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
         })?;
         let prefix = plan.render();
-        self.start
-            .push_attribute((format!("{prefix}:{local}").as_str(), value));
+        push_attribute_value(&mut self.start, &format!("{prefix}:{local}"), value);
         Ok(())
     }
 
@@ -5599,7 +6134,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
             .len()
             .checked_add(4)
             .and_then(|n| {
-                escaped_source_len(value)
+                escaped_attribute_value_len(name, value)
                     .ok()
                     .and_then(|value| n.checked_add(value))
             })
@@ -5612,7 +6147,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
         })?;
-        self.start.push_attribute((name, value));
+        push_attribute_value(&mut self.start, name, value);
         #[cfg(test)]
         if value.len() >= 4096 {
             WORD_LARGE_EVENT_ATTRIBUTE_MATERIALIZATIONS
@@ -5703,7 +6238,8 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
             .ok_or_else(|| {
                 OxmlError::InvalidValue("normalized attribute QName length overflow".into())
             })?;
-        let escaped = escaped_source_len(value)?;
+        let name = format!("{prefix}:{local}");
+        let escaped = escaped_attribute_value_len(&name, value)?;
         let length = key
             .checked_add(4)
             .and_then(|n| n.checked_add(escaped))
@@ -5716,8 +6252,7 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
         self.reserved = self.reserved.checked_add(length).ok_or_else(|| {
             OxmlError::InvalidValue("normalized event payload length overflow".into())
         })?;
-        self.start
-            .push_attribute((format!("{prefix}:{local}").as_str(), value));
+        push_attribute_value(&mut self.start, &name, value);
         #[cfg(test)]
         if value.len() >= 4096 {
             WORD_LARGE_EVENT_ATTRIBUTE_MATERIALIZATIONS
@@ -5829,6 +6364,41 @@ impl<'a, 'name> FieldXmlStart<'a, 'name> {
 }
 
 impl FieldXmlEmission {
+    pub(crate) fn record_property_validation_read(
+        &self,
+        before: usize,
+        after: usize,
+    ) -> Result<()> {
+        let mut output = self.output.lock().expect("normalization ledger poisoned");
+        let already_refused = output.refused;
+        let mut failed = false;
+        if let Some(reads) = output.property_validation_reads.checked_add(1) {
+            output.property_validation_reads = reads;
+        } else {
+            failed = true;
+        }
+        if let Some(bytes) = after
+            .checked_sub(before)
+            .and_then(|bytes| output.property_validation_bytes.checked_add(bytes))
+        {
+            output.property_validation_bytes = bytes;
+        } else {
+            failed = true;
+        }
+        if failed || already_refused {
+            output.refused = true;
+            return Err(OxmlError::InvalidValue(
+                if failed {
+                    "property validation read work overflow"
+                } else {
+                    "normalized result exceeds its preflight source work"
+                }
+                .into(),
+            ));
+        }
+        Ok(())
+    }
+
     pub(crate) fn note_drawing_bindings(&self) -> bool {
         // The Native preparation visits direct modeled drawings, including
         // controls, but does not descend into a Field's cached result writer.
@@ -5853,7 +6423,7 @@ impl FieldXmlEmission {
         let length = pieces.iter().try_fold(0usize, |sum, piece| {
             let length = match piece {
                 FieldSourcePiece::Raw(bytes) | FieldSourcePiece::Literal(bytes) => bytes.len(),
-                FieldSourcePiece::Escaped(value) => escaped_source_len(value)?,
+                FieldSourcePiece::Escaped(value) => escaped_attribute_len(value)?,
             };
             sum.checked_add(length)
                 .ok_or_else(|| OxmlError::InvalidValue("field XML recipe length overflow".into()))
@@ -5877,7 +6447,7 @@ impl FieldXmlEmission {
                 FieldSourcePiece::Escaped(value) => {
                     let mut start = 0;
                     for (index, byte) in value.bytes().enumerate() {
-                        if let Some(escaped) = escaped_source_piece(byte) {
+                        if let Some(escaped) = escaped_attribute_piece(byte) {
                             write(&value.as_bytes()[start..index])?;
                             write(escaped)?;
                             start = index + 1;
@@ -5969,7 +6539,7 @@ impl FieldXmlEmission {
                 .ok_or_else(overflow)?;
         }
         for (name, value) in attributes.iter().flatten() {
-            let value_len = escaped_source_len(value)?;
+            let value_len = escaped_attribute_len(value)?;
             length = length
                 .checked_add(prefix_len)
                 .and_then(|n| n.checked_add(1))
@@ -5985,7 +6555,7 @@ impl FieldXmlEmission {
             element.push_attribute((format!("xmlns:{prefix}").as_str(), crate::namespace::W_NS));
         }
         for (name, value) in attributes.iter().flatten() {
-            element.push_attribute((format!("{prefix}:{name}").as_str(), *value));
+            push_attribute_value(&mut element, &format!("{prefix}:{name}"), value);
         }
         #[cfg(test)]
         if local == "rFonts" {
@@ -6062,14 +6632,14 @@ impl FieldXmlEmission {
             .and_then(|n| n.checked_add(local.len()))
             .ok_or_else(overflow)?;
         let key = prefix.len().checked_add(4).ok_or_else(overflow)?;
-        let length = escaped_source_len(value)?
+        let length = escaped_attribute_len(value)?
             .checked_add(name)
             .and_then(|n| n.checked_add(key))
             .and_then(|n| n.checked_add(4))
             .ok_or_else(overflow)?;
         let prepaid = self.reserve_inner_xml(length)?;
         let mut element = BytesStart::new(format!("{prefix}:{local}"));
-        element.push_attribute((format!("{prefix}:val").as_str(), value));
+        push_attribute_value(&mut element, &format!("{prefix}:val"), value);
         #[cfg(test)]
         WORD_VALUE_EVENT_MATERIALIZATIONS.set(WORD_VALUE_EVENT_MATERIALIZATIONS.get() + 1);
         let _transport = prepaid
@@ -6450,7 +7020,7 @@ impl Field {
             owner.pending = true;
             owner.pending_payload = true;
             owner.pending_payload_source_bytes = source_bytes;
-            candidate.cached_result = owner.paragraph.accepted_text();
+            candidate.cached_result = field_result_paragraph_text(&owner.paragraph);
             candidate
                 .derived_parent_cache
                 .clone_from(&candidate.cached_result);
@@ -6535,7 +7105,7 @@ impl Field {
             owner.pending = true;
             owner.pending_payload = true;
             owner.pending_payload_source_bytes = source_bytes;
-            candidate.cached_result = owner.paragraph.accepted_text();
+            candidate.cached_result = field_result_paragraph_text(&owner.paragraph);
             candidate
                 .derived_parent_cache
                 .clone_from(&candidate.cached_result);
@@ -6690,7 +7260,7 @@ impl Field {
         if !field_changes
             && !cache_override
             && !stored.pending_payload
-            && stored.paragraph.accepted_text() == stored.normalized_cache
+            && field_result_paragraph_text(&stored.paragraph) == stored.normalized_cache
         {
             return Ok(None);
         }
@@ -6732,7 +7302,7 @@ impl Field {
         let owner = candidate.ordered_result.as_mut().expect("retained result");
         let paragraph = Arc::make_mut(&mut owner.paragraph);
         paragraph.normalize_field_owners_in(work)?;
-        if explicit_cache && paragraph.accepted_text() != requested {
+        if explicit_cache && field_result_paragraph_text(paragraph) != requested {
             replace_ordered_result_text(
                 paragraph,
                 &requested,
@@ -6743,7 +7313,7 @@ impl Field {
             )?;
             paragraph.normalize_field_owners_in(work)?;
         }
-        let cache = paragraph.accepted_text();
+        let cache = field_result_paragraph_text(paragraph);
         if explicit_cache && cache != requested {
             return Err(OxmlError::InvalidValue(
                 "ordered field result did not publish the requested complete display".into(),
@@ -7328,7 +7898,8 @@ impl Field {
         // Keep the actual projection precedence used by nested_cached_projection.
         // The ordered owner is not a flat run cache.
         if let Some(owner) = &self.ordered_result {
-            return (owner.paragraph.accepted_text() == self.cached_result).then_some(runs);
+            return (field_result_paragraph_text(&owner.paragraph) == self.cached_result)
+                .then_some(runs);
         }
         let projected = self
             .typed_cached_runs
@@ -7756,7 +8327,7 @@ impl Field {
 
     fn nested_cached_projection(&self) -> Option<String> {
         if let Some(owner) = &self.ordered_result {
-            return Some(owner.paragraph.accepted_text());
+            return Some(field_result_paragraph_text(&owner.paragraph));
         }
         if let Some(runs) = self
             .typed_cached_runs
@@ -8113,7 +8684,11 @@ impl Field {
                         RunContent::Break(BreakType::Column) => {
                             vec![("\u{000b}", run.properties.as_ref(), self)]
                         }
-                        _ => vec![(CT_R::content_text(content), run.properties.as_ref(), self)],
+                        _ => vec![(
+                            field_result_content_text(content),
+                            run.properties.as_ref(),
+                            self,
+                        )],
                     })
                 })
                 .collect();
@@ -8154,7 +8729,11 @@ impl Field {
                             RunContent::Break(BreakType::Column) => {
                                 vec![("\u{000b}", run.properties.as_ref(), self)]
                             }
-                            _ => vec![(CT_R::content_text(content), run.properties.as_ref(), self)],
+                            _ => vec![(
+                                field_result_content_text(content),
+                                run.properties.as_ref(),
+                                self,
+                            )],
                         })
                     })
                     .collect();
@@ -8480,7 +9059,7 @@ impl Field {
                             self,
                         )),
                         other => segments.push((
-                            Cow::Borrowed(CT_R::content_text(other)),
+                            Cow::Borrowed(field_result_content_text(other)),
                             run.properties.as_ref(),
                             self,
                         )),
@@ -8529,7 +9108,7 @@ impl Field {
                                 ));
                             }
                             other => {
-                                let text = CT_R::content_text(other);
+                                let text = field_result_content_text(other);
                                 segments.push((
                                     std::borrow::Cow::Borrowed(text),
                                     run.properties.as_ref(),
@@ -8872,7 +9451,7 @@ fn cached_runs_display_eq(runs: &[CT_R], expected: &str) -> bool {
             RunContent::Field(field) => field.cached_result.as_str(),
             RunContent::Break(BreakType::Page) => "\u{000c}",
             RunContent::Break(BreakType::Column) => "\u{000b}",
-            _ => CT_R::content_text(content),
+            _ => field_result_content_text(content),
         };
         let Some(tail) = remaining.strip_prefix(piece) else {
             return false;
@@ -8882,6 +9461,15 @@ fn cached_runs_display_eq(runs: &[CT_R], expected: &str) -> bool {
     remaining.is_empty()
 }
 
+fn field_result_content_text(content: &RunContent) -> &str {
+    match content {
+        RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen) => "\u{2011}",
+        RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen) => "\u{00ad}",
+        RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. }) => "\t",
+        _ => CT_R::content_text(content),
+    }
+}
+
 fn cached_run_display(run: &CT_R) -> String {
     run.content
         .iter()
@@ -8889,7 +9477,7 @@ fn cached_run_display(run: &CT_R) -> String {
             RunContent::Field(field) => field.cached_result.clone(),
             RunContent::Break(BreakType::Page) => "\u{000c}".into(),
             RunContent::Break(BreakType::Column) => "\u{000b}".into(),
-            _ => CT_R::content_text(content).to_owned(),
+            _ => field_result_content_text(content).to_owned(),
         })
         .collect()
 }
@@ -9637,7 +10225,8 @@ pub enum BreakType {
 }
 
 /// `CT_R` — A run of text with uniform formatting.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_R {
     pub properties: Option<CT_RPr>,
@@ -9652,6 +10241,22 @@ pub struct CT_R {
     /// Never serialised. The verbatim copy in `extra_xml` is what gets
     /// written, so emitting these as well would duplicate the element.
     pub alt_drawings: Vec<CT_Drawing>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_R {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(4, false, 0, 0);
+        let cloned = Self {
+            properties: self.properties.clone(),
+            content: self.content.clone(),
+            extra_xml: self.extra_xml.clone(),
+            extra_xml_positions: self.extra_xml_positions.clone(),
+            alt_drawings: self.alt_drawings.clone(),
+        };
+        crate::document::note_model_clone(4, true, 0, 0);
+        cloned
+    }
 }
 
 const RAW_LEGACY_HORIZONTAL_RULE_FLAG: usize = 1usize << (usize::BITS - 1);
@@ -10183,7 +10788,7 @@ impl CT_R {
         loop {
             match reader.read_event()? {
                 Event::Start(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     return Self::from_xml_with_prefixes_and_root(
                         &mut reader,
                         &prefixes,
@@ -10192,7 +10797,7 @@ impl CT_R {
                     );
                 }
                 Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &[])?;
+                    let prefixes = word_prefixes_at(&root, &[], None)?;
                     return Self::from_empty_root(&root, &prefixes);
                 }
                 Event::Eof => return Err(OxmlError::MissingElement("w:r root".into())),
@@ -10263,7 +10868,7 @@ impl CT_R {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let plan = RunChildPlan::read(
                         e,
                         &prefixes,
@@ -10282,6 +10887,7 @@ impl CT_R {
                             &raw,
                             word_prefixes,
                             &[],
+                            Some(&crate::numbering::namespace_bindings(word_prefixes)),
                             mapped.as_ref().map(|_| &mut observed),
                         )?);
                         // The later successful rPr assignment replaces its
@@ -10407,7 +11013,7 @@ impl CT_R {
                     }
                 }
                 Ok(Event::Empty(ref e)) => {
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     let plan = RunChildPlan::read(
                         e,
                         &prefixes,
@@ -10503,7 +11109,7 @@ impl CT_R {
         }
         let mut local_bindings = Vec::new();
         if let Some(root) = root {
-            let declarations = raw_namespace_declarations(root)?;
+            let declarations = raw_namespace_declarations(root, None)?;
             for drawing in content.iter().filter_map(|item| match item {
                 RunContent::Drawing(drawing) => Some(drawing),
                 _ => None,
@@ -10621,7 +11227,21 @@ impl CT_R {
         emission: Option<&FieldXmlEmission>,
         word_capture: Option<&Arc<std::sync::Mutex<TemplateWordCapture>>>,
     ) -> Result<()> {
+        let inherited = emitted_bindings();
+        let original_frame = inherited.paragraph_frame().cloned();
         let _source_scope = (role == XmlWriteRole::Source).then(|| root_binding_scope(0));
+        let _frame_scope = if role == XmlWriteRole::Source {
+            original_frame
+                .as_ref()
+                .map(|frame| {
+                    let mut scope = install_emitted_scope(Vec::new(), false, false, 0)?;
+                    scope.retain_paragraph_frame(frame.clone());
+                    Ok::<_, OxmlError>(scope)
+                })
+                .transpose()?
+        } else {
+            None
+        };
 
         crate::document::admit_word_model(crate::document::WordOwner::Run(self))?;
         let mut localized = Vec::new();
@@ -10634,8 +11254,15 @@ impl CT_R {
             role,
             emission,
         )?;
+        let mut original_raw_bindings = original_frame
+            .as_deref()
+            .map_or_else(Vec::new, |frame| frame.clone());
+        for (prefix, uri) in &raw_bindings {
+            original_raw_bindings.retain(|(known, _)| known != prefix);
+            original_raw_bindings.push((prefix.clone(), uri.clone()));
+        }
         let mut source_bindings = source_context.unwrap_or(&[]).to_vec();
-        let local_bindings = raw_namespace_declarations(run.element())?;
+        let local_bindings = raw_namespace_declarations(run.element(), None)?;
         for (prefix, uri) in &local_bindings {
             source_bindings.retain(|(known, _)| *known != prefix);
             source_bindings.push((prefix, uri));
@@ -10643,9 +11270,10 @@ impl CT_R {
         if role == XmlWriteRole::Source {
             // General raw slots have the existing implicit canonical-w
             // contract. Only the run's own foreign dependency can displace it.
-            if !raw_bindings
-                .iter()
-                .any(|(prefix, uri)| prefix == "w" && uri != crate::namespace::W_NS)
+            if original_frame.is_none()
+                && !raw_bindings
+                    .iter()
+                    .any(|(prefix, uri)| prefix == "w" && uri != crate::namespace::W_NS)
             {
                 if !source_bindings.contains(&("w", crate::namespace::W_NS)) {
                     run.push("xmlns:w", crate::namespace::W_NS)?;
@@ -10670,6 +11298,8 @@ impl CT_R {
         }
         let word_prefix = if role == XmlWriteRole::Source {
             run.qualify(&[], role, Some(&source_bindings))?
+        } else if original_frame.is_some() {
+            run.qualify(&[], role, None)?
         } else {
             run.restore_word_binding()?;
             "w".to_owned()
@@ -10722,7 +11352,7 @@ impl CT_R {
         }
         let mut raw_context = RunRawContext {
             foreign_word_namespace,
-            bindings: &raw_bindings,
+            bindings: &original_raw_bindings,
             localized: &localized,
             source_context: child_context,
             source_budget: source_budget.as_mut(),
@@ -10737,11 +11367,21 @@ impl CT_R {
             write_run_raw_boundary(writer, self, typed_boundary, &mut raw_context)?;
         }
         if let Some(ref props) = self.properties {
+            let original_property_bindings = original_raw_bindings
+                .iter()
+                .map(|(prefix, uri)| (prefix.as_str(), uri.as_str()))
+                .collect::<Vec<_>>();
+            let property_context = if role == XmlWriteRole::Publication && original_frame.is_some()
+            {
+                Some(original_property_bindings.as_slice())
+            } else {
+                child_context
+            };
             props.write_xml_role(
                 writer,
                 foreign_word_namespace,
                 role,
-                child_context,
+                property_context,
                 emission,
             )?;
             typed_boundary += 1;
@@ -11089,7 +11729,7 @@ fn run_xml_root_in<'emission>(
                     "invalid run root attributes".into(),
                 ));
             };
-            let declarations = raw_namespace_declarations(&record)?;
+            let declarations = raw_namespace_declarations(&record, None)?;
             let source_local = *position & RAW_RUN_LOCAL_BINDINGS_FLAG != 0;
             for binding in declarations {
                 if source_local
@@ -11117,21 +11757,29 @@ fn run_xml_root_in<'emission>(
                 };
                 if let Some(prefix) = prefix {
                     let value = std::str::from_utf8(&attribute.value)?.to_owned();
-                    if let Some((_, spelling)) =
-                        lexical.iter_mut().find(|(existing, _)| existing == prefix)
+                    // Identity is decoded, while a required declaration keeps its
+                    // original spelling. raw_namespace_declarations above already
+                    // validates these same namespace values with this decoder.
+                    let identity = attribute
+                        .decoded_and_normalized_value(XmlVersion::Implicit1_0, record.decoder())?
+                        .into_owned();
+                    if let Some((_, spelling, decoded)) = lexical
+                        .iter_mut()
+                        .find(|(existing, _, _)| existing == prefix)
                     {
                         if source_local {
                             *spelling = value;
+                            *decoded = identity;
                         }
                     } else {
-                        lexical.push((prefix.to_owned(), value));
+                        lexical.push((prefix.to_owned(), value, identity));
                     }
                     if source_local {
                         local.insert(prefix.to_owned());
                     }
                 }
             }
-            let prefixes = word_prefixes_at(&record, &[])?;
+            let prefixes = word_prefixes_at(&record, &[], None)?;
             let scope = prefixes
                 .iter()
                 .filter_map(|value| value.strip_prefix('\0')?.split_once('\0'))
@@ -11161,7 +11809,7 @@ fn run_xml_root_in<'emission>(
             r_writer |= anchor.chart_rel_id.is_none();
         }
     }
-    for (prefix, value) in &lexical {
+    for (prefix, value, _) in &lexical {
         let generated = match prefix.as_str() {
             "w" => Some(crate::namespace::W_NS),
             "wp" if wp_writer => Some(WP_NS),
@@ -11184,7 +11832,15 @@ fn run_xml_root_in<'emission>(
         plan.merge_run_root(&mut root, &record, &prefixes, role)?;
     }
     let guarantees = ROOT_BINDINGS.with(Cell::get);
-    for (prefix, value) in &lexical {
+    // A publication run sits under start tags the writer has already emitted.
+    // A binding one of them holds with the same URI needs no declaration here.
+    let emitted = emitted_bindings();
+    let held = if role == XmlWriteRole::Publication {
+        emitted.bindings()
+    } else {
+        Vec::new()
+    };
+    for (prefix, value, identity) in &lexical {
         if (prefix == "w" && role == XmlWriteRole::Publication)
             || localized.iter().any(|(bound, _)| bound == prefix)
         {
@@ -11197,7 +11853,10 @@ fn run_xml_root_in<'emission>(
                 "wp" => guarantees & ROOT_WP_BINDING != 0 && value == WP_NS,
                 _ => false,
             };
-        if guaranteed {
+        let held = held
+            .iter()
+            .any(|(bound, namespace)| *bound == prefix.as_str() && *namespace == identity.as_str());
+        if guaranteed || held {
             continue;
         }
         let present = root.element().attributes().any(|attribute| {
@@ -11254,6 +11913,19 @@ fn write_run_raw_source<W: std::io::Write>(
     raw: &[u8],
     context: &mut RunRawContext<'_, '_>,
 ) -> Result<()> {
+    if emitted_bindings().paragraph_frame().is_some() {
+        let original = context
+            .bindings
+            .iter()
+            .map(|(prefix, uri)| (prefix.as_str(), uri.as_str()))
+            .collect::<Vec<_>>();
+        let destination = emitted_bindings();
+        check_raw_namespace_meaning(
+            raw,
+            &original,
+            &destination.source_destination_bindings_for(raw, context.source_context),
+        )?;
+    }
     if let Some(destination) = context.source_context {
         let budget = context
             .source_budget
@@ -11264,9 +11936,6 @@ fn write_run_raw_source<W: std::io::Write>(
             .iter()
             .map(|(prefix, uri)| (prefix.as_str(), uri.as_str()))
             .collect::<Vec<_>>();
-        if !original.iter().any(|(prefix, _)| *prefix == "w") {
-            original.push(("w", crate::namespace::W_NS));
-        }
         if !original.iter().any(|(prefix, _)| prefix.is_empty()) {
             original.push(("", ""));
         }
@@ -11364,6 +12033,7 @@ pub struct HyperlinkSpan {
 const HYPERLINK_REVISION_FLAG: usize = 1usize << (usize::BITS - 1);
 
 struct ParsedHyperlinkChildren {
+    run_projection_ends: Vec<(usize, usize, usize)>,
     ordinary_runs: Vec<Option<crate::document::WordOrdinaryFact>>,
     runs: Vec<CT_R>,
     run_sources: Vec<Option<Vec<u8>>>,
@@ -11453,7 +12123,7 @@ pub(crate) fn parse_run_raw_with_observation(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) if matches_local_name(start.name().as_ref(), b"r") => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 return CT_R::from_xml_with_property_observation(
                     &mut reader,
                     &prefixes,
@@ -11646,7 +12316,7 @@ fn parse_simple_field_body(
     let (syntax, dirty, prefixes) = loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) if matches_local_name(start.name().as_ref(), b"fldSimple") => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 if !is_word_element(start.name().as_ref(), b"fldSimple", &prefixes) {
                     return Ok(None);
                 }
@@ -11659,7 +12329,7 @@ fn parse_simple_field_body(
                 break (syntax, header.dirty, prefixes);
             }
             Event::Empty(start) if matches_local_name(start.name().as_ref(), b"fldSimple") => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 if !is_word_element(start.name().as_ref(), b"fldSimple", &prefixes) {
                     return Ok(None);
                 }
@@ -11695,7 +12365,7 @@ fn parse_simple_field_body(
             &prefixes,
             result_input.as_ref(),
         )?;
-        let cached_result = paragraph.accepted_text();
+        let cached_result = field_result_paragraph_text(&paragraph);
         if syntax.name.is_empty() {
             return Ok(None);
         }
@@ -11824,7 +12494,7 @@ fn parse_simple_field_body(
         let event_start = reader.buffer_position();
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
-                let child_prefixes = word_prefixes_at(&start, &prefixes)?;
+                let child_prefixes = word_prefixes_at(&start, &prefixes, None)?;
                 if is_word_element(start.name().as_ref(), b"r", &child_prefixes) {
                     let run_raw = capture_element(&mut reader, &start)?;
                     let child_input = cursor.as_ref().and_then(|cursor| {
@@ -12239,7 +12909,14 @@ fn replace_ordered_result_text(
         for content in std::mem::take(&mut run.content) {
             boundaries.push(next.len());
             match content {
-                RunContent::Text(_) | RunContent::Tab | RunContent::Break(_) => {
+                RunContent::Text(_)
+                | RunContent::Tab
+                | RunContent::Break(_)
+                | RunContent::SpecialCharacter(
+                    SpecialCharacter::NoBreakHyphen
+                    | SpecialCharacter::SoftHyphen
+                    | SpecialCharacter::PositionalTab { .. },
+                ) => {
                     if !written {
                         let start = next.len();
                         next.extend(replacement.iter().cloned());
@@ -12523,6 +13200,7 @@ pub(crate) fn source_has_ordered_field_owner(raw: &[u8], inherited: &[String]) -
                     let prefixes = word_prefixes_at(
                         &element,
                         stack.last().map_or(inherited, |frame| frame.0.as_slice()),
+                        None,
                     )?;
                     let local = element.local_name();
                     let word = is_word_element(element.name().as_ref(), local.as_ref(), &prefixes);
@@ -12597,6 +13275,7 @@ fn simple_result_ownership(
                     let current = word_prefixes_at(
                         &element,
                         contexts.last().map_or(prefixes, Vec::as_slice),
+                        None,
                     )?;
                     match simple_ownership_action(
                         element.local_name().as_ref(),
@@ -12637,6 +13316,7 @@ fn simple_result_ownership(
                     let current = word_prefixes_at(
                         &element,
                         contexts.last().map_or(prefixes, Vec::as_slice),
+                        None,
                     )?;
                     match simple_ownership_action(
                         element.local_name().as_ref(),
@@ -12735,7 +13415,7 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
     let run_prefixes = loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) if matches_local_name(start.name().as_ref(), b"r") => {
-                break word_prefixes_at(&start, word_prefixes)?;
+                break word_prefixes_at(&start, word_prefixes, None)?;
             }
             Event::Eof => return Ok(None),
             _ => {}
@@ -12747,7 +13427,7 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
         buffer.clear();
         match reader.read_event_into(&mut buffer)? {
             Event::Start(start) => {
-                let prefixes = word_prefixes_at(&start, &run_prefixes)?;
+                let prefixes = word_prefixes_at(&start, &run_prefixes, None)?;
                 if is_word_element(start.name().as_ref(), b"t", &prefixes)
                     || is_word_element(start.name().as_ref(), b"delText", &prefixes)
                 {
@@ -12772,7 +13452,7 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
                 }
             }
             Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, &run_prefixes)?;
+                let prefixes = word_prefixes_at(&element, &run_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"t", &prefixes)
                     || is_word_element(element.name().as_ref(), b"delText", &prefixes)
                 {
@@ -12786,11 +13466,23 @@ fn simple_result_run_display(raw: &[u8], word_prefixes: &[String]) -> Result<Opt
                         BreakType::Column => '\u{000b}',
                     };
                     display.get_or_insert_default().push(marker);
-                } else if matches!(
-                    parse_typed_special_run_child(&element, &prefixes)?,
-                    Some(SpecialRunValue::Character(SpecialCharacter::CarriageReturn))
-                ) {
-                    display.get_or_insert_default().push('\n');
+                } else if let Some(SpecialRunValue::Character(character)) =
+                    parse_typed_special_run_child(&element, &prefixes)?
+                {
+                    match character {
+                        SpecialCharacter::CarriageReturn => {
+                            display.get_or_insert_default().push('\n')
+                        }
+                        SpecialCharacter::NoBreakHyphen => {
+                            display.get_or_insert_default().push('\u{2011}')
+                        }
+                        SpecialCharacter::SoftHyphen => {
+                            display.get_or_insert_default().push('\u{00ad}')
+                        }
+                        SpecialCharacter::PositionalTab { .. } => {
+                            display.get_or_insert_default().push('\t')
+                        }
+                    }
                 }
             }
             Event::End(end) if matches_local_name(end.name().as_ref(), b"r") => {
@@ -12894,7 +13586,7 @@ fn parse_legacy_form_data(
                         "legacy form leaf property contains an element".to_owned(),
                     ));
                 }
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let word = is_word_element(
                     element.name().as_ref(),
                     local_name(element.name().as_ref()),
@@ -12941,7 +13633,7 @@ fn parse_legacy_form_data(
                         "legacy form leaf property contains an element".to_owned(),
                     ));
                 }
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let word = is_word_element(
                     element.name().as_ref(),
                     local_name(element.name().as_ref()),
@@ -13713,7 +14405,7 @@ fn complex_field_events(
     let mut reader = Reader::from_reader(raw);
     let run_prefixes = match reader.read_event()? {
         Event::Start(root) | Event::Empty(root) => {
-            let prefixes = word_prefixes_at(&root, word_prefixes)?;
+            let prefixes = word_prefixes_at(&root, word_prefixes, None)?;
             if legacy_consumed_owner
                 && matches_local_name(root.name().as_ref(), b"r")
                 && !element_prefix_has_binding(root.name().as_ref(), &prefixes)
@@ -13762,7 +14454,7 @@ fn complex_field_events(
             Event::Eof => break,
             _ => continue,
         };
-        let prefixes = word_prefixes_at(&root, &run_prefixes)?;
+        let prefixes = word_prefixes_at(&root, &run_prefixes, None)?;
         let name = root.name();
         let properties = !empty && is_word_element(name.as_ref(), b"rPr", &prefixes);
         let text = !empty && is_word_element(name.as_ref(), b"t", &prefixes);
@@ -13872,7 +14564,7 @@ fn complex_field_events(
             let paired = matches!(&event, Event::Start(_));
             match event {
                 Event::Start(root) | Event::Empty(root) => {
-                    let prefixes = word_prefixes_at(&root, &run_prefixes)?;
+                    let prefixes = word_prefixes_at(&root, &run_prefixes, None)?;
                     if is_word_element(root.name().as_ref(), b"fldChar", &prefixes) {
                         let before = events.len();
                         push_field_char_event(&mut events, &root, &prefixes, index);
@@ -13968,7 +14660,7 @@ pub(crate) fn pure_complex_marker_run(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(root) if scope.is_none() => {
-                let prefixes = word_prefixes_at(&root, inherited)?;
+                let prefixes = word_prefixes_at(&root, inherited, None)?;
                 if !is_word_element(root.name().as_ref(), b"r", &prefixes) {
                     return Ok(false);
                 }
@@ -13978,7 +14670,7 @@ pub(crate) fn pure_complex_marker_run(
                 let Some(parent) = scope.as_ref() else {
                     return Ok(false);
                 };
-                let prefixes = word_prefixes_at(&child, parent)?;
+                let prefixes = word_prefixes_at(&child, parent, None)?;
                 let is_empty = raw.get(
                     (reader.buffer_position() as usize).saturating_sub(2)
                         ..reader.buffer_position() as usize,
@@ -14579,7 +15271,7 @@ fn publish_complete_complex_result(
             }
         }
         **bookmark_markers = outside;
-        let cache = paragraph.accepted_text();
+        let cache = field_result_paragraph_text(&paragraph);
         let _publication =
             field.completed_result_publication_summary(&paragraph, result_range.len(), &cache)?;
         let normalized_xml = raw_xml[result_range.clone()].to_vec();
@@ -14758,7 +15450,7 @@ pub(crate) fn inline_field_paragraph_from_facts(
                 let mut reader = Reader::from_reader(raw.as_slice());
                 let root = reader.read_event()?;
                 if let Event::Start(root) | Event::Empty(root) = root {
-                    let scope = word_prefixes_at(&root, prefixes)?;
+                    let scope = word_prefixes_at(&root, prefixes, None)?;
                     let name = root.name();
                     if is_word_element(name.as_ref(), b"commentRangeStart", &scope)
                         || is_word_element(name.as_ref(), b"commentRangeEnd", &scope)
@@ -14948,6 +15640,7 @@ pub(crate) struct WordParagraphReadOutput<'a> {
     pub(crate) text_facts: Option<&'a mut WordParagraphTextFacts>,
     pub(crate) nested_maps: Option<&'a mut WordBlockSourceMaps>,
     pub(crate) ordinary: Option<&'a mut Vec<crate::document::WordOrdinaryFact>>,
+    pub(crate) reference_order: Option<&'a mut Option<crate::document::SectionReferenceOrder>>,
 }
 
 #[derive(Clone, Default)]
@@ -15184,7 +15877,9 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
             crate::document::admit_word_xml(source, word_prefixes, None)?;
             let mut reader = Reader::from_reader(source.as_slice());
             let prefixes = match reader.read_event()? {
-                Event::Start(root) | Event::Empty(root) => word_prefixes_at(&root, word_prefixes)?,
+                Event::Start(root) | Event::Empty(root) => {
+                    word_prefixes_at(&root, word_prefixes, None)?
+                }
                 _ => {
                     return Err(OxmlError::InvalidValue(
                         "hyperlink source namespace root changed".into(),
@@ -15288,7 +15983,7 @@ fn project_complex_fields(projection: ComplexFieldProjection<'_>) -> Result<bool
                         RunContent::DeletedText(_) => "",
                         RunContent::Break(BreakType::Page) => "\u{000c}",
                         RunContent::Break(BreakType::Column) => "\u{000b}",
-                        _ => CT_R::content_text(content),
+                        _ => field_result_content_text(content),
                     };
                     for field in &mut stack {
                         if field.separate_run.is_some() {
@@ -16163,7 +16858,7 @@ fn legacy_form_own_bookmark_start(
     let Event::Start(scope) = reader.read_event().ok()? else {
         return None;
     };
-    let mut reserved = raw_namespace_declarations(&scope).ok()?;
+    let mut reserved = raw_namespace_declarations(&scope, None).ok()?;
     reserved.push((
         "w15".into(),
         "http://schemas.microsoft.com/office/word/2012/wordml".into(),
@@ -16478,7 +17173,7 @@ fn field_span_parts(
         let event = reader.read_event_into(&mut buffer)?;
         let (run_start, run_prefixes) = match event {
             Event::Start(start) => {
-                let prefixes = word_prefixes_at(&start, word_prefixes)?;
+                let prefixes = word_prefixes_at(&start, word_prefixes, None)?;
                 if is_word_element(start.name().as_ref(), b"r", &prefixes) {
                     (before..reader.buffer_position() as usize, prefixes)
                 } else {
@@ -16511,13 +17206,13 @@ fn field_span_parts(
             let child_start = reader.buffer_position() as usize;
             let kind = match reader.read_event_into(&mut buffer)? {
                 Event::Start(child) => {
-                    let prefixes = word_prefixes_at(&child, &run_prefixes)?;
+                    let prefixes = word_prefixes_at(&child, &run_prefixes, None)?;
                     let kind = field_span_child_kind(&child, &prefixes);
                     reader.read_to_end_into(child.name(), &mut Vec::new())?;
                     kind
                 }
                 Event::Empty(child) => {
-                    let prefixes = word_prefixes_at(&child, &run_prefixes)?;
+                    let prefixes = word_prefixes_at(&child, &run_prefixes, None)?;
                     field_span_child_kind(&child, &prefixes)
                 }
                 Event::End(_) => {
@@ -16736,9 +17431,11 @@ fn field_span_is_bare(raw: &[u8], word_prefixes: &[String]) -> bool {
         };
         match event {
             Event::Start(element) => {
-                let Ok(prefixes) =
-                    word_prefixes_at(&element, run_prefixes.as_deref().unwrap_or(word_prefixes))
-                else {
+                let Ok(prefixes) = word_prefixes_at(
+                    &element,
+                    run_prefixes.as_deref().unwrap_or(word_prefixes),
+                    None,
+                ) else {
                     return false;
                 };
                 if run_prefixes.is_none() {
@@ -16763,7 +17460,7 @@ fn field_span_is_bare(raw: &[u8], word_prefixes: &[String]) -> bool {
                 let Some(inherited) = run_prefixes.as_deref() else {
                     return false;
                 };
-                let Ok(prefixes) = word_prefixes_at(&element, inherited) else {
+                let Ok(prefixes) = word_prefixes_at(&element, inherited, None) else {
                     return false;
                 };
                 break marker(&element, &prefixes, "begin");
@@ -16791,7 +17488,7 @@ fn field_span_is_bare(raw: &[u8], word_prefixes: &[String]) -> bool {
     matches!(
         reader.read_event_into(&mut buffer),
         Ok(Event::Empty(element))
-            if word_prefixes_at(&element, &prefixes)
+            if word_prefixes_at(&element, &prefixes, None)
                 .is_ok_and(|prefixes| marker(&element, &prefixes, "end"))
     ) && body[last..close].trim_ascii_end().ends_with(b"/>")
 }
@@ -17191,7 +17888,8 @@ enum BoundaryItem {
 }
 
 /// `CT_P` — A paragraph element containing runs and properties.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(debug_assertions), derive(Clone))]
 #[allow(non_snake_case)]
 pub struct CT_P {
     pub properties: Option<CT_PPr>,
@@ -17218,6 +17916,27 @@ pub struct CT_P {
     /// stay inside the annotation, which is what keeps them out of every
     /// text projection.
     pub rubies: Vec<CT_Ruby>,
+}
+
+#[cfg(debug_assertions)]
+impl Clone for CT_P {
+    fn clone(&self) -> Self {
+        crate::document::note_model_clone(3, false, 0, 0);
+        let cloned = Self {
+            properties: self.properties.clone(),
+            runs: self.runs.clone(),
+            hyperlinks: self.hyperlinks.clone(),
+            comment_ranges: self.comment_ranges.clone(),
+            bookmark_markers: self.bookmark_markers.clone(),
+            extra_xml: self.extra_xml.clone(),
+            content_controls: self.content_controls.clone(),
+            revisions: self.revisions.clone(),
+            equations: self.equations.clone(),
+            rubies: self.rubies.clone(),
+        };
+        crate::document::note_model_clone(3, true, 0, 0);
+        cloned
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -17313,7 +18032,10 @@ pub(crate) fn boundary_owners(paragraph: &CT_P, boundary: usize) -> Vec<Boundary
                 .enumerate()
                 .filter(|(_, (at, _))| *at == boundary)
                 .enumerate()
-                .filter(|(_, (_, (_, raw)))| is_run_wrapper(raw))
+                .filter(|(_, (_, (_, raw)))| {
+                    paragraph_wrapper_prefixes(paragraph)
+                        .is_some_and(|scope| is_run_wrapper(raw, &scope))
+                })
                 .map(|(slot, (index, _))| {
                     (AcceptedOwnerOrder::Raw(slot), BoundaryOwner::Wrapper(index))
                 }),
@@ -17325,16 +18047,71 @@ pub(crate) fn boundary_owners(paragraph: &CT_P, boundary: usize) -> Vec<Boundary
     owners.into_iter().map(|(_, owner)| owner).collect()
 }
 
+// A namespace-only root record is a complete retained paragraph frame.
+// Ordinary attribute records remain partial dependencies. First declarations
+// win across records, matching the paragraph root writer.
+fn paragraph_namespace_records(paragraph: &CT_P) -> Result<(bool, Vec<(String, String)>)> {
+    let mut complete = false;
+    let mut bindings = Vec::new();
+    for (position, raw) in &paragraph.extra_xml {
+        if !CT_P::raw_is_root_attributes(*position, raw) {
+            continue;
+        }
+        let mut reader = Reader::from_reader(raw.as_slice());
+        let Event::Empty(record) = reader.read_event()? else {
+            return Err(OxmlError::InvalidValue(
+                "invalid paragraph namespace record".into(),
+            ));
+        };
+        let mut names = HashSet::new();
+        let mut only_namespaces = true;
+        let mut local = Vec::new();
+        for attribute in record.attributes() {
+            let attribute = attribute?;
+            if !names.insert(attribute.key.as_ref().to_vec()) {
+                return Err(OxmlError::InvalidValue(
+                    "duplicate paragraph namespace record attribute".into(),
+                ));
+            }
+            if !namespace_declaration(attribute.key.as_ref()) {
+                only_namespaces = false;
+            }
+        }
+        local.extend(raw_namespace_declarations(&record, None)?);
+        complete |= only_namespaces && !local.is_empty();
+        for (prefix, uri) in local {
+            if !bindings.iter().any(|(known, _)| *known == prefix) {
+                bindings.push((prefix, uri));
+            }
+        }
+    }
+    Ok((complete, bindings))
+}
+
+pub(crate) fn paragraph_wrapper_prefixes(paragraph: &CT_P) -> Option<Vec<String>> {
+    let (complete, mut bindings) = paragraph_namespace_records(paragraph).ok()?;
+    if !complete && !bindings.iter().any(|(prefix, _)| prefix == "w") {
+        bindings.push(("w".to_owned(), crate::namespace::W_NS.to_owned()));
+    }
+    let mut prefixes = Vec::new();
+    for (prefix, uri) in bindings {
+        prefixes.push(format!("\0{prefix}\0{uri}"));
+        if uri == crate::namespace::W_NS {
+            prefixes.push(prefix);
+        }
+    }
+    Some(prefixes)
+}
+
 /// Whether `raw` is a smart tag or an inline custom XML element with
 /// content, read with the conventional `w` prefix and those it declares.
-fn is_run_wrapper(raw: &[u8]) -> bool {
+fn is_run_wrapper(raw: &[u8], inherited: &[String]) -> bool {
     let mut reader = Reader::from_reader(raw);
     let mut buffer = Vec::new();
     let Ok(Event::Start(start)) = reader.read_event_into(&mut buffer) else {
         return false;
     };
-    let inherited = ["w".to_owned()];
-    let Ok(prefixes) = word_prefixes_at(&start, &inherited) else {
+    let Ok(prefixes) = word_prefixes_at(&start, inherited, None) else {
         return false;
     };
     is_word_element(start.name().as_ref(), b"smartTag", &prefixes)
@@ -17392,7 +18169,7 @@ pub(crate) fn run_wrapper_paragraph_in(
         let Event::Start(start) = reader.read_event_into(&mut buffer)? else {
             return Ok(None);
         };
-        let prefixes = word_prefixes_at(&start, inherited)?;
+        let prefixes = word_prefixes_at(&start, inherited, None)?;
         if !["smartTag", "customXml", "fldSimple"]
             .iter()
             .any(|local| is_word_element(start.name().as_ref(), local.as_bytes(), &prefixes))
@@ -17632,10 +18409,11 @@ pub(crate) fn set_simple_field_source_in(
 
 /// Append the text of the accepted view of `paragraph` to `output`, see
 /// [`CT_P::accepted_text`].
-fn append_accepted_text(paragraph: &CT_P, output: &mut String) {
+fn append_accepted_text(paragraph: &CT_P, output: &mut String, field_result: bool) {
+    let wrapper_prefixes = paragraph_wrapper_prefixes(paragraph);
     let wrapper_text = |raw: &[u8], prefixes: &[String], output: &mut String| {
         if let Some(content) = run_wrapper_paragraph(raw, prefixes) {
-            append_accepted_text(&content, output);
+            append_accepted_text(&content, output, field_result);
         }
     };
     for boundary in 0..=paragraph.runs.len() {
@@ -17649,32 +18427,50 @@ fn append_accepted_text(paragraph: &CT_P, output: &mut String) {
                     append_accepted_revision_runs(&paragraph.revisions[index].2, &mut runs);
                 }
                 BoundaryOwner::Wrapper(index) => {
-                    wrapper_text(&paragraph.extra_xml[index].1, &["w".to_owned()], output);
+                    if let Some(prefixes) = &wrapper_prefixes {
+                        wrapper_text(&paragraph.extra_xml[index].1, prefixes, output);
+                    }
                 }
             }
             for run in runs {
-                append_current_run_text(run, output);
+                append_current_run_text(run, output, field_result);
             }
         }
         if let Some(run) = paragraph.runs.get(boundary) {
-            append_current_run_text(run, output);
+            append_current_run_text(run, output, field_result);
         }
     }
 }
 
-fn append_current_run_text(run: &CT_R, output: &mut String) {
+fn append_current_run_text(run: &CT_R, output: &mut String, field_result: bool) {
     if let [RunContent::Field(field)] = run.content.as_slice()
         && field.form() == FieldForm::Simple
-        && (field.ordered_result.is_some() || simple_field_source(run).is_none())
     {
         output.push_str(&field.effective_display());
     } else if let Some((raw, prefixes)) = simple_field_source(run) {
         if let Some(paragraph) = run_wrapper_paragraph(raw, prefixes) {
-            append_accepted_text(&paragraph, output);
+            append_accepted_text(&paragraph, output, field_result);
+        }
+    } else if field_result {
+        for content in &run.content {
+            match content {
+                RunContent::Field(field) => {
+                    if let Some(text) = field.effective_projected_text() {
+                        output.push_str(&text);
+                    }
+                }
+                other => output.push_str(field_result_content_text(other)),
+            }
         }
     } else {
         output.push_str(&run.text());
     }
+}
+
+fn field_result_paragraph_text(paragraph: &CT_P) -> String {
+    let mut text = String::new();
+    append_accepted_text(paragraph, &mut text, true);
+    text
 }
 
 struct CommentTextProjection {
@@ -18122,90 +18918,286 @@ fn append_tracked_cell_runs<'a>(cell: &'a CT_Tc, output: &mut Vec<&'a CT_R>) {
     }
 }
 
-// Markdown's accepted projection carries physical scope boundaries separately
-// from the typed runs. Default accepted-view readers keep their existing walk.
+#[derive(Clone, Copy)]
+enum AcceptedProjection {
+    Legacy,
+    LegacyFieldOwners,
+    Inherited,
+    InheritedFieldOwners,
+}
+
+impl AcceptedProjection {
+    fn preserve_field_owners(self) -> bool {
+        matches!(self, Self::LegacyFieldOwners | Self::InheritedFieldOwners)
+    }
+
+    fn inherits_field_properties(self) -> bool {
+        matches!(self, Self::Inherited | Self::InheritedFieldOwners)
+    }
+}
+
+// Append one already selected child view with all link metadata on the same
+// actual output-run axis. Descriptor identity is its registry slot, not text.
+fn append_accepted_projected_paragraph(
+    runs: &mut Vec<CT_R>,
+    links: &mut Vec<Option<usize>>,
+    hyperlink_sources: &mut Vec<HyperlinkSpan>,
+    boundaries: &mut Vec<usize>,
+    projected: (CT_P, Vec<usize>),
+    enclosing_link: Option<usize>,
+    preserve_field_owners: bool,
+) {
+    let (view, child_boundaries) = projected;
+    let count = view.runs.len();
+    if count == 0 {
+        return;
+    }
+    let offset = runs.len();
+    if preserve_field_owners {
+        boundaries.push(offset);
+        boundaries.extend(child_boundaries.into_iter().map(|at| offset + at));
+        boundaries.push(offset + count);
+    }
+    let child_sources = view
+        .hyperlinks
+        .into_iter()
+        .map(|link| {
+            let index = hyperlink_sources.len();
+            let range = (link.run_start, link.run_end, index);
+            hyperlink_sources.push(link);
+            range
+        })
+        .collect::<Vec<_>>();
+    for index in 0..count {
+        let child_link = child_sources
+            .iter()
+            .find_map(|(start, end, source)| (*start <= index && index < *end).then_some(*source));
+        links.push(enclosing_link.or(child_link));
+    }
+    runs.extend(view.runs);
+}
+
+// A direct paragraph and an SDT run use the same unchanged-source selection.
+// Return whether this actual run expanded, so only a newly expanded SDT carrier
+// transfers inherited properties without another source eligibility traversal.
+fn append_accepted_projected_run(
+    run: &CT_R,
+    enclosing_link: Option<usize>,
+    mode: AcceptedProjection,
+    runs: &mut Vec<CT_R>,
+    links: &mut Vec<Option<usize>>,
+    hyperlink_sources: &mut Vec<HyperlinkSpan>,
+    boundaries: &mut Vec<usize>,
+) -> bool {
+    let preserve_field_owners = mode.preserve_field_owners();
+    if let Some(content) =
+        simple_field_source(run).and_then(|(raw, prefixes)| run_wrapper_paragraph(raw, prefixes))
+    {
+        let (view, inner) = content.accepted_view_projection(mode);
+        let first = runs.len();
+        append_accepted_projected_paragraph(
+            runs,
+            links,
+            hyperlink_sources,
+            boundaries,
+            (view.into_owned(), inner),
+            enclosing_link,
+            preserve_field_owners,
+        );
+        if mode.inherits_field_properties()
+            && let Some(parent) = &run.properties
+        {
+            for child in &mut runs[first..] {
+                let mut effective = parent.clone();
+                if let Some(properties) = &child.properties {
+                    effective.merge_from(properties);
+                }
+                child.properties = Some(effective);
+            }
+        }
+        true
+    } else {
+        runs.push(run.clone());
+        links.push(enclosing_link);
+        false
+    }
+}
+
 fn append_accepted_inline_paragraph(
     paragraph: &CT_P,
     runs: &mut Vec<CT_R>,
+    links: &mut Vec<Option<usize>>,
+    hyperlink_sources: &mut Vec<HyperlinkSpan>,
     boundaries: &mut Vec<usize>,
+    enclosing_link: Option<usize>,
+    preserve_field_owners: bool,
 ) {
-    let (view, inner) = paragraph.accepted_view_projection(true);
-    let offset = runs.len();
-    let view = view.into_owned();
-    if !view.runs.is_empty() {
-        boundaries.push(offset);
-        boundaries.extend(inner.into_iter().map(|at| offset + at));
-        boundaries.push(offset + view.runs.len());
-        runs.extend(view.runs);
-    }
+    let (view, inner) = paragraph.accepted_view_projection(if preserve_field_owners {
+        AcceptedProjection::InheritedFieldOwners
+    } else {
+        AcceptedProjection::Inherited
+    });
+    append_accepted_projected_paragraph(
+        runs,
+        links,
+        hyperlink_sources,
+        boundaries,
+        (view.into_owned(), inner),
+        enclosing_link,
+        preserve_field_owners,
+    );
 }
 
 fn append_accepted_inline_revision(
     revision: &CT_Revision,
     runs: &mut Vec<CT_R>,
+    links: &mut Vec<Option<usize>>,
+    hyperlink_sources: &mut Vec<HyperlinkSpan>,
     boundaries: &mut Vec<usize>,
+    enclosing_link: Option<usize>,
+    preserve_field_owners: bool,
 ) {
-    if matches!(
+    if !matches!(
         revision.kind(),
         RevisionKind::Insertion | RevisionKind::MoveTo
-    ) && let Some(paragraph) = revision.content_paragraph()
-    {
-        append_accepted_inline_paragraph(paragraph, runs, boundaries);
+    ) {
+        return;
+    }
+    // This selected clone retains the original reader context and raw XML.
+    // Existing current semantic content is used without reparsing stale source.
+    let mut selected = revision.clone();
+    if let Ok(Some(paragraph)) = selected.physical_content_paragraph_mut() {
+        append_accepted_inline_paragraph(
+            paragraph,
+            runs,
+            links,
+            hyperlink_sources,
+            boundaries,
+            enclosing_link,
+            preserve_field_owners,
+        );
+        return;
+    }
+    // Infallible getters keep the original nonmaterialized fallback for their
+    // mode. Do not expose a new error or retry through another raw reader.
+    if preserve_field_owners {
+        if let Some(paragraph) = revision.content_paragraph() {
+            append_accepted_inline_paragraph(
+                paragraph,
+                runs,
+                links,
+                hyperlink_sources,
+                boundaries,
+                enclosing_link,
+                true,
+            );
+        }
+    } else {
+        let mut original = Vec::new();
+        append_accepted_revision_runs(revision, &mut original);
+        links.extend(std::iter::repeat_n(enclosing_link, original.len()));
+        runs.extend(original.into_iter().cloned());
     }
 }
 
 fn append_accepted_inline_control(
     control: &CT_Sdt,
     runs: &mut Vec<CT_R>,
+    links: &mut Vec<Option<usize>>,
+    hyperlink_sources: &mut Vec<HyperlinkSpan>,
     boundaries: &mut Vec<usize>,
+    enclosing_link: Option<usize>,
+    preserve_field_owners: bool,
 ) {
     let start = runs.len();
     let boundary_start = boundaries.len();
-    boundaries.push(start);
+    if preserve_field_owners {
+        boundaries.push(start);
+    }
     for boundary in 0..=control.content.len() {
         for (_, revision) in control.revisions().iter().filter(|(at, _)| *at == boundary) {
-            append_accepted_inline_revision(revision, runs, boundaries);
+            append_accepted_inline_revision(
+                revision,
+                runs,
+                links,
+                hyperlink_sources,
+                boundaries,
+                enclosing_link,
+                preserve_field_owners,
+            );
         }
         let Some(content) = control.content.get(boundary) else {
             continue;
         };
         match content {
-            SdtContent::Run(run) => runs.push(run.clone()),
-            SdtContent::ContentControl(nested) => {
-                append_accepted_inline_control(nested, runs, boundaries)
+            SdtContent::Run(run) => {
+                let first = runs.len();
+                let expanded = append_accepted_projected_run(
+                    run,
+                    enclosing_link,
+                    if preserve_field_owners {
+                        AcceptedProjection::LegacyFieldOwners
+                    } else {
+                        AcceptedProjection::Legacy
+                    },
+                    runs,
+                    links,
+                    hyperlink_sources,
+                    boundaries,
+                );
+                if expanded && let Some(parent) = &run.properties {
+                    for child in &mut runs[first..] {
+                        let mut effective = parent.clone();
+                        if let Some(properties) = &child.properties {
+                            effective.merge_from(properties);
+                        }
+                        child.properties = Some(effective);
+                    }
+                }
             }
-            SdtContent::Paragraph(paragraph) => {
-                append_accepted_inline_paragraph(paragraph, runs, boundaries)
-            }
-            // Block carriers are emitted separately by Markdown. Retain the
-            // accepted typed projection if encountered in a synthetic inline model.
-            SdtContent::Table(table) => {
+            SdtContent::ContentControl(nested) => append_accepted_inline_control(
+                nested,
+                runs,
+                links,
+                hyperlink_sources,
+                boundaries,
+                enclosing_link,
+                preserve_field_owners,
+            ),
+            SdtContent::Paragraph(paragraph) => append_accepted_inline_paragraph(
+                paragraph,
+                runs,
+                links,
+                hyperlink_sources,
+                boundaries,
+                enclosing_link,
+                preserve_field_owners,
+            ),
+            // Existing synthetic inline block fallback remains a flattened run
+            // policy. Actual blocks are still traversed by their block owner.
+            SdtContent::Table(_) | SdtContent::Row(_) | SdtContent::Cell(_) => {
                 let mut owned = Vec::new();
-                append_accepted_table_runs(table, &mut owned);
-                boundaries.push(runs.len());
+                match content {
+                    SdtContent::Table(table) => append_accepted_table_runs(table, &mut owned),
+                    SdtContent::Row(row) => append_accepted_row_runs(row, &mut owned),
+                    SdtContent::Cell(cell) => append_accepted_cell_runs(cell, &mut owned),
+                    _ => unreachable!(),
+                }
+                if preserve_field_owners {
+                    boundaries.push(runs.len());
+                }
+                links.extend(std::iter::repeat_n(enclosing_link, owned.len()));
                 runs.extend(owned.into_iter().cloned());
-                boundaries.push(runs.len());
-            }
-            SdtContent::Row(row) => {
-                let mut owned = Vec::new();
-                append_accepted_row_runs(row, &mut owned);
-                boundaries.push(runs.len());
-                runs.extend(owned.into_iter().cloned());
-                boundaries.push(runs.len());
-            }
-            SdtContent::Cell(cell) => {
-                let mut owned = Vec::new();
-                append_accepted_cell_runs(cell, &mut owned);
-                boundaries.push(runs.len());
-                runs.extend(owned.into_iter().cloned());
-                boundaries.push(runs.len());
+                if preserve_field_owners {
+                    boundaries.push(runs.len());
+                }
             }
             SdtContent::RawXml(_) => {}
         }
     }
     if runs.len() == start {
         boundaries.truncate(boundary_start);
-    } else {
+    } else if preserve_field_owners {
         boundaries.push(runs.len());
     }
 }
@@ -18312,7 +19304,7 @@ impl CT_P {
     #[doc(hidden)]
     pub fn accepted_text(&self) -> String {
         let mut text = String::new();
-        append_accepted_text(self, &mut text);
+        append_accepted_text(self, &mut text, false);
         text
     }
 
@@ -18365,7 +19357,7 @@ impl CT_P {
         let bindings = loop {
             match root_reader.read_event()? {
                 Event::Start(element) | Event::Empty(element) => {
-                    break raw_namespace_declarations(&element)?;
+                    break raw_namespace_declarations(&element, None)?;
                 }
                 Event::Eof => {
                     return Err(OxmlError::MissingElement("comment paragraph root".into()));
@@ -18414,20 +19406,28 @@ impl CT_P {
     /// the paragraph holds none of them, since its runs are then the view.
     #[doc(hidden)]
     pub fn accepted_view(&self) -> Cow<'_, CT_P> {
-        self.accepted_view_projection(false).0
+        self.accepted_view_projection(AcceptedProjection::Legacy).0
     }
 
     /// Read accepted content while retaining physical simple-field boundaries.
     /// Markdown uses these boundaries to keep independent formatting spans.
     #[doc(hidden)]
     pub fn accepted_view_with_field_owners(&self) -> (Cow<'_, CT_P>, Vec<usize>) {
-        self.accepted_view_projection(true)
+        self.accepted_view_projection(AcceptedProjection::LegacyFieldOwners)
     }
 
-    fn accepted_view_projection(&self, preserve_field_owners: bool) -> (Cow<'_, CT_P>, Vec<usize>) {
+    fn accepted_view_projection(&self, mode: AcceptedProjection) -> (Cow<'_, CT_P>, Vec<usize>) {
+        let preserve_field_owners = mode.preserve_field_owners();
+        let wrapper_prefixes = (!self.extra_xml.is_empty())
+            .then(|| paragraph_wrapper_prefixes(self))
+            .flatten();
         if self.content_controls.is_empty()
             && self.revisions.is_empty()
-            && !self.extra_xml.iter().any(|(_, raw)| is_run_wrapper(raw))
+            && !self.extra_xml.iter().any(|(_, raw)| {
+                wrapper_prefixes
+                    .as_ref()
+                    .is_some_and(|scope| is_run_wrapper(raw, scope))
+            })
             && !self
                 .runs
                 .iter()
@@ -18437,98 +19437,64 @@ impl CT_P {
         }
         let mut runs = Vec::new();
         let mut inline_boundaries = Vec::new();
-        // The index into `self.hyperlinks` of the hyperlink each run is in.
+        // Registry slots retain the actual parent and child descriptors once.
+        let mut hyperlink_sources = self.hyperlinks.clone();
         let mut links = Vec::new();
         for boundary in 0..=self.runs.len() {
             for owner in boundary_owners(self, boundary) {
-                let mut owned = Vec::new();
-                let link = match owner {
-                    BoundaryOwner::ContentControl(index) => {
-                        if preserve_field_owners {
-                            let offset = runs.len();
-                            append_accepted_inline_control(
-                                &self.content_controls[index].3,
-                                &mut runs,
-                                &mut inline_boundaries,
-                            );
-                            links.extend(std::iter::repeat_n(None, runs.len() - offset));
-                            continue;
-                        }
-                        append_accepted_control_runs(&self.content_controls[index].3, &mut owned);
-                        None
-                    }
+                match owner {
+                    BoundaryOwner::ContentControl(index) => append_accepted_inline_control(
+                        &self.content_controls[index].3,
+                        &mut runs,
+                        &mut links,
+                        &mut hyperlink_sources,
+                        &mut inline_boundaries,
+                        None,
+                        preserve_field_owners,
+                    ),
                     BoundaryOwner::Revision(index) => {
                         let (_, slot, revision) = &self.revisions[index];
-                        if preserve_field_owners {
-                            let offset = runs.len();
-                            append_accepted_inline_revision(
-                                revision,
-                                &mut runs,
-                                &mut inline_boundaries,
-                            );
-                            links.extend(std::iter::repeat_n(
-                                hyperlink_revision_index(*slot),
-                                runs.len() - offset,
-                            ));
-                            continue;
-                        }
-                        append_accepted_revision_runs(revision, &mut owned);
-                        hyperlink_revision_index(*slot)
+                        append_accepted_inline_revision(
+                            revision,
+                            &mut runs,
+                            &mut links,
+                            &mut hyperlink_sources,
+                            &mut inline_boundaries,
+                            hyperlink_revision_index(*slot),
+                            preserve_field_owners,
+                        );
                     }
                     BoundaryOwner::Wrapper(index) => {
-                        if let Some(content) =
-                            run_wrapper_paragraph(&self.extra_xml[index].1, &["w".to_owned()])
-                        {
-                            let (view, boundaries) =
-                                content.accepted_view_projection(preserve_field_owners);
-                            let offset = runs.len();
-                            let view = view.into_owned();
-                            if preserve_field_owners && !view.runs.is_empty() {
-                                inline_boundaries.push(offset);
-                                inline_boundaries
-                                    .extend(boundaries.into_iter().map(|at| offset + at));
-                                inline_boundaries.push(offset + view.runs.len());
-                            }
-                            links.extend(std::iter::repeat_n(None, view.runs.len()));
-                            runs.extend(view.runs);
+                        if let Some(content) = wrapper_prefixes.as_ref().and_then(|scope| {
+                            run_wrapper_paragraph(&self.extra_xml[index].1, scope)
+                        }) {
+                            let (view, boundaries) = content.accepted_view_projection(mode);
+                            append_accepted_projected_paragraph(
+                                &mut runs,
+                                &mut links,
+                                &mut hyperlink_sources,
+                                &mut inline_boundaries,
+                                (view.into_owned(), boundaries),
+                                None,
+                                preserve_field_owners,
+                            );
                         }
-                        continue;
                     }
-                };
-                if preserve_field_owners && !owned.is_empty() {
-                    inline_boundaries.push(runs.len());
-                    inline_boundaries.push(runs.len() + owned.len());
                 }
-                links.extend(std::iter::repeat_n(link, owned.len()));
-                runs.extend(owned.into_iter().cloned());
             }
             if let Some(run) = self.runs.get(boundary) {
                 let link = self.hyperlinks.iter().position(|hyperlink| {
                     hyperlink.run_start <= boundary && boundary < hyperlink.run_end
                 });
-                // A simple field reads as the runs of its result, as in
-                // `Self::accepted_text`, so a revision inside it is resolved.
-                let field = simple_field_source(run)
-                    .and_then(|(raw, prefixes)| run_wrapper_paragraph(raw, prefixes));
-                match field {
-                    Some(content) => {
-                        let (view, boundaries) =
-                            content.accepted_view_projection(preserve_field_owners);
-                        let offset = runs.len();
-                        let view = view.into_owned();
-                        if preserve_field_owners && !view.runs.is_empty() {
-                            inline_boundaries.push(offset);
-                            inline_boundaries.extend(boundaries.into_iter().map(|at| offset + at));
-                            inline_boundaries.push(offset + view.runs.len());
-                        }
-                        links.extend(std::iter::repeat_n(link, view.runs.len()));
-                        runs.extend(view.runs);
-                    }
-                    None => {
-                        runs.push(run.clone());
-                        links.push(link);
-                    }
-                }
+                append_accepted_projected_run(
+                    run,
+                    link,
+                    mode,
+                    &mut runs,
+                    &mut links,
+                    &mut hyperlink_sources,
+                    &mut inline_boundaries,
+                );
             }
         }
         let mut hyperlinks = Vec::new();
@@ -18542,7 +19508,7 @@ impl CT_P {
                 hyperlinks.push(HyperlinkSpan {
                     run_start: start,
                     run_end: end,
-                    ..self.hyperlinks[link].clone()
+                    ..hyperlink_sources[link].clone()
                 });
             }
             start = end;
@@ -18563,10 +19529,35 @@ impl CT_P {
     /// other raw paragraph child.
     #[doc(hidden)]
     pub fn raw_run_wrapper_content(raw: &[u8]) -> Option<CT_P> {
-        if !is_run_wrapper(raw) {
+        let word = ["w".to_owned()];
+        if !is_run_wrapper(raw, &word) {
             return None;
         }
-        run_wrapper_paragraph(raw, &["w".to_owned()])
+        run_wrapper_paragraph(raw, &word)
+    }
+
+    /// Read one actual retained raw member under this paragraph's namespace frame.
+    ///
+    /// Only the complete nonempty slice borrowed from a current non-metadata
+    /// `extra_xml` member qualifies. Copies, sub-slices and another paragraph's
+    /// bytes return `None`, even when their values agree. Malformed scope or an
+    /// unsupported/non-Word wrapper also returns `None`. This namespace/member
+    /// fact does not establish a Field Source identity or publication authority.
+    #[doc(hidden)]
+    pub fn raw_run_wrapper_content_in(&self, raw: &[u8]) -> Option<CT_P> {
+        if raw.is_empty()
+            || !self.extra_xml.iter().any(|(position, member)| {
+                !Self::raw_is_root_attributes(*position, member)
+                    && std::ptr::eq(member.as_slice(), raw)
+            })
+        {
+            return None;
+        }
+        let prefixes = paragraph_wrapper_prefixes(self)?;
+        if !is_run_wrapper(raw, &prefixes) {
+            return None;
+        }
+        run_wrapper_paragraph(raw, &prefixes)
     }
 
     /// Current accepted/tracked indexes for the retained physical marker occurrences.
@@ -19933,14 +20924,20 @@ impl CT_P {
                     + 1
                     + 2
                     + 2
-                    + escaped_source_len(rel_id)?
+                    + escaped_attribute_len(rel_id)?
                     + 1)?;
             }
             if let Some(anchor) = &hyperlink.anchor {
-                add(1 + word_prefix.prefix_len() + 1 + 6 + 2 + escaped_source_len(anchor)? + 1)?;
+                add(1 + word_prefix.prefix_len() + 1 + 6 + 2 + escaped_attribute_len(anchor)? + 1)?;
             }
             if let Some(tooltip) = &hyperlink.tooltip {
-                add(1 + word_prefix.prefix_len() + 1 + 7 + 2 + escaped_source_len(tooltip)? + 1)?;
+                add(1
+                    + word_prefix.prefix_len()
+                    + 1
+                    + 7
+                    + 2
+                    + escaped_attribute_len(tooltip)?
+                    + 1)?;
             }
             if let Some(doc_location) = &hyperlink.doc_location {
                 add(1
@@ -19948,11 +20945,11 @@ impl CT_P {
                     + 1
                     + 11
                     + 2
-                    + escaped_source_len(doc_location)?
+                    + escaped_attribute_len(doc_location)?
                     + 1)?;
             }
             for (name, value) in &hyperlink.extra_attributes {
-                add(name.len() + 2 + escaped_source_len(value)? + 1 + 1)?;
+                add(name.len() + 2 + escaped_attribute_value_len(name, value)? + 1 + 1)?;
             }
             for (_, _, raw) in &hyperlink.extra_xml {
                 add(raw.len())?;
@@ -20274,11 +21271,13 @@ impl CT_P {
                 hyperlink.run_start,
                 hyperlink.preserved_raw_before.unwrap_or_default(),
             );
+            let (complete_frame, retained_frame) = paragraph_namespace_records(self)?;
             let record_context = ParagraphBoundary {
                 role: XmlWriteRole::Source,
                 emission,
                 source_context,
                 extra_xml: &self.extra_xml,
+                retained_namespace_frame: complete_frame.then_some(retained_frame.as_slice()),
                 extra_maps: None,
                 content_controls: &self.content_controls,
                 markers: &self.comment_ranges,
@@ -20362,7 +21361,7 @@ impl CT_P {
         let mut value = itoa::Buffer::new();
         let mut element = BytesStart::new("w:bookmarkStart");
         element.push_attribute(("w:id", value.format(id)));
-        element.push_attribute(("w:name", name));
+        push_attribute_value(&mut element, "w:name", name);
         let mut raw = Vec::new();
         if Writer::new(&mut raw)
             .write_event(Event::Empty(element))
@@ -20690,7 +21689,19 @@ impl CT_P {
         anchor: RangeAnchor<'_>,
         start: bool,
     ) -> std::result::Result<(), RangeAnchorError> {
-        let marker_xml = range_marker_xml(anchor, start).ok_or(RangeAnchorError::Write)?;
+        // Only newly generated control markers may close their fixed Word
+        // prefix. The actual sdtContent scope can differ from the sdt root.
+        let content_scope = match &site {
+            MarkerSite::Control { controls, .. } => self
+                .control_at(controls)
+                .map(|control| field_scope_bindings(control.content_word_prefixes())),
+            MarkerSite::Paragraph { .. } => None,
+        };
+        let close_word = content_scope
+            .as_ref()
+            .is_some_and(|scope| !scope.contains(&("w", crate::namespace::W_NS)));
+        let marker_xml =
+            range_marker_xml(anchor, start, close_word).ok_or(RangeAnchorError::Write)?;
         let reference = match anchor {
             RangeAnchor::Comment(id) if !start => Some(CT_R {
                 properties: None,
@@ -20938,7 +21949,43 @@ impl CT_P {
         self.refresh_bookmark_projection()
     }
 
+    /// Whether [`Self::remap_authored_bookmark_ids`] would change this
+    /// paragraph's value, read on the borrowed paragraph. When no marker
+    /// bytes change, the refresh reparses this unchanged paragraph, so its
+    /// projection is compared with the stored markers field by field.
+    #[doc(hidden)]
+    pub fn authored_bookmark_remap_changes(
+        &self,
+        remap: &std::collections::HashMap<i32, i32>,
+    ) -> bool {
+        self.extra_xml
+            .iter()
+            .any(|(_, raw)| bookmark_marker_remap_changes(raw, remap))
+            || self
+                .content_controls
+                .iter()
+                .any(|(_, _, _, control)| control.authored_bookmark_remap_changes(remap))
+            || self.bookmark_projection().is_some_and(|markers| {
+                markers != self.bookmark_markers
+                    || markers
+                        .iter()
+                        .zip(&self.bookmark_markers)
+                        .any(|(new, old)| new.word_prefixes != old.word_prefixes)
+            })
+    }
+
     fn refresh_bookmark_projection(&mut self) -> bool {
+        match self.bookmark_projection() {
+            Some(markers) => {
+                self.bookmark_markers = markers;
+                true
+            }
+            None => false,
+        }
+    }
+
+    /// The bookmark markers a reparse of this paragraph's own XML reads.
+    fn bookmark_projection(&self) -> Option<Vec<BookmarkMarker>> {
         let mut word_prefixes = vec![
             "w".to_owned(),
             format!("\0r\0{R_NS}"),
@@ -20962,7 +22009,7 @@ impl CT_P {
         }
         let mut raw = Vec::new();
         if self.to_xml(&mut Writer::new(&mut raw)).is_err() {
-            return false;
+            return None;
         }
         let mut reader = Reader::from_reader(raw.as_slice());
         reader.config_mut().trim_text(false);
@@ -20970,14 +22017,11 @@ impl CT_P {
         loop {
             match reader.read_event_into(&mut buffer) {
                 Ok(Event::Start(start)) if matches_local_name(start.name().as_ref(), b"p") => {
-                    let Ok(parsed) = CT_P::from_xml_with_prefixes(&mut reader, &word_prefixes)
-                    else {
-                        return false;
-                    };
-                    self.bookmark_markers = parsed.bookmark_markers;
-                    return true;
+                    return CT_P::from_xml_with_prefixes(&mut reader, &word_prefixes)
+                        .ok()
+                        .map(|parsed| parsed.bookmark_markers);
                 }
-                Ok(Event::Eof) | Err(_) => return false,
+                Ok(Event::Eof) | Err(_) => return None,
                 Ok(_) => {}
             }
             buffer.clear();
@@ -21069,7 +22113,7 @@ impl CT_P {
             let event_start = reader.buffer_position();
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(element) => {
-                    let prefixes = word_prefixes_at(&element, &[])?;
+                    let prefixes = word_prefixes_at(&element, &[], None)?;
                     if !is_word_element(element.name().as_ref(), b"p", &prefixes) {
                         return Err(OxmlError::MissingElement("w:p root".to_owned()));
                     }
@@ -21094,7 +22138,7 @@ impl CT_P {
                     );
                 }
                 Event::Empty(element) => {
-                    let prefixes = word_prefixes_at(&element, &[])?;
+                    let prefixes = word_prefixes_at(&element, &[], None)?;
                     if is_word_element(element.name().as_ref(), b"p", &prefixes) {
                         let paragraph = Self::from_empty_root(&element, &prefixes)?;
                         if let Some(output) = extra_maps {
@@ -21133,16 +22177,16 @@ impl CT_P {
                 _ => {}
             }
         };
-        let prefixes = word_prefixes_at(&root, &[])?;
+        let prefixes = word_prefixes_at(&root, &[], None)?;
         let bindings = bindings_outside_retained_root(
-            &raw_namespace_declarations(&root)?,
+            &raw_namespace_declarations(&root, None)?,
             Some(&root),
             &prefixes,
         )?;
         for run in &mut paragraph.runs {
             let (retained_root, _) =
                 run_xml_root(run, None, &mut Vec::new(), XmlWriteRole::Publication)?;
-            let retained_bindings = raw_namespace_declarations(&retained_root)?;
+            let retained_bindings = raw_namespace_declarations(&retained_root, None)?;
             let bindings = bindings
                 .iter()
                 .filter(|binding| !retained_bindings.contains(binding))
@@ -21182,7 +22226,7 @@ impl CT_P {
         let paragraph = loop {
             match reader.read_event_into(&mut buffer)? {
                 Event::Start(element) => {
-                    let prefixes = word_prefixes_at(&element, inherited_word_prefixes)?;
+                    let prefixes = word_prefixes_at(&element, inherited_word_prefixes, None)?;
                     if !is_word_element(element.name().as_ref(), b"p", &prefixes) {
                         return Err(OxmlError::MissingElement("w:p root".to_owned()));
                     }
@@ -21193,7 +22237,7 @@ impl CT_P {
                     )?;
                 }
                 Event::Empty(element) => {
-                    let prefixes = word_prefixes_at(&element, inherited_word_prefixes)?;
+                    let prefixes = word_prefixes_at(&element, inherited_word_prefixes, None)?;
                     if is_word_element(element.name().as_ref(), b"p", &prefixes) {
                         break Self::from_empty_root(&element, &prefixes)?;
                     }
@@ -21244,6 +22288,7 @@ impl CT_P {
                 text_facts,
                 ordinary: None,
                 nested_maps: None,
+                reference_order: None,
             },
         )
     }
@@ -21261,6 +22306,7 @@ impl CT_P {
             text_facts,
             mut ordinary,
             mut nested_maps,
+            mut reference_order,
         } = output;
         if let Some(output) = &mut ordinary {
             output.clear();
@@ -21279,6 +22325,7 @@ impl CT_P {
         let mut comment_ranges = Vec::new();
         let mut bookmark_markers = Vec::new();
         let mut extra_xml = Vec::new();
+        let mut retain_wrapper_frame = false;
         let mut content_controls = Vec::new();
         let mut revisions = Vec::new();
         let mut rubies = Vec::new();
@@ -21319,7 +22366,7 @@ impl CT_P {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"pPr", &prefixes) {
                         let (raw, mapped) = if ordinary.is_some() {
                             if let Some(cursor) = control_facts.as_deref() {
@@ -21331,10 +22378,12 @@ impl CT_P {
                             (capture_element(reader, e)?, None)
                         };
                         let mut observed = None;
-                        properties = Some(crate::numbering::parse_scoped_ppr_with_observation(
+                        properties = Some(crate::numbering::parse_scoped_ppr_with_reference_order(
                             &raw,
                             word_prefixes,
                             mapped.as_ref().map(|_| &mut observed),
+                            None,
+                            reference_order.as_deref_mut(),
                         )?);
                         selected_property =
                             observed.and_then(|range| mapped.as_ref()?.property_observation(range));
@@ -21524,6 +22573,17 @@ impl CT_P {
                             );
                             extra_xml.push((run_start, raw));
                         } else {
+                            let accepted_start = projected_run_count;
+                            let tracked_start = tracked_run_count;
+                            run_projection_ends.extend(parsed.run_projection_ends.iter().map(
+                                |(physical, accepted, tracked)| {
+                                    (
+                                        run_start + physical,
+                                        accepted_start + accepted,
+                                        tracked_start + tracked,
+                                    )
+                                },
+                            ));
                             append_nested_bookmark_projection(
                                 &mut bookmark_markers,
                                 &mut projected_run_count,
@@ -21751,6 +22811,9 @@ impl CT_P {
                         }
                         extra_xml.push((runs.len(), raw));
                     } else {
+                        // Declined wrapper candidates need their actual frame too.
+                        retain_wrapper_frame |= matches_local_name(name.as_ref(), b"smartTag")
+                            || matches_local_name(name.as_ref(), b"customXml");
                         // Capture unknown elements (bookmarks, comments, etc.) as raw XML.
                         let raw = capture_element(reader, e)?;
                         if let Some(facts) = source_facts.as_deref_mut()
@@ -21765,7 +22828,7 @@ impl CT_P {
                 }
                 Ok(Event::Empty(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"pPr", &prefixes)
                         && e.attributes().next().is_none()
                     {
@@ -22048,16 +23111,30 @@ impl CT_P {
             extra_xml.push((ROOT_ATTRIBUTES_POSITION, record));
         }
 
-        if retain_legacy_namespace_frame {
+        if retain_wrapper_frame || retain_legacy_namespace_frame {
             // The consumed runs previously carried bindings for their raw
             // children. Retain the actual paragraph frame, including the
             // external end marker and opaque siblings. Local declarations
             // still shadow it, and no child scope is hoisted here.
-            let bindings = bindings_outside_retained_root(
-                &namespace_bindings(word_prefixes),
-                root,
-                word_prefixes,
-            )?;
+            let mut bindings = if retain_wrapper_frame {
+                namespace_bindings(word_prefixes)
+            } else {
+                bindings_outside_retained_root(
+                    &namespace_bindings(word_prefixes),
+                    root,
+                    word_prefixes,
+                )?
+            };
+            // A consumed-opening legacy reader already interprets plain w as
+            // Word. Retain that effective binding before its partial encoded
+            // scope becomes a complete namespace-only record. Actual starts,
+            // explicit foreign bindings and source-backed scopes stay exact.
+            if legacy_consumed_owner
+                && word_prefixes.iter().any(|prefix| prefix == "w")
+                && !bindings.iter().any(|(prefix, _)| prefix == "w")
+            {
+                bindings.push(("w".to_owned(), crate::namespace::W_NS.to_owned()));
+            }
             if !bindings.is_empty() {
                 let mut record = BytesStart::new(std::str::from_utf8(ROOT_ATTRIBUTES_ELEMENT)?);
                 for (prefix, uri) in bindings {
@@ -22125,6 +23202,20 @@ impl CT_P {
         self.to_xml_with_para_id(writer, None)
     }
 
+    /// Publish generated paragraph bytes for a placement that actually binds
+    /// canonical `w`. The caller must prove that destination before calling.
+    /// This supplies no Source context or unrelated namespace guarantees.
+    #[doc(hidden)]
+    pub fn to_xml_with_canonical_word_placement(&self, writer: &mut Writer<Vec<u8>>) -> Result<()> {
+        let _placement = install_emitted_scope(
+            vec![("w".to_owned(), crate::namespace::W_NS.to_owned())],
+            true,
+            false,
+            0,
+        )?;
+        self.to_xml(writer)
+    }
+
     pub(crate) fn to_xml_with_para_id<W: std::io::Write>(
         &self,
         writer: &mut Writer<W>,
@@ -22172,7 +23263,54 @@ impl CT_P {
         work: &mut WordOperationWork,
         emission: Option<&FieldXmlEmission>,
     ) -> Result<()> {
+        // Malformed metadata also prepares privately, preserving the original
+        // emitter's admission/error order before returning the metadata error.
+        let complete = paragraph_namespace_records(self).map_or(true, |(complete, _)| complete);
+        if complete {
+            let mut staged = Writer::new(Vec::new());
+            self.write_xml_core_prepared_in(
+                &mut staged,
+                para_id,
+                role,
+                source_context,
+                work,
+                emission,
+            )?;
+            let bytes = staged.into_inner();
+            if let Some(emission) = emission {
+                emission.reserve_inner_xml(bytes.len())?;
+            }
+            writer.get_mut().write_all(&bytes)?;
+            Ok(())
+        } else {
+            self.write_xml_core_prepared_in(writer, para_id, role, source_context, work, emission)
+        }
+    }
+
+    fn write_xml_core_prepared_in<W: std::io::Write>(
+        &self,
+        writer: &mut Writer<W>,
+        para_id: Option<&str>,
+        role: XmlWriteRole,
+        source_context: Option<&[(&str, &str)]>,
+        work: &mut WordOperationWork,
+        emission: Option<&FieldXmlEmission>,
+    ) -> Result<()> {
         let _source_scope = (role == XmlWriteRole::Source).then(|| root_binding_scope(0));
+        let source_ancestor = source_context.map(|context| {
+            context
+                .iter()
+                .map(|(prefix, uri)| ((*prefix).to_owned(), (*uri).to_owned()))
+                .collect::<Vec<_>>()
+        });
+        let _source_ancestor_scope = if role == XmlWriteRole::Source {
+            source_ancestor
+                .as_deref()
+                .map(emitted_ancestor_scope)
+                .transpose()?
+        } else {
+            None
+        };
         crate::document::admit_word_model(crate::document::WordOwner::Paragraph(self))?;
         if para_id.is_none()
             && self.properties.is_none()
@@ -22196,6 +23334,31 @@ impl CT_P {
         }
 
         let mut start = FieldXmlStart::new("w:p", emission)?;
+        let (complete, retained) = paragraph_namespace_records(self)?;
+        if complete {
+            for (prefix, uri) in &retained {
+                let name = if prefix.is_empty() {
+                    "xmlns".to_owned()
+                } else {
+                    format!("xmlns:{prefix}")
+                };
+                start.push(&name, uri)?;
+            }
+            let destination = emitted_bindings();
+            let needs_empty_default = !retained.iter().any(|(prefix, _)| prefix.is_empty())
+                && (destination
+                    .bindings()
+                    .iter()
+                    .any(|(prefix, uri)| prefix.is_empty() && !uri.is_empty())
+                    || source_context.is_some_and(|context| {
+                        context
+                            .iter()
+                            .any(|(prefix, uri)| prefix.is_empty() && !uri.is_empty())
+                    }));
+            if needs_empty_default {
+                start.push("xmlns", "")?;
+            }
+        }
         for (position, raw) in &self.extra_xml {
             if Self::raw_is_root_attributes(*position, raw) {
                 start.root_record(raw, para_id.map(|_| (W14_NS, "paraId")), role)?;
@@ -22205,9 +23368,16 @@ impl CT_P {
             start.push("w14:paraId", para_id)?;
         }
         // Retained root declarations also govern the generated Publication
-        // QName. A local foreign w binding must keep its opaque names intact.
+        // QName. This is the sole origin of complete paragraph context data.
+        let _complete_frame_scope = if complete {
+            let mut scope = emitted_binding_scope(start.element(), false, false)?;
+            scope.retain_paragraph_frame(Rc::new(retained.clone()));
+            Some(scope)
+        } else {
+            None
+        };
         let word_prefix = start.qualify(&[], role, source_context)?;
-        let own_bindings = raw_namespace_declarations(start.element())?;
+        let own_bindings = raw_namespace_declarations(start.element(), None)?;
         let mut child_context = source_context.unwrap_or(&[]).to_vec();
         for (prefix, uri) in &own_bindings {
             child_context.retain(|(known, _)| *known != prefix);
@@ -22216,13 +23386,8 @@ impl CT_P {
         let _paragraph_scope = emitted_binding_scope(start.element(), false, false)?;
         start.write(writer, false)?;
 
-        self.write_xml_content_in(
-            writer,
-            role,
-            (role == XmlWriteRole::Source).then_some(child_context.as_slice()),
-            work,
-            emission,
-        )?;
+        let content_context = (role == XmlWriteRole::Source).then_some(child_context.as_slice());
+        self.write_xml_content_in(writer, role, content_context, work, emission)?;
         if let Some(emission) = emission {
             emission.write_word_end(writer, &word_prefix, "p")?;
         } else {
@@ -22268,10 +23433,22 @@ impl CT_P {
                 "paragraph extra source map alignment changed".into(),
             ));
         }
+        let (complete_namespace_frame, retained_namespace_frame) =
+            paragraph_namespace_records(self)?;
         let publication_snapshot = emitted_bindings();
         let publication_root_bindings = publication_snapshot.bindings();
         if let Some(ref props) = self.properties {
-            props.write_xml_role_in(writer, role, source_context, emission)?;
+            let original_property_bindings = retained_namespace_frame
+                .iter()
+                .map(|(prefix, uri)| (prefix.as_str(), uri.as_str()))
+                .collect::<Vec<_>>();
+            let property_context = if role == XmlWriteRole::Publication && complete_namespace_frame
+            {
+                Some(original_property_bindings.as_slice())
+            } else {
+                source_context
+            };
+            props.write_xml_role_in(writer, role, property_context, emission)?;
         }
 
         // Build a set of run indices that are inside hyperlinks
@@ -22284,7 +23461,7 @@ impl CT_P {
         }
 
         let mut current_hyperlink: Option<usize> = None;
-        let mut hyperlink_scope = None;
+        let mut hyperlink_scope: Option<(RootBindingScope, GeneratedWordName<'_>)> = None;
         let mut current_ruby: Option<usize> = None;
         let mut ruby_scope = None;
         let mut written_field_owner = None;
@@ -22319,24 +23496,16 @@ impl CT_P {
                     Some(work),
                     emission,
                 )?;
+                let plan = hyperlink_scope
+                    .as_ref()
+                    .expect("open hyperlink start plan")
+                    .1;
                 if let Some(emission) = emission {
-                    emission.write_word_end_planned(
-                        writer,
-                        safe_hyperlink_name(
-                            &self.hyperlinks[hyperlink_index],
-                            "w",
-                            "rdocxW",
-                            crate::namespace::W_NS,
-                            source_context,
-                            role,
-                        ),
-                        "hyperlink",
-                    )?;
+                    emission.write_word_end_planned(writer, plan, "hyperlink")?;
                 } else {
-                    writer.write_event(Event::End(BytesEnd::new(hyperlink_qname(
-                        &self.hyperlinks[hyperlink_index],
-                        role,
-                        source_context,
+                    writer.write_event(Event::End(BytesEnd::new(format!(
+                        "{}:hyperlink",
+                        plan.render()
                     ))))?;
                 }
                 current_hyperlink = None;
@@ -22350,6 +23519,8 @@ impl CT_P {
                     source_context,
                     emission,
                     extra_xml: &self.extra_xml,
+                    retained_namespace_frame: complete_namespace_frame
+                        .then_some(retained_namespace_frame.as_slice()),
                     extra_maps,
                     content_controls: &self.content_controls,
                     markers: &self.comment_ranges,
@@ -22615,24 +23786,16 @@ impl CT_P {
                 Some(work),
                 emission,
             )?;
+            let plan = hyperlink_scope
+                .as_ref()
+                .expect("open hyperlink start plan")
+                .1;
             if let Some(emission) = emission {
-                emission.write_word_end_planned(
-                    writer,
-                    safe_hyperlink_name(
-                        &self.hyperlinks[hyperlink_index],
-                        "w",
-                        "rdocxW",
-                        crate::namespace::W_NS,
-                        source_context,
-                        role,
-                    ),
-                    "hyperlink",
-                )?;
+                emission.write_word_end_planned(writer, plan, "hyperlink")?;
             } else {
-                writer.write_event(Event::End(BytesEnd::new(hyperlink_qname(
-                    &self.hyperlinks[hyperlink_index],
-                    role,
-                    source_context,
+                writer.write_event(Event::End(BytesEnd::new(format!(
+                    "{}:hyperlink",
+                    plan.render()
                 ))))?;
             }
         }
@@ -22645,6 +23808,8 @@ impl CT_P {
                 source_context,
                 emission,
                 extra_xml: &self.extra_xml,
+                retained_namespace_frame: complete_namespace_frame
+                    .then_some(retained_namespace_frame.as_slice()),
                 extra_maps,
                 content_controls: &self.content_controls,
                 markers: &self.comment_ranges,
@@ -23372,7 +24537,7 @@ fn source_contains_own_bookmark(raw: &[u8], prefixes: &[String], name: &str) -> 
         match &event {
             Event::Start(element) | Event::Empty(element) => {
                 let inherited = contexts.last().map(Vec::as_slice).unwrap_or(prefixes);
-                let current = word_prefixes_at(element, inherited)?;
+                let current = word_prefixes_at(element, inherited, None)?;
                 if is_word_element(element.name().as_ref(), b"bookmarkStart", &current)
                     && optional_word_attribute(element, b"name", &current).as_deref() == Some(name)
                 {
@@ -23414,7 +24579,7 @@ fn ordered_instruction_source_edit<'a>(
     if before.is_some_and(|limit| root_end > limit) {
         return Ok(None);
     }
-    let prefixes = word_prefixes_at(&root, word_prefixes)?;
+    let prefixes = word_prefixes_at(&root, word_prefixes, None)?;
     let attributes = root
         .attributes()
         .collect::<std::result::Result<Vec<_>, _>>()?;
@@ -23457,7 +24622,7 @@ fn ordered_simple_flag_source_edits<'a>(
     if header_end > result.start {
         return Ok(None);
     }
-    let prefixes = word_prefixes_at(&root, word_prefixes)?;
+    let prefixes = word_prefixes_at(&root, word_prefixes, None)?;
     if !is_word_element(root.name().as_ref(), b"fldSimple", &prefixes) {
         return Ok(None);
     }
@@ -23574,6 +24739,7 @@ fn ordered_simple_flag_source_edits<'a>(
                 let current = word_prefixes_at(
                     &element,
                     contexts.last().map(Vec::as_slice).unwrap_or(word_prefixes),
+                    None,
                 )?;
                 contexts.push(current.into_owned());
             }
@@ -23581,6 +24747,7 @@ fn ordered_simple_flag_source_edits<'a>(
                 word_prefixes_at(
                     &element,
                     contexts.last().map(Vec::as_slice).unwrap_or(word_prefixes),
+                    None,
                 )?;
             }
             Event::End(_) => {
@@ -23975,7 +25142,7 @@ fn write_field_with_result_properties<W: std::io::Write>(
                                 }
                             }
                             FieldSourcePiece::Escaped(value) => {
-                                crate::document::WordSourceMap::generated(escaped_source_len(
+                                crate::document::WordSourceMap::generated(escaped_attribute_len(
                                     value,
                                 )?)
                             }
@@ -24300,7 +25467,7 @@ fn write_legacy_form_source<W: std::io::Write>(
     loop {
         match reader.read_event()? {
             Event::Start(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let local = word_local_name(&element, &local_prefixes);
                 let depth = stack.len();
                 if kind_depth.is_some_and(|kind| depth == kind + 1)
@@ -24369,7 +25536,7 @@ fn write_legacy_form_source<W: std::io::Write>(
                 }
             }
             Event::Empty(element) => {
-                let local_prefixes = word_prefixes_at(&element, &prefixes)?;
+                let local_prefixes = word_prefixes_at(&element, &prefixes, None)?;
                 let local = word_local_name(&element, &local_prefixes);
                 let depth = stack.len();
                 if ff_depth.is_some_and(|ff| depth == ff + 1) && local.as_deref() == Some(kind_name)
@@ -25256,7 +26423,7 @@ fn scan_complex_source(raw: &[u8], word_prefixes: &[String]) -> Result<ComplexSo
         let run_start = reader.buffer_position() as usize;
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let run_prefixes = word_prefixes_at(&element, word_prefixes)?;
+                let run_prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"fldSimple", &run_prefixes) {
                     reader.read_to_end_into(element.name(), &mut Vec::new())?;
                     if open_fields.len() == 1 && open_fields[0].separated {
@@ -25278,7 +26445,7 @@ fn scan_complex_source(raw: &[u8], word_prefixes: &[String]) -> Result<ComplexSo
                     let child_start = reader.buffer_position() as usize;
                     match reader.read_event_into(&mut buffer)? {
                         Event::Start(child) => {
-                            let prefixes = word_prefixes_at(&child, &run_prefixes)?;
+                            let prefixes = word_prefixes_at(&child, &run_prefixes, None)?;
                             let is_field_content =
                                 !is_word_element(child.name().as_ref(), b"rPr", &prefixes)
                                     && is_word_source_name(child.name().as_ref(), &prefixes);
@@ -25304,7 +26471,7 @@ fn scan_complex_source(raw: &[u8], word_prefixes: &[String]) -> Result<ComplexSo
                             }
                         }
                         Event::Empty(child) => {
-                            let prefixes = word_prefixes_at(&child, &run_prefixes)?;
+                            let prefixes = word_prefixes_at(&child, &run_prefixes, None)?;
                             let is_field_content =
                                 !is_word_element(child.name().as_ref(), b"rPr", &prefixes)
                                     && is_word_source_name(child.name().as_ref(), &prefixes);
@@ -25371,7 +26538,7 @@ fn field_source_has_unmodeled_semantic_attributes(
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) | Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, word_prefixes)?;
+                let prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 let allowed = match form {
                     FieldForm::Simple
                         if is_word_element(element.name().as_ref(), b"fldSimple", &prefixes) =>
@@ -25628,8 +26795,11 @@ fn find_cached_field_source(
         let start = reader.buffer_position() as usize;
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let prefixes =
-                    word_prefixes_at(&element, scopes.last().map_or(inherited, Vec::as_slice))?;
+                let prefixes = word_prefixes_at(
+                    &element,
+                    scopes.last().map_or(inherited, Vec::as_slice),
+                    None,
+                )?;
                 let field_source = is_word_element(element.name().as_ref(), b"r", &prefixes)
                     || is_word_element(element.name().as_ref(), b"fldSimple", &prefixes);
                 if !scopes.is_empty()
@@ -25660,8 +26830,11 @@ fn find_cached_field_source(
                 }
             }
             Event::Empty(element) => {
-                let prefixes =
-                    word_prefixes_at(&element, scopes.last().map_or(inherited, Vec::as_slice))?;
+                let prefixes = word_prefixes_at(
+                    &element,
+                    scopes.last().map_or(inherited, Vec::as_slice),
+                    None,
+                )?;
                 if !scopes.is_empty()
                     && is_word_element(element.name().as_ref(), b"fldSimple", &prefixes)
                     && start >= from
@@ -25779,7 +26952,7 @@ fn update_simple_field_source<'a>(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let depth = contexts.len();
                 let parent_is_word_run = contexts.last().is_some_and(|context| context.word_run);
                 if depth == 0 && is_word_element(element.name().as_ref(), b"fldSimple", &prefixes) {
@@ -26050,7 +27223,7 @@ fn update_simple_field_source<'a>(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let depth = contexts.len();
                 if depth == 2
                     && contexts.last().is_some_and(|context| context.word_run)
@@ -26205,7 +27378,7 @@ fn update_complex_instruction_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let direct_run_child =
                     contexts.len() == 1 && contexts.last().is_some_and(|context| context.word_run);
                 if direct_run_child
@@ -26244,7 +27417,7 @@ fn update_complex_instruction_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let direct_run_child =
                     contexts.len() == 1 && contexts.last().is_some_and(|context| context.word_run);
                 if direct_run_child
@@ -26364,7 +27537,7 @@ fn cached_field_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let word_run = contexts.is_empty()
                     && is_word_element(element.name().as_ref(), b"r", &prefixes);
                 if word_run {
@@ -26660,20 +27833,20 @@ fn replace_typed_field_cache(
 fn cached_runs_need_typed_projection(runs: &[CT_R]) -> bool {
     runs.iter().any(|run| {
         run.properties.is_some()
-            || run.content.iter().any(|content| match content {
-                RunContent::Tab
-                | RunContent::Break(_)
-                | RunContent::Symbol { .. }
-                | RunContent::Drawing(_)
-                | RunContent::DeletedText(_)
-                | RunContent::FootnoteRef { .. }
-                | RunContent::EndnoteRef { .. }
-                | RunContent::CommentReference { .. }
-                | RunContent::Field(_) => true,
-                RunContent::SpecialCharacter(character) => {
-                    !matches!(character, SpecialCharacter::SoftHyphen)
-                }
-                _ => false,
+            || run.content.iter().any(|content| {
+                matches!(
+                    content,
+                    RunContent::Tab
+                        | RunContent::Break(_)
+                        | RunContent::Symbol { .. }
+                        | RunContent::Drawing(_)
+                        | RunContent::DeletedText(_)
+                        | RunContent::FootnoteRef { .. }
+                        | RunContent::EndnoteRef { .. }
+                        | RunContent::CommentReference { .. }
+                        | RunContent::Field(_)
+                        | RunContent::SpecialCharacter(_)
+                )
             })
     })
 }
@@ -26721,7 +27894,7 @@ fn parsed_complex_cache_runs(
     let Event::Start(root) = reader.read_event_into(&mut buffer)? else {
         unreachable!("cache root");
     };
-    let prefixes = word_prefixes_at(&root, word_prefixes)?;
+    let prefixes = word_prefixes_at(&root, word_prefixes, None)?;
     let paragraph = CT_P::from_xml_with_prefixes_and_root(&mut reader, &prefixes, Some(&root))?;
     Ok((
         paragraph.runs().into_iter().cloned().collect(),
@@ -26769,6 +27942,29 @@ fn insert_legacy_cache_before_end_run(
     Ok(())
 }
 
+// The four changed-cache Start/Empty, direct/nested result predicates share
+// the existing concrete special-value admission. Paired specials must be empty.
+fn complex_cache_special_is_replaceable(
+    element: &BytesStart<'_>,
+    prefixes: &[String],
+    following: Option<&Reader<&[u8]>>,
+) -> Result<bool> {
+    if ![b"noBreakHyphen".as_slice(), b"softHyphen", b"ptab"]
+        .iter()
+        .any(|name| is_word_element(element.name().as_ref(), name, prefixes))
+        || parse_typed_special_run_child(element, prefixes)?.is_none()
+    {
+        return Ok(false);
+    }
+    if let Some(reader) = following {
+        let mut following = (*reader).clone();
+        return Ok(
+            matches!(following.read_event()?, Event::End(end) if end.name() == element.name()),
+        );
+    }
+    Ok(true)
+}
+
 fn update_complex_field_source(
     field: &Field,
     raw: &[u8],
@@ -26808,7 +28004,7 @@ fn update_complex_field_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let canonical_word_binding = !inherited.iter().any(|prefix| prefix == "w");
                 let depth = contexts.len();
                 let direct_run_child =
@@ -26941,13 +28137,23 @@ fn update_complex_field_source(
                     && ((outer_result
                         && field_depth == 1
                         && (is_word_element(element.name().as_ref(), b"tab", &prefixes)
-                            || is_word_element(element.name().as_ref(), b"br", &prefixes)))
+                            || is_word_element(element.name().as_ref(), b"br", &prefixes)
+                            || complex_cache_special_is_replaceable(
+                                &element,
+                                &prefixes,
+                                Some(&reader),
+                            )?))
                         || outer_result
                             && field_depth > 1
                             && (is_word_element(element.name().as_ref(), b"instrText", &prefixes)
                                 || is_word_element(element.name().as_ref(), b"t", &prefixes)
                                 || is_word_element(element.name().as_ref(), b"tab", &prefixes)
-                                || is_word_element(element.name().as_ref(), b"br", &prefixes)))
+                                || is_word_element(element.name().as_ref(), b"br", &prefixes)
+                                || complex_cache_special_is_replaceable(
+                                    &element,
+                                    &prefixes,
+                                    Some(&reader),
+                                )?))
                 {
                     reader.read_to_end(element.name())?;
                     if outer_result && field_depth == 1 && !wrote_result {
@@ -26982,7 +28188,7 @@ fn update_complex_field_source(
                     .last()
                     .map(|context| context.prefixes.as_slice())
                     .unwrap_or(word_prefixes);
-                let prefixes = word_prefixes_at(&element, inherited)?;
+                let prefixes = word_prefixes_at(&element, inherited, None)?;
                 let canonical_word_binding = !inherited.iter().any(|prefix| prefix == "w");
                 let direct_run_child =
                     contexts.len() == 1 && contexts.last().is_some_and(|context| context.word_run);
@@ -27102,13 +28308,17 @@ fn update_complex_field_source(
                     && ((outer_result
                         && field_depth == 1
                         && (is_word_element(element.name().as_ref(), b"tab", &prefixes)
-                            || is_word_element(element.name().as_ref(), b"br", &prefixes)))
+                            || is_word_element(element.name().as_ref(), b"br", &prefixes)
+                            || complex_cache_special_is_replaceable(&element, &prefixes, None)?))
                         || outer_result
                             && field_depth > 1
                             && (is_word_element(element.name().as_ref(), b"instrText", &prefixes)
                                 || is_word_element(element.name().as_ref(), b"t", &prefixes)
                                 || is_word_element(element.name().as_ref(), b"tab", &prefixes)
-                                || is_word_element(element.name().as_ref(), b"br", &prefixes)))
+                                || is_word_element(element.name().as_ref(), b"br", &prefixes)
+                                || complex_cache_special_is_replaceable(
+                                    &element, &prefixes, None,
+                                )?))
                 {
                     if outer_result && field_depth == 1 && !wrote_result {
                         write_field_result_content_with_binding(
@@ -27764,7 +28974,7 @@ fn write_simple_field<W: std::io::Write>(
     let length = pieces.iter().flatten().try_fold(0usize, |total, piece| {
         let size = match piece {
             FieldSourcePiece::Literal(bytes) | FieldSourcePiece::Raw(bytes) => bytes.len(),
-            FieldSourcePiece::Escaped(value) => escaped_source_len(value)?,
+            FieldSourcePiece::Escaped(value) => escaped_attribute_len(value)?,
         };
         total
             .checked_add(size)
@@ -27777,7 +28987,7 @@ fn write_simple_field<W: std::io::Write>(
             FieldSourcePiece::Literal(bytes) | FieldSourcePiece::Raw(bytes) => {
                 body.extend_from_slice(bytes)
             }
-            FieldSourcePiece::Escaped(value) => append_escaped_source(&mut body, value),
+            FieldSourcePiece::Escaped(value) => append_escaped_attribute(&mut body, value),
         }
     }
     let element = BytesStart::from_content(
@@ -28155,7 +29365,7 @@ impl<'a> FieldSourceEdit<'a> {
         for piece in &replacement {
             let bytes = match piece {
                 FieldSourcePiece::Raw(bytes) | FieldSourcePiece::Literal(bytes) => bytes.len(),
-                FieldSourcePiece::Escaped(value) => escaped_source_len(value)?,
+                FieldSourcePiece::Escaped(value) => escaped_attribute_len(value)?,
             };
             replacement_bytes = replacement_bytes.checked_add(bytes).ok_or_else(overflow)?;
         }
@@ -28178,7 +29388,7 @@ impl<'a> FieldSourceEdit<'a> {
                 FieldSourcePiece::Raw(bytes) | FieldSourcePiece::Literal(bytes) => {
                     output.extend_from_slice(bytes)
                 }
-                FieldSourcePiece::Escaped(value) => append_escaped_source(output, value),
+                FieldSourcePiece::Escaped(value) => append_escaped_attribute(output, value),
             }
         }
     }
@@ -28250,6 +29460,7 @@ fn field_lock_owner<'a>(
                         .last()
                         .map(|context| context.0.as_slice())
                         .unwrap_or(word_prefixes),
+                    None,
                 )?;
                 let owner = match form {
                     FieldForm::Simple => {
@@ -28501,7 +29712,7 @@ fn common_prefix_len(left: &[AcceptedRunPathSegment], right: &[AcceptedRunPathSe
 }
 
 /// Serialize one canonical comment or bookmark range marker.
-fn range_marker_xml(anchor: RangeAnchor<'_>, start: bool) -> Option<Vec<u8>> {
+fn range_marker_xml(anchor: RangeAnchor<'_>, start: bool, close_word: bool) -> Option<Vec<u8>> {
     let tag = match anchor {
         RangeAnchor::Comment(_) if start => "w:commentRangeStart",
         RangeAnchor::Comment(_) => "w:commentRangeEnd",
@@ -28513,6 +29724,9 @@ fn range_marker_xml(anchor: RangeAnchor<'_>, start: bool) -> Option<Vec<u8>> {
     };
     let mut value = itoa::Buffer::new();
     let mut element = BytesStart::new(tag);
+    if close_word {
+        element.push_attribute(("xmlns:w", crate::namespace::W_NS));
+    }
     match anchor {
         RangeAnchor::Comment(id)
         | RangeAnchor::Bookmark { id, .. }
@@ -28527,22 +29741,22 @@ fn range_marker_xml(anchor: RangeAnchor<'_>, start: bool) -> Option<Vec<u8>> {
                 ("gram", false) => "gramEnd",
                 _ => return None,
             };
-            element.push_attribute(("w:type", value));
+            push_attribute_value(&mut element, "w:type", value);
         }
     }
     if let RangeAnchor::Bookmark { name, .. } = anchor
         && start
     {
-        element.push_attribute(("w:name", name));
+        push_attribute_value(&mut element, "w:name", name);
     }
     if let RangeAnchor::Permission { editor, group, .. } = anchor
         && start
     {
         if let Some(editor) = editor {
-            element.push_attribute(("w:ed", editor));
+            push_attribute_value(&mut element, "w:ed", editor);
         }
         if let Some(group) = group {
-            element.push_attribute(("w:edGrp", group));
+            push_attribute_value(&mut element, "w:edGrp", group);
         }
     }
     let mut raw = Vec::new();
@@ -28558,30 +29772,37 @@ pub(crate) fn remap_authored_bookmark_marker(
     raw: &mut Vec<u8>,
     remap: &std::collections::HashMap<i32, i32>,
 ) {
-    let Ok(text) = std::str::from_utf8(raw) else {
-        return;
-    };
-    if !(text.starts_with("<w:bookmarkStart ") || text.starts_with("<w:bookmarkEnd ")) {
-        return;
+    if let Some(replaced) = remapped_bookmark_marker(raw, remap) {
+        *raw = replaced;
     }
-    let Some(attribute) = text.find("w:id=\"") else {
-        return;
-    };
+}
+
+/// Whether [`remap_authored_bookmark_marker`] would change these bytes.
+pub(crate) fn bookmark_marker_remap_changes(
+    raw: &[u8],
+    remap: &std::collections::HashMap<i32, i32>,
+) -> bool {
+    remapped_bookmark_marker(raw, remap).is_some_and(|replaced| replaced != raw)
+}
+
+fn remapped_bookmark_marker(
+    raw: &[u8],
+    remap: &std::collections::HashMap<i32, i32>,
+) -> Option<Vec<u8>> {
+    let text = std::str::from_utf8(raw).ok()?;
+    if !(text.starts_with("<w:bookmarkStart ") || text.starts_with("<w:bookmarkEnd ")) {
+        return None;
+    }
+    let attribute = text.find("w:id=\"")?;
     let value_start = attribute + "w:id=\"".len();
-    let Some(value_end) = text[value_start..].find('"').map(|end| value_start + end) else {
-        return;
-    };
-    let Ok(old) = text[value_start..value_end].parse::<i32>() else {
-        return;
-    };
-    let Some(updated) = remap.get(&old) else {
-        return;
-    };
+    let value_end = text[value_start..].find('"').map(|end| value_start + end)?;
+    let old = text[value_start..value_end].parse::<i32>().ok()?;
+    let updated = remap.get(&old)?;
     let mut replaced = Vec::with_capacity(raw.len());
     replaced.extend_from_slice(&raw[..value_start]);
     replaced.extend_from_slice(updated.to_string().as_bytes());
     replaced.extend_from_slice(&raw[value_end..]);
-    *raw = replaced;
+    Some(replaced)
 }
 
 /// Whether a preserved run child is a field character or field code, which
@@ -28624,7 +29845,7 @@ pub(crate) fn raw_comment_range_marker(
         let has_child_content = matches!(event, Event::Start(_));
         match event {
             Event::Start(element) | Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, word_prefixes).ok()?;
+                let prefixes = word_prefixes_at(&element, word_prefixes, None).ok()?;
                 let name = element.name();
                 if !is_word_element(name.as_ref(), b"commentRangeStart", &prefixes)
                     && !is_word_element(name.as_ref(), b"commentRangeEnd", &prefixes)
@@ -28689,10 +29910,10 @@ fn parse_hyperlink_children(
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) if !inside => {
                 inside = true;
-                let _ = word_prefixes_at(&element, word_prefixes)?;
+                let _ = word_prefixes_at(&element, word_prefixes, None)?;
             }
             Event::Start(element) => {
-                let prefixes = word_prefixes_at(&element, word_prefixes)?;
+                let prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 if is_word_element(element.name().as_ref(), b"r", &prefixes) {
                     let (raw, mapped) = if collect_properties {
                         if let Some(cursor) = &cursor {
@@ -28797,7 +30018,7 @@ fn parse_hyperlink_children(
                 }
             }
             Event::Empty(element) => {
-                let prefixes = word_prefixes_at(&element, word_prefixes)?;
+                let prefixes = word_prefixes_at(&element, word_prefixes, None)?;
                 let raw = capture_empty_element(&element)?;
                 if is_content_revision_element(element.name().as_ref(), &prefixes) {
                     if let Some(revision) = CT_Revision::from_raw_with_input(
@@ -28870,9 +30091,10 @@ fn parse_hyperlink_children(
     if collect_properties {
         ordinary_runs.resize_with(runs.len(), || None);
     }
-    let projection =
+    let (projection, run_projection_ends) =
         accepted_hyperlink_bookmark_projection(&runs, &revisions, &extra_xml, word_prefixes);
     Ok(ParsedHyperlinkChildren {
+        run_projection_ends,
         ordinary_runs,
         runs,
         run_sources,
@@ -28910,7 +30132,7 @@ fn bookmark_marker_projection_from_raw(
             Event::Eof => return None,
             _ => return None,
         };
-        let prefixes = word_prefixes_at(&element, word_prefixes).ok()?;
+        let prefixes = word_prefixes_at(&element, word_prefixes, None).ok()?;
         let start = is_word_element(element.name().as_ref(), b"bookmarkStart", &prefixes);
         if !start && !is_word_element(element.name().as_ref(), b"bookmarkEnd", &prefixes) {
             return None;
@@ -29463,8 +30685,9 @@ fn accepted_hyperlink_bookmark_projection(
     revisions: &[(usize, CT_Revision)],
     extra_xml: &[(usize, usize, Vec<u8>)],
     word_prefixes: &[String],
-) -> AcceptedBookmarkProjection {
+) -> (AcceptedBookmarkProjection, Vec<(usize, usize, usize)>) {
     let mut output = AcceptedBookmarkProjection::default();
+    let mut run_projection_ends = Vec::new();
     for boundary in 0..=runs.len() {
         let boundary_revisions = revisions
             .iter()
@@ -29495,9 +30718,14 @@ fn accepted_hyperlink_bookmark_projection(
         if boundary < runs.len() {
             output.projected_run_count += 1;
             output.tracked_run_count += 1;
+            run_projection_ends.push((
+                boundary,
+                output.projected_run_count,
+                output.tracked_run_count,
+            ));
         }
     }
-    output
+    (output, run_projection_ends)
 }
 
 fn parse_hyperlink_attributes(
@@ -29607,6 +30835,7 @@ struct ParagraphBoundary<'a> {
     emission: Option<&'a FieldXmlEmission>,
     source_context: Option<&'a [(&'a str, &'a str)]>,
     extra_xml: &'a [(usize, Vec<u8>)],
+    retained_namespace_frame: Option<&'a [(String, String)]>,
     extra_maps: Option<&'a WordExtraSourceMaps>,
     content_controls: &'a [(usize, usize, usize, CT_Sdt)],
     markers: &'a [CommentRangeMarker],
@@ -29728,6 +30957,19 @@ fn write_paragraph_boundary<W: std::io::Write>(
                     .transpose()?;
                 writer.get_mut().write_all(&replacement)?;
             } else {
+                if let Some(original) = boundary.retained_namespace_frame {
+                    let original = original
+                        .iter()
+                        .map(|(prefix, uri)| (prefix.as_str(), uri.as_str()))
+                        .collect::<Vec<_>>();
+                    let emitted = emitted_bindings();
+                    let destination = if boundary.role == XmlWriteRole::Source {
+                        emitted.source_destination_bindings_for(raw, boundary.source_context)
+                    } else {
+                        emitted.genuine_bindings_for(raw)
+                    };
+                    check_raw_namespace_meaning(raw, &original, &destination)?;
+                }
                 let _transport = boundary
                     .extra_maps
                     .and_then(|maps| maps[*source_index].as_deref())
@@ -29748,7 +30990,7 @@ fn write_hyperlink_record<W: std::io::Write>(
     work: Option<&mut WordOperationWork>,
 ) -> Result<()> {
     let hyperlink = &boundary.hyperlinks[index];
-    let _scope = write_hyperlink_start_in(
+    let (_scope, plan) = write_hyperlink_start_in(
         writer,
         hyperlink,
         boundary.role,
@@ -29767,20 +31009,11 @@ fn write_hyperlink_record<W: std::io::Write>(
         boundary.emission,
     )?;
     if let Some(emission) = boundary.emission {
-        let plan = safe_hyperlink_name(
-            hyperlink,
-            "w",
-            "rdocxW",
-            crate::namespace::W_NS,
-            boundary.source_context,
-            boundary.role,
-        );
         emission.write_word_end_planned(writer, plan, "hyperlink")?;
     } else {
-        writer.write_event(Event::End(BytesEnd::new(hyperlink_qname(
-            hyperlink,
-            boundary.role,
-            boundary.source_context,
+        writer.write_event(Event::End(BytesEnd::new(format!(
+            "{}:hyperlink",
+            plan.render()
         ))))?;
     }
     Ok(())
@@ -29830,13 +31063,13 @@ fn write_hyperlink_boundary<W: std::io::Write>(
     Ok(())
 }
 
-fn write_hyperlink_start_in<W: std::io::Write>(
+fn write_hyperlink_start_in<'a, W: std::io::Write>(
     writer: &mut Writer<W>,
-    hyperlink: &HyperlinkSpan,
+    hyperlink: &'a HyperlinkSpan,
     role: XmlWriteRole,
-    source_context: Option<&[(&str, &str)]>,
+    source_context: Option<&[(&'a str, &str)]>,
     emission: Option<&FieldXmlEmission>,
-) -> Result<RootBindingScope> {
+) -> Result<(RootBindingScope, GeneratedWordName<'a>)> {
     let word = safe_hyperlink_name(
         hyperlink,
         "w",
@@ -29870,42 +31103,7 @@ fn write_hyperlink_start_in<W: std::io::Write>(
     }
     let scope = emitted_binding_scope(element.element(), false, false)?;
     element.write(writer, false)?;
-    Ok(scope)
-}
-
-fn hyperlink_qname(
-    hyperlink: &HyperlinkSpan,
-    role: XmlWriteRole,
-    source_context: Option<&[(&str, &str)]>,
-) -> String {
-    let (prefix, _) = safe_hyperlink_prefix(
-        hyperlink,
-        "w",
-        "rdocxW",
-        crate::namespace::W_NS,
-        source_context,
-        role,
-    );
-    format!("{prefix}:hyperlink")
-}
-
-fn safe_hyperlink_prefix(
-    hyperlink: &HyperlinkSpan,
-    preferred: &str,
-    fallback: &str,
-    namespace: &str,
-    source_context: Option<&[(&str, &str)]>,
-    role: XmlWriteRole,
-) -> (String, bool) {
-    let plan = safe_hyperlink_name(
-        hyperlink,
-        preferred,
-        fallback,
-        namespace,
-        source_context,
-        role,
-    );
-    (plan.render(), plan.declaration)
+    Ok((scope, word))
 }
 
 fn safe_hyperlink_name<'a>(
@@ -29967,21 +31165,32 @@ fn safe_hyperlink_name<'a>(
         }
         unreachable!();
     }
-    match hyperlink
-        .extra_attributes
-        .iter()
-        .find(|(name, _)| name.strip_prefix("xmlns:") == Some(preferred))
-    {
-        None => {
+    let emitted = emitted_bindings();
+    let namespace_at = |stem: &str, suffix: &str| {
+        hyperlink
+            .extra_attributes
+            .iter()
+            .rev()
+            .find_map(|(name, value)| {
+                (name
+                    .strip_prefix("xmlns:")
+                    .and_then(|prefix| prefix.strip_prefix(stem))
+                    == Some(suffix))
+                .then_some(value.as_str())
+            })
+            .or_else(|| emitted.namespace_for_parts(stem, suffix))
+    };
+    match namespace_at(preferred, "") {
+        Some(value) if value == namespace => {
             return GeneratedWordName {
                 prefix: GeneratedWordPrefix::Existing(preferred),
                 declaration: false,
             };
         }
-        Some((_, value)) if value == namespace => {
+        None => {
             return GeneratedWordName {
                 prefix: GeneratedWordPrefix::Existing(preferred),
-                declaration: false,
+                declaration: true,
             };
         }
         Some(_) => {}
@@ -29993,18 +31202,14 @@ fn safe_hyperlink_name<'a>(
         } else {
             digits.format(suffix)
         };
-        if !hyperlink.extra_attributes.iter().any(|(name, _)| {
-            name.strip_prefix("xmlns:")
-                .and_then(|prefix| prefix.strip_prefix(fallback))
-                == Some(tail)
-        }) {
+        if namespace_at(fallback, tail).is_none() {
             return GeneratedWordName {
                 prefix: GeneratedWordPrefix::Fresh(fallback, suffix),
                 declaration: true,
             };
         }
     }
-    unreachable!("the finite attribute set cannot occupy every prefix")
+    unreachable!("the finite emitted scope cannot occupy every prefix")
 }
 
 fn shadowed_word_namespace(hyperlink: &HyperlinkSpan) -> Option<&str> {
@@ -30015,21 +31220,28 @@ fn shadowed_word_namespace(hyperlink: &HyperlinkSpan) -> Option<&str> {
         .map(|(_, value)| value.as_str())
 }
 
+pub(crate) fn prepare_raw_with_word_override_in<'raw>(
+    raw: &'raw [u8],
+    foreign_word_namespace: Option<&str>,
+    emission: Option<&FieldXmlEmission>,
+) -> Result<(Cow<'raw, [u8]>, bool)> {
+    let Some(namespace) = foreign_word_namespace else {
+        return Ok((Cow::Borrowed(raw), false));
+    };
+    if !raw_uses_external_word_binding(raw) {
+        return Ok((Cow::Borrowed(raw), false));
+    }
+    raw_with_root_word_binding_in(raw, namespace, emission)
+}
+
 pub(crate) fn write_raw_with_word_override_in<W: std::io::Write>(
     writer: &mut Writer<W>,
     raw: &[u8],
     foreign_word_namespace: Option<&str>,
     emission: Option<&FieldXmlEmission>,
 ) -> Result<()> {
-    let Some(namespace) = foreign_word_namespace else {
-        writer.get_mut().write_all(raw)?;
-        return Ok(());
-    };
-    if !raw_uses_external_word_binding(raw) {
-        writer.get_mut().write_all(raw)?;
-        return Ok(());
-    }
-    let (produced, prepaid) = raw_with_root_word_binding_in(raw, namespace, emission)?;
+    let (produced, prepaid) =
+        prepare_raw_with_word_override_in(raw, foreign_word_namespace, emission)?;
     let _transport = emission
         .filter(|_| prepaid)
         .map(|emission| emission.prepaid_xml_transport(&produced))
@@ -30053,7 +31265,7 @@ pub(crate) fn bindings_outside_retained_root(
         Some(record) => {
             let mut reader = Reader::from_reader(record.as_slice());
             match reader.read_event()? {
-                Event::Empty(root) => raw_namespace_declarations(&root)?,
+                Event::Empty(root) => raw_namespace_declarations(&root, None)?,
                 _ => {
                     return Err(OxmlError::InvalidValue(
                         "retained root binding record is malformed".into(),
@@ -30174,7 +31386,7 @@ fn published_field_root_plan<'a>(
         return Ok(None);
     };
     let snapshot = emitted_bindings();
-    let mut destination = snapshot.bindings_for(raw);
+    let mut destination = snapshot.retained_raw_bindings_for(raw);
     for binding in publication_scope {
         destination.retain(|(prefix, _)| prefix != &binding.0);
         destination.push(*binding);
@@ -30203,6 +31415,52 @@ impl RetainedRootPlan<'_> {
     pub(crate) fn added_bytes(&self, raw: &[u8]) -> usize {
         self.projected - raw.len()
     }
+}
+
+// A typed revision may lose only an encoded Word alias from its actual
+// destination. Both old complete usage reads still precede the optional plan.
+pub(crate) fn plan_retained_revision_source_root<'a>(
+    raw: &[u8],
+    prefixes: &'a [String],
+    destination: &[(&str, &str)],
+    has_source_context: bool,
+) -> Result<Option<RetainedRootPlan<'a>>> {
+    let original = field_scope_bindings(prefixes);
+    let original_uses = external_namespace_uses(raw, &original)?;
+    let destination_uses = external_namespace_uses(raw, destination)?;
+    if original_uses == destination_uses {
+        return Ok(None);
+    }
+    let meaning_change =
+        || OxmlError::InvalidValue("retained raw XML namespace meaning would change".into());
+    if !has_source_context
+        || original_uses.len() != destination_uses.len()
+        || original_uses.iter().zip(&destination_uses).any(
+            |((prefix, original), (current_prefix, current))| {
+                prefix != current_prefix
+                    || (original != current
+                        && (original.as_deref() != Some(crate::namespace::W_NS)
+                            || destination.iter().any(|(key, _)| *key == prefix.as_str())
+                            || !prefixes.iter().any(|entry| {
+                                crate::numbering::split_namespace_binding(entry)
+                                    == Some((prefix.as_str(), crate::namespace::W_NS))
+                            })))
+            },
+        )
+    {
+        return Err(meaning_change());
+    }
+    let budget = retained_owner_work(raw.len(), prefixes, 0)?;
+    let plan = retained_binding_plan(raw, &original, destination, budget)?;
+    if plan.roots.len() != 1
+        || plan.roots[0]
+            .1
+            .iter()
+            .any(|&index| plan.source[index].1 != crate::namespace::W_NS)
+    {
+        return Err(meaning_change());
+    }
+    Ok(Some(plan))
 }
 
 pub(crate) fn retained_root_plan<'a>(
@@ -30288,6 +31546,13 @@ pub(crate) fn retained_binding_plan<'a>(
         // Namespace-valued attributes must be recognized in their COMPLETE
         // original frame. A matching current mc binding still supplies the
         // namespace that gives Ignorable/PreserveElements their QName semantics.
+        for (prefix, uri) in external_namespace_uses(&raw[start..end], &source)? {
+            if uri.is_none() && destination.iter().any(|(known, _)| *known == prefix) {
+                return Err(OxmlError::InvalidValue(
+                    "retained raw XML unbound prefix would acquire a namespace".into(),
+                ));
+            }
+        }
         let mut required = external_binding_indices_used_by_raw(&raw[start..end], &source)?;
         required.retain(|index| {
             let binding = source[*index];
@@ -30466,6 +31731,36 @@ fn visit_retained_root_pieces(
     emit(RetainedRootPiece::Transport(&raw[cursor..]))
 }
 
+// Original slices advance the revision's existing raw and mapped transports.
+// Charge the complete generated opening growth before sending any bytes.
+pub(crate) fn write_retained_revision_source_root<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    plan: &RetainedRootPlan<'_>,
+    emission: Option<&FieldXmlEmission>,
+) -> Result<()> {
+    let prepaid = match emission {
+        Some(emission) if emission.reserve_inner_xml(plan.added_bytes(raw))? => Some(emission),
+        _ => None,
+    };
+    visit_retained_root_pieces(raw, plan, |piece| {
+        let bytes = match piece {
+            RetainedRootPiece::Transport(bytes) => {
+                writer.get_mut().write_all(bytes)?;
+                return Ok(());
+            }
+            RetainedRootPiece::Generated(bytes) => bytes,
+            // The Source planner admits only the literal Word namespace URI.
+            RetainedRootPiece::Escaped(namespace) => namespace.as_bytes(),
+        };
+        let _transport = prepaid
+            .map(|emission| emission.prepaid_xml_transport(bytes))
+            .transpose()?;
+        writer.get_mut().write_all(bytes)?;
+        Ok(())
+    })
+}
+
 fn write_retained_roots_final_transport<W: std::io::Write>(
     writer: &mut Writer<W>,
     raw: &[u8],
@@ -30506,6 +31801,119 @@ fn write_retained_roots_final_transport<W: std::io::Write>(
         }
         Ok(())
     })
+}
+
+/// A checked Empty-property closure. It contains indices and a byte count,
+/// never captured XML or original-source authority.
+pub(crate) struct EmptyPropertyRetentionPlan {
+    bindings: Vec<usize>,
+    bytes: usize,
+}
+
+pub(crate) fn plan_empty_property_retention(
+    element: &BytesStart<'_>,
+    owner: &[(&str, &str)],
+) -> Result<EmptyPropertyRetentionPlan> {
+    let declarations = raw_namespace_declarations(element, None)?;
+    let mut indices = Vec::new();
+    let mut used = |prefix: &str| {
+        if prefix == "xml" || declarations.iter().any(|(known, _)| known == prefix) {
+            return;
+        }
+        if let Some(index) = owner.iter().position(|(known, _)| *known == prefix)
+            && !indices.contains(&index)
+        {
+            indices.push(index);
+        }
+    };
+    used(qualified_name_prefix(element.name().as_ref()).unwrap_or(""));
+    for attribute in element.attributes() {
+        let attribute = attribute?;
+        let name = attribute.key.as_ref();
+        if namespace_declaration(name) {
+            continue;
+        }
+        if let Some(prefix) = qualified_name_prefix(name) {
+            used(prefix);
+            let namespace = declarations
+                .iter()
+                .rev()
+                .find(|(known, _)| known == prefix)
+                .map(|(_, uri)| uri.as_str())
+                .or_else(|| {
+                    owner
+                        .iter()
+                        .find(|(known, _)| *known == prefix)
+                        .map(|(_, uri)| *uri)
+                });
+            let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
+            let namespace_value = namespace == Some(crate::namespace::MC_NS)
+                && matches!(
+                    local,
+                    b"Ignorable"
+                        | b"MustUnderstand"
+                        | b"ProcessContent"
+                        | b"PreserveAttributes"
+                        | b"PreserveElements"
+                )
+                || namespace == Some("http://www.w3.org/2001/XMLSchema-instance")
+                    && local == b"type";
+            if namespace_value {
+                let value = attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?;
+                for prefix in root_attribute_value_prefixes(namespace, local, &value) {
+                    used(prefix);
+                }
+            }
+        }
+    }
+    indices.sort_unstable();
+    let overflow = || OxmlError::InvalidValue("raw namespace output overflow".into());
+    let mut bytes = element.as_ref().len().checked_add(3).ok_or_else(overflow)?;
+    for &index in &indices {
+        let (prefix, namespace) = owner[index];
+        let key = if prefix.is_empty() {
+            5
+        } else {
+            6usize
+                .checked_add(prefix.len())
+                .ok_or_else(|| OxmlError::InvalidValue("raw namespace QName overflow".into()))?
+        };
+        let value_bytes = escaped_source_len(namespace)?;
+        bytes = bytes
+            .checked_add(key)
+            .and_then(|n| n.checked_add(4))
+            .and_then(|n| n.checked_add(value_bytes))
+            .ok_or_else(overflow)?;
+    }
+    Ok(EmptyPropertyRetentionPlan {
+        bindings: indices,
+        bytes,
+    })
+}
+
+pub(crate) fn materialize_empty_property_retention(
+    element: &BytesStart<'_>,
+    owner: &[(&str, &str)],
+    plan: &EmptyPropertyRetentionPlan,
+) -> Vec<u8> {
+    let mut output = Vec::with_capacity(plan.bytes);
+    output.push(b'<');
+    output.extend_from_slice(element.as_ref());
+    for &index in &plan.bindings {
+        let (prefix, namespace) = owner[index];
+        output.extend_from_slice(b" xmlns");
+        if !prefix.is_empty() {
+            output.push(b':');
+            output.extend_from_slice(prefix.as_bytes());
+        }
+        output.extend_from_slice(b"=\"");
+        append_escaped_source(&mut output, namespace);
+        output.push(b'"');
+    }
+    output.extend_from_slice(b"/>");
+    debug_assert_eq!(output.len(), plan.bytes);
+    output
 }
 
 pub(crate) fn raw_with_external_bindings(
@@ -30557,35 +31965,66 @@ fn external_binding_indices_used_by_raw(
     raw: &[u8],
     external_bindings: &[(&str, &str)],
 ) -> Result<Vec<usize>> {
-    if external_bindings.is_empty() {
-        return Ok(Vec::new());
+    let mut indices = external_namespace_uses(raw, external_bindings)?
+        .into_iter()
+        .filter_map(|(prefix, uri)| {
+            external_bindings
+                .iter()
+                .position(|(known, value)| *known == prefix && uri.as_deref() == Some(*value))
+        })
+        .collect::<Vec<_>>();
+    indices.sort_unstable();
+    indices.dedup();
+    Ok(indices)
+}
+
+// Compare actual external uses, including absent named bindings. The identical
+// local declarations in raw govern both domains and are never rewritten here.
+pub(crate) fn check_raw_namespace_meaning(
+    raw: &[u8],
+    original: &[(&str, &str)],
+    destination: &[(&str, &str)],
+) -> Result<()> {
+    if external_namespace_uses(raw, original)? != external_namespace_uses(raw, destination)? {
+        return Err(OxmlError::InvalidValue(
+            "retained raw XML namespace meaning would change".into(),
+        ));
     }
+    Ok(())
+}
+
+fn external_namespace_uses(
+    raw: &[u8],
+    external_bindings: &[(&str, &str)],
+) -> Result<Vec<(String, Option<String>)>> {
     let mut reader = Reader::from_reader(raw);
     reader.config_mut().trim_text(false);
     let mut scopes = Vec::<Vec<(String, String)>>::new();
-    let mut required = Vec::<usize>::new();
+    let mut required = Vec::new();
     let mut buffer = Vec::new();
     loop {
         match reader.read_event_into(&mut buffer)? {
             Event::Start(element) => {
-                let declarations = raw_namespace_declarations(&element)?;
+                let declarations = raw_namespace_declarations(&element, None)?;
                 record_external_bindings_used(
                     &element,
                     &scopes,
                     &declarations,
                     external_bindings,
                     &mut required,
+                    None,
                 )?;
                 scopes.push(declarations);
             }
             Event::Empty(element) => {
-                let declarations = raw_namespace_declarations(&element)?;
+                let declarations = raw_namespace_declarations(&element, None)?;
                 record_external_bindings_used(
                     &element,
                     &scopes,
                     &declarations,
                     external_bindings,
                     &mut required,
+                    None,
                 )?;
             }
             Event::End(_) => {
@@ -30597,16 +32036,225 @@ fn external_binding_indices_used_by_raw(
         buffer.clear();
     }
 
-    required.sort_unstable();
     Ok(required)
+}
+
+/// Strips trailing redundant named `xmlns:<prefix>="..."` declarations appended
+/// by parse-time closure onto the root tag of `raw` during `XmlWriteRole::Publication`
+/// whenever the actually emitted enclosing scope already binds that exact
+/// `(prefix, uri)` pair. Isolated writers without emitted enclosing bindings,
+/// scoped paragraph frames, post-writer rebound non-Word prefixes, and mid-tag
+/// authored declarations stay intact.
+pub(crate) fn without_publication_redundant_declarations<'a>(
+    raw: &'a [u8],
+    role: XmlWriteRole,
+) -> Result<Cow<'a, [u8]>> {
+    if role != XmlWriteRole::Publication {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let emitted = emitted_bindings();
+    if !emitted.is_active() || emitted.paragraph_frame().is_some() {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let active = emitted.genuine_bindings_for(raw);
+    if active.is_empty() {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut reader = Reader::from_reader(raw);
+    let (start, begin) = loop {
+        let begin = reader.buffer_position() as usize;
+        match reader.read_event()? {
+            Event::Start(start) | Event::Empty(start) => break (start, begin),
+            Event::Eof => return Ok(Cow::Borrowed(raw)),
+            _ => {}
+        }
+    };
+    let end = reader.buffer_position() as usize;
+    let tag = &raw[begin..end];
+    let close_len = if tag.ends_with(b"/>") {
+        2
+    } else if tag.ends_with(b">") {
+        1
+    } else {
+        return Ok(Cow::Borrowed(raw));
+    };
+    let mut attrs: Vec<(Vec<u8>, bool)> = Vec::new();
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        let key = attribute.key.as_ref();
+        let is_redundant = key
+            .strip_prefix(b"xmlns:")
+            .filter(|prefix| !prefix.is_empty())
+            .and_then(|prefix| std::str::from_utf8(prefix).ok())
+            .filter(|prefix| !is_protected_non_word_prefix(prefix))
+            .is_some_and(|prefix| {
+                attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())
+                    .ok()
+                    .is_some_and(|value| {
+                        active.iter().any(|(bound_prefix, bound_uri)| {
+                            *bound_prefix == prefix && *bound_uri == value.as_ref()
+                        })
+                    })
+            });
+        attrs.push((key.to_vec(), is_redundant));
+    }
+    // Strip only trailing parse-time closures immediately preceding `>` or `/>`
+    // so mid-tag authored declarations remain verbatim.
+    let mut cut = tag.len() - close_len;
+    let mut changed = false;
+    for (key, is_redundant) in attrs.iter().rev() {
+        if !is_redundant {
+            break;
+        }
+        let Some(value) = lexical_attribute_value_range(&tag[..cut], key) else {
+            break;
+        };
+        if value.end + 1 != cut {
+            break;
+        }
+        let mut key_end = value.start - 1;
+        while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
+            key_end -= 1;
+        }
+        if key_end == 0 || tag[key_end - 1] != b'=' {
+            break;
+        }
+        key_end -= 1;
+        while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
+            key_end -= 1;
+        }
+        let Some(key_start) = key_end.checked_sub(key.len()) else {
+            break;
+        };
+        if key_start == 0
+            || &tag[key_start..key_end] != key.as_slice()
+            || !tag[key_start - 1].is_ascii_whitespace()
+        {
+            break;
+        }
+        cut = key_start - 1;
+        changed = true;
+    }
+    if !changed {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut output = Vec::with_capacity(raw.len());
+    output.extend_from_slice(&raw[..begin + cut]);
+    output.extend_from_slice(&raw[end - close_len..]);
+    Ok(Cow::Owned(output))
+}
+
+/// Strips a redundant `xmlns:w` declaration on a `w:` element during
+/// `XmlWriteRole::Publication` when the enclosing emitted scope binds `w`.
+pub(crate) fn without_publication_word_declaration(
+    raw: &[u8],
+    role: XmlWriteRole,
+) -> Result<Cow<'_, [u8]>> {
+    let emitted = emitted_bindings();
+    // Source paragraphs install their own emitted frames too. Only the actual
+    // Publication role may remove a retained child's parse-time closure.
+    if role != XmlWriteRole::Publication
+        || !emitted.is_active()
+        || emitted.has_foreign_word_binding()
+        || !emitted
+            .genuine_bindings_for(raw)
+            .contains(&("w", crate::namespace::W_NS))
+    {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut reader = Reader::from_reader(raw);
+    let (start, begin) = loop {
+        let begin = reader.buffer_position() as usize;
+        match reader.read_event()? {
+            Event::Start(start) | Event::Empty(start) => break (start, begin),
+            Event::Eof => return Ok(Cow::Borrowed(raw)),
+            _ => {}
+        }
+    };
+    let end = reader.buffer_position() as usize;
+    if !start.name().as_ref().starts_with(b"w:") {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let mut dropped = false;
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        if attribute.key.as_ref() == b"xmlns:w"
+            && attribute
+                .decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?
+                .as_ref()
+                == crate::namespace::W_NS
+        {
+            dropped = true;
+        }
+    }
+    if !dropped {
+        return Ok(Cow::Borrowed(raw));
+    }
+    let tag = &raw[begin..end];
+    let value = lexical_attribute_value_range(tag, b"xmlns:w").ok_or_else(|| {
+        OxmlError::InvalidValue("retained Word declaration bounds are missing".into())
+    })?;
+    let mut key_end = value.start - 1;
+    while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
+        key_end -= 1;
+    }
+    if key_end == 0 || tag[key_end - 1] != b'=' {
+        return Err(OxmlError::InvalidValue(
+            "retained Word declaration separator is missing".into(),
+        ));
+    }
+    key_end -= 1;
+    while key_end > 0 && tag[key_end - 1].is_ascii_whitespace() {
+        key_end -= 1;
+    }
+    let key_start = key_end.checked_sub(b"xmlns:w".len()).ok_or_else(|| {
+        OxmlError::InvalidValue("retained Word declaration key is missing".into())
+    })?;
+    if key_start == 0
+        || &tag[key_start..key_end] != b"xmlns:w"
+        || !tag[key_start - 1].is_ascii_whitespace()
+    {
+        return Err(OxmlError::InvalidValue(
+            "retained Word declaration span is invalid".into(),
+        ));
+    }
+    let mut output = Vec::with_capacity(raw.len());
+    output.extend_from_slice(&raw[..begin + key_start - 1]);
+    output.extend_from_slice(&raw[begin + value.end + 1..]);
+    Ok(Cow::Owned(output))
 }
 
 pub(crate) fn raw_namespace_declarations(
     element: &BytesStart<'_>,
+    mut section_work: Option<&mut crate::document::SectionLeafWork>,
 ) -> Result<Vec<(String, String)>> {
+    // No observation allocation and no Reader event. Completed ownership is
+    // recorded before another decoder/attribute step can fail. None preserves
+    // the original allocation sequence, grammar and semantic Result.
+    let mut completed = |initialized: Option<usize>, capacity: Option<usize>| {
+        if let Some(work) = section_work.as_deref_mut() {
+            if let Some(value) = initialized.and_then(|value| work.1.checked_add(value)) {
+                work.1 = value;
+            } else {
+                work.3 = true;
+            }
+            if let Some(value) = capacity.and_then(|value| work.2.checked_add(value)) {
+                work.2 = value;
+            } else {
+                work.3 = true;
+            }
+        }
+    };
     let mut declarations = Vec::new();
     for attribute in element.attributes() {
-        let attribute = attribute?;
+        let attribute = match attribute {
+            Ok(attribute) => attribute,
+            Err(error) => {
+                completed(None, None);
+                return Err(error.into());
+            }
+        };
         let name = attribute.key.as_ref();
         let prefix = if name == b"xmlns" {
             ""
@@ -30615,78 +32263,153 @@ pub(crate) fn raw_namespace_declarations(
         } else {
             continue;
         };
-        let value = attribute
-            .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?
-            .into_owned();
-        declarations.push((prefix.to_owned(), value));
+        let value = match attribute
+            .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())
+        {
+            Ok(value) => value.into_owned(),
+            Err(error) => {
+                // The dependency's failed temporary storage is unavailable.
+                // Preserve completed prefix facts and the exact semantic Err.
+                completed(None, None);
+                return Err(error.into());
+            }
+        };
+        completed(Some(value.len()), Some(value.capacity()));
+        let prefix = prefix.to_owned();
+        completed(Some(prefix.len()), Some(prefix.capacity()));
+        let before = declarations.capacity();
+        declarations.push((prefix, value));
+        completed(
+            Some(std::mem::size_of::<(String, String)>()),
+            declarations
+                .capacity()
+                .checked_sub(before)
+                .and_then(|delta| delta.checked_mul(std::mem::size_of::<(String, String)>())),
+        );
     }
     Ok(declarations)
 }
 
-fn record_external_bindings_used(
+pub(crate) fn record_external_bindings_used(
     element: &BytesStart<'_>,
     scopes: &[Vec<(String, String)>],
     declarations: &[(String, String)],
     external_bindings: &[(&str, &str)],
-    required: &mut Vec<usize>,
+    required: &mut Vec<(String, Option<String>)>,
+    mut section_work: Option<&mut crate::document::SectionLeafWork>,
 ) -> Result<()> {
-    let element_name = element.name();
-    let element_prefix = qualified_name_prefix(element_name.as_ref()).unwrap_or("");
-    record_external_prefix_used(
-        element_prefix,
-        scopes,
-        declarations,
-        external_bindings,
-        required,
-    );
-    for attribute in element.attributes().filter_map(|attribute| attribute.ok()) {
-        let name = attribute.key.as_ref();
-        if name == b"xmlns" || name.starts_with(b"xmlns:") {
-            continue;
-        }
-        if let Some(prefix) = qualified_name_prefix(name) {
-            record_external_prefix_used(prefix, scopes, declarations, external_bindings, required);
-            let namespace = declarations
-                .iter()
-                .rev()
-                .chain(scopes.iter().rev().flat_map(|scope| scope.iter().rev()))
-                .find(|(candidate, _)| candidate == prefix)
-                .map(|(_, namespace)| namespace.as_str())
-                .or_else(|| {
-                    external_bindings
-                        .iter()
-                        .find(|(candidate, _)| *candidate == prefix)
-                        .map(|(_, namespace)| *namespace)
-                });
-            let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
-            let namespace_value = namespace == Some(crate::namespace::MC_NS)
-                && matches!(
-                    local,
-                    b"Ignorable"
-                        | b"MustUnderstand"
-                        | b"ProcessContent"
-                        | b"PreserveAttributes"
-                        | b"PreserveElements"
-                )
-                || namespace == Some("http://www.w3.org/2001/XMLSchema-instance")
-                    && local == b"type";
-            if !namespace_value {
+    let mut allocation_failed = false;
+    let semantic = (|| -> Result<()> {
+        let element_name = element.name();
+        let element_prefix = qualified_name_prefix(element_name.as_ref()).unwrap_or("");
+        record_external_prefix_used(
+            element_prefix,
+            scopes,
+            declarations,
+            external_bindings,
+            required,
+            &mut section_work,
+            &mut allocation_failed,
+        );
+        for attribute in element.attributes() {
+            let attribute = attribute?;
+            let name = attribute.key.as_ref();
+            if name == b"xmlns" || name.starts_with(b"xmlns:") {
                 continue;
             }
-            let value = attribute
-                .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?;
-            for prefix in root_attribute_value_prefixes(namespace, local, &value) {
+            if let Some(prefix) = qualified_name_prefix(name) {
                 record_external_prefix_used(
                     prefix,
                     scopes,
                     declarations,
                     external_bindings,
                     required,
+                    &mut section_work,
+                    &mut allocation_failed,
                 );
+                let namespace = declarations
+                    .iter()
+                    .rev()
+                    .chain(scopes.iter().rev().flat_map(|scope| scope.iter().rev()))
+                    .find(|(candidate, _)| candidate == prefix)
+                    .map(|(_, namespace)| namespace.as_str())
+                    .or_else(|| {
+                        external_bindings
+                            .iter()
+                            .find(|(candidate, _)| *candidate == prefix)
+                            .map(|(_, namespace)| *namespace)
+                    });
+                let local = name.rsplit(|byte| *byte == b':').next().unwrap_or(name);
+                let namespace_value = namespace == Some(crate::namespace::MC_NS)
+                    && matches!(
+                        local,
+                        b"Ignorable"
+                            | b"MustUnderstand"
+                            | b"ProcessContent"
+                            | b"PreserveAttributes"
+                            | b"PreserveElements"
+                    )
+                    || namespace == Some("http://www.w3.org/2001/XMLSchema-instance")
+                        && local == b"type";
+                if !namespace_value {
+                    continue;
+                }
+                let value = attribute
+                    .decoded_and_normalized_value(XmlVersion::Implicit1_0, element.decoder())?;
+                let prefixes = root_attribute_value_prefixes(namespace, local, &value);
+                if let Some(work) = section_work.as_deref_mut() {
+                    let initialized = prefixes.len().checked_mul(std::mem::size_of::<&str>());
+                    let capacity = prefixes.capacity().checked_mul(std::mem::size_of::<&str>());
+                    if let Some(total) = initialized.and_then(|n| work.1.checked_add(n)) {
+                        work.1 = total;
+                    } else {
+                        work.3 = true;
+                    }
+                    if let Some(total) = capacity.and_then(|n| work.2.checked_add(n)) {
+                        work.2 = total;
+                    } else {
+                        work.3 = true;
+                    }
+                    if let Cow::Owned(value) = &value {
+                        if let Some(total) = work.1.checked_add(value.len()) {
+                            work.1 = total;
+                        } else {
+                            work.3 = true;
+                        }
+                        if let Some(total) = work.2.checked_add(value.capacity()) {
+                            work.2 = total;
+                        } else {
+                            work.3 = true;
+                        }
+                    }
+                }
+                for prefix in prefixes {
+                    record_external_prefix_used(
+                        prefix,
+                        scopes,
+                        declarations,
+                        external_bindings,
+                        required,
+                        &mut section_work,
+                        &mut allocation_failed,
+                    );
+                }
             }
         }
+        Ok(())
+    })();
+    if semantic.is_err() {
+        if let Some(work) = section_work {
+            work.3 = true;
+        }
+        return semantic;
     }
-    Ok(())
+    if allocation_failed {
+        return Err(OxmlError::InvalidValue(
+            "section external-prefix table allocation failed".into(),
+        ));
+    }
+    semantic
 }
 
 fn record_external_prefix_used(
@@ -30694,7 +32417,9 @@ fn record_external_prefix_used(
     scopes: &[Vec<(String, String)>],
     declarations: &[(String, String)],
     external_bindings: &[(&str, &str)],
-    required: &mut Vec<usize>,
+    required: &mut Vec<(String, Option<String>)>,
+    section_work: &mut Option<&mut crate::document::SectionLeafWork>,
+    allocation_failed: &mut bool,
 ) {
     let internally_bound = declarations
         .iter()
@@ -30704,13 +32429,68 @@ fn record_external_prefix_used(
             .iter()
             .rev()
             .any(|scope| scope.iter().rev().any(|(candidate, _)| candidate == prefix));
-    if !internally_bound
-        && let Some(index) = external_bindings
+    if !internally_bound && prefix != "xml" && !required.iter().any(|(known, _)| known == prefix) {
+        if let Some(work) = section_work.as_deref_mut() {
+            if *allocation_failed {
+                return;
+            }
+            let before = required.capacity();
+            if required.try_reserve(1).is_err() {
+                work.3 = true;
+                *allocation_failed = true;
+                return;
+            }
+            let growth = required
+                .capacity()
+                .checked_sub(before)
+                .and_then(|n| n.checked_mul(std::mem::size_of::<(String, Option<String>)>()));
+            if let Some(total) = growth.and_then(|n| work.2.checked_add(n)) {
+                work.2 = total;
+            } else {
+                work.3 = true;
+            }
+        }
+        let namespace = external_bindings
             .iter()
-            .position(|(candidate, _)| *candidate == prefix)
-        && !required.contains(&index)
-    {
-        required.push(index);
+            .find(|(candidate, _)| *candidate == prefix)
+            .map(|(_, namespace)| (*namespace).to_owned())
+            .or_else(|| prefix.is_empty().then(String::new));
+        if let (Some(work), Some(namespace)) = (section_work.as_deref_mut(), &namespace) {
+            if let Some(total) = work.1.checked_add(namespace.len()) {
+                work.1 = total;
+            } else {
+                work.3 = true;
+            }
+            if let Some(total) = work.2.checked_add(namespace.capacity()) {
+                work.2 = total;
+            } else {
+                work.3 = true;
+            }
+        }
+        let owned_prefix = prefix.to_owned();
+        if let Some(work) = section_work.as_deref_mut() {
+            if let Some(total) = work.1.checked_add(owned_prefix.len()) {
+                work.1 = total;
+            } else {
+                work.3 = true;
+            }
+            if let Some(total) = work.2.checked_add(owned_prefix.capacity()) {
+                work.2 = total;
+            } else {
+                work.3 = true;
+            }
+        }
+        required.push((owned_prefix, namespace));
+        if let Some(work) = section_work.as_deref_mut() {
+            if let Some(total) = work
+                .1
+                .checked_add(std::mem::size_of::<(String, Option<String>)>())
+            {
+                work.1 = total;
+            } else {
+                work.3 = true;
+            }
+        }
     }
 }
 
@@ -30962,7 +32742,7 @@ fn write_empty_hyperlinks<W: std::io::Write>(
             && hyperlink.run_end == run_index
             && hyperlink.preserved_raw_before.is_none()
     }) {
-        let _hyperlink_scope =
+        let (_hyperlink_scope, plan) =
             write_hyperlink_start_in(writer, hyperlink, role, source_context, emission)?;
         write_hyperlink_boundary(
             writer,
@@ -30976,23 +32756,11 @@ fn write_empty_hyperlinks<W: std::io::Write>(
             emission,
         )?;
         if let Some(emission) = emission {
-            emission.write_word_end_planned(
-                writer,
-                safe_hyperlink_name(
-                    hyperlink,
-                    "w",
-                    "rdocxW",
-                    crate::namespace::W_NS,
-                    source_context,
-                    role,
-                ),
-                "hyperlink",
-            )?;
+            emission.write_word_end_planned(writer, plan, "hyperlink")?;
         } else {
-            writer.write_event(Event::End(BytesEnd::new(hyperlink_qname(
-                hyperlink,
-                role,
-                source_context,
+            writer.write_event(Event::End(BytesEnd::new(format!(
+                "{}:hyperlink",
+                plan.render()
             ))))?;
         }
     }
@@ -31547,6 +33315,785 @@ pub(crate) fn source_value_is_modeled(
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn q3320_generated_word_placement_isolates_scope_and_restores_after_error() {
+        use super::*;
+        let _reset = root_binding_scope(0);
+        let _outer = install_emitted_scope(
+            vec![
+                ("w".into(), "urn:outer".into()),
+                ("q".into(), crate::namespace::W_NS.into()),
+                ("r".into(), R_NS.into()),
+            ],
+            true,
+            false,
+            ROOT_R_BINDING,
+        )
+        .unwrap();
+        let snapshot = emitted_bindings();
+        let bindings = snapshot
+            .bindings()
+            .iter()
+            .map(|(p, u)| ((*p).to_owned(), (*u).to_owned()))
+            .collect::<Vec<_>>();
+        let bits = ROOT_BINDINGS.with(Cell::get);
+        let mut paragraph = CT_P::new();
+        paragraph.add_run("link");
+        paragraph.hyperlinks.push(HyperlinkSpan {
+            rel_id: Some("rId1".into()),
+            anchor: None,
+            tooltip: None,
+            doc_location: None,
+            run_start: 0,
+            run_end: 1,
+            extra_attributes: Vec::new(),
+            extra_xml: Vec::new(),
+            preserved_raw_before: None,
+        });
+        let mut writer = Writer::new(Vec::new());
+        paragraph
+            .to_xml_with_canonical_word_placement(&mut writer)
+            .unwrap();
+        let output = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(output.contains("<w:hyperlink"), "{output}");
+        assert!(!output.contains("xmlns:w="), "{output}");
+        assert!(output.contains(&format!("xmlns:r=\"{R_NS}\"")), "{output}");
+        let current = emitted_bindings();
+        assert_eq!(
+            current.bindings(),
+            bindings
+                .iter()
+                .map(|(p, u)| (p.as_str(), u.as_str()))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(ROOT_BINDINGS.with(Cell::get), bits);
+
+        // An authored local shadow wins over the advertised ancestor.
+        paragraph.hyperlinks[0]
+            .extra_attributes
+            .push(("xmlns:w".into(), "urn:authored".into()));
+        paragraph.hyperlinks[0].extra_xml.push((
+            0,
+            0,
+            b"<x:keep xmlns:x=\"urn:keep\"/><!--owned-->".to_vec(),
+        ));
+        let mut writer = Writer::new(Vec::new());
+        paragraph
+            .to_xml_with_canonical_word_placement(&mut writer)
+            .unwrap();
+        let output = String::from_utf8(writer.into_inner()).unwrap();
+        assert!(output.contains("xmlns:w=\"urn:authored\""), "{output}");
+        assert!(output.contains("rdocxW:hyperlink"), "{output}");
+        assert!(
+            output.contains("<x:keep xmlns:x=\"urn:keep\"/><!--owned-->"),
+            "{output}"
+        );
+
+        // Unknown raw root attributes gain no binding from the bridge.
+        let mut invalid = CT_P::new();
+        invalid.add_run("unchanged");
+        invalid.extra_xml.push((ROOT_ATTRIBUTES_POSITION,
+            br#"<rdocxRootAttributes i:type="missing:Type" xmlns:i="http://www.w3.org/2001/XMLSchema-instance"/>"#.to_vec()));
+        let mut ordinary = Writer::new(Vec::new());
+        let old = invalid.to_xml(&mut ordinary).unwrap_err().to_string();
+        let mut scoped = Writer::new(Vec::new());
+        let new = invalid
+            .to_xml_with_canonical_word_placement(&mut scoped)
+            .unwrap_err()
+            .to_string();
+        assert_eq!(new, old);
+        assert!(new.contains("unbound"), "{new}");
+        let current = emitted_bindings();
+        assert_eq!(
+            current.bindings(),
+            bindings
+                .iter()
+                .map(|(p, u)| (p.as_str(), u.as_str()))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(ROOT_BINDINGS.with(Cell::get), bits);
+    }
+
+    #[test]
+    fn cnf_style_validation_reads_use_actual_shared_ledger_and_none_partner() {
+        use super::*;
+        let empty = br#"<w:cnfStyle w:val='100000000000'/>"#;
+        let expanded = br#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep'><x:leaf/><!--keep--><?keep data?></w:cnfStyle>"#;
+        let field = Field::new("CUSTOM", &"real parent input".repeat(256));
+        let work = WordOperationWork::model_fields(vec![&field]).unwrap();
+        let emission = work.field_xml_emission();
+        assert!(emission.enabled);
+        let mut writer = Writer::new(work.normalized_output(None));
+        for (raw, family) in [
+            (empty.as_slice(), crate::styles::StylesLayerFamily::Row),
+            (expanded.as_slice(), crate::styles::StylesLayerFamily::Cell),
+        ] {
+            crate::properties::write_cnf_style_source(
+                &mut writer,
+                raw,
+                Some("100000000000"),
+                &PropertyReplayContext {
+                    role: XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: Some(&emission),
+                },
+                family,
+                false,
+            )
+            .unwrap();
+        }
+        let bytes = writer.into_inner().bytes;
+        let output = work.normalized_output.lock().unwrap();
+        assert_eq!(
+            output.property_validation_reads, 8,
+            "2 Empty/EOF plus6 Start/child/comment/PI/end/EOF"
+        );
+        assert_eq!(
+            output.property_validation_bytes,
+            empty.len() + expanded.len()
+        );
+        assert_eq!(output.emitted, bytes.len(), "reads are not emitted bytes");
+        assert!(!output.refused);
+        drop(output);
+        let mut ordinary = Writer::new(Vec::new());
+        for (raw, family) in [
+            (empty.as_slice(), crate::styles::StylesLayerFamily::Row),
+            (expanded.as_slice(), crate::styles::StylesLayerFamily::Cell),
+        ] {
+            crate::properties::write_cnf_style_source(
+                &mut ordinary,
+                raw,
+                Some("100000000000"),
+                &PropertyReplayContext {
+                    role: XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: None,
+                },
+                family,
+                false,
+            )
+            .unwrap();
+        }
+        assert_eq!(ordinary.into_inner(), bytes);
+        let disabled_work = WordOperationWork::empty();
+        let disabled = disabled_work.field_xml_emission();
+        assert!(!disabled.enabled);
+        let mut output = Writer::new(Vec::new());
+        crate::properties::write_cnf_style_source(
+            &mut output,
+            empty,
+            Some("100000000000"),
+            &PropertyReplayContext {
+                role: XmlWriteRole::Publication,
+                original: None,
+                foreign_word_namespace: None,
+                emission: Some(&disabled),
+            },
+            crate::styles::StylesLayerFamily::Row,
+            false,
+        )
+        .unwrap();
+        let ledger = disabled_work.normalized_output.lock().unwrap();
+        assert_eq!(
+            (
+                ledger.property_validation_reads,
+                ledger.property_validation_bytes
+            ),
+            (2, empty.len())
+        );
+        assert_eq!(ledger.emitted, 0, "disabled output metric stays disabled");
+    }
+
+    #[test]
+    fn cnf_style_validation_failed_prefix_and_parser_error_keep_original_priority() {
+        use super::*;
+        let malformed = b"<w:cnfStyle";
+        let mut ordinary = Writer::new(Vec::new());
+        let plain = crate::properties::write_cnf_style_source(
+            &mut ordinary,
+            malformed,
+            None,
+            &PropertyReplayContext {
+                role: XmlWriteRole::Publication,
+                original: None,
+                foreign_word_namespace: None,
+                emission: None,
+            },
+            crate::styles::StylesLayerFamily::Row,
+            false,
+        )
+        .unwrap_err();
+        let work = WordOperationWork::empty();
+        work.normalized_output
+            .lock()
+            .unwrap()
+            .property_validation_reads = usize::MAX;
+        let emission = work.field_xml_emission();
+        let mut output = Writer::new(Vec::new());
+        let observed = crate::properties::write_cnf_style_source(
+            &mut output,
+            malformed,
+            None,
+            &PropertyReplayContext {
+                role: XmlWriteRole::Publication,
+                original: None,
+                foreign_word_namespace: None,
+                emission: Some(&emission),
+            },
+            crate::styles::StylesLayerFamily::Row,
+            false,
+        )
+        .unwrap_err();
+        assert_eq!(
+            observed.to_string(),
+            plain.to_string(),
+            "original failed Reader wins over real simultaneous counter overflow"
+        );
+        let ledger = work.normalized_output.lock().unwrap();
+        assert!(ledger.refused);
+        assert_eq!(ledger.property_validation_reads, usize::MAX);
+        assert!(ledger.property_validation_bytes <= malformed.len());
+        assert!(output.into_inner().is_empty());
+        drop(ledger);
+        let raw = br#"<w:cnfStyle w:val='100000000000'/>"#;
+        let mut output = Writer::new(Vec::new());
+        assert!(
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                raw,
+                Some("100000000000"),
+                &PropertyReplayContext {
+                    role: XmlWriteRole::Publication,
+                    original: None,
+                    foreign_word_namespace: None,
+                    emission: Some(&emission)
+                },
+                crate::styles::StylesLayerFamily::Row,
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            output.into_inner().is_empty(),
+            "sticky refusal never becomes successful output"
+        );
+    }
+
+    #[test]
+    fn cnf_style_paragraph_policy_keeps_old_domain_without_table_reads() {
+        use super::*;
+        let work = WordOperationWork::empty();
+        let emission = work.field_xml_emission();
+        let context = PropertyReplayContext {
+            role: XmlWriteRole::Publication,
+            original: None,
+            foreign_word_namespace: None,
+            emission: Some(&emission),
+        };
+        let mut output = Writer::new(Vec::new());
+        assert!(
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                br#"<w:cnfStyle xmlns:x='urn:keep' x:flag='KEEP'/>"#,
+                Some("100000000000"),
+                &context,
+                crate::styles::StylesLayerFamily::Paragraph,
+                false
+            )
+            .is_err()
+        );
+        assert!(
+            crate::properties::write_cnf_style_source(
+                &mut output,
+                br#"<w:cnfStyle w:val='100000000000' xmlns:x='urn:keep' x:flag='&nbsp;'/>"#,
+                Some("100000000000"),
+                &context,
+                crate::styles::StylesLayerFamily::Paragraph,
+                false
+            )
+            .is_err()
+        );
+        let ledger = work.normalized_output.lock().unwrap();
+        assert_eq!(
+            (
+                ledger.property_validation_reads,
+                ledger.property_validation_bytes
+            ),
+            (0, 0)
+        );
+        assert!(output.into_inner().is_empty());
+    }
+
+    #[test]
+    fn fx349_exact_complex_inner_hyperlink_has_real_outer_and_child_owners() {
+        use super::*;
+        use crate::document::CT_Document;
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="rIdLink"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr><w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:hyperlink><w:del w:id="6" w:author="Ada"><w:r><w:delText>DELETED</w:delText></w:r></w:del><w:r><w:t>S</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>"#;
+        let document = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let paragraph = document.body.paragraphs().next().unwrap();
+        assert_eq!(paragraph.runs.len(), 1, "actual outer span promotes once");
+        let field = parsed_field(paragraph, 0);
+        assert_eq!(field.form(), FieldForm::Complex);
+        assert_eq!(field.effective_instruction().name, "REF");
+        assert_eq!(field.effective_display(), "!a\u{2011}bS");
+        assert_eq!(field.cached_fields_in_source_order().len(), 1);
+        let child = field.cached_fields_in_source_order()[0];
+        assert_eq!(child.form(), FieldForm::Complex);
+        assert_eq!(child.effective_instruction().name, "PAGE");
+        assert_eq!(child.effective_display(), "a\u{2011}b");
+        let owner = field
+            .cached_result_owner_projection()
+            .unwrap()
+            .expect("actual complete result owner");
+        assert_eq!(owner.hyperlinks.len(), 1);
+        assert_eq!(owner.hyperlinks[0].rel_id.as_deref(), Some("rIdLink"));
+        assert_eq!(owner.revisions.len(), 1);
+        let bytes = document.to_xml().unwrap();
+        let written = std::str::from_utf8(&bytes).unwrap();
+        for retained in ["rIdLink", "HTMLCode", "DELETED", "<w:noBreakHyphen/>"] {
+            assert!(written.contains(retained), "{retained}: {written}");
+        }
+        let reopened = CT_Document::from_xml(&bytes).unwrap();
+        let reopened_field = parsed_field(reopened.body.paragraphs().next().unwrap(), 0);
+        assert_eq!(reopened_field.effective_display(), "!a\u{2011}bS");
+        assert_eq!(reopened_field.cached_fields_in_source_order().len(), 1);
+    }
+
+    #[test]
+    fn fx349_hyperlink_child_origins_rebase_independent_parent_and_revision_axes() {
+        use super::*;
+        let word = crate::namespace::W_NS;
+        let prefix = r#"<w:r><w:t>pre</w:t></w:r><w:ins w:id="1" w:author="Ada"><w:r><w:t>i1</w:t></w:r><w:r><w:t>i2</w:t></w:r></w:ins><w:del w:id="2" w:author="Ada"><w:r><w:delText>d</w:delText></w:r></w:del>"#;
+        let child = r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:bookmarkStart w:id="40" w:name="Child"/><w:r><w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t></w:r><w:bookmarkEnd w:id="40"/><w:r><w:fldChar w:fldCharType="end"/></w:r>"#;
+        let xml = format!(
+            r#"<w:p xmlns:w="{word}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">{prefix}<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="rIdLink"><w:ins w:id="3" w:author="Ada"><w:r><w:t>I</w:t></w:r></w:ins><w:del w:id="4" w:author="Ada"><w:r><w:delText>D1</w:delText></w:r><w:r><w:delText>D2</w:delText></w:r></w:del>{child}</w:hyperlink><w:r><w:t>S</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r><w:fldSimple w:instr="REF Later"><w:r><w:t>tail</w:t></w:r></w:fldSimple></w:p>"#
+        );
+        let paragraph = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+        assert_eq!(
+            paragraph.runs.len(),
+            3,
+            "pre, promoted outer, untouched later owner"
+        );
+        let field = parsed_field(&paragraph, 1);
+        assert_eq!(field.effective_instruction().name, "REF");
+        assert_eq!(field.effective_display(), "!Ia\u{2011}bS");
+        assert_eq!(field.cached_fields_in_source_order().len(), 1);
+        let child = field.cached_fields_in_source_order()[0];
+        let child_owner = child
+            .cached_result_owner_projection()
+            .unwrap()
+            .expect("child separator origin qualifies");
+        let marker_axes = child_owner
+            .bookmark_markers
+            .iter()
+            .map(|marker| {
+                (
+                    marker.id,
+                    marker.start,
+                    marker.projected_run_index(),
+                    marker.tracked_run_index(),
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(
+            marker_axes,
+            [(Some(40), true, 0, 0), (Some(40), false, 1, 1)],
+            "each independent parent/child origin is subtracted exactly"
+        );
+        let owner = field.cached_result_owner_projection().unwrap().unwrap();
+        assert_eq!(owner.hyperlinks[0].rel_id.as_deref(), Some("rIdLink"));
+        assert_eq!(owner.revisions.len(), 2);
+        assert_eq!(paragraph.revisions.len(), 2);
+        let later = parsed_field(&paragraph, 2);
+        assert_eq!(later.form(), FieldForm::Simple);
+        assert_eq!(
+            later.effective_instruction().arguments,
+            [FieldArgument::Text("Later".to_owned())]
+        );
+        assert_eq!(later.effective_display(), "tail");
+        let bytes = serialized_paragraph(&paragraph);
+        for retained in ["rIdLink", "Child", "D1", "D2", "i1", "i2", "tail"] {
+            assert!(bytes.contains(retained), "{retained}: {bytes}");
+        }
+        let reopened_xml = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body>{bytes}</w:body></w:document>"#
+        );
+        let reopened_document = crate::document::CT_Document::from_xml(reopened_xml.as_bytes())
+            .expect("reopen emitted paragraph under its actual Word/relationship parent bindings");
+        let mut reopened_paragraphs = reopened_document.body.paragraphs();
+        let reopened = reopened_paragraphs
+            .next()
+            .expect("actual reopened paragraph");
+        assert!(
+            reopened_paragraphs.next().is_none(),
+            "exactly one emitted paragraph"
+        );
+        assert_eq!(
+            parsed_field(reopened, 1).effective_display(),
+            "!Ia\u{2011}bS"
+        );
+        assert_eq!(parsed_field(reopened, 2).effective_display(), "tail");
+    }
+
+    #[test]
+    fn fx349_hyperlink_zero_one_many_physical_runs_keep_marker_axes_and_later_owner() {
+        use super::*;
+        let word = crate::namespace::W_NS;
+        for count in [0usize, 1, 3] {
+            for with_revisions in [false, true] {
+                let prefix = r#"<w:r><w:t>pre</w:t></w:r><w:ins w:id="1" w:author="Ada"><w:r><w:t>i1</w:t></w:r><w:r><w:t>i2</w:t></w:r></w:ins><w:del w:id="2" w:author="Ada"><w:r><w:delText>d</w:delText></w:r></w:del>"#;
+                let revisions = if with_revisions {
+                    r#"<w:ins w:id="3" w:author="Ada"><w:r><w:t>I</w:t></w:r></w:ins><w:del w:id="4" w:author="Ada"><w:r><w:delText>D1</w:delText></w:r><w:r><w:delText>D2</w:delText></w:r></w:del>"#
+                } else {
+                    ""
+                };
+                let runs = "<w:r><w:t>L</w:t></w:r>".repeat(count);
+                let xml = format!(
+                    r#"<w:p xmlns:w="{word}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:foreign">{prefix}<w:hyperlink r:id="link" x:keep="yes"><w:bookmarkStart w:id="50" w:name="Link"/>{revisions}{runs}<x:opaque/><w:bookmarkEnd w:id="50"/></w:hyperlink><w:bookmarkStart w:id="51" w:name="Later"/><w:fldSimple w:instr="REF Later"><w:r><w:t>tail</w:t></w:r></w:fldSimple><w:bookmarkEnd w:id="51"/></w:p>"#
+                );
+                let paragraph = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+                assert_eq!(
+                    paragraph.runs.len(),
+                    count + 2,
+                    "only actual physical runs plus pre/later"
+                );
+                let inside_accepted = usize::from(with_revisions);
+                let inside_tracked = if with_revisions { 3 } else { 0 };
+                let axes = paragraph
+                    .bookmark_markers
+                    .iter()
+                    .map(|marker| {
+                        (
+                            marker.id,
+                            marker.start,
+                            marker.projected_run_index(),
+                            marker.tracked_run_index(),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(
+                    axes,
+                    [
+                        (Some(50), true, 3, 4),
+                        (
+                            Some(50),
+                            false,
+                            3 + inside_accepted + count,
+                            4 + inside_tracked + count
+                        ),
+                        (
+                            Some(51),
+                            true,
+                            3 + inside_accepted + count,
+                            4 + inside_tracked + count
+                        ),
+                        (
+                            Some(51),
+                            false,
+                            4 + inside_accepted + count,
+                            5 + inside_tracked + count
+                        )
+                    ],
+                    "physical={count}/revision={with_revisions}"
+                );
+                let later = parsed_field(&paragraph, count + 1);
+                assert_eq!(later.effective_display(), "tail");
+                let output = serialized_paragraph(&paragraph);
+                for retained in [
+                    "x:keep=\"yes\"",
+                    "<x:opaque/>",
+                    "link",
+                    "Link",
+                    "Later",
+                    "tail",
+                ] {
+                    assert!(output.contains(retained), "{retained}: {output}");
+                }
+                let reopened_xml = format!(
+                    r#"<w:document xmlns:w="{word}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:x="urn:foreign"><w:body>{output}</w:body></w:document>"#
+                );
+                let reopened_document = crate::document::CT_Document::from_xml(reopened_xml.as_bytes())
+                    .unwrap_or_else(|error| panic!("physical={count}/revision={with_revisions}: reopen emitted paragraph with original namespaces: {error:?}"));
+                let mut reopened_paragraphs = reopened_document.body.paragraphs();
+                let reopened = reopened_paragraphs
+                    .next()
+                    .expect("actual reopened paragraph");
+                assert!(
+                    reopened_paragraphs.next().is_none(),
+                    "exactly one emitted paragraph"
+                );
+                assert_eq!(
+                    parsed_field(reopened, count + 1).effective_display(),
+                    "tail"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx349_complex_changed_scalar_replaces_only_qualified_textual_specials() {
+        use super::*;
+
+        let word = crate::namespace::W_NS;
+        let mut reached = 0;
+        for kind in ["noBreakHyphen", "softHyphen", "ptab"] {
+            for paired in [false, true] {
+                for nested in [false, true] {
+                    for scalar in ["", "current"] {
+                        let attributes = if kind == "ptab" {
+                            r#" w:alignment="left" w:relativeTo="margin" w:leader="none""#
+                        } else {
+                            ""
+                        };
+                        let special = if paired {
+                            format!("<w:{kind}{attributes}></w:{kind}>")
+                        } else {
+                            format!("<w:{kind}{attributes}/>")
+                        };
+                        let mut source_reader = Reader::from_str(&special);
+                        let start = match source_reader.read_event().unwrap() {
+                            Event::Start(start) if paired => start,
+                            Event::Empty(start) if !paired => start,
+                            other => panic!("actual special source representation: {other:?}"),
+                        };
+                        let actual_value = parse_typed_special_run_child(&start, &["w".to_owned()])
+                            .unwrap()
+                            .expect("actual supported source value before scalar assignment");
+                        match (kind, actual_value) {
+                            (
+                                "noBreakHyphen",
+                                SpecialRunValue::Character(SpecialCharacter::NoBreakHyphen),
+                            )
+                            | (
+                                "softHyphen",
+                                SpecialRunValue::Character(SpecialCharacter::SoftHyphen),
+                            ) => {}
+                            (
+                                "ptab",
+                                SpecialRunValue::Character(SpecialCharacter::PositionalTab {
+                                    alignment: ST_PTabAlignment::Left,
+                                    relative_to: ST_PTabRelativeTo::Margin,
+                                    leader: ST_PTabLeader::None,
+                                }),
+                            ) => {}
+                            _ => panic!("wrong actual supported source value"),
+                        }
+                        if paired {
+                            // This is checked empty paired source grammar, not a claim
+                            // that the existing run parser models paired specials.
+                            assert!(
+                                matches!(source_reader.read_event().unwrap(), Event::End(end) if end.name() == start.name())
+                            );
+                        }
+                        let foreign = if paired {
+                            format!("<x:{kind} x:keep=\"yes\"><x:opaque/></x:{kind}>")
+                        } else {
+                            format!("<x:{kind} x:keep=\"yes\"/>")
+                        };
+                        let old_result = format!(
+                            "<w:r><w:rPr><w:b/></w:rPr><w:t>old</w:t>{special}{foreign}<w:lastRenderedPageBreak/></w:r>"
+                        );
+                        let old_result = if nested {
+                            format!(
+                                "<w:r><w:t>prefix</w:t></w:r><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{old_result}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                            )
+                        } else {
+                            old_result
+                        };
+                        let raw = format!(
+                            "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{old_result}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                        );
+                        let wrap = |runs: &str| {
+                            format!("<w:p xmlns:w=\"{word}\" xmlns:x=\"urn:foreign\">{runs}</w:p>")
+                        };
+                        let original = CT_P::from_xml_fragment(wrap(&raw).as_bytes()).unwrap();
+                        let mut field = parsed_field(&original, 0).clone();
+                        assert_eq!(field.form(), FieldForm::Complex);
+                        let original_instruction = field.effective_instruction();
+                        assert_eq!(original_instruction.name, "REF");
+                        field.cached_result = scalar.to_owned();
+                        let work = WordOperationWork::model_field(&field).unwrap();
+                        let updated = update_complex_field_source(
+                            &field,
+                            raw.as_bytes(),
+                            &["w".to_owned()],
+                            true,
+                            false,
+                            &work,
+                            None,
+                        )
+                        .unwrap();
+                        let updated = String::from_utf8(updated).unwrap();
+                        let name =
+                            format!("{kind}/paired={paired}/nested={nested}/scalar={scalar:?}");
+                        assert!(
+                            !updated.contains(&format!("<w:{kind}")),
+                            "{name}: stale special: {updated}"
+                        );
+                        assert!(
+                            updated.contains(&foreign),
+                            "{name}: foreign source unchanged: {updated}"
+                        );
+                        assert!(
+                            updated.contains("<w:rPr><w:b/></w:rPr>"),
+                            "{name}: run formatting: {updated}"
+                        );
+                        assert!(
+                            updated.contains("<w:lastRenderedPageBreak/>"),
+                            "{name}: other kind: {updated}"
+                        );
+                        assert!(
+                            updated.contains(" REF Outer "),
+                            "{name}: instruction: {updated}"
+                        );
+                        let reopened = CT_P::from_xml_fragment(wrap(&updated).as_bytes()).unwrap();
+                        let reopened_field = parsed_field(&reopened, 0);
+                        assert_eq!(reopened_field.form(), FieldForm::Complex, "{name}");
+                        assert_eq!(
+                            reopened_field.effective_instruction(),
+                            original_instruction,
+                            "{name}"
+                        );
+                        assert_eq!(
+                            reopened_field.effective_display(),
+                            scalar,
+                            "{name}: exact current scalar"
+                        );
+                        assert_eq!(
+                            updated.matches("current").count(),
+                            usize::from(!scalar.is_empty()),
+                            "{name}: emit once"
+                        );
+                        reached += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(reached, 24);
+    }
+
+    #[test]
+    fn fx349_complex_changed_scalar_preserves_unmodelled_word_special_source() {
+        use super::*;
+        let word = crate::namespace::W_NS;
+        let mut reached = 0;
+        for retained in [
+            r#"<w:noBreakHyphen x:keep="yes"/>"#,
+            r#"<w:softHyphen w:producerFlag="1"/>"#,
+            r#"<w:ptab/>"#,
+            r#"<w:ptab w:alignment="left" w:relativeTo="margin"/>"#,
+            r#"<w:ptab w:alignment="invalid" w:relativeTo="margin" w:leader="none"/>"#,
+            r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none" x:keep="yes"/>"#,
+            r#"<w:noBreakHyphen><x:opaque x:keep="yes"/></w:noBreakHyphen>"#,
+            r#"<w:softHyphen><!--keep--></w:softHyphen>"#,
+            r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none">retained</w:ptab>"#,
+            r#"<w:noBreakHyphen> </w:noBreakHyphen>"#,
+            r#"<w:softHyphen><?keep metadata?></w:softHyphen>"#,
+            r#"<w:noBreakHyphen x:keep="yes"></w:noBreakHyphen>"#,
+        ] {
+            for nested in [false, true] {
+                for scalar in ["", "current"] {
+                    let payload = format!("<w:r><w:t>old</w:t>{retained}</w:r>");
+                    let payload = if nested {
+                        format!(
+                            "<w:r><w:t>prefix</w:t></w:r><w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{payload}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                        )
+                    } else {
+                        payload
+                    };
+                    let raw = format!(
+                        "<w:r><w:fldChar w:fldCharType=\"begin\"/></w:r><w:r><w:instrText> REF Outer </w:instrText></w:r><w:r><w:fldChar w:fldCharType=\"separate\"/></w:r>{payload}<w:r><w:fldChar w:fldCharType=\"end\"/></w:r>"
+                    );
+                    let input =
+                        format!("<w:p xmlns:w=\"{word}\" xmlns:x=\"urn:foreign\">{raw}</w:p>");
+                    let original = CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+                    let mut field = parsed_field(&original, 0).clone();
+                    field.cached_result = scalar.to_owned();
+                    let work = WordOperationWork::model_field(&field).unwrap();
+                    let updated = update_complex_field_source(
+                        &field,
+                        raw.as_bytes(),
+                        &["w".to_owned()],
+                        true,
+                        false,
+                        &work,
+                        None,
+                    )
+                    .unwrap();
+                    let updated = String::from_utf8(updated).unwrap();
+                    assert!(
+                        updated.contains(retained),
+                        "nested={nested}/scalar={scalar:?}: exact opaque source lost: {updated}"
+                    );
+                    assert!(updated.contains(" REF Outer "), "{updated}");
+                    assert_eq!(
+                        updated.matches("current").count(),
+                        usize::from(!scalar.is_empty()),
+                        "emit once: {updated}"
+                    );
+                    reached += 1;
+                }
+            }
+        }
+        assert_eq!(reached, 48);
+    }
+
+    #[test]
+    fn fx349_parent_scalar_with_complex_special_child_publishes_and_reopens() {
+        use super::*;
+        use crate::document::{BodyContent, CT_Document};
+
+        let xml = r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:fldSimple w:instr=" REF Outer "><w:r><w:t>P</w:t></w:r><w:ins w:id="4" w:author="Ada"><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:rPr><w:rStyle w:val="HTMLCode"/></w:rPr><w:t>a</w:t><w:noBreakHyphen/><w:t>b</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:ins><w:del w:id="6" w:author="Ada"><w:r><w:delText>DELETED</w:delText></w:r></w:del><w:r><w:t>S</w:t></w:r></w:fldSimple></w:p></w:body></w:document>"#;
+        let original = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let original_before = original.clone();
+        original.to_xml().expect("original parsed fixture persists");
+        let mut pending = original.clone();
+        {
+            let BodyContent::Paragraph(paragraph) = Arc::make_mut(&mut pending.body.content[0])
+            else {
+                panic!("actual root paragraph")
+            };
+            let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
+                panic!("actual parsed root field")
+            };
+            assert!(field.cached_result_owner_projection().unwrap().is_some());
+            assert_eq!(field.cached_fields_in_source_order().len(), 1);
+            assert_eq!(
+                field.cached_fields_in_source_order()[0].form(),
+                FieldForm::Complex
+            );
+            assert_eq!(
+                field.cached_fields_in_source_order()[0].effective_display(),
+                "a\u{2011}b"
+            );
+            field.cached_result = "\u{2011}parent".to_owned();
+            assert_eq!(field.effective_display(), "\u{2011}parent");
+        }
+        let snapshot = pending.clone();
+        let bytes = snapshot
+            .to_xml()
+            .expect("parent scalar publishes without stale child special");
+        assert_eq!(pending.to_xml().unwrap(), bytes);
+        assert_eq!(
+            pending, snapshot,
+            "serializer does not publish into pending model"
+        );
+        assert_eq!(original, original_before);
+        let reopened = CT_Document::from_xml(&bytes).unwrap();
+        assert_eq!(
+            reopened.body.paragraphs().next().unwrap().accepted_text(),
+            "\u{2011}parent"
+        );
+        assert_eq!(
+            reopened.to_xml().unwrap(),
+            bytes,
+            "stable reopened publication"
+        );
+    }
+
     #[test]
     fn mapped_final_writer_matches_vec_and_never_exempts_nested_records() {
         use super::*;
@@ -32296,7 +34843,7 @@ mod tests {
         use super::{OxmlError, SelectorFailure, SelectorInputError};
         let mut element =
             quick_xml::events::BytesStart::from_content("x xmlns:q='a' xmlns:q='b'", 1);
-        let error = crate::numbering::word_prefixes_at(&element, &[]).unwrap_err();
+        let error = crate::numbering::word_prefixes_at(&element, &[], None).unwrap_err();
         let SelectorFailure::Input(error) = SelectorFailure::from(error) else {
             panic!("attribute reader error must retain its typed payload");
         };
@@ -32308,7 +34855,7 @@ mod tests {
         // UTF-8 is a prefix-name failure, not a converted invalid-value error.
         element = quick_xml::events::BytesStart::new("x");
         element.push_attribute((b"xmlns:\xff".as_slice(), b"scope".as_slice()));
-        let error = crate::numbering::word_prefixes_at(&element, &[]).unwrap_err();
+        let error = crate::numbering::word_prefixes_at(&element, &[], None).unwrap_err();
         assert!(matches!(
             SelectorFailure::from(error),
             SelectorFailure::Input(SelectorInputError::Utf8(_))
@@ -33018,17 +35565,17 @@ mod tests {
             (
                 "q:default q:val='old' keep=\"x\"",
                 true,
-                "<q:default q:val='&amp;&lt;&gt;&apos;&quot;\rλ' keep=\"x\"/>",
+                "<q:default q:val='&amp;&lt;&gt;&apos;&quot;&#13;λ' keep=\"x\"/>",
             ),
             (
                 "q:default q:val='old' malformed",
                 false,
-                "<q:default q:val='&amp;&lt;&gt;&apos;&quot;\rλ' malformed>",
+                "<q:default q:val='&amp;&lt;&gt;&apos;&quot;&#13;λ' malformed>",
             ),
             (
                 "q:default keep='x'",
                 true,
-                "<q:default keep='x' q:val=\"&amp;&lt;&gt;&apos;&quot;\rλ\"/>",
+                "<q:default keep='x' q:val=\"&amp;&lt;&gt;&apos;&quot;&#13;λ\"/>",
             ),
         ] {
             let element = quick_xml::events::BytesStart::from_content(payload, "q:default".len());
@@ -34812,7 +37359,7 @@ mod tests {
                 let quick_xml::events::Event::Empty(root) = reader.read_event().unwrap() else {
                     panic!("empty root");
                 };
-                let prefixes = super::word_prefixes_at(&root, &[]).unwrap();
+                let prefixes = super::word_prefixes_at(&root, &[], None).unwrap();
                 super::CT_R::from_empty_root(&root, &prefixes).unwrap()
             } else {
                 super::CT_R::new("leaf")
@@ -36844,6 +39391,79 @@ mod tests {
                 .is_none(),
             "failed transport drops its receipt"
         );
+
+        for local_shadow in [false, true] {
+            let relationships = crate::namespace::R_NS;
+            let declaration = if local_shadow {
+                " xmlns:r=\"urn:local-shadow\""
+            } else {
+                ""
+            };
+            let raw = format!(
+                r#"<w:ins{declaration} w:id="7" w:author="A" r:kept="literal"><w:r><w:t>kept</w:t></w:r></w:ins>"#
+            );
+            let xml = format!(
+                r#"<w:document xmlns:w="{w}" xmlns:r="{relationships}"><w:body><w:p>{raw}<w:smartTag><w:r><w:t>tail</w:t></w:r></w:smartTag></w:p></w:body></w:document>"#,
+                w = crate::namespace::W_NS
+            );
+            let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let paragraph = document.body.paragraphs().next().unwrap();
+            assert!(paragraph_namespace_records(paragraph).unwrap().0);
+            assert_eq!(paragraph.revisions.len(), 1);
+            let before = paragraph.clone();
+            let revision = &paragraph.revisions[0].2;
+            assert_eq!(revision.clone().into_raw_xml(), raw.as_bytes());
+            let context = [("w", crate::namespace::W_NS), ("r", relationships)];
+            let mut output = Vec::new();
+            paragraph
+                .write_xml_core(
+                    &mut Writer::new(&mut output),
+                    None,
+                    XmlWriteRole::Source,
+                    Some(&context),
+                )
+                .unwrap();
+            assert!(
+                output
+                    .windows(raw.len())
+                    .any(|bytes| bytes == raw.as_bytes())
+            );
+            assert!(emitted_bindings().paragraph_frame().is_none());
+
+            let mut direct = Writer::new(Vec::new());
+            let mut work = WordOperationWork::model_field(&input).unwrap();
+            revision
+                .write_xml_role_in(
+                    &mut direct,
+                    XmlWriteRole::Source,
+                    Some(&context),
+                    &mut work,
+                    None,
+                )
+                .unwrap();
+            assert_eq!(direct.into_inner(), raw.as_bytes());
+            let incompatible = [("w", crate::namespace::W_NS), ("r", "urn:actual-parent")];
+            let mut direct = Writer::new(Vec::new());
+            let mut work = WordOperationWork::model_field(&input).unwrap();
+            let result = revision.write_xml_role_in(
+                &mut direct,
+                XmlWriteRole::Source,
+                Some(&incompatible),
+                &mut work,
+                None,
+            );
+            if local_shadow {
+                result.unwrap();
+                assert_eq!(direct.into_inner(), raw.as_bytes());
+            } else {
+                assert!(result.unwrap_err().to_string().contains("namespace"));
+                assert!(direct.into_inner().is_empty());
+            }
+            assert_eq!(paragraph, &before);
+            eprintln!(
+                "F395_SOURCE parent-context local-shadow={local_shadow} raw preserved, actual incompatible-parent decision qualified"
+            );
+        }
     }
 
     #[test]
@@ -37552,7 +40172,7 @@ mod tests {
             );
             let document = crate::document::CT_Document::from_xml(raw.as_bytes()).unwrap();
             let crate::document::BodyContent::Paragraph(mut paragraph) =
-                document.body.content.into_iter().next().unwrap()
+                std::sync::Arc::unwrap_or_clone(document.body.content.into_iter().next().unwrap())
             else {
                 panic!("paragraph");
             };
@@ -37824,7 +40444,7 @@ mod tests {
         assert!(localized.is_empty());
         assert!(proof.contains(&("wp".into(), WP_NS.into())));
         assert!(proof.contains(&("r".into(), R_NS.into())));
-        let declarations = raw_namespace_declarations(&root).unwrap();
+        let declarations = raw_namespace_declarations(&root, None).unwrap();
         assert!(declarations.contains(&("wp".into(), WP_NS.into())));
         assert!(declarations.contains(&("r".into(), R_NS.into())));
         let mut output = Vec::new();
@@ -38322,7 +40942,61 @@ mod tests {
         let run = CT_R::from_xml_fragment_checked(xml.as_bytes()).unwrap();
         let mut saved = Vec::new();
         run.to_xml(&mut Writer::new(&mut saved)).unwrap();
-        assert!(String::from_utf8(saved).unwrap().contains(opaque));
+        let serialized = String::from_utf8(saved).unwrap();
+        let declaration = format!(r#" xmlns:w="{uri}""#);
+        let mut expected = opaque.to_owned();
+        expected.insert_str(opaque.find('>').unwrap(), &declaration);
+        assert_eq!(expected.matches(&declaration).count(), 1);
+        assert_eq!(expected.replacen(&declaration, "", 1), opaque);
+        assert_eq!(serialized.matches(&expected).count(), 1);
+        // This exact isolated writer puts the retained payload in its direct rPr.
+        let tail = serialized.strip_prefix("<w:r><w:rPr>").unwrap();
+        let (actual_payload, _) = tail.split_once("</w:rPr>").unwrap();
+        assert_eq!(actual_payload, expected);
+        assert_eq!(serialized.matches("<w:rPr>").count(), 1);
+        assert!(run.properties.as_ref().unwrap().bold.is_none());
+        // Read the actual namespace-complete raw fragment, not the bare outer run.
+        let mut reader = quick_xml::NsReader::from_str(actual_payload);
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == b"urn:producer")
+        );
+        let quick_xml::events::Event::Start(payload) = event else {
+            panic!("paired opaque payload required")
+        };
+        assert_eq!(payload.name().as_ref(), b"x:payload");
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == uri.as_bytes())
+        );
+        let quick_xml::events::Event::Empty(bold) = event else {
+            panic!("original opaque Word bold required")
+        };
+        assert_eq!(bold.name().as_ref(), b"w:b");
+        let attributes = bold
+            .attributes()
+            .map(|attribute| attribute.unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(attributes.len(), 1);
+        let (namespace, name) = reader.resolver().resolve_attribute(attributes[0].key);
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == uri.as_bytes())
+        );
+        assert_eq!(name.as_ref(), b"val");
+        assert_eq!(attributes[0].key.as_ref(), b"w:val");
+        assert_eq!(attributes[0].value.as_ref(), b"sometimes");
+        let (namespace, event) = reader.read_resolved_event().unwrap();
+        assert!(
+            matches!(namespace, quick_xml::name::ResolveResult::Bound(namespace) if namespace.as_ref() == b"urn:producer")
+        );
+        let quick_xml::events::Event::End(payload) = event else {
+            panic!("original opaque close required")
+        };
+        assert_eq!(payload.name().as_ref(), b"x:payload");
+        assert!(matches!(
+            reader.read_resolved_event().unwrap().1,
+            quick_xml::events::Event::Eof
+        ));
     }
 
     #[test]
@@ -38898,6 +41572,92 @@ mod tests {
     }
 
     #[test]
+    fn many_root_attributes_are_admitted_in_linear_probes() {
+        // A duplicate expanded name check that scans every earlier attribute
+        // makes about 200 million comparisons for 20000 attributes. Above 16
+        // attributes it hashes, one probe per attribute. Every check goes
+        // through repeats_expanded_name, so a check that bypasses it falls
+        // below the floor of one probe per attribute past the first 16, and
+        // one that scans exceeds the ceiling.
+        let count = 20_000;
+        let mut raw = String::from(r#"<w:p xmlns:w="urn:w" xmlns:q="urn:q""#);
+        for index in 0..count {
+            raw.push_str(&format!(r#" q:a{index}="1""#));
+        }
+        raw.push_str("/>");
+        let bindings = [("w", "urn:w"), ("q", "urn:q")];
+        let read = |raw: &str| {
+            let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());
+            let quick_xml::events::Event::Empty(element) = reader.read_event().unwrap() else {
+                panic!("root")
+            };
+            super::ATTRIBUTE_DUPLICATE_PROBES.with(|probes| probes.set(0));
+            let plan = super::RootAttributePlan::read(&element, &bindings);
+            (
+                plan.map(|plan| plan.attributes.len()),
+                super::ATTRIBUTE_DUPLICATE_PROBES.with(std::cell::Cell::get),
+            )
+        };
+        let (admitted, probes) = read(&raw);
+        assert_eq!(admitted.unwrap(), count);
+        assert!(
+            (count - 16..=2 * count).contains(&probes),
+            "{probes} probes for {count} attributes, from {} to {}",
+            count - 16,
+            2 * count
+        );
+        // A duplicate expanded name is refused with the same text below and
+        // above the linear limit, also under another prefix of the same
+        // namespace.
+        for (attributes, duplicate) in [
+            (r#" q:a1="1" q:a2="1" r:a1="1""#, "a1"),
+            (r#"{many} r:a3="1""#, "a3"),
+            (r#"{many} r:a39="1""#, "a39"),
+        ] {
+            let many = (0..40)
+                .map(|index| format!(r#" q:a{index}="1""#))
+                .collect::<String>();
+            let raw = format!(
+                r#"<w:p xmlns:w="urn:w" xmlns:q="urn:q" xmlns:r="urn:q"{}/>"#,
+                attributes.replace("{many}", &many)
+            );
+            let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());
+            let quick_xml::events::Event::Empty(element) = reader.read_event().unwrap() else {
+                panic!("root")
+            };
+            let bindings = [("w", "urn:w"), ("q", "urn:q"), ("r", "urn:q")];
+            let error = super::RootAttributePlan::read(&element, &bindings)
+                .err()
+                .expect("duplicate expanded name");
+            assert_eq!(
+                error.to_string(),
+                format!("invalid value: duplicate expanded root attribute `{duplicate}`")
+            );
+        }
+        // The same local name in another namespace, or in none, is not a
+        // duplicate, below and above the linear limit.
+        for attributes in [
+            r#" q:a1="1" s:a1="1" a1="1""#,
+            r#"{many} s:a3="1" a3="1" s:a39="1" a39="1""#,
+        ] {
+            let many = (0..40)
+                .map(|index| format!(r#" q:a{index}="1""#))
+                .collect::<String>();
+            let attributes = attributes.replace("{many}", &many);
+            let raw =
+                format!(r#"<w:p xmlns:w="urn:w" xmlns:q="urn:q" xmlns:s="urn:s"{attributes}/>"#);
+            let mut reader = quick_xml::Reader::from_reader(raw.as_bytes());
+            let quick_xml::events::Event::Empty(element) = reader.read_event().unwrap() else {
+                panic!("root")
+            };
+            let bindings = [("w", "urn:w"), ("q", "urn:q"), ("s", "urn:s")];
+            let plan = super::RootAttributePlan::read(&element, &bindings)
+                .expect("distinct expanded names");
+            assert_eq!(plan.attributes.len(), attributes.matches('=').count());
+        }
+    }
+
+    #[test]
     fn discarded_namespace_values_keep_decoder_errors_before_later_attributes() {
         for (raw, first) in [
             (
@@ -38963,7 +41723,7 @@ mod tests {
             let quick_xml::events::Event::Empty(element) = reader.read_event().unwrap() else {
                 panic!("record")
             };
-            let prefixes = crate::numbering::word_prefixes_at(&element, &[]).unwrap();
+            let prefixes = crate::numbering::word_prefixes_at(&element, &[], None).unwrap();
             let bindings = prefixes
                 .iter()
                 .filter_map(|value| value.strip_prefix('\0')?.split_once('\0'))
@@ -39061,8 +41821,8 @@ mod tests {
         assert_eq!(
             transcripts,
             [
-                r###"Source: Ok("<w:r z:opaque=\"a&amp;&lt;&quot;\té\" xmlns:z=\"urn:opaque\"/>")"###,
-                r###"Publication: Ok("<w:r z:opaque=\"a&amp;&lt;&quot; é\" xmlns:z=\"urn:opaque\"/>")"###,
+                r###"Source: Ok("<w:r z:opaque=\"a&amp;&lt;&quot;&#9;é\" xmlns:z=\"urn:opaque\"/>")"###,
+                r###"Publication: Ok("<w:r z:opaque=\"a&amp;&lt;&quot;&#9;é\" xmlns:z=\"urn:opaque\"/>")"###,
                 r###"Source: Ok("<w:r q:id=\"x\" xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:foreign&amp;uri\"/>")"###,
                 r###"Publication: Ok("<w:r q:id=\"x\" xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"/>")"###,
                 r###"Source: Ok("<w:r q:id=\"x\" xmlns:q=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" xmlns:w=\"urn:foreign&amp;uri\"/>")"###,
@@ -39753,7 +42513,7 @@ mod tests {
             .as_ref()
             .unwrap();
         let body = shape.text_body.as_ref().unwrap();
-        let crate::document::BodyContent::Paragraph(p) = &body.content[0] else {
+        let crate::document::BodyContent::Paragraph(p) = body.content[0].as_ref() else {
             panic!("actual typed text body")
         };
         assert_eq!(p.text(), "leaf");
@@ -39817,7 +42577,8 @@ mod tests {
         for depth in [1, 17] {
             let xml = wrap(depth);
             let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
-            let crate::document::BodyContent::Paragraph(paragraph) = &document.body.content[0]
+            let crate::document::BodyContent::Paragraph(paragraph) =
+                document.body.content[0].as_ref()
             else {
                 panic!("typed paragraph")
             };
@@ -39840,7 +42601,8 @@ mod tests {
                     .any(|bytes| bytes == raw.as_bytes())
             );
             let reopened = crate::document::CT_Document::from_xml(&saved).unwrap();
-            let crate::document::BodyContent::Paragraph(p) = &reopened.body.content[0] else {
+            let crate::document::BodyContent::Paragraph(p) = reopened.body.content[0].as_ref()
+            else {
                 panic!("reopened paragraph")
             };
             assert!(p.runs.is_empty());
@@ -39853,7 +42615,8 @@ mod tests {
         ] {
             let xml = wrap(1).replace("<w:document ", &format!("<w:document {declaration} "));
             let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
-            let crate::document::BodyContent::Paragraph(p) = &document.body.content[0] else {
+            let crate::document::BodyContent::Paragraph(p) = document.body.content[0].as_ref()
+            else {
                 panic!("namespace paragraph")
             };
             if declaration.contains(crate::namespace::W_NS) {
@@ -40154,7 +42917,7 @@ mod tests {
         assert!(shape.text.is_empty(), "parsed text body is authoritative");
         let body = shape.text_body.as_ref().expect("typed shape text body");
         assert_eq!(body.content.len(), 1);
-        let crate::document::BodyContent::Paragraph(paragraph) = &body.content[0] else {
+        let crate::document::BodyContent::Paragraph(paragraph) = body.content[0].as_ref() else {
             panic!("typed shape paragraph");
         };
         assert_eq!(paragraph.text(), "boxed");
@@ -40184,9 +42947,9 @@ mod tests {
                 "explicit foreign Word prefix is not admitted"
             );
             assert!(shape.text_body.as_ref().is_none_or(|body| {
-                body.content
-                    .iter()
-                    .all(|content| !matches!(content, crate::document::BodyContent::Paragraph(_)))
+                body.content.iter().all(|content| {
+                    !matches!(content.as_ref(), crate::document::BodyContent::Paragraph(_))
+                })
             }));
             let mut preserved = Vec::new();
             foreign_paragraph
@@ -42429,6 +45192,170 @@ mod tests {
     }
 
     #[test]
+    fn q3232_generated_control_markers_close_only_the_actual_content_scope() {
+        fn parsed(xml: &str) -> CT_P {
+            let mut reader = Reader::from_str(xml);
+            let Event::Start(start) = reader.read_event().unwrap() else {
+                panic!("actual paragraph opening");
+            };
+            let prefixes = word_prefixes_at(&start, &[], None).unwrap().into_owned();
+            CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap()
+        }
+        let word = crate::namespace::W_NS;
+        for (root, content, declaration) in [
+            (
+                format!("xmlns:q=\"{word}\" xmlns:w=\"{word}\""),
+                "".to_owned(),
+                false,
+            ),
+            (format!("xmlns:q=\"{word}\""), "".to_owned(), true),
+            (
+                format!("xmlns:q=\"{word}\" xmlns:w=\"{word}\""),
+                "xmlns:w=\"urn:foreign\"".to_owned(),
+                true,
+            ),
+            (
+                format!("xmlns:q=\"{word}\" xmlns:w=\"urn:foreign\""),
+                format!("xmlns:w=\"{word}\""),
+                false,
+            ),
+        ] {
+            let xml = format!(
+                "<q:p {root}><q:r><q:t>before</q:t></q:r><q:sdt><q:sdtPr/><q:sdtContent {content}><q:r><q:t>A</q:t></q:r><q:r><q:t>B</q:t></q:r><q:r><q:t>C</q:t></q:r><x:keep xmlns:x=\"urn:keep\" x:value=\"literal\"/></q:sdtContent></q:sdt><q:r><q:t>after</q:t></q:r></q:p>"
+            );
+            for anchor in [
+                RangeAnchor::Bookmark {
+                    id: 71,
+                    name: "inside",
+                },
+                RangeAnchor::Comment(72),
+            ] {
+                let mut paragraph = parsed(&xml);
+                assert_eq!(paragraph.accepted_run_paths().len(), 5);
+                paragraph
+                    .anchor_accepted_range(Some(2), Some(3), anchor)
+                    .unwrap();
+                let control = &paragraph.content_controls[0].3;
+                let generated = control
+                    .content
+                    .iter()
+                    .filter_map(|child| match child {
+                        SdtContent::RawXml(raw)
+                            if raw.starts_with(b"<w:bookmark")
+                                || raw.starts_with(b"<w:commentRange") =>
+                        {
+                            Some(raw)
+                        }
+                        _ => None,
+                    })
+                    .collect::<Vec<_>>();
+                assert_eq!(generated.len(), 2);
+                if !declaration {
+                    let expected = match anchor {
+                        RangeAnchor::Bookmark { .. } => vec![
+                            br#"<w:bookmarkStart w:id="71" w:name="inside"/>"#.as_slice(),
+                            br#"<w:bookmarkEnd w:id="71"/>"#.as_slice(),
+                        ],
+                        RangeAnchor::Comment(_) => vec![
+                            br#"<w:commentRangeStart w:id="72"/>"#.as_slice(),
+                            br#"<w:commentRangeEnd w:id="72"/>"#.as_slice(),
+                        ],
+                        _ => unreachable!(),
+                    };
+                    assert_eq!(
+                        generated
+                            .iter()
+                            .map(|raw| raw.as_slice())
+                            .collect::<Vec<_>>(),
+                        expected
+                    );
+                }
+                for raw in generated {
+                    let raw = std::str::from_utf8(raw).unwrap();
+                    assert_eq!(
+                        raw.contains(&format!("xmlns:w=\"{word}\"")),
+                        declaration,
+                        "{raw}"
+                    );
+                    if !declaration {
+                        assert!(
+                            !raw.contains("xmlns:"),
+                            "canonical source bytes changed: {raw}"
+                        );
+                    }
+                }
+                let output = serialized_paragraph(&paragraph);
+                assert!(
+                    output.contains("<x:keep xmlns:x=\"urn:keep\" x:value=\"literal\"/>"),
+                    "{output}"
+                );
+                if content == "xmlns:w=\"urn:foreign\"" {
+                    assert!(output.contains(&content), "{output}");
+                }
+                let package_xml = format!(
+                    r#"<w:document xmlns:w="{word}"><w:body>{output}</w:body></w:document>"#
+                );
+                let document = crate::document::CT_Document::from_xml(package_xml.as_bytes())
+                    .expect("reopen the contextual paragraph output");
+                let reopened = document
+                    .body
+                    .paragraphs()
+                    .next()
+                    .expect("reopened paragraph");
+                match anchor {
+                    RangeAnchor::Bookmark { .. } => {
+                        let [start, end] = reopened.bookmark_markers.as_slice() else {
+                            panic!("expected the two reopened bookmark endpoints");
+                        };
+                        assert!(start.is_start() && !end.is_start());
+                        assert_eq!((start.id(), end.id()), (Some(71), Some(71)));
+                        assert_eq!(start.name(), Some("inside"));
+                        assert_eq!(
+                            (start.projected_run_index(), end.projected_run_index()),
+                            (2, 3)
+                        );
+                        assert_eq!(reopened.accepted_bookmark_runs()[2].text(), "B");
+                    }
+                    RangeAnchor::Comment(_) => {
+                        assert_eq!(reopened.comment_range_text(72).as_deref(), Some("B"));
+                        assert!(output.contains("commentReference"), "{output}");
+                    }
+                    _ => unreachable!(),
+                }
+                let before = paragraph.clone();
+                assert!(
+                    paragraph
+                        .anchor_accepted_range(Some(4), Some(1), anchor)
+                        .is_err()
+                );
+                assert_eq!(paragraph, before);
+                assert!(
+                    paragraph
+                        .anchor_accepted_range(
+                            Some(2),
+                            Some(3),
+                            RangeAnchor::Proofing { kind: "unknown" }
+                        )
+                        .is_err()
+                );
+                assert_eq!(paragraph, before);
+            }
+            // This is authored raw input, not a newly generated marker. It
+            // does not gain the generated marker's local namespace closure.
+            if declaration && content.is_empty() {
+                let mut paragraph = parsed(&xml);
+                assert!(paragraph.content_controls[0].3.insert_content(
+                    1,
+                    vec![SdtContent::RawXml(
+                        br#"<w:bookmarkStart w:id="99" w:name="unowned"/>"#.to_vec()
+                    )]
+                ));
+                assert!(!paragraph.refresh_bookmark_projection());
+            }
+        }
+    }
+
+    #[test]
     fn bookmark_markers_keep_range_order_and_unmodelled_neighbours() {
         let p = parse_paragraph(
             r#"<w:customBefore/><w:bookmarkStart w:id="4" w:name="destination"/><w:r><w:t>inside</w:t></w:r><w:bookmarkEnd w:id="4"/><w:customAfter/>"#,
@@ -43171,7 +46098,7 @@ mod tests {
                 _ => buffer.clear(),
             }
         };
-        let prefixes = word_prefixes_at(&start, &["w".to_owned()])
+        let prefixes = word_prefixes_at(&start, &["w".to_owned()], None)
             .unwrap()
             .into_owned();
         let mut paragraph = CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
@@ -43961,7 +46888,9 @@ mod tests {
                         let drawing = p.runs.iter().flat_map(|r| &r.alt_drawings).next().unwrap();
                         let shape = drawing.anchor.as_ref().unwrap().shape.as_ref().unwrap();
                         let body = shape.text_body.as_ref().unwrap();
-                        let crate::document::BodyContent::Paragraph(text) = &body.content[0] else {
+                        let crate::document::BodyContent::Paragraph(text) =
+                            body.content[0].as_ref()
+                        else {
                             panic!("typed text box")
                         };
                         assert_eq!(text.text(), "boxed");
@@ -44461,7 +47390,7 @@ mod tests {
         let Event::Start(start) = reader.read_event_into(&mut buffer).unwrap() else {
             panic!("reparsed paragraph start")
         };
-        let prefixes = word_prefixes_at(&start, &["w".to_owned()])
+        let prefixes = word_prefixes_at(&start, &["w".to_owned()], None)
             .unwrap()
             .into_owned();
         let reparsed = CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
@@ -44485,7 +47414,7 @@ mod tests {
         let Event::Start(start) = reader.read_event_into(&mut buffer).unwrap() else {
             panic!("paragraph start")
         };
-        let prefixes = word_prefixes_at(&start, &[]).unwrap();
+        let prefixes = word_prefixes_at(&start, &[], None).unwrap();
         let mut paragraph = CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
         let RunContent::Field(field) = &mut paragraph.runs[0].content[0] else {
             panic!("legacy field")
@@ -44505,7 +47434,7 @@ mod tests {
         let Event::Start(start) = reader.read_event_into(&mut buffer).unwrap() else {
             panic!("reparsed paragraph start")
         };
-        let prefixes = word_prefixes_at(&start, &["w".to_owned()])
+        let prefixes = word_prefixes_at(&start, &["w".to_owned()], None)
             .unwrap()
             .into_owned();
         let reparsed = CT_P::from_xml_with_prefixes(&mut reader, &prefixes).unwrap();
@@ -44607,6 +47536,119 @@ mod tests {
     }
 
     #[test]
+    fn q3290_typed_revision_source_closes_only_the_missing_word_binding() {
+        let word = crate::namespace::W_NS;
+        for (prefix, xml_name) in [("q", "q:"), ("", "")] {
+            let declaration = if prefix.is_empty() {
+                "xmlns"
+            } else {
+                "xmlns:q"
+            };
+            let attribute = if prefix.is_empty() { "w:" } else { xml_name };
+            let start = format!("<{xml_name}ins {attribute}id='7' {attribute}author='A'");
+            let children = format!(
+                "<{xml_name}r><{xml_name}t>{}A&amp;B</{xml_name}t></{xml_name}r></{xml_name}ins>",
+                "x".repeat(4096)
+            );
+            let raw = format!("{start}>{children}");
+            let closed = format!("{start} {declaration}=\"{word}\">{children}");
+            let paragraph = CT_P::from_xml_fragment_checked(
+                format!("<{xml_name}p {declaration}='{word}' xmlns:w='{word}'>{raw}</{xml_name}p>")
+                    .as_bytes(),
+            )
+            .unwrap();
+            let revision = &paragraph.revisions[0].2;
+            let growth = closed.len() - raw.len();
+            let _source_frame = root_binding_scope(0);
+            let destination = [("w", word)];
+            let mut work = WordOperationWork::empty();
+            work.field_output_metric = true;
+            work.normalized_output.lock().unwrap().allowance = growth;
+            let emission = work.field_xml_emission();
+            let mut writer = Writer::new(work.normalized_output(Some(closed.len())));
+            revision
+                .write_xml_role_in(
+                    &mut writer,
+                    XmlWriteRole::Source,
+                    Some(&destination),
+                    &mut work,
+                    Some(&emission),
+                )
+                .unwrap();
+            let output = writer.into_inner().bytes;
+            assert_eq!(output, closed.as_bytes());
+            {
+                let ledger = work.normalized_output.lock().unwrap();
+                assert_eq!(ledger.emitted, growth);
+                assert!(ledger.retained_revision.is_none() && ledger.prepaid_xml.is_none());
+            }
+            let reopened = CT_P::from_xml_fragment_checked(
+                format!("<w:p xmlns:w='{word}'>{closed}</w:p>").as_bytes(),
+            )
+            .unwrap();
+            assert_eq!(reopened.revisions.len(), 1);
+            assert_eq!(reopened.revisions[0].2.id(), 7);
+            assert_eq!(reopened.revisions[0].2.author(), "A");
+
+            let matching = [("w", word), (prefix, word)];
+            let mut work = WordOperationWork::empty();
+            let mut writer = Writer::new(work.normalized_output(Some(raw.len())));
+            revision
+                .write_xml_role_in(
+                    &mut writer,
+                    XmlWriteRole::Source,
+                    Some(&matching),
+                    &mut work,
+                    None,
+                )
+                .unwrap();
+            assert_eq!(writer.into_inner().bytes, raw.as_bytes());
+            assert_eq!(work.normalized_output.lock().unwrap().emitted, 0);
+
+            let conflicting = [("w", word), (prefix, "urn:foreign")];
+            let empty_or_foreign = [("w", word), (prefix, "")];
+            for context in [
+                None,
+                Some(conflicting.as_slice()),
+                Some(empty_or_foreign.as_slice()),
+            ] {
+                let mut writer = Writer::new(Vec::new());
+                let error = revision
+                    .write_xml_role_in(&mut writer, XmlWriteRole::Source, context, &mut work, None)
+                    .unwrap_err();
+                assert_eq!(
+                    error.to_string(),
+                    "invalid value: retained raw XML namespace meaning would change"
+                );
+                assert!(writer.into_inner().is_empty());
+            }
+
+            let mut work = WordOperationWork::empty();
+            work.field_output_metric = true;
+            work.normalized_output.lock().unwrap().allowance = growth - 1;
+            let emission = work.field_xml_emission();
+            let mut writer = Writer::new(work.normalized_output(Some(closed.len())));
+            let error = revision
+                .write_xml_role_in(
+                    &mut writer,
+                    XmlWriteRole::Source,
+                    Some(&destination),
+                    &mut work,
+                    Some(&emission),
+                )
+                .unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                "invalid value: normalized result exceeds its preflight source work"
+            );
+            assert!(writer.into_inner().bytes.is_empty());
+            let ledger = work.normalized_output.lock().unwrap();
+            assert!(ledger.retained_revision.is_none() && ledger.prepaid_xml.is_none());
+            assert!(ledger.refused);
+        }
+    }
+
+    #[test]
     fn field_result_publication_uses_destination_scopes_and_preserves_foreign_names() {
         // MC-only prefix values do not trigger the part's QName finalizer.
         for explicit_global in [false, true] {
@@ -44621,10 +47663,9 @@ mod tests {
                     .extra_namespaces
                     .push(("xmlns:w14".into(), W14_NS.into()));
             }
-            document
-                .body
-                .content
-                .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+            document.body.content.push(std::sync::Arc::new(
+                crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+            ));
             let output = String::from_utf8(document.to_xml().unwrap()).unwrap();
             assert_eq!(
                 output.matches("xmlns:w14=").count(),
@@ -44633,7 +47674,8 @@ mod tests {
             );
             assert!(output.contains("mc:Ignorable=\"w14\""));
             let reopened = crate::document::CT_Document::from_xml(output.as_bytes()).unwrap();
-            let crate::document::BodyContent::Paragraph(paragraph) = &reopened.body.content[0]
+            let crate::document::BodyContent::Paragraph(paragraph) =
+                reopened.body.content[0].as_ref()
             else {
                 panic!("paragraph")
             };
@@ -44651,10 +47693,9 @@ mod tests {
                     .extra_namespaces
                     .push(("xmlns:w14".into(), W14_NS.into()));
             }
-            document
-                .body
-                .content
-                .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+            document.body.content.push(std::sync::Arc::new(
+                crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+            ));
             let output = String::from_utf8(document.to_xml().unwrap()).unwrap();
             assert_eq!(
                 output.matches("xmlns:w14=").count(),
@@ -44670,12 +47711,11 @@ mod tests {
             crate::namespace::W_NS
         );
         let mut document = crate::document::CT_Document::new();
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(
                 CT_P::from_xml_fragment_checked(fragment.as_bytes()).unwrap(),
-            )));
+            )),
+        ));
         let output = String::from_utf8(document.to_xml().unwrap()).unwrap();
         assert_eq!(output.matches("xmlns:w14=").count(), 1, "{output}");
         assert!(output.contains("<w:p w14:paraId=\"00A1B2C3\""), "{output}");
@@ -44884,10 +47924,9 @@ mod tests {
                         .extra_namespaces
                         .push(("xmlns".into(), default.into()));
                 }
-                document
-                    .body
-                    .content
-                    .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+                document.body.content.push(std::sync::Arc::new(
+                    crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+                ));
                 let output = document.to_xml().unwrap();
                 assert_eq!(
                     raw_names(xml.as_bytes()),
@@ -44896,7 +47935,8 @@ mod tests {
                     String::from_utf8_lossy(&output)
                 );
                 assert_eq!(document.to_xml().unwrap(), output);
-                let crate::document::BodyContent::Paragraph(current) = &document.body.content[0]
+                let crate::document::BodyContent::Paragraph(current) =
+                    document.body.content[0].as_ref()
                 else {
                     panic!("paragraph")
                 };
@@ -44911,10 +47951,9 @@ mod tests {
         document
             .extra_namespaces
             .push(("xmlns:q".into(), "urn:changed".into()));
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+        ));
         assert_eq!(
             raw_names(xml.as_bytes()),
             raw_names(&document.to_xml().unwrap())
@@ -44953,14 +47992,14 @@ mod tests {
         document
             .extra_namespaces
             .push(("xmlns".into(), "urn:changed-default".into()));
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+        ));
         let output = document.to_xml().unwrap();
         assert_eq!(raw_names(&output), vec![(b"producerOnly".to_vec(), None)]);
         let reopened = crate::document::CT_Document::from_xml(&output).unwrap();
-        let crate::document::BodyContent::Paragraph(paragraph) = &reopened.body.content[0] else {
+        let crate::document::BodyContent::Paragraph(paragraph) = reopened.body.content[0].as_ref()
+        else {
             panic!("paragraph")
         };
         assert_eq!(parsed_field(paragraph, 0).cached_result, "NEW");
@@ -45007,15 +48046,15 @@ mod tests {
         document
             .extra_namespaces
             .push(("xmlns".into(), "urn:changed-default".into()));
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(paragraph)));
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(paragraph)),
+        ));
         let output = document.to_xml().unwrap();
         assert_eq!(raw_names(&output), vec![(b"producerOnly".to_vec(), None)]);
         assert!(String::from_utf8_lossy(&output).contains(deletion));
         let reopened = crate::document::CT_Document::from_xml(&output).unwrap();
-        let crate::document::BodyContent::Paragraph(paragraph) = &reopened.body.content[0] else {
+        let crate::document::BodyContent::Paragraph(paragraph) = reopened.body.content[0].as_ref()
+        else {
             panic!("paragraph")
         };
         let field = parsed_field(paragraph, 0);
@@ -45297,18 +48336,14 @@ mod tests {
         );
         let first = CT_P::from_xml_fragment_checked(first.as_bytes()).unwrap();
         let mut document = crate::document::CT_Document::new();
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(
-                first.clone(),
-            )));
-        document
-            .body
-            .content
-            .push(crate::document::BodyContent::Paragraph(Box::new(
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(first.clone())),
+        ));
+        document.body.content.push(std::sync::Arc::new(
+            crate::document::BodyContent::Paragraph(Box::new(
                 CT_P::from_xml_fragment_checked(later.as_bytes()).unwrap(),
-            )));
+            )),
+        ));
         let full = String::from_utf8(document.to_xml().unwrap()).unwrap();
         let start = full.find("<w:p>").unwrap();
         let end = full[start..].find("</w:p>").unwrap() + start + 6;
@@ -45349,7 +48384,8 @@ mod tests {
         let saved = String::from_utf8(document.to_xml().unwrap()).unwrap();
         assert_eq!(saved.matches(&namespace).count(), 1);
         assert_eq!(FIELD_PUBLICATION_CONSTRUCTIONS.get(), 0);
-        let crate::document::BodyContent::Paragraph(paragraph) = &document.body.content[0] else {
+        let crate::document::BodyContent::Paragraph(paragraph) = document.body.content[0].as_ref()
+        else {
             panic!("paragraph")
         };
         FIELD_PUBLICATION_CONSTRUCTIONS.set(0);
@@ -45421,7 +48457,7 @@ mod tests {
                     let Event::Start(root) = reader.read_event_into(&mut buffer).unwrap() else {
                         panic!("root");
                     };
-                    let prefixes = word_prefixes_at(&root, &[]).unwrap();
+                    let prefixes = word_prefixes_at(&root, &[], None).unwrap();
                     let work = super::WordOperationWork::model_field(&field).unwrap();
                     let updated = update_complex_field_source(
                         &field,
@@ -45519,7 +48555,7 @@ mod tests {
             w = crate::namespace::W_NS
         );
         let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
-        let paragraph = match &document.body.content[0] {
+        let paragraph = match document.body.content[0].as_ref() {
             crate::document::BodyContent::Paragraph(paragraph) => paragraph.clone(),
             _ => panic!("expected paragraph"),
         };
@@ -46398,6 +49434,147 @@ mod tests {
         assert_eq!(paragraph.text(), "after");
     }
 
+    // F-X314 A1. The attribute selector writes tab, LF and CR as decimal
+    // references, keeps every other byte of the text selector, measures what
+    // it writes, and leaves namespace declaration values on the text selector.
+    #[test]
+    fn attribute_values_write_whitespace_as_decimal_references() {
+        let samples = [
+            ("a\tb", "a&#9;b"),
+            ("a\nb", "a&#10;b"),
+            ("a\rb", "a&#13;b"),
+            ("a\r\nb", "a&#13;&#10;b"),
+            ("a\t\tb", "a&#9;&#9;b"),
+            ("\tab\t", "&#9;ab&#9;"),
+        ];
+        for (value, written) in samples {
+            let mut output = Vec::new();
+            super::append_escaped_attribute(&mut output, value);
+            assert_eq!(output, written.as_bytes(), "{value:?}");
+            assert_eq!(super::escaped_attribute_len(value).unwrap(), output.len());
+            let mut start = BytesStart::new("w:x");
+            super::push_attribute_value(&mut start, "w:val", value);
+            assert_eq!(
+                start.as_ref(),
+                format!(r#"w:x w:val="{written}""#).as_bytes()
+            );
+        }
+        let control = "a&b<c>d\"e'f g";
+        let mut attribute = Vec::new();
+        super::append_escaped_attribute(&mut attribute, control);
+        let mut text = Vec::new();
+        super::append_escaped_source(&mut text, control);
+        assert_eq!(attribute, text);
+        assert_eq!(attribute, b"a&amp;b&lt;c&gt;d&quot;e&apos;f g");
+        assert_eq!(
+            super::escaped_attribute_len(control).unwrap(),
+            attribute.len()
+        );
+        let mut start = BytesStart::new("w:x");
+        super::push_attribute_value(&mut start, "xmlns:x", "urn:a\tb");
+        super::push_attribute_value(&mut start, "xmlns", "urn:c\td");
+        assert_eq!(
+            start.as_ref(),
+            "w:x xmlns:x=\"urn:a\tb\" xmlns=\"urn:c\td\"".as_bytes()
+        );
+    }
+
+    // F-X314 A2. Regenerated hyperlink attributes, an unmodelled extra and run
+    // properties write tab, LF and CR as decimal references and markup once,
+    // reparse exactly, and the collapsed reservation charges those bytes.
+    #[test]
+    fn attribute_values_round_trip_and_are_reserved() {
+        let source = concat!(
+            r#"<w:hyperlink xmlns:x="urn:producer" w:anchor="a&#x9;b" w:tooltip="c&#13;&#10;d" w:docLocation="e&#10;f" x:keep="g&#9;h">"#,
+            r#"<w:r><w:rPr><w:rStyle w:val="R&amp;D"/><w:rFonts w:ascii="F&#9;G"/></w:rPr><w:t>ab</w:t></w:r><x:raw/></w:hyperlink>"#,
+            r#"<w:r><w:t>after</w:t></w:r>"#,
+        );
+        let mut paragraph = parse_paragraph(source);
+        let hyperlink = &paragraph.hyperlinks[0];
+        assert_eq!(hyperlink.anchor.as_deref(), Some("a\tb"));
+        assert_eq!(hyperlink.tooltip.as_deref(), Some("c\r\nd"));
+        assert_eq!(hyperlink.doc_location.as_deref(), Some("e\nf"));
+        assert!(
+            hyperlink
+                .extra_attributes
+                .iter()
+                .any(|(name, value)| name == "x:keep" && value == "g\th"),
+            "{:?}",
+            hyperlink.extra_attributes
+        );
+        // Regenerate the run and the hyperlink start tag.
+        paragraph.runs[0].properties.as_mut().unwrap().bold = Some(true);
+        paragraph.hyperlinks[0].tooltip = Some("c\r\nd".to_owned());
+        let written = serialized_paragraph(&paragraph);
+        for expected in [
+            r#"w:anchor="a&#9;b""#,
+            r#"w:tooltip="c&#13;&#10;d""#,
+            r#"w:docLocation="e&#10;f""#,
+            r#"x:keep="g&#9;h""#,
+            r#"w:val="R&amp;D""#,
+            r#"w:ascii="F&#9;G""#,
+        ] {
+            assert!(written.contains(expected), "{expected} in {written}");
+        }
+        assert!(
+            !written
+                .bytes()
+                .any(|byte| matches!(byte, b'\t' | b'\n' | b'\r')),
+            "{written}"
+        );
+        let inner = written
+            .strip_prefix("<w:p>")
+            .and_then(|rest| rest.strip_suffix("</w:p>"))
+            .unwrap_or_else(|| panic!("paragraph wrapper in {written}"));
+        let reparsed = parse_paragraph(inner);
+        let hyperlink = &reparsed.hyperlinks[0];
+        assert_eq!(hyperlink.anchor.as_deref(), Some("a\tb"));
+        assert_eq!(hyperlink.tooltip.as_deref(), Some("c\r\nd"));
+        assert_eq!(hyperlink.doc_location.as_deref(), Some("e\nf"));
+        assert!(
+            hyperlink
+                .extra_attributes
+                .iter()
+                .any(|(name, value)| name == "x:keep" && value == "g\th"),
+            "{:?}",
+            hyperlink.extra_attributes
+        );
+        let properties = reparsed.runs[0].properties.as_ref().unwrap();
+        assert_eq!(properties.style_id.as_deref(), Some("R&D"));
+        assert_eq!(properties.font_ascii.as_deref(), Some("F\tG"));
+
+        // The collapsed path charges the referenced bytes before construction.
+        let mut paragraph = parse_paragraph(source);
+        let context = [("w", crate::namespace::W_NS)];
+        let total = paragraph
+            .collapsed_hyperlink_source_total(&[0], Some(&context))
+            .unwrap();
+        let mut removed = vec![false; paragraph.runs.len()];
+        removed[0] = true;
+        paragraph
+            .remove_runs_core(&removed, Some(&context))
+            .unwrap();
+        let placeholder = paragraph
+            .extra_xml
+            .iter()
+            .map(|(_, raw)| raw)
+            .find(|raw| !raw.is_empty())
+            .expect("collapsed hyperlink placeholder");
+        let placeholder_text = String::from_utf8_lossy(placeholder);
+        for expected in [
+            r#"w:anchor="a&#9;b""#,
+            r#"w:tooltip="c&#13;&#10;d""#,
+            r#"w:docLocation="e&#10;f""#,
+            r#"x:keep="g&#9;h""#,
+        ] {
+            assert!(
+                placeholder_text.contains(expected),
+                "{expected} in {placeholder_text}"
+            );
+        }
+        assert_eq!(total, placeholder.len(), "{placeholder_text}");
+    }
+
     #[test]
     fn public_comment_anchor_removal_keeps_prior_paragraph_on_collapsed_refusal() {
         let mut paragraph = parse_paragraph(
@@ -46848,6 +50025,916 @@ mod tests {
     }
 
     #[test]
+    fn fx349_ordered_scalar_override_removes_only_the_three_textual_specials() {
+        let specials = r#"<w:noBreakHyphen/><w:softHyphen/><w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#;
+        let opaque = r#"<x:keep xmlns:x="urn:producer" x:value='exact &amp; retained'/>"#;
+        for (name, result, expected) in [
+            (
+                "special-only anchor",
+                format!(
+                    "<w:r><w:rPr><w:b/></w:rPr>{specials}<w:sym w:font=\"Wingdings\" w:char=\"F0FC\"/>{opaque}</w:r>"
+                ),
+                "\u{2011}\u{00ad}\t",
+            ),
+            (
+                "mixed text",
+                format!(
+                    "<w:r><w:rPr><w:b/></w:rPr><w:t>a</w:t>{specials}<w:t>b</w:t><w:sym w:font=\"Wingdings\" w:char=\"F0FC\"/>{opaque}</w:r>"
+                ),
+                "a\u{2011}\u{00ad}\tb",
+            ),
+            (
+                "separate result runs",
+                format!(
+                    "<w:r><w:rPr><w:b/></w:rPr><w:noBreakHyphen/><w:sym w:font=\"Wingdings\" w:char=\"F0FC\"/>{opaque}</w:r><w:r><w:softHyphen/></w:r><w:r><w:ptab w:alignment=\"left\" w:relativeTo=\"margin\" w:leader=\"none\"/></w:r>"
+                ),
+                "\u{2011}\u{00ad}\t",
+            ),
+        ] {
+            let source = format!(
+                r#"<w:fldSimple w:instr=" PAGE "><w:bookmarkStart w:id="5" w:name="Keep"/><w:ins w:id="4" w:author="Ada">{result}</w:ins><w:del w:id="6" w:author="Ada"><w:r><w:delText>gone</w:delText></w:r></w:del><w:bookmarkEnd w:id="5"/></w:fldSimple>"#
+            );
+            let original = parse_paragraph(&source);
+            assert_eq!(
+                parsed_field(&original, 0).cached_result,
+                expected,
+                "{name}: admitted accepted result"
+            );
+            assert!(
+                parsed_field(&original, 0)
+                    .cached_result_owner_projection()
+                    .unwrap()
+                    .is_some()
+            );
+            let original_bytes = serialized_paragraph(&original);
+            for requested in ["current", "", "literal\u{2011}current"] {
+                let mut changed = original.clone();
+                let RunContent::Field(field) = &mut changed.runs[0].content[0] else {
+                    panic!("actual parsed field")
+                };
+                field.cached_result = requested.to_owned();
+                field.normalize_cached_result_owner().unwrap();
+                assert_eq!(field.cached_result, requested, "{name}");
+                assert_eq!(field.effective_display(), requested, "{name}");
+                let owner = field.cached_result_owner_projection().unwrap().unwrap();
+                let content = owner
+                    .accepted_run_paths()
+                    .iter()
+                    .filter_map(|path| owner.accepted_run(path))
+                    .flat_map(|run| &run.content)
+                    .collect::<Vec<_>>();
+                assert!(
+                    !content.iter().any(|content| matches!(
+                        content,
+                        RunContent::SpecialCharacter(
+                            SpecialCharacter::NoBreakHyphen
+                                | SpecialCharacter::SoftHyphen
+                                | SpecialCharacter::PositionalTab { .. }
+                        )
+                    )),
+                    "{name}: no stale textual special"
+                );
+                assert_eq!(
+                    content
+                        .iter()
+                        .filter(|content| matches!(content, RunContent::Symbol { .. }))
+                        .count(),
+                    1,
+                    "{name}: unrelated symbol survives"
+                );
+                assert!(
+                    owner
+                        .accepted_run_paths()
+                        .iter()
+                        .filter_map(|path| owner.accepted_run(path))
+                        .any(|run| run
+                            .properties
+                            .as_ref()
+                            .is_some_and(|properties| properties.bold == Some(true))),
+                    "{name}: properties survive"
+                );
+                let output = serialized_paragraph(&changed);
+                assert!(
+                    output.contains(opaque),
+                    "{name}: exact opaque producer bytes"
+                );
+                assert!(
+                    output.contains("bookmarkStart") && output.contains("bookmarkEnd"),
+                    "{name}: markers survive"
+                );
+                assert!(
+                    output.contains("gone"),
+                    "{name}: deletion source remains preserved"
+                );
+                let reopened = parse_paragraph(
+                    output
+                        .strip_prefix("<w:p>")
+                        .unwrap()
+                        .strip_suffix("</w:p>")
+                        .unwrap(),
+                );
+                assert_eq!(
+                    parsed_field(&reopened, 0).cached_result,
+                    requested,
+                    "{name}: reopened scalar"
+                );
+                assert_eq!(
+                    serialized_paragraph(&original),
+                    original_bytes,
+                    "{name}: original remains unchanged"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx395_simple_field_links_follow_actual_projected_runs_in_both_modes() {
+        let source = r#"<w:fldSimple w:instr=" PAGE "><w:del w:id="40" w:author="Prior"><w:r><w:delText>gone</w:delText></w:r></w:del><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="rId1" w:tooltip="tip" w:docLocation="spot"><w:r><w:t>x</w:t></w:r></w:hyperlink></w:fldSimple>"#;
+        let xml = format!(
+            r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p>{source}</w:p></w:body></w:document>"#
+        );
+        let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let paragraph = document.body.paragraphs().next().unwrap();
+        assert_eq!(paragraph.runs.len(), 1);
+        let field = parsed_field(paragraph, 0);
+        assert_eq!(field.form(), FieldForm::Simple);
+        assert!(field.is_unchanged());
+        assert_eq!(field.effective_display(), "!x");
+        let owner = field
+            .cached_result_owner_projection()
+            .unwrap()
+            .expect("actual admitted ordered owner");
+        let accepted = owner.accepted_view();
+        assert_eq!(
+            accepted.hyperlinks.len(),
+            1,
+            "source owner actually contains the link"
+        );
+        assert_eq!(accepted.hyperlinks[0].rel_id.as_deref(), Some("rId1"));
+        assert_eq!(accepted.hyperlinks[0].tooltip.as_deref(), Some("tip"));
+        assert_eq!(accepted.hyperlinks[0].doc_location.as_deref(), Some("spot"));
+        let expected_link = HyperlinkSpan {
+            run_start: 1,
+            run_end: 2,
+            ..accepted.hyperlinks[0].clone()
+        };
+        let before = paragraph.clone();
+        let bytes = serialized_paragraph(paragraph);
+        let paths = paragraph.accepted_run_paths();
+        let source_owner = std::sync::Arc::clone(&field.source);
+        let mut failures = Vec::new();
+        for preserve in [false, true] {
+            let (view, boundaries) = if preserve {
+                paragraph.accepted_view_with_field_owners()
+            } else {
+                (paragraph.accepted_view(), Vec::new())
+            };
+            assert_eq!(view.runs.iter().map(CT_R::text).collect::<String>(), "!x");
+            eprintln!(
+                "F395_SHAPE direct preserve={preserve} runs={:?} links={:?} boundaries={boundaries:?}",
+                view.runs.iter().map(CT_R::text).collect::<Vec<_>>(),
+                view.hyperlinks
+            );
+            if view.hyperlinks != vec![expected_link.clone()] {
+                failures.push(format!("direct preserve={preserve}: expected complete link {expected_link:?}, got {:?}", view.hyperlinks));
+            }
+            if preserve {
+                assert!(boundaries.contains(&0) && boundaries.contains(&2));
+            }
+            assert_eq!(paragraph, &before);
+            assert_eq!(paragraph.accepted_run_paths(), paths);
+            assert_eq!(serialized_paragraph(paragraph), bytes);
+            assert!(std::sync::Arc::ptr_eq(
+                &source_owner,
+                &parsed_field(paragraph, 0).source
+            ));
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn fx395_nested_projection_modes_keep_child_links_and_physical_paths() {
+        let field = r#"<w:fldSimple w:instr=" PAGE "><w:del w:id="40" w:author="Prior"><w:r><w:delText>gone</w:delText></w:r></w:del><w:r><w:t>!</w:t></w:r><w:hyperlink r:id="rId1" w:tooltip="tip" w:docLocation="spot"><w:r><w:t>x</w:t></w:r></w:hyperlink></w:fldSimple>"#;
+        let cases = [
+            ("direct", field.to_owned()),
+            (
+                "inline-control",
+                format!("<w:sdt><w:sdtPr/><w:sdtContent>{field}</w:sdtContent></w:sdt>"),
+            ),
+            (
+                "insertion",
+                format!(r#"<w:ins w:id="41" w:author="Current">{field}</w:ins>"#),
+            ),
+            (
+                "move-to",
+                format!(r#"<w:moveTo w:id="42" w:author="Current">{field}</w:moveTo>"#),
+            ),
+            (
+                "smart-tag",
+                format!(r#"<w:smartTag w:uri="urn:tag" w:element="item">{field}</w:smartTag>"#),
+            ),
+            (
+                "custom-xml",
+                format!(
+                    r#"<w:customXml w:uri="urn:custom" w:element="item">{field}</w:customXml>"#
+                ),
+            ),
+            (
+                "insertion-wrapper",
+                format!(
+                    r#"<w:ins w:id="43" w:author="Current"><w:smartTag w:uri="urn:tag" w:element="item">{field}</w:smartTag></w:ins>"#
+                ),
+            ),
+        ];
+        let mut failures = Vec::new();
+        let mut reached = 0;
+        for (name, middle) in cases {
+            let xml = format!(
+                r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>P</w:t></w:r>{middle}<w:r><w:t>Z</w:t></w:r></w:p></w:body></w:document>"#
+            );
+            let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+            let paragraph = document.body.paragraphs().next().unwrap();
+            let original_physical_text = paragraph.accepted_text();
+            if matches!(name, "insertion" | "move-to" | "insertion-wrapper") {
+                assert_eq!(
+                    original_physical_text, "PZ",
+                    "{name}: fresh deferred physical view"
+                );
+            } else {
+                assert_eq!(
+                    original_physical_text, "P!xZ",
+                    "{name}: actual accepted source payload"
+                );
+            }
+            let before = paragraph.clone();
+            let bytes = serialized_paragraph(paragraph);
+            let paths = paragraph.accepted_run_paths();
+            let physical = paths
+                .iter()
+                .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                .collect::<Vec<_>>();
+            for preserve in [false, true] {
+                let (view, boundaries) = if preserve {
+                    paragraph.accepted_view_with_field_owners()
+                } else {
+                    (paragraph.accepted_view(), Vec::new())
+                };
+                let shape = view
+                    .runs
+                    .iter()
+                    .map(|run| {
+                        if run
+                            .content
+                            .iter()
+                            .any(|item| matches!(item, RunContent::Field(_)))
+                        {
+                            format!("Field({})", run.text())
+                        } else {
+                            run.text()
+                        }
+                    })
+                    .collect::<Vec<_>>();
+                eprintln!(
+                    "F395_SHAPE {name} preserve={preserve} shape={shape:?} links={:?} boundaries={boundaries:?}",
+                    view.hyperlinks
+                );
+                if shape != ["P", "!", "x", "Z"] {
+                    failures.push(format!(
+                        "{name} preserve={preserve}: actual mode shape {shape:?}"
+                    ));
+                }
+                if view.hyperlinks.len() != 1
+                    || view.hyperlinks.first().is_none_or(|link| {
+                        link.rel_id.as_deref() != Some("rId1")
+                            || link.run_start != 2
+                            || link.run_end != 3
+                            || link.tooltip.as_deref() != Some("tip")
+                    })
+                {
+                    failures.push(format!(
+                        "{name} preserve={preserve}: expected own link on x at2..3, got {:?}",
+                        view.hyperlinks
+                    ));
+                }
+                assert_eq!(paragraph, &before);
+                assert_eq!(serialized_paragraph(paragraph), bytes);
+                assert_eq!(paragraph.accepted_run_paths(), paths);
+                assert_eq!(
+                    paragraph.accepted_text(),
+                    original_physical_text,
+                    "query cannot prime deferred input"
+                );
+                assert_eq!(
+                    paths
+                        .iter()
+                        .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                        .collect::<Vec<_>>(),
+                    physical
+                );
+                reached += 1;
+            }
+        }
+        assert_eq!(reached, 14);
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn fx395_materialized_revision_projection_keeps_current_cache_without_raw_reparse() {
+        let mut reached = 0;
+        for kind in ["ins", "moveTo"] {
+            for state in ["scalar", "clear", "typed-equal"] {
+                let xml = format!(
+                    r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>P</w:t></w:r><w:{kind} w:id="7" w:author="Current"><w:fldSimple w:instr=" PAGE "><w:r><w:t>stored</w:t></w:r></w:fldSimple></w:{kind}><w:r><w:t>Z</w:t></w:r></w:p></w:body></w:document>"#
+                );
+                let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+                let mut paragraph = document.body.paragraphs().next().unwrap().clone();
+                assert_eq!(paragraph.revisions.len(), 1);
+                assert_eq!(
+                    paragraph.accepted_text(),
+                    "PZ",
+                    "initial source is deferred"
+                );
+                let revision = &mut paragraph.revisions[0].2;
+                let materialized = revision.physical_content_paragraph_mut().unwrap().unwrap();
+                assert_eq!(materialized.runs.len(), 1);
+                let RunContent::Field(field) = &mut materialized.runs[0].content[0] else {
+                    panic!("actual semantic simple Field")
+                };
+                assert_eq!(field.cached_result, "stored");
+                let wanted = match state {
+                    "scalar" => {
+                        field.cached_result = "current".into();
+                        "current"
+                    }
+                    "clear" => {
+                        field.cached_result.clear();
+                        ""
+                    }
+                    "typed-equal" => {
+                        let mut run = CT_R::new("stored");
+                        run.properties = Some(CT_RPr {
+                            italic: Some(true),
+                            ..CT_RPr::default()
+                        });
+                        field.set_cached_runs(vec![run]).unwrap();
+                        "stored"
+                    }
+                    _ => unreachable!(),
+                };
+                assert!(
+                    !field.is_unchanged(),
+                    "actual current edit retires raw expansion"
+                );
+                let before = paragraph.clone();
+                let bytes = serialized_paragraph(&paragraph);
+                let paths = paragraph.accepted_run_paths();
+                for preserve in [false, true] {
+                    let (view, _) = if preserve {
+                        paragraph.accepted_view_with_field_owners()
+                    } else {
+                        (paragraph.accepted_view(), Vec::new())
+                    };
+                    assert_eq!(
+                        field_result_paragraph_text(&view),
+                        format!("P{wanted}Z"),
+                        "{kind}/{state}/{preserve}"
+                    );
+                    let fields = view
+                        .runs
+                        .iter()
+                        .flat_map(|run| &run.content)
+                        .filter_map(|item| {
+                            if let RunContent::Field(field) = item {
+                                Some(field)
+                            } else {
+                                None
+                            }
+                        })
+                        .collect::<Vec<_>>();
+                    assert_eq!(
+                        fields.len(),
+                        1,
+                        "current Field carrier must remain authoritative"
+                    );
+                    assert_eq!(fields[0].effective_display(), wanted);
+                    if state == "typed-equal" {
+                        assert!(
+                            fields[0].cached_result_runs().unwrap()[0]
+                                .properties
+                                .as_ref()
+                                .is_some_and(|p| p.italic == Some(true))
+                        );
+                    }
+                    assert_eq!(paragraph, before);
+                    assert_eq!(serialized_paragraph(&paragraph), bytes);
+                    assert_eq!(paragraph.accepted_run_paths(), paths);
+                    reached += 1;
+                }
+            }
+        }
+        assert_eq!(reached, 12);
+    }
+
+    #[test]
+    fn fx395_unavailable_revision_semantic_view_keeps_original_infallible_fallback() {
+        let raw=br#"<w:ins xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" w:id="8" w:author="Prior"><w:fldSimple w:instr=" PAGE "><w:r><w:rPr><w:sz w:val="q"/></w:rPr><w:t>cache</w:t></w:r></w:fldSimple></w:ins>"#;
+        let revision =
+            CT_Revision::from_raw(raw.to_vec(), &[]).expect("existing raw revision admission");
+        let mut selected = revision.clone();
+        let error = selected
+            .physical_content_paragraph_mut()
+            .expect_err("actual semantic reader rejects the invalid typed font size");
+        eprintln!("F395_UNAVAILABLE actual materialization error={error:?}");
+        let mut paragraph = CT_P::new();
+        paragraph.runs = vec![CT_R::new("P"), CT_R::new("Z")];
+        paragraph.revisions.push((1, 0, revision));
+        let before = paragraph.clone();
+        let bytes = serialized_paragraph(&paragraph);
+        let paths = paragraph.accepted_run_paths();
+        for preserve in [false, true] {
+            let (view, _) = if preserve {
+                paragraph.accepted_view_with_field_owners()
+            } else {
+                (paragraph.accepted_view(), Vec::new())
+            };
+            assert_eq!(field_result_paragraph_text(&view), "PZ");
+            assert!(view.hyperlinks.is_empty());
+            assert_eq!(paragraph, before);
+            assert_eq!(serialized_paragraph(&paragraph), bytes);
+            assert_eq!(paragraph.accepted_run_paths(), paths);
+        }
+    }
+
+    #[test]
+    fn fx395_wrapper_frames_keep_actual_namespace_members_and_current_reads() {
+        let word = crate::namespace::W_NS;
+        let relationships = R_NS;
+        let mut reached = 0;
+        for (name, prefix, root_scope, wrapper_scope, relationship_prefix, qualified) in [
+            (
+                "ancestor",
+                "w",
+                format!(r#"xmlns:w="{word}" xmlns:r="{relationships}""#),
+                "".to_owned(),
+                "r",
+                true,
+            ),
+            (
+                "alias",
+                "q",
+                format!(r#"xmlns:q="{word}" xmlns:z="{relationships}""#),
+                "".to_owned(),
+                "z",
+                true,
+            ),
+            (
+                "self-declared",
+                "w",
+                format!(r#"xmlns:w="{word}""#),
+                format!(r#" xmlns:z="{relationships}""#),
+                "z",
+                true,
+            ),
+            (
+                "relationship-shadow",
+                "w",
+                format!(r#"xmlns:w="{word}" xmlns:r="{relationships}""#),
+                r#" xmlns:r="urn:foreign""#.to_owned(),
+                "r",
+                false,
+            ),
+        ] {
+            let raw = format!(
+                r#"<{prefix}:smartTag{wrapper_scope}><{prefix}:fldSimple {prefix}:instr=" PAGE "><{prefix}:r><{prefix}:t>!</{prefix}:t></{prefix}:r><{prefix}:hyperlink {relationship_prefix}:id="rIdLink" {prefix}:tooltip="tip"><{prefix}:r><{prefix}:t>x</{prefix}:t></{prefix}:r></{prefix}:hyperlink></{prefix}:fldSimple></{prefix}:smartTag>"#
+            );
+            let xml = format!(
+                r#"<{prefix}:document {root_scope}><{prefix}:body><{prefix}:p>{raw}</{prefix}:p></{prefix}:body></{prefix}:document>"#
+            );
+            let document = crate::document::CT_Document::from_xml(xml.as_bytes())
+                .expect("actual normal namespace input");
+            let paragraph = document.body.paragraphs().next().unwrap();
+            let before = paragraph.clone();
+            let paths = paragraph.accepted_run_paths();
+            let (complete, bindings) = paragraph_namespace_records(paragraph).unwrap();
+            assert!(complete, "{name}: actual captured frame");
+            assert!(bindings.iter().any(|(_, uri)| uri == word));
+            let (slot, (_, member)) = paragraph
+                .extra_xml
+                .iter()
+                .enumerate()
+                .find(|(_, (position, _))| *position != ROOT_ATTRIBUTES_POSITION)
+                .unwrap();
+            assert_eq!(member, raw.as_bytes(), "{name}: original wrapper bytes");
+            let actual = paragraph
+                .raw_run_wrapper_content_in(member)
+                .expect("actual receiver member");
+            assert_eq!(
+                actual
+                    .accepted_view()
+                    .runs
+                    .iter()
+                    .map(CT_R::text)
+                    .collect::<String>(),
+                "!x"
+            );
+            let copied = member.clone();
+            assert!(paragraph.raw_run_wrapper_content_in(&copied).is_none());
+            assert!(
+                paragraph
+                    .raw_run_wrapper_content_in(&member[..member.len() - 1])
+                    .is_none()
+            );
+            assert!(
+                before.raw_run_wrapper_content_in(member).is_none(),
+                "{name}: other receiver member"
+            );
+            for (position, metadata) in &paragraph.extra_xml {
+                if *position == ROOT_ATTRIBUTES_POSITION {
+                    assert!(paragraph.raw_run_wrapper_content_in(metadata).is_none());
+                }
+            }
+            for preserve in [false, true] {
+                let view = if preserve {
+                    paragraph.accepted_view_with_field_owners().0
+                } else {
+                    paragraph.accepted_view()
+                };
+                assert_eq!(view.runs.iter().map(CT_R::text).collect::<String>(), "!x");
+                assert_eq!(
+                    view.hyperlinks.len(),
+                    1,
+                    "{name}: actual hyperlink envelope"
+                );
+                assert_eq!(view.hyperlinks[0].run_start, 1);
+                assert_eq!(view.hyperlinks[0].run_end, 2);
+                assert_eq!(
+                    view.hyperlinks[0].rel_id.as_deref(),
+                    qualified.then_some("rIdLink")
+                );
+                assert_eq!(view.hyperlinks[0].tooltip.as_deref(), Some("tip"));
+                if !qualified {
+                    assert!(
+                        view.hyperlinks[0]
+                            .extra_attributes
+                            .iter()
+                            .any(|(key, value)| key == "r:id" && value == "rIdLink")
+                    );
+                }
+                assert_eq!(paragraph, &before);
+                assert_eq!(paragraph.accepted_run_paths(), paths);
+            }
+            let output = document.to_xml().unwrap();
+            assert!(
+                output
+                    .windows(raw.len())
+                    .any(|bytes| bytes == raw.as_bytes()),
+                "{name}: verbatim published wrapper"
+            );
+            let reopened = crate::document::CT_Document::from_xml(&output).unwrap();
+            assert_eq!(
+                reopened
+                    .body
+                    .paragraphs()
+                    .next()
+                    .unwrap()
+                    .accepted_view()
+                    .hyperlinks[0]
+                    .rel_id
+                    .as_deref(),
+                qualified.then_some("rIdLink")
+            );
+            let mut changed = paragraph.clone();
+            changed.extra_xml[slot].1 = raw.replace(">x<", ">current<").into_bytes();
+            let current = changed
+                .raw_run_wrapper_content_in(&changed.extra_xml[slot].1)
+                .unwrap();
+            assert_eq!(
+                current
+                    .accepted_view()
+                    .runs
+                    .iter()
+                    .map(CT_R::text)
+                    .collect::<String>(),
+                "!current"
+            );
+            assert_eq!(paragraph, &before);
+            eprintln!(
+                "F395_FRAME {name} qualified={qualified} original_paths={paths:?} bytes={}",
+                output.len()
+            );
+            reached += 1;
+        }
+        assert_eq!(reached, 4);
+        let raw = r#"<w:smartTag><q:r><q:t>opaque</q:t></q:r></w:smartTag>"#;
+        let xml = format!(
+            r#"<q:document xmlns:q="{word}" xmlns:w="urn:foreign"><q:body><q:p>{raw}</q:p></q:body></q:document>"#
+        );
+        let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let paragraph = document.body.paragraphs().next().unwrap();
+        let member = paragraph
+            .extra_xml
+            .iter()
+            .find(|(at, _)| *at != ROOT_ATTRIBUTES_POSITION)
+            .unwrap();
+        assert!(paragraph_namespace_records(paragraph).unwrap().0);
+        assert!(paragraph.raw_run_wrapper_content_in(&member.1).is_none());
+        assert_eq!(paragraph.accepted_text(), "");
+        assert!(paragraph.accepted_view().runs.is_empty());
+        let output = document.to_xml().unwrap();
+        assert!(
+            output
+                .windows(raw.len())
+                .any(|bytes| bytes == raw.as_bytes())
+        );
+        let reopened = crate::document::CT_Document::from_xml(&output).unwrap();
+        assert!(
+            reopened
+                .body
+                .paragraphs()
+                .next()
+                .unwrap()
+                .accepted_view()
+                .runs
+                .is_empty()
+        );
+        eprintln!("F395_FRAME foreign-word candidate remains opaque");
+
+        let xml = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:r="{relationships}" xmlns:w14="{W14_NS}"><w:body><w:p w14:paraId="00112233"><w:smartTag><w:hyperlink r:id="kept"><w:r><w:t>x</w:t></w:r></w:hyperlink></w:smartTag></w:p></w:body></w:document>"#
+        );
+        let mut document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(paragraph) =
+            std::sync::Arc::make_mut(&mut document.body.content[0])
+        else {
+            panic!("actual paragraph")
+        };
+        drop_w14_paragraph_identities(&mut paragraph.extra_xml).unwrap();
+        assert!(paragraph_namespace_records(paragraph).unwrap().0);
+        assert_eq!(
+            paragraph.accepted_view().hyperlinks[0].rel_id.as_deref(),
+            Some("kept")
+        );
+        let output = document.to_xml().unwrap();
+        assert!(!String::from_utf8_lossy(&output).contains("paraId"));
+        assert_eq!(
+            crate::document::CT_Document::from_xml(&output)
+                .unwrap()
+                .body
+                .paragraphs()
+                .next()
+                .unwrap()
+                .accepted_view()
+                .hyperlinks[0]
+                .rel_id
+                .as_deref(),
+            Some("kept")
+        );
+        eprintln!("F395_FRAME identity-drop keeps namespace-only frame");
+    }
+
+    #[test]
+    fn fx395_namespace_absence_and_default_publish_or_refuse_before_output() {
+        assert!(emitted_bindings().paragraph_frame().is_none());
+        let legacy_before = emitted_bindings()
+            .bindings()
+            .into_iter()
+            .map(|(prefix, uri)| (prefix.to_owned(), uri.to_owned()))
+            .collect::<Vec<_>>();
+        let word = crate::namespace::W_NS;
+        let raw = r#"<w:smartTag><q:r><q:t>opaque</q:t></q:r></w:smartTag>"#;
+        let xml = format!(
+            r#"<q:document xmlns:q="{word}"><q:body><q:p>{raw}</q:p></q:body></q:document>"#
+        );
+        let document = crate::document::CT_Document::from_xml(xml.as_bytes())
+            .expect("actual missing-w candidate admission");
+        let paragraph = document.body.paragraphs().next().unwrap();
+        let before = paragraph.clone();
+        let member = paragraph
+            .extra_xml
+            .iter()
+            .find(|(at, _)| *at != ROOT_ATTRIBUTES_POSITION)
+            .unwrap();
+        assert!(paragraph_namespace_records(paragraph).unwrap().0);
+        assert!(paragraph.raw_run_wrapper_content_in(&member.1).is_none());
+        assert!(paragraph.accepted_view().runs.is_empty());
+        let mut standalone = Vec::new();
+        paragraph.to_xml(&mut Writer::new(&mut standalone)).unwrap();
+        assert!(
+            standalone
+                .windows(raw.len())
+                .any(|bytes| bytes == raw.as_bytes())
+        );
+        assert!(String::from_utf8_lossy(&standalone).starts_with("<q:p"));
+        assert!(!String::from_utf8_lossy(&standalone).contains("xmlns:w="));
+        assert!(emitted_bindings().paragraph_frame().is_none());
+        assert_eq!(
+            emitted_bindings()
+                .bindings()
+                .into_iter()
+                .map(|(prefix, uri)| (prefix.to_owned(), uri.to_owned()))
+                .collect::<Vec<_>>(),
+            legacy_before
+        );
+        let mut ordinary = Vec::new();
+        CT_P::default()
+            .to_xml(&mut Writer::new(&mut ordinary))
+            .unwrap();
+        assert!(String::from_utf8_lossy(&ordinary).starts_with("<w:p"));
+        let source_scope = [("q".to_owned(), word.to_owned())];
+        let source_scope = source_scope
+            .iter()
+            .map(|(p, u)| (p.as_str(), u.as_str()))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            external_namespace_uses(raw.as_bytes(), &source_scope)
+                .unwrap()
+                .iter()
+                .find(|(p, _)| p == "w")
+                .unwrap()
+                .1,
+            None
+        );
+        let mut parent = BytesStart::new("host");
+        parent.push_attribute(("xmlns:w", word));
+        let mut output = Writer::new(Vec::new());
+        output.write_event(Event::Start(parent.borrow())).unwrap();
+        let prefix = output.get_ref().clone();
+        {
+            let _scope = emitted_binding_scope(&parent, false, false).unwrap();
+            let error = paragraph
+                .to_xml(&mut output)
+                .expect_err("real destination w would promote opaque raw");
+            assert!(error.to_string().contains("namespace"));
+        }
+        assert_eq!(output.get_ref(), &prefix);
+        assert_eq!(paragraph, &before);
+        eprintln!(
+            "F395_ABSENCE missing-w standalone succeeds, bound-w destination refuses atomically"
+        );
+
+        let raw = r#"<q:smartTag><opaque plain="kept"/></q:smartTag>"#;
+        let xml = format!(
+            r#"<q:document xmlns:q="{word}"><q:body><q:p>{raw}</q:p></q:body></q:document>"#
+        );
+        let document = crate::document::CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let paragraph = document.body.paragraphs().next().unwrap();
+        let mut parent = BytesStart::new("host");
+        parent.push_attribute(("xmlns", "urn:destination"));
+        let mut output = Writer::new(Vec::new());
+        output.write_event(Event::Start(parent.borrow())).unwrap();
+        {
+            let _scope = emitted_binding_scope(&parent, false, false).unwrap();
+            paragraph.to_xml(&mut output).unwrap();
+        }
+        output
+            .write_event(Event::End(BytesEnd::new("host")))
+            .unwrap();
+        let output = output.into_inner();
+        assert!(
+            output
+                .windows(raw.len())
+                .any(|bytes| bytes == raw.as_bytes())
+        );
+        let mut reader = NsReader::from_reader(output.as_slice());
+        let mut buffer = Vec::new();
+        let mut opaque = 0;
+        loop {
+            match reader.read_resolved_event_into(&mut buffer).unwrap() {
+                (namespace, Event::Empty(element))
+                    if element.local_name().as_ref() == b"opaque" =>
+                {
+                    assert!(matches!(namespace, ResolveResult::Unbound));
+                    for attribute in element.attributes() {
+                        let attribute = attribute.unwrap();
+                        if attribute.key.as_ref() == b"plain" {
+                            assert!(matches!(
+                                reader.resolver().resolve_attribute(attribute.key).0,
+                                ResolveResult::Unbound
+                            ));
+                        }
+                    }
+                    opaque += 1;
+                }
+                (_, Event::Eof) => break,
+                _ => {}
+            }
+            buffer.clear();
+        }
+        assert_eq!(opaque, 1);
+        eprintln!(
+            "F395_ABSENCE default reset preserves empty element and unprefixed attribute meaning"
+        );
+    }
+
+    #[test]
+    fn fx349_field_only_special_projection_keeps_source_and_ordinary_runs() {
+        let mut failures = Vec::new();
+        for (name, middle, character, literal) in [
+            ("no-break", "<w:noBreakHyphen/>", '\u{2011}', false),
+            ("soft", "<w:softHyphen/>", '\u{00ad}', false),
+            (
+                "positional-tab",
+                r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#,
+                '\t',
+                false,
+            ),
+            ("literal-no-break", "<w:t>\u{2011}</w:t>", '\u{2011}', true),
+            ("literal-soft", "<w:t>\u{00ad}</w:t>", '\u{00ad}', true),
+            (
+                "literal-tab",
+                "<w:t xml:space=\"preserve\">\t</w:t>",
+                '\t',
+                true,
+            ),
+        ] {
+            for form in [FieldForm::Simple, FieldForm::Complex] {
+                let result = format!("<w:r><w:t>a</w:t>{middle}<w:t>b</w:t></w:r>");
+                let source = match form {
+                    FieldForm::Simple => {
+                        format!(r#"<w:fldSimple w:instr=" PAGE ">{result}</w:fldSimple>"#)
+                    }
+                    FieldForm::Complex => format!(
+                        r#"<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText> PAGE </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>{result}<w:r><w:fldChar w:fldCharType="end"/></w:r>"#
+                    ),
+                };
+                let paragraph = parse_paragraph(&source);
+                let before = serialized_paragraph(&paragraph);
+                assert_eq!(before, format!("<w:p>{source}</w:p>"));
+                let field = parsed_field(&paragraph, 0);
+                assert_eq!(field.instruction.name, "PAGE");
+                assert_eq!(field.is_parsed_complex(), form == FieldForm::Complex);
+                let physical = field
+                    .cached_result_physical_runs()
+                    .expect("admitted field retains its actual physical result");
+                let payload = physical
+                    .iter()
+                    .flat_map(|run| &run.content)
+                    .collect::<Vec<_>>();
+                assert_eq!(payload.len(), 3, "{name} {form:?}: {payload:?}");
+                assert!(
+                    match name {
+                        "no-break" => matches!(
+                            payload[1],
+                            RunContent::SpecialCharacter(SpecialCharacter::NoBreakHyphen)
+                        ),
+                        "soft" => matches!(
+                            payload[1],
+                            RunContent::SpecialCharacter(SpecialCharacter::SoftHyphen)
+                        ),
+                        "positional-tab" => matches!(
+                            payload[1],
+                            RunContent::SpecialCharacter(SpecialCharacter::PositionalTab { .. })
+                        ),
+                        "literal-no-break" | "literal-soft" | "literal-tab" =>
+                            matches!(payload[1], RunContent::Text(text) if text.text == character.to_string()),
+                        _ => unreachable!(),
+                    },
+                    "{name} {form:?}: actual source kind"
+                );
+                let expected = format!("a{character}b");
+                let ordinary = if literal { expected.as_str() } else { "ab" };
+                assert_eq!(
+                    physical.iter().map(CT_R::text).collect::<String>(),
+                    ordinary
+                );
+                assert_eq!(parse_paragraph(&result).text(), ordinary);
+                let actual_segments = field
+                    .effective_display_field_segments()
+                    .iter()
+                    .map(|(text, _, _)| text.as_ref())
+                    .collect::<String>();
+                let actual_effective = field.effective_display();
+                if field.cached_result_runs().is_some() == literal {
+                    failures.push(format!(
+                        "{name} {form:?}: typed route must distinguish actual special from plain literal"
+                    ));
+                }
+                for (observer, actual) in [
+                    ("cache", field.cached_result.as_str()),
+                    ("effective", actual_effective.as_ref()),
+                    ("segments", actual_segments.as_str()),
+                ] {
+                    if actual != expected {
+                        failures.push(format!(
+                            "{name} {form:?} {observer}: expected {expected:?}, got {actual:?}"
+                        ));
+                    }
+                }
+                if form == FieldForm::Complex && paragraph.text() != expected {
+                    failures.push(format!("{name} {form:?} paragraph: {:?}", paragraph.text()));
+                }
+                let mut scalar = field.clone();
+                scalar.cached_result = "current".into();
+                assert_eq!(scalar.effective_display(), "current");
+                assert!(scalar.cached_result_runs().is_none());
+                assert_eq!(serialized_paragraph(&paragraph), before);
+                assert_eq!(parse_paragraph(&source), paragraph);
+            }
+        }
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
     fn visibility_parsed_nontext_field_results_keep_owned_order_and_current_cache() {
         let mut failures = Vec::new();
         for (name, result, expected_cache) in [
@@ -46855,11 +50942,11 @@ mod tests {
             ("break", "<w:br/>", "\n"),
             ("symbol", r#"<w:sym w:font="Wingdings" w:char="F0FC"/>"#, ""),
             ("cr", "<w:cr/>", "\n"),
-            ("no-break-hyphen", "<w:noBreakHyphen/>", ""),
+            ("no-break-hyphen", "<w:noBreakHyphen/>", "\u{2011}"),
             (
                 "positional-tab",
                 r#"<w:ptab w:alignment="left" w:relativeTo="margin" w:leader="none"/>"#,
-                "",
+                "\t",
             ),
         ] {
             for form in [FieldForm::Simple, FieldForm::Complex] {
@@ -46987,8 +51074,8 @@ mod tests {
         ] {
             let paragraph = parse_paragraph(source);
             let field = parsed_field(&paragraph, 0);
-            assert_eq!(field.cached_result, "");
-            assert!(field.cached_result_runs().is_none());
+            assert_eq!(field.cached_result, "\u{00ad}");
+            assert!(field.cached_result_runs().is_some());
             assert_eq!(
                 serialized_paragraph(&paragraph),
                 format!("<w:p>{source}</w:p>")
@@ -50634,8 +54721,11 @@ mod tests {
         };
         let body = CT_Body {
             content: vec![
-                BodyContent::ContentControl(Box::new(control(15, SdtContent::Paragraph(first)))),
-                BodyContent::Table(Box::new(table(1, second))),
+                std::sync::Arc::new(BodyContent::ContentControl(Box::new(control(
+                    15,
+                    SdtContent::Paragraph(first),
+                )))),
+                std::sync::Arc::new(BodyContent::Table(Box::new(table(1, second)))),
             ],
             ..CT_Body::new()
         };
@@ -50675,11 +54765,11 @@ mod tests {
             // the original first diagnostic when both coordinates fail.
             let body = CT_Body {
                 content: vec![
-                    BodyContent::Table(Box::new(table(tables, branch))),
-                    BodyContent::ContentControl(Box::new(control(
+                    std::sync::Arc::new(BodyContent::Table(Box::new(table(tables, branch)))),
+                    std::sync::Arc::new(BodyContent::ContentControl(Box::new(control(
                         15,
                         SdtContent::Paragraph(benign),
-                    ))),
+                    )))),
                 ],
                 ..CT_Body::new()
             };
@@ -50897,6 +54987,2060 @@ mod tests {
                 .runs
                 .is_empty(),
             "owned view never rewrites the stored field cache"
+        );
+    }
+
+    #[test]
+    fn fx342_lexical_bytes_and_frames() {
+        use super::*;
+        let _clear = root_binding_scope(0);
+        let w = crate::namespace::W_NS;
+        for (name, raw, declaration) in [
+            (
+                "single-opposite",
+                format!(
+                    r#"<w:opaque xmlns:w="{w}" producer='a "quoted" &amp; b'><w:payload/></w:opaque>"#
+                ),
+                format!(r#" xmlns:w="{w}""#),
+            ),
+            (
+                "double-opposite",
+                format!(r#"<w:opaque producer="it's &quot;quoted&quot;" xmlns:w='{w}' />"#),
+                format!(" xmlns:w='{w}'"),
+            ),
+            (
+                "spaces",
+                format!(
+                    "<w:tabs  xmlns:w = '{w}'  producer='plain' ><w:tab w:val=\"left\" w:pos=\"720\"/></w:tabs>"
+                ),
+                format!(" xmlns:w = '{w}'"),
+            ),
+            (
+                "after-attribute",
+                format!(
+                    "<w:pBdr producer='plain'\txmlns:w\t=\t'{w}'\n><w:top w:val=\"single\"/></w:pBdr>"
+                ),
+                format!("\txmlns:w\t=\t'{w}'"),
+            ),
+            (
+                "nested",
+                format!(
+                    r#"<w:opaque xmlns:w="{w}"><w:payload xmlns:w="{w}" producer='a "quoted"'/></w:opaque>"#
+                ),
+                format!(r#" xmlns:w="{w}""#),
+            ),
+        ] {
+            assert_eq!(
+                without_publication_word_declaration(raw.as_bytes(), XmlWriteRole::Publication)
+                    .unwrap()
+                    .as_ref(),
+                raw.as_bytes(),
+                "no frame {name}"
+            );
+            {
+                let mut parent = BytesStart::new("w:pPr");
+                parent.push_attribute(("xmlns:w", "urn:foreign"));
+                let _scope = emitted_binding_scope(&parent, true, false).unwrap();
+                assert_eq!(
+                    without_publication_word_declaration(raw.as_bytes(), XmlWriteRole::Publication)
+                        .unwrap()
+                        .as_ref(),
+                    raw.as_bytes(),
+                    "foreign {name}"
+                );
+            }
+            let mut parent = BytesStart::new("w:pPr");
+            parent.push_attribute(("xmlns:w", w));
+            let _scope = emitted_binding_scope(&parent, true, false).unwrap();
+            let expected = raw.replacen(&declaration, "", 1);
+            assert_eq!(
+                without_publication_word_declaration(raw.as_bytes(), XmlWriteRole::Publication)
+                    .unwrap()
+                    .as_ref(),
+                expected.as_bytes(),
+                "publication {name}"
+            );
+        }
+    }
+    #[test]
+    fn fx342_source_property_children_keep_their_closure() {
+        use super::*;
+        let _clear = root_binding_scope(0);
+        let w = crate::namespace::W_NS;
+        for child in [
+            format!(
+                r#"<w:opaque xmlns:w="{w}" producer='a "quoted" &amp; b'><w:payload/></w:opaque>"#
+            ),
+            format!(
+                r#"<w:tabs xmlns:w="{w}" producer='a "quoted" &amp; b'><w:tab w:val="left" w:pos="720"/></w:tabs>"#
+            ),
+            format!(
+                r#"<w:pBdr xmlns:w="{w}" producer='a "quoted" &amp; b'><w:top w:val="single"/></w:pBdr>"#
+            ),
+        ] {
+            let xml = format!(r#"<w:pPr xmlns:w="{w}">{child}</w:pPr>"#);
+            let mut reader = Reader::from_reader(xml.as_bytes());
+            reader.read_event().unwrap();
+            let ppr = crate::paragraph_properties::CT_PPr::from_xml(&mut reader).unwrap();
+            let mut writer = Writer::new(Vec::new());
+            ppr.write_xml_role(&mut writer, XmlWriteRole::Source, None)
+                .unwrap();
+            assert!(
+                String::from_utf8(writer.into_inner())
+                    .unwrap()
+                    .contains(&child),
+                "Source child changed: {child}"
+            );
+        }
+    }
+
+    #[test]
+    fn fx342_m1_source_paragraph_frames_keep_complete_property_children() {
+        use super::*;
+        let w = crate::namespace::W_NS;
+        let mut failures = Vec::new();
+        for (name, child, foreign) in [
+            (
+                "opaque",
+                format!(
+                    r#"<w:opaque xmlns:w="{w}" producer='keep "quoted" &amp; b'><w:payload/></w:opaque>"#
+                ),
+                false,
+            ),
+            (
+                "tabs",
+                format!(
+                    r#"<w:tabs xmlns:w="{w}" producer="tabs"><w:tab w:val="left" w:pos="720"/></w:tabs>"#
+                ),
+                false,
+            ),
+            (
+                "border",
+                format!(
+                    r#"<w:pBdr xmlns:w="{w}" producer="border"><w:top w:val="single"/></w:pBdr>"#
+                ),
+                false,
+            ),
+            (
+                "duplicate-tabs",
+                format!(
+                    r#"<w:tabs xmlns:w="{w}" producer="first"><w:tab w:val="left" w:pos="720"/></w:tabs><w:tabs xmlns:w="{w}" producer="last"><w:tab w:val="right" w:pos="1440"/></w:tabs>"#
+                ),
+                false,
+            ),
+            (
+                "duplicate-border",
+                format!(
+                    r#"<w:pBdr xmlns:w="{w}" producer="first"><w:top w:val="single"/></w:pBdr><w:pBdr xmlns:w="{w}" producer="last"><w:top w:val="dotted"/></w:pBdr>"#
+                ),
+                false,
+            ),
+            (
+                "foreign",
+                r#"<w:opaque xmlns:w="urn:foreign" producer="foreign"><w:payload/></w:opaque>"#
+                    .to_owned(),
+                true,
+            ),
+        ] {
+            let xml = format!(
+                r#"<w:p xmlns:w="{w}"><w:pPr>{child}</w:pPr><w:r><w:t>text</w:t></w:r></w:p>"#
+            );
+            if name.starts_with("duplicate-") {
+                assert!(
+                    CT_P::from_xml_fragment_checked(xml.as_bytes()).is_err(),
+                    "existing checked-input duplicate-known-property refusal {name}"
+                );
+                println!("F342 M1 SOURCE existing-checked-input-refusal {name}");
+                continue;
+            }
+            let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            let mut operation =
+                crate::document::ScopedWordOperation::with_inputs(Vec::new(), vec![&paragraph])
+                    .unwrap();
+            let (_, source) = operation.source_model_paragraph(&paragraph).unwrap();
+            let saved = String::from_utf8_lossy(source.as_bytes());
+            println!("F342 M1 SOURCE frozen {name} {saved}");
+            if !saved.contains(&child) {
+                failures.push(format!("frozen {name}"));
+            }
+            let xml = format!(r#"<w:tbl xmlns:w="{w}"><w:tr><w:tc>{xml}</w:tc></w:tr></w:tbl>"#);
+            let table = crate::table::CT_Tbl::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            let mut writer = Writer::new(Vec::new());
+            table
+                .write_xml_role(&mut writer, XmlWriteRole::Source, None)
+                .unwrap();
+            let nested = String::from_utf8(writer.into_inner()).unwrap();
+            println!("F342 M1 SOURCE nested {name} {nested}");
+            if !nested.contains(&child) {
+                failures.push(format!("nested {name}"));
+            }
+            let xml = format!(
+                r#"<w:hdr xmlns:w="{w}"><w:p><w:pPr>{child}</w:pPr><w:r><w:t>text</w:t></w:r></w:p></w:hdr>"#
+            );
+            let header = crate::header_footer::CT_HdrFtr::from_xml(xml.as_bytes()).unwrap();
+            let output = header.to_xml_header().unwrap();
+            let published = String::from_utf8_lossy(&output);
+            let expected = if foreign {
+                child.clone()
+            } else {
+                child.replace(&format!(r#" xmlns:w="{w}""#), "")
+            };
+            println!("F342 M1 PUBLICATION {name} {published}");
+            assert!(
+                published.contains(&expected),
+                "Publication/foreign {name}: {published}"
+            );
+        }
+        assert!(
+            failures.is_empty(),
+            "F342 M1 Source-role failures {failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx342_m1_drawing_binding_identity_uses_decoded_uri_and_keeps_required_spelling() {
+        use super::*;
+        use std::collections::BTreeMap;
+        const URI: &str = "urn:lexical/producer";
+        const RAW: &str = r#"<wp:inline><wp:docPr id="1"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="urn:producer"><x:opaque producer='keep "quoted" &amp; b'/></a:graphicData></a:graphic></wp:inline>"#;
+        fn observed(xml: &[u8]) -> (String, Option<String>, String) {
+            use super::*;
+            let mut reader = Reader::from_reader(xml);
+            let mut stack = vec![BTreeMap::<String, String>::new()];
+            let mut run = None;
+            let mut result = Vec::new();
+            loop {
+                match reader.read_event().unwrap() {
+                    Event::Start(e) | Event::Empty(e) => {
+                        let empty = xml[(reader.buffer_position() as usize).saturating_sub(2)
+                            ..reader.buffer_position() as usize]
+                            .ends_with(b"/>");
+                        let mut scope = stack.last().unwrap().clone();
+                        let parent_x = scope.get("x").cloned();
+                        for a in e.attributes() {
+                            let a = a.unwrap();
+                            if let Some(prefix) = a.key.as_ref().strip_prefix(b"xmlns:") {
+                                scope.insert(
+                                    String::from_utf8(prefix.to_vec()).unwrap(),
+                                    a.decoded_and_normalized_value(
+                                        XmlVersion::Implicit1_0,
+                                        e.decoder(),
+                                    )
+                                    .unwrap()
+                                    .into_owned(),
+                                );
+                            }
+                        }
+                        if e.name().as_ref() == b"w:r" {
+                            run = Some((String::from_utf8(e.to_vec()).unwrap(), parent_x));
+                        }
+                        if e.name().as_ref() == b"x:opaque" {
+                            let (tag, parent) = run.clone().unwrap();
+                            result.push((tag, parent, scope.get("x").unwrap().clone()));
+                        }
+                        if !empty {
+                            stack.push(scope);
+                        }
+                    }
+                    Event::End(e) => {
+                        if e.name().as_ref() == b"w:r" {
+                            run = None;
+                        }
+                        stack.pop();
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            assert_eq!(result.len(), 1, "actual admitted retained drawing");
+            result.pop().unwrap()
+        }
+        let forms = [URI, "urn:lexical&#47;producer", "urn:lexical&#x2F;producer"];
+        let mut failures = Vec::new();
+        let mut cases = Vec::new();
+        for (i, root) in forms.iter().enumerate() {
+            for (j, local) in forms.iter().enumerate() {
+                cases.push((
+                    format!("equivalent-{i}-{j}"),
+                    format!(r#" xmlns:x="{root}""#),
+                    String::new(),
+                    *local,
+                    Some(URI),
+                    true,
+                ));
+            }
+        }
+        for (name, root, paragraph, parent) in [
+            ("absent", String::new(), String::new(), None),
+            (
+                "different",
+                r#" xmlns:x="urn:other""#.to_owned(),
+                String::new(),
+                Some("urn:other"),
+            ),
+            (
+                "case-distinct",
+                r#" xmlns:x="urn:lexical/Producer""#.to_owned(),
+                String::new(),
+                Some("urn:lexical/Producer"),
+            ),
+            (
+                "percent-distinct",
+                r#" xmlns:x="urn:lexical%2Fproducer""#.to_owned(),
+                String::new(),
+                Some("urn:lexical%2Fproducer"),
+            ),
+            (
+                "other-prefix",
+                format!(r#" xmlns:y="{URI}""#),
+                String::new(),
+                None,
+            ),
+            (
+                "rebound",
+                format!(r#" xmlns:x="{URI}""#),
+                r#" xmlns:x="urn:other""#.to_owned(),
+                Some("urn:other"),
+            ),
+        ] {
+            cases.push((name.to_owned(), root, paragraph, forms[2], parent, false));
+        }
+        for (name, root, paragraph, local, parent, omit) in cases {
+            let saved = if name == "rebound" {
+                let xml = format!(
+                    r#"<w:document xmlns:w="{}" xmlns:wp="{WP_NS}"{root}><w:body><w:sdt{paragraph}><w:sdtContent><w:p><w:r xmlns:x="{local}" xmlns:wp="{WP_NS}"><w:drawing>{RAW}</w:drawing></w:r></w:p></w:sdtContent></w:sdt><w:sectPr/></w:body></w:document>"#,
+                    crate::namespace::W_NS
+                );
+                crate::document::CT_Document::from_xml(xml.as_bytes())
+                    .unwrap()
+                    .to_xml()
+                    .unwrap()
+            } else {
+                let xml = format!(
+                    r#"<w:hdr xmlns:w="{}" xmlns:wp="{WP_NS}"{root}><w:p{paragraph}><w:r xmlns:x="{local}" xmlns:wp="{WP_NS}"><w:drawing>{RAW}</w:drawing></w:r></w:p></w:hdr>"#,
+                    crate::namespace::W_NS
+                );
+                crate::header_footer::CT_HdrFtr::from_xml(xml.as_bytes())
+                    .unwrap()
+                    .to_xml_header()
+                    .unwrap()
+            };
+            let (run, actual_parent, identity) = observed(&saved);
+            assert_eq!(
+                actual_parent.as_deref(),
+                parent,
+                "real emitted parent boundary {name}"
+            );
+            assert_eq!(identity, URI, "expanded payload namespace {name}");
+            assert!(
+                String::from_utf8_lossy(&saved).contains(RAW),
+                "opaque drawing bytes {name}"
+            );
+            let declaration = format!(r#"xmlns:x="{local}""#);
+            println!("F342 M1 URI header {name} parent={actual_parent:?} omit={omit} run={run}");
+            if run.contains("xmlns:x=") == omit {
+                failures.push(name.clone());
+            }
+            if !omit {
+                assert!(
+                    run.contains(&declaration),
+                    "required lexical spelling {name}: {run}"
+                );
+            }
+        }
+        for (i, local) in forms.iter().enumerate() {
+            let xml = format!(
+                r#"<w:p xmlns:w="{}" xmlns:wp="{WP_NS}"><w:r xmlns:x="{local}" xmlns:wp="{WP_NS}"><w:drawing>{RAW}</w:drawing></w:r></w:p>"#,
+                crate::namespace::W_NS
+            );
+            let paragraph = CT_P::from_xml_fragment_checked(xml.as_bytes()).unwrap();
+            let mut operation =
+                crate::document::ScopedWordOperation::with_inputs(Vec::new(), vec![&paragraph])
+                    .unwrap();
+            let (_, source) = operation.source_model_paragraph(&paragraph).unwrap();
+            let (run, _, identity) = observed(source.as_bytes());
+            assert_eq!(identity, URI);
+            assert!(
+                run.contains(&format!(r#"xmlns:x="{local}""#)),
+                "Source lexical preservation {i}: {run}"
+            );
+            println!("F342 M1 URI Source {i} {run}");
+        }
+        assert!(
+            failures.is_empty(),
+            "F342 M1 decoded identity failures {failures:?}"
+        );
+    }
+
+    #[test]
+    fn fx395_materialized_field_carriers_keep_inherited_properties_through_nested_results() {
+        use crate::content_control::SdtContent;
+        let mut failures = Vec::new();
+        let mut completed = 0;
+        for depth in [1, 2] {
+            let result = r#"<w:r><w:t>inherit</w:t></w:r><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>off</w:t></w:r>"#;
+            let mut field = format!(r#"<w:fldSimple w:instr="DATE">{result}</w:fldSimple>"#);
+            if depth == 2 {
+                field = format!(r#"<w:fldSimple w:instr="DATE">{field}</w:fldSimple>"#);
+            }
+            for route in ["direct", "sdt-run", "ins", "moveTo", "sdt-paragraph"] {
+                let source = match route {
+                    "direct" => field.clone(),
+                    "sdt-run" => format!("<w:sdt><w:sdtContent>{field}</w:sdtContent></w:sdt>"),
+                    "sdt-paragraph" => {
+                        format!("<w:sdt><w:sdtContent><w:p>{field}</w:p></w:sdtContent></w:sdt>")
+                    }
+                    _ => format!(r#"<w:{route} w:id="7" w:author="Ada">{field}</w:{route}>"#),
+                };
+                let mut paragraph = if route == "sdt-paragraph" {
+                    let imported = parse_paragraph(&source);
+                    assert_eq!(imported.content_controls.len(), 1);
+                    assert!(
+                        imported.content_controls[0]
+                            .3
+                            .content
+                            .iter()
+                            .all(|child| !matches!(child, SdtContent::Paragraph(_))),
+                        "normal inline import keeps unsupported paragraph opaque"
+                    );
+                    assert!(imported.content_controls[0].3.content.iter().any(|child| matches!(child, SdtContent::RawXml(raw) if std::str::from_utf8(raw).unwrap().contains("fldSimple"))), "original inline paragraph source retained raw");
+                    let opaque_before = imported.clone();
+                    let opaque_bytes = serialized_paragraph(&imported);
+                    for preserve in [false, true] {
+                        let view = if preserve {
+                            imported.accepted_view_with_field_owners().0
+                        } else {
+                            imported.accepted_view()
+                        };
+                        assert!(
+                            view.runs.is_empty(),
+                            "opaque inline paragraph is not promoted to typed runs"
+                        );
+                        assert_eq!(imported, opaque_before);
+                        assert_eq!(serialized_paragraph(&imported), opaque_bytes);
+                    }
+                    let standalone = format!(
+                        r#"<w:sdt xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:sdtContent><w:p>{field}</w:p></w:sdtContent></w:sdt>"#
+                    );
+                    let mut reader = quick_xml::Reader::from_reader(standalone.as_bytes());
+                    let quick_xml::events::Event::Start(start) = reader.read_event().unwrap()
+                    else {
+                        panic!("actual standalone control start")
+                    };
+                    let control =
+                        crate::content_control::CT_Sdt::from_xml(&mut reader, &start).unwrap();
+                    assert_eq!(control.content.len(), 1);
+                    assert!(
+                        matches!(&control.content[0], SdtContent::Paragraph(_)),
+                        "standalone parser actually produces typed paragraph"
+                    );
+                    let mut current = CT_P::new();
+                    current.content_controls.push((0, 0, 0, control));
+                    eprintln!(
+                        "F395_TYPEDCURRENTINLINE depth={depth} actualStandaloneParsedParagraph/publicAttachment; original inline-p import remains opaque"
+                    );
+                    current
+                } else {
+                    parse_paragraph(&source)
+                };
+                let carrier = match route {
+                    "direct" => &mut paragraph.runs[0],
+                    "sdt-run" => {
+                        let SdtContent::Run(run) = &mut paragraph.content_controls[0].3.content[0]
+                        else {
+                            panic!("real inline control run")
+                        };
+                        run
+                    }
+                    "sdt-paragraph" => {
+                        let SdtContent::Paragraph(content) =
+                            &mut paragraph.content_controls[0].3.content[0]
+                        else {
+                            panic!("real inline control paragraph")
+                        };
+                        assert_eq!(content.runs.len(), 1);
+                        &mut content.runs[0]
+                    }
+                    _ => {
+                        assert_eq!(paragraph.revisions.len(), 1);
+                        let materialized = paragraph.revisions[0]
+                            .2
+                            .physical_content_paragraph_mut()
+                            .unwrap()
+                            .expect("actual accepted revision paragraph");
+                        assert_eq!(materialized.runs.len(), 1);
+                        &mut materialized.runs[0]
+                    }
+                };
+                let [RunContent::Field(actual)] = carrier.content.as_slice() else {
+                    panic!("genuine materialized Field")
+                };
+                assert!(actual.source_owner_id().is_some());
+                assert_eq!(actual.cached_result, "inheritoff");
+                assert_eq!(actual.cached_fields_in_source_order().len(), depth - 1);
+                assert!(
+                    simple_field_source(carrier).is_some(),
+                    "unchanged parsed simple source admits expansion before carrier edit"
+                );
+                carrier.properties = Some(CT_RPr {
+                    bold: Some(true),
+                    style_id: Some("HTMLCode".into()),
+                    ..Default::default()
+                });
+                assert!(
+                    simple_field_source(carrier).is_some(),
+                    "carrier properties preserve actual unchanged Field eligibility"
+                );
+                let before = paragraph.clone();
+                let bytes = serialized_paragraph(&paragraph);
+                let paths = paragraph.accepted_run_paths();
+                let physical = paths
+                    .iter()
+                    .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                    .collect::<Vec<_>>();
+                for preserve in [false, true] {
+                    let view = if preserve {
+                        paragraph.accepted_view_with_field_owners().0
+                    } else {
+                        paragraph.accepted_view()
+                    };
+                    assert_eq!(
+                        view.runs.iter().map(CT_R::text).collect::<String>(),
+                        "inheritoff"
+                    );
+                    assert_eq!(view.runs.len(), 2, "actual expanded nested result leaves");
+                    assert_eq!(view.runs[0].text(), "inherit");
+                    assert_eq!(view.runs[1].text(), "off");
+                    let inherited = view.runs[0].properties.as_ref();
+                    let explicit = view.runs[1]
+                        .properties
+                        .as_ref()
+                        .expect("actual child explicit false");
+                    assert_eq!(explicit.bold, Some(false), "child false always wins");
+                    let expected = if route == "direct" { None } else { Some(true) };
+                    let expected_style = (route != "direct").then_some("HTMLCode");
+                    let actual = (
+                        inherited.and_then(|properties| properties.bold),
+                        inherited.and_then(|properties| properties.style_id.as_deref()),
+                        explicit.style_id.as_deref(),
+                    );
+                    if actual != (expected, expected_style, expected_style) {
+                        failures.push(format!("route={route} depth={depth} preserve={preserve}: actual={actual:?} expected=({expected:?},{expected_style:?},{expected_style:?})"));
+                    }
+                    assert_eq!(paragraph, before);
+                    assert_eq!(serialized_paragraph(&paragraph), bytes);
+                    assert_eq!(paragraph.accepted_run_paths(), paths);
+                    assert_eq!(
+                        paths
+                            .iter()
+                            .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                            .collect::<Vec<_>>(),
+                        physical
+                    );
+                    completed += 1;
+                    eprintln!(
+                        "F395_CARRIER route={route} depth={depth} preserve={preserve} eligibility/typedField/source/shape/childFalse/physical/noMutation qualified actual={actual:?}"
+                    );
+                }
+            }
+        }
+        assert_eq!(completed, 20);
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn fx395_complete_namespace_frames_bind_modeled_properties_without_retargeting_raw() {
+        const WORD: &str = crate::namespace::W_NS;
+
+        struct RetainedObservation {
+            meanings: Vec<serde_json::Value>,
+            raw: Vec<(String, usize, Vec<u8>)>,
+            children: Vec<(String, Vec<String>)>,
+        }
+        fn retained_observation(xml: &[u8]) -> RetainedObservation {
+            let mut reader = quick_xml::NsReader::from_reader(xml);
+            let mut path = Vec::<String>::new();
+            let mut output = RetainedObservation {
+                meanings: Vec::new(),
+                raw: Vec::new(),
+                children: ["p", "p/pPr", "p/r/rPr"]
+                    .into_iter()
+                    .map(|owner| (owner.to_owned(), Vec::new()))
+                    .collect(),
+            };
+            let mut active = None::<(String, usize, usize, usize, Vec<serde_json::Value>)>;
+            loop {
+                let begin = reader.buffer_position() as usize;
+                let (namespace, event) = reader.read_resolved_event().unwrap();
+                let resolved_namespace = match namespace {
+                    quick_xml::name::ResolveResult::Bound(uri) => {
+                        serde_json::json!({"bound":String::from_utf8(uri.as_ref().to_vec()).unwrap()})
+                    }
+                    quick_xml::name::ResolveResult::Unbound => serde_json::Value::Null,
+                    quick_xml::name::ResolveResult::Unknown(prefix) => {
+                        serde_json::json!({"unknown":String::from_utf8(prefix).unwrap()})
+                    }
+                };
+                let end = reader.buffer_position() as usize;
+                let empty = matches!(&event, Event::Empty(_));
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let local =
+                            String::from_utf8(element.local_name().as_ref().to_vec()).unwrap();
+                        let owner = path.join("/");
+                        if let Some((_, children)) =
+                            output.children.iter_mut().find(|(name, _)| *name == owner)
+                        {
+                            let ordinal = children.len();
+                            children.push(local.clone());
+                            let retained = (owner == "p" && local == "smartTag")
+                                || (matches!(owner.as_str(), "p/pPr" | "p/r/rPr")
+                                    && matches!(local.as_str(), "before" | "after"));
+                            if retained {
+                                assert!(active.is_none());
+                                active = Some((owner, ordinal, path.len() + 1, begin, Vec::new()));
+                            }
+                        }
+                        path.push(local);
+                        if let Some((_, _, _, _, events)) = &mut active {
+                            let meaning = resolved_namespace;
+                            let mut attributes = Vec::new();
+                            for attribute in element.attributes() {
+                                let attribute = attribute.unwrap();
+                                if attribute.key.as_ref() == b"xmlns"
+                                    || attribute.key.as_ref().starts_with(b"xmlns:")
+                                {
+                                    continue;
+                                }
+                                let (namespace, _) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                let namespace = match namespace {
+                                    quick_xml::name::ResolveResult::Bound(uri) => {
+                                        serde_json::json!({"bound":String::from_utf8(uri.as_ref().to_vec()).unwrap()})
+                                    }
+                                    quick_xml::name::ResolveResult::Unbound => {
+                                        serde_json::Value::Null
+                                    }
+                                    quick_xml::name::ResolveResult::Unknown(prefix) => {
+                                        serde_json::json!({"unknown":String::from_utf8(prefix).unwrap()})
+                                    }
+                                };
+                                attributes.push(serde_json::json!({"name":String::from_utf8(attribute.key.as_ref().to_vec()).unwrap(),"namespace":namespace,"value":attribute.decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0,reader.decoder()).unwrap().as_ref()}));
+                            }
+                            events.push(serde_json::json!({"event":if empty {"empty"} else {"start"},"name":String::from_utf8(element.name().as_ref().to_vec()).unwrap(),"namespace":meaning,"attributes":attributes}));
+                        }
+                        if empty {
+                            if active
+                                .as_ref()
+                                .is_some_and(|(_, _, depth, _, _)| *depth == path.len())
+                            {
+                                let (owner, ordinal, _, begin, events) = active.take().unwrap();
+                                output.meanings.push(serde_json::json!({"owner":owner,"ordinal":ordinal,"events":events}));
+                                output.raw.push((owner, ordinal, xml[begin..end].to_vec()));
+                            }
+                            path.pop();
+                        }
+                    }
+                    Event::End(element) => {
+                        if let Some((_, _, _, _, events)) = &mut active {
+                            events.push(serde_json::json!({"event":"end","name":String::from_utf8(element.name().as_ref().to_vec()).unwrap()}));
+                        }
+                        if active
+                            .as_ref()
+                            .is_some_and(|(_, _, depth, _, _)| *depth == path.len())
+                        {
+                            let (owner, ordinal, _, begin, events) = active.take().unwrap();
+                            output.meanings.push(serde_json::json!({"owner":owner,"ordinal":ordinal,"events":events}));
+                            output.raw.push((owner, ordinal, xml[begin..end].to_vec()));
+                        }
+                        path.pop().unwrap();
+                    }
+                    Event::Eof => {
+                        assert!(active.is_none());
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            output
+        }
+        fn inspect_output(xml: &[u8], label: &str) -> Vec<String> {
+            let mut reader = quick_xml::NsReader::from_reader(xml);
+            let mut path = Vec::<String>::new();
+            let mut failures = Vec::new();
+            let mut modeled = Vec::new();
+            let mut mark_order = Vec::new();
+            let mut direct_text = String::new();
+            loop {
+                let (namespace, event) = reader.read_resolved_event().unwrap();
+                let empty = matches!(&event, Event::Empty(_));
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let local =
+                            String::from_utf8(element.local_name().as_ref().to_vec()).unwrap();
+                        let namespace = match namespace {
+                            quick_xml::name::ResolveResult::Bound(value) => {
+                                Some(String::from_utf8(value.as_ref().to_vec()).unwrap())
+                            }
+                            quick_xml::name::ResolveResult::Unbound => None,
+                            quick_xml::name::ResolveResult::Unknown(prefix) => Some(format!(
+                                "UNKNOWN_PREFIX:{}",
+                                String::from_utf8(prefix).unwrap()
+                            )),
+                        };
+                        path.push(local.clone());
+                        if let Some(at) = path.iter().rposition(|name| name == "p") {
+                            let relative =
+                                path[at..].iter().map(String::as_str).collect::<Vec<_>>();
+                            let generated = matches!(
+                                relative.as_slice(),
+                                ["p"]
+                                    | ["p", "pPr"]
+                                    | ["p", "pPr", "jc"]
+                                    | ["p", "pPr", "rPr"]
+                                    | ["p", "pPr", "rPr", "ins"]
+                                    | ["p", "pPr", "rPr", "del"]
+                                    | ["p", "pPr", "rPr", "b"]
+                                    | ["p", "r"]
+                                    | ["p", "r", "rPr"]
+                                    | ["p", "r", "rPr", "b"]
+                                    | ["p", "r", "t"]
+                            );
+                            if generated {
+                                modeled.push(relative.join("/"));
+                                if namespace.as_deref() != Some(WORD) {
+                                    failures.push(format!(
+                                        "{label}: generated {} actual namespace {namespace:?}",
+                                        relative.join("/")
+                                    ));
+                                }
+                                let mut marker_values = Vec::new();
+                                for attribute in element.attributes() {
+                                    let attribute = attribute.unwrap();
+                                    if attribute.key.as_ref() == b"xmlns"
+                                        || attribute.key.as_ref().starts_with(b"xmlns:")
+                                    {
+                                        continue;
+                                    }
+                                    let (actual, attribute_local) =
+                                        reader.resolver().resolve_attribute(attribute.key);
+                                    if matches!(attribute_local.as_ref(), b"id" | b"author")
+                                        && matches!(&actual, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD.as_bytes())
+                                    {
+                                        marker_values.push((
+                                            String::from_utf8(attribute_local.as_ref().to_vec())
+                                                .unwrap(),
+                                            attribute
+                                                .decoded_and_normalized_value(
+                                                    quick_xml::XmlVersion::Implicit1_0,
+                                                    reader.decoder(),
+                                                )
+                                                .unwrap()
+                                                .into_owned(),
+                                        ));
+                                    }
+                                    if matches!(
+                                        attribute_local.as_ref(),
+                                        b"val" | b"id" | b"author"
+                                    ) && !matches!(actual, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD.as_bytes())
+                                    {
+                                        failures.push(format!("{label}: generated {} attribute {:?} is not qualified Word", relative.join("/"), attribute.key));
+                                    }
+                                }
+                                if relative.len() == 4
+                                    && relative[..3] == ["p", "pPr", "rPr"]
+                                    && matches!(local.as_str(), "ins" | "del")
+                                {
+                                    let expected = if local == "ins" { "41" } else { "42" };
+                                    if marker_values.len() != 2
+                                        || marker_values
+                                            .iter()
+                                            .filter(|(name, value)| {
+                                                name == "id" && value == expected
+                                            })
+                                            .count()
+                                            != 1
+                                        || marker_values
+                                            .iter()
+                                            .filter(|(name, value)| {
+                                                name == "author" && value == "Ada"
+                                            })
+                                            .count()
+                                            != 1
+                                    {
+                                        failures.push(format!("{label}: actual marker {local} qualified attributes {marker_values:?}, expected exactly id={expected} author=Ada"));
+                                    }
+                                }
+                            }
+                            if relative.len() == 4 && relative[..3] == ["p", "pPr", "rPr"] {
+                                mark_order.push(local);
+                            }
+                        }
+                        if empty {
+                            path.pop();
+                        }
+                    }
+                    Event::End(_) => {
+                        path.pop().unwrap();
+                    }
+                    Event::Text(text) => {
+                        if path
+                            .iter()
+                            .map(String::as_str)
+                            .collect::<Vec<_>>()
+                            .ends_with(&["p", "r", "t"])
+                        {
+                            direct_text.push_str(
+                                &quick_xml::escape::unescape(&text.decode().unwrap()).unwrap(),
+                            );
+                        }
+                    }
+                    Event::CData(text) => {
+                        if path
+                            .iter()
+                            .map(String::as_str)
+                            .collect::<Vec<_>>()
+                            .ends_with(&["p", "r", "t"])
+                        {
+                            direct_text.push_str(&text.decode().unwrap());
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            if direct_text != "D" {
+                failures.push(format!(
+                    "{label}: actual direct modeled text {direct_text:?}, expected D"
+                ));
+            }
+            for expected in [
+                "p",
+                "p/pPr",
+                "p/pPr/jc",
+                "p/pPr/rPr",
+                "p/r",
+                "p/r/rPr",
+                "p/r/rPr/b",
+                "p/r/t",
+            ] {
+                if modeled
+                    .iter()
+                    .filter(|actual| actual.as_str() == expected)
+                    .count()
+                    != 1
+                {
+                    failures.push(format!("{label}: expected exactly one actual modeled path {expected}, actual={modeled:?}"));
+                }
+            }
+            if mark_order != ["ins", "del", "b"] {
+                failures.push(format!("{label}: paragraph mark order {mark_order:?}"));
+            }
+            failures
+        }
+        let mut failures = Vec::new();
+        let mut completed = 0;
+        for contrast in ["absent-w", "foreign-w", "local-shadow", "opaque-absent-w"] {
+            for positioned in [false, true] {
+                let w = if contrast == "foreign-w" {
+                    r#" xmlns:w="urn:foreign""#
+                } else {
+                    ""
+                };
+                let before = if positioned { "<x:before/>" } else { "" };
+                let after = if positioned { "<x:after/>" } else { "" };
+                let wrapper = match contrast {
+                    "opaque-absent-w" => "<w:smartTag><q:r><q:t>opaque</q:t></q:r></w:smartTag>",
+                    "local-shadow" => {
+                        r#"<q:smartTag><q:r><q:t>x</q:t></q:r><q:opaque xmlns:q="urn:shadow" xmlns:w="urn:local" w:keep="yes"/></q:smartTag>"#
+                    }
+                    "foreign-w" => "<q:smartTag><q:r><q:t>x</q:t></q:r><w:opaque/></q:smartTag>",
+                    _ => "<q:smartTag><q:r><q:t>x</q:t></q:r></q:smartTag>",
+                };
+                let xml = format!(
+                    r#"<q:p xmlns:q="{WORD}" xmlns:x="urn:opaque"{w}><q:pPr>{before}<q:jc q:val="center"/>{after}<q:rPr><q:ins q:id="41" q:author="Ada"/><q:del q:id="42" q:author="Ada"/><q:b/></q:rPr></q:pPr><q:r><q:rPr>{before}<q:b/>{after}</q:rPr><q:t>D</q:t></q:r>{wrapper}</q:p>"#
+                );
+                let paragraph = CT_P::from_xml_fragment(xml.as_bytes())
+                    .expect("real parsed complete-frame property input");
+                let (complete, frame) = paragraph_namespace_records(&paragraph).unwrap();
+                assert!(complete);
+                assert!(
+                    frame
+                        .iter()
+                        .any(|(prefix, uri)| prefix == "q" && uri == WORD)
+                );
+                assert_eq!(
+                    frame
+                        .iter()
+                        .find(|(prefix, _)| prefix == "w")
+                        .map(|(_, uri)| uri.as_str()),
+                    (contrast == "foreign-w").then_some("urn:foreign")
+                );
+                let ppr = paragraph
+                    .properties
+                    .as_ref()
+                    .expect("actual modeled paragraph properties");
+                assert_eq!(ppr.jc, Some(crate::ST_Jc::Center));
+                assert_eq!(paragraph.runs.len(), 1);
+                assert_eq!(paragraph.runs[0].text(), "D");
+                let rpr = paragraph.runs[0]
+                    .properties
+                    .as_ref()
+                    .expect("actual direct formatted run");
+                assert_eq!(rpr.bold, Some(true));
+                assert_eq!(ppr.rpr.as_ref().unwrap().revision_markers.len(), 2);
+                if positioned {
+                    assert!(
+                        !ppr.revision_xml.is_empty()
+                            && ppr.revision_xml_positions.len() == ppr.revision_xml.len()
+                    );
+                    assert!(
+                        !rpr.revision_xml.is_empty()
+                            && rpr.revision_xml_positions.len() == rpr.revision_xml.len()
+                    );
+                } else {
+                    assert!(
+                        ppr.revision_xml.is_empty() && rpr.revision_xml.is_empty(),
+                        "actual plain modeled property paths"
+                    );
+                }
+                let input_observation = retained_observation(xml.as_bytes());
+                let captured_raw = [
+                    (
+                        "p",
+                        paragraph
+                            .extra_xml
+                            .iter()
+                            .filter(|(position, raw)| !CT_P::raw_is_root_attributes(*position, raw))
+                            .map(|(_, raw)| raw.clone())
+                            .collect::<Vec<_>>(),
+                    ),
+                    (
+                        "p/pPr",
+                        ppr.revision_xml
+                            .iter()
+                            .filter(|raw| raw.starts_with(b"<x:"))
+                            .cloned()
+                            .collect::<Vec<_>>(),
+                    ),
+                    (
+                        "p/r/rPr",
+                        rpr.revision_xml
+                            .iter()
+                            .filter(|raw| raw.starts_with(b"<x:"))
+                            .cloned()
+                            .collect::<Vec<_>>(),
+                    ),
+                ];
+                for (owner, buffers) in &captured_raw {
+                    assert_eq!(
+                        input_observation
+                            .raw
+                            .iter()
+                            .filter(|(actual, _, _)| actual == owner)
+                            .count(),
+                        buffers.len(),
+                        "actual input-to-model retained occurrence inventory {owner}"
+                    );
+                }
+                let original = paragraph.clone();
+                let paths = paragraph.accepted_run_paths();
+                let handles = paths
+                    .iter()
+                    .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                    .collect::<Vec<_>>();
+                let mut writer = Writer::new(b"SENTINEL".to_vec());
+                let result = paragraph.to_xml(&mut writer);
+                let output = writer.into_inner();
+                assert_eq!(paragraph, original);
+                assert_eq!(paragraph.accepted_run_paths(), paths);
+                assert_eq!(
+                    paths
+                        .iter()
+                        .map(|path| paragraph.accepted_run(path).unwrap().clone())
+                        .collect::<Vec<_>>(),
+                    handles
+                );
+                eprintln!(
+                    "F395_PROPERTY_FRAME contrast={contrast} positioned={positioned} complete/model/mark/plain-positioned/physical/noMutation qualified result={result:?} output={:?}",
+                    String::from_utf8_lossy(&output)
+                );
+                match result {
+                    Err(error)
+                        if contrast == "opaque-absent-w"
+                            && error
+                                .to_string()
+                                .contains("retained raw XML namespace meaning would change") =>
+                    {
+                        assert_eq!(output, b"SENTINEL", "specific existing refusal is atomic");
+                    }
+                    Err(error) => failures.push(format!(
+                        "{contrast}/{positioned}: positive property serialization refused {error}"
+                    )),
+                    Ok(()) => {
+                        assert!(output.starts_with(b"SENTINEL"));
+                        let output = &output[b"SENTINEL".len()..];
+                        failures
+                            .extend(inspect_output(output, &format!("{contrast}/{positioned}")));
+                        let output_observation = retained_observation(output);
+                        if output_observation.meanings != input_observation.meanings {
+                            failures.push(format!("{contrast}/{positioned}: actual retained element/prefixed-attribute namespace meanings differ input={:?} output={:?}", input_observation.meanings,output_observation.meanings));
+                        }
+                        if output_observation.children != input_observation.children {
+                            failures.push(format!("{contrast}/{positioned}: actual owner children/multiplicity/anchor order differ input={:?} output={:?}", input_observation.children,output_observation.children));
+                        }
+                        for (owner, buffers) in &captured_raw {
+                            let expected_occurrences = input_observation
+                                .raw
+                                .iter()
+                                .filter(|(actual, _, _)| actual == owner)
+                                .collect::<Vec<_>>();
+                            let actual_occurrences = output_observation
+                                .raw
+                                .iter()
+                                .filter(|(actual, _, _)| actual == owner)
+                                .collect::<Vec<_>>();
+                            if actual_occurrences.len() != buffers.len() {
+                                failures.push(format!("{contrast}/{positioned}: actual retained occurrence count differs for {owner}"));
+                                continue;
+                            }
+                            for (index, ((_, expected_ordinal, _), expected_bytes)) in
+                                expected_occurrences.iter().zip(buffers).enumerate()
+                            {
+                                let (_, actual_ordinal, actual_bytes) = actual_occurrences[index];
+                                if actual_ordinal != expected_ordinal
+                                    || actual_bytes != expected_bytes
+                                {
+                                    failures.push(format!("{contrast}/{positioned}: actual {owner} occurrence{index} bytes/order differs at {actual_ordinal}, expected {expected_ordinal}"));
+                                }
+                            }
+                        }
+                        match CT_P::from_xml_fragment(output) {
+                            Ok(reopened) => {
+                                if reopened.runs.first().map(CT_R::text).as_deref() != Some("D") {
+                                    failures.push(format!("{contrast}/{positioned}: actual reopened direct text differs"));
+                                }
+                                if reopened
+                                    .properties
+                                    .as_ref()
+                                    .and_then(|properties| properties.jc)
+                                    != Some(crate::ST_Jc::Center)
+                                    || reopened
+                                        .runs
+                                        .first()
+                                        .and_then(|run| run.properties.as_ref())
+                                        .and_then(|properties| properties.bold)
+                                        != Some(true)
+                                {
+                                    failures.push(format!("{contrast}/{positioned}: actual reopened modeled properties differ"));
+                                }
+                            }
+                            Err(error) => failures.push(format!(
+                                "{contrast}/{positioned}: actual reopen refused {error}"
+                            )),
+                        }
+                    }
+                }
+                completed += 1;
+            }
+        }
+        assert_eq!(completed, 8);
+        let legacy_xml = format!(
+            r#"<w:document xmlns:w="{WORD}"><w:body><w:p><w:pPr><w:jc w:val="center"/><w:rPr><w:ins w:id="41" w:author="Ada"/><w:del w:id="42" w:author="Ada"/><w:b/></w:rPr></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>D</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let legacy = crate::document::CT_Document::from_xml(legacy_xml.as_bytes()).unwrap();
+        let before = legacy.clone();
+        let legacy_output = legacy.to_xml().unwrap();
+        assert_eq!(legacy, before);
+        failures.extend(inspect_output(
+            &legacy_output,
+            "ordinary-canonical-w-document",
+        ));
+        eprintln!(
+            "F395_PROPERTY_LEGACY realDocument/ordinaryWriter/paragraphMarkOrder/noMutation output={:?}",
+            String::from_utf8_lossy(&legacy_output)
+        );
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+
+    #[test]
+    fn fx395_property_local_scopes_survive_generated_names_and_replay() {
+        const WORD: &str = crate::namespace::W_NS;
+        const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        const XSI: &str = "http://www.w3.org/2001/XMLSchema-instance";
+        for (label, declarations, properties) in [
+            (
+                "ancestor-shadow",
+                String::new(),
+                r#"<q:pPr xmlns:x="urn:inner"><q:framePr x:flag="kept" q:w="42"/></q:pPr>"#
+                    .to_owned(),
+            ),
+            (
+                "default-word",
+                format!(r#" xmlns="{WORD}""#),
+                r#"<pPr><jc q:val="center"/><framePr q:w="42"/></pPr>"#.to_owned(),
+            ),
+            (
+                "explicit-empty-w",
+                r#" xmlns:w="""#.to_owned(),
+                r#"<q:pPr><q:framePr q:w="42"/></q:pPr>"#.to_owned(),
+            ),
+            (
+                "explicit-foreign-w",
+                r#" xmlns:w="urn:foreign""#.to_owned(),
+                r#"<q:pPr><q:framePr q:w="42"/></q:pPr>"#.to_owned(),
+            ),
+            (
+                "namespace-values",
+                String::new(),
+                format!(
+                    r#"<q:pPr xmlns:x="urn:inner" xmlns:mc="{MC}" xmlns:xsi="{XSI}"><q:framePr mc:Ignorable="x" xsi:type="x:Kind" q:w="42"/></q:pPr>"#
+                ),
+            ),
+            (
+                "positioned-toggle-shadow",
+                String::new(),
+                format!(
+                    r#"<q:pPr><q:rPr><u:b xmlns:u="{WORD}" xmlns:q="urn:local" q:flag="kept" u:val="false"/></q:rPr></q:pPr>"#
+                ),
+            ),
+        ] {
+            let input = format!(
+                r#"<q:p xmlns:q="{WORD}" xmlns:x="urn:outer"{declarations}>{properties}<q:r><q:rPr><q:b/></q:rPr><q:t>D</q:t></q:r><q:smartTag><q:r><q:t>frame</q:t></q:r></q:smartTag></q:p>"#
+            );
+            let paragraph = CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+            assert_eq!(
+                paragraph.runs.len(),
+                1,
+                "target remains the sole direct run"
+            );
+            assert_eq!(paragraph.runs[0].text(), "D");
+            let wrapper = paragraph
+                .extra_xml
+                .iter()
+                .filter(|(position, raw)| !CT_P::raw_is_root_attributes(*position, raw))
+                .find_map(|(_, raw)| paragraph.raw_run_wrapper_content_in(raw))
+                .expect("actual borrowed current smartTag is admitted");
+            assert_eq!(wrapper.runs.len(), 1);
+            assert_eq!(wrapper.runs[0].text(), "frame");
+            assert!(
+                paragraph_namespace_records(&paragraph).unwrap().0,
+                "{label}"
+            );
+            let ppr = paragraph.properties.as_ref().unwrap();
+            if label == "ancestor-shadow" || label == "namespace-values" {
+                assert!(
+                    ppr.frame
+                        .as_ref()
+                        .unwrap()
+                        .extra_attributes
+                        .iter()
+                        .any(|(name, value)| name == "xmlns:x" && value == "urn:inner"),
+                    "actual retained ingress closure {label}"
+                );
+            }
+            if label == "positioned-toggle-shadow" {
+                assert_eq!(ppr.rpr.as_ref().unwrap().bold, Some(false));
+                assert!(!ppr.rpr.as_ref().unwrap().revision_xml.is_empty());
+            }
+            let before = paragraph.clone();
+            let mut output = Writer::new(Vec::new());
+            paragraph.to_xml(&mut output).unwrap();
+            assert_eq!(paragraph, before, "no current-model mutation {label}");
+            let output = output.into_inner();
+            let mut reader = quick_xml::NsReader::from_reader(output.as_slice());
+            let mut frames = 0;
+            let mut local_flags = 0;
+            let mut namespace_values = 0;
+            loop {
+                let (namespace, event) = reader.read_resolved_event().unwrap();
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let local = element.local_name();
+                        if matches!(
+                            local.as_ref(),
+                            b"p" | b"pPr" | b"rPr" | b"r" | b"t" | b"framePr" | b"jc" | b"b"
+                        ) {
+                            assert!(
+                                matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD.as_bytes()),
+                                "generated element {label}: {:?}",
+                                element.name()
+                            );
+                        }
+                        if local.as_ref() == b"framePr" {
+                            frames += 1;
+                        }
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if attribute.key.as_ref() == b"x:flag" {
+                                assert!(
+                                    matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:inner"),
+                                    "actual frame-local attribute meaning {label}"
+                                );
+                                assert_eq!(attribute.value.as_ref(), b"kept");
+                                local_flags += 1;
+                            }
+                            if attribute.key.as_ref() == b"q:flag" {
+                                assert!(
+                                    matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:local"),
+                                    "retained toggle-local shadow {label}"
+                                );
+                                local_flags += 1;
+                            }
+                            if local.as_ref() == b"Ignorable" || local.as_ref() == b"type" {
+                                let value = attribute
+                                    .decoded_and_normalized_value(
+                                        quick_xml::XmlVersion::Implicit1_0,
+                                        element.decoder(),
+                                    )
+                                    .unwrap();
+                                assert!(value.starts_with('x'));
+                                assert!(
+                                    matches!(reader.resolver().resolve_element(quick_xml::name::QName(b"x:Kind")).0, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:inner")
+                                );
+                                namespace_values += 1;
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            if label != "positioned-toggle-shadow" {
+                assert_eq!(frames, 1, "{label}");
+            }
+            if label == "ancestor-shadow" || label == "positioned-toggle-shadow" {
+                assert_eq!(local_flags, 1, "{label}");
+            }
+            if label == "namespace-values" {
+                assert_eq!(namespace_values, 2);
+            }
+            let reopened = CT_P::from_xml_fragment(&output).unwrap();
+            assert_eq!(reopened.runs[0].text(), "D");
+            assert_eq!(
+                reopened.runs[0].properties.as_ref().unwrap().bold,
+                Some(true)
+            );
+            if label == "positioned-toggle-shadow" {
+                assert_eq!(
+                    reopened
+                        .properties
+                        .as_ref()
+                        .unwrap()
+                        .rpr
+                        .as_ref()
+                        .unwrap()
+                        .bold,
+                    Some(false)
+                );
+            }
+            eprintln!(
+                "F395_PROPERTY_LOCAL_SCOPE {label} actual-input/stored-frame/generated-meaning/current-model/reopen qualified"
+            );
+        }
+    }
+
+    #[test]
+    fn fx395_section_property_names_use_actual_alias_and_relationship_scope() {
+        const WORD: &str = crate::namespace::W_NS;
+        const REL: &str = crate::namespace::R_NS;
+        for relationship in ["z", "r"] {
+            let binding = if relationship == "z" {
+                format!(r#" xmlns:z="{REL}""#)
+            } else {
+                format!(r#" xmlns:r="{REL}""#)
+            };
+            let input = format!(
+                r#"<q:p xmlns:q="{WORD}" xmlns:w="urn:foreign" xmlns:x="urn:outer"{binding}><q:pPr xmlns:x="urn:inner"><q:sectPr><q:headerReference q:type="default" {relationship}:id="rId7"/><q:footnotePr><q:numStart q:val="2"/></q:footnotePr><q:paperSrc q:first="1" x:flag="kept"/><q:pgBorders><q:top q:val="single" x:flag="edge"/></q:pgBorders><q:pgNumType q:start="3"/></q:sectPr></q:pPr><q:r><q:t>D</q:t></q:r><q:smartTag><q:r><q:t>frame</q:t></q:r></q:smartTag></q:p>"#
+            );
+            let paragraph = CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+            assert_eq!(
+                paragraph.runs.len(),
+                1,
+                "target remains the sole direct run"
+            );
+            assert_eq!(paragraph.runs[0].text(), "D");
+            let wrapper = paragraph
+                .extra_xml
+                .iter()
+                .filter(|(position, raw)| !CT_P::raw_is_root_attributes(*position, raw))
+                .find_map(|(_, raw)| paragraph.raw_run_wrapper_content_in(raw))
+                .expect("actual borrowed current smartTag is admitted");
+            assert_eq!(wrapper.runs.len(), 1);
+            assert_eq!(wrapper.runs[0].text(), "frame");
+            assert!(
+                paragraph_namespace_records(&paragraph).unwrap().0,
+                "section property receiver has a reader-earned complete frame"
+            );
+            let section = paragraph
+                .properties
+                .as_ref()
+                .unwrap()
+                .sect_pr
+                .as_ref()
+                .unwrap();
+            assert_eq!(section.header_refs.len(), 1);
+            assert_eq!(section.header_refs[0].rel_id, "rId7");
+            assert!(
+                section
+                    .paper_source
+                    .as_ref()
+                    .unwrap()
+                    .extra_attributes
+                    .iter()
+                    .any(|(name, value)| name == "xmlns:x" && value == "urn:inner")
+            );
+            let before = paragraph.clone();
+            let mut output = Writer::new(Vec::new());
+            paragraph.to_xml(&mut output).unwrap();
+            assert_eq!(paragraph, before);
+            let output = output.into_inner();
+            let mut reader = quick_xml::NsReader::from_reader(output.as_slice());
+            let mut references = 0;
+            let mut flags = 0;
+            loop {
+                let (namespace, event) = reader.read_resolved_event().unwrap();
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        assert!(
+                            matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == WORD.as_bytes()),
+                            "actual section generated QName {relationship}: {:?}",
+                            element.name()
+                        );
+                        for attribute in element.attributes() {
+                            let attribute = attribute.unwrap();
+                            let (namespace, local) =
+                                reader.resolver().resolve_attribute(attribute.key);
+                            if local.as_ref() == b"id" {
+                                assert!(
+                                    matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == REL.as_bytes())
+                                );
+                                assert_eq!(attribute.value.as_ref(), b"rId7");
+                                references += 1;
+                            }
+                            if attribute.key.as_ref() == b"x:flag" {
+                                assert!(
+                                    matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:inner")
+                                );
+                                flags += 1;
+                            }
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            assert_eq!(references, 1);
+            assert_eq!(flags, 2);
+            let reopened = CT_P::from_xml_fragment(&output).unwrap();
+            assert_eq!(reopened.runs[0].text(), "D");
+            assert_eq!(
+                reopened
+                    .properties
+                    .as_ref()
+                    .unwrap()
+                    .sect_pr
+                    .as_ref()
+                    .unwrap()
+                    .header_refs[0]
+                    .rel_id,
+                "rId7"
+            );
+            eprintln!(
+                "F395_SECTION_SCOPE {relationship} actual parsed/current/scalar/attribute/relationship scopes qualified"
+            );
+        }
+    }
+
+    #[test]
+    fn fx395_default_word_frame_uses_fresh_property_names_without_rebinding_foreign_w() {
+        let input = format!(
+            r#"<p xmlns="{}" xmlns:w="urn:foreign"><pPr><jc w:opaque="kept" xmlns:v="{}" v:val="center"/></pPr><r><rPr><b/></rPr><t>D</t></r><smartTag><r><t>frame</t></r></smartTag></p>"#,
+            crate::namespace::W_NS,
+            crate::namespace::W_NS
+        );
+        let paragraph = CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+        assert_eq!(
+            paragraph.runs.len(),
+            1,
+            "target remains the sole direct run"
+        );
+        assert_eq!(paragraph.runs[0].text(), "D");
+        let wrapper = paragraph
+            .extra_xml
+            .iter()
+            .filter(|(position, raw)| !CT_P::raw_is_root_attributes(*position, raw))
+            .find_map(|(_, raw)| paragraph.raw_run_wrapper_content_in(raw))
+            .expect("actual borrowed current default-Word smartTag is admitted");
+        assert_eq!(wrapper.runs.len(), 1);
+        assert_eq!(wrapper.runs[0].text(), "frame");
+        assert!(paragraph_namespace_records(&paragraph).unwrap().0);
+        assert_eq!(
+            paragraph.runs[0].properties.as_ref().unwrap().bold,
+            Some(true)
+        );
+        let before = paragraph.clone();
+        let mut output = Writer::new(Vec::new());
+        paragraph.to_xml(&mut output).unwrap();
+        assert_eq!(paragraph, before);
+        let output = output.into_inner();
+        let mut reader = quick_xml::NsReader::from_reader(output.as_slice());
+        let mut modeled = 0;
+        let mut opaque = 0;
+        loop {
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            match event {
+                Event::Start(element) | Event::Empty(element) => {
+                    assert!(
+                        matches!(namespace, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == crate::namespace::W_NS.as_bytes())
+                    );
+                    modeled += usize::from(matches!(
+                        element.local_name().as_ref(),
+                        b"pPr" | b"rPr" | b"b"
+                    ));
+                    for attribute in element.attributes() {
+                        let attribute = attribute.unwrap();
+                        if attribute.key.as_ref() == b"w:opaque" {
+                            assert!(
+                                matches!(reader.resolver().resolve_attribute(attribute.key).0, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:foreign")
+                            );
+                            assert_eq!(attribute.value.as_ref(), b"kept");
+                            opaque += 1;
+                        }
+                    }
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(modeled, 3);
+        assert_eq!(opaque, 1);
+        let reopened = CT_P::from_xml_fragment(&output).unwrap();
+        assert_eq!(
+            reopened.runs[0].properties.as_ref().unwrap().bold,
+            Some(true)
+        );
+        assert_eq!(reopened.runs[0].text(), "D");
+    }
+
+    #[test]
+    fn fx395_numpr_raw_boundaries_and_tails_preserve_actual_namespace_absence() {
+        for (location, local_binding, edit) in [
+            ("boundary", false, 0),
+            ("extra-tail", false, 1),
+            ("raw-revision", false, 2),
+            ("all", true, 0),
+            ("all", true, 1),
+            ("all", true, 2),
+        ] {
+            let local = if local_binding {
+                r#" xmlns:w="urn:local""#
+            } else {
+                ""
+            };
+            let flag = |name| {
+                if location == name || location == "all" {
+                    "w:flag"
+                } else {
+                    "x:flag"
+                }
+            };
+            let input = format!(
+                r#"<p xmlns="{}"><pPr><numPr xmlns:v="{}"{local}><x:boundary xmlns:x="urn:opaque" {}="boundary"/><ilvl v:val="0" xmlns:x="urn:opaque" x:leaf="kept"/><numId v:val="7"/><x:ins xmlns:x="urn:opaque" {}="revision"/><x:tail xmlns:x="urn:opaque" {}="tail"/></numPr></pPr><smartTag><r><t>A</t></r></smartTag><r><t>D</t></r></p>"#,
+                crate::namespace::W_NS,
+                crate::namespace::W_NS,
+                flag("boundary"),
+                flag("raw-revision"),
+                flag("extra-tail")
+            );
+            let mut paragraph = CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+            let (complete, frame) = paragraph_namespace_records(&paragraph).unwrap();
+            assert!(complete);
+            assert!(!frame.iter().any(|(prefix, _)| prefix == "w"));
+            let ppr = paragraph.properties.as_mut().unwrap();
+            assert_eq!((ppr.num_ilvl, ppr.num_id), (Some(0), Some(7)));
+            assert!(ppr.num_ilvl_raw.is_some() && ppr.num_id_raw.is_some());
+            assert_eq!(
+                ppr.numbering_revision_xml.len(),
+                1,
+                "actual raw foreign-ins tail"
+            );
+            assert!(ppr.numbering_revision.is_none());
+            assert!(
+                ppr.num_pr_extra_xml
+                    .iter()
+                    .any(|(boundary, _, _)| *boundary == 0)
+            );
+            assert!(
+                ppr.num_pr_extra_xml
+                    .iter()
+                    .any(|(boundary, _, _)| *boundary >= 3)
+            );
+            if local_binding {
+                assert!(
+                    ppr.num_pr_extra_attributes
+                        .iter()
+                        .any(|(name, value)| name == "xmlns:w" && value == "urn:local")
+                );
+            }
+            if edit == 1 {
+                ppr.num_ilvl = Some(2);
+            }
+            if edit == 2 {
+                ppr.num_ilvl = None;
+                ppr.num_id = None;
+            }
+            let before = paragraph.clone();
+            let mut writer = Writer::new(b"SENTINEL".to_vec());
+            let result = paragraph.to_xml(&mut writer);
+            let output = writer.into_inner();
+            assert_eq!(paragraph, before);
+            if !local_binding {
+                let error = result.unwrap_err();
+                assert!(
+                    error
+                        .to_string()
+                        .contains("retained raw XML namespace meaning would change"),
+                    "{location}/{edit}: {error}"
+                );
+                assert_eq!(output, b"SENTINEL", "whole paragraph refusal is atomic");
+            } else {
+                result.unwrap();
+                let xml = &output[b"SENTINEL".len()..];
+                let mut reader = quick_xml::NsReader::from_reader(xml);
+                let mut flags = Vec::new();
+                let mut values = Vec::new();
+                loop {
+                    let (_, event) = reader.read_resolved_event().unwrap();
+                    match event {
+                        Event::Start(element) | Event::Empty(element) => {
+                            let local = element.local_name();
+                            for attribute in element.attributes() {
+                                let attribute = attribute.unwrap();
+                                if attribute.key.as_ref() == b"w:flag" {
+                                    assert!(
+                                        matches!(reader.resolver().resolve_attribute(attribute.key).0, quick_xml::name::ResolveResult::Bound(uri) if uri.as_ref() == b"urn:local")
+                                    );
+                                    flags.push(attribute.value.to_vec());
+                                }
+                                if local.as_ref() == b"ilvl"
+                                    && attribute.key.local_name().as_ref() == b"val"
+                                {
+                                    values.push(attribute.value.to_vec());
+                                }
+                            }
+                        }
+                        Event::Eof => break,
+                        _ => {}
+                    }
+                }
+                assert_eq!(
+                    flags,
+                    [b"boundary".to_vec(), b"revision".to_vec(), b"tail".to_vec()]
+                );
+                assert_eq!(
+                    values,
+                    match edit {
+                        0 => vec![b"0".to_vec()],
+                        1 => vec![b"2".to_vec()],
+                        _ => Vec::new(),
+                    }
+                );
+                let reopened = CT_P::from_xml_fragment(xml).unwrap();
+                assert_eq!(
+                    reopened.properties.as_ref().unwrap().num_ilvl,
+                    match edit {
+                        0 => Some(0),
+                        1 => Some(2),
+                        _ => None,
+                    }
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn fx395_numpr_transformed_leaf_does_not_bind_an_absent_mc_value_prefix() {
+        const MC: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        for bound in [false, true] {
+            let declaration = if bound {
+                format!(r#" xmlns:rdocxWord="{}""#, crate::namespace::W_NS)
+            } else {
+                String::new()
+            };
+            let input = format!(
+                r#"<p xmlns="{}"><pPr><numPr{declaration}><ilvl xmlns:mc="{MC}" mc:Ignorable="rdocxWord"/></numPr></pPr><smartTag><r><t>A</t></r></smartTag><r><t>D</t></r></p>"#,
+                crate::namespace::W_NS
+            );
+            let mut paragraph = CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+            assert!(paragraph_namespace_records(&paragraph).unwrap().0);
+            let properties = paragraph.properties.as_mut().unwrap();
+            assert!(properties.num_ilvl.is_none());
+            let (_, _, prefixes) = properties.num_ilvl_raw.as_ref().unwrap();
+            assert_eq!(
+                crate::numbering::namespace_bindings(prefixes)
+                    .iter()
+                    .any(|(prefix, uri)| prefix == "rdocxWord" && uri == crate::namespace::W_NS),
+                bound
+            );
+            properties.num_ilvl = Some(2);
+            let before = paragraph.clone();
+            let mut writer = Writer::new(b"SENTINEL".to_vec());
+            let result = paragraph.to_xml(&mut writer);
+            let output = writer.into_inner();
+            assert_eq!(paragraph, before);
+            if bound {
+                result.unwrap();
+                let reopened = CT_P::from_xml_fragment(&output[b"SENTINEL".len()..]).unwrap();
+                assert_eq!(reopened.properties.as_ref().unwrap().num_ilvl, Some(2));
+            } else {
+                let error = result.unwrap_err();
+                assert!(
+                    error
+                        .to_string()
+                        .contains("retained raw XML namespace meaning would change"),
+                    "{error}"
+                );
+                assert_eq!(output, b"SENTINEL");
+            }
+        }
+    }
+
+    #[test]
+    fn fx395_rich_false_ppr_replay_uses_actual_borrowed_source_and_publication_aliases() {
+        let word = crate::namespace::W_NS;
+        for (prefix, source) in [("w", true), ("q", false)] {
+            let input = format!(
+                r#"<{prefix}:p xmlns:{prefix}="{word}" xmlns:x="urn:foreign"><{prefix}:pPr><{prefix}:contextualSpacing {prefix}:val="0" x:flag="kept"/></{prefix}:pPr><{prefix}:r><{prefix}:t>D</{prefix}:t></{prefix}:r><{prefix}:smartTag><{prefix}:r><{prefix}:t>frame</{prefix}:t></{prefix}:r></{prefix}:smartTag></{prefix}:p>"#
+            );
+            let paragraph = CT_P::from_xml_fragment(input.as_bytes()).unwrap();
+            assert!(paragraph_namespace_records(&paragraph).unwrap().0);
+            let wrapper = paragraph
+                .extra_xml
+                .iter()
+                .filter(|(position, raw)| !CT_P::raw_is_root_attributes(*position, raw))
+                .find_map(|(_, raw)| paragraph.raw_run_wrapper_content_in(raw))
+                .unwrap();
+            assert_eq!(wrapper.runs[0].text(), "frame");
+            let ppr = paragraph.properties.as_ref().unwrap();
+            assert_eq!(ppr.contextual_spacing, Some(false));
+            assert!(!ppr.revision_xml.is_empty());
+            let before = paragraph.clone();
+            let mut bytes = Vec::new();
+            let output = if source {
+                ppr.write_xml_role(
+                    &mut Writer::new(&mut bytes),
+                    XmlWriteRole::Source,
+                    Some(&[(prefix, word), ("x", "urn:foreign")]),
+                )
+                .unwrap();
+                format!(
+                    r#"<{prefix}:p xmlns:{prefix}="{word}" xmlns:x="urn:foreign">{}</{prefix}:p>"#,
+                    std::str::from_utf8(&bytes).unwrap()
+                )
+            } else {
+                paragraph.to_xml(&mut Writer::new(&mut bytes)).unwrap();
+                String::from_utf8(bytes).unwrap()
+            };
+            let mut reader = quick_xml::NsReader::from_str(&output);
+            let mut found = 0;
+            let mut flag = 0;
+            let mut root = 0;
+            loop {
+                let (namespace, event) = reader.read_resolved_event().unwrap();
+                match event {
+                    Event::Start(element) | Event::Empty(element) => {
+                        let word_name = matches!(namespace,quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==word.as_bytes());
+                        if word_name && element.local_name().as_ref() == b"pPr" {
+                            root += 1;
+                            assert!(
+                                !element.attributes().any(|attribute| attribute
+                                    .unwrap()
+                                    .key
+                                    .as_ref()
+                                    == format!("xmlns:{prefix}").as_bytes()),
+                                "actual generated root borrows the parent binding"
+                            );
+                        }
+                        if word_name && element.local_name().as_ref() == b"contextualSpacing" {
+                            found += 1;
+                            let mut value = None;
+                            for attribute in element.attributes() {
+                                let attribute = attribute.unwrap();
+                                let (uri, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                if matches!(&uri,quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==word.as_bytes())
+                                    && local.as_ref() == b"val"
+                                {
+                                    value = Some(
+                                        attribute
+                                            .decoded_and_normalized_value(
+                                                XmlVersion::Implicit1_0,
+                                                element.decoder(),
+                                            )
+                                            .unwrap()
+                                            .into_owned(),
+                                    );
+                                }
+                                if matches!(&uri,quick_xml::name::ResolveResult::Bound(ns) if ns.as_ref()==b"urn:foreign")
+                                    && local.as_ref() == b"flag"
+                                {
+                                    assert_eq!(attribute.value.as_ref(), b"kept");
+                                    flag += 1;
+                                }
+                            }
+                            assert_eq!(value.as_deref(), Some("false"));
+                        }
+                    }
+                    Event::Eof => break,
+                    _ => {}
+                }
+            }
+            assert_eq!((root, found, flag), (1, 1, 1));
+            let reopened = CT_P::from_xml_fragment(output.as_bytes()).unwrap();
+            assert_eq!(
+                reopened.properties.as_ref().unwrap().contextual_spacing,
+                Some(false)
+            );
+            assert_eq!(paragraph, before);
+            eprintln!(
+                "F395_FALSE_PPR source={source} actual_frame/borrowed_alias/retained_attributes/false/reopen/noMutation qualified"
+            );
+        }
+    }
+    #[test]
+    fn f408_namespace_handback_counts_completed_owned_buffers_without_reader_events() {
+        use crate::namespace::W_NS;
+        let xml = format!(r#"<x xmlns:w="{W_NS}" xmlns:a="urn:a"/>"#);
+        let mut reader = Reader::from_reader(xml.as_bytes());
+        let Event::Empty(element) = reader.read_event().unwrap() else {
+            panic!("real namespace event")
+        };
+        let ordinary = raw_namespace_declarations(&element, None).unwrap();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let observed = raw_namespace_declarations(&element, Some(&mut work)).unwrap();
+        assert_eq!(ordinary, observed);
+        assert!(work.0.is_empty(), "the helper performed no Reader event");
+        assert_eq!(
+            work.1,
+            observed.len() * std::mem::size_of::<(String, String)>()
+                + observed
+                    .iter()
+                    .map(|(prefix, uri)| prefix.len() + uri.len())
+                    .sum::<usize>()
+        );
+        assert_eq!(
+            work.2,
+            observed.capacity() * std::mem::size_of::<(String, String)>()
+                + observed
+                    .iter()
+                    .map(|(prefix, uri)| prefix.capacity() + uri.capacity())
+                    .sum::<usize>()
+        );
+        assert!(!work.3);
+        let mut overflow = (Vec::new(), usize::MAX, 0usize, false);
+        let semantic = raw_namespace_declarations(&element, Some(&mut overflow)).unwrap();
+        assert_eq!(
+            semantic, ordinary,
+            "numeric observation cannot change the old successful semantic Result"
+        );
+        assert!(overflow.3);
+        assert_eq!(overflow.1, usize::MAX);
+        assert!(overflow.2 > 0);
+    }
+
+    #[test]
+    fn f408_namespace_late_decoder_error_retains_owned_prefix_and_invalidates_unknown_suffix() {
+        use crate::namespace::W_NS;
+        let xml = format!(r#"<x xmlns:w="{W_NS}" xmlns:a="urn:a" xmlns:b="&undefined;"/>"#);
+        let mut reader = Reader::from_reader(xml.as_bytes());
+        let Event::Empty(element) = reader.read_event().unwrap() else {
+            panic!("real namespace event")
+        };
+        let ordinary = raw_namespace_declarations(&element, None).unwrap_err();
+        let mut work = (Vec::new(), 0usize, 0usize, false);
+        let observed = raw_namespace_declarations(&element, Some(&mut work)).unwrap_err();
+        assert_eq!(
+            std::mem::discriminant(&ordinary),
+            std::mem::discriminant(&observed)
+        );
+        assert_eq!(ordinary.to_string(), observed.to_string());
+        assert!(work.0.is_empty());
+        let completed_initialized =
+            W_NS.len() + "urn:a".len() + 2 + 2 * std::mem::size_of::<(String, String)>();
+        assert_eq!(work.1, completed_initialized);
+        assert!(work.2 >= completed_initialized);
+        assert!(
+            work.3,
+            "dependency-internal failed decoder storage is unavailable, never zero/exact"
+        );
+        let mut overflow = (Vec::new(), usize::MAX, 0usize, false);
+        let old_error = raw_namespace_declarations(&element, Some(&mut overflow)).unwrap_err();
+        assert_eq!(
+            old_error.to_string(),
+            ordinary.to_string(),
+            "the actual later semantic Err wins over numeric observation overflow"
+        );
+        assert!(overflow.3);
+        assert_eq!(overflow.1, usize::MAX);
+        assert!(overflow.2 > 0);
+    }
+    #[test]
+    fn q3279_consumed_wrapper_frame_retains_effective_word_without_changing_recovery() {
+        for wrapper in ["smartTag", "customXml"] {
+            let raw =
+                format!("<w:{wrapper}><w:r><w:t>A&amp;B</w:t></w:r><!--keep--></w:{wrapper}>");
+            let paragraph = parse_paragraph(&format!("<q:r><w:t>legacy</w:t></q:r>{raw}"));
+            assert_eq!(
+                paragraph.runs[0].text(),
+                "legacy",
+                "old unbound q run recovery"
+            );
+            let (complete, bindings) = paragraph_namespace_records(&paragraph).unwrap();
+            assert!(complete);
+            assert_eq!(
+                bindings
+                    .iter()
+                    .filter(|(prefix, uri)| prefix == "w" && uri == crate::namespace::W_NS)
+                    .count(),
+                1
+            );
+            let member = &paragraph
+                .extra_xml
+                .iter()
+                .find(|(position, _)| *position != ROOT_ATTRIBUTES_POSITION)
+                .unwrap()
+                .1;
+            assert_eq!(member, raw.as_bytes());
+            let before = paragraph.clone();
+            // Ordinary paragraph text reads direct/control runs, not raw wrappers.
+            assert_eq!(paragraph.text(), "legacy");
+            assert_eq!(
+                crate::placeholder::replaceable_texts(&paragraph).concat(),
+                "legacyA&B"
+            );
+            assert_eq!(
+                paragraph, before,
+                "queries preserve the actual owner and raw payload"
+            );
+            let output = serialized_paragraph(&paragraph);
+            assert!(output.contains(&raw), "{output}");
+            let reopened = CT_P::from_xml_fragment(output.as_bytes()).unwrap();
+            assert_eq!(reopened.text(), "legacy");
+            assert_eq!(
+                crate::placeholder::replaceable_texts(&reopened).concat(),
+                "legacyA&B"
+            );
+            assert!(
+                reopened
+                    .extra_xml
+                    .iter()
+                    .any(|(_, bytes)| bytes == raw.as_bytes())
+            );
+        }
+        // The other real publisher of this namespace frame is the legacy
+        // owned-bookmark projection, with no raw smartTag/customXml supplier.
+        let raw = native_legacy_ordinary_result("DATE", "currentTime", "", "now");
+        let paragraph = parse_paragraph(&raw);
+        let (complete, bindings) = paragraph_namespace_records(&paragraph).unwrap();
+        assert!(
+            complete
+                && bindings
+                    .iter()
+                    .any(|(prefix, uri)| prefix == "w" && uri == crate::namespace::W_NS)
+        );
+        let output = serialized_paragraph(&paragraph);
+        assert!(output.contains(r#"<w:bookmarkEnd w:id="7"/>"#), "{output}");
+        assert_eq!(paragraph.bookmark_markers.len(), 2);
+    }
+
+    #[test]
+    fn q3279_actual_scopes_keep_missing_or_foreign_word_binding_exact() {
+        for (scope, raw, expected) in [
+            (
+                format!("xmlns:q='{}'", crate::namespace::W_NS),
+                "<q:customXml><q:r><q:t>alias</q:t></q:r></q:customXml>".to_owned(),
+                "alias",
+            ),
+            (
+                format!("xmlns:q='{}' xmlns:w='urn:foreign'", crate::namespace::W_NS),
+                "<w:customXml><q:r><q:t>opaque</q:t></q:r></w:customXml>".to_owned(),
+                "",
+            ),
+            (
+                format!("xmlns:q='{}'", crate::namespace::W_NS),
+                format!(
+                    "<w:customXml xmlns:w='{}'><w:r><w:t>local</w:t></w:r></w:customXml>",
+                    crate::namespace::W_NS
+                ),
+                "local",
+            ),
+        ] {
+            let xml = format!("<q:p {scope}>{raw}</q:p>");
+            let paragraph = CT_P::from_xml_fragment(xml.as_bytes()).unwrap();
+            let before = paragraph.clone();
+            let (complete, bindings) = paragraph_namespace_records(&paragraph).unwrap();
+            assert!(complete);
+            if scope.contains("urn:foreign") {
+                assert_eq!(
+                    bindings.iter().find(|(prefix, _)| prefix == "w").unwrap().1,
+                    "urn:foreign"
+                );
+            } else {
+                assert!(
+                    !bindings.iter().any(|(prefix, _)| prefix == "w"),
+                    "no invented parent w"
+                );
+            }
+            assert!(
+                paragraph.text().is_empty(),
+                "raw wrappers are not ordinary runs"
+            );
+            assert_eq!(
+                crate::placeholder::replaceable_texts(&paragraph).concat(),
+                expected
+            );
+            assert!(
+                paragraph
+                    .extra_xml
+                    .iter()
+                    .any(|(_, bytes)| bytes == raw.as_bytes())
+            );
+            assert_eq!(paragraph, before);
+        }
+    }
+
+    #[test]
+    fn publication_redundant_declarations_respect_emitted_scope_protection_and_isolation() {
+        let word = crate::namespace::W_NS;
+        let raw_w = format!(r#"<w:rStyle xmlns:w="{word}"><w:opaque/></w:rStyle>"#);
+        let raw_x = r#"<x:keep x:a="1" xmlns:x="urn:producer"/>"#;
+        let mid_tag = r#"<x:keep xmlns:x="urn:producer" x:a="1"/>"#;
+
+        // Without an emitted enclosing scope, isolated writers keep closures intact.
+        assert_eq!(
+            without_publication_redundant_declarations(raw_w.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            raw_w.as_bytes()
+        );
+        assert_eq!(
+            without_publication_redundant_declarations(raw_x.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            raw_x.as_bytes()
+        );
+
+        // Under an active emitted root binding `w` and `x`, trailing closures drop,
+        // mid-tag authored declarations stay, and protected non-Word prefixes stay.
+        let root_content = format!(r#"w:document xmlns:w="{word}" xmlns:x="urn:producer""#);
+        let root = BytesStart::from_content(root_content.as_str(), "w:document".len());
+        let _root_scope = emitted_root_binding_scope(&root, 0, false).unwrap();
+        assert_eq!(
+            without_publication_redundant_declarations(raw_w.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            b"<w:rStyle><w:opaque/></w:rStyle>"
+        );
+        assert_eq!(
+            without_publication_redundant_declarations(raw_x.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            br#"<x:keep x:a="1"/>"#
+        );
+        assert_eq!(
+            without_publication_redundant_declarations(
+                mid_tag.as_bytes(),
+                XmlWriteRole::Publication
+            )
+            .unwrap()
+            .as_ref(),
+            mid_tag.as_bytes()
+        );
+        {
+            let _protected = protect_non_word_namespace_prefixes(vec!["x".to_owned()]);
+            assert_eq!(
+                without_publication_redundant_declarations(
+                    raw_x.as_bytes(),
+                    XmlWriteRole::Publication
+                )
+                .unwrap()
+                .as_ref(),
+                raw_x.as_bytes()
+            );
+            // Word declarations still strip while non-Word `x` is protected.
+            assert_eq!(
+                without_publication_redundant_declarations(
+                    raw_w.as_bytes(),
+                    XmlWriteRole::Publication
+                )
+                .unwrap()
+                .as_ref(),
+                b"<w:rStyle><w:opaque/></w:rStyle>"
+            );
+        }
+        assert_eq!(
+            without_publication_redundant_declarations(raw_x.as_bytes(), XmlWriteRole::Publication)
+                .unwrap()
+                .as_ref(),
+            br#"<x:keep x:a="1"/>"#
+        );
+        drop(_root_scope);
+
+        // Isolated CT_R::to_xml keeps required xmlns:w even when a w:* child
+        // also declares a non-Word namespace.
+        let run_xml = format!(
+            r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r><w:rPr><w:rStyle xmlns:x="urn:producer"><x:tag/></w:rStyle></w:rPr><w:t>a</w:t></w:r></w:p></w:body></w:document>"#
+        );
+        let parsed = crate::document::CT_Document::from_xml(run_xml.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(paragraph) = parsed.body.content[0].as_ref()
+        else {
+            panic!("expected paragraph");
+        };
+        let mut isolated_run = Writer::new(Vec::new());
+        paragraph.runs[0].to_xml(&mut isolated_run).unwrap();
+        let isolated_run_str = String::from_utf8(isolated_run.into_inner()).unwrap();
+        assert!(
+            isolated_run_str.contains(&format!(r#"xmlns:w="{word}""#)),
+            "isolated CT_R::to_xml must keep xmlns:w: {isolated_run_str}"
+        );
+
+        // CT_Revision::write_xml_with_role_override with foreign_word_namespace = Some
+        // keeps its restored xmlns:w under both isolated and foreign-w parents.
+        let rev_raw = format!(r#"<w:ins w:id="1" w:author="A" xmlns:w="{word}"/>"#);
+        let rev = crate::revision::CT_Revision::from_raw(rev_raw.into_bytes(), &["w".to_owned()])
+            .unwrap();
+        let mut isolated_rev = Writer::new(Vec::new());
+        rev.write_xml_with_role_override(
+            &mut isolated_rev,
+            Some("urn:foreign"),
+            XmlWriteRole::Publication,
+            None,
+            None,
+        )
+        .unwrap();
+        let isolated_rev_str = String::from_utf8(isolated_rev.into_inner()).unwrap();
+        assert!(
+            isolated_rev_str.contains(&format!(r#"xmlns:w="{word}""#)),
+            "isolated revision with foreign override must keep xmlns:w: {isolated_rev_str}"
+        );
+        let foreign_root = BytesStart::from_content(r#"q:p xmlns:w="urn:foreign""#, 3);
+        let _foreign_scope = emitted_root_binding_scope(&foreign_root, 0, false).unwrap();
+        let mut foreign_rev = Writer::new(Vec::new());
+        rev.write_xml_with_role_override(
+            &mut foreign_rev,
+            Some("urn:foreign"),
+            XmlWriteRole::Publication,
+            None,
+            None,
+        )
+        .unwrap();
+        let foreign_rev_str = String::from_utf8(foreign_rev.into_inner()).unwrap();
+        assert!(
+            foreign_rev_str.contains(&format!(r#"xmlns:w="{word}""#)),
+            "revision under foreign-w scope must keep xmlns:w: {foreign_rev_str}"
         );
     }
 }

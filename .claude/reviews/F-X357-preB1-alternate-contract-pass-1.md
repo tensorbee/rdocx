@@ -1,0 +1,27 @@
+# F357 pre-B1 alternate-buffer contract pass 1
+
+Defects: 1, Q1268 public optional-buffer decline boundary. Smells: 0. Nitpicks: 0. This source-only assessment does not duplicate the strict direct-unit reader contract.
+
+Authenticated all ten Q1267 receiver-source members under manifest `9254941187eb35403e69f63b97abc9a2418fdd2ad9eb9bf6d76e9f8683fdaa78`. Frozen styles SHA is `114af6e011dcefd29c64d9f1ac61e626404b34712d769a5f852032039c1181fd`. Reviewed the actual public return path and relevant strict helper/tests against the sole governing plan, whose read epoch hashes to `0c5066fc66255ebd30dc4499878eb6db2d24c89c559ecc8465fd45625c8e8d48`. Product citations refer to the frozen styles.rs.after in worker357 `.claude/scratch/F-X357-Q1267-receiver-source1-20261128`. No product, compiler, runtime, target, UI or probe operation occurred.
+
+## Q1268, unsupported public Some becomes a new failure
+
+The public contract is explicit: only actual root-opening replacement with exact surrounding/body bytes is eligible. Any other change, absent boundary or ambiguous scope must return the supplied bytes unchanged and no omissions. Some(empty Vec) remains an empty unproved Vec, distinct from None (`.claude/plans/F-X357-design.md:69`). Namespace/lexical ineligibility is not a replacement XML-validation error, and real operation/backend/transport failures remain fallible (`F-X357-design.md:71`). Later amendments retain separate planning-error transport rather than revoking this optional-input policy.
+
+Current into_namespace_plan preserves the supplied Vec but unconditionally forwards the strict unit qualifier's Result after its existing pending check (`crates/rdocx-oxml/src/styles.rs:339`, `styles.rs:342`). styles_publication_root returns Phase error for empty/missing or Empty-root input and propagates malformed parsing errors (`styles.rs:824`). The qualifier rejects a changed root name, prolog or any byte after the opening boundary with Phase error (`styles.rs:858`, `styles.rs:862`). Thus Some(empty), malformed/no-root alternate and an alternate with changed body return the selected bytes alongside Err, rather than the required Ok(empty omissions). B1 being disabled does not remove this already-public Result behavior.
+
+This is a supported contract contradiction without a runtime experiment. No output corruption, actual native failure or performance result is claimed. Correctly eligible root-replayed input and unsupported alternate input must not be conflated merely because both currently return no deletion ranges while B1 is off.
+
+## Bounded correction boundary
+
+Classify the supplied optional publication shape at the public boundary before strict per-unit qualification. Keep Some distinct from None and preserve the exact owned supplied Vec, without cloning it or substituting conservative bytes. Only selected-input inability to prove the allowed root-opening replacement should become an unproved outcome. Reuse the same actual root parse/header/range results and checked byte comparisons rather than adding a duplicate parser/model/context pass. Do not walk raw descendants, normalize a lookalike, forge Source authority or cache a public result.
+
+The existing plan pending failure must still win first (`styles.rs:340`). Do not blanket-map Phase, XML or IO errors to success. Phase also represents real attempted-unit reuse, owner/context identity and internal state contradictions (`styles.rs:869`, `styles.rs:494`). Coordinates/allocation errors, real pending metadata/ReaderIo, backend/transport errors and errors of the actual conservative/original path remain errors. IO-bearing OxmlError or quick-xml errors must not be mistaken for malformed optional data. Confine decline conversion to the explicitly classified selected-boundary/shape/namespace eligibility branch, not a catch around the entire unit qualifier.
+
+The direct strict helper and unit-reader wrong-view checks remain strict. Existing tests intentionally require an error when a distinct view is supplied without the corresponding selected context (`styles.rs:8236`). Actual ownership still needs source-qualified roots, exact physical coordinates/parents/current generations, complete mandatory unit read and model correspondence. The API correction must not weaken those tests or turn internal phase corruption into eligibility false. Preserve actual Native writer/root/read/proof/classifier and pending-error priority unchanged.
+
+Required focused public cases are None, Some(empty), absent/Empty/malformed alternate root, changed root name, changed prolog/body/suffix, and valid exact opening-only replacement. Require exact returned Vec identity/content and expected planning Result, zero omissions for unproved cases, and preserved pending error even with an unproved alternate. Add internal wrong-context/attempted/coordinate and real pending/IO controls separately. Genuine eligible replacement must still execute its existing strict unit qualification, rather than making every Some silently ineligible. No new public API, error wrapper, semantic framework, Source role or output-reader permission is needed.
+
+No current fixed qualification is claimed. Native28's separate full-field assessment does not establish this untested public boundary. Q1260/Q1264 and prior actual component evidence remain unchanged outside it. B1 output omission, meaningful faults, full feature microscope, scoped and final native/integrated gates remain pending. Only this report was written.
+
+END. Review-only lease released.

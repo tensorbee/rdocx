@@ -9,7 +9,7 @@ use oxml_layout::{
 };
 use pdf_writer::types::{
     ActionType, AnnotationFlags, AnnotationType, CidFontType, ColorSpaceOperand, FontFlags,
-    FunctionShadingType, LineCapStyle, LineJoinStyle, OutputIntentSubtype, SystemInfo,
+    FunctionShadingType, LineCapStyle, LineJoinStyle, OutputIntentSubtype, Predictor, SystemInfo,
     TextRenderingMode,
 };
 use pdf_writer::{Content, Filter, Finish, Name, Pdf, Rect, Ref, Str, TextStr};
@@ -509,20 +509,134 @@ pub(crate) fn write_pdf_impl(
             font_refs.insert(source.id, (alloc(), alloc(), alloc(), alloc(), alloc()));
         }
     }
-
-    // ── Image collection ─────────────────────────────────────────────
-    // Collect all unique images across pages and allocate refs.
-    struct ImageEntry {
-        decoded: image::DecodedImage,
-        xobject_ref: Ref,
-        smask_ref: Option<Ref>,
+    // Resource names are dense ordinals in first layout order of the prepared
+    // fonts. Layout font IDs stay references into this layout's font data.
+    let mut font_names: BTreeMap<FontId, String> = BTreeMap::new();
+    for source in &layout.fonts {
+        if prepared_fonts.contains_key(&source.id) && !font_names.contains_key(&source.id) {
+            let name = format!("F{}", font_names.len());
+            font_names.insert(source.id, name);
+        }
     }
 
+    // ── Image collection ─────────────────────────────────────────────
+    // One XObject per exact image identity, in first successful occurrence
+    // order. Every occurrence keeps its own name and maps to its owner.
     let mut image_entries: Vec<ImageEntry> = Vec::new();
+    let mut image_index: ImageIndex = Some(HashMap::new());
     // Map from (page_index, element_index) to image_entries index
     let mut image_map: HashMap<(usize, usize), usize> = HashMap::new();
 
+    // A serial site passes `None` and looks the identity up before decoding.
+    // A window pair passes both finished decodes and looks up afterwards.
+    // References are allocated only for a new successful identity, in source
+    // order, so a failed decode or a repeat consumes no IDs.
+    let mut record = |page_idx: usize,
+                      current_idx: usize,
+                      encoded: &Arc<[u8]>,
+                      content_type: &str,
+                      decoded: Option<Option<image::DecodedImage>>| {
+        let digest = image_index.as_ref().map(|_| image_digest(encoded));
+        let found = |entries: &[ImageEntry], index: &ImageIndex| {
+            find_image(entries, index, digest, encoded, content_type)
+        };
+        let (owner, decoded) = match decoded {
+            None => match found(&image_entries, &image_index) {
+                Some(owner) => (Some(owner), None),
+                None => (
+                    None,
+                    decode_job(page_idx, (current_idx, &**encoded, content_type)),
+                ),
+            },
+            Some(decoded) => {
+                let owner = decoded
+                    .as_ref()
+                    .and_then(|_| found(&image_entries, &image_index));
+                (owner, decoded)
+            }
+        };
+        if let Some(owner) = owner {
+            image_map.insert((page_idx, current_idx), owner);
+        } else if let Some(decoded) = decoded {
+            let png_stream = image::try_pdf_png_stream(encoded, &decoded);
+            let xobject_ref = alloc();
+            let smask_ref = if decoded.alpha.is_some() {
+                Some(alloc())
+            } else {
+                None
+            };
+            let idx = image_entries.len();
+            image_entries.push(ImageEntry {
+                decoded,
+                png_stream,
+                xobject_ref,
+                smask_ref,
+                encoded: Arc::clone(encoded),
+                content_type: content_type.to_owned(),
+                route: image::image_decode_route(encoded, content_type),
+            });
+            image_map.insert((page_idx, current_idx), idx);
+            if let Some(digest) = digest {
+                enroll_image(&mut image_index, digest, idx);
+            }
+        }
+        #[cfg(test)]
+        crate::fx305_consumed("image-decode", (page_idx << 16) | current_idx);
+    };
+
+    let window = crate::two_job_window();
     for (page_idx, page) in layout.pages.iter().enumerate() {
+        if window && direct_decode_page(&page.elements) {
+            // A flat page's slice order is the walker's identity-transformed
+            // leaf order. At most one earlier occurrence waits for a partner.
+            let mut pending: Option<(usize, &Arc<[u8]>, &str)> = None;
+            let mut elem_idx = 0;
+            for element in &page.elements {
+                if matches!(element, PositionedElement::Text(run) if run.text.is_empty() && run.glyph_ids.is_empty())
+                {
+                    continue;
+                }
+                let current_idx = elem_idx;
+                elem_idx += 1;
+                let PositionedElement::Image {
+                    data, content_type, ..
+                } = element
+                else {
+                    continue;
+                };
+                if data.is_empty() {
+                    continue;
+                }
+                let Some(earlier) = pending.take() else {
+                    pending = Some((current_idx, data, content_type));
+                    continue;
+                };
+                let later = (current_idx, &**data, content_type.as_str());
+                match decode_pair(page_idx, (earlier.0, &**earlier.1, earlier.2), later) {
+                    Some((decoded, later_decoded)) => {
+                        record(page_idx, earlier.0, earlier.1, earlier.2, Some(decoded));
+                        let later_decoded = later_decoded
+                            .unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+                        record(
+                            page_idx,
+                            current_idx,
+                            data,
+                            content_type,
+                            Some(later_decoded),
+                        );
+                    }
+                    None => {
+                        // Worker creation failed before either decode started.
+                        record(page_idx, earlier.0, earlier.1, earlier.2, None);
+                        record(page_idx, current_idx, data, content_type, None);
+                    }
+                }
+            }
+            if let Some(last) = pending {
+                record(page_idx, last.0, last.1, last.2, None);
+            }
+            continue;
+        }
         let mut elem_idx = 0;
         walk(&page.elements, &mut |element, _| {
             if matches!(element, PositionedElement::Text(run) if run.text.is_empty() && run.glyph_ids.is_empty())
@@ -538,21 +652,7 @@ pub(crate) fn write_pdf_impl(
                 if data.is_empty() {
                     return;
                 }
-                if let Some(decoded) = image::decode_image(data, content_type) {
-                    let xobject_ref = alloc();
-                    let smask_ref = if decoded.alpha.is_some() {
-                        Some(alloc())
-                    } else {
-                        None
-                    };
-                    let idx = image_entries.len();
-                    image_entries.push(ImageEntry {
-                        decoded,
-                        xobject_ref,
-                        smask_ref,
-                    });
-                    image_map.insert((page_idx, current_idx), idx);
-                }
+                record(page_idx, current_idx, data, content_type, None);
             }
         });
     }
@@ -778,25 +878,56 @@ pub(crate) fn write_pdf_impl(
             desc.finish();
         }
 
-        // Font stream (subset TrueType data)
-        let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&prepared.subset_bytes, 6);
+        // Font stream (subset TrueType data). Its compression may pair with
+        // this same font's CMap compression, never with a later font.
+        let paired = if window {
+            deflate_pair(&prepared.subset_bytes, &prepared.cmap_bytes)
+        } else {
+            None
+        };
+        let (compressed, paired_cmap) = match paired {
+            Some((compressed, cmap)) => (compressed, Some(cmap)),
+            None => (deflate_job(&prepared.subset_bytes, 0), None),
+        };
         let mut stream = pdf.stream(stream_ref, &compressed);
         stream.filter(Filter::FlateDecode);
         stream.pair(Name(b"Length1"), prepared.subset_bytes.len() as i32);
         stream.finish();
+        #[cfg(test)]
+        crate::fx305_consumed("deflate", 0);
 
         // ToUnicode CMap stream
-        let compressed_cmap = miniz_oxide::deflate::compress_to_vec_zlib(&prepared.cmap_bytes, 6);
+        let compressed_cmap = match paired_cmap {
+            Some(cmap) => cmap.unwrap_or_else(|payload| std::panic::resume_unwind(payload)),
+            None => deflate_job(&prepared.cmap_bytes, 1),
+        };
         let mut cmap_stream = pdf.stream(cmap_ref, &compressed_cmap);
         cmap_stream.filter(Filter::FlateDecode);
         cmap_stream.finish();
+        #[cfg(test)]
+        crate::fx305_consumed("deflate", 1);
     }
 
     // ── Write image XObjects ─────────────────────────────────────────
     for entry in &image_entries {
         let dec = &entry.decoded;
 
-        if dec.is_jpeg {
+        if let Some(stream) = &entry.png_stream {
+            // Qualified PNG: its unchanged zlib stream and row filters, read
+            // through the PDF PNG predictor. No alpha, so no soft mask.
+            let mut img = pdf.image_xobject(entry.xobject_ref, &stream.idat);
+            img.filter(Filter::FlateDecode);
+            img.decode_parms()
+                .predictor(Predictor::PngOptimum)
+                .colors(i32::from(stream.colors))
+                .bits_per_component(8)
+                .columns(stream.width as i32);
+            img.width(stream.width as i32);
+            img.height(stream.height as i32);
+            set_color_space(&mut img, dec.color_space);
+            img.bits_per_component(8);
+            img.finish();
+        } else if dec.is_jpeg {
             // JPEG pass-through
             let mut img = pdf.image_xobject(entry.xobject_ref, &dec.data);
             img.filter(Filter::DctDecode);
@@ -806,8 +937,20 @@ pub(crate) fn write_pdf_impl(
             img.bits_per_component(8);
             img.finish();
         } else {
-            // Raw pixel data, compress with Deflate
-            let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&dec.data, 6);
+            // Raw pixel data, compress with Deflate. Color may pair with this
+            // same entry's alpha compression when a soft mask is written.
+            let mask = match (&dec.alpha, entry.smask_ref) {
+                (Some(alpha), Some(smask_ref)) => Some((alpha, smask_ref)),
+                _ => None,
+            };
+            let paired = match mask {
+                Some((alpha, _)) if window => deflate_pair(&dec.data, alpha),
+                _ => None,
+            };
+            let (compressed, paired_alpha) = match paired {
+                Some((compressed, alpha)) => (compressed, Some(alpha)),
+                None => (deflate_job(&dec.data, 0), None),
+            };
             let mut img = pdf.image_xobject(entry.xobject_ref, &compressed);
             img.filter(Filter::FlateDecode);
             img.width(dec.width as i32);
@@ -818,10 +961,17 @@ pub(crate) fn write_pdf_impl(
                 img.s_mask(smask_ref);
             }
             img.finish();
+            #[cfg(test)]
+            crate::fx305_consumed("deflate", 0);
 
             // Write soft mask (alpha channel) if present
-            if let (Some(alpha), Some(smask_ref)) = (&dec.alpha, entry.smask_ref) {
-                let compressed_alpha = miniz_oxide::deflate::compress_to_vec_zlib(alpha, 6);
+            if let Some((alpha, smask_ref)) = mask {
+                let compressed_alpha = match paired_alpha {
+                    Some(alpha) => {
+                        alpha.unwrap_or_else(|payload| std::panic::resume_unwind(payload))
+                    }
+                    None => deflate_job(alpha, 1),
+                };
                 let mut mask = pdf.image_xobject(smask_ref, &compressed_alpha);
                 mask.filter(Filter::FlateDecode);
                 mask.width(dec.width as i32);
@@ -829,6 +979,8 @@ pub(crate) fn write_pdf_impl(
                 mask.color_space().device_gray();
                 mask.bits_per_component(8);
                 mask.finish();
+                #[cfg(test)]
+                crate::fx305_consumed("deflate", 1);
             }
         }
     }
@@ -843,118 +995,151 @@ pub(crate) fn write_pdf_impl(
     write_gradient_objects(&mut pdf, &gradients, &alpha_states);
 
     // ── Write pages ──────────────────────────────────────────────────
-    for (page_idx, page) in layout.pages.iter().enumerate() {
-        let page_id = page_ids[page_idx];
-        let content_id = content_ids[page_idx];
+    let content_resources = PageContentResources {
+        prepared_fonts: &prepared_fonts,
+        font_names: &font_names,
+        image_map: &image_map,
+        alpha_states: &alpha_states,
+        gradients: &gradients,
+        structure: tagged.as_ref(),
+    };
+    // The original serial consumer of one page's compressed content: its
+    // stream, page dictionary, resources and annotation references.
+    let write_page =
+        |pdf: &mut Pdf, page_idx: usize, page: &oxml_layout::PageFrame, compressed: &[u8]| {
+            let page_id = page_ids[page_idx];
+            let content_id = content_ids[page_idx];
+            let mut stream = pdf.stream(content_id, compressed);
+            stream.filter(Filter::FlateDecode);
+            stream.finish();
 
-        // Build content stream
-        let content_bytes = build_page_content(
-            page_idx,
-            page,
-            PageContentResources {
-                prepared_fonts: &prepared_fonts,
-                font_refs: &font_refs,
-                image_map: &image_map,
-                alpha_states: &alpha_states,
-                gradients: &gradients,
-                structure: tagged.as_ref(),
-            },
-        );
-
-        // Compress and write content stream
-        let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&content_bytes, 6);
-        let mut stream = pdf.stream(content_id, &compressed);
-        stream.filter(Filter::FlateDecode);
-        stream.finish();
-
-        // Write page dictionary
-        let mut page_dict = pdf.page(page_id);
-        page_dict.parent(page_tree_id);
-        page_dict.media_box(Rect::new(0.0, 0.0, page.width as f32, page.height as f32));
-        page_dict.contents(content_id);
-        if tagged.is_some() {
-            page_dict.struct_parents(page_idx as i32);
-        }
-
-        // Resources: fonts + images
-        let mut resources = page_dict.resources();
-
-        // Font resources
-        if !prepared_fonts.is_empty() {
-            let mut font_dict = resources.fonts();
-            for (font_id, (type0_ref, _, _, _, _)) in &font_refs {
-                let font_name = format!("F{}", font_id.0);
-                font_dict.pair(Name(font_name.as_bytes()), *type0_ref);
+            // Write page dictionary
+            let mut page_dict = pdf.page(page_id);
+            page_dict.parent(page_tree_id);
+            page_dict.media_box(Rect::new(0.0, 0.0, page.width as f32, page.height as f32));
+            page_dict.contents(content_id);
+            if tagged.is_some() {
+                page_dict.struct_parents(page_idx as i32);
             }
-            font_dict.finish();
-        }
 
-        // Image XObject resources
-        // Sorted by element index. `image_map` is hashed, and its iteration
-        // order reached the /XObject dictionary, so the same page named its
-        // images in a different order on every run.
-        let mut page_images: Vec<(usize, usize)> = image_map
-            .iter()
-            .filter(|((pi, _), _)| *pi == page_idx)
-            .map(|((_, ei), img_idx)| (*ei, *img_idx))
-            .collect();
-        page_images.sort_unstable();
-        let page_image_names: Vec<(String, Ref)> = page_images
-            .into_iter()
-            .map(|(ei, img_idx)| {
-                (
-                    format!("Im{}_{}", page_idx, ei),
-                    image_entries[img_idx].xobject_ref,
-                )
-            })
-            .collect();
+            // Resources: fonts + images
+            let mut resources = page_dict.resources();
 
-        if !page_image_names.is_empty() {
-            let mut xobjects = resources.x_objects();
-            for (name, xobj_ref) in &page_image_names {
-                xobjects.pair(Name(name.as_bytes()), *xobj_ref);
+            // Font resources
+            if !prepared_fonts.is_empty() {
+                let mut font_dict = resources.fonts();
+                for (font_id, (type0_ref, _, _, _, _)) in &font_refs {
+                    font_dict.pair(Name(font_names[font_id].as_bytes()), *type0_ref);
+                }
+                font_dict.finish();
             }
-            xobjects.finish();
-        }
 
-        let page_alpha_states = alpha_states.page_entries(page);
-        if !page_alpha_states.is_empty() {
-            let mut states = resources.ext_g_states();
-            for entry in page_alpha_states {
-                states.pair(Name(entry.name.as_bytes()), entry.reference);
+            // Image XObject resources
+            // Sorted by element index. `image_map` is hashed, and its iteration
+            // order reached the /XObject dictionary, so the same page named its
+            // images in a different order on every run.
+            let mut page_images: Vec<(usize, usize)> = image_map
+                .iter()
+                .filter(|((pi, _), _)| *pi == page_idx)
+                .map(|((_, ei), img_idx)| (*ei, *img_idx))
+                .collect();
+            page_images.sort_unstable();
+            let page_image_names: Vec<(String, Ref)> = page_images
+                .into_iter()
+                .map(|(ei, img_idx)| {
+                    (
+                        format!("Im{}_{}", page_idx, ei),
+                        image_entries[img_idx].xobject_ref,
+                    )
+                })
+                .collect();
+
+            if !page_image_names.is_empty() {
+                let mut xobjects = resources.x_objects();
+                for (name, xobj_ref) in &page_image_names {
+                    xobjects.pair(Name(name.as_bytes()), *xobj_ref);
+                }
+                xobjects.finish();
             }
-            states.finish();
-        }
 
-        let page_gradients: Vec<_> = gradients.page_entries(page_idx).collect();
-        if !page_gradients.is_empty() {
-            let mut patterns = resources.patterns();
-            for entry in page_gradients {
-                patterns.pair(Name(entry.name.as_bytes()), entry.pattern_ref);
+            let page_alpha_states = alpha_states.page_entries(page);
+            if !page_alpha_states.is_empty() {
+                let mut states = resources.ext_g_states();
+                for entry in page_alpha_states {
+                    states.pair(Name(entry.name.as_bytes()), entry.reference);
+                }
+                states.finish();
             }
-            patterns.finish();
-        }
 
-        resources.finish();
-
-        // Annotations (hyperlinks)
-        let mut page_annotations = Vec::new();
-        let mut elem_idx = 0;
-        walk(&page.elements, &mut |element, _| {
-            let current_idx = elem_idx;
-            elem_idx += 1;
-            if matches!(element, PositionedElement::LinkAnnotation { .. })
-                && let Some(reference) = annotation_refs.get(&(page_idx, current_idx))
-            {
-                page_annotations.push(*reference);
+            let page_gradients: Vec<_> = gradients.page_entries(page_idx).collect();
+            if !page_gradients.is_empty() {
+                let mut patterns = resources.patterns();
+                for entry in page_gradients {
+                    patterns.pair(Name(entry.name.as_bytes()), entry.pattern_ref);
+                }
+                patterns.finish();
             }
-        });
 
-        if !page_annotations.is_empty() {
-            page_dict.annotations(page_annotations.iter().copied());
+            resources.finish();
+
+            // Annotations (hyperlinks)
+            let mut page_annotations = Vec::new();
+            let mut elem_idx = 0;
+            walk(&page.elements, &mut |element, _| {
+                let current_idx = elem_idx;
+                elem_idx += 1;
+                if matches!(element, PositionedElement::LinkAnnotation { .. })
+                    && let Some(reference) = annotation_refs.get(&(page_idx, current_idx))
+                {
+                    page_annotations.push(*reference);
+                }
+            });
+
+            if !page_annotations.is_empty() {
+                page_dict.annotations(page_annotations.iter().copied());
+            }
+
+            page_dict.finish();
+            #[cfg(test)]
+            crate::fx305_consumed("page", page_idx);
+        };
+    let mut page_idx = 0;
+    while let Some(page) = layout.pages.get(page_idx) {
+        let later = layout
+            .pages
+            .get(page_idx + 1)
+            .filter(|later| window && flat_page_content(page) && flat_page_content(later));
+        let Some(later_page) = later else {
+            write_page(
+                &mut pdf,
+                page_idx,
+                page,
+                &page_content_job(page_idx, page, content_resources),
+            );
+            page_idx += 1;
+            continue;
+        };
+        match page_content_pair(
+            (page_idx, page),
+            (page_idx + 1, later_page),
+            content_resources,
+        ) {
+            Some((compressed, later)) => {
+                write_page(&mut pdf, page_idx, page, &compressed);
+                drop(compressed);
+                let later = later.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+                write_page(&mut pdf, page_idx + 1, later_page, &later);
+            }
+            None => {
+                // Worker creation failed before either page job started.
+                let compressed = page_content_job(page_idx, page, content_resources);
+                write_page(&mut pdf, page_idx, page, &compressed);
+                drop(compressed);
+                let later = page_content_job(page_idx + 1, later_page, content_resources);
+                write_page(&mut pdf, page_idx + 1, later_page, &later);
+            }
         }
-
-        page_dict.finish();
+        page_idx += 2;
     }
 
     // ── Write link annotations ───────────────────────────────────────
@@ -1157,11 +1342,341 @@ fn write_gradient_objects(pdf: &mut Pdf, gradients: &GradientRegistry, alpha_sta
     }
 }
 
+/// One published image XObject and the complete exact identity that owns it.
+struct ImageEntry {
+    decoded: image::DecodedImage,
+    /// The qualified unchanged PNG stream, proved once at publication.
+    png_stream: Option<image::PngPredictorStream>,
+    xobject_ref: Ref,
+    smask_ref: Option<Ref>,
+    /// The layout's own shared encoded bytes. No walk loan escapes.
+    encoded: Arc<[u8]>,
+    content_type: String,
+    route: image::ImageDecodeRoute,
+}
+
+/// Digest buckets over every published entry, or `None` once a reservation
+/// declined. `None` searches all entries in order, so it never misses.
+type ImageIndex = Option<HashMap<u64, Vec<usize>>>;
+
+/// A bucket hint only. Exact identity is decided by full comparison.
+fn image_digest(encoded: &[u8]) -> u64 {
+    #[cfg(test)]
+    if let Some(forced) = FX306_FORCE_DIGEST.with(std::cell::Cell::get) {
+        return forced;
+    }
+    let mut hasher = std::hash::DefaultHasher::new();
+    std::hash::Hasher::write(&mut hasher, encoded);
+    std::hash::Hasher::finish(&hasher)
+}
+
+/// The first published entry with exactly this MIME, decoder route and
+/// encoded bytes. Never by dimensions, `MediaId` or relationship.
+fn find_image(
+    entries: &[ImageEntry],
+    index: &ImageIndex,
+    digest: Option<u64>,
+    encoded: &Arc<[u8]>,
+    content_type: &str,
+) -> Option<usize> {
+    let route = image::image_decode_route(encoded, content_type);
+    // The same immutable payload needs no byte comparison.
+    let same = |entry: &ImageEntry| {
+        entry.content_type == content_type
+            && entry.route == route
+            && (Arc::ptr_eq(&entry.encoded, encoded) || {
+                #[cfg(test)]
+                fx306_identity_work(FX306_FULL_COMPARISONS);
+                *entry.encoded == **encoded
+            })
+    };
+    match (index, digest) {
+        (Some(index), Some(digest)) => {
+            #[cfg(test)]
+            fx306_identity_work(FX306_BUCKET_PROBES);
+            index
+                .get(&digest)?
+                .iter()
+                .copied()
+                .find(|&candidate| same(&entries[candidate]))
+        }
+        _ => entries.iter().position(|entry| {
+            #[cfg(test)]
+            fx306_identity_work(FX306_LINEAR_CANDIDATES);
+            same(entry)
+        }),
+    }
+}
+
+/// Add a published entry to its bucket. A declined reservation discards the
+/// whole index, so no partial index can report a false miss.
+fn enroll_image(index: &mut ImageIndex, digest: u64, entry: usize) {
+    let Some(buckets) = index.as_mut() else {
+        return;
+    };
+    #[cfg(test)]
+    let declined = FX306_DECLINE_ENROLL.with(std::cell::Cell::get) == Some(entry);
+    #[cfg(not(test))]
+    let declined = false;
+    let enrolled = !declined && buckets.try_reserve(1).is_ok() && {
+        let bucket = buckets.entry(digest).or_default();
+        bucket.try_reserve(1).is_ok() && {
+            bucket.push(entry);
+            true
+        }
+    };
+    #[cfg(test)]
+    fx306_identity_work(if enrolled {
+        FX306_ENROLLMENTS
+    } else {
+        FX306_DECLINED_ENROLLMENTS
+    });
+    if !enrolled {
+        *index = None;
+    }
+}
+
+#[cfg(test)]
+const FX306_LINEAR_CANDIDATES: usize = 0;
+#[cfg(test)]
+const FX306_BUCKET_PROBES: usize = 1;
+#[cfg(test)]
+const FX306_FULL_COMPARISONS: usize = 2;
+#[cfg(test)]
+const FX306_ENROLLMENTS: usize = 3;
+#[cfg(test)]
+const FX306_DECLINED_ENROLLMENTS: usize = 4;
+
+#[cfg(test)]
+thread_local! {
+    /// Image identity work on this thread: linear candidates, bucket probes,
+    /// full byte comparisons, enrollments and declined enrollments.
+    static FX306_IDENTITY_WORK: std::cell::Cell<[usize; 5]> =
+        const { std::cell::Cell::new([0; 5]) };
+    /// Force every digest to one value, a deliberate collision.
+    static FX306_FORCE_DIGEST: std::cell::Cell<Option<u64>> =
+        const { std::cell::Cell::new(None) };
+    /// Decline bucket enrollment of this entry index.
+    static FX306_DECLINE_ENROLL: std::cell::Cell<Option<usize>> =
+        const { std::cell::Cell::new(None) };
+}
+
+#[cfg(test)]
+fn fx306_identity_work(slot: usize) {
+    FX306_IDENTITY_WORK.with(|work| {
+        let mut counts = work.get();
+        counts[slot] += 1;
+        work.set(counts);
+    });
+}
+
+/// One page's complete content stream construction and its existing level 6
+/// compression. Builds a separate `Content` and emit state from immutable
+/// prepared resources. Never allocates a reference or writes the PDF.
+fn page_content_job(
+    page_idx: usize,
+    page: &oxml_layout::PageFrame,
+    resources: PageContentResources<'_>,
+) -> Vec<u8> {
+    #[cfg(test)]
+    let job = crate::fx305_job("page", page_idx);
+    let content_bytes = build_page_content(page_idx, page, resources);
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(&content_bytes, 6);
+    #[cfg(test)]
+    {
+        job.workspace(content_bytes.capacity());
+        job.done(compressed.capacity());
+    }
+    compressed
+}
+
+/// Build two pages' content, the later on the one worker.
+///
+/// `None` means the worker was not created and neither job started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has written the earlier page.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+fn page_content_pair(
+    earlier: (usize, &oxml_layout::PageFrame),
+    later: (usize, &oxml_layout::PageFrame),
+    resources: PageContentResources<'_>,
+) -> Option<(Vec<u8>, std::thread::Result<Vec<u8>>)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                page_content_job(later.0, later.1, resources)
+            })
+            .ok()?;
+        let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            page_content_job(earlier.0, earlier.1, resources)
+        }));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+fn page_content_pair(
+    _: (usize, &oxml_layout::PageFrame),
+    _: (usize, &oxml_layout::PageFrame),
+    _: PageContentResources<'_>,
+) -> Option<(Vec<u8>, std::thread::Result<Vec<u8>>)> {
+    None
+}
+
+/// The existing level 6 zlib compression of one stream. `ordinal` names the
+/// stream within its font or image for the test probe only.
+fn deflate_job(data: &[u8], ordinal: usize) -> Vec<u8> {
+    #[cfg(test)]
+    let job = crate::fx305_job("deflate", ordinal);
+    #[cfg(not(test))]
+    let _ = ordinal;
+    let compressed = miniz_oxide::deflate::compress_to_vec_zlib(data, 6);
+    #[cfg(test)]
+    job.done(compressed.capacity());
+    compressed
+}
+
+/// Compress two streams of one font or one image, the later on the worker.
+///
+/// `None` means the worker was not created and neither job started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has written the earlier stream.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+fn deflate_pair(earlier: &[u8], later: &[u8]) -> Option<(Vec<u8>, std::thread::Result<Vec<u8>>)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                deflate_job(later, 1)
+            })
+            .ok()?;
+        let earlier =
+            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| deflate_job(earlier, 0)));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+fn deflate_pair(_: &[u8], _: &[u8]) -> Option<(Vec<u8>, std::thread::Result<Vec<u8>>)> {
+    None
+}
+
+/// Whether a page's content has no group or marked-content container.
+///
+/// Only such pages build content on the worker's fixed stack, so pairing never
+/// adds recursion depth that the sequential route would run on the caller.
+fn flat_page_content(page: &oxml_layout::PageFrame) -> bool {
+    !page.elements.iter().any(|element| {
+        matches!(
+            element,
+            PositionedElement::Group(_) | PositionedElement::MarkedContent { .. }
+        )
+    })
+}
+
+/// Whether a page's direct element slice can supply decode pairs.
+///
+/// The page must contain no group or marked-content container, so the slice
+/// order equals the walker's leaf order, and every nonempty image must sniff as
+/// PNG or JPEG. Any other page keeps the complete walker route.
+fn direct_decode_page(elements: &[PositionedElement]) -> bool {
+    elements.iter().all(|element| match element {
+        PositionedElement::Image { data, .. } => {
+            data.is_empty()
+                || matches!(
+                    oxml_media::ImageFormat::sniff(data),
+                    Some(oxml_media::ImageFormat::Png | oxml_media::ImageFormat::Jpeg)
+                )
+        }
+        PositionedElement::Text(_)
+        | PositionedElement::MultilingualText(_)
+        | PositionedElement::Line { .. }
+        | PositionedElement::FilledRect { .. }
+        | PositionedElement::LinkAnnotation { .. }
+        | PositionedElement::Path(_) => true,
+        _ => false,
+    })
+}
+
+/// One image occurrence's complete existing decode. The page and leaf index
+/// name the occurrence for the test probe only.
+fn decode_job(
+    page_idx: usize,
+    (current_idx, data, content_type): (usize, &[u8], &str),
+) -> Option<image::DecodedImage> {
+    #[cfg(test)]
+    let job = crate::fx305_job("image-decode", (page_idx << 16) | current_idx);
+    #[cfg(not(test))]
+    let _ = (page_idx, current_idx);
+    let decoded = image::decode_image(data, content_type);
+    #[cfg(test)]
+    job.done(decoded.as_ref().map_or(0, |decoded| {
+        decoded.data.capacity() + decoded.alpha.as_ref().map_or(0, Vec::capacity)
+    }));
+    decoded
+}
+
+/// Decode two occurrences of one direct page, the later on the worker.
+///
+/// `None` means the worker was not created and neither decode started. An
+/// earlier panic resumes only after the join. The later outcome stays captured
+/// until the caller has recorded the earlier occurrence.
+#[cfg(all(feature = "parallel", not(target_arch = "wasm32")))]
+fn decode_pair(
+    page_idx: usize,
+    earlier: (usize, &[u8], &str),
+    later: (usize, &[u8], &str),
+) -> Option<(
+    Option<image::DecodedImage>,
+    std::thread::Result<Option<image::DecodedImage>>,
+)> {
+    #[cfg(test)]
+    let probe = crate::fx305_pair_probe();
+    let (earlier, later) = std::thread::scope(|scope| {
+        let worker = crate::worker_builder()?
+            .spawn_scoped(scope, move || {
+                #[cfg(test)]
+                let _probe = crate::fx305_install_worker(probe);
+                decode_job(page_idx, later)
+            })
+            .ok()?;
+        let earlier = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            decode_job(page_idx, earlier)
+        }));
+        Some((earlier, worker.join()))
+    })?;
+    let earlier = earlier.unwrap_or_else(|payload| std::panic::resume_unwind(payload));
+    Some((earlier, later))
+}
+
+#[cfg(not(all(feature = "parallel", not(target_arch = "wasm32"))))]
+fn decode_pair(
+    _: usize,
+    _: (usize, &[u8], &str),
+    _: (usize, &[u8], &str),
+) -> Option<(
+    Option<image::DecodedImage>,
+    std::thread::Result<Option<image::DecodedImage>>,
+)> {
+    None
+}
+
 /// Build the content stream for a single page.
 #[derive(Clone, Copy)]
 struct PageContentResources<'a> {
     prepared_fonts: &'a BTreeMap<FontId, PreparedFont>,
-    font_refs: &'a BTreeMap<FontId, (Ref, Ref, Ref, Ref, Ref)>,
+    font_names: &'a BTreeMap<FontId, String>,
     image_map: &'a HashMap<(usize, usize), usize>,
     alpha_states: &'a AlphaStates,
     gradients: &'a GradientRegistry,
@@ -1183,7 +1698,7 @@ fn build_page_content(
         page_idx,
         page_height: page.height,
         prepared_fonts: resources.prepared_fonts,
-        font_refs: resources.font_refs,
+        font_names: resources.font_names,
         image_map: resources.image_map,
         alpha_states: resources.alpha_states,
         gradients: resources.gradients,
@@ -1241,7 +1756,7 @@ struct EmitState<'a> {
     page_idx: usize,
     page_height: f64,
     prepared_fonts: &'a BTreeMap<FontId, PreparedFont>,
-    font_refs: &'a BTreeMap<FontId, (Ref, Ref, Ref, Ref, Ref)>,
+    font_names: &'a BTreeMap<FontId, String>,
     image_map: &'a HashMap<(usize, usize), usize>,
     alpha_states: &'a AlphaStates,
     gradients: &'a GradientRegistry,
@@ -1314,10 +1829,8 @@ fn emit_elements(
         match element {
             PositionedElement::Text(run) if !(run.text.is_empty() && run.glyph_ids.is_empty()) => {
                 if let Some(prepared) = state.prepared_fonts.get(&run.font_id)
-                    && state.font_refs.contains_key(&run.font_id)
+                    && let Some(font_name) = state.font_names.get(&run.font_id)
                 {
-                    let font_name = format!("F{}", run.font_id.0);
-
                     content.save_state();
 
                     // Set text color
@@ -1365,9 +1878,8 @@ fn emit_elements(
             PositionedElement::Text(_) => {}
             PositionedElement::MultilingualText(run) => {
                 if let Some(prepared) = state.prepared_fonts.get(&run.font_id)
-                    && state.font_refs.contains_key(&run.font_id)
+                    && let Some(font_name) = state.font_names.get(&run.font_id)
                 {
-                    let font_name = format!("F{}", run.font_id.0);
                     content.save_state();
                     let page_flip = Transform {
                         a: 1.0,
@@ -2089,7 +2601,7 @@ mod tests {
             &page,
             PageContentResources {
                 prepared_fonts: &BTreeMap::new(),
-                font_refs: &BTreeMap::new(),
+                font_names: &BTreeMap::new(),
                 image_map: &HashMap::new(),
                 alpha_states: &alpha_states,
                 gradients: &gradients,
@@ -2187,16 +2699,7 @@ mod tests {
         };
         let page = Arc::new(page_with(elements));
         let prepared_fonts = BTreeMap::from([(font_id, prepared)]);
-        let font_refs = BTreeMap::from([(
-            font_id,
-            (
-                Ref::new(1),
-                Ref::new(2),
-                Ref::new(3),
-                Ref::new(4),
-                Ref::new(5),
-            ),
-        )]);
+        let font_names = BTreeMap::from([(font_id, "F0".to_owned())]);
         let mut next_ref = 100;
         let alpha_states = AlphaStates::new(std::slice::from_ref(&page), &mut || {
             let reference = Ref::new(next_ref);
@@ -2213,7 +2716,7 @@ mod tests {
             &page,
             PageContentResources {
                 prepared_fonts: &prepared_fonts,
-                font_refs: &font_refs,
+                font_names: &font_names,
                 image_map: &HashMap::new(),
                 alpha_states: &alpha_states,
                 gradients: &gradients,
@@ -3415,6 +3918,150 @@ mod tests {
         assert!(font::collect_glyph_usage(&layout).contains_key(&font_id));
     }
 
+    /// Pages 0 to 2 are direct with PNG A twice, page 3 nests A in a Group
+    /// and page 4 is direct with A once. Every occurrence shares one source.
+    fn fx301_repeated_image_layout() -> (LayoutResult, Arc<[u8]>) {
+        use crate::tests::fx305_rgba_png;
+        let png: Arc<[u8]> = fx305_rgba_png(6, 5, 41).into();
+        let image = |x: f64| PositionedElement::Image {
+            rect: Rect {
+                x,
+                y: 40.0,
+                width: 30.0,
+                height: 20.0,
+            },
+            data: Arc::clone(&png),
+            content_type: "image/png".to_owned(),
+            media_id: MediaId::from_bytes(&png),
+        };
+        let pages = vec![
+            vec![image(5.0), image(60.0)],
+            vec![image(5.0), image(60.0)],
+            vec![image(5.0), image(60.0)],
+            vec![PositionedElement::Group(oxml_layout::GroupElement {
+                transform: Transform::IDENTITY,
+                clip: None,
+                opacity: 1.0,
+                effects: vec![],
+                children: vec![image(10.0)],
+            })],
+            vec![image(5.0)],
+        ];
+        let layout = LayoutResult::new(
+            pages
+                .into_iter()
+                .enumerate()
+                .map(|(index, elements)| PageFrame::new(index + 1, 200.0, 150.0, elements).into())
+                .collect(),
+            vec![],
+            None,
+            vec![],
+        );
+        (layout, png)
+    }
+
+    fn fx301_pdf_fnv(bytes: &[u8]) -> u64 {
+        bytes.iter().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {
+            (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    }
+
+    /// The F-X306-alone render of this fixture at cfcdd9eb, before it
+    /// composed with F-X301, in every mode. F-X301 alone gave
+    /// 12577948115270441739, one XObject and soft mask per occurrence.
+    const FX301_REPEATED_IMAGE_PDF_DIGEST: u64 = 12420348219406111857;
+
+    #[test]
+    fn fx301_decoded_images_share_records_keep_occurrence_objects() {
+        use crate::tests::{fx305_expect_parallel, fx305_run, fx306_pages};
+        use crate::{Fx305Probe, render_to_pdf_checked};
+        let (layout, png) = fx301_repeated_image_layout();
+        let decodes = |probe: &Fx305Probe| {
+            probe
+                .state
+                .lock()
+                .unwrap()
+                .completed
+                .iter()
+                .filter(|(stage, _, _)| *stage == "image-decode")
+                .count()
+        };
+        // Each page's content as the integrated F-X301 writer drew it.
+        let pair = |page: usize| {
+            format!(
+                "q\n1 0 0 -1 0 150 cm\nq\n30 0 0 -20 5 60 cm\n/Im{page}_0 Do\nQ\nq\n30 0 0 -20 60 60 cm\n/Im{page}_1 Do\nQ\nQ"
+            )
+        };
+        let contents = vec![
+            pair(0),
+            pair(1),
+            pair(2),
+            "q\n1 0 0 -1 0 150 cm\nq\n1 0 0 1 0 0 cm\nq\n30 0 0 -20 10 60 cm\n/Im3_0 Do\nQ\nQ\nQ"
+                .to_owned(),
+            "q\n1 0 0 -1 0 150 cm\nq\n30 0 0 -20 5 60 cm\n/Im4_0 Do\nQ\nQ".to_owned(),
+        ];
+        let parallel = fx305_expect_parallel();
+        let mut outputs = Vec::new();
+        // With the window on, the three page pairs each decode both members,
+        // and page 3 and page 4 resolve the published identity first.
+        for (name, probe, expected_decodes) in [
+            (
+                "window off",
+                Fx305Probe {
+                    force_sequential: true,
+                    ..Fx305Probe::default()
+                },
+                1,
+            ),
+            (
+                "default",
+                Fx305Probe::default(),
+                if parallel { 6 } else { 1 },
+            ),
+            (
+                "fail spawn",
+                Fx305Probe {
+                    fail_spawn: true,
+                    ..Fx305Probe::default()
+                },
+                1,
+            ),
+        ] {
+            let (pdf, probe) = fx305_run(probe, || render_to_pdf_checked(&layout).unwrap());
+            // Every occurrence keeps its own name and paint and maps to the
+            // one A XObject and its one soft mask.
+            let text = String::from_utf8_lossy(&pdf);
+            for image in [
+                "/Im0_0 ", "/Im0_1 ", "/Im1_0 ", "/Im1_1 ", "/Im2_0 ", "/Im2_1 ", "/Im3_0 ",
+                "/Im4_0 ",
+            ] {
+                assert!(text.contains(image), "{name}: missing {image}");
+            }
+            assert_eq!(text.matches("/SMask ").count(), 1, "{name}");
+            assert_eq!(text.matches("/Subtype /Image").count(), 2, "{name}");
+            let (pages, colour, masks, raw, predictor) = fx306_image_structure(&pdf);
+            assert_eq!((colour, masks, raw, predictor), (1, 1, 2, 0), "{name}");
+            let owners = pages.iter().flatten().map(|(_, reference)| *reference);
+            assert_eq!(owners.collect::<BTreeSet<_>>().len(), 1, "{name}");
+            let drawn = fx306_pages(&pdf)
+                .into_iter()
+                .map(|(content, _)| content)
+                .collect::<Vec<_>>();
+            assert_eq!(drawn, contents, "{name}");
+            assert_eq!(
+                fx301_pdf_fnv(&pdf),
+                FX301_REPEATED_IMAGE_PDF_DIGEST,
+                "{name}"
+            );
+            outputs.push(pdf);
+            assert_eq!(decodes(&probe), expected_decodes, "{name}");
+        }
+        assert!(outputs.iter().all(|pdf| *pdf == outputs[0]));
+        // The identity keys dropped before return, the layout keeps its own
+        // source edges.
+        assert_eq!(Arc::strong_count(&png), 9);
+    }
+
     #[test]
     fn grouped_image_registers_and_uses_xobject() {
         let png = tiny_skia::Pixmap::new(1, 1)
@@ -3428,7 +4075,7 @@ mod tests {
                 width: 3.0,
                 height: 4.0,
             },
-            data: png,
+            data: png.into(),
             content_type: "image/png".to_owned(),
             media_id: MediaId(9),
         };
@@ -3473,7 +4120,7 @@ mod tests {
                 width: 3.0,
                 height: 4.0,
             },
-            data: png,
+            data: png.into(),
             content_type: "image/png".to_owned(),
             media_id: MediaId(10),
         };
@@ -3498,7 +4145,7 @@ mod tests {
             &page,
             PageContentResources {
                 prepared_fonts: &BTreeMap::new(),
-                font_refs: &BTreeMap::new(),
+                font_names: &BTreeMap::new(),
                 image_map: &image_map,
                 alpha_states: &alpha_states,
                 gradients: &gradients,
@@ -3718,23 +4365,14 @@ mod tests {
                     width: 70.0,
                     height: 80.0,
                 },
-                data: vec![1],
+                data: vec![1].into(),
                 content_type: "image/png".to_owned(),
                 media_id: MediaId(1),
             },
         ];
         let page = page_with(elements);
         let prepared_fonts = BTreeMap::from([(font_id, prepared)]);
-        let font_refs = BTreeMap::from([(
-            font_id,
-            (
-                Ref::new(1),
-                Ref::new(2),
-                Ref::new(3),
-                Ref::new(4),
-                Ref::new(5),
-            ),
-        )]);
+        let font_names = BTreeMap::from([(font_id, "F0".to_owned())]);
         let image_map = HashMap::from([((0, 1), 0)]);
         let mut next_ref = 100;
         let page = Arc::new(page);
@@ -3753,7 +4391,7 @@ mod tests {
             &page,
             PageContentResources {
                 prepared_fonts: &prepared_fonts,
-                font_refs: &font_refs,
+                font_names: &font_names,
                 image_map: &image_map,
                 alpha_states: &alpha_states,
                 gradients: &gradients,
@@ -3927,5 +4565,740 @@ mod tests {
         for x in [10, 50, 60] {
             assert!(content.contains(&format!("1 0 0 -1 {x} 20 Tm")));
         }
+    }
+
+    #[test]
+    fn fx305_error_index_and_atomic_output() {
+        use crate::tests::{fx305_expect_parallel, fx305_layout, fx305_panic, fx305_run};
+        use crate::{Fx305Probe, render_to_pdf_checked};
+        let layout = fx305_layout();
+        let (expected, _) = fx305_run(
+            Fx305Probe {
+                force_sequential: true,
+                ..Fx305Probe::default()
+            },
+            || render_to_pdf_checked(&layout).unwrap(),
+        );
+        let (pdf, probe) = fx305_run(Fx305Probe::default(), || {
+            render_to_pdf_checked(&layout).unwrap()
+        });
+        // Leaf indices, skips, XObject and mask allocation and exact bytes
+        // precede the decode activation predicate.
+        assert!(pdf == expected);
+        let text = String::from_utf8_lossy(&pdf);
+        for name in [
+            "/Im0_4 ", "/Im0_6 ", "/Im0_7 ", "/Im1_2 ", "/Im1_3 ", "/Im2_0 ", "/Im3_2 ",
+        ] {
+            assert!(text.contains(name), "missing {name}");
+        }
+        for skipped in ["/Im0_5 ", "/Im0_8 "] {
+            assert!(!text.contains(skipped), "{skipped} must stay skipped");
+        }
+        let decoded = |ordinal: usize, worker: bool| {
+            probe
+                .state
+                .lock()
+                .unwrap()
+                .completed
+                .contains(&("image-decode", ordinal, worker))
+        };
+        // Direct page 0 pairs leaves 4 with 5 and 6 with 7. Page 2 is nested.
+        assert_eq!(decoded(5, true), fx305_expect_parallel());
+        assert_eq!(decoded(7, true), fx305_expect_parallel());
+        // Page 2 leaf 0 repeats page 0 leaf 4. The nested walker resolves
+        // that published identity without a decode job, in every mode.
+        assert!(
+            !decoded(2 << 16, false),
+            "the nested walker resolves page 0 leaf 4's identity without decoding"
+        );
+
+        // Whole-frontier selection for pages, compression and decode.
+        let cases: [(&str, usize, usize); 3] =
+            [("page", 0, 1), ("deflate", 0, 1), ("image-decode", 4, 5)];
+        for (stage, earlier, later) in cases {
+            for force_sequential in [true, false] {
+                let probe = Fx305Probe {
+                    force_sequential,
+                    panic_job: vec![(stage, later)],
+                    panic_consumer: vec![(stage, earlier)],
+                    ..Fx305Probe::default()
+                };
+                let (message, probe) = fx305_panic(probe, || render_to_pdf_checked(&layout));
+                assert_eq!(
+                    message,
+                    Some(format!("fx305 injected consumer panic {stage} {earlier}")),
+                    "{stage} sequential={force_sequential}"
+                );
+                if !force_sequential && fx305_expect_parallel() {
+                    assert!(
+                        probe
+                            .state
+                            .lock()
+                            .unwrap()
+                            .completed
+                            .contains(&(stage, later, true)),
+                        "the later {stage} job really ran and its panic was dropped"
+                    );
+                }
+                // A later panic alone is raised after the earlier frontier.
+                let probe = Fx305Probe {
+                    force_sequential,
+                    panic_job: vec![(stage, later)],
+                    ..Fx305Probe::default()
+                };
+                let (message, probe) = fx305_panic(probe, || render_to_pdf_checked(&layout));
+                assert_eq!(
+                    message,
+                    Some(format!("fx305 injected job panic {stage} {later}"))
+                );
+                let state = probe.state.lock().unwrap();
+                assert!(state.consumed.contains(&(stage, earlier)));
+                assert!(!state.consumed.contains(&(stage, later)));
+            }
+        }
+    }
+
+    #[test]
+    fn fx305_group_page_content_stays_on_caller() {
+        use crate::tests::{fx305_expect_parallel, fx305_layout, fx305_run};
+        use crate::{Fx305Probe, render_to_pdf_checked};
+        // Page 2 holds a group and marked content. The reordered layout puts
+        // that page where it would be the later job of the first pair.
+        let natural = fx305_layout();
+        let mut reordered = natural.clone();
+        reordered.pages = [0, 2, 1, 3]
+            .into_iter()
+            .map(|index| natural.pages[index].clone())
+            .collect();
+        reordered.outlines.clear();
+        // A page whose only container is marked content, without a group.
+        let marked_only = &natural.pages[2].elements[1];
+        assert!(matches!(
+            marked_only,
+            PositionedElement::MarkedContent { .. }
+        ));
+        let mut marked = reordered.clone();
+        marked.pages[1] = Arc::new(PageFrame::new(2, 200.0, 150.0, vec![marked_only.clone()]));
+        for (layout, group_page) in [(&natural, 2), (&reordered, 1), (&marked, 1)] {
+            let (expected, _) = fx305_run(
+                Fx305Probe {
+                    force_sequential: true,
+                    ..Fx305Probe::default()
+                },
+                || render_to_pdf_checked(layout).unwrap(),
+            );
+            let (pdf, probe) = fx305_run(Fx305Probe::default(), || {
+                render_to_pdf_checked(layout).unwrap()
+            });
+            assert!(pdf == expected, "exact bytes before the pairing predicate");
+            let pages = probe
+                .state
+                .lock()
+                .unwrap()
+                .completed
+                .iter()
+                .filter(|(stage, _, _)| *stage == "page")
+                .map(|(_, ordinal, worker)| (*ordinal, *worker))
+                .collect::<BTreeSet<_>>();
+            let parallel = fx305_expect_parallel();
+            // A group page and its would-be partner complete on the caller.
+            assert!(pages.contains(&(group_page, false)), "{pages:?}");
+            assert!(!pages.contains(&(group_page, true)), "{pages:?}");
+            let expected_pages = if group_page == 2 {
+                // Flat pages 0 and 1 pair. Page 3's only partner is page 2.
+                BTreeSet::from([(0, false), (1, parallel), (2, false), (3, false)])
+            } else {
+                // Page 0's partner is the group page. Flat pages 2 and 3 pair.
+                BTreeSet::from([(0, false), (1, false), (2, false), (3, parallel)])
+            };
+            assert_eq!(pages, expected_pages);
+        }
+    }
+
+    /// Two real Carlito faces on every text carrier: direct and grouped
+    /// `Text`, `MultilingualText` direct and inside marked content, an empty
+    /// run and a second page. Layout IDs are relabelled to `regular`/`bold`.
+    fn fx306_carrier_layout(regular: FontId, bold: FontId, fonts: Vec<FontData>) -> LayoutResult {
+        let mut manager = oxml_layout::FontManager::new_deterministic().unwrap();
+        let shaping_regular = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let shaping_bold = manager.resolve_font(Some("Carlito"), true, false).unwrap();
+        let text = |label: FontId, value: &str, y: f64| {
+            let source = if label == regular {
+                shaping_regular
+            } else {
+                shaping_bold
+            };
+            let shaped = manager.shape_text(source, value, 10.0).unwrap();
+            PositionedElement::Text(GlyphRun {
+                origin: Point { x: 8.0, y },
+                font_id: label,
+                font_size: 10.0,
+                glyph_ids: shaped.glyph_ids,
+                advances: shaped.advances,
+                text: value.into(),
+                source: None,
+                color: Color::BLACK,
+                bold: label == bold,
+                italic: false,
+                field_kind: None,
+                field_source: None,
+                tab_aligned: None,
+                note: None,
+                note_reference_source: None,
+            })
+        };
+        let mut rich = multilingual_run("Rich", 0, Point { x: 8.0, y: 60.0 }, None);
+        rich.font_id = bold;
+        let mut deep = multilingual_run("Deep", 0, Point { x: 8.0, y: 80.0 }, None);
+        deep.font_id = regular;
+        let mut empty = text(regular, "", 90.0);
+        if let PositionedElement::Text(run) = &mut empty {
+            run.glyph_ids.clear();
+            run.advances.clear();
+        }
+        let page0 = vec![
+            group(
+                Transform::IDENTITY,
+                vec![
+                    text(regular, "Alpha", 20.0),
+                    PositionedElement::MarkedContent {
+                        structure: None,
+                        children: vec![text(bold, "Bravo", 40.0)],
+                    },
+                ],
+            ),
+            PositionedElement::MultilingualText(rich),
+            empty,
+        ];
+        let page1 = vec![
+            PositionedElement::MarkedContent {
+                structure: None,
+                children: vec![PositionedElement::MultilingualText(deep)],
+            },
+            text(bold, "Charlie", 30.0),
+        ];
+        LayoutResult::new(
+            vec![page_with(page0).into(), page_with(page1).into()],
+            fonts,
+            None,
+            Vec::new(),
+        )
+    }
+
+    #[test]
+    fn fx306_dense_names_bind_every_text_carrier() {
+        use crate::tests::{fx306_pages, fx306_tf_names};
+        let mut manager = oxml_layout::FontManager::new_deterministic().unwrap();
+        let regular = manager.resolve_font(Some("Carlito"), false, false).unwrap();
+        let bold = manager.resolve_font(Some("Carlito"), true, false).unwrap();
+        let data = manager.all_font_data();
+        let font = |id: FontId, label: u32| {
+            let mut font = data.iter().find(|font| font.id == id).unwrap().clone();
+            font.id = FontId(label);
+            font
+        };
+        let broken = |label: u32| FontData {
+            id: FontId(label),
+            family: "Broken".to_owned(),
+            data: Arc::from(&b"not a font"[..]),
+            face_index: 0,
+            bold: false,
+            italic: false,
+            variations: vec![],
+            synthetic_bold: false,
+            synthetic_italic: false,
+        };
+        // Content with each resource name replaced by the font it binds.
+        let painted = |pages: &[(String, Vec<(String, String)>)]| {
+            pages
+                .iter()
+                .map(|(content, fonts)| {
+                    content
+                        .split_whitespace()
+                        .map(|token| {
+                            fonts
+                                .iter()
+                                .find(|(name, _)| name == token)
+                                .map_or(token, |(_, base)| base.as_str())
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" ")
+                })
+                .collect::<Vec<_>>()
+        };
+        let render = |layout: &LayoutResult| crate::render_to_pdf_checked(layout);
+
+        // IDs already equal to their layout order, so old and dense names agree.
+        let dense =
+            fx306_carrier_layout(FontId(0), FontId(1), vec![font(regular, 0), font(bold, 1)]);
+        let expected = fx306_pages(&render(&dense).unwrap());
+        assert_eq!(painted(&expected).len(), 2);
+        let sparse = fx306_carrier_layout(
+            FontId(42),
+            FontId(9),
+            vec![font(regular, 42), font(bold, 9)],
+        );
+        // An earlier invalid 42 shadowed by a valid last source allocates
+        // duplicate references, and an unused invalid 7 is not an error.
+        let duplicate = fx306_carrier_layout(
+            FontId(42),
+            FontId(9),
+            vec![broken(42), font(bold, 9), font(regular, 42), broken(7)],
+        );
+        for (label, layout) in [("sparse", &sparse), ("duplicate", &duplicate)] {
+            let pdf = render(layout).unwrap();
+            let pages = fx306_pages(&pdf);
+            // Semantic success first: every Tf name is bound on its page, and
+            // each binding paints the same glyphs with the same face.
+            for (content, fonts) in &pages {
+                let names = fx306_tf_names(content);
+                assert!(!names.is_empty(), "{label}");
+                for name in names {
+                    assert!(
+                        fonts.iter().any(|(bound, _)| *bound == name),
+                        "{label} {name} is unbound"
+                    );
+                }
+            }
+            assert_eq!(painted(&pages), painted(&expected), "{label} paint");
+            // Dense names in first layout order, bound in both dictionaries
+            // and both emitters exactly as the dense layout binds them.
+            for ((content, fonts), (expected_content, expected_fonts)) in
+                pages.iter().zip(&expected)
+            {
+                let mut fonts = fonts.clone();
+                fonts.sort();
+                let mut expected_fonts = expected_fonts.clone();
+                expected_fonts.sort();
+                assert_eq!(fonts, expected_fonts, "{label} dictionary");
+                assert_eq!(
+                    fonts,
+                    vec![
+                        ("/F0".to_owned(), "Carlito".to_owned()),
+                        ("/F1".to_owned(), "Carlito-Bold".to_owned())
+                    ],
+                    "{label}"
+                );
+                assert_eq!(content, expected_content, "{label} content");
+            }
+        }
+
+        // Old source selection and first-error order stay ahead of naming.
+        let selected_invalid = fx306_carrier_layout(
+            FontId(42),
+            FontId(9),
+            vec![font(regular, 42), font(bold, 9), broken(42)],
+        );
+        assert!(matches!(
+            render(&selected_invalid),
+            Err(crate::PdfError::MissingEmbeddedFont { font_id: 42 })
+        ));
+        let missing = fx306_carrier_layout(FontId(42), FontId(9), vec![font(regular, 42)]);
+        assert!(matches!(
+            render(&missing),
+            Err(crate::PdfError::MissingEmbeddedFont { font_id: 9 })
+        ));
+        assert!(crate::render_to_pdf(&missing).is_empty());
+    }
+
+    /// Per page `/Im` names and references, then colour XObjects, soft masks,
+    /// raw image streams and predictor streams.
+    type Fx306Structure = (Vec<Vec<(String, u32)>>, usize, usize, usize, usize);
+
+    /// Mode name, whether the window was on, the PDF, completed decode and
+    /// deflate jobs, identity work and predictor proof work.
+    type Fx306Run = (
+        &'static str,
+        bool,
+        Vec<u8>,
+        usize,
+        usize,
+        [usize; 5],
+        [usize; 4],
+    );
+
+    /// Image structure of a complete PDF: per page, each `/Im` name and the
+    /// XObject reference it resolves to, then the counts of colour XObjects,
+    /// soft masks, raw FlateDecode image streams and predictor streams.
+    fn fx306_image_structure(pdf: &[u8]) -> Fx306Structure {
+        use crate::tests::{fx306_pdf_objects, fx306_refs};
+        let objects = fx306_pdf_objects(pdf);
+        let masks = objects
+            .values()
+            .filter_map(|(dict, _)| dict.split("/SMask ").nth(1).map(fx306_refs))
+            .map(|refs| refs[0])
+            .collect::<BTreeSet<_>>();
+        let images = objects
+            .iter()
+            .filter(|(_, (dict, _))| dict.contains("/Subtype /Image"))
+            .collect::<Vec<_>>();
+        let colour = images
+            .iter()
+            .filter(|(number, _)| !masks.contains(number))
+            .count();
+        let raw = images
+            .iter()
+            .filter(|(_, (dict, _))| {
+                dict.contains("/FlateDecode") && !dict.contains("/DecodeParms")
+            })
+            .count();
+        let predictor = images
+            .iter()
+            .filter(|(_, (dict, _))| dict.contains("/Predictor 15"))
+            .count();
+        let tree = objects
+            .values()
+            .find(|(dict, _)| dict.contains("/Type /Pages"))
+            .unwrap();
+        let kids = tree.0.split("/Kids").nth(1).unwrap();
+        let pages = fx306_refs(&kids[..kids.find(']').unwrap()])
+            .into_iter()
+            .map(|page| {
+                let dict = &objects[&page].0;
+                let Some(xobjects) = dict.split("/XObject <<").nth(1) else {
+                    return Vec::new();
+                };
+                let xobjects = &xobjects[..xobjects.find(">>").unwrap()];
+                let tokens = xobjects.split_whitespace().collect::<Vec<_>>();
+                tokens
+                    .chunks(4)
+                    .map(|entry| (entry[0].to_owned(), entry[1].parse().unwrap()))
+                    .collect()
+            })
+            .collect();
+        (pages, colour, masks.len(), raw, predictor)
+    }
+
+    /// Render in each mode: window off, the default probe and worker creation
+    /// failure.
+    fn fx306_modes(layout: &LayoutResult) -> Vec<Fx306Run> {
+        use crate::Fx305Probe;
+        use crate::tests::{fx305_expect_parallel, fx305_run};
+        let parallel = fx305_expect_parallel();
+        [
+            (
+                "window off",
+                Fx305Probe {
+                    force_sequential: true,
+                    ..Fx305Probe::default()
+                },
+                false,
+            ),
+            ("window on", Fx305Probe::default(), parallel),
+            (
+                "fail spawn",
+                Fx305Probe {
+                    fail_spawn: true,
+                    ..Fx305Probe::default()
+                },
+                false,
+            ),
+        ]
+        .into_iter()
+        .map(|(name, probe, window_on)| {
+            FX306_IDENTITY_WORK.with(|work| work.set([0; 5]));
+            image::FX306_PROOF_WORK.with(|work| work.set([0; 4]));
+            let (pdf, probe) = fx305_run(probe, || crate::render_to_pdf_checked(layout).unwrap());
+            let state = probe.state.lock().unwrap();
+            let jobs = |stage: &str| {
+                state
+                    .completed
+                    .iter()
+                    .filter(|(done, _, _)| *done == stage)
+                    .count()
+            };
+            (
+                name,
+                window_on,
+                pdf,
+                jobs("image-decode"),
+                jobs("deflate"),
+                FX306_IDENTITY_WORK.with(std::cell::Cell::get),
+                image::FX306_PROOF_WORK.with(std::cell::Cell::get),
+            )
+        })
+        .collect()
+    }
+
+    fn fx306_image(
+        x: f64,
+        data: impl Into<Arc<[u8]>>,
+        content_type: &str,
+        id: Option<u64>,
+    ) -> PositionedElement {
+        let data = data.into();
+        PositionedElement::Image {
+            rect: Rect {
+                x,
+                y: 40.0,
+                width: 30.0,
+                height: 20.0,
+            },
+            media_id: id.map_or_else(|| MediaId::from_bytes(&data), MediaId),
+            data,
+            content_type: content_type.to_owned(),
+        }
+    }
+
+    #[test]
+    fn fx306_image_dedup_is_exact() {
+        use crate::tests::{fx305_broken_png, fx305_rgba_png};
+        let a = fx305_rgba_png(5, 4, 3);
+        // Same dimensions, different bytes.
+        let b = fx305_rgba_png(5, 4, 4);
+        // One MediaId on two different payloads.
+        let (c1, c2) = (fx305_rgba_png(3, 3, 21), fx305_rgba_png(3, 3, 22));
+        let broken = fx305_broken_png();
+        let pages = vec![
+            // Direct: A, B, a first-invalid occurrence, A under another MediaId.
+            vec![
+                fx306_image(5.0, a.clone(), "image/png", None),
+                fx306_image(40.0, b.clone(), "image/png", None),
+                fx306_image(75.0, broken.clone(), "image/png", None),
+                fx306_image(110.0, a.clone(), "image/png", Some(901)),
+            ],
+            // Direct: A under another MIME, then C1 and C2 sharing MediaId 77,
+            // then the invalid image again.
+            vec![
+                fx306_image(5.0, a.clone(), "image/x-png", None),
+                fx306_image(40.0, c1.clone(), "image/png", Some(77)),
+                fx306_image(75.0, c2.clone(), "image/png", Some(77)),
+                fx306_image(110.0, broken.clone(), "image/png", None),
+            ],
+            // Nested: repeats of A and C1 on the walker.
+            vec![group(
+                Transform::IDENTITY,
+                vec![
+                    fx306_image(5.0, a.clone(), "image/png", None),
+                    fx306_image(40.0, c1.clone(), "image/png", Some(77)),
+                ],
+            )],
+            // Direct: an empty image, then A alone as the last unpaired.
+            vec![
+                fx306_image(5.0, Vec::new(), "image/png", None),
+                fx306_image(40.0, a.clone(), "image/png", None),
+            ],
+        ];
+        let layout = LayoutResult::new(
+            pages
+                .into_iter()
+                .map(|elements| page_with(elements).into())
+                .collect(),
+            Vec::new(),
+            None,
+            Vec::new(),
+        );
+        let runs = fx306_modes(&layout);
+        let expected = runs[0].2.clone();
+        for (name, window_on, pdf, decodes, _, work, _) in &runs {
+            // Exact output and placements first.
+            assert!(*pdf == expected, "{name} output equals window off");
+            let (pages, colour, masks, raw, _) = fx306_image_structure(pdf);
+            let name_of = |page: usize, image: &str| {
+                pages[page]
+                    .iter()
+                    .find(|(bound, _)| bound == image)
+                    .map(|(_, reference)| *reference)
+            };
+            let names = pages
+                .iter()
+                .map(|page| {
+                    page.iter()
+                        .map(|(image, _)| image.clone())
+                        .collect::<Vec<_>>()
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                names,
+                vec![
+                    vec!["/Im0_0", "/Im0_1", "/Im0_3"],
+                    vec!["/Im1_0", "/Im1_1", "/Im1_2"],
+                    vec!["/Im2_0", "/Im2_1"],
+                    vec!["/Im3_1"],
+                ],
+                "{name} every successful placement keeps its own name"
+            );
+            let first_a = name_of(0, "/Im0_0");
+            for (page, image) in [(0, "/Im0_3"), (2, "/Im2_0"), (3, "/Im3_1")] {
+                assert_eq!(name_of(page, image), first_a, "{name} {image} is A");
+            }
+            assert_eq!(name_of(2, "/Im2_1"), name_of(1, "/Im1_1"), "{name} C1");
+            let distinct = [
+                first_a,
+                name_of(0, "/Im0_1"),
+                name_of(1, "/Im1_0"),
+                name_of(1, "/Im1_1"),
+                name_of(1, "/Im1_2"),
+            ]
+            .into_iter()
+            .collect::<BTreeSet<_>>();
+            assert_eq!(distinct.len(), 5, "{name} A, B, A as x-png, C1 and C2");
+            assert_eq!((colour, masks, raw), (5, 5, 10), "{name}");
+            // Then the work: the invalid image decodes at both occurrences,
+            // repeats decode only on window pairs, one full comparison per
+            // exact repeat. Every occurrence here owns a new allocation.
+            let expected_decodes = if *window_on { 8 } else { 7 };
+            assert_eq!(*decodes, expected_decodes, "{name} decodes");
+            assert_eq!(work[FX306_FULL_COMPARISONS], 4, "{name} {work:?}");
+            assert_eq!(work[FX306_ENROLLMENTS], 5, "{name} {work:?}");
+            assert_eq!(work[FX306_DECLINED_ENROLLMENTS], 0, "{name} {work:?}");
+            assert_eq!(work[FX306_LINEAR_CANDIDATES], 0, "{name} {work:?}");
+        }
+
+        // A forced digest collision still separates every identity by full
+        // comparison and produces the same bytes.
+        FX306_FORCE_DIGEST.with(|digest| digest.set(Some(7)));
+        let collided = fx306_modes(&layout);
+        FX306_FORCE_DIGEST.with(|digest| digest.set(None));
+        for (name, _, pdf, _, _, _, _) in &collided {
+            assert!(*pdf == expected, "{name} collision output");
+        }
+        assert_eq!(collided[0].5[FX306_FULL_COMPARISONS], 18);
+
+        // Declining the first owner's enrollment discards the whole index.
+        // Other identities interleave, then A repeats. Every later lookup
+        // searches all entries in order, finds A first and decodes nothing
+        // extra, so a partial index cannot report a false miss.
+        FX306_DECLINE_ENROLL.with(|entry| entry.set(Some(0)));
+        let declined = fx306_modes(&layout);
+        FX306_DECLINE_ENROLL.with(|entry| entry.set(None));
+        for ((name, _, pdf, decodes, _, work, _), enabled) in declined.iter().zip(&runs) {
+            assert!(*pdf == expected, "{name} declined index output");
+            assert_eq!(*decodes, enabled.3, "{name} no decode for enrollment");
+            assert_eq!(work[FX306_DECLINED_ENROLLMENTS], 1, "{name} {work:?}");
+            assert_eq!(work[FX306_ENROLLMENTS], 0, "{name} {work:?}");
+            assert!(work[FX306_LINEAR_CANDIDATES] > 0, "{name} {work:?}");
+            // Linear search compares every same-MIME, same-route entry, so it
+            // can do more work than the buckets. It is not a constant-time claim.
+            assert!(work[FX306_FULL_COMPARISONS] > 4, "{name} {work:?}");
+        }
+        assert_eq!(declined[0].5[FX306_FULL_COMPARISONS], 18);
+
+        // A repeat that shares the owner's encoded Arc hits with no byte
+        // comparison. Equal bytes in a new allocation hit after exactly one.
+        let shared: Arc<[u8]> = a.clone().into();
+        let layout = LayoutResult::new(
+            vec![
+                page_with(vec![
+                    fx306_image(5.0, Arc::clone(&shared), "image/png", None),
+                    fx306_image(40.0, Arc::clone(&shared), "image/png", None),
+                    fx306_image(75.0, a.clone(), "image/png", None),
+                ])
+                .into(),
+            ],
+            Vec::new(),
+            None,
+            Vec::new(),
+        );
+        let runs = fx306_modes(&layout);
+        for (name, _, pdf, _, _, work, _) in &runs {
+            assert!(*pdf == runs[0].2, "{name} Arc leg output equals window off");
+            let (pages, colour, masks, _, _) = fx306_image_structure(pdf);
+            let owners = pages[0].iter().map(|(_, reference)| *reference);
+            assert_eq!(owners.collect::<BTreeSet<_>>().len(), 1, "{name}");
+            assert_eq!((pages[0].len(), colour, masks), (3, 1, 1), "{name}");
+            assert_eq!(work[FX306_FULL_COMPARISONS], 1, "{name} {work:?}");
+        }
+    }
+
+    /// A qualified 8-bit RGB PNG, filter 0 rows, whose pixels depend on `seed`.
+    fn fx306_rgb_png(width: u32, height: u32, seed: u8) -> Vec<u8> {
+        let chunk = |png: &mut Vec<u8>, kind: &[u8; 4], body: &[u8]| {
+            png.extend_from_slice(&(body.len() as u32).to_be_bytes());
+            png.extend_from_slice(kind);
+            png.extend_from_slice(body);
+            png.extend_from_slice(&[0, 0, 0, 0]);
+        };
+        let mut ihdr = Vec::new();
+        ihdr.extend_from_slice(&width.to_be_bytes());
+        ihdr.extend_from_slice(&height.to_be_bytes());
+        ihdr.extend_from_slice(&[8, 2, 0, 0, 0]);
+        let mut raw = Vec::new();
+        for y in 0..height {
+            raw.push(0);
+            for x in 0..width {
+                let base = seed.wrapping_add((x * 13 + y * 7) as u8);
+                raw.extend_from_slice(&[base, base.wrapping_mul(5), 200 - (x as u8 % 100)]);
+            }
+        }
+        let mut png = b"\x89PNG\r\n\x1a\n".to_vec();
+        chunk(&mut png, b"IHDR", &ihdr);
+        chunk(
+            &mut png,
+            b"IDAT",
+            &miniz_oxide::deflate::compress_to_vec_zlib(&raw, 6),
+        );
+        chunk(&mut png, b"IEND", &[]);
+        png
+    }
+
+    #[test]
+    fn fx306_count_real_completed_work() {
+        use crate::tests::fx305_layout;
+        // Each leg checks its output and placements first, then records its
+        // work. The work of every leg is compared once at the end, so an old
+        // source shows each leg's counts rather than stopping at the first.
+        let mut observed = Vec::new();
+        let mut expected = Vec::new();
+
+        // The F-X305 fixture: A, a broken PNG, JPEG 9 and B on direct page 0,
+        // B and JPEG 40 on direct page 1, A nested on page 2, A alone on
+        // direct page 3. Seven drawn placements, four identities in every mode.
+        let runs = fx306_modes(&fx305_layout());
+        for (name, window_on, pdf, decodes, _, _, _) in &runs {
+            assert!(*pdf == runs[0].2, "F-X305 {name} output equals window off");
+            let (pages, colour, masks, raw, predictor) = fx306_image_structure(pdf);
+            assert_eq!(
+                pages.iter().map(Vec::len).sum::<usize>(),
+                7,
+                "F-X305 {name} placements"
+            );
+            let images = String::from_utf8_lossy(pdf)
+                .matches("/Subtype /Image")
+                .count();
+            // XObjects, soft masks, raw image compressions, predictor streams,
+            // image objects and completed decodes.
+            observed.push(format!(
+                "F-X305 {name} {:?}",
+                (colour, masks, raw, predictor, images, *decodes)
+            ));
+            let decodes = if *window_on { 6 } else { 5 };
+            expected.push(format!("F-X305 {name} {:?}", (4, 2, 4, 0, 6, decodes)));
+        }
+
+        // The repeated logo: one qualified RGB PNG drawn twice on each of four
+        // direct pages and once nested on a fifth. No text, so every deflate
+        // job is an image compression.
+        let logo = fx306_rgb_png(12, 6, 9);
+        let image = |x: f64| fx306_image(x, logo.clone(), "image/png", None);
+        let mut pages = (0..4)
+            .map(|_| page_with(vec![image(5.0), image(60.0)]).into())
+            .collect::<Vec<_>>();
+        pages.push(page_with(vec![group(Transform::IDENTITY, vec![image(10.0)])]).into());
+        let layout = LayoutResult::new(pages, Vec::new(), None, Vec::new());
+        let runs = fx306_modes(&layout);
+        for (name, window_on, pdf, decodes, deflates, _, proofs) in &runs {
+            assert!(*pdf == runs[0].2, "logo {name} output equals window off");
+            let (pages, colour, masks, raw, predictor) = fx306_image_structure(pdf);
+            assert_eq!(
+                pages.iter().map(Vec::len).sum::<usize>(),
+                9,
+                "logo {name} placements"
+            );
+            // XObjects, soft masks, raw image compressions read from the
+            // structure and from the deflate jobs, predictor streams,
+            // completed decodes, then proof attempts, qualified proofs,
+            // inflated bytes and reconstructed rows.
+            observed.push(format!(
+                "logo {name} {:?}",
+                (colour, masks, raw, *deflates, predictor, *decodes, *proofs)
+            ));
+            let decodes = if *window_on { 8 } else { 1 };
+            expected.push(format!(
+                "logo {name} {:?}",
+                (1, 0, 0, 0, 1, decodes, [1, 1, 6 * (1 + 12 * 3), 6])
+            ));
+        }
+        assert_eq!(observed, expected);
     }
 }

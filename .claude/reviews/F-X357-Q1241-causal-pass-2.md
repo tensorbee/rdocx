@@ -1,0 +1,15 @@
+# F-X357 Q1241 causal pass 2
+
+Defects: 1 existing Q1241 fixture-context error, now causally established. Product defects: 0 established. Smells: 0. Nitpicks: 0.
+
+Read the passive source2 HANDOVER first. Independently authenticated all nine source payloads in manifest `da1c6209b46e29e36edb4be781314dbe37c7677913e8704a146c1d3cd691a663` and all28 Native14 payloads in manifest `a4f242eddb076ae70564980b7dde1245742ff4623253c2a239afa65849d9250d`. Actual LIB71532 and CAT71574 exit0, BODY71581 exits101. All three start, direct-wait receipts and exact229-role guard records join RESULTS. Product and predicates remain unchanged. This diagnostic is not a repaired positive or Green epoch.
+
+At `.claude/scratch/F-X357-Q1241-completion-diagnostic-native14-results-20261128/BODY1.stderr:1`, the actual empty-case diagnostic records both old and observed Results as InvalidValue undeclared prefix w. Prefixes contain only bare w. The separately captured emitted snapshot really resolves w to Word. Actual slot0/current2, cursor0, completedNone and pendingfalse confirm that required writer admission fails before observation or output. The preserved assertion then fails at `crates/rdocx-oxml/src/styles.rs:9433`.
+
+The test's inherited prefixes at `styles.rs:9330` supply a name hint without its required encoded namespace entry. Its first raw leaf has w:ilvl/w:val and no local declaration. Existing `crates/rdocx-oxml/src/numbering.rs:667` extracts bindings only through split_namespace_binding. The validator at numbering.rs:1008 tests each qualified root/attribute against that actual binding list and rejects undeclared w before the observed writer callback. The observation's borrowed parent snapshot does not replace this independent required writer argument. Matching Err values satisfied the parity assertion, but cannot satisfy the intended successful completion premise.
+
+Correct only the test's inherited operand using the existing numbering.rs:629 namespace_binding helper for the actual w/Word declaration, alongside its existing Word-name hint. Require explicit ordinary and observed Result premises per case before interpreting completed. Preserve deliberately unbound and other refusal cases with independently expected errors. Keep all completion, byte parity, namespace attribute, tail/trivia, unclosed, pending and old-IO-priority assertions. Do not relax the production validator, consult an ambient scope, mint Source or reinterpret a failed required write as a successful owner.
+
+The nine public producer cases and eleven untrusted-cache controls from Native13 retain their bounded observed successes. The ten later direct-completion cases and IO-priority check remain unvisited in this diagnostic. A corrected-input actual qualification is required. Full165/23, B1, strict/scoped/full microscope, remaining producer paths and final riders remain pending.
+
+Only this report was written. No source, plan, scratch, Git, target, compiler, runtime or process operation occurred during review.

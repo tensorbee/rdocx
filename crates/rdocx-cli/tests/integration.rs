@@ -792,7 +792,7 @@ fn text_views_read_comments_but_conversions_leave_them_out() {
     }
     assert_eq!(
         fs::read_to_string(&markdown).unwrap(),
-        "Reviewed text\n\n---\n\n**header** (/word/header1.xml)\n\nHead <b> & co\n\n"
+        "Reviewed text\n\n---\n\n**header** (/word/header1.xml)\n\nHead \\<b> & co\n\n"
     );
     let html = fs::read_to_string(&html).unwrap();
     assert!(
@@ -803,6 +803,197 @@ fn text_views_read_comments_but_conversions_leave_them_out() {
         "{html}"
     );
     assert!(!html.contains("Check this"), "{html}");
+}
+
+/// F-X324: story text and part names in converted Markdown are escaped as the
+/// body writer escapes its own text, so a header cannot inject Markdown or raw
+/// HTML. Plain text and HTML conversion keep the raw text.
+#[test]
+fn markdown_conversion_escapes_story_text_and_part_names_as_the_body_does() {
+    const LINES: [&str; 15] = [
+        "*bold*",
+        "[link](x)",
+        "<img src=x onerror=alert(1)>",
+        "# heading",
+        "- item",
+        "`code`",
+        "1. one",
+        "> quote",
+        "~~strike~~",
+        "_under_",
+        r"back\slash",
+        "![img](x)",
+        "+ plus",
+        "===",
+        "Plain text, with commas. And (parens) & ampersand 100% fine!",
+    ];
+    let temp = TempWorkspace::new("markdown-story-escaping");
+    let input = temp.path.join("stories.docx");
+    let mut document = fixture_document(&LINES);
+    document.set_header("HEADER-SEED");
+    document.set_footer("FOOTER-SEED");
+    document.save(&input).unwrap();
+    let mut story = String::new();
+    for line in LINES {
+        let text = line
+            .replace('&', "&amp;")
+            .replace('<', "&lt;")
+            .replace('>', "&gt;");
+        story.push_str(&format!(
+            r#"<w:p><w:r><w:t xml:space="preserve">{text}</w:t></w:r></w:p>"#
+        ));
+    }
+    story.push_str(r#"<w:p><w:r><w:t>safe</w:t></w:r><w:r><w:br/></w:r><w:r><w:t xml:space="preserve"># second line</w:t></w:r></w:p>"#);
+    // Story text is trimmed before it is escaped, so four leading spaces
+    // cannot hide a block marker from the escaper. The body writer keeps
+    // such a line as indented code, so the paragraph is in the stories only.
+    story.push_str(
+        r#"<w:p><w:r><w:t xml:space="preserve">    # four space heading</w:t></w:r></w:p>"#,
+    );
+    let header = header_part_name(&input);
+    let renamed = "/word/h*e*a_d_~~er~~+(x).xml";
+    let mut package = OpcPackage::open(&input).unwrap();
+    for (seed, part) in [
+        ("HEADER-SEED", header.clone()),
+        ("FOOTER-SEED", "/word/footer1.xml".to_owned()),
+    ] {
+        let xml = String::from_utf8(package.get_part(&part).unwrap().to_vec()).unwrap();
+        let at = xml.find(seed).unwrap();
+        let start = xml[..at].rfind("<w:p>").unwrap();
+        let end = at + xml[at..].find("</w:p>").unwrap() + "</w:p>".len();
+        let mut edited = xml.clone();
+        edited.replace_range(start..end, &story);
+        package.set_part(&part, edited.into_bytes());
+    }
+    let header_xml = package.get_part(&header).unwrap().to_vec();
+    package.remove_part(&header).unwrap();
+    package.set_part(renamed, header_xml);
+    package.content_types.add_override(
+        renamed,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let relationships = package.get_or_create_part_rels("/word/document.xml");
+    for relationship in &mut relationships.items {
+        if relationship.target == header.trim_start_matches("/word/") {
+            relationship.target = renamed.trim_start_matches("/word/").to_owned();
+        }
+    }
+    package.save(&input).unwrap();
+
+    let markdown_path = temp.path.join("stories.md");
+    let html_path = temp.path.join("stories.html");
+    for (format, path) in [("md", &markdown_path), ("html", &html_path)] {
+        let output = cli(&[
+            "convert",
+            path_text(&input),
+            "--to",
+            format,
+            "-o",
+            path_text(path),
+        ]);
+        assert_success(&output, "convert");
+    }
+    let markdown = fs::read_to_string(&markdown_path).unwrap();
+    let escaped = [
+        r"\*bold\*",
+        r"\[link\](x)",
+        r"\<img src=x onerror=alert(1)>",
+        r"\# heading",
+        r"\- item",
+        r"\`code\`",
+        r"1\. one",
+        r"\> quote",
+        r"\~\~strike\~\~",
+        r"\_under\_",
+        r"back\\slash",
+        r"!\[img\](x)",
+        r"\+ plus",
+        r"\===",
+        "Plain text, with commas. And (parens) & ampersand 100% fine!",
+        "safe\n\\# second line",
+        r"\# four space heading",
+    ];
+    let body = escaped[..LINES.len()].join("\n\n");
+    let story = escaped.join("\n\n");
+    // The body writer's own output is the reference, and each story part
+    // repeats it line for line.
+    assert_eq!(
+        markdown,
+        format!(
+            "{body}\n\n---\n\n\
+             **header** (/word/h\\*e\\*a\\_d\\_\\~\\~er\\~\\~+(x).xml)\n\n{story}\n\n\
+             **footer** (/word/footer1.xml)\n\n{story}\n\n"
+        )
+    );
+
+    // HTML escapes for HTML only, and the plain text view keeps the raw text.
+    let html = fs::read_to_string(&html_path).unwrap();
+    assert!(
+        html.contains(
+            "<p><strong>header</strong> (/word/h*e*a_d_~~er~~+(x).xml)</p>\n<p>*bold*</p>\n<p>[link](x)</p>\n\
+             <p>&lt;img src=x onerror=alert(1)&gt;</p>\n<p># heading</p>"
+        ),
+        "{html}"
+    );
+    let plain = cli(&["text", path_text(&input)]);
+    assert_success(&plain, "plain text");
+    assert!(
+        String::from_utf8(plain.stdout)
+            .unwrap()
+            .contains("---\n*bold*\n[link](x)\n<img src=x onerror=alert(1)>\n# heading\n- item\n"),
+        "plain text keeps the raw story text"
+    );
+}
+
+/// F-X330: story text and part names take the body writer's escaping through
+/// `escape_markdown_text`, so a header cannot start a block or a table after
+/// a carriage return, or code after a blank line, and a part name holding a
+/// reference is shown as written.
+#[test]
+fn markdown_story_line_endings_and_delimiter_rows_keep_document_text() {
+    let temp = TempWorkspace::new("markdown-story-line-endings");
+    let input = temp.path.join("stories.docx");
+    let mut document = fixture_document(&["Body"]);
+    document.set_header("HEADER-SEED");
+    document.save(&input).unwrap();
+    let header = header_part_name(&input);
+    let mut package = OpcPackage::open(&input).unwrap();
+    let xml = String::from_utf8(package.get_part(&header).unwrap().to_vec()).unwrap();
+    assert_eq!(xml.matches(">HEADER-SEED<").count(), 1);
+    let xml = xml.replace(
+        "<w:t>HEADER-SEED</w:t></w:r>",
+        r#"<w:t xml:space="preserve">safe&#13;# heading&#13;- item</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">c|d&#13;&#10;:-|-:</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">A | B</w:t></w:r></w:p><w:p><w:r><w:t>a</w:t></w:r><w:r><w:br/></w:r><w:r><w:br/></w:r><w:r><w:t xml:space="preserve">    code</w:t></w:r>"#,
+    );
+    package.remove_part(&header).unwrap();
+    let renamed = "/word/h&lt;b&gt;.xml";
+    package.set_part(renamed, xml.into_bytes());
+    package.content_types.add_override(
+        renamed,
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+    );
+    let relationships = package.get_or_create_part_rels("/word/document.xml");
+    for relationship in &mut relationships.items {
+        if relationship.target == header.trim_start_matches("/word/") {
+            relationship.target = renamed.trim_start_matches("/word/").to_owned();
+        }
+    }
+    package.save(&input).unwrap();
+
+    let markdown_path = temp.path.join("stories.md");
+    let output = cli(&[
+        "convert",
+        path_text(&input),
+        "--to",
+        "md",
+        "-o",
+        path_text(&markdown_path),
+    ]);
+    assert_success(&output, "convert");
+    assert_eq!(
+        fs::read_to_string(&markdown_path).unwrap(),
+        "Body\n\n---\n\n**header** (/word/h\\&lt;b\\&gt;.xml)\n\n\
+         safe\r\\# heading\r\\- item\n\nc|d\r\n\\:-|-:\n\nA | B\n\na\n\n&#32;   code\n\n"
+    );
 }
 
 #[test]
@@ -5256,11 +5447,102 @@ fn comment_move_outputs_reopen_with_unchanged_thread() {
         reopened.comment_anchor_text(id).unwrap().as_deref(),
         Some("TARGET")
     );
+    assert_eq!(
+        reopened.comment_anchor_text(id + 1).unwrap().as_deref(),
+        Some("TARGET"),
+        "CLI must move the existing reply with its root"
+    );
     assert_eq!(reopened.comments().len(), 2);
     assert_eq!(reopened.comments()[0].id(), id);
     assert_eq!(reopened.comments()[0].resolved(), Some(true));
     assert_eq!(reopened.comments()[1].parent_id(), Some(id));
     assert_eq!(fs::read(&input).unwrap(), before);
+}
+
+#[test]
+fn fx292_shared_reporter_move_survives_original_source_deletion() {
+    let workspace = TempWorkspace::new("fx292-thread-move");
+    let input = workspace.path.join("input.docx");
+    let output = workspace.path.join("output.docx");
+    let source = if let Some(path) = std::env::var_os("RDOCX_FX292_SHARED_INPUT") {
+        fs::read(path).unwrap()
+    } else {
+        let mut document = Document::new();
+        document.add_paragraph("Keep the bearing positions here.");
+        document.add_paragraph("The bearing at pier 2 moved about 12 mm.");
+        let root = document
+            .add_comment_on_text("about 12 mm", 0, "R", None, "Which reference?", None)
+            .unwrap();
+        assert_eq!(
+            document
+                .reply_to(root, "A", "The 2019 survey marks.")
+                .unwrap(),
+            1
+        );
+        document.to_bytes().unwrap()
+    };
+    fs::write(&input, &source).unwrap();
+    fs::write(&output, b"unchanged output sentinel").unwrap();
+    let bad = cli(&[
+        "comment",
+        "move",
+        path_text(&input),
+        "999",
+        "--text",
+        "bearing positions",
+        "-o",
+        path_text(&output),
+    ]);
+    assert!(!bad.status.success());
+    assert_eq!(
+        std::str::from_utf8(&bad.stderr).unwrap().trim(),
+        "Error: unknown comment 999"
+    );
+    assert_eq!(fs::read(&output).unwrap(), b"unchanged output sentinel");
+    assert_eq!(fs::read(&input).unwrap(), source);
+    // The positive publication uses a fresh target after the refusal proof.
+    fs::remove_file(&output).unwrap();
+    let result = cli(&[
+        "comment",
+        "move",
+        path_text(&input),
+        "0",
+        "--text",
+        "bearing positions",
+        "-o",
+        path_text(&output),
+        "--json",
+    ]);
+    assert_success(&result, "move complete shared reporter thread");
+    assert_eq!(fs::read(&input).unwrap(), source);
+    let bytes = fs::read(&output).unwrap();
+    let mut reopened = Document::from_bytes(&bytes).unwrap();
+    assert_eq!(
+        reopened.comment_anchor_text(0).unwrap().as_deref(),
+        Some("bearing positions")
+    );
+    eprintln!(
+        "F292 CLI root move and immutable input succeed, child={:?}",
+        reopened.comment_anchor_text(1)
+    );
+    assert_eq!(
+        reopened.comment_anchor_text(1).unwrap().as_deref(),
+        Some("bearing positions"),
+        "CLI shared-input child must follow root"
+    );
+    if let Some(path) = std::env::var_os("RDOCX_FX292_CLI_OUTPUT") {
+        fs::write(path, &bytes).unwrap();
+    }
+    assert!(reopened.try_remove_content(1).unwrap());
+    assert_eq!(
+        reopened
+            .comments()
+            .iter()
+            .map(|c| c.id())
+            .collect::<Vec<_>>(),
+        vec![0, 1]
+    );
+    assert_eq!(reopened.comments()[1].parent_id(), Some(0));
 }
 
 #[test]
@@ -7470,13 +7752,13 @@ fn fx240_text_and_json_io_failures_exit_one_without_panicking() {
             if as_json {
                 command.arg("--json");
             }
-            let mut child = command
-                .stdout(Stdio::piped())
+            let (reader, writer) = std::io::pipe().unwrap();
+            drop(reader);
+            let result = command
+                .stdout(writer)
                 .stderr(Stdio::piped())
-                .spawn()
+                .output()
                 .unwrap();
-            drop(child.stdout.take());
-            let result = child.wait_with_output().unwrap();
             assert_eq!(
                 result.status.code(),
                 Some(1),
@@ -8130,7 +8412,7 @@ fn cli_explicit_system_fonts_refuse_without_the_feature_and_publish_nothing() {
     let font_files = oxml_layout::FontFile::from_dir(&fonts).unwrap();
     let refs = font_files
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let caller_layout = Document::open(&input)
         .unwrap()
@@ -8420,7 +8702,7 @@ fn cli_font_policy_routes_bundled_omission_and_the_system_opt_in_per_command() {
     let caller_files = oxml_layout::FontFile::from_dir(&caller_fonts).unwrap();
     let caller_refs = caller_files
         .iter()
-        .map(|font| (font.family.as_str(), font.data.as_slice()))
+        .map(|font| (font.family.as_str(), &*font.data))
         .collect::<Vec<_>>();
     let caller_layout = opened
         .layout_with_fonts_and_bundled_fallback_and_options(&caller_refs, RenderOptions::default())
@@ -9136,4 +9418,2073 @@ fn issue434_compare_equal_splits_and_word_revision_text() {
             .collect::<Vec<_>>(),
         ["thirty", "sixty"]
     );
+
+    let compact_original = temp.path.join("compact-original.docx");
+    let compact_edited = temp.path.join("compact-edited.docx");
+    let compact_redline = temp.path.join("compact-redline.docx");
+    write_document(&compact_original, &["Pay within thirty days."]);
+    write_document(&compact_edited, &["Pay within sixty days."]);
+    let original_bytes = fs::read(&compact_original).unwrap();
+    let edited_bytes = fs::read(&compact_edited).unwrap();
+    let record = compare_record(
+        &compact_original,
+        &compact_edited,
+        &compact_redline,
+        &["--granularity", "word"],
+    );
+    assert_eq!(record["main_story_revisions"], 2);
+    let xml = package_part_text(&compact_redline, "/word/document.xml");
+    assert_eq!(xml.matches("<w:r>").count(), 4);
+    assert_eq!(xml.matches("<w:t").count(), 3);
+    assert_eq!(xml.matches("<w:delText").count(), 1);
+    let listed = cli(&["revision", "list", path_text(&compact_redline), "--json"]);
+    assert_success(&listed, "compact revision list");
+    let records: Value = serde_json::from_slice(&listed.stdout).unwrap();
+    let records = records
+        .as_array()
+        .or_else(|| records.get("revisions").and_then(Value::as_array))
+        .unwrap();
+    assert_eq!(
+        records
+            .iter()
+            .map(|r| (r["kind"].as_str().unwrap(), r["text"].as_str().unwrap()))
+            .collect::<Vec<_>>(),
+        [("deletion", "thirty"), ("insertion", "sixty")]
+    );
+    for (action, expected) in [
+        ("accept", "Pay within sixty days."),
+        ("reject", "Pay within thirty days."),
+    ] {
+        let output = temp.path.join(format!("compact-{action}.docx"));
+        assert_success(
+            &cli(&[
+                "revision",
+                action,
+                path_text(&compact_redline),
+                "--output",
+                path_text(&output),
+            ]),
+            "compact resolution",
+        );
+        let reopened = Document::open(&output).unwrap();
+        assert!(reopened.revisions().is_empty());
+        assert_eq!(reopened.paragraphs()[0].text(), expected);
+    }
+    assert_eq!(fs::read(&compact_original).unwrap(), original_bytes);
+    assert_eq!(fs::read(&compact_edited).unwrap(), edited_bytes);
 }
+
+#[test]
+fn fx285_reply_shared_source_keeps_atomic_publication() {
+    let temp = TempWorkspace::new("fx285-reply");
+    let input = if let Some(path) = std::env::var_os("RDOCX_FX285_SHARED_INPUT") {
+        PathBuf::from(path)
+    } else {
+        let path = temp.path.join("source.docx");
+        let mut document = Document::new();
+        document.add_paragraph("thirty");
+        assert_eq!(
+            document
+                .add_comment_on_text("thirty", 0, "Ada", None, "root", None)
+                .unwrap(),
+            0
+        );
+        document.save(&path).unwrap();
+        path
+    };
+    let shared = std::env::var_os("RDOCX_FX285_SHARED_INPUT").is_some();
+    let output = if shared {
+        PathBuf::from(
+            std::env::var_os("RDOCX_FX285_CLI_OUTPUT")
+                .expect("shared qualification needs CLI output"),
+        )
+    } else {
+        temp.path.join("reply.docx")
+    };
+    let source = fs::read(&input).unwrap();
+    let result = cli(&[
+        "comment",
+        "reply",
+        path_text(&input),
+        "--id",
+        "0",
+        "--author",
+        "Ben",
+        "--initials",
+        "B",
+        "--text",
+        "one\ntwo",
+        "--date",
+        "2026-09-29T10:45:00Z",
+        "--output",
+        path_text(&output),
+        "--json",
+    ]);
+    assert_success(&result, "shared-source reply");
+    let record: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(record["comment_id"], 1);
+    assert_eq!(record["parent_id"], 0);
+    let document = Document::open(&output).unwrap();
+    let comments = document.comments();
+    assert_eq!(comments.len(), 2);
+    assert_eq!(
+        (comments[0].id(), comments[0].author(), comments[0].text()),
+        (0, Some("Ada"), "root".to_owned())
+    );
+    assert_eq!(
+        (
+            comments[1].id(),
+            comments[1].parent_id(),
+            comments[1].author(),
+            comments[1].initials(),
+            comments[1].date(),
+            comments[1].text()
+        ),
+        (
+            1,
+            Some(0),
+            Some("Ben"),
+            Some("B"),
+            Some("2026-09-29T10:45:00Z"),
+            "one\ntwo".to_owned()
+        )
+    );
+    assert_eq!(
+        comments[1].anchor_text().unwrap().as_deref(),
+        Some("thirty")
+    );
+    let sentinel_path = temp.path.join("refused.docx");
+    fs::write(&sentinel_path, b"existing output sentinel").unwrap();
+    let rejected = cli(&[
+        "comment",
+        "reply",
+        path_text(&input),
+        "--id",
+        "999",
+        "--author",
+        "Ben",
+        "--initials",
+        "B",
+        "--text",
+        "one\ntwo",
+        "--date",
+        "2026-09-29T10:45:00Z",
+        "--output",
+        path_text(&sentinel_path),
+    ]);
+    assert_eq!(rejected.status.code(), Some(1));
+    assert_eq!(
+        String::from_utf8(rejected.stderr).unwrap(),
+        "Error: comment id 999 does not exist\n"
+    );
+    assert!(rejected.stdout.is_empty());
+    assert_eq!(
+        fs::read(sentinel_path).unwrap(),
+        b"existing output sentinel"
+    );
+    assert_eq!(fs::read(input).unwrap(), source);
+}
+
+fn fx309_original_parts() -> [(&'static str, &'static str); 5] {
+    [
+        (
+            "[Content_Types].xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>"#,
+        ),
+        (
+            "_rels/.rels",
+            r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#,
+        ),
+        (
+            "word/_rels/document.xml.rels",
+            r#"<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>"#,
+        ),
+        (
+            "word/header1.xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><w:hdr xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:p><w:r><w:t>Header text</w:t></w:r></w:p></w:hdr>"#,
+        ),
+        (
+            "word/document.xml",
+            r#"<?xml version="1.0" encoding="utf-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><w:body><w:p><w:r><w:t>Body text</w:t></w:r></w:p><w:sectPr><w:headerReference w:type="default" r:id="rIdH"/></w:sectPr></w:body></w:document>"#,
+        ),
+    ]
+}
+
+fn fx309_original_input(case: usize) -> Vec<u8> {
+    use std::io::Cursor;
+    let names = [
+        "original-none.docx",
+        "original-main.docx",
+        "original-header.docx",
+    ];
+    let input = if let Ok(directory) = std::env::var("RDOCX_FX309_INPUT_DIR") {
+        // Local/final configured qualification consumes the frozen exact reporter
+        // packages. Their complete five-member bytes are authenticated externally.
+        std::fs::read(std::path::Path::new(&directory).join(names[case]))
+            .expect("frozen original factory input")
+    } else {
+        // Self-contained transport derivative, not reporter ZIP byte identity.
+        // Public OPC models serialize equivalent content types. The two story
+        // parts and parsed relationship sources retain the literal original bytes.
+        let mut package = OpcPackage::new();
+        for (name, xml) in fx309_original_parts() {
+            let mut raw = Vec::new();
+            if (case == 1 && name == "word/document.xml")
+                || (case == 2 && name == "word/header1.xml")
+            {
+                raw.extend_from_slice(b"\xef\xbb\xbf");
+            }
+            raw.extend_from_slice(xml.as_bytes());
+            match name {
+                "[Content_Types].xml" => {
+                    package.content_types = oxml_opc::ContentTypes::from_xml(&raw).unwrap()
+                }
+                "_rels/.rels" => {
+                    package.package_rels = oxml_opc::Relationships::from_xml(&raw).unwrap()
+                }
+                "word/_rels/document.xml.rels" => package.set_part_rels(
+                    "/word/document.xml",
+                    oxml_opc::Relationships::from_xml(&raw).unwrap(),
+                ),
+                _ => package.set_part(&format!("/{name}"), raw),
+            }
+        }
+        let mut output = Cursor::new(Vec::new());
+        package.write_to(&mut output).unwrap();
+        output.into_inner()
+    };
+    let package = OpcPackage::from_reader(Cursor::new(&input)).unwrap();
+    assert_eq!(package.parts.len(), 2);
+    assert!(
+        package.contains_part("/word/document.xml") && package.contains_part("/word/header1.xml")
+    );
+    assert_eq!(package.part_rels.len(), 1);
+    assert!(package.get_part_rels("/word/document.xml").is_some());
+    // One content-types entry, root .rels, document .rels and exactly two parts.
+    // Metadata model equality is deliberate. No raw CT-source accessor is public.
+    for (name, xml) in fx309_original_parts() {
+        let mut expected = Vec::new();
+        if (case == 1 && name == "word/document.xml") || (case == 2 && name == "word/header1.xml") {
+            expected.extend_from_slice(b"\xef\xbb\xbf");
+        }
+        expected.extend_from_slice(xml.as_bytes());
+        match name {
+            "[Content_Types].xml" => assert_eq!(
+                package.content_types,
+                oxml_opc::ContentTypes::from_xml(&expected).unwrap()
+            ),
+            "_rels/.rels" => assert_eq!(package.package_rels.to_xml().unwrap(), expected),
+            "word/_rels/document.xml.rels" => assert_eq!(
+                package
+                    .get_part_rels("/word/document.xml")
+                    .unwrap()
+                    .to_xml()
+                    .unwrap(),
+                expected
+            ),
+            _ => assert_eq!(package.get_part(&format!("/{name}")).unwrap(), expected),
+        }
+    }
+    input
+}
+
+#[test]
+fn fx309_original_three_bom_selections_keep_cli_text_header() {
+    let temp = TempWorkspace::new("fx309-text");
+    for case in 0..3 {
+        let source = fx309_original_input(case);
+        let input = temp.path.join(format!("original-{case}.docx"));
+        fs::write(&input, &source).unwrap();
+        let output = cli(&["text", input.to_str().unwrap()]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let body = String::from_utf8(output.stdout).unwrap();
+        assert!(body.contains("Body text") && body.contains("Header text"));
+        assert!(
+            output.stderr.is_empty(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(fs::read(&input).unwrap(), source);
+    }
+}
+
+#[test]
+fn fx309_original_three_bom_selections_keep_cli_markdown_header() {
+    let temp = TempWorkspace::new("fx309-markdown");
+    for case in 0..3 {
+        let source = fx309_original_input(case);
+        let input = temp.path.join(format!("original-{case}.docx"));
+        let destination = temp.path.join(format!("original-{case}.md"));
+        fs::write(&input, &source).unwrap();
+        let output = cli(&[
+            "convert",
+            input.to_str().unwrap(),
+            "--to",
+            "md",
+            "-o",
+            destination.to_str().unwrap(),
+        ]);
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let body = fs::read_to_string(&destination).unwrap();
+        assert!(body.contains("Body text") && body.contains("Header text"));
+        assert!(
+            output.stderr.is_empty(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert_eq!(fs::read(&input).unwrap(), source);
+    }
+}
+
+#[test]
+fn fx309_all_story_cli_keeps_valid_bom_related_text() {
+    let temp = TempWorkspace::new("fx309-all-stories");
+    let input = temp.path.join("all-stories.docx");
+    write_every_story_fixture(&input);
+    let mut package = OpcPackage::open(&input).unwrap();
+    let names = package
+        .parts
+        .keys()
+        .filter(|name| {
+            name.starts_with("/word/")
+                && name.ends_with(".xml")
+                && (name.contains("header")
+                    || name.contains("footer")
+                    || name.contains("footnotes")
+                    || name.contains("endnotes"))
+        })
+        .cloned()
+        .collect::<Vec<_>>();
+    assert!(!names.is_empty());
+    for name in names {
+        let mut source = b"\xef\xbb\xbf".to_vec();
+        source.extend_from_slice(package.get_part(&name).unwrap());
+        package.set_part(&name, source);
+    }
+    let mut zip = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut zip).unwrap();
+    let source = zip.into_inner();
+    fs::write(&input, &source).unwrap();
+    let output = cli(&["text", input.to_str().unwrap()]);
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let text = String::from_utf8(output.stdout).unwrap();
+    for expected in [
+        "Body NEEDLE",
+        "Header NEEDLE",
+        "Footer NEEDLE",
+        "Footnote NEEDLE",
+        "Endnote NEEDLE",
+    ] {
+        assert!(text.contains(expected), "missing {expected}: {text}");
+    }
+    assert_eq!(fs::read(&input).unwrap(), source);
+}
+
+const FX287_WORD: &str = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const FX287_DATE: &str = "2026-11-05T00:00:00Z";
+
+fn fx287_cli_input(case: &str) -> Vec<u8> {
+    if let Ok(directory) = std::env::var("RDOCX_FX287_INPUT_DIR") {
+        // Configured local/final runs use the actual six predecessor ZIPs.
+        // The controller authenticates their complete ZIP/member identities.
+        return fs::read(Path::new(&directory).join(format!("{case}.docx"))).unwrap();
+    }
+    // Self-contained public OPC metadata-serialization derivative. It preserves
+    // the same literal story/relationship content, not the stdlib ZIP identity.
+    let reference = |owner| format!("<w:r><w:footnoteReference w:id=\"{owner}\"/></w:r>");
+    let paragraph = |text, owner: Option<i32>| {
+        format!(
+            "<w:p><w:r><w:t>{text}</w:t></w:r>{}</w:p>",
+            owner.map(reference).unwrap_or_default()
+        )
+    };
+    let owner = |id, text| {
+        format!(
+            "<w:footnote w:id=\"{id}\"><w:p><w:r><w:footnoteRef/><w:t>{text}</w:t></w:r></w:p></w:footnote>"
+        )
+    };
+    let (body, notes) = match case {
+        "addition-original" | "addition-edited" => {
+            let edited = case == "addition-edited";
+            (
+                format!(
+                    "{}{}{}",
+                    paragraph("seller", Some(1)),
+                    if edited {
+                        paragraph("middle seller", Some(2))
+                    } else {
+                        String::new()
+                    },
+                    paragraph("payment", None)
+                ),
+                format!(
+                    "{}{}",
+                    owner(1, "original"),
+                    if edited {
+                        owner(2, "new")
+                    } else {
+                        String::new()
+                    }
+                ),
+            )
+        }
+        "pending-two" | "pending-orphan" => {
+            let (mut body, mut notes) = (
+                format!(
+                    r#"<w:p><w:bookmarkStart w:id="80" w:name="_rdocxCmpNoteF7P01B"/><w:bookmarkEnd w:id="80"/><w:ins w:id="1" w:author="A" w:date="{FX287_DATE}">{}</w:ins></w:p><w:p><w:bookmarkStart w:id="82" w:name="_rdocxCmpNoteF8P11B"/><w:bookmarkEnd w:id="82"/><w:ins w:id="10" w:author="B" w:date="{FX287_DATE}">{}</w:ins></w:p>{}"#,
+                    reference(5),
+                    reference(6),
+                    paragraph("payment", None)
+                ),
+                format!(
+                    r#"<w:footnote w:id="5"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="A" w:date="{FX287_DATE}"/></w:rPr></w:pPr><w:ins w:id="3" w:author="A" w:date="{FX287_DATE}"><w:bookmarkStart w:id="81" w:name="_rdocxCmpNoteF7P01N"/><w:bookmarkEnd w:id="81"/><w:r><w:footnoteRef/><w:t>A note</w:t></w:r></w:ins></w:p></w:footnote><w:footnote w:id="6"><w:p><w:pPr><w:rPr><w:ins w:id="11" w:author="B" w:date="{FX287_DATE}"/></w:rPr></w:pPr><w:ins w:id="12" w:author="B" w:date="{FX287_DATE}"><w:r><w:footnoteRef/><w:t>B note</w:t></w:r></w:ins></w:p></w:footnote>"#
+                ),
+            );
+            if case == "pending-orphan" {
+                let first_end = body.find("</w:p>").unwrap() + "</w:p>".len();
+                body.drain(..first_end);
+                body = body.replace("_rdocxCmpNoteF8P11B", "_rdocxCmpNoteF8P01B");
+                let first_end = notes.find("</w:footnote>").unwrap() + "</w:footnote>".len();
+                notes.drain(..first_end);
+            }
+            (body, notes)
+        }
+        _ => panic!("closed CLI fixture case"),
+    };
+    let mut package = OpcPackage::new();
+    package.content_types=oxml_opc::ContentTypes::from_xml(br#"<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"#).unwrap();
+    package.package_rels=oxml_opc::Relationships::from_xml(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"#).unwrap();
+    package.set_part_rels("/word/document.xml",oxml_opc::Relationships::from_xml(br#"<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="noteRel" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"#).unwrap());
+    package.set_part(
+        "/word/document.xml",
+        format!(
+            r#"<w:document xmlns:w="{FX287_WORD}"><w:body>{body}<w:sectPr/></w:body></w:document>"#
+        )
+        .into_bytes(),
+    );
+    package.set_part(
+        "/word/footnotes.xml",
+        format!(r#"<w:footnotes xmlns:w="{FX287_WORD}">{notes}</w:footnotes>"#).into_bytes(),
+    );
+    let mut zip = std::io::Cursor::new(Vec::new());
+    package.write_to(&mut zip).unwrap();
+    zip.into_inner()
+}
+
+fn fx287_cli_settled(path: &Path, owners: &[i32]) {
+    let document = Document::open(path).unwrap();
+    assert!(document.story_revisions().unwrap().is_empty());
+    let mut actual = document
+        .footnotes()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
+    actual.sort_unstable();
+    assert_eq!(actual, owners);
+    let package = OpcPackage::open(path).unwrap();
+    for name in ["/word/document.xml", "/word/footnotes.xml"] {
+        if let Some(raw) = package.get_part(name) {
+            let text = std::str::from_utf8(raw).unwrap();
+            assert!(!text.contains("_rdocxCmpNoteF") && !text.contains("_rdocxCmpN1F"));
+        }
+    }
+}
+
+#[test]
+fn fx287_cli_forward_versioned_reference_interval_and_destinations() {
+    let temp = TempWorkspace::new("fx287-forward");
+    let original = fx287_cli_input("addition-original");
+    let edited = fx287_cli_input("addition-edited");
+    let input = temp.path.join("original.docx");
+    let other = temp.path.join("edited.docx");
+    let pending = temp.path.join("pending.docx");
+    fs::write(&input, &original).unwrap();
+    fs::write(&other, &edited).unwrap();
+    let out = cli(&[
+        "compare",
+        path_text(&input),
+        path_text(&other),
+        "--author",
+        "Issue430",
+        "--timestamp",
+        FX287_DATE,
+        "--output",
+        path_text(&pending),
+        "--json",
+    ]);
+    assert_success(&out, "forward compare");
+    let result: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let count = result["revisions"].as_u64().unwrap();
+    assert!(count > 0);
+    assert_eq!(result["diagnostics"], json!([]));
+    let document = Document::open(&pending).unwrap();
+    assert_eq!(document.story_revisions().unwrap().len(), count as usize);
+    let package = OpcPackage::open(&pending).unwrap();
+    let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    let name = body
+        .split("w:name=\"")
+        .skip(1)
+        .filter_map(|tail| tail.split_once('"').map(|(name, _)| name))
+        .filter(|name| name.starts_with("_rdocxCmpN1F") && name.ends_with('B'))
+        .collect::<Vec<_>>();
+    assert_eq!(name.len(), 1);
+    assert!(name[0].ends_with("P11D01O00000002B") && name[0].len() <= 37);
+    let start = body.find(&format!("w:name=\"{}\"", name[0])).unwrap();
+    let payload_start = start + body[start..].find("/>").unwrap() + 2;
+    let rest = &body[payload_start..];
+    let end = rest.find("<w:bookmarkEnd").unwrap();
+    assert_eq!(&rest[..end], "<w:r><w:footnoteReference w:id=\"2\"/></w:r>");
+    let wrapper = body[..start].rfind("<w:ins ").unwrap();
+    assert!(!body[wrapper..start].contains("</w:ins>"));
+    let note = std::str::from_utf8(package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    assert!(note.contains(&format!("{}N", name[0].strip_suffix('B').unwrap())));
+    for (mode, owners) in [("accept", &[1, 2][..]), ("reject", &[1][..])] {
+        for selector in ["all", "author", "date"] {
+            let output = temp.path.join(format!("{mode}-{selector}.docx"));
+            let mut arguments = vec![
+                "revision",
+                mode,
+                path_text(&pending),
+                "--output",
+                path_text(&output),
+                "--json",
+            ];
+            match selector {
+                "all" => {}
+                "author" => arguments.extend(["--author", "Issue430"]),
+                "date" => arguments.extend(["--start-date", FX287_DATE, "--end-date", FX287_DATE]),
+                _ => unreachable!(),
+            }
+            let out = cli(&arguments);
+            assert_success(&out, mode);
+            assert_eq!(
+                serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+                count
+            );
+            fx287_cli_settled(&output, owners);
+            assert!(Document::open(&output).unwrap().text().contains("payment"));
+        }
+    }
+    assert_eq!(fs::read(&input).unwrap(), original);
+    assert_eq!(fs::read(&other).unwrap(), edited);
+}
+
+#[test]
+fn fx287_cli_independent_pending_work_and_atomic_partial_selection() {
+    let temp = TempWorkspace::new("fx287-lifetime");
+    let raw = fx287_cli_input("pending-two");
+    let source = temp.path.join("source.docx");
+    let after = temp.path.join("after-A.docx");
+    let refused = temp.path.join("refused.docx");
+    fs::write(&source, &raw).unwrap();
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&source),
+        "--author",
+        "A",
+        "--output",
+        path_text(&after),
+        "--json",
+    ]);
+    assert_success(&out, "accept A");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        3
+    );
+    let current = fs::read(&after).unwrap();
+    let document = Document::from_bytes(&current).unwrap();
+    let revisions = document.story_revisions().unwrap();
+    assert_eq!(revisions.len(), 3);
+    assert!(revisions.iter().all(|revision| revision.author() == "B"));
+    let package = OpcPackage::open(&after).unwrap();
+    let body = std::str::from_utf8(package.get_part("/word/document.xml").unwrap()).unwrap();
+    assert!(body.contains("_rdocxCmpNoteF7P01B") && body.contains("_rdocxCmpNoteF8P11B"));
+    fs::write(&refused, b"owned sentinel").unwrap();
+    let out = cli(&[
+        "revision",
+        "reject",
+        path_text(&after),
+        "--id",
+        "11",
+        "--output",
+        path_text(&refused),
+        "--json",
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("cannot remove the final paragraph mark")
+    );
+    assert_eq!(fs::read(&refused).unwrap(), b"owned sentinel");
+    assert_eq!(fs::read(&after).unwrap(), current);
+    let output = temp.path.join("settled.docx");
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&after),
+        "--author",
+        "B",
+        "--output",
+        path_text(&output),
+        "--json",
+    ]);
+    assert_success(&out, "accept B");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        3
+    );
+    fx287_cli_settled(&output, &[5, 6]);
+    assert_eq!(fs::read(&source).unwrap(), raw);
+}
+
+#[test]
+fn fx287_cli_numeric_noop_and_date_preserve_immediate_input() {
+    let temp = TempWorkspace::new("fx287-selectors");
+    let raw = fx287_cli_input("pending-orphan");
+    let source = temp.path.join("orphan.docx");
+    fs::write(&source, &raw).unwrap();
+    let document = Document::open(&source).unwrap();
+    assert_eq!(
+        document
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|item| item.id())
+            .collect::<Vec<_>>(),
+        [10, 11, 12]
+    );
+    let noop = temp.path.join("noop.docx");
+    // The CLI publishes every successful count through this same ordinary
+    // serializer. Establish its no-action domain from the exact raw input,
+    // without invoking a revision method or replacing the actual CLI input.
+    let original_package = OpcPackage::open(&source).unwrap();
+    let mut baseline_document = Document::open(&source).unwrap();
+    let baseline_bytes = baseline_document.to_bytes_for_path(&noop).unwrap();
+    let baseline_path = temp.path.join("native-publication-baseline.docx");
+    fs::write(&baseline_path, &baseline_bytes).unwrap();
+    let baseline_package = OpcPackage::open(&baseline_path).unwrap();
+    for name in original_package.parts.keys() {
+        assert_eq!(
+            baseline_package.get_part(name),
+            original_package.get_part(name),
+            "ordinary publication must retain every original raw payload: {name}"
+        );
+    }
+    assert_eq!(fs::read(&source).unwrap(), raw);
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&source),
+        "--author",
+        "Other",
+        "--output",
+        path_text(&noop),
+        "--json",
+    ]);
+    assert_success(&out, "no-op Other");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        0
+    );
+    let noop_package = OpcPackage::open(&noop).unwrap();
+    assert_eq!(noop_package.parts, baseline_package.parts);
+    assert_eq!(
+        noop_package.content_types.to_xml().unwrap(),
+        baseline_package.content_types.to_xml().unwrap()
+    );
+    assert_eq!(
+        noop_package.package_rels.to_xml().unwrap(),
+        baseline_package.package_rels.to_xml().unwrap()
+    );
+    let mut actual_owners = noop_package.part_rels.keys().collect::<Vec<_>>();
+    let mut baseline_owners = baseline_package.part_rels.keys().collect::<Vec<_>>();
+    actual_owners.sort();
+    baseline_owners.sort();
+    assert_eq!(actual_owners, baseline_owners);
+    for (owner, relationships) in &baseline_package.part_rels {
+        assert_eq!(
+            noop_package.get_part_rels(owner).unwrap().to_xml().unwrap(),
+            relationships.to_xml().unwrap(),
+            "ordinary publication relationships differ at {owner}"
+        );
+    }
+    assert_eq!(fs::read(&source).unwrap(), raw);
+    let first = temp.path.join("after-id.docx");
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&source),
+        "--id",
+        "10",
+        "--output",
+        path_text(&first),
+        "--json",
+    ]);
+    assert_success(&out, "id10 ordinary acceptance");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        1
+    );
+    let first_bytes = fs::read(&first).unwrap();
+    let fresh = Document::open(&first).unwrap();
+    assert_eq!(
+        fresh
+            .story_revisions()
+            .unwrap()
+            .iter()
+            .map(|item| item.id())
+            .collect::<Vec<_>>(),
+        [11, 12]
+    );
+    let sentinel = temp.path.join("refused.docx");
+    fs::write(&sentinel, b"owned sentinel").unwrap();
+    let out = cli(&[
+        "revision",
+        "reject",
+        path_text(&first),
+        "--id",
+        "11",
+        "--output",
+        path_text(&sentinel),
+        "--json",
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(
+        String::from_utf8_lossy(&out.stderr).contains("cannot remove the final paragraph mark")
+    );
+    assert_eq!(fs::read(&sentinel).unwrap(), b"owned sentinel");
+    assert_eq!(fs::read(&first).unwrap(), first_bytes);
+    let final_output = temp.path.join("date-settled.docx");
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&first),
+        "--start-date",
+        FX287_DATE,
+        "--end-date",
+        FX287_DATE,
+        "--output",
+        path_text(&final_output),
+        "--json",
+    ]);
+    assert_success(&out, "date remaining2");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        2
+    );
+    fx287_cli_settled(&final_output, &[6]);
+    assert_eq!(fs::read(&source).unwrap(), raw);
+    // Configured execution consumes the same authenticated Word A bytes as the
+    // Native/Python cases. The no-env legacy fallback is explicitly different.
+    let legacy_raw = if let Ok(path) = std::env::var("RDOCX_FX287_ACTUAL_A") {
+        fs::read(path).unwrap()
+    } else {
+        fx287_cli_input("pending-orphan")
+    };
+    let legacy = temp.path.join("legacy-A.docx");
+    fs::write(&legacy, &legacy_raw).unwrap();
+    let imported = Document::from_bytes(&legacy_raw).unwrap();
+    let prior_count = imported.story_revisions().unwrap().len();
+    assert!(prior_count > 0);
+    let mut owners = imported
+        .footnotes()
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
+    owners.sort_unstable();
+    let accepted = temp.path.join("legacy-accepted.docx");
+    let out = cli(&[
+        "revision",
+        "accept",
+        path_text(&legacy),
+        "--output",
+        path_text(&accepted),
+        "--json",
+    ]);
+    assert_success(&out, "legacy safe Accept");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["resolved"],
+        prior_count
+    );
+    fx287_cli_settled(&accepted, &owners);
+    let edited_path = temp.path.join("legacy-edited.docx");
+    if std::env::var("RDOCX_FX287_ACTUAL_A").is_ok() {
+        let mut edited = Document::from_bytes(&legacy_raw).unwrap();
+        assert_eq!(edited.replace_text("payment", "updated payment"), 1);
+        edited.save(&edited_path).unwrap();
+    } else {
+        // Keep the fallback's raw root. Re-serializing it changes the held
+        // paragraph's source scope, which is a generic existing-revision
+        // refusal unrelated to note custody.
+        let mut package = OpcPackage::from_reader(std::io::Cursor::new(&legacy_raw)).unwrap();
+        let main = std::str::from_utf8(package.get_part("/word/document.xml").unwrap())
+            .unwrap()
+            .to_owned();
+        assert_eq!(main.matches(">payment<").count(), 1);
+        package.set_part(
+            "/word/document.xml",
+            main.replace(">payment<", ">updated payment<").into_bytes(),
+        );
+        let mut zip = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut zip).unwrap();
+        fs::write(&edited_path, zip.into_inner()).unwrap();
+    }
+    let edited_bytes = fs::read(&edited_path).unwrap();
+    let compared = temp.path.join("legacy-compared.docx");
+    let out = cli(&[
+        "compare",
+        path_text(&legacy),
+        path_text(&edited_path),
+        "--author",
+        "Other",
+        "--timestamp",
+        FX287_DATE,
+        "--output",
+        path_text(&compared),
+        "--json",
+    ]);
+    assert_success(&out, "legacy unrelated compare");
+    assert_eq!(
+        serde_json::from_slice::<Value>(&out.stdout).unwrap()["diagnostics"],
+        json!([])
+    );
+    assert!(
+        Document::open(&compared)
+            .unwrap()
+            .text()
+            .contains("updated payment")
+    );
+    assert_eq!(fs::read(&legacy).unwrap(), legacy_raw);
+    assert_eq!(fs::read(&edited_path).unwrap(), edited_bytes);
+}
+
+#[test]
+fn fx303_cli_open_preserves_input_with_opaque_source_and_payload() {
+    let temp = TempWorkspace::new("fx303-neutral-open");
+    let input = temp.path.join("opaque.docx");
+    let mut seed = Document::new();
+    seed.add_paragraph("F303 public Word");
+    let mut package =
+        OpcPackage::from_reader(std::io::Cursor::new(seed.to_bytes().unwrap())).unwrap();
+    let original =
+        String::from_utf8(package.get_part("/word/document.xml").unwrap().to_vec()).unwrap();
+    let opaque = "<x:opaque xmlns:x='urn:fx303' key='raw&amp;value'><![CDATA[μ]]><!--kept--><?pi kept?>&amp;&#65;</x:opaque>";
+    package.set_part(
+        "/word/document.xml",
+        original
+            .replacen("</w:p>", &format!("{opaque}</w:p>"), 1)
+            .into_bytes(),
+    );
+    package.set_part("/custom/f303.bin", vec![0x7f; 100_000]);
+    package.save(&input).unwrap();
+    let before = fs::read(&input).unwrap();
+    let output = cli(&["inspect", path_text(&input), "--json"]);
+    assert_success(&output, "F303 inspect");
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["paragraphs"], 1);
+    assert_eq!(value["tables"], 0);
+    assert_eq!(fs::read(&input).unwrap(), before);
+}
+
+#[test]
+fn f302_direct_literal_forward_matches_current_native_on_same_input() {
+    let temp = TempWorkspace::new("fx302-current-consumers");
+    let input = temp.path.join("input.docx");
+    let output = temp.path.join("cli.docx");
+    let map = temp.path.join("map.json");
+    let source = if let Some(path) = std::env::var_os("RDOCX_FX302_INPUT") {
+        fs::read(path).unwrap()
+    } else {
+        write_document(&input, &["seed"]);
+        let mut package = OpcPackage::open(&input).unwrap();
+        package.set_part(
+            "/word/document.xml",
+            concat!(
+                "<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>",
+                "<w:p><w:r><w:t> Xq Xz</w:t></w:r></w:p>",
+                "<w:p><w:r><w:t>é:é</w:t></w:r></w:p>",
+                "<w:p><w:r><w:t>A</w:t></w:r></w:p>",
+                "</w:body></w:document>"
+            ).as_bytes().to_vec(),
+        );
+        let mut buffer = std::io::Cursor::new(Vec::new());
+        package.write_to(&mut buffer).unwrap();
+        buffer.into_inner()
+    };
+    fs::write(&input, &source).unwrap();
+    let mut native = Document::from_bytes(&source).unwrap();
+    assert_eq!(
+        native
+            .paragraphs()
+            .iter()
+            .map(|paragraph| paragraph.text())
+            .collect::<Vec<_>>(),
+        [" Xq Xz", "é:é", "A"]
+    );
+    assert_eq!(
+        native
+            .try_replace_all_expected(&[
+                (" X", "", Some(2)),
+                ("é", "太", Some(2)),
+                ("A", "AA", Some(1)),
+                ("AA", "B", Some(1))
+            ])
+            .unwrap()
+            .unwrap(),
+        [2, 2, 1, 1]
+    );
+    let native_bytes = native.to_bytes().unwrap();
+    fs::write(&map, r#"[{"placeholder":" X","value":"","expect":2},{"placeholder":"é","value":"太","expect":2},{"placeholder":"A","value":"AA","expect":1},{"placeholder":"AA","value":"B","expect":1}]"#).unwrap();
+    let result = cli(&[
+        "replace",
+        path_text(&input),
+        "--map",
+        path_text(&map),
+        "--output",
+        path_text(&output),
+        "--json",
+    ]);
+    assert_success(&result, "fx302 direct original-input map");
+    assert_eq!(json_stdout(&result)["total_count"], 6);
+    assert_eq!(fs::read(&input).unwrap(), source);
+    let actual = OpcPackage::open(&output).unwrap();
+    let reference = OpcPackage::from_reader(std::io::Cursor::new(&native_bytes)).unwrap();
+    assert_eq!(actual.parts, reference.parts);
+    assert_eq!(
+        actual.content_types.to_xml().unwrap(),
+        reference.content_types.to_xml().unwrap()
+    );
+    assert_eq!(
+        actual.package_rels.to_xml().unwrap(),
+        reference.package_rels.to_xml().unwrap()
+    );
+    let mut actual_owners = actual.part_rels.keys().collect::<Vec<_>>();
+    let mut reference_owners = reference.part_rels.keys().collect::<Vec<_>>();
+    actual_owners.sort();
+    reference_owners.sort();
+    assert_eq!(actual_owners, reference_owners);
+    for owner in actual_owners {
+        assert_eq!(
+            actual.part_rels[owner].to_xml().unwrap(),
+            reference.part_rels[owner].to_xml().unwrap()
+        );
+    }
+    assert_eq!(
+        Document::open(&output)
+            .unwrap()
+            .paragraphs()
+            .iter()
+            .map(|paragraph| paragraph.text())
+            .collect::<Vec<_>>(),
+        ["qz", "太:太", "B"]
+    );
+    if let Some(directory) = std::env::var_os("RDOCX_FX302_OUTPUT_DIR") {
+        use std::io::Write;
+        let directory = PathBuf::from(directory);
+        let mut native_output = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(directory.join("native.docx"))
+            .unwrap();
+        native_output.write_all(&native_bytes).unwrap();
+        let mut cli_output = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(directory.join("cli.docx"))
+            .unwrap();
+        cli_output.write_all(&fs::read(&output).unwrap()).unwrap();
+    }
+}
+
+#[test]
+fn fx308_profiles_do_not_cross_ffi() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let workspace = fs::read_to_string(root.join("Cargo.toml")).unwrap();
+    let section = |name: &str| -> Vec<String> {
+        let header = format!("[{name}]");
+        workspace
+            .lines()
+            .skip_while(|line| line.trim() != header)
+            .skip(1)
+            .take_while(|line| !line.trim_start().starts_with('['))
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && !line.starts_with('#'))
+            .map(String::from)
+            .collect()
+    };
+    // Ordinary CLI user errors keep their exit status and message under the
+    // unwind-capable test profile, the same Result path release-cli keeps.
+    let output = Command::new(env!("CARGO_BIN_EXE_rdocx"))
+        .args(["text", "/nonexistent/fx308-missing.docx"])
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(!output.stderr.is_empty());
+    // Wheels, cdylibs and WASM keep the release profile, which never aborts.
+    assert_eq!(
+        section("profile.release"),
+        [
+            "opt-level = 3",
+            "lto = \"fat\"",
+            "codegen-units = 1",
+            "strip = \"symbols\""
+        ]
+    );
+    for pyproject in [
+        "crates/rdocx-py/pyproject.toml",
+        "crates/rpptx-py/pyproject.toml",
+    ] {
+        let text = fs::read_to_string(root.join(pyproject)).unwrap();
+        assert!(!text.contains("profile"), "{pyproject} keeps release");
+    }
+    // Only the two standalone CLI binaries select the abort profile.
+    assert_eq!(
+        section("profile.release-cli"),
+        ["inherits = \"release\"", "panic = \"abort\""]
+    );
+    assert_eq!(
+        section("profile.wasm-size"),
+        ["inherits = \"release\"", "opt-level = \"s\""]
+    );
+    assert_eq!(workspace.matches("panic = \"abort\"").count(), 1);
+}
+
+#[test]
+fn compare_reference_leaves_keep_both_destinations() {
+    let temp = TempWorkspace::new("comparison-reference-leaves");
+    for owner in ["body", "header"] {
+        for (index, before, after) in [
+            (0, "A&B", "A+B"),
+            (
+                1,
+                "Smith&Sons pay \"now\", café 😀.",
+                "Smith+Sons pay \"later\", café 😀.",
+            ),
+        ] {
+            let original = temp.path.join(format!("original-{owner}-{index}.docx"));
+            let edited = temp.path.join(format!("edited-{owner}-{index}.docx"));
+            for (path, text) in [(&original, before), (&edited, after)] {
+                write_document(
+                    path,
+                    &[
+                        if owner == "body" { text } else { "Anchor" },
+                        "unchanged sentinel",
+                    ],
+                );
+                if owner == "header" {
+                    let mut document = Document::open(path).unwrap();
+                    document.set_header(text);
+                    document.save(path).unwrap();
+                }
+            }
+            let part = if owner == "body" {
+                "/word/document.xml"
+            } else {
+                "/word/header1.xml"
+            };
+            let mut package = OpcPackage::open(&original).unwrap();
+            let xml = String::from_utf8(package.get_part(part).unwrap().to_vec()).unwrap();
+            assert!(xml.contains("&amp;"));
+            package.set_part(
+                part,
+                xml.replace("&amp;", "&#x26;")
+                    .replace('é', "&#233;")
+                    .replace('😀', "&#x1F600;")
+                    .into_bytes(),
+            );
+            package.save(&original).unwrap();
+            for mode in ["word", "character", "run"] {
+                let redline = temp
+                    .path
+                    .join(format!("redline-{owner}-{index}-{mode}.docx"));
+                let record = compare_record(&original, &edited, &redline, &["--granularity", mode]);
+                assert!(record["revisions"].as_u64().unwrap() > 0);
+                assert!(
+                    !Document::open(&redline)
+                        .unwrap()
+                        .story_revisions()
+                        .unwrap()
+                        .is_empty()
+                );
+                for (action, expected, destination) in
+                    [("reject", before, &original), ("accept", after, &edited)]
+                {
+                    let resolved = temp
+                        .path
+                        .join(format!("{action}-{owner}-{index}-{mode}.docx"));
+                    assert_success(
+                        &cli(&[
+                            "revision",
+                            action,
+                            path_text(&redline),
+                            "--output",
+                            path_text(&resolved),
+                        ]),
+                        action,
+                    );
+                    let reopened = Document::open(&resolved).unwrap();
+                    if owner == "body" {
+                        assert_eq!(reopened.text(), format!("{expected}\nunchanged sentinel\n"));
+                    } else {
+                        assert_eq!(reopened.header_text().unwrap(), expected);
+                    }
+                    assert!(reopened.story_revisions().unwrap().is_empty());
+                    let second = temp
+                        .path
+                        .join(format!("second-{action}-{owner}-{index}-{mode}.docx"));
+                    let repeated =
+                        compare_record(&resolved, destination, &second, &["--granularity", mode]);
+                    assert_eq!(repeated["revisions"], 0);
+                    assert!(
+                        Document::open(&second)
+                            .unwrap()
+                            .story_revisions()
+                            .unwrap()
+                            .is_empty()
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn compare_run_property_presence_survives_cli_resolution() {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    use rdocx_oxml::document::{BodyContent, CT_Document};
+
+    let word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let temp = TempWorkspace::new("comparison-property-presence");
+    let observe = |path: &Path, properties: &str, some: bool, text: &str| {
+        let xml = package_part_text(path, "/word/document.xml");
+        let model = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let BodyContent::Paragraph(paragraph) = model.body.content[0].as_ref() else {
+            panic!("first actual paragraph");
+        };
+        assert_eq!(paragraph.runs.len(), 1);
+        assert_eq!(paragraph.runs[0].properties.is_some(), some);
+        assert_eq!(
+            paragraph.runs[0]
+                .properties
+                .as_ref()
+                .and_then(|item| item.bold),
+            properties.contains("<w:b/>").then_some(true)
+        );
+        let mut reader = quick_xml::NsReader::from_str(&xml);
+        let mut depth = 0;
+        let mut paragraph_count = 0;
+        let mut actual = Vec::new();
+        loop {
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let qualified =
+                matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == word.as_bytes());
+            match event {
+                Event::Start(start) => {
+                    if depth == 2 && qualified && start.local_name().as_ref() == b"p" {
+                        paragraph_count += 1;
+                    }
+                    if depth == 4
+                        && paragraph_count == 1
+                        && qualified
+                        && start.local_name().as_ref() == b"rPr"
+                    {
+                        actual.push(false);
+                    }
+                    depth += 1;
+                }
+                Event::Empty(start) => {
+                    if depth == 4
+                        && paragraph_count == 1
+                        && qualified
+                        && start.local_name().as_ref() == b"rPr"
+                    {
+                        actual.push(true);
+                    }
+                }
+                Event::End(_) => depth -= 1,
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(paragraph_count, 2);
+        assert_eq!(
+            actual,
+            if properties.is_empty() {
+                Vec::new()
+            } else {
+                vec![properties.ends_with("/>")]
+            }
+        );
+        assert!(xml.contains(r#"<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>"#));
+        let reopened = Document::open(path).unwrap();
+        assert_eq!(reopened.text(), format!("{text}\nsentinel\n"));
+        assert!(reopened.story_revisions().unwrap().is_empty());
+    };
+    for (case, left, left_some, right, right_some, before, after) in [
+        (0, "<w:rPr><w:b/></w:rPr>", true, "", false, "A", "A"),
+        (
+            1,
+            "<w:rPr><w:b/></w:rPr>",
+            true,
+            "<w:rPr/>",
+            false,
+            "A",
+            "A",
+        ),
+        (
+            2,
+            "<w:rPr><w:b/></w:rPr>",
+            true,
+            "<w:rPr></w:rPr>",
+            true,
+            "A",
+            "A",
+        ),
+        (3, "", false, "<w:rPr><w:b/></w:rPr>", true, "A", "A"),
+        (
+            4,
+            "<w:rPr/>",
+            false,
+            "<w:rPr><w:b/></w:rPr>",
+            true,
+            "A",
+            "A",
+        ),
+        (
+            5,
+            "<w:rPr></w:rPr>",
+            true,
+            "<w:rPr><w:b/></w:rPr>",
+            true,
+            "A",
+            "A",
+        ),
+        (6, "<w:rPr><w:b/></w:rPr>", true, "", false, "A", "B"),
+    ] {
+        let original = temp.path.join(format!("original-{case}.docx"));
+        let edited = temp.path.join(format!("edited-{case}.docx"));
+        for (path, properties, text) in [(&original, left, before), (&edited, right, after)] {
+            write_document(path, &[text, "sentinel"]);
+            let mut package = OpcPackage::open(path).unwrap();
+            package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{properties}<w:t>{text}</w:t></w:r></w:p><w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p></w:body></w:document>"#).into_bytes());
+            package.save(path).unwrap();
+        }
+        observe(&original, left, left_some, before);
+        observe(&edited, right, right_some, after);
+        for mode in ["run", "word", "character"] {
+            let pending = temp.path.join(format!("pending-{case}-{mode}.docx"));
+            let record = compare_record(&original, &edited, &pending, &["--granularity", mode]);
+            let expected_count = if before == after { 1 } else { 2 };
+            assert_eq!(record["revisions"], expected_count);
+            assert!(record["diagnostics"].as_array().unwrap().is_empty());
+            let list = cli(&["revision", "list", path_text(&pending), "--json"]);
+            assert_success(&list, "F386 actual pending revisions");
+            let list: Value = serde_json::from_slice(&list.stdout).unwrap();
+            assert_eq!(
+                list["revisions"].as_array().unwrap().len(),
+                expected_count as usize
+            );
+            for (action, properties, some, text, destination) in [
+                ("accept", right, right_some, after, &edited),
+                ("reject", left, left_some, before, &original),
+            ] {
+                let resolved = temp.path.join(format!("{action}-{case}-{mode}.docx"));
+                let result = cli(&[
+                    "revision",
+                    action,
+                    path_text(&pending),
+                    "--output",
+                    path_text(&resolved),
+                    "--json",
+                ]);
+                assert_success(&result, "F386 actual resolution");
+                let result: Value = serde_json::from_slice(&result.stdout).unwrap();
+                assert_eq!(result["resolved"], expected_count);
+                observe(&resolved, properties, some, text);
+                let second = temp
+                    .path
+                    .join(format!("second-{action}-{case}-{mode}.docx"));
+                let repeated =
+                    compare_record(&resolved, destination, &second, &["--granularity", mode]);
+                assert_eq!(repeated["revisions"], 0);
+                assert!(repeated["diagnostics"].as_array().unwrap().is_empty());
+                observe(&second, properties, some, text);
+            }
+        }
+    }
+}
+
+#[test]
+fn compare_property_source_refusal_preserves_cli_files() {
+    let temp = TempWorkspace::new("comparison-property-refusal");
+    let original = temp.path.join("original.docx");
+    let edited = temp.path.join("edited.docx");
+    let output = temp.path.join("refused.docx");
+    for destination in ["", "<w:rPr/>"] {
+        for (path, properties) in [
+            (
+                &original,
+                r#"<w:rPr xmlns:x="urn:kept" x:stamp="kept"><w:b/><x:opaque x:kept="literal"/></w:rPr>"#,
+            ),
+            (&edited, destination),
+        ] {
+            write_document(path, &["A", "sentinel"]);
+            let mut package = OpcPackage::open(path).unwrap();
+            package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r>{properties}<w:t>A</w:t></w:r></w:p><w:p><w:r><w:t>sentinel</w:t></w:r></w:p></w:body></w:document>"#).into_bytes());
+            package.save(path).unwrap();
+        }
+        let original_bytes = fs::read(&original).unwrap();
+        let edited_bytes = fs::read(&edited).unwrap();
+        fs::write(&output, b"existing output sentinel").unwrap();
+        let result = cli(&[
+            "compare",
+            path_text(&original),
+            path_text(&edited),
+            "--author",
+            "Reviewer",
+            "--timestamp",
+            COMPARE_TIMESTAMP,
+            "--output",
+            path_text(&output),
+            "--json",
+        ]);
+        assert_eq!(result.status.code(), Some(1));
+        assert!(
+            String::from_utf8_lossy(&result.stderr)
+                .contains("run-property destination shape conflicts")
+        );
+        assert_eq!(fs::read(&original).unwrap(), original_bytes);
+        assert_eq!(fs::read(&edited).unwrap(), edited_bytes);
+        assert_eq!(fs::read(&output).unwrap(), b"existing output sentinel");
+        assert!(
+            Document::open(&original)
+                .unwrap()
+                .story_revisions()
+                .unwrap()
+                .is_empty()
+        );
+        assert!(
+            Document::open(&edited)
+                .unwrap()
+                .story_revisions()
+                .unwrap()
+                .is_empty()
+        );
+    }
+}
+
+#[test]
+fn mixed_property_sources_keep_cli_projected_destinations() {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    use rdocx_oxml::document::{BodyContent, CT_Document};
+    let word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+    let temp = TempWorkspace::new("comparison-mixed-properties");
+    let original = temp.path.join("original.docx");
+    let edited = temp.path.join("edited.docx");
+    let projected = temp.path.join("projected.docx");
+    let left =
+        r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:b/><x:opaque x:kept="left"/></w:rPr>"#;
+    let right =
+        r#"<w:rPr xmlns:y="urn:right" y:stamp="right"><w:i/><y:opaque y:kept="right"/></w:rPr>"#;
+    let target =
+        r#"<w:rPr xmlns:x="urn:left" x:stamp="left"><w:i/><x:opaque x:kept="left"/></w:rPr>"#;
+    for (path, properties) in [(&original, left), (&edited, right), (&projected, target)] {
+        write_document(path, &["A", "sentinel"]);
+        let mut package = OpcPackage::open(path).unwrap();
+        package.set_part("/word/document.xml", format!(r#"<w:document xmlns:w="{word}"><w:body><w:p><w:r>{properties}<w:t>A</w:t></w:r></w:p><w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p></w:body></w:document>"#).into_bytes());
+        package.save(path).unwrap();
+    }
+    let observe = |path: &Path, pending: bool, accepted: bool| {
+        let xml = package_part_text(path, "/word/document.xml");
+        let mut reader = quick_xml::NsReader::from_str(&xml);
+        let mut depth = 0;
+        let mut paragraphs = 0;
+        let mut property_start = None;
+        let mut property = None;
+        let mut current_stamp = 0;
+        let mut prior_stamp = 0;
+        let mut current_opaque = 0;
+        let mut prior_opaque = 0;
+        let mut current_bold = 0;
+        let mut current_italic = 0;
+        let mut prior_bold = 0;
+        let mut prior_italic = 0;
+        let mut changes = 0;
+        loop {
+            let before = reader.buffer_position() as usize;
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let uri = match namespace {
+                ResolveResult::Bound(Namespace(uri)) => {
+                    Some(std::str::from_utf8(uri).unwrap().to_owned())
+                }
+                _ => None,
+            };
+            let empty = matches!(event, Event::Empty(_));
+            match event {
+                Event::Start(start) | Event::Empty(start) => {
+                    let local = start.local_name();
+                    let local = local.as_ref();
+                    if depth == 2 && uri.as_deref() == Some(word) && local == b"p" {
+                        paragraphs += 1;
+                    }
+                    if paragraphs == 1 {
+                        if depth == 4 && uri.as_deref() == Some(word) && local == b"rPr" {
+                            property_start = Some(before);
+                        }
+                        if uri.as_deref() == Some(word) && local == b"rPr" && matches!(depth, 4 | 6)
+                        {
+                            for attribute in start.attributes() {
+                                let attribute = attribute.unwrap();
+                                let (namespace, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                if matches!(namespace, ResolveResult::Bound(Namespace(uri)) if uri == b"urn:left")
+                                    && local.as_ref() == b"stamp"
+                                {
+                                    assert_eq!(
+                                        attribute
+                                            .decoded_and_normalized_value(
+                                                quick_xml::XmlVersion::Implicit1_0,
+                                                start.decoder()
+                                            )
+                                            .unwrap(),
+                                        "left"
+                                    );
+                                    if depth == 4 {
+                                        current_stamp += 1;
+                                    } else {
+                                        prior_stamp += 1;
+                                    }
+                                }
+                            }
+                        }
+                        if uri.as_deref() == Some("urn:left") && local == b"opaque" {
+                            if depth == 5 {
+                                current_opaque += 1;
+                            } else if depth == 7 {
+                                prior_opaque += 1;
+                            }
+                        }
+                        if uri.as_deref() == Some(word) {
+                            match (depth, local) {
+                                (5, b"b") => current_bold += 1,
+                                (5, b"i") => current_italic += 1,
+                                (7, b"b") => prior_bold += 1,
+                                (7, b"i") => prior_italic += 1,
+                                (5, b"rPrChange") => changes += 1,
+                                _ => {}
+                            }
+                        }
+                    }
+                    if !empty {
+                        depth += 1;
+                    }
+                }
+                Event::End(end) => {
+                    if depth == 5
+                        && paragraphs == 1
+                        && uri.as_deref() == Some(word)
+                        && end.local_name().as_ref() == b"rPr"
+                    {
+                        property = Some(property_start.unwrap()..reader.buffer_position() as usize);
+                    }
+                    depth -= 1;
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+        assert_eq!(paragraphs, 2);
+        assert_eq!(
+            (
+                current_stamp,
+                prior_stamp,
+                current_opaque,
+                prior_opaque,
+                changes
+            ),
+            (
+                1,
+                usize::from(pending),
+                1,
+                usize::from(pending),
+                usize::from(pending)
+            )
+        );
+        let italic = pending || accepted;
+        assert_eq!(
+            (current_bold, current_italic, prior_bold, prior_italic),
+            (
+                usize::from(!italic),
+                usize::from(italic),
+                usize::from(pending),
+                0
+            )
+        );
+        let property = &xml[property.unwrap()];
+        assert!(
+            !property.contains("urn:right")
+                && !property.contains("y:opaque")
+                && !property.contains("y:stamp")
+        );
+        assert_eq!(
+            property.matches(r#"<x:opaque x:kept="left"/>"#).count(),
+            if pending { 2 } else { 1 }
+        );
+        assert!(xml.contains(r#"<w:p><w:r><w:rPr></w:rPr><w:t>sentinel</w:t><x:opaque xmlns:x="urn:fx386" x:kept="literal"/></w:r></w:p>"#));
+        let model = CT_Document::from_xml(xml.as_bytes()).unwrap();
+        let BodyContent::Paragraph(paragraph) = model.body.content[0].as_ref() else {
+            unreachable!()
+        };
+        let properties = paragraph.runs[0].properties.as_ref().unwrap();
+        assert_eq!(properties.bold, (!italic).then_some(true));
+        assert_eq!(properties.italic, italic.then_some(true));
+        assert_eq!(Document::open(path).unwrap().text(), "A\nsentinel\n");
+    };
+    let original_bytes = fs::read(&original).unwrap();
+    let edited_bytes = fs::read(&edited).unwrap();
+    for mode in ["run", "word", "character"] {
+        let pending = temp.path.join(format!("pending-{mode}.docx"));
+        let record = compare_record(&original, &edited, &pending, &["--granularity", mode]);
+        assert_eq!(record["revisions"], 1);
+        let diagnostics = record["diagnostics"].as_array().unwrap();
+        assert!(!diagnostics.is_empty());
+        assert!(
+            diagnostics.iter().all(|item| item["message"]
+                == "formatting differs and the original formatting was retained")
+        );
+        assert_eq!(fs::read(&original).unwrap(), original_bytes);
+        assert_eq!(fs::read(&edited).unwrap(), edited_bytes);
+        observe(&pending, true, true);
+        let mut reopened = Document::open(&pending).unwrap();
+        let pending_reopen = temp.path.join(format!("pending-reopened-{mode}.docx"));
+        reopened.save(&pending_reopen).unwrap();
+        observe(&pending_reopen, true, true);
+        for (action, accepted, destination) in
+            [("accept", true, &projected), ("reject", false, &original)]
+        {
+            let result = temp.path.join(format!("{action}-{mode}.docx"));
+            let response = cli(&[
+                "revision",
+                action,
+                path_text(&pending_reopen),
+                "--output",
+                path_text(&result),
+                "--json",
+            ]);
+            assert_success(&response, "mixed literal property resolution");
+            let value: Value = serde_json::from_slice(&response.stdout).unwrap();
+            assert_eq!(value["resolved"], 1);
+            observe(&result, false, accepted);
+            assert!(
+                Document::open(&result)
+                    .unwrap()
+                    .story_revisions()
+                    .unwrap()
+                    .is_empty()
+            );
+            let mut reopened = Document::open(&result).unwrap();
+            let saved = temp.path.join(format!("saved-{action}-{mode}.docx"));
+            reopened.save(&saved).unwrap();
+            observe(&saved, false, accepted);
+            let second = temp.path.join(format!("second-{action}-{mode}.docx"));
+            let record = compare_record(&saved, destination, &second, &["--granularity", mode]);
+            assert_eq!(record["revisions"], 0);
+            assert!(record["diagnostics"].as_array().unwrap().is_empty());
+            assert!(
+                Document::open(&second)
+                    .unwrap()
+                    .story_revisions()
+                    .unwrap()
+                    .is_empty()
+            );
+            observe(&second, false, accepted);
+        }
+    }
+}
+
+fn fx392_cli_input(shape: &str, edited: bool) -> (Vec<u8>, &'static str, Value) {
+    let (chunks, expected_hash, expected_graph): (&[&[u8]], &str, &str) =
+            match (shape, edited) {
+                ("new-after", false) | ("new-before", false) | ("moved-sentence", false) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xcbc\x10T\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xcbc\x10T\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xb1\x06\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x13\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x003\x0a\x00\x00\x00\x00",
+                    ],
+                    "9899cf246ae7b698a9033c8f42c516891ba93bc6ea832fc1684740745a0ecab7",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence A carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":1,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("new-after", true) | ("swap", false) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x0b)\x17\x02[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence B carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote><w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note B, distinct identity three, blueberry.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x0b)\x17\x02[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81L\x07\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xae\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x00\\\x0b\x00\x00\x00\x00",
+                    ],
+                    "1fd167a08bf7f6275617a0cd9745d7de5989f1c49e5c8d817f7e2c4fcd8a8350",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence A carries its own note.","F392 sentence B carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":1,"offset":36,"reference_only_run":true},{"id":3,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1],[3,"F392 note B, distinct identity three, blueberry.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("new-before", true) | ("swap", true) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00J\x1c\x8d\xc5[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence B carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote><w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note B, distinct identity three, blueberry.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00J\x1c\x8d\xc5[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81L\x07\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xae\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x00\\\x0b\x00\x00\x00\x00",
+                    ],
+                    "287a1edd44b2a1b46396131242bd7d876cbcbf26abb3acedf5b08643d8dd304d",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 sentence B carries its own note.","F392 sentence A carries its own note.","F392 unchanged middle sentinel, cobalt.","F392 unchanged trailing sentinel, jade."],"references":[{"id":3,"paragraph":1,"offset":36,"reference_only_run":true},{"id":2,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1],[3,"F392 note B, distinct identity three, blueberry.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                ("moved-sentence", true) => (
+                    &[
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00[\xb7\xfd2\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00word/document.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>"##,
+                        b"PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00word/footnotes.xml",
+                        br##"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote></w:footnotes>"##,
+                        b"PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00[\xb7\xfd2\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xb1\x06\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x13\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x003\x0a\x00\x00\x00\x00",
+                    ],
+                    "602cf149f158b2b0a597c9c1dc2a21fea3fb9d763d082deb0ea5b0559c36657a",
+                    r##"{"paragraphs":["F392 unchanged leading sentinel, amber.","F392 unchanged middle sentinel, cobalt.","F392 sentence A carries its own note.","F392 unchanged trailing sentinel, jade."],"references":[{"id":2,"paragraph":2,"offset":36,"reference_only_run":true}],"definitions":[[2,"F392 note A, persistent identity two, apricot.",1]],"specials":[[-1,"separator","5dfd50e422f157deaca0a8e6305911909e14814c377adb91ae6095c7478069f0"],[0,"continuationSeparator","aad0b5fb59a3ce6129c6fe4acf7c6019f2dfb0577e456ca210e7df3bcdeb0d6e"]],"relationships":[["rIdFootnotes","footnotes.xml",null,"/word/footnotes.xml"]],"physical_revisions":0,"ranges":0}"##,
+                ),
+                _ => panic!("F392 unknown frozen input role"),
+            };
+    let wire = chunks.concat();
+    let mut expected: Value = serde_json::from_str(expected_graph).unwrap();
+    for special in expected["specials"].as_array_mut().unwrap() {
+        special[2] = special[1].clone();
+    }
+    (wire, expected_hash, expected)
+}
+
+// F392 shared public comparison policy over exact controlled five-member wires.
+fn fx392_cli_word_attribute(
+    reader: &quick_xml::reader::NsReader<&[u8]>,
+    element: &quick_xml::events::BytesStart<'_>,
+    name: &[u8],
+) -> Option<String> {
+    use quick_xml::name::{Namespace, ResolveResult};
+    for attribute in element.attributes().with_checks(true) {
+        let attribute = attribute.unwrap();
+        let (namespace, local) = reader.resolver().resolve_attribute(attribute.key);
+        if matches!(namespace, ResolveResult::Bound(Namespace(ns))
+            if ns == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+            && local.as_ref() == name
+        {
+            return Some(
+                attribute
+                    .decoded_and_normalized_value(
+                        quick_xml::XmlVersion::Implicit1_0,
+                        reader.decoder(),
+                    )
+                    .unwrap()
+                    .into_owned(),
+            );
+        }
+    }
+    None
+}
+
+fn fx392_cli_graph(wire: &[u8]) -> Value {
+    use quick_xml::events::Event;
+    use quick_xml::name::{Namespace, ResolveResult};
+    use quick_xml::reader::NsReader;
+    use rdocx_oxml::document::CT_Document;
+    use rdocx_oxml::footnotes::{CT_Footnotes, NoteType};
+    use rdocx_oxml::text::RunContent;
+    let package = OpcPackage::from_reader(std::io::Cursor::new(wire)).unwrap();
+    let main = package.get_part("/word/document.xml").unwrap();
+    let model = CT_Document::from_xml(main).unwrap();
+    let mut texts = Vec::new();
+    let mut references = Vec::new();
+    for (index, paragraph) in model.body.paragraphs().enumerate() {
+        let mut offset = 0;
+        for run in &paragraph.runs {
+            for content in &run.content {
+                if let RunContent::FootnoteRef { id, .. } = content {
+                    references.push(json!({"id":id,"paragraph":index,"offset":offset,
+                        "reference_only_run":run.content.len() == 1}));
+                }
+            }
+            offset += run.text().chars().count();
+        }
+        texts.push(paragraph.text());
+    }
+    let mut physical_revisions = 0;
+    let mut ranges = 0;
+    let mut raw_references = 0;
+    let mut raw_paragraphs = 0;
+    let mut markers = std::collections::BTreeMap::<i32, usize>::new();
+    let mut raw_specials = Vec::new();
+    for (part, notes) in [("/word/document.xml", false), ("/word/footnotes.xml", true)] {
+        let mut reader = NsReader::from_reader(package.get_part(part).unwrap());
+        let mut owner = None;
+        let mut special: Option<(i32, String, Vec<String>)> = None;
+        loop {
+            let (namespace, event) = reader.read_resolved_event().unwrap();
+            let word = matches!(namespace, ResolveResult::Bound(Namespace(ns))
+                if ns == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main");
+            let empty = matches!(&event, Event::Empty(_));
+            match event {
+                Event::Start(element) | Event::Empty(element) if word => {
+                    let local = element.local_name();
+                    let local = std::str::from_utf8(local.as_ref()).unwrap();
+                    physical_revisions += usize::from(matches!(
+                        local,
+                        "ins"
+                            | "del"
+                            | "moveFrom"
+                            | "moveTo"
+                            | "rPrChange"
+                            | "pPrChange"
+                            | "tblPrChange"
+                            | "trPrChange"
+                            | "tcPrChange"
+                            | "sectPrChange"
+                            | "tblGridChange"
+                            | "cellIns"
+                            | "cellDel"
+                            | "cellMerge"
+                            | "numberingChange"
+                    ));
+                    ranges += usize::from(matches!(
+                        local,
+                        "moveFromRangeStart"
+                            | "moveFromRangeEnd"
+                            | "moveToRangeStart"
+                            | "moveToRangeEnd"
+                    ));
+                    if let Some((_, _, tokens)) = special.as_mut() {
+                        assert!(element.attributes().next().is_none());
+                        tokens.push(format!("{}:{local}", if empty { "empty" } else { "start" }));
+                    }
+                    if !notes {
+                        raw_references += usize::from(local == "footnoteReference");
+                        raw_paragraphs += usize::from(local == "p");
+                    } else if local == "footnote" {
+                        let id = fx392_cli_word_attribute(&reader, &element, b"id")
+                            .unwrap()
+                            .parse::<i32>()
+                            .unwrap();
+                        let kind = fx392_cli_word_attribute(&reader, &element, b"type")
+                            .unwrap_or_else(|| "normal".into());
+                        assert!(matches!(
+                            kind.as_str(),
+                            "normal" | "separator" | "continuationSeparator"
+                        ));
+                        owner = (kind == "normal").then_some(id);
+                        if let Some(id) = owner {
+                            assert!(markers.insert(id, 0).is_none());
+                        } else {
+                            for attribute in element.attributes().with_checks(true) {
+                                let attribute = attribute.unwrap();
+                                let (namespace, local) =
+                                    reader.resolver().resolve_attribute(attribute.key);
+                                assert!(
+                                    matches!(namespace, ResolveResult::Bound(Namespace(ns))
+                                    if ns == b"http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+                                        && matches!(local.as_ref(), b"id" | b"type")
+                                );
+                            }
+                            special = Some((id, kind, Vec::new()));
+                        }
+                    } else if local == "footnoteRef" {
+                        *markers
+                            .get_mut(&owner.expect("normal marker has actual owner"))
+                            .unwrap() += 1;
+                    }
+                }
+                Event::End(element) if word && notes => {
+                    if element.local_name().as_ref() == b"footnote" {
+                        if let Some((id, kind, tokens)) = special.take() {
+                            assert_eq!(
+                                tokens.join("|"),
+                                format!("start:p|start:r|empty:{kind}|end:r|end:p")
+                            );
+                            raw_specials.push(json!([id, kind, kind]));
+                        }
+                        owner = None;
+                    } else if let Some((_, _, tokens)) = special.as_mut() {
+                        tokens.push(format!(
+                            "end:{}",
+                            std::str::from_utf8(element.local_name().as_ref()).unwrap()
+                        ));
+                    }
+                }
+                Event::Start(_) | Event::Empty(_) if special.is_some() => {
+                    panic!("unexpected foreign special payload")
+                }
+                Event::Text(text) if special.is_some() => {
+                    assert!(text.decode().unwrap().trim().is_empty())
+                }
+                Event::Comment(_) | Event::PI(_) if special.is_some() => {
+                    panic!("unexpected special metadata")
+                }
+                Event::Eof => break,
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(
+        raw_references,
+        references.len(),
+        "no hidden physical reference"
+    );
+    assert_eq!(
+        raw_paragraphs,
+        texts.len(),
+        "fixed main direct paragraph roster"
+    );
+    let notes = CT_Footnotes::from_xml(package.get_part("/word/footnotes.xml").unwrap()).unwrap();
+    let mut definitions = Vec::new();
+    let mut specials = Vec::new();
+    for note in notes.footnotes {
+        if note.note_type == NoteType::Normal {
+            let text = note.paragraphs.iter().map(|p| p.text()).collect::<String>();
+            definitions.push(json!([note.id, text, markers[&note.id]]));
+        } else {
+            let kind = match note.note_type {
+                NoteType::Separator => "separator",
+                NoteType::ContinuationSeparator => "continuationSeparator",
+                _ => panic!("unexpected special in frozen endpoint"),
+            };
+            assert!(
+                raw_specials
+                    .iter()
+                    .any(|value| value[0] == note.id && value[1] == kind)
+            );
+        }
+    }
+    definitions.sort_by_key(|value| value[0].as_i64());
+    specials.append(&mut raw_specials);
+    specials.sort_by_key(|value| value[0].as_i64());
+    let relationships = package
+        .get_part_rels("/word/document.xml")
+        .unwrap()
+        .items
+        .iter()
+        .filter(|rel| rel.rel_type == rel_types::FOOTNOTES)
+        .map(|rel| {
+            json!([
+                rel.id,
+                rel.target,
+                rel.target_mode,
+                OpcPackage::resolve_rel_target("/word/document.xml", &rel.target)
+            ])
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(relationships.len(), 1);
+    assert!(relationships[0][2].is_null());
+    json!({"paragraphs":texts,"references":references,"definitions":definitions,"specials":specials,
+        "relationships":relationships,"physical_revisions":physical_revisions,"ranges":ranges})
+}
+
+#[test]
+fn fx392_cli_shared_modes_refusal_and_both_positive_destinations() {
+    let modes: &[&[&str]] = &[
+        &[],
+        &["--granularity", "run"],
+        &["--granularity", "word"],
+        &["--granularity", "character"],
+        &["--ignore-formatting"],
+        &["--ignore-whitespace"],
+        &["--ignore-fields"],
+        &["--ignore-comments"],
+        &["--ignore-story", "footnote"],
+    ];
+    for (mode_index, mode) in modes.iter().enumerate() {
+        for shape in ["swap", "moved-sentence", "new-before", "new-after"] {
+            let temp = TempWorkspace::new("s961-f392-comparison");
+            let original = temp.path.join("original.docx");
+            let edited = temp.path.join("edited.docx");
+            let output = temp.path.join("output.docx");
+            let (old, old_digest, old_graph) = fx392_cli_input(shape, false);
+            let (new, new_digest, new_graph) = fx392_cli_input(shape, true);
+            // Literal records are source-bound to the frozen hashes. No new hash dependency.
+            assert_eq!(fx392_cli_graph(&old), old_graph);
+            assert_eq!(fx392_cli_graph(&new), new_graph);
+            fs::write(&original, &old).unwrap();
+            fs::write(&edited, &new).unwrap();
+            assert_eq!(
+                fs::read(&original).unwrap(),
+                old,
+                "whole frozen original {old_digest}"
+            );
+            assert_eq!(
+                fs::read(&edited).unwrap(),
+                new,
+                "whole frozen edited {new_digest}"
+            );
+            let error = if mode_index == 8 && matches!(shape, "new-before" | "new-after") {
+                Some("ignored footnotes cannot supply reference 3")
+            } else if matches!(shape, "swap" | "moved-sentence") {
+                Some("comparison cannot safely move an existing footnote reference")
+            } else {
+                None
+            };
+            let invoke = || {
+                let mut args = vec![
+                    "compare",
+                    path_text(&original),
+                    path_text(&edited),
+                    "--author",
+                    "F392-cli",
+                    "--timestamp",
+                    "2026-11-27T00:00:00Z",
+                    "--output",
+                    path_text(&output),
+                    "--json",
+                ];
+                args.extend_from_slice(mode);
+                cli(&args)
+            };
+            if let Some(expected) = error {
+                for sentinel in [false, true] {
+                    assert!(!output.exists());
+                    if sentinel {
+                        fs::write(&output, b"F392 existing nonempty output sentinel").unwrap();
+                    }
+                    let result = invoke();
+                    assert_eq!(result.status.code(), Some(1));
+                    let stderr = String::from_utf8(result.stderr).unwrap();
+                    assert_eq!(stderr.trim(), format!("Error: {expected}"));
+                    assert!(result.stdout.is_empty(), "no successful operation JSON");
+                    if sentinel {
+                        assert_eq!(
+                            fs::read(&output).unwrap(),
+                            b"F392 existing nonempty output sentinel"
+                        );
+                    } else {
+                        assert!(!output.exists());
+                    }
+                    assert_eq!(fs::read(&original).unwrap(), old);
+                    assert_eq!(fs::read(&edited).unwrap(), new);
+                }
+            } else {
+                let result = invoke();
+                assert_success(&result, "F392 positive comparison");
+                let record: Value = serde_json::from_slice(&result.stdout).unwrap();
+                assert_eq!(record["scope"], "all-supported-stories");
+                assert_eq!(record["diagnostics"], json!([]));
+                assert!(record["revisions"].as_u64().unwrap() > 0);
+                assert_eq!(
+                    record["options"]["granularity"],
+                    match mode_index {
+                        2 => "word",
+                        3 => "character",
+                        _ => "run",
+                    }
+                );
+                let listed = cli(&["revision", "list", path_text(&output), "--json"]);
+                assert_success(&listed, "F392 positive public list");
+                let value: Value = serde_json::from_slice(&listed.stdout).unwrap();
+                assert!(!value["revisions"].as_array().unwrap().is_empty());
+                for (operation, graph) in [("accept", &new_graph), ("reject", &old_graph)] {
+                    let destination = temp.path.join(format!("{operation}.docx"));
+                    let resolved = cli(&[
+                        "revision",
+                        operation,
+                        path_text(&output),
+                        "--output",
+                        path_text(&destination),
+                        "--json",
+                    ]);
+                    assert_success(&resolved, "F392 positive fixed destination");
+                    let mut document = Document::open(&destination).unwrap();
+                    assert!(document.story_revisions().unwrap().is_empty());
+                    assert_eq!(fx392_cli_graph(&fs::read(&destination).unwrap()), *graph);
+                    assert_eq!(fx392_cli_graph(&document.to_bytes().unwrap()), *graph);
+                }
+                assert_eq!(fs::read(&original).unwrap(), old);
+                assert_eq!(fs::read(&edited).unwrap(), new);
+            }
+        }
+    }
+}
+
+#[test]
+fn fx392_cli_ignored_main_keeps_original_graph_and_inputs() {
+    for shape in ["swap", "moved-sentence"] {
+        let temp = TempWorkspace::new("s961-f392-main-ignore");
+        let original = temp.path.join("original.docx");
+        let edited = temp.path.join("edited.docx");
+        let output = temp.path.join("output.docx");
+        let (old, _, expected) = fx392_cli_input(shape, false);
+        let (new, _, other) = fx392_cli_input(shape, true);
+        assert_eq!(fx392_cli_graph(&old), expected);
+        assert_eq!(fx392_cli_graph(&new), other);
+        fs::write(&original, &old).unwrap();
+        fs::write(&edited, &new).unwrap();
+        assert_eq!(fs::read(&original).unwrap(), old);
+        assert_eq!(fs::read(&edited).unwrap(), new);
+        let result = cli(&[
+            "compare",
+            path_text(&original),
+            path_text(&edited),
+            "--author",
+            "F392-cli",
+            "--timestamp",
+            "2026-11-27T00:00:00Z",
+            "--ignore-story",
+            "body",
+            "--output",
+            path_text(&output),
+            "--json",
+        ]);
+        assert_success(&result, "F392 ignored main");
+        let record: Value = serde_json::from_slice(&result.stdout).unwrap();
+        assert_eq!(record["revisions"], 0);
+        assert_eq!(record["diagnostics"], json!([]));
+        let reopened = Document::open(&output).unwrap();
+        assert!(reopened.story_revisions().unwrap().is_empty());
+        assert_eq!(fx392_cli_graph(&fs::read(&output).unwrap()), expected);
+        assert_eq!(fs::read(&original).unwrap(), old);
+        assert_eq!(fs::read(&edited).unwrap(), new);
+    }
+}
+// END F392 shared public comparison policy.

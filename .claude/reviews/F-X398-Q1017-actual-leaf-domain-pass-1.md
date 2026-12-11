@@ -1,0 +1,35 @@
+# F-X398 Q1017 actual leaf domain assessment, pass 1
+
+Verdict: 2 remaining qualification findings, 0 demonstrated new product defects, 0 smells, 0 nitpicks. The source contract explains why plain modeled Text is not a mandatory protected LeafPublication. This does not invent a runtime total or waive either required real leaf positive.
+
+## Authenticated actuals
+
+Read HANDOVER first and authenticated all42 ordinary members of active398 F-X398-Q1017-fixture-runtime1-20261125, MANIFEST SHA-256 `c7c946722a7c38d1235c47cac15eae2cae22d77aad1c50e8064d53eeb1c88705`. Independently verified all7 request/result source13/config/environment20/target/stack pairs and current1847 source13. All flags are absent. Fresh LIB and three exact catalogues pass. BODY01 passes, BODY02/BODY03 fail. No new runtime or source change occurred.
+
+BODY01-stdout.log:3 through:6 prints all four terminal-current insertion/deletion Accept/Reject markers. The real inner PAGE/current checked source, outer carrier/classifier, stages/receipts/restoration, complete properties, independent significant destination and empty second compare/no-revisions obligations pass for this body. Its fixed source-faithful baseline closes the earlier Q1013 fixture issue within that finite scope.
+
+BODY02-stderr.log:108 fails current comparison.rs:28557 after actual partition/unit/token/signature/normal-pair/move/carried premises and successful compare_body. BODY03-stderr.log:44 fails comparison.rs:28869 after both initial saves/reloads, six modeled owners/seven whitespace slots, Whole/source/current-text premises and successful compare_body. In each case the owner-filtered vector is empty. Neither epoch logs total publications, selected source records or the actual last emission branch. Do not restate either filtered result as a runtime total of zero.
+
+## The protected source producer contract
+
+emitted_fragment_leaves at unchanged product comparison.rs:13919 is not a general Text emission observer. For each actually selected typed slot, it requires a real source span and then explicitly skips the slot when source_content_metadata is empty at:14055. source_content_metadata at:14603 obtains the real run scope and calls the existing lower protected_source_residual on the selected actual content envelope. It does not grant metadata to a plain scalar merely because leaf_capture is true.
+
+The lower implementation at crates/rdocx-oxml/src/properties.rs:679 distinguishes modeled Text and attribute facts. At:754 through:766 recognized xml:space default/preserve on Word t/delText under a run is modeled, not protected residual. Namespace declarations alone are excluded at:735. Ordinary text values are represented by the typed model rather than residual records. Thus the new plain one/two-run FIXED text with standard xml:space has no mandatory protected leaf. The plain Before/Later text in the corrected nested input likewise has no protected leaf. If those slots reach emitted_fragment_leaves with their real source, this explicit metadata-empty branch omits them by design.
+
+Actual records do not establish which earlier source-selection/emission branch ran in this epoch. That missing runtime fact limits producer attribution, but it does not rescue an unconditional nonempty expectation for these metadata-neutral slots. There is no basis to expand the producer into an all-scalar ledger, invent a Source record, set paired_field_story to create another domain or substitute owner IDs. The prior run-partition/classifier fixes are genuinely earned, while the protected-residual premise remained absent.
+
+## Genuine private source route and separate public positive
+
+An existing admitted source-only route already demonstrates the distinction without new capability. comparison.rs:41609 cell_alignment_deleted_receipt_checks_actual_owner_and_keeps_noncapture_bytes normally parses actual CT_P/raw XML, captures actual modeled run spans through RunSource::capture and calls real publication/receipt/emitted_fragment_leaves on its real source record. Its x:slot source metadata is not an invented leaf and does not require saving that unsupported Text attribute through Native first. compare_body at:12434 similarly builds SourceSnapshots from the actual borrowed CT_Document owners and supplied actual raw body spans before invoking the normal body producer, then removes that frame. This is existing actual source custody, not a Source factory grant.
+
+Recommend a separately reviewed private producer regression using a genuine residual-bearing parsed CT_Document and its actual raw source, normal source frames and real leaf producer. It must demonstrate nonempty real protected leaves, actual physical owners, scalar/range/current payload checks and measured suffix transport across the selected tail. A corresponding nested raw-source case must keep the real six modeled owners/seven whitespace slots, barriers, Whole/source validation and before/later protected leaves across hook finalization. No owner/source/projection record may be manually installed to bypass admission. Existing source/namespace/refusal rules still decide that route.
+
+Keep separate metadata-neutral Native public and nested lifecycle positives for save/reopen, admitted Whole selection, exact rich hyperlink source shell/relationship graph, current inputs, both destinations and empty repeat. Those cases must not demand protected records from modeled-only Text. Conversely, the private protected-residual regression must not be described as proof that arbitrary Text foreign attributes are Native-saveable or as public lifecycle completion. Do not reintroduce the earlier unsupported attribute into the mandatory Native save path, relax that refusal, drop the real residual-leaf/suffix requirement or copy produced output as its oracle.
+
+These are complementary coverage obligations under the existing producer contract. The current failures are fixture observer/domain mismatches, not evidence that the new suffix or nested offset code corrupts real publications. A minimal borrowed source/selection/metadata observation may still be proposed if an exact runtime branch must be established before a concrete successor. It would borrow already computed source slots, metadata result and leaf vectors only, with no extra parser, save or producer call. Static contract alone does not authorize a new run or mechanism.
+
+## Limits and disposition
+
+Mode0 later payload/range/mark/public policy assertions, modes1/2 and ordinary None contrasts remain unvisited in BODY02. BODY03 later-owner ranges, graph/public compare/policy/repeat assertions remain unvisited. BODY01 four-row success and all earlier seven passed bodies/public8/helper7 retain their exact source applicability. No mutant, HLD/scoped/full microscope or final union acceptance follows.
+
+Root owns new finding IDs and remediation selection. End this assessment before source work. Defects: 2 remaining fixture qualification findings, 0 new product defects. Smells: 0. Nitpicks: 0. End of this review pass. No source, progress, Cargo, runtime, process, executable or network operation was performed.

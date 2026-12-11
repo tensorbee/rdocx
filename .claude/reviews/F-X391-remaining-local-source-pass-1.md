@@ -1,0 +1,19 @@
+# F391 remaining LOCAL source pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+Reviewed the frozen source5 packet, manifest `ecf50da1792b15759bd38eb027727a7060fa03319c8ff86a0abe0c175a5fdb71`, with all 19 payload sizes and SHA-256 values independently verified. The comparison after-image is `00847c59aeb5e0a47e0b69318958e1baf9b7c3e6d6f8f250c174840f10b95dfa`. This is a tests-only affected-source assessment, not the full working microscope or runtime qualification.
+
+Scope is eight new tests, one independent literal-destination helper and the expanded mixed-owner test, plus their plan and testing-HLD description. The complete pre-test-module comparison source is byte-exact before/after. Independently compared all five named first-fixed test functions and confirmed exact equality. Source4 production and revision applicability remains as recorded in the accepted component review. The affected mixed test needs its own new execution outcome.
+
+The closed-grammar test distinguishes private shape qualification from public admission and retains failures from actual source mutations rather than claiming all unsafe XML is publicly admitted (`crates/rdocx/src/comparison.rs:32089`). Its explicit 28-case roster covers both ordinary shapes, multi-paragraph physical occurrences, text event forms, attributes, ordering, gaps, markers and unsupported children. The six reference-domain cases separately exercise real public resolution and actual source inventory (`comparison.rs:32228`). All physical ancestor wrappers participate in selection, with independent author and date cases preserving the unselected outer occurrence (`comparison.rs:32340`).
+
+The later-story test commits the first reference removal, captures the immediate serialized input, then requires an actual header final-mark refusal and byte equality to that input (`comparison.rs:32443`). The N-lost control positively binds the marked owner while demonstrating that ordinary shape alone would otherwise qualify, then excludes it independently of selection (`comparison.rs:32499`). Unknown and empty-type owners, settings, endnote payloads and real relationship targets are checked after a normal OPC import and public resolution (`comparison.rs:32548`). The legacy orphan separately cannot bind adjacent retained baseline payload (`comparison.rs:32829`).
+
+Four literal expected destinations are independently constructed rather than derived from the resolution being tested (`comparison.rs:32661`). Actual second comparisons require one insertion and one deletion, then independently resolve both choices, check physical count two, owner/reference custody and literal note text, save/reopen and compare to the selected independent baseline with an empty revision list (`comparison.rs:32696`). All eight second destinations must reach their assertions for that test to pass. The mixed-owner extension retains unrelated revision 300 and both custody endpoints after five selected resolutions, then retires the endpoints only after its final real resolution (`comparison.rs:31993`). Existing count-six and Field/graph assertions remain.
+
+Line citations above refer to the authenticated immutable `comparison.rs.fixed` in worker391 `.claude/scratch/F-X391-remaining-local-source5-20261128`, not a later working image. Unexpected setup or public behavior remains a failing test. Attempted/completed diagnostic lists alone are not success evidence, and early errors can leave subsequent assertions unvisited.
+
+No compiler, catalogue or body outcome for this new cohort is consumed here. The proposed 19-child batch remains independently qualified only by its eventual actual receipts and assertions. No new native, installed, meaningful-mutant, full-feature, scoped or final-gate credit is granted. The original Q1247 reporting diagnosis remains withdrawn, with the original correct reporting and first-fixed runtime preserved.
+
+END. Review-only lease released.

@@ -5194,9 +5194,11 @@ def test_comment_moves_refuse_unknown_reply_and_invalid_ranges_atomically():
     assert document.comments[0].anchor_text == "TARGET TARGET"
     with pytest.raises(rdocx.StaleElementError):
         held.text
+    assert document.comments[1].anchor_text == "TARGET TARGET", "range move must include existing reply"
     document.move_comment_to_text(identity, "TARGET", occurrence=1)
     assert document.comments == metadata
     assert document.comments[0].anchor_text == "TARGET"
+    assert document.comments[1].anchor_text == "TARGET"
     before = document.to_bytes()
     current = document.comments[0].anchor
     for selected in [999, reply]:
@@ -5212,6 +5214,251 @@ def test_comment_moves_refuse_unknown_reply_and_invalid_ranges_atomically():
     reopened = rdocx.Document.from_bytes(before)
     assert reopened.comments == metadata
     assert reopened.comments[0].anchor_text == "TARGET"
+    assert reopened.comments[1].anchor_text == "TARGET"
+
+
+
+def test_issue446_move_root_thread_then_remove_old_source():
+    import rdocx
+
+    # Exact reporter setup and operation order, including source deletion.
+    doc = rdocx.Document()
+    doc.add_paragraph("Keep the bearing positions here.")
+    doc.add_paragraph("The bearing at pier 2 moved about 12 mm.")
+    cid = doc.add_comment_on_text("about 12 mm", author="R", text="Which reference?")
+    rid = doc.reply_to(cid, author="A", text="The 2019 survey marks.")
+    doc.move_comment_to_text(cid, "bearing positions")
+    print([(c.id, c.anchor_text) for c in doc.comments])
+    doc.remove_content(doc.find_content_index(doc.paragraphs[1]))
+    print([c.id for c in doc.comments])
+    assert [c.id for c in doc.comments] == [cid, rid], "source deletion must preserve the complete moved thread"
+    assert [c.anchor_text for c in doc.comments] == ["bearing positions", "bearing positions"]
+    assert doc.comments[1].parent_id == cid
+    assert [(c.author, c.text) for c in doc.comments] == [("R", "Which reference?"), ("A", "The 2019 survey marks.")]
+    reopened = rdocx.Document.from_bytes(doc.to_bytes())
+    assert [c.id for c in reopened.comments] == [cid, rid]
+    assert [c.anchor_text for c in reopened.comments] == ["bearing positions", "bearing positions"]
+
+
+def test_fx292_shared_input_moves_complete_thread_and_preserves_publication(tmp_path):
+    import rdocx
+    from pathlib import Path
+
+    if os.environ.get("RDOCX_FX292_SHARED_INPUT"):
+        source_path = Path(os.environ["RDOCX_FX292_SHARED_INPUT"])
+        source = source_path.read_bytes()
+    else:
+        seed = rdocx.Document()
+        seed.add_paragraph("Keep the bearing positions here.")
+        seed.add_paragraph("The bearing at pier 2 moved about 12 mm.")
+        root = seed.add_comment_on_text("about 12 mm", author="R", text="Which reference?")
+        assert seed.reply_to(root, author="A", text="The 2019 survey marks.") == 1
+        source = seed.to_bytes()
+    document = rdocx.Document.from_bytes(source)
+    assert [(c.id, c.parent_id, c.anchor_text) for c in document.comments] == [(0, None, "about 12 mm"), (1, 0, "about 12 mm")]
+    with zipfile.ZipFile(io.BytesIO(source)) as archive:
+        original_definitions = {name: archive.read(name) for name in archive.namelist() if "comments" in name.lower()}
+    before = document.to_bytes()
+    held = document.paragraphs[1]
+    for bad in [999, 1]:
+        with pytest.raises(rdocx.RdocxError):
+            document.move_comment_to_text(bad, "bearing positions")
+        assert document.to_bytes() == before
+        assert held.text == "The bearing at pier 2 moved about 12 mm."
+    document.move_comment_to_text(0, "bearing positions")
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert document.comments[0].anchor_text == "bearing positions"
+    assert document.comments[1].anchor_text == "bearing positions", "shared-input reply must follow root"
+    output = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        assert {name: archive.read(name) for name in original_definitions} == original_definitions
+    if os.environ.get("RDOCX_FX292_PYTHON_OUTPUT"):
+        Path(os.environ["RDOCX_FX292_PYTHON_OUTPUT"]).write_bytes(output)
+    reopened = rdocx.Document.from_bytes(output)
+    assert [(c.id, c.parent_id, c.anchor_text) for c in reopened.comments] == [(0, None, "bearing positions"), (1, 0, "bearing positions")]
+    reopened.remove_content(reopened.find_content_index(reopened.paragraphs[1]))
+    assert [c.id for c in reopened.comments] == [0, 1]
+    assert document.reply_to(1, author="Cy", text="post-move reply") == 2
+    assert document.comments[-1].anchor_text == "bearing positions"
+    document.resolve_comment(0)
+    document.remove_comment(0)
+    assert document.comments == ()
+    if os.environ.get("RDOCX_FX292_SHARED_INPUT"):
+        assert source_path.read_bytes() == source
+
+
+@pytest.mark.parametrize("kind", ["body", "table_cell", "header", "footer"])
+def test_fx292_range_destinations_keep_held_publication(kind):
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("SOURCE")
+    document.add_paragraph("BODY TARGET")
+    document.add_table(1, 1).cell(0, 0).text = "CELL TARGET"
+    document.set_header("HEADER TARGET")
+    document.set_footer("FOOTER TARGET")
+    root = document.add_comment_on_text("SOURCE", author="Ada", initials="A", text="root")
+    assert document.reply_to(root, author="Ben", text="reply") == 1
+    expected = {"body": "BODY TARGET", "table_cell": "CELL TARGET",
+        "header": "HEADER TARGET", "footer": "FOOTER TARGET"}[kind]
+    item = next(item for item in document.story_items
+        if item.story.kind == kind and item.kind == "paragraph" and item.text == expected)
+    bounds = rdocx.StoryRunRange(
+        start=rdocx.StoryRunPosition(item=item, run_index=0),
+        end=rdocx.StoryRunPosition(item=item, run_index=1))
+    metadata = document.comments
+    held = document.paragraphs[0]
+    document.move_comment(root, bounds)
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert document.comments == metadata
+    assert [(comment.id, comment.parent_id, comment.anchor_text) for comment in document.comments] == [
+        (0, None, expected), (1, 0, expected)]
+    assert document.comments[0].anchor.start.item.story.kind == kind
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert reopened.comments == metadata
+    assert [comment.anchor_text for comment in reopened.comments] == [expected, expected]
+    assert reopened.paragraphs[0].text == "SOURCE"
+    reopened.remove_content(reopened.find_content_index(reopened.paragraphs[0]))
+    assert [comment.id for comment in reopened.comments] == [0, 1]
+
+
+@pytest.mark.parametrize("shape", [0, 1, 2, 3])
+def test_fx292_imported_descendant_shapes_keep_graph_and_destination(shape):
+    import rdocx
+    import xml.etree.ElementTree as ET
+
+    seed = rdocx.Document()
+    seed.add_paragraph("ROOT")
+    root_id = seed.add_comment_on_text("ROOT", author="Ada", initials="A",
+        text="root", date="2026-11-09T00:00:00Z")
+    assert seed.reply_to(root_id, author="Ben", initials="", text="one\ntwo") == 1
+    original = seed.to_bytes()
+    start = '<w:commentRangeStart w:id="1"/>' if shape >= 2 else ''
+    end = '<w:commentRangeEnd w:id="1"/>' if shape >= 2 else ''
+    reference = '<w:r><w:rPr><w:b/></w:rPr><w:commentReference w:id="1"/></w:r>' if shape in [1, 3] else ''
+    body = (f'<w:p>{start}<w:r><w:t>CHILD</w:t></w:r>{end}{reference}</w:p>'
+        '<w:p><w:commentRangeStart w:id="0"/><w:r><w:t>ROOT</w:t></w:r>'
+        '<w:commentRangeEnd w:id="0"/><w:r><w:commentReference w:id="0"/></w:r></w:p>'
+        '<w:p><w:r><w:t>DEST</w:t></w:r></w:p>')
+    with zipfile.ZipFile(io.BytesIO(original)) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    xml = members['word/document.xml'].decode()
+    first = xml.index('<w:body>') + len('<w:body>')
+    last = xml.index('</w:body>')
+    section_start = xml.find('<w:sectPr', first, last)
+    section = xml[section_start:last] if section_start >= 0 else ''
+    members['word/document.xml'] = (xml[:first] + body + section + xml[last:]).encode()
+    imported = io.BytesIO()
+    with zipfile.ZipFile(imported, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    document = rdocx.Document.from_bytes(imported.getvalue())
+    expected_count = [(0, 0, 0), (0, 0, 1), (1, 1, 0), (1, 1, 1)][shape]
+    word = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    def counts(data):
+        root = ET.fromstring(data)
+        return tuple(sum(node.get(word+'id') == '1' for node in root.iter(word+name))
+            for name in ['commentRangeStart', 'commentRangeEnd', 'commentReference'])
+    assert counts(members['word/document.xml']) == expected_count
+    assert document.comments[1].parent_id == root_id
+    if shape >= 2:
+        assert document.comments[1].anchor_text == "CHILD"
+    metadata = document.comments
+    held = document.paragraphs[0]
+    document.move_comment_to_text(root_id, "DEST")
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert document.comments == metadata
+    assert document.comments[0].anchor_text == "DEST"
+    assert document.comments[1].anchor_text == ("DEST" if shape >= 2 else "" if shape == 1 else None)
+    output = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        assert counts(archive.read('word/document.xml')) == expected_count
+        for name, data in members.items():
+            if 'comments' in name.lower():
+                assert archive.read(name) == data
+    reopened = rdocx.Document.from_bytes(output)
+    assert reopened.comments == metadata
+    assert reopened.comments[1].parent_id == root_id
+    assert reopened.comments[1].anchor_text == document.comments[1].anchor_text
+    assert reopened.paragraphs[0].text == "CHILD"
+    reopened.remove_content(reopened.find_content_index(reopened.paragraphs[0]))
+    assert [comment.id for comment in reopened.comments] == [0, 1]
+
+
+@pytest.mark.parametrize("prefix", [
+    '<w:sym w:font="Wingdings" w:char="F0B7"/>',
+    '<w:noBreakHyphen/>',
+    '<w:commentReference w:id="2"/>',
+    '',
+])
+def test_fx292_physical_terminal_prefix_and_coherent_noop(prefix):
+    import rdocx
+    import xml.etree.ElementTree as ET
+
+    seed = rdocx.Document()
+    seed.add_paragraph("SOURCE")
+    root = seed.add_comment_on_text("SOURCE", author="R", text="root")
+    assert seed.reply_to(root, author="A", text="reply") == 1
+    unrelated = 'commentReference' in prefix
+    if unrelated:
+        assert seed.add_comment_on_text("SOURCE", author="Other", text="unrelated") == 2
+    original = seed.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(original)) as archive:
+        members = {name: archive.read(name) for name in archive.namelist()}
+    xml = members['word/document.xml'].decode()
+    first = xml.index('<w:body>') + len('<w:body>')
+    last = xml.index('</w:body>')
+    section_at = xml.find('<w:sectPr', first, last)
+    section = xml[section_at:last] if section_at >= 0 else ''
+    extra_start = '<w:commentRangeStart w:id="2"/>' if unrelated else ''
+    extra_end = '<w:commentRangeEnd w:id="2"/>' if unrelated else ''
+    body = ('<w:p><w:commentRangeStart w:id="0"/><w:commentRangeStart w:id="1"/>'
+        + extra_start + '<w:r><w:t>SOURCE</w:t></w:r>'
+        '<w:commentRangeEnd w:id="0"/><w:commentRangeEnd w:id="1"/>'
+        + extra_end + '<w:r>' + prefix
+        + '<w:commentReference w:id="0"/><w:commentReference w:id="1"/></w:r></w:p>')
+    members['word/document.xml'] = (xml[:first] + body + section + xml[last:]).encode()
+    imported = io.BytesIO()
+    with zipfile.ZipFile(imported, 'w', zipfile.ZIP_DEFLATED) as archive:
+        for name, data in members.items():
+            archive.writestr(name, data)
+    document = rdocx.Document.from_bytes(imported.getvalue())
+    count = 3 if unrelated else 2
+    assert [(c.id, c.parent_id, c.anchor_text) for c in document.comments] == [
+        (0, None, 'SOURCE'), (1, 0, 'SOURCE')] + ([(2, None, 'SOURCE')] if unrelated else [])
+    target = document.comments[0].anchor
+    assert (target.start.run_index, target.end.run_index) == (0, 1)
+    before = document.to_bytes()
+    held_paragraph = document.paragraphs[0]
+    held_run = held_paragraph.runs[0]
+    document.move_comment(0, target)
+    output = document.to_bytes()
+    # The binding retains Conservative publication even for a Native no-op.
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held_paragraph.text
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held_run.text
+    if not prefix:
+        assert output == before
+    assert document.paragraphs[0].text.startswith('SOURCE')
+    word = '{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        root_xml = ET.fromstring(archive.read('word/document.xml'))
+        for name, data in members.items():
+            if name != 'word/document.xml':
+                assert archive.read(name) == data
+    order = [(node.tag.removeprefix(word), node.get(word+'id')) for node in root_xml.iter()
+        if node.tag in [word+'sym', word+'noBreakHyphen', word+'commentReference']]
+    suffix = [('commentReference', '2')] if unrelated else [
+        ('sym' if 'w:sym' in prefix else 'noBreakHyphen', None)] if prefix else []
+    assert order == [('commentReference', '0'), ('commentReference', '1')] + suffix
+    reopened = rdocx.Document.from_bytes(output)
+    assert len(reopened.comments) == count
+    assert [c.anchor_text for c in reopened.comments] == ['SOURCE'] * count
+    assert reopened.comments[1].parent_id == 0
 
 
 def test_scoped_replacement_count_guards_are_atomic():
@@ -14317,6 +14564,2061 @@ def test_checked_body_insertion_index_precedes_namespace_refusal():
     assert doc.paragraphs[0].xml == held
 
 
+# Sample to the one-based character position the refusal names. The astral
+# prefix makes the character position differ from UTF-16 and byte offsets.
+_FX310_INVALID = {
+    "\x01": "U+0001 at character 1",
+    "\x00": "U+0000 at character 1",
+    "ok\x0b": "U+000B at character 3",
+    "\U0001F600\x01": "U+0001 at character 2",
+    "\ufffe": "U+FFFE at character 1",
+    "\uffff": "U+FFFF at character 1",
+}
+_FX310_VALID = ("a\tb", "a\nb", "a\rb", "a\U0001F600b", "plain BMP \u00e9\u4e2d")
+# Body appends and the label each refusal names.
+_FX310_APPENDS = (
+    ("run text", lambda paragraph, text: paragraph.add_run(text)),
+    ("hyperlink text", lambda paragraph, text: paragraph.add_hyperlink(text, "https://example.com/")),
+)
+_FX310_BOOKMARK = (
+    '<w:p><w:bookmarkStart w:id="7" w:name="bm"/><w:r><w:t>mark</w:t></w:r>'
+    '<w:bookmarkEnd w:id="7"/></w:p>'
+)
+
+
+def _fx310_body_paragraph(placement):
+    import rdocx
+
+    if placement == "direct":
+        document = rdocx.Document()
+        document.add_paragraph("held body")
+        return document, document.paragraphs[0]
+    document = _replace_document_body(
+        rdocx.Document(),
+        "<w:p><w:r><w:t>before</w:t></w:r></w:p>"
+        "<w:sdt><w:sdtPr/><w:sdtContent><w:p><w:r><w:t>held body</w:t></w:r></w:p>"
+        "</w:sdtContent></w:sdt>",
+    )
+    assert [paragraph.text for paragraph in document.paragraphs] == ["before", "held body"]
+    return document, document.paragraphs[1]
+
+
+def _fx310_valid_edit(placement, text):
+    document, paragraph = _fx310_body_paragraph(placement)
+    paragraph.text = text
+    return document, paragraph
+
+
+def _fx310_cell_or_related(owner):
+    import rdocx
+
+    if owner == "cell":
+        document = rdocx.Document()
+        document.add_table(1, 1)
+        return document, document.tables[0].rows[0].cells[0].paragraphs[0]
+    document = rdocx.Document.from_bytes(_fx286_related_p1())
+    return document, _fx286_related_item(document, "first cell").paragraph
+
+
+def _fx310_link_owner(owner):
+    import rdocx
+
+    if owner == "related":
+        return _fx310_cell_or_related(owner)
+    held = "<w:p><w:r><w:t>held body</w:t></w:r></w:p>"
+    if owner == "direct":
+        body = _FX310_BOOKMARK + held
+    elif owner == "block_control":
+        body = _FX310_BOOKMARK + "<w:sdt><w:sdtPr/><w:sdtContent>" + held + "</w:sdtContent></w:sdt>"
+    else:
+        body = (
+            _FX310_BOOKMARK + '<w:tbl><w:tblPr/><w:tblGrid><w:gridCol w:w="2000"/></w:tblGrid>'
+            "<w:tr><w:tc>" + held + "</w:tc></w:tr></w:tbl><w:p/>"
+        )
+    document = _replace_document_body(rdocx.Document(), body)
+    if owner == "cell":
+        return document, document.tables[0].rows[0].cells[0].paragraphs[0]
+    assert document.paragraphs[1].text == "held body"
+    return document, document.paragraphs[1]
+
+
+@pytest.mark.parametrize(
+    "leg",
+    [
+        "direct", "block_control", "valid", "stale", "cell", "related", "field",
+        "append_direct", "append_block_control", "append_valid", "append_order",
+        "append_cell_related", "append_internal",
+    ],
+)
+def test_body_paragraph_text_refuses_non_xml_characters(leg, tmp_path):
+    import rdocx
+
+    if leg in ("direct", "block_control"):
+        for sample, position in _FX310_INVALID.items():
+            with pytest.raises(rdocx.XmlError) as expected:
+                rdocx.Document().add_paragraph(sample)
+            document, paragraph = _fx310_body_paragraph(leg)
+            run = paragraph.runs[0]
+            before = document.to_bytes()
+            with pytest.raises(rdocx.XmlError) as refused:
+                paragraph.text = sample
+            assert str(refused.value) == str(expected.value)
+            assert f"paragraph text holds {position}," in str(refused.value)
+            assert document.to_bytes() == before
+            assert paragraph.text == run.text == "held body"
+            path = tmp_path / f"{leg}.docx"
+            document.save(path)
+            assert rdocx.Document.open(path).paragraphs[-1].text == "held body"
+    elif leg == "valid":
+        for placement in ("direct", "block_control"):
+            for text in _FX310_VALID:
+                document, paragraph = _fx310_valid_edit(placement, text)
+                assert paragraph.text == text.replace("\r", "\n")
+                saved = _document_xml(document)
+                assert _document_xml(_fx310_valid_edit(placement, text)[0]) == saved
+                reopened = rdocx.Document.from_bytes(document.to_bytes())
+                assert reopened.paragraphs[-1].text == paragraph.text
+    elif leg == "stale":
+        document, paragraph = _fx310_body_paragraph("direct")
+        document.insert_section(0)
+        before = document.to_bytes()
+        with pytest.raises(rdocx.StaleElementError):
+            paragraph.text = "\x01"
+        assert document.to_bytes() == before
+    elif leg in ("cell", "related"):
+        document, paragraph = _fx310_cell_or_related(leg)
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError) as refused:
+            paragraph.text = "\x01"
+        assert type(refused.value) is rdocx.PackageError
+        assert re.search(r"holds U\+0001 at line", str(refused.value))
+        assert "paragraph text holds" not in str(refused.value)
+        assert document.to_bytes() == before
+    elif leg == "field":
+        document = _replace_document_body(
+            rdocx.Document(),
+            '<w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r>'
+            '<w:r><w:instrText xml:space="preserve"> TOC \\o "1-3"</w:instrText></w:r></w:p>'
+            '<w:p><w:r><w:instrText xml:space="preserve"> \\h </w:instrText></w:r>'
+            '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+            "<w:r><w:t>Entry</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>Last entry</w:t></w:r>"
+            '<w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>',
+        )
+        held = list(document.paragraphs)
+        texts = [paragraph.text for paragraph in held]
+        before = document.to_bytes()
+        for paragraph in held:
+            with pytest.raises(rdocx.XmlError, match=r"paragraph text holds U\+0001 at character 1,"):
+                paragraph.text = "\x01"
+            with pytest.raises(rdocx.RdocxError, match="field") as structural:
+                paragraph.text = "Rewritten"
+            assert type(structural.value) is rdocx.RdocxError
+        assert document.to_bytes() == before
+        assert [paragraph.text for paragraph in held] == texts
+    elif leg in ("append_direct", "append_block_control"):
+        placement = leg[len("append_"):]
+        for sample, position in _FX310_INVALID.items():
+            for label, append in _FX310_APPENDS:
+                document, paragraph = _fx310_body_paragraph(placement)
+                run = paragraph.runs[0]
+                before = document.to_bytes()
+                with pytest.raises(rdocx.XmlError) as refused:
+                    append(paragraph, sample)
+                assert str(refused.value) == (
+                    f"OXML parsing error: invalid value: {label} holds {position}, "
+                    "a character XML 1.0 cannot carry"
+                )
+                assert document.to_bytes() == before
+                assert paragraph.text == run.text == "held body"
+                assert len(paragraph.runs) == 1
+                path = tmp_path / f"{leg}.docx"
+                document.save(path)
+                assert rdocx.Document.open(path).paragraphs[-1].text == "held body"
+    elif leg == "append_valid":
+        for placement in ("direct", "block_control"):
+            for _, append in _FX310_APPENDS:
+                for text in _FX310_VALID:
+                    document, paragraph = _fx310_body_paragraph(placement)
+                    assert append(paragraph, text).text == text
+                    assert paragraph.text == "held body" + text
+                    saved = _document_xml(document)
+                    again, held = _fx310_body_paragraph(placement)
+                    append(held, text)
+                    assert _document_xml(again) == saved
+                    reopened = rdocx.Document.from_bytes(document.to_bytes())
+                    assert reopened.paragraphs[-1].text == paragraph.text
+    elif leg == "append_order":
+        stale_document, stale = _fx310_body_paragraph("direct")
+        stale_document.insert_section(0)
+        stale_before = stale_document.to_bytes()
+        for _, append in _FX310_APPENDS:
+            with pytest.raises(rdocx.StaleElementError):
+                append(stale, "\x01")
+        assert stale_document.to_bytes() == stale_before
+        document, paragraph = _fx310_body_paragraph("direct")
+        before = document.to_bytes()
+        with pytest.raises(NotImplementedError, match="add_internal_hyperlink"):
+            paragraph.add_hyperlink("\x01", anchor=paragraph)
+        with pytest.raises(TypeError, match=r"add_hyperlink\(text, url\)"):
+            paragraph.add_hyperlink("\x01")
+        with pytest.raises(rdocx.XmlError, match=r"hyperlink tooltip holds U\+0002 at character 1,"):
+            paragraph.add_hyperlink("\x01", "https://example.com/", tooltip="\x02")
+        assert document.to_bytes() == before
+        deep = _replace_document_body(
+            rdocx.Document(),
+            "<w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent>"
+            "<w:p><w:r><w:t>deep</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>",
+        )
+        deep_before = deep.to_bytes()
+        for _, append in _FX310_APPENDS:
+            with pytest.raises(rdocx.RdocxError, match="no checked physical owner") as routed:
+                append(deep.paragraphs[0], "\x01")
+            assert type(routed.value) is rdocx.RdocxError
+        assert deep.to_bytes() == deep_before
+        with pytest.raises(rdocx.XmlError, match=r"run text holds U\+0001 at character 1,"):
+            paragraph.add_run("\x01")
+        assert document.to_bytes() == before
+    elif leg == "append_cell_related":
+        for owner in ("cell", "related"):
+            for _, append in _FX310_APPENDS:
+                document, paragraph = _fx310_cell_or_related(owner)
+                before = document.to_bytes()
+                with pytest.raises(rdocx.RdocxError) as refused:
+                    append(paragraph, "\x01")
+                assert type(refused.value) is rdocx.PackageError
+                assert re.search(r"holds U\+0001 at line", str(refused.value))
+                assert not re.search(r"(run|hyperlink) text holds", str(refused.value))
+                assert document.to_bytes() == before
+    else:
+        expected = (
+            "OXML parsing error: invalid value: internal hyperlink holds U+0001 at character 1, "
+            "a character XML 1.0 cannot carry"
+        )
+        for owner in ("direct", "block_control", "cell", "related"):
+            for link in (
+                lambda paragraph: paragraph.add_internal_hyperlink("\x01", "bm"),
+                lambda paragraph: paragraph.add_hyperlink("\x01", "#bm"),
+            ):
+                document, paragraph = _fx310_link_owner(owner)
+                before = document.to_bytes()
+                with pytest.raises(rdocx.XmlError) as refused:
+                    link(paragraph)
+                assert str(refused.value) == expected
+                assert document.to_bytes() == before
+
+
+# External hyperlink URL to the one-based character position the body refusal
+# names. The astral prefix makes the character position differ from UTF-16
+# and byte offsets.
+_FX311_INVALID_URLS = {
+    "https://example.com/\x01": "U+0001 at character 21",
+    "\x00": "U+0000 at character 1",
+    "https://example.com/ok\x0b": "U+000B at character 23",
+    "https://example.com/\U0001F600\x01": "U+0001 at character 22",
+    "https://example.com/\ufffe": "U+FFFE at character 21",
+    "https://example.com/\uffff": "U+FFFF at character 21",
+}
+_FX311_VALID_URLS = (
+    "https://example.com/a\tb",
+    "https://example.com/a\nb",
+    "https://example.com/a\rb",
+    "https://example.com/\x7f",
+    "https://example.com/\x85",
+    "https://example.com/\U0001F600",
+    "https://example.com/\ufffd",
+    "",
+)
+_FX311_BAD_URL = "https://example.com/\x01"
+# Routes that already refuse at checked publication name the relationship part.
+_FX311_ROUTE_REFUSAL = re.compile(
+    r"^OPC package error: (/word/_rels/[a-z0-9]+\.xml\.rels) holds U\+0001 at line \d+, "
+    r"column \d+, a character XML 1\.0 cannot carry$"
+)
+
+
+def _fx311_link_parts(document):
+    return (
+        _package_part_bytes(document, "word/document.xml"),
+        _package_part_bytes(document, "word/_rels/document.xml.rels"),
+    )
+
+
+def _fx311_assert_route_refusal(document, action, part):
+    import rdocx
+
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError) as refused:
+        action()
+    message = str(refused.value)
+    assert type(refused.value) is rdocx.PackageError, message
+    match = _FX311_ROUTE_REFUSAL.match(message)
+    assert match is not None and match.group(1) == part, message
+    assert "hyperlink URL" not in message
+    assert document.to_bytes() == before
+
+
+def _fx311_route_paragraph(owner):
+    import rdocx
+
+    if owner in ("cell", "related"):
+        return (*_fx310_cell_or_related(owner), "/word/_rels/document.xml.rels")
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    if owner == "header":
+        paragraph = document.section(0).header.add_paragraph("held header")
+        return document, paragraph, "/word/_rels/header1.xml.rels"
+    if owner == "footnote":
+        note = document.add_footnote(document.paragraphs[0].runs[0], "held note")
+        return document, note.paragraphs[0], "/word/_rels/footnotes.xml.rels"
+    document.add_comment_on_text("held body", author="A", text="note text")
+    items = [item for item in document.story_items
+             if item.story.kind == "comment" and item.kind == "paragraph"]
+    return document, items[0].paragraph, "/word/_rels/comments.xml.rels"
+
+
+def _fx311_story(kind):
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    if kind == "header":
+        document.set_header("held header")
+    elif kind == "comment":
+        document.add_comment_on_text("held body", author="A", text="note text")
+    return document, next(story for story in document.stories if story.kind == kind)
+
+
+def _fx311_linked(kind):
+    import rdocx
+
+    if kind == "anchor":
+        document = _replace_document_body(
+            rdocx.Document(),
+            _FX310_BOOKMARK + '<w:p><w:hyperlink w:anchor="bm"><w:r><w:t>link</w:t></w:r></w:hyperlink></w:p>',
+        )
+        return document, document.hyperlinks[0]
+    document, story = _fx311_story(kind)
+    document.add_hyperlink_to_story(story, "link", "https://example.com/old")
+    return document, next(link for link in document.hyperlinks if link.story.kind == kind)
+
+
+@pytest.mark.parametrize(
+    "leg",
+    ["url_direct", "url_block_control", "url_valid", "url_order", "url_routes", "url_story", "url_importers"],
+)
+def test_body_external_hyperlink_url_refuses_non_xml_characters(leg, tmp_path):
+    import rdocx
+
+    if leg in ("url_direct", "url_block_control"):
+        placement = leg[len("url_"):]
+        for sample, position in _FX311_INVALID_URLS.items():
+            document, paragraph = _fx310_body_paragraph(placement)
+            run = paragraph.runs[0]
+            before = document.to_bytes()
+            with pytest.raises(rdocx.XmlError) as refused:
+                paragraph.add_hyperlink("link", sample)
+            assert str(refused.value) == (
+                f"OXML parsing error: invalid value: hyperlink URL holds {position}, "
+                "a character XML 1.0 cannot carry"
+            )
+            assert document.to_bytes() == before
+            assert paragraph.text == run.text == "held body"
+            assert len(paragraph.runs) == 1
+            path = tmp_path / f"{leg}.docx"
+            document.save(path)
+            reopened = rdocx.Document.open(path)
+            assert reopened.paragraphs[-1].text == "held body"
+            assert len(reopened.hyperlinks) == 0
+            # The refusal leaked no relationship id: a later link matches a twin.
+            paragraph.add_hyperlink("link", "https://example.com/ok")
+            twin, held = _fx310_body_paragraph(placement)
+            held.add_hyperlink("link", "https://example.com/ok")
+            assert _fx311_link_parts(document) == _fx311_link_parts(twin)
+    elif leg == "url_valid":
+        for placement in ("direct", "block_control"):
+            for url in _FX311_VALID_URLS:
+                document, paragraph = _fx310_body_paragraph(placement)
+                assert paragraph.add_hyperlink("link", url).text == "link"
+                parts = _fx311_link_parts(document)
+                twin, held = _fx310_body_paragraph(placement)
+                held.add_hyperlink("link", url)
+                assert _fx311_link_parts(twin) == parts
+                reopened = rdocx.Document.from_bytes(document.to_bytes())
+                assert reopened.paragraphs[-1].text == "held bodylink"
+    elif leg == "url_order":
+        stale_document, stale = _fx310_body_paragraph("direct")
+        stale_document.insert_section(0)
+        stale_before = stale_document.to_bytes()
+        with pytest.raises(rdocx.StaleElementError):
+            stale.add_hyperlink("link", _FX311_BAD_URL)
+        assert stale_document.to_bytes() == stale_before
+        document, paragraph = _fx310_body_paragraph("direct")
+        before = document.to_bytes()
+        with pytest.raises(NotImplementedError, match="add_internal_hyperlink"):
+            paragraph.add_hyperlink("link", _FX311_BAD_URL, anchor=paragraph)
+        assert document.to_bytes() == before
+        with pytest.raises(rdocx.XmlError, match=r"hyperlink tooltip holds U\+0002 at character 1,"):
+            paragraph.add_hyperlink("link", _FX311_BAD_URL, tooltip="\x02")
+        assert document.to_bytes() == before
+        deep = _replace_document_body(
+            rdocx.Document(),
+            "<w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent>"
+            "<w:p><w:r><w:t>deep</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>",
+        )
+        deep_before = deep.to_bytes()
+        with pytest.raises(rdocx.RdocxError, match="no checked physical owner") as routed:
+            deep.paragraphs[0].add_hyperlink("link", _FX311_BAD_URL)
+        assert type(routed.value) is rdocx.RdocxError
+        assert deep.to_bytes() == deep_before
+        with pytest.raises(rdocx.XmlError, match=r"hyperlink text holds U\+0001 at character 1,"):
+            paragraph.add_hyperlink("\x01", _FX311_BAD_URL)
+        assert document.to_bytes() == before
+        with pytest.raises(rdocx.XmlError, match=r"hyperlink URL holds U\+0001 at character 21,"):
+            paragraph.add_hyperlink("link", _FX311_BAD_URL)
+        assert document.to_bytes() == before
+    elif leg == "url_routes":
+        for owner in ("cell", "related", "header", "footnote", "comment"):
+            document, paragraph, part = _fx311_route_paragraph(owner)
+            _fx311_assert_route_refusal(
+                document, lambda paragraph=paragraph: paragraph.add_hyperlink("link", _FX311_BAD_URL), part
+            )
+    elif leg == "url_story":
+        for kind, part in (
+            ("body", "/word/_rels/document.xml.rels"),
+            ("header", "/word/_rels/header1.xml.rels"),
+            ("comment", "/word/_rels/comments.xml.rels"),
+        ):
+            document, story = _fx311_story(kind)
+            _fx311_assert_route_refusal(
+                document,
+                lambda document=document, story=story: document.add_hyperlink_to_story(
+                    story, "link", _FX311_BAD_URL
+                ),
+                part,
+            )
+        # In place for the body and header links, a new relationship for w:anchor.
+        for kind, part in (
+            ("body", "/word/_rels/document.xml.rels"),
+            ("header", "/word/_rels/header1.xml.rels"),
+            ("anchor", "/word/_rels/document.xml.rels"),
+        ):
+            document, link = _fx311_linked(kind)
+            _fx311_assert_route_refusal(
+                document,
+                lambda document=document, link=link: document.set_hyperlink_url(link, _FX311_BAD_URL),
+                part,
+            )
+    else:
+        html = '<p><a href="https://example.com/\uffff">x</a></p>'
+        with pytest.raises(rdocx.RdocxError) as refused:
+            rdocx.Document.from_html(html)
+        assert type(refused.value) is rdocx.PackageError
+        assert "/word/_rels/document.xml.rels holds U+FFFF at line" in str(refused.value)
+        assert "hyperlink URL" not in str(refused.value)
+        document = rdocx.Document()
+        document.add_paragraph("held body")
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError) as refused:
+            document.insert_html(html, after=document.paragraphs[0])
+        assert type(refused.value) is rdocx.PackageError
+        assert "/word/_rels/document.xml.rels holds U+FFFF at line" in str(refused.value)
+        assert "hyperlink URL" not in str(refused.value)
+        assert document.to_bytes() == before
+
+
+# Each external URL holding a tab, line feed or carriage return pairs with the
+# Target form the relationship writer produces. Written as ASCII escapes.
+_FX312_WHITESPACE_URLS = (
+    ("https://example.com/a\tb", "https://example.com/a&#9;b"),
+    ("https://example.com/a\nb", "https://example.com/a&#10;b"),
+    ("https://example.com/a\rb", "https://example.com/a&#13;b"),
+    ("https://example.com/a\r\nb", "https://example.com/a&#13;&#10;b"),
+    ("https://example.com/a\t\tb", "https://example.com/a&#9;&#9;b"),
+    ("\thttps://example.com/ab\t", "&#9;https://example.com/ab&#9;"),
+)
+_FX312_OK = "https://example.com/ok"
+_FX312_SEED = "https://example.com/seed"
+
+
+def _fx312_urls(document):
+    return [link.url for link in document.hyperlinks]
+
+
+def _fx312_reread_urls(document):
+    import rdocx
+
+    return _fx312_urls(rdocx.Document.from_bytes(document.to_bytes()))
+
+
+def _fx312_route_paragraph(owner):
+    import rdocx
+
+    if owner not in ("footer", "endnote"):
+        document, paragraph, _part = _fx311_route_paragraph(owner)
+        return document, paragraph
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    if owner == "footer":
+        return document, document.section(0).footer.add_paragraph("held footer")
+    note = document.add_endnote(document.paragraphs[0].runs[0], "held note")
+    return document, note.paragraphs[0]
+
+
+def _fx312_story(kind):
+    import rdocx
+
+    if kind not in ("footer", "footnote", "endnote"):
+        return _fx311_story(kind)
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    if kind == "footer":
+        document.set_footer("held footer")
+    elif kind == "footnote":
+        document.add_footnote(document.paragraphs[0].runs[0], "held note")
+    else:
+        document.add_endnote(document.paragraphs[0].runs[0], "held note")
+    return document, next(story for story in document.stories if story.kind == kind)
+
+
+def _fx312_linked(kind):
+    """A document, one of its links and that link's index in hyperlinks."""
+    import rdocx
+
+    if kind == "cell":
+        document = rdocx.Document()
+        document.add_table(1, 1)
+        document.tables[0].rows[0].cells[0].paragraphs[0].add_hyperlink("link", "https://example.com/old")
+        return document, document.hyperlinks[0], 0
+    if kind == "shared":
+        # Two links share this relationship, so the edit adds a new one.
+        document = rdocx.Document.from_bytes(_linked_report_docx())
+        return document, document.hyperlinks[0], 0
+    document, link = _fx311_linked(kind)
+    kinds = [other.story.kind for other in document.hyperlinks]
+    return document, link, kinds.index(link.story.kind)
+
+
+def _fx312_opened(reference):
+    """A body link and a header link whose saved targets are spelled `reference`."""
+    document, _story = _fx311_story("header")
+    document.paragraphs[0].add_hyperlink("link", _FX312_SEED)
+    header = next(story for story in document.stories if story.kind == "header")
+    document.add_hyperlink_to_story(header, "link", _FX312_SEED)
+    parts = {}
+
+    def rewrite(name, data):
+        if name in ("word/_rels/document.xml.rels", "word/_rels/header1.xml.rels"):
+            assert _FX312_SEED.encode() in data, name
+            data = data.replace(_FX312_SEED.encode(), reference)
+            parts[name] = data
+        return data
+
+    opened = _rewrite_package(document, rewrite)
+    assert len(parts) == 2
+    return opened, parts
+
+
+@pytest.mark.parametrize("leg", ["ws_body", "ws_routes", "ws_story", "ws_set", "ws_opened", "ws_controls"])
+def test_external_hyperlink_url_whitespace_round_trips_on_every_route(leg):
+    import rdocx
+
+    if leg == "ws_body":
+        for placement in ("direct", "block_control"):
+            for url, written in _FX312_WHITESPACE_URLS:
+                document, paragraph = _fx310_body_paragraph(placement)
+                assert paragraph.add_hyperlink("link", url).text == "link"
+                assert document.hyperlinks[-1].url == url, (placement, url)
+                assert _fx312_reread_urls(document)[-1] == url, (placement, url)
+                rels = _package_part_bytes(document, "word/_rels/document.xml.rels")
+                assert f'Target="{written}"'.encode() in rels, (placement, url)
+    elif leg == "ws_routes":
+        for owner in ("cell", "related", "header", "footer", "footnote", "endnote", "comment"):
+            for url, _written in _FX312_WHITESPACE_URLS:
+                document, paragraph = _fx312_route_paragraph(owner)
+                expected = sorted(_fx312_urls(document) + [url], key=repr)
+                assert paragraph.add_hyperlink("link", url).text == "link", (owner, url)
+                assert sorted(_fx312_urls(document), key=repr) == expected, (owner, url)
+                assert sorted(_fx312_reread_urls(document), key=repr) == expected, (owner, url)
+    elif leg == "ws_story":
+        for kind in ("body", "header", "footer", "footnote", "endnote", "comment"):
+            for url, _written in _FX312_WHITESPACE_URLS:
+                document, story = _fx312_story(kind)
+                expected = sorted(_fx312_urls(document) + [url], key=repr)
+                document.add_hyperlink_to_story(story, "link", url)
+                assert sorted(_fx312_urls(document), key=repr) == expected, (kind, url)
+                assert sorted(_fx312_reread_urls(document), key=repr) == expected, (kind, url)
+    elif leg == "ws_set":
+        for kind in ("body", "header", "anchor", "cell", "comment", "shared"):
+            for url, _written in _FX312_WHITESPACE_URLS:
+                document, link, index = _fx312_linked(kind)
+                expected = _fx312_urls(document)
+                if kind == "shared":
+                    assert expected[0] == expected[1] == "https://example.com/shared"
+                expected[index] = url
+                document.set_hyperlink_url(link, url)
+                assert _fx312_urls(document) == expected, (kind, url)
+                assert _fx312_reread_urls(document) == expected, (kind, url)
+    elif leg == "ws_opened":
+        for reference, url in (
+            (b"https://example.com/a&#9;b", "https://example.com/a\tb"),
+            (b"https://example.com/a&#10;b", "https://example.com/a\nb"),
+            (b"https://example.com/a&#13;b", "https://example.com/a\rb"),
+            (b"https://example.com/a&#x9;b", "https://example.com/a\tb"),
+        ):
+            opened, parts = _fx312_opened(reference)
+            assert _fx312_urls(opened) == [url, url]
+            for name, data in parts.items():
+                assert _package_part_bytes(opened, name) == data, name
+            expected = sorted([url, url, _FX312_OK], key=repr)
+            body, _parts = _fx312_opened(reference)
+            body.paragraphs[0].add_hyperlink("more", _FX312_OK)
+            assert sorted(_fx312_urls(body), key=repr) == expected, ("body", reference)
+            assert sorted(_fx312_reread_urls(body), key=repr) == expected, ("body", reference)
+            header, _parts = _fx312_opened(reference)
+            story = next(story for story in header.stories if story.kind == "header")
+            header.add_hyperlink_to_story(story, "more", _FX312_OK)
+            assert sorted(_fx312_urls(header), key=repr) == expected, ("header", reference)
+            assert sorted(_fx312_reread_urls(header), key=repr) == expected, ("header", reference)
+            destination = rdocx.Document()
+            destination.add_paragraph("dest")
+            source, _parts = _fx312_opened(reference)
+            destination.insert_document(source, at=1)
+            assert _fx312_urls(destination) == [url], ("insert_document", reference)
+            assert _fx312_reread_urls(destination) == [url], ("insert_document", reference)
+    else:
+        # A literal tab in an opened target is a space, before and after an edit.
+        spaced = "https://example.com/a b"
+        literal, parts = _fx312_opened(b"https://example.com/a\tb")
+        assert _fx312_urls(literal) == [spaced, spaced]
+        literal.paragraphs[0].add_hyperlink("more", _FX312_OK)
+        assert sorted(_fx312_urls(literal)) == sorted([spaced, spaced, _FX312_OK])
+        assert sorted(_fx312_reread_urls(literal)) == sorted([spaced, spaced, _FX312_OK])
+        # HTML drops a whitespace href with one diagnostic and trims an edge tab.
+        for html in (
+            '<p><a href="https://example.com/a&#9;b">x</a></p>',
+            '<p><a href="https://example.com/a\tb">x</a></p>',
+            '<p><a href="https://example.com/a&#10;b">x</a></p>',
+        ):
+            imported, diagnostics = rdocx.Document.from_html(html)
+            assert len(diagnostics) == 1, html
+            assert _fx312_urls(imported) == [], html
+        imported, diagnostics = rdocx.Document.from_html('<p><a href="\thttps://example.com/ab\t">x</a></p>')
+        assert len(diagnostics) == 0
+        assert _fx312_urls(imported) == _fx312_reread_urls(imported) == ["https://example.com/ab"]
+        document = rdocx.Document()
+        document.add_paragraph("held body")
+        diagnostics = document.insert_html(
+            '<p><a href="https://example.com/a&#9;b">x</a></p>', after=document.paragraphs[0]
+        )
+        assert len(diagnostics) == 1
+        assert _fx312_urls(document) == []
+        # Markdown percent-encodes the destination.
+        for markdown in ("[x](https://example.com/a&#9;b)", "[x](<https://example.com/a\tb>)"):
+            imported, diagnostics = rdocx.Document.from_markdown(markdown)
+            assert _fx312_urls(imported) == _fx312_reread_urls(imported) == ["https://example.com/a%09b"]
+        # A space stays a literal space in the saved Target.
+        document, paragraph = _fx310_body_paragraph("direct")
+        paragraph.add_hyperlink("link", spaced)
+        rels = _package_part_bytes(document, "word/_rels/document.xml.rels")
+        assert b'Target="https://example.com/a b"' in rels
+        assert b"&#32;" not in rels
+        assert _fx312_urls(document) == _fx312_reread_urls(document) == [spaced]
+
+
+_FX313_EXHAUSTED = "relationship id range is exhausted"
+_FX313_NUMBERING_PART = "numbering relationship allocation failed: relationship id range is exhausted"
+_FX313_NUMBERING_IDS = "numbering instance id range is exhausted"
+_FX313_OK = "https://example.com/ok"
+_FX313_MAIN = "word/_rels/document.xml.rels"
+_FX313_IMAGES = (("a.png", PNG, "a.png"),)
+_FX313_DEEP = (
+    "<w:sdt><w:sdtPr/><w:sdtContent><w:sdt><w:sdtPr/><w:sdtContent>"
+    "<w:p><w:r><w:t>deep</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>"
+)
+# The F-X311 cell refusal on a document whose range is not exhausted.
+_FX313_CELL_MESSAGE = (
+    "OPC package error: /word/_rels/document.xml.rels holds U+0001 at line 7, column 140, "
+    "a character XML 1.0 cannot carry"
+)
+
+
+def _fx313_exhausted(document, part=_FX313_MAIN):
+    """Reopen document with rId4294967295 added to the named relationship part."""
+
+    def inject(data):
+        assert b'Id="rId4294967295"' not in data
+        result = data.replace(
+            b"</Relationships>",
+            b'<Relationship Id="rId4294967295" Type="http://schemas.openxmlformats.org/'
+            b'officeDocument/2006/relationships/hyperlink" Target="https://example.com/max" '
+            b'TargetMode="External"/></Relationships>',
+        )
+        assert result != data
+        injected.append(part)
+        return result
+
+    injected = []
+    exhausted = _fx261_replace_part(document, part, inject)
+    assert injected == [part]
+    return exhausted
+
+
+def _fx313_exhaust_numbering(data):
+    abstract = data.split(b'w:abstractNumId="', 1)[1].split(b'"', 1)[0]
+    return data.replace(
+        b"</w:numbering>",
+        b'<w:num w:numId="4294967295"><w:abstractNumId w:val="' + abstract + b'"/></w:num></w:numbering>',
+    )
+
+
+def _fx313_cell(document):
+    return document.tables[0].rows[0].cells[0].paragraphs[0]
+
+
+def _fx313_placement(placement, exhausted=True):
+    """An A1 placement, its paragraph taken from the document returned."""
+    if placement in ("direct", "block_control"):
+        document = _fx310_body_paragraph(placement)[0]
+        locate = lambda document: document.paragraphs[0 if placement == "direct" else 1]  # noqa: E731
+    elif placement == "cell":
+        document, locate = _fx310_cell_or_related("cell")[0], _fx313_cell
+    else:
+        document, locate = _fx310_link_owner("cell")[0], _fx313_cell
+    if exhausted:
+        document = _fx313_exhausted(document)
+    return document, locate(document)
+
+
+def _fx313_held():
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_paragraph("held body")
+    return document
+
+
+def _fx313_destination(seed_list=False):
+    """Body, table-cell and header paragraphs for insert_html."""
+    document = _fx313_held()
+    if seed_list:
+        document.add_bullet_list_item("seed")
+    document.add_table(1, 1)
+    document.section(0).header.add_paragraph("held header")
+    return document
+
+
+_FX313_DESTINATIONS = (
+    ("body", lambda document: document.paragraphs[0]),
+    ("cell", _fx313_cell),
+    ("header", lambda document: document.section(0).header.paragraphs[0]),
+)
+
+
+def _fx313_story_seeded(build, kind):
+    """A story owner gains its relationship part with its first link."""
+
+    def seeded():
+        document = build()
+        story = next(story for story in document.stories if story.kind == kind)
+        document.add_hyperlink_to_story(story, "seed", "https://example.com/seed")
+        return document
+
+    return seeded
+
+
+def _fx313_story_paragraph(document, kind, text):
+    return next(item.paragraph for item in document.story_items
+                if item.story.kind == kind and item.kind == "paragraph" and item.paragraph.text == text)
+
+
+def _fx313_assert_refused(document, action, message=_FX313_EXHAUSTED):
+    import rdocx
+
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError) as refused:
+        action()
+    assert type(refused.value) is rdocx.RdocxError, repr(refused.value)
+    assert str(refused.value) == message
+    assert document.to_bytes() == before
+
+
+def _fx313_digests(document):
+    import hashlib
+
+    archive = zipfile.ZipFile(io.BytesIO(document.to_bytes()))
+    names = set(archive.namelist())
+    return {
+        name: hashlib.sha256(archive.read(name)).hexdigest() if name in names else "absent"
+        for name in ("word/document.xml", "word/_rels/document.xml.rels", "word/numbering.xml")
+    }
+
+
+def _fx313_valid_cases(tmp_path):
+    import rdocx
+
+    cases = {}
+    for placement in ("direct", "block_control", "cell", "cell_xml"):
+        for index, url in enumerate((_FX313_OK, *_FX311_VALID_URLS)):
+            document, paragraph = _fx313_placement(placement, exhausted=False)
+            paragraph.add_hyperlink("link", url)
+            cases[f"link {placement} {index}"] = _fx313_digests(document)
+    template = _fx313_held()
+    for label, markdown, images in (
+        ("link", "[x](https://example.com/ok)", ()),
+        ("image", "![a](a.png)", _FX313_IMAGES),
+        ("list", "- a\n", ()),
+    ):
+        imported, _ = rdocx.Document.from_markdown(markdown, template=template, images=images)
+        cases[f"from_markdown {label}"] = _fx313_digests(imported)
+    markdown_path = tmp_path / "valid.md"
+    markdown_path.write_bytes(b"[x](https://example.com/ok)\n")
+    imported, _ = rdocx.Document.open_markdown(str(markdown_path), template=template)
+    cases["open_markdown link"] = _fx313_digests(imported)
+    for label, locate in _FX313_DESTINATIONS:
+        document = _fx313_destination()
+        document.insert_html("<ul><li>a</li></ul>", after=locate(document))
+        cases[f"insert_html list {label}"] = _fx313_digests(document)
+    return cases
+
+
+@pytest.mark.parametrize(
+    "leg",
+    ["exhausted_links", "exhausted_order", "cell_message", "already_refusing", "importers",
+     "numbering_ids", "valid_parity"],
+)
+def test_python_writers_return_id_exhaustion_instead_of_panicking(leg, tmp_path):
+    import rdocx
+
+    if leg == "exhausted_links":
+        for placement, held in (
+            ("direct", ("held body", 1)),
+            ("block_control", ("held body", 1)),
+            ("cell", ("", 0)),
+            ("cell_xml", ("held body", 1)),
+        ):
+            document, paragraph = _fx313_placement(placement)
+            assert (paragraph.text, len(paragraph.runs)) == held
+            _fx313_assert_refused(document, lambda paragraph=paragraph: paragraph.add_hyperlink("link", _FX313_OK))
+            assert (paragraph.text, len(paragraph.runs)) == held
+    elif leg == "exhausted_order":
+        stale_document, stale = _fx313_placement("direct")
+        stale_document.insert_section(0)
+        stale_before = stale_document.to_bytes()
+        with pytest.raises(rdocx.StaleElementError):
+            stale.add_hyperlink("link", _FX311_BAD_URL)
+        assert stale_document.to_bytes() == stale_before
+        document, paragraph = _fx313_placement("direct")
+        before = document.to_bytes()
+        with pytest.raises(NotImplementedError, match="add_internal_hyperlink"):
+            paragraph.add_hyperlink("link", _FX311_BAD_URL, anchor=paragraph)
+        assert document.to_bytes() == before
+        # Exhaustion precedes the tooltip, text and URL refusals.
+        for action in (
+            lambda: paragraph.add_hyperlink("link", _FX313_OK, tooltip="\x02"),
+            lambda: paragraph.add_hyperlink("\x01", _FX313_OK),
+            lambda: paragraph.add_hyperlink("link", _FX311_BAD_URL),
+        ):
+            _fx313_assert_refused(document, action)
+        cell_document, cell = _fx313_placement("cell")
+        for action in (
+            lambda: cell.add_hyperlink("link", _FX313_OK, tooltip="\x02"),
+            lambda: cell.add_hyperlink("link", _FX311_BAD_URL),
+        ):
+            _fx313_assert_refused(cell_document, action)
+        # And the two-level route refusal.
+        deep = _fx313_exhausted(_replace_document_body(rdocx.Document(), _FX313_DEEP))
+        for url in (_FX313_OK, _FX311_BAD_URL):
+            _fx313_assert_refused(deep, lambda url=url: deep.paragraphs[0].add_hyperlink("link", url))
+    elif leg == "cell_message":
+        document, paragraph = _fx310_cell_or_related("cell")
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError) as refused:
+            paragraph.add_hyperlink("link", _FX311_BAD_URL)
+        assert type(refused.value) is rdocx.PackageError
+        assert str(refused.value) == _FX313_CELL_MESSAGE
+        assert document.to_bytes() == before
+    elif leg == "already_refusing":
+        header = "word/_rels/header1.xml.rels"
+        cases = (
+            (lambda: rdocx.Document.from_bytes(_fx286_related_p1()), _FX313_MAIN,
+             lambda d: _fx286_related_item(d, "first cell").paragraph.add_hyperlink("link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (_fx313_story_seeded(lambda: _fx311_route_paragraph("header")[0], "header"), header,
+             lambda d: _fx313_story_paragraph(d, "header", "held header").add_hyperlink("link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (_fx313_story_seeded(lambda: _fx311_route_paragraph("footnote")[0], "footnote"),
+             "word/_rels/footnotes.xml.rels",
+             lambda d: _fx313_story_paragraph(d, "footnote", " held note").add_hyperlink("link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (_fx313_story_seeded(lambda: _fx311_route_paragraph("comment")[0], "comment"),
+             "word/_rels/comments.xml.rels",
+             lambda d: _fx313_story_paragraph(d, "comment", "note text").add_hyperlink("link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (lambda: _fx311_story("body")[0], _FX313_MAIN,
+             lambda d: d.add_hyperlink_to_story(next(s for s in d.stories if s.kind == "body"), "link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (_fx313_story_seeded(lambda: _fx311_story("header")[0], "header"), header,
+             lambda d: d.add_hyperlink_to_story(next(s for s in d.stories if s.kind == "header"), "link", _FX313_OK),
+             _FX313_EXHAUSTED),
+            (lambda: _fx311_linked("anchor")[0], _FX313_MAIN,
+             lambda d: d.set_hyperlink_url(d.hyperlinks[0], _FX313_OK), _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN,
+             lambda d: d.insert_html('<p><a href="https://example.com/ok">x</a></p>', after=d.paragraphs[0]),
+             _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN,
+             lambda d: d.insert_html('<p><img src="a.png"/></p>', after=d.paragraphs[0], images=_FX313_IMAGES),
+             _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN, lambda d: d.add_picture(PNG, "b.png"), _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN, lambda d: d.paragraphs[0].runs[0].add_picture(PNG, "b.png"),
+             _FX313_EXHAUSTED),
+            (lambda: _fx310_cell_or_related("cell")[0], _FX313_MAIN,
+             lambda d: d.tables[0].rows[0].cells[0].add_picture(PNG, "b.png"),
+             _FX313_EXHAUSTED),
+            (_fx313_held, _FX313_MAIN, lambda d: d.set_header("h"),
+             "header or footer relationship allocation failed: relationship id range is exhausted"),
+            (_fx313_held, _FX313_MAIN, lambda d: d.add_bullet_list_item("item"), _FX313_NUMBERING_PART),
+        )
+        for build, part, action, message in cases:
+            document = _fx313_exhausted(build(), part)
+            _fx313_assert_refused(document, lambda document=document, action=action: action(document), message)
+    elif leg in ("importers", "numbering_ids"):
+        if leg == "importers":
+            template = _fx313_exhausted(_fx313_held())
+            destination = lambda: _fx313_exhausted(_fx313_destination())  # noqa: E731
+            list_message = _FX313_NUMBERING_PART
+        else:
+            seeded = _fx313_held()
+            seeded.add_bullet_list_item("seed")
+            template = _fx261_replace_part(seeded, "word/numbering.xml", _fx313_exhaust_numbering)
+            destination = lambda: _fx261_replace_part(  # noqa: E731
+                _fx313_destination(seed_list=True), "word/numbering.xml", _fx313_exhaust_numbering
+            )
+            list_message = _FX313_NUMBERING_IDS
+        template_path = tmp_path / "template.docx"
+        template_path.write_bytes(template.to_bytes())
+        path_before = template_path.read_bytes()
+        calls = [
+            (lambda: rdocx.Document.from_markdown("- a\n", template=template), list_message),
+            (lambda: rdocx.Document.from_markdown("- a\n", template=str(template_path)), list_message),
+        ]
+        if leg == "importers":
+            markdown_path = tmp_path / "link.md"
+            markdown_path.write_bytes(b"[x](https://example.com/ok)\n")
+            calls += [
+                (lambda: rdocx.Document.from_markdown("[x](https://example.com/ok)", template=template),
+                 _FX313_EXHAUSTED),
+                (lambda: rdocx.Document.from_markdown("[x](https://example.com/ok)", template=str(template_path)),
+                 _FX313_EXHAUSTED),
+                (lambda: rdocx.Document.open_markdown(str(markdown_path), template=template), _FX313_EXHAUSTED),
+                (lambda: rdocx.Document.from_markdown("![a](a.png)", template=template, images=_FX313_IMAGES),
+                 _FX313_EXHAUSTED),
+            ]
+        for action, message in calls:
+            _fx313_assert_refused(template, action, message)
+            assert template_path.read_bytes() == path_before
+        for html, destinations in (
+            ("<ul><li>a</li></ul>", _FX313_DESTINATIONS),
+            ("<ol><li>a</li></ol>", _FX313_DESTINATIONS[:1]),
+        ):
+            for _label, locate in destinations:
+                document = destination()
+                held = locate(document)
+                text = held.text
+                _fx313_assert_refused(
+                    document, lambda document=document, held=held: document.insert_html(html, after=held), list_message
+                )
+                assert held.text == text
+    else:
+        (tmp_path / "first").mkdir()
+        (tmp_path / "second").mkdir()
+        first = _fx313_valid_cases(tmp_path / "first")
+        second = _fx313_valid_cases(tmp_path / "second")
+        assert first == second
+        for label, digests in sorted(first.items()):
+            for name, digest in sorted(digests.items()):
+                print(f"FX313-A6 {label} | {name} | {digest}")
+
+
+_FX314_WHITESPACE = [
+    ("a\x09b", "a&#9;b"),
+    ("a\x0ab", "a&#10;b"),
+    ("a\x0db", "a&#13;b"),
+    ("a\x0d\x0ab", "a&#13;&#10;b"),
+    ("a\x09\x09b", "a&#9;&#9;b"),
+    ("\x09ab\x09", "&#9;ab&#9;"),
+]
+_FX314_MARKUP = ["R&D", "a<b>c", "q\"u'o"]
+_FX314_GOOD = "https://example.com/ok"
+_FX314_TAG = re.compile(rb"<[A-Za-z](?:[^>\"']|\"[^\"]*\"|'[^']*')*>")
+_FX314_ATTR = re.compile(rb"([\w:.-]+)\s*=\s*(?:\"([^\"]*)\"|'([^']*)')")
+# A14: the first-save spelling of every markup and plain value on every route,
+# captured from the predecessor run. The writer change touches only tab, LF and CR.
+_FX314_A14 = {
+    'tooltip': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'internal_tooltip': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'heading_tooltip': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'header_tooltip': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'comment_author': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'comment_initials': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'reply_author': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'comment_on_text_author': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'set_tag': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'set_alias': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'drop_down_display': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'drop_down_value': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'combo_display': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'insert_tag': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'insert_alias': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_default': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_format': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_help': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_status': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'legacy_choice': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'permission_editor': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'permission_group': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'picture_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'picture_description': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'picture_title': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'field_instruction': {
+        'AUTHOR pqR&Dz': ['AUTHOR pqR&amp;Dz'],
+        'AUTHOR pqa<b>cz': ['AUTHOR pqa&lt;b&gt;cz'],
+        'AUTHOR pqPlainz': ['AUTHOR pqPlainz'],
+    },
+    'compare_author': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'list_level_text': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'list_level_font': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'watermark_text': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'watermark_font_family': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'custom_xml_schema_uri': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b>c'],
+        'pqq"u\'o': ["pqq&quot;u'o"],
+        'pqPlain': ['pqPlain'],
+    },
+    'font_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'font_name_east_asia': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'font_name_complex_script': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'default_font_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_font_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_id': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_based_on': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'style_next': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'paragraph_style': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'run_style': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'table_style': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+    'custom_property_name': {
+        'pqR&D': ['pqR&amp;D'],
+        'pqa<b>c': ['pqa&lt;b&gt;c'],
+        'pqq"u\'o': ['pqq&quot;u&apos;o'],
+        'pqPlain': ['pqPlain'],
+    },
+}
+
+
+def _fx314_values(prefix="pq", suffix=""):
+    """Markup and plain controls, then every whitespace sample with its written form."""
+    values = [(prefix + value + suffix, None) for value in _FX314_MARKUP]
+    values.append((prefix + "Plain" + suffix, prefix + "Plain" + suffix))
+    # A space stays a literal space, never "&#32;". Its written form is pinned
+    # directly, so it has no A14 capture row.
+    values.append((prefix + "Sp ace" + suffix, prefix + "Sp ace" + suffix))
+    values += [(prefix + value + suffix, prefix + written + suffix) for value, written in _FX314_WHITESPACE]
+    return values
+
+
+def _fx314_attributes(data):
+    """(part, attribute, raw, expat) for every attribute of every XML part."""
+    import xml.parsers.expat
+
+    found = []
+    with zipfile.ZipFile(io.BytesIO(data)) as package:
+        for name in sorted(package.namelist()):
+            if not (name.endswith(".xml") or name.endswith(".rels")):
+                continue
+            part = package.read(name)
+            raw = [
+                (key.decode(), (double if double is not None else single).decode())
+                for tag in _FX314_TAG.findall(part)
+                for key, double, single in _FX314_ATTR.findall(tag)
+            ]
+            read = []
+            parser = xml.parsers.expat.ParserCreate()
+            parser.ordered_attributes = True
+
+            def start(_tag, attributes, read=read):
+                read.extend(zip(attributes[0::2], attributes[1::2]))
+
+            parser.StartElementHandler = start
+            parser.Parse(part, True)
+            assert [key for key, _ in raw] == [key for key, _ in read], name
+            found += [(name, key, value, read[index][1]) for index, (key, value) in enumerate(raw)]
+    return found
+
+
+def _fx314_saved(data, value, written=None):
+    """The raw spellings of the attributes an XML 1.0 reader reads as exactly `value`."""
+    attributes = _fx314_attributes(data)
+    hits = [(part, key, raw) for part, key, raw, read in attributes if read == value]
+    near = [(part, key, raw, read) for part, key, raw, read in attributes if "pq" in raw]
+    assert hits, (value, near)
+    if written is not None:
+        assert any(raw == written for _, _, raw in hits), (value, written, hits)
+    for _, _, raw in hits:
+        assert not any(character in raw for character in "\t\n\r"), (value, hits)
+        assert "&amp;amp;" not in raw and "&amp;#" not in raw, (value, hits)
+    return sorted({raw for _, _, raw in hits})
+
+
+def _fx314_route(route, build, getter=None, values=None):
+    """Author every value through one public route, then check saved bytes,
+    an independent reader, the live and reread getter, and a regenerating save.
+
+    With FX314_CAPTURE set, print the first-save spelling of every markup and
+    plain value instead (A14 capture on the predecessor)."""
+    import rdocx
+
+    for value, written in values or _fx314_values():
+        document = build(value)
+        data = document.to_bytes()
+        if os.environ.get("FX314_CAPTURE"):
+            if not any(character in value for character in "\t\n\r"):
+                raws = sorted({raw for _, _, raw, read in _fx314_attributes(data) if read == value})
+                print("FX314-A14", route, repr(value), raws)
+            continue
+        if getter is not None:
+            assert getter(document) == value, (route, value, getter(document))
+        raws = _fx314_saved(data, value, written)
+        if not any(character in value for character in "\t\n\r") and "Sp ace" not in value and route in _FX314_A14:
+            assert raws == _FX314_A14[route].get(value), (route, value, raws)
+        reread = rdocx.Document.from_bytes(data)
+        if getter is not None:
+            assert getter(reread) == value, (route, value, getter(reread))
+        reread.add_paragraph("later")
+        again = reread.to_bytes()
+        # Whitespace keeps its written form. Markup may move to the model
+        # writer's own escape when the element is regenerated.
+        _fx314_saved(again, value, written)
+        if getter is not None:
+            assert getter(rdocx.Document.from_bytes(again)) == value, (route, value)
+
+
+def _fx314_body(document):
+    return next(story for story in document.stories if story.kind == "body")
+
+
+def _fx314_run_range(document, text="held text"):
+    import rdocx
+
+    document.add_paragraph(text)
+    return rdocx.RunRange(
+        start=rdocx.RunPosition(body_index=0, run_index=0),
+        end=rdocx.RunPosition(body_index=0, run_index=1),
+    )
+
+
+def _fx314_story_range(document):
+    import rdocx
+
+    document.add_paragraph("Anchor")
+    item = next(i for i in document.story_items if i.kind == "paragraph" and i.story.kind == "body")
+    return rdocx.StoryRunRange(
+        start=rdocx.StoryRunPosition(item=item, run_index=0),
+        end=rdocx.StoryRunPosition(item=item, run_index=1),
+    )
+
+
+def _fx314_control(document, tag="ctl"):
+    import rdocx
+
+    document.insert_content_control(rdocx.ContentLocation.end(_fx314_body(document)), "block", "rich_text", tag=tag)
+    needle = f'w:val="{tag}"'.encode()
+    item = next(
+        i for i in document.story_items
+        if i.kind == "content_control" and needle in i.xml.split(b"<w:sdtContent", 1)[0]
+    )
+    return rdocx.ContentLocation(item.story, item.kind, item.index_path)
+
+
+def _fx314_png():
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(b"\x00\xff\x00\x00"))
+        + chunk(b"IEND", b"")
+    )
+
+
+def _fx314_rewritten(document, replacements):
+    """Reopen `document` with literal byte replacements applied to its XML parts."""
+    return type(document).from_bytes(_fx314_rewritten_bytes(document, replacements))
+
+
+def _fx314_rewritten_bytes(document, replacements):
+    """The package bytes of `document` with literal replacements applied to its XML parts."""
+    used = set()
+    result = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as source_zip:
+        with zipfile.ZipFile(result, "w") as result_zip:
+            for info in source_zip.infolist():
+                data = source_zip.read(info.filename)
+                for old, new in replacements:
+                    if old in data:
+                        data = data.replace(old, new)
+                        used.add(old)
+                result_zip.writestr(info, data)
+    assert used == {old for old, _ in replacements}, used
+    return result.getvalue()
+
+
+def _fx314_part(data, name):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return archive.read(name)
+
+
+def _fx314_parts(data):
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        return {
+            name: archive.read(name)
+            for name in archive.namelist()
+            if name.endswith(".xml") or name.endswith(".rels")
+        }
+
+
+def _fx314_bounds(document):
+    """Body fragment bounds of the bundled-font layout."""
+    return [
+        (fragment.bounds.x, fragment.bounds.y, fragment.bounds.width, fragment.bounds.height)
+        for fragment in document.layout(system_fonts=False)
+    ]
+
+
+def _fx314_pdf_fonts(document):
+    """The /BaseFont names of the bundled-font-only PDF (no system font discovery)."""
+    pdf = document.to_pdf(system_fonts=False)
+    return sorted(set(re.findall(rb"/BaseFont\s*/([A-Za-z0-9+_-]+)", pdf)))
+
+
+@pytest.mark.parametrize(
+    "leg",
+    [
+        "ws_hyperlink", "ws_comment", "ws_control", "ws_insert_control", "ws_legacy", "ws_markers",
+        "ws_picture", "ws_field", "ws_compare", "ws_numbering", "ws_watermark", "ws_custom_xml",
+        "ws_fonts", "ws_styles", "ws_custom_properties", "ws_opened", "ws_exports",
+        "ws_font_matching", "ws_int25", "ws_fallback",
+    ],
+)
+def test_word_attribute_values_round_trip_markup_and_whitespace_on_every_writer(leg, tmp_path):
+    from pathlib import Path
+
+    import rdocx
+
+    if leg == "ws_hyperlink":
+        def external(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.paragraphs[0].add_hyperlink("link", _FX314_GOOD, tooltip=value)
+            return document
+
+        def internal(value):
+            document = rdocx.Document()
+            document.add_bookmark("bm", _fx314_run_range(document))
+            document.paragraphs[0].add_internal_hyperlink("link", "bm", tooltip=value)
+            return document
+
+        def heading(value):
+            document = rdocx.Document()
+            target = document.add_heading("Head", 1)
+            paragraph = document.add_paragraph("x")
+            document.add_heading_hyperlink(paragraph, target, "go", tooltip=value)
+            return document
+
+        def header(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.set_header("held header")
+            document.section(0).header.paragraphs[0].add_hyperlink("link", _FX314_GOOD, tooltip=value)
+            return document
+
+        for route, build in (("tooltip", external), ("internal_tooltip", internal),
+                             ("heading_tooltip", heading), ("header_tooltip", header)):
+            _fx314_route(route, build)
+    elif leg == "ws_comment":
+        def author(value):
+            document = rdocx.Document()
+            document.add_comment(_fx314_run_range(document), author=value, text="c", initials=value)
+            return document
+
+        def reply(value):
+            document = rdocx.Document()
+            parent = document.add_comment(_fx314_run_range(document), author="A", text="c")
+            document.reply_to(parent, author=value, text="r", initials="I")
+            return document
+
+        def on_text(value):
+            document = rdocx.Document()
+            document.add_paragraph("find me")
+            document.add_comment_on_text("find", author=value, text="c")
+            return document
+
+        _fx314_route("comment_author", author, lambda d: d.comments[0].author)
+        _fx314_route("comment_initials", author, lambda d: d.comments[0].initials)
+        _fx314_route("reply_author", reply, lambda d: d.comments[-1].author)
+        _fx314_route("comment_on_text_author", on_text, lambda d: d.comments[0].author)
+    elif leg == "ws_control":
+        def tag(value):
+            document = rdocx.Document()
+            document.set_content_control_tag(_fx314_control(document), value)
+            return document
+
+        def alias(value):
+            document = rdocx.Document()
+            document.set_content_control_alias(_fx314_control(document), value)
+            return document
+
+        def items(kind, display):
+            def build(value):
+                document = rdocx.Document()
+                pair = (value, "v") if display else ("D", value)
+                payload = getattr(rdocx.ContentControlTypePayload, kind)([pair])
+                document.set_content_control_type(_fx314_control(document), payload)
+                return document
+
+            return build
+
+        _fx314_route("set_tag", tag, lambda d: d.content_controls()[0].tag)
+        _fx314_route("set_alias", alias, lambda d: d.content_controls()[0].alias)
+        _fx314_route("drop_down_display", items("drop_down_list", True))
+        _fx314_route("drop_down_value", items("drop_down_list", False))
+        _fx314_route("combo_display", items("combo_box", True))
+    elif leg == "ws_insert_control":
+        def insert(field):
+            def build(value):
+                document = rdocx.Document()
+                options = {"tag": value} if field == "tag" else {"tag": "t", "alias": value}
+                document.insert_content_control(
+                    rdocx.ContentLocation.end(_fx314_body(document)), "block", "rich_text", **options
+                )
+                return document
+
+            return build
+
+        _fx314_route("insert_tag", insert("tag"), lambda d: d.content_controls()[0].tag)
+        _fx314_route("insert_alias", insert("alias"), lambda d: d.content_controls()[0].alias)
+    elif leg == "ws_legacy":
+        def legacy(definition):
+            def build(value):
+                document = rdocx.Document()
+                document.add_paragraph("x")
+                document.paragraphs[0].runs[0].add_legacy_form_field(definition(value))
+                return document
+
+            return build
+
+        text = rdocx.LegacyFormFieldDefinition.text_input
+        _fx314_route("legacy_name", legacy(lambda v: text(value="v", name=v)), lambda d: d.legacy_form_fields()[0].name)
+        _fx314_route(
+            "legacy_default", legacy(lambda v: text(value="v", default=v)), lambda d: d.legacy_form_fields()[0].default_value
+        )
+        _fx314_route("legacy_format", legacy(lambda v: text(value="v", format=v)))
+        _fx314_route("legacy_help", legacy(lambda v: text(value="v", help_text=("text", v))))
+        _fx314_route("legacy_status", legacy(lambda v: text(value="v", status_text=("text", v))))
+        _fx314_route(
+            "legacy_choice",
+            legacy(lambda v: rdocx.LegacyFormFieldDefinition.drop_down_list([v, "b"])),
+            lambda d: d.legacy_form_fields()[0].choices[0],
+        )
+    elif leg == "ws_markers":
+        for field in ("editor", "group"):
+            def build(value, field=field):
+                document = rdocx.Document()
+                document.add_story_permission_range(_fx314_story_range(document), **{field: value})
+                return document
+
+            _fx314_route(f"permission_{field}", build)
+    elif leg == "ws_picture":
+        def picture(value):
+            document = rdocx.Document()
+            options = rdocx.PictureOptions(name=value, description=value, title=value)
+            document.add_picture(_fx314_png(), "a.png", options=options)
+            return document
+
+        _fx314_route("picture_name", picture, lambda d: d.pictures()[0].name)
+        _fx314_route("picture_description", picture, lambda d: d.pictures()[0].description)
+        _fx314_route("picture_title", picture, lambda d: d.pictures()[0].title)
+    elif leg == "ws_field":
+        def field(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.paragraphs[0].runs[0].add_field(value)
+            return document
+
+        # An unbalanced quote is accepted by add_field and refused by the save
+        # today, and a trailing tab is trimmed, so the route uses a field name
+        # prefix, a suffix and leaves the quote value out.
+        quoted = rdocx.Document()
+        quoted.add_paragraph("x")
+        quoted.paragraphs[0].runs[0].add_field("AUTHOR pqq\"u'o")
+        with pytest.raises(rdocx.RdocxError, match="unbalanced field instruction quotes"):
+            quoted.to_bytes()
+        _fx314_route(
+            "field_instruction", field,
+            values=[pair for pair in _fx314_values("AUTHOR pq", "z") if '"' not in pair[0]],
+        )
+    elif leg == "ws_compare":
+        def compare(value):
+            original = rdocx.Document()
+            original.add_paragraph("one two")
+            edited = rdocx.Document()
+            edited.add_paragraph("one three")
+            original.compare(edited, value, "2026-11-12T00:00:00Z")
+            return original
+
+        _fx314_route("compare_author", compare, lambda d: d.revisions[0].author)
+    elif leg == "ws_numbering":
+        def text(value):
+            document = rdocx.Document()
+            document.add_numbering_definition([rdocx.ListLevel(format="bullet", text=value)])
+            return document
+
+        def font(value):
+            document = rdocx.Document()
+            document.add_numbering_definition([rdocx.ListLevel(format="bullet", text="-", font=value)])
+            return document
+
+        _fx314_route("list_level_text", text)
+        _fx314_route("list_level_font", font)
+    elif leg == "ws_watermark":
+        def text(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.set_text_watermark(value)
+            return document
+
+        def family(value):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.section(0).set_text_watermark(
+                "W", width=1000000, height=1000000, font_size=457200, font_family=value
+            )
+            return document
+
+        _fx314_route("watermark_text", text)
+        _fx314_route("watermark_font_family", family)
+    elif leg == "ws_custom_xml":
+        def store(value):
+            document = rdocx.Document()
+            document.add_custom_xml_store(b'<ns:root xmlns:ns="urn:example"/>', [value])
+            return document
+
+        _fx314_route("custom_xml_schema_uri", store)
+    elif leg == "ws_fonts":
+        def run_font(attribute):
+            def build(value):
+                document = rdocx.Document()
+                document.add_paragraph("x")
+                setattr(document.paragraphs[0].runs[0].font, attribute, value)
+                return document
+
+            return build
+
+        for attribute in ("name", "name_east_asia", "name_complex_script"):
+            _fx314_route(
+                f"font_{attribute}", run_font(attribute),
+                lambda d, attribute=attribute: getattr(d.paragraphs[0].runs[0].font, attribute),
+            )
+
+        def default(value):
+            document = rdocx.Document()
+            document.default_font_name = value
+            return document
+
+        def style_font(value):
+            document = rdocx.Document()
+            document.add_style("FX314 font", "paragraph", style_id="FX314Font", font_name=value)
+            return document
+
+        _fx314_route("default_font_name", default, lambda d: d.default_font_name)
+        _fx314_route("style_font_name", style_font)
+    elif leg == "ws_styles":
+        def style(document, style_id):
+            return next(style for style in document.styles if style.style_id == style_id)
+
+        def named(value):
+            document = rdocx.Document()
+            document.add_style(value, "paragraph", style_id="FX314")
+            return document
+
+        _fx314_route("style_name", named, lambda d: style(d, "FX314").name)
+
+        def identified(value):
+            document = rdocx.Document()
+            document.add_style("FX314 id", "paragraph", style_id=value)
+            document.add_style("FX314 child", "paragraph", style_id="FX314Child", based_on=value, next_style=value)
+            document.add_style("FX314 run", "character", style_id=value + "Run")
+            document.add_style("FX314 table", "table", style_id=value + "Table")
+            document.add_paragraph("x")
+            document.paragraphs[0].style = value
+            document.paragraphs[0].runs[0].style_id = value + "Run"
+            document.add_table(1, 1).style = value + "Table"
+            return document
+
+        _fx314_route("style_id", identified, lambda d: next(s.style_id for s in d.styles if s.name == "FX314 id"))
+        _fx314_route("style_based_on", identified, lambda d: style(d, "FX314Child").based_on)
+        _fx314_route("style_next", identified, lambda d: style(d, "FX314Child").next_style)
+        _fx314_route("paragraph_style", identified, lambda d: d.paragraphs[0].style)
+        _fx314_route("run_style", identified, lambda d: (d.paragraphs[0].runs[0].style_id or "")[: -len("Run")])
+        _fx314_route("table_style", identified, lambda d: (d.tables[0].style or "")[: -len("Table")])
+        # After a reopen, a style named R&D is found by that name.
+        for value, _ in _fx314_values():
+            opened = rdocx.Document.from_bytes(named(value).to_bytes())
+            opened.add_paragraph("y")
+            opened.paragraphs[-1].style = value
+            assert opened.paragraphs[-1].style == "FX314", value
+            assert rdocx.Document.from_bytes(opened.to_bytes()).paragraphs[-1].style == "FX314", value
+    elif leg == "ws_custom_properties":
+        def custom(value):
+            document = rdocx.Document()
+            document.custom_properties[value] = "v"
+            return document
+
+        _fx314_route("custom_property_name", custom, lambda d: next(iter(d.custom_properties)).name)
+    elif leg == "ws_opened":
+        # A11 and A15. Seed every carrier, then spell the opened values with references.
+        seed = rdocx.Document()
+        seed.add_paragraph("held text")
+        seed.paragraphs[0].add_hyperlink("link", _FX314_GOOD, tooltip="SeedTip")
+        seed.add_comment(
+            rdocx.RunRange(start=rdocx.RunPosition(body_index=0, run_index=0),
+                           end=rdocx.RunPosition(body_index=0, run_index=1)),
+            author="SeedAuthor", text="c",
+        )
+        seed.insert_content_control(
+            rdocx.ContentLocation.end(_fx314_body(seed)), "block", "rich_text", tag="SeedTag", alias="SeedAlias"
+        )
+        seed.add_numbering_definition([rdocx.ListLevel(format="bullet", text="SeedLvl")])
+        seed.add_style("SeedStyle", "paragraph", style_id="SeedStyleId", font_name="SeedFont")
+        seed.paragraphs[0].runs[0].font.name = "SeedFont"
+        seed.custom_properties["SeedProp"] = "v"
+        seeded = seed.to_bytes()
+        assert b"<w:p>" in _fx314_part(seeded, "word/document.xml") or b"<w:p " in _fx314_part(seeded, "word/document.xml")
+        replacements = [
+            (b'"SeedTip"', b'"t&#9;ip"'),
+            (b'"SeedAuthor"', b'"a&#9;uthor"'),
+            (b'"SeedTag"', b'"t&#10;ag"'),
+            (b'"SeedAlias"', b'"a&#13;&#10;lias"'),
+            (b'"SeedLvl"', b'"l&#9;vl"'),
+            (b'"SeedStyle"', b'"R&#38;D"'),
+            (b'w:ascii="SeedFont"', b'w:ascii="F&apos;G"'),
+            (b'"SeedProp"', b'"p&#9;rop"'),
+            (b"<w:p>", b'<w:p xmlns:x="urn:x" x:keep="k&#9;eep">'),
+        ]
+        rewritten = _fx314_rewritten_bytes(seed, replacements)
+        opened = rdocx.Document.from_bytes(rewritten)
+        expected = {"t\tip", "a\tuthor", "t\nag", "a\r\nlias", "l\tvl", "R&D", "F'G", "p\trop", "k\teep"}
+        # (a) The first save of the opened package keeps every XML part of the
+        # rewritten package byte for byte, references included.
+        assert _fx314_parts(opened.to_bytes()) == _fx314_parts(rewritten)
+        again = rdocx.Document.from_bytes(opened.to_bytes())
+        assert next(s for s in again.styles if s.style_id == "SeedStyleId").name == "R&D"
+        assert again.comments[0].author == "a\tuthor"
+        assert again.content_controls()[0].tag == "t\nag"
+
+        # (b) to (f) Each regenerating edit writes references or one markup escape.
+        edits = {
+            "paragraph": lambda d: d.add_paragraph("later"),
+            "comment": lambda d: d.add_comment_on_text("held", author="B", text="d"),
+            "numbering": lambda d: d.add_numbering_definition([rdocx.ListLevel(format="bullet", text="-")]),
+            "style": lambda d: d.add_style("Other", "paragraph", style_id="Other"),
+            "custom_property": lambda d: d.custom_properties.__setitem__("Later", "w"),
+        }
+        for label, edit in edits.items():
+            document = rdocx.Document.from_bytes(opened.to_bytes())
+            edit(document)
+            data = document.to_bytes()
+            read = {value for _, _, _, value in _fx314_attributes(data)}
+            assert expected <= read, (label, expected - read)
+            for value in expected:
+                _fx314_saved(data, value)
+            reread = rdocx.Document.from_bytes(data)
+            assert next(s for s in reread.styles if s.style_id == "SeedStyleId").name == "R&D", label
+            assert reread.paragraphs[0].runs[0].font.name == "F'G", label
+            assert reread.comments[0].author == "a\tuthor", label
+            assert {p.name for p in reread.custom_properties} >= {"p\trop"}, label
+        # An untouched style name keeps its source spelling, because the
+        # retained-scalar comparison decodes both sides.
+        document = rdocx.Document.from_bytes(opened.to_bytes())
+        document.add_style("Other", "paragraph", style_id="Other")
+        style_part = _fx314_part(document.to_bytes(), "word/styles.xml")
+        assert b'<w:name w:val="R&#38;D"/>' in style_part, style_part
+        assert b"&amp;#38;" not in style_part
+
+        # A15: an opened literal tab, LF, CR or CRLF reads as one space each.
+        literal = _fx314_rewritten(seed, [
+            (b'"SeedTip"', b'"t\x09i\x0ap"'),
+            (b'"SeedAuthor"', b'"a\x0du\x0d\x0ath"'),
+            (b'"SeedTag"', b'"t\x09ag"'),
+            (b'"SeedStyle"', b'"s\x09ty"'),
+        ])
+        assert literal.comments[0].author == "a u th"
+        assert literal.content_controls()[0].tag == "t ag"
+        assert next(s for s in literal.styles if s.style_id == "SeedStyleId").name == "s ty"
+        literal.add_paragraph("later")
+        literal.add_style("Other", "paragraph", style_id="Other")
+        literal.add_comment_on_text("held", author="B", text="d")
+        regenerated = literal.to_bytes()
+        read = {value for _, _, _, value in _fx314_attributes(regenerated)}
+        assert {"t i p", "a u th", "t ag", "s ty"} <= read, read
+        reread = rdocx.Document.from_bytes(regenerated)
+        assert reread.comments[0].author == "a u th"
+        assert next(s for s in reread.styles if s.style_id == "SeedStyleId").name == "s ty"
+    elif leg == "ws_exports":
+        # A8: a reopened document exports what the fresh one exports.
+        def build():
+            document = rdocx.Document()
+            document.add_style("R&D", "paragraph", style_id="RD", font_name="F&G")
+            document.add_paragraph("styled text")
+            document.paragraphs[0].style = "R&D"
+            document.paragraphs[0].runs[0].font.name = "F&G"
+            return document
+
+        fresh = build()
+        reread = rdocx.Document.from_bytes(fresh.to_bytes())
+        for document in (fresh, reread):
+            content = _fx314_part(document.to_odt().bytes, "content.xml")
+            assert b'fo:font-family="F&amp;G"' in content, content
+            assert b"F&amp;amp;G" not in content
+            rtf = document.to_rtf().bytes
+            assert b"F&G" in rtf and b"F&amp;G" not in rtf, rtf
+        assert reread.to_odt().bytes == fresh.to_odt().bytes
+        assert reread.to_rtf().bytes == fresh.to_rtf().bytes
+        assert reread.to_html() == fresh.to_html()
+        assert reread.to_markdown() == fresh.to_markdown()
+        # An opened font spelled with a safe reference is emitted decoded.
+        seed = rdocx.Document()
+        seed.add_paragraph("accent")
+        seed.paragraphs[0].runs[0].font.name = "SeedFont"
+        opened = _fx314_rewritten(seed, [(b'w:ascii="SeedFont"', b'w:ascii="&#233;cole"')])
+        assert opened.paragraphs[0].runs[0].font.name == "école"
+        assert "école" in opened.to_html(), opened.to_html()
+    elif leg == "ws_font_matching":
+        # A7: a reference-spelled font resolves like its literal twin.
+        def twin(spelling):
+            seed = rdocx.Document()
+            seed.add_paragraph("iiiiWWWW font twin")
+            seed.paragraphs[0].runs[0].font.name = "SeedFont"
+            return _fx314_rewritten(seed, [(b'w:ascii="SeedFont"', b'w:ascii="' + spelling + b'"')])
+
+        reference = twin(b"Courier&#32;New")
+        literal = twin(b"Courier New")
+        assert reference.paragraphs[0].runs[0].font.name == "Courier New"
+        assert _fx314_pdf_fonts(reference) == _fx314_pdf_fonts(literal)
+        assert any(b"LiberationMono" in name for name in _fx314_pdf_fonts(reference)), _fx314_pdf_fonts(reference)
+        assert reference.to_pdf_with_diagnostics(system_fonts=False)[1] == literal.to_pdf_with_diagnostics(system_fonts=False)[1]
+        # Equal layout bounds in the bundled-font layout.
+        bounds = _fx314_bounds(reference)
+        assert bounds and bounds == _fx314_bounds(literal)
+        # A font embedded as R&D is matched by a run using it after a reopen.
+        mono = (Path(__file__).resolve().parents[2] / "oxml-layout/fonts/LiberationMono-Regular.ttf").read_bytes()
+        document = rdocx.Document()
+        document.add_paragraph("iiiiWWWW embedded")
+        document.paragraphs[0].runs[0].font.name = "R&D"
+        document.embed_font("R&D", mono, license=rdocx.FontEmbeddingLicense(authorized=True, identity="OFL"))
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        assert reopened.paragraphs[0].runs[0].font.name == "R&D"
+        assert _fx314_pdf_fonts(reopened) == _fx314_pdf_fonts(document)
+        assert not any(b"Carlito" in name for name in _fx314_pdf_fonts(reopened)), _fx314_pdf_fonts(reopened)
+        # The embedded face is used: no bundled mapping exists for "R&D", so a
+        # substitution would name it, and the reopened layout equals the fresh one.
+        assert any(b"LiberationMono" in name for name in _fx314_pdf_fonts(reopened)), _fx314_pdf_fonts(reopened)
+        assert not any("R&D" in fact for fact in reopened.to_pdf_with_diagnostics(system_fonts=False)[1])
+        assert _fx314_bounds(reopened) == _fx314_bounds(document)
+    elif leg == "ws_int25":
+        # A16 (a), (c), (d): an opened font that decodes to a name ODT cannot carry.
+        def opened_font(spelling):
+            seed = rdocx.Document()
+            seed.add_paragraph("x")
+            seed.paragraphs[0].runs[0].font.name = "SeedFont"
+            return _fx314_rewritten(seed, [(b'w:ascii="SeedFont"', b'w:ascii="' + spelling + b'"')])
+
+        def fresh_font(name):
+            document = rdocx.Document()
+            document.add_paragraph("x")
+            document.paragraphs[0].runs[0].font.name = name
+            return document
+
+        family = "ODT import error in Some(\"content.xml\") at byte 0: ODT cannot preserve font family at body[0]/run[0]/rPr/font"
+        invalid = "ODT import error in Some(\"content.xml\") at byte 0: invalid XML character at body[0]/run[0]/rPr/font"
+        for spelling, name, message in (
+            (b"&#9;X", "\x09X", family),
+            (b"&#32;X", " X", family),
+            (b"&#1;X", "\x01X", invalid),
+        ):
+            for document in (opened_font(spelling), fresh_font(name)):
+                # A fresh "\x01X" cannot be saved either, so atomicity compares
+                # the save outcome before and after.
+                def outcome(document=document):
+                    try:
+                        return document.to_bytes()
+                    except rdocx.RdocxError as error:
+                        return f"{type(error).__name__}: {error}"
+
+                before = outcome()
+                with pytest.raises(rdocx.RdocxError) as refused:
+                    document.to_odt()
+                assert type(refused.value) is rdocx.RdocxError, spelling
+                assert str(refused.value) == message, (spelling, str(refused.value))
+                assert outcome() == before
+        # A16 (b): an opened style name holding a non-XML reference saves refused after an edit.
+        seed = rdocx.Document()
+        seed.add_style("SeedStyle", "paragraph", style_id="SeedStyleId")
+        seed.add_paragraph("held text")
+        seed.add_comment_on_text("held", author="SeedAuthor", text="c")
+        opened = _fx314_rewritten(seed, [(b'"SeedStyle"', b'"a&#1;b"'), (b'"SeedAuthor"', b'"a&#1;b"')])
+        assert next(s for s in opened.styles if s.style_id == "SeedStyleId").name == "a\x01b"
+        unchanged = opened.to_bytes()
+        assert rdocx.Document.from_bytes(unchanged).to_bytes() == unchanged
+        # The untouched name keeps its source spelling through a styles edit,
+        # so this route reaches no save refusal (INT observation P4).
+        opened.add_style("Other", "paragraph", style_id="Other")
+        edited = opened.to_bytes()
+        assert b'<w:name w:val="a&#1;b"/>' in _fx314_part(edited, "word/styles.xml")
+        assert next(s for s in rdocx.Document.from_bytes(edited).styles if s.style_id == "SeedStyleId").name == "a\x01b"
+        # The R1 comment control refuses the same way for the comments part.
+        control = rdocx.Document.from_bytes(unchanged)
+        control.add_comment_on_text("held", author="B", text="d")
+        destination = tmp_path / "existing.docx"
+        destination.write_bytes(b"existing bytes")
+        for _ in range(2):
+            with pytest.raises(rdocx.PackageError) as refused:
+                control.to_bytes()
+            message = str(refused.value)
+            assert type(refused.value) is rdocx.PackageError
+            assert message.startswith("OPC package error: /word/comments.xml holds U+0001 at line "), message
+            assert message.endswith(", a character XML 1.0 cannot carry"), message
+            with pytest.raises(rdocx.PackageError) as saved:
+                control.save(destination)
+            assert str(saved.value) == message
+            assert destination.read_bytes() == b"existing bytes"
+        # A16 (b), the route that does regenerate a decoded R3 value: an opened
+        # run font "&#1;X" reads "\x01X", and a run property edit rewrites
+        # w:rFonts, so the save refuses with the accepted error, atomically.
+        seed = rdocx.Document()
+        seed.add_paragraph("x")
+        seed.paragraphs[0].runs[0].font.name = "SeedFont"
+        opened = _fx314_rewritten(seed, [(b'w:ascii="SeedFont"', b'w:ascii="&#1;X"')])
+        assert opened.paragraphs[0].runs[0].font.name == "\x01X"
+        unchanged = opened.to_bytes()
+        assert rdocx.Document.from_bytes(unchanged).to_bytes() == unchanged
+        opened.paragraphs[0].runs[0].font.bold = True
+        destination = tmp_path / "regenerated.docx"
+        destination.write_bytes(b"existing bytes")
+        for _ in range(2):
+            with pytest.raises(rdocx.PackageError) as refused:
+                opened.to_bytes()
+            message = str(refused.value)
+            assert message.startswith("OPC package error: /word/document.xml holds U+0001 at line "), message
+            assert message.endswith(", a character XML 1.0 cannot carry"), message
+            with pytest.raises(rdocx.PackageError) as saved:
+                opened.save(destination)
+            assert str(saved.value) == message
+            assert destination.read_bytes() == b"existing bytes"
+        # A16 (e): an opened style id holding a non-XML reference refuses EPUB.
+        seed = rdocx.Document()
+        seed.add_style("Seed", "paragraph", style_id="SeedStyleId")
+        seed.add_paragraph("x")
+        seed.paragraphs[0].style = "SeedStyleId"
+        opened = _fx314_rewritten(seed, [(b'"SeedStyleId"', b'"a&#1;b"')])
+        fresh = rdocx.Document()
+        fresh.add_style("Seed", "paragraph", style_id="a\x01b")
+        fresh.add_paragraph("x")
+        fresh.paragraphs[0].style = "a\x01b"
+        for document in (opened, fresh):
+            def outcome(document=document):
+                try:
+                    return document.to_bytes()
+                except rdocx.RdocxError as error:
+                    return f"{type(error).__name__}: {error}"
+
+            before = outcome()
+            with pytest.raises(rdocx.RdocxError) as refused:
+                document.to_epub()
+            assert str(refused.value) == "EPUB export error: style identifier contains a character forbidden by XML 1.0"
+            assert outcome() == before
+    elif leg == "ws_fallback":
+        # A3 and A4 through Python: a value that cannot be decoded keeps its raw text.
+        seed = rdocx.Document()
+        for index in range(3):
+            seed.add_style(f"Seed{index}", "paragraph", style_id=f"SeedId{index}")
+        seed.add_paragraph("x")
+        seed.paragraphs[0].runs[0].font.name = "SeedFont"
+        names = [b"a&nbsp;b", b"a&b", b"a&b\x09c"]
+        replacements = [(f'"Seed{index}"'.encode(), b'"' + name + b'"') for index, name in enumerate(names)]
+        replacements.append((b'w:ascii="SeedFont"', b'w:ascii="a&b\x09c"'))
+        opened = _fx314_rewritten(seed, replacements)
+        expected = ["a&nbsp;b", "a&b", "a&b\tc"]
+        assert [next(s for s in opened.styles if s.style_id == f"SeedId{i}").name for i in range(3)] == expected
+        assert opened.paragraphs[0].runs[0].font.name == "a&b\tc"
+        unchanged = opened.to_bytes()
+        assert rdocx.Document.from_bytes(unchanged).to_bytes() == unchanged
+        assert b'w:val="a&nbsp;b"' in _fx314_part(unchanged, "word/styles.xml")
+        def regenerate(data, style_id):
+            document = rdocx.Document.from_bytes(data)
+            document.add_style(style_id, "paragraph", style_id=style_id)
+            document.paragraphs[0].runs[0].font.bold = not document.paragraphs[0].runs[0].font.bold
+            return document.to_bytes()
+
+        first = regenerate(unchanged, "Other")
+        # The untouched names keep their source spelling through a styles
+        # edit. The regenerated run font is escaped once.
+        styles = _fx314_part(first, "word/styles.xml")
+        for kept in (b'w:val="a&nbsp;b"', b'w:val="a&b"', b'w:val="a&b\x09c"'):
+            assert kept in styles, (kept, styles)
+        assert b'w:ascii="a&amp;b&#9;c"' in _fx314_part(first, "word/document.xml")
+        reread = rdocx.Document.from_bytes(first)
+        assert [next(s for s in reread.styles if s.style_id == f"SeedId{i}").name for i in range(3)] == expected
+        assert reread.paragraphs[0].runs[0].font.name == "a&b\tc"
+        second = regenerate(first, "Another")
+        for kept in (b'w:val="a&nbsp;b"', b'w:val="a&b"', b'w:val="a&b\x09c"'):
+            assert kept in _fx314_part(second, "word/styles.xml"), kept
+        assert b'w:ascii="a&amp;b&#9;c"' in _fx314_part(second, "word/document.xml")
+        assert b"&amp;amp;" not in _fx314_part(second, "word/document.xml")
+        # A non-UTF-8 run font keeps today's open refusal.
+        def rewrite(name, data):
+            if name == "word/document.xml":
+                data = data.replace(b'w:ascii="SeedFont"', b'w:ascii="F\xffX"')
+            return data
+
+        source = io.BytesIO(seed.to_bytes())
+        result = io.BytesIO()
+        with zipfile.ZipFile(source) as source_zip, zipfile.ZipFile(result, "w") as result_zip:
+            for info in source_zip.infolist():
+                result_zip.writestr(info, rewrite(info.filename, source_zip.read(info.filename)))
+        with pytest.raises(rdocx.XmlError) as refused:
+            rdocx.Document.from_bytes(result.getvalue())
+        assert str(refused.value) == "OXML parsing error: UTF-8 error: invalid utf-8 sequence of 1 bytes from index 1"
+
+
 def _fx268_body_work():
     from rdocx import _rdocx
 
@@ -15689,7 +17991,7 @@ def test_fx268_complete_splice_packet_preserves_all_consumers(edit):
     assert work[6] > 0 and work[7] == 0, f'{edit} missed mandatory indexing or used general publication: {work}'
 
 
-def test_fx268_scoped_production_fallback_reports_actual_outputs():
+def test_fx268_scoped_proof_avoids_production_fallback_outputs():
     import rdocx
     from rdocx import _rdocx
 
@@ -15712,17 +18014,26 @@ def test_fx268_scoped_production_fallback_reports_actual_outputs():
         outputs_counter()
     assert paragraph.replace_text('alpha', 'omega', expect=1) == 1
     native, _ = counter()
-    # This assertion actually fails on the authenticated pre-remediation module.
-    assert native[1] >= 3, f'production full-proof current writers disappeared: {native}'
+    # Q4352: since F-X342 (0b24731dd) the model writer emits the retained
+    # tabs without a redundant declaration, so the child block proof holds
+    # and the production fallback no longer runs for this input. Its two
+    # scoped outputs remain, and the whole proof runs once as the debug
+    # reference, which is counted as ordinary. The Rust test
+    # scoped_production_fallback_outputs_are_classified_and_not_paused
+    # still forces and pins the production fallback, and is now the only
+    # test of how its outputs are classified.
+    assert native[1] == 2, f'scoped block proof outputs changed: {native}'
     outputs = _rdocx._word_transaction_outputs()
     for name in ('namespace_current_writer', 'proof_current_writer',
                  'normalized_retained_writer', 'normalized_current_writer',
                  'normalized_restored_writer', 'retained_probe_copy',
                  'masked_checked_rewrite', 'masked_retained_rewrite',
                  'normalized_masked_checked_writer', 'normalized_masked_retained_writer'):
-        assert outputs['scoped.' + name][0] == 1, outputs
-        assert outputs['scoped.' + name][1] > 0, outputs
-    assert outputs['scoped.masked_occurrence_writer'][0] == 2, outputs
+        assert 'scoped.' + name not in outputs, outputs
+        assert outputs['ordinary.' + name][0] == 1, outputs
+        assert outputs['ordinary.' + name][1] > 0, outputs
+    assert 'scoped.masked_occurrence_writer' not in outputs, outputs
+    assert outputs['ordinary.masked_occurrence_writer'][0] == 2, outputs
     assert rdocx.Document.from_bytes(document.to_bytes()).paragraphs[0].text == 'omega'
 
 
@@ -15790,8 +18101,11 @@ def test_fx268_cold_pieces_share_current_immutable_models(operation, root_w14, t
     assert [paragraph.text for paragraph in reopened.paragraphs] == expected
     assert reopened.paragraphs[1].runs[0].font.name == 'Arial'
     assert reopened.paragraphs[1].runs[0].bold is False
-    expected_clones = int(operation == 'insert')
-    assert observed['allphase.word_piece_model_clones'][0] == expected_clones, observed
+    # The retired word_piece_model_clones row is gone. Binding controls
+    # fx298_new_pieces_share_current_slots and
+    # fx298_piece_sharing_reduces_real_work_at_two_sizes check that every
+    # piece holds its current slot instead of a copied model.
+    assert 'allphase.word_piece_model_clones' not in observed, observed
 
 
 @pytest.mark.parametrize('operation', ['run_text', 'tab'])
@@ -15876,7 +18190,37 @@ def test_fx268_reply_shares_undeclared_namespace_scopes(paragraphs, tmp_path):
     assert saved.anchor_text == current.anchor_text
     # Namespace-declaring nodes still copy their inherited scope. Increasing
     # the plain body must not add a copy for each element or modeled owner.
-    assert observed['allphase.modeled_namespace_scope_copies'] == [8, 572], observed
+    # F-X320 (2523a3af5) took the old [8, 572] to [5, 0] by writing story
+    # editor items without redundant namespace declarations.
+    # Q4349: the reply reuses the parent read's main writer bytes and owner
+    # spans, so one modeled owner span pass and its scope copy are gone.
+    # Q4351's reply sharing: the comment move reuses the parent read's owners
+    # and spans of the unchanged main part, so one more pass and copy are gone.
+    assert observed['allphase.modeled_namespace_scope_copies'] == [3, 0], observed
+
+
+def test_q4351_python_open_refuses_typed_malformed_unrelated_header():
+    import rdocx
+
+    # Q4351 lets a Rust reply succeed beside a typed malformed unrelated
+    # header paragraph, which the Rust open admits. The Python open still
+    # refuses that package, so the Python reply never sees it.
+    seed = rdocx.Document()
+    seed.add_paragraph('anchor text')
+    seed.set_header('header text')
+    seed.add_comment_on_text('anchor text', author='Ada', text='root')
+    bad = b'<w:p><w:r><w:rPr><w:sz w:val="x"/></w:rPr><w:t>bad</w:t></w:r></w:p></w:hdr>'
+    package = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as source:
+        with zipfile.ZipFile(package, 'w') as result:
+            for info in source.infolist():
+                data = source.read(info.filename)
+                if info.filename.startswith('word/header'):
+                    data = data.replace(b'</w:hdr>', bad, 1)
+                    assert b'w:val="x"' in data
+                result.writestr(info, data)
+    with pytest.raises(rdocx.XmlError, match='w:sz/@w:val "x" is not an integer measurement'):
+        rdocx.Document.from_bytes(package.getvalue())
 
 
 @pytest.mark.parametrize('alias', [False, True])
@@ -16047,8 +18391,11 @@ def test_fx268_cell_picture_shares_current_source_after_live_edits(target_kind, 
     if target_kind != 'body':
         assert cell.paragraphs[0].runs[0].bold
     (tmp_path / 'picture.docx').write_bytes(package)
+    # Q4352: since F-X320 (2523a3af5) the cell run edit publishes its item
+    # without redundant namespace declarations, and the picture then needs
+    # two fewer assembled writers, 18 rather than 20, for either cell kind.
     assert measured['ordinary.assembled_current_writer'][0] == (
-        17 if target_kind == 'body' else 20
+        17 if target_kind == 'body' else 18
     ), measured
 
 
@@ -16713,6 +19060,200 @@ def test_issue432_merge_removes_only_empty_cell_paragraphs(vertical):
     assert [p.text for p in reopened.tables[0].cell(0, 0).paragraphs] == ["Total"]
 
 
+
+@pytest.mark.parametrize("combined", [False, True])
+def test_fx293_grid_span_matches_same_source_merge_and_preserves_owners(combined):
+    import rdocx
+    from xml.etree import ElementTree as etree
+
+    document = rdocx.Document()
+    table = document.add_table(1, 3)
+    table.style = "Table Grid"
+    table.cell(0, 0).text = " Total" if combined else "Total"
+    table.cell(0, 2).text = "untouched"
+    table.cell(0, 0).paragraphs[0].alignment = 1
+    empty = table.cell(0, 1).paragraphs[0]
+    empty.alignment = 2
+    if combined:
+        empty.replace_xml('<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:pPr><w:keepNext/><w:bidi/><w:spacing w:before="120"/><w:ind w:left="240"/><w:jc w:val="right"/><w:rPr><w:b/><w:bCs/></w:rPr></w:pPr></w:p>')
+    before = document.to_bytes()
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(before)) as archive:
+        original = etree.fromstring(archive.read("word/document.xml"))
+    cells = original.findall(".//w:tbl/w:tr/w:tc", ns)
+    assert len(cells[1].findall("w:p", ns)) == 1
+    assert not cells[1].findall("w:p/w:r", ns)
+    assert [e.get("{" + ns["w"] + "}val") for e in cells[1].findall("w:p/w:pPr/w:jc", ns)] == ["right"]
+    if combined:
+        assert cells[1].findall("w:p/w:pPr/w:rPr/w:b", ns)
+        assert [e.get("{" + ns["w"] + "}before") for e in cells[1].findall("w:p/w:pPr/w:spacing", ns)] == ["120"]
+        assert [e.get("{" + ns["w"] + "}left") for e in cells[1].findall("w:p/w:pPr/w:ind", ns)] == ["240"]
+        assert cells[1].findall("w:p/w:pPr/w:keepNext", ns)
+        assert cells[1].findall("w:p/w:pPr/w:bidi", ns)
+    merged = rdocx.Document.from_bytes(before)
+    merged.tables[0].cell(0, 0).merge(merged.tables[0].cell(0, 1))
+    expected = " Total" if combined else "Total"
+    assert [p.text for p in merged.tables[0].cell(0, 0).paragraphs] == [expected]
+    assert rdocx.Document.from_bytes(merged.to_bytes()).tables[0].cell(0, 0).text == expected
+    candidate = rdocx.Document.from_bytes(before)
+    clone = rdocx.Document.from_bytes(before)
+    held = candidate.tables[0].cell(0, 1)
+    result = candidate.tables[0].set_cell_grid_span(0, 0, 2)
+    assert result is None
+    with pytest.raises(rdocx.StaleElementError, match="Table.set_cell_grid_span"):
+        _ = held.text
+    fresh = candidate.tables[0]
+    assert len(fresh.rows[0].cells) == 2
+    assert [p.text for p in fresh.cell(0, 0).paragraphs] == [expected]
+    assert fresh.cell(0, 1).text == "untouched"
+    with zipfile.ZipFile(io.BytesIO(candidate.to_bytes())) as a, zipfile.ZipFile(io.BytesIO(merged.to_bytes())) as b:
+        assert len(a.namelist()) == len(set(a.namelist()))
+        assert len(b.namelist()) == len(set(b.namelist()))
+        assert set(a.namelist()) == set(b.namelist())
+        assert all(a.read(name) == b.read(name) for name in a.namelist() if name != "word/document.xml")
+        span_xml, merge_xml = a.read("word/document.xml"), b.read("word/document.xml")
+        # Both physical routes keep the same owner bindings without redundant
+        # declarations on the table opening.
+        expected_bindings = {
+            "mc": "http://schemas.openxmlformats.org/markup-compatibility/2006",
+            "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
+            "w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
+            "wp": "http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing",
+        }
+        for xml in [span_xml, merge_xml]:
+            bindings = {}
+            for event, value in etree.iterparse(io.BytesIO(xml), events=["start-ns", "start"]):
+                if event == "start":
+                    break
+                bindings[value[0]] = value[1]
+            assert bindings == expected_bindings
+        assert span_xml.count(b"<w:tbl>") == merge_xml.count(b"<w:tbl>") == 1
+        assert merge_xml == span_xml
+        def expanded(element):
+            return (element.tag, sorted(element.attrib.items()), element.text, element.tail, [expanded(child) for child in element])
+        assert expanded(etree.fromstring(span_xml)) == expanded(etree.fromstring(merge_xml))
+    assert rdocx.Document.from_bytes(candidate.to_bytes()).tables[0].cell(0, 0).text == expected
+    assert clone.to_bytes() == before
+
+
+@pytest.mark.parametrize("kind", ["whitespace", "empty-run", "two-paragraphs", "numbering", "style", "opaque", "tabs-capsule", "mark-style", "cell-shading", "cell-opaque"])
+def test_fx293_grid_span_refusal_preserves_bytes_and_live_owners(kind):
+    import rdocx
+
+    document = rdocx.Document()
+    table = document.add_table(1, 3)
+    table.cell(0, 0).text = "Total"
+    cell = table.cell(0, 1)
+    prefix = '<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+    fragments = {
+        "whitespace": '<w:r><w:t xml:space="preserve"> </w:t></w:r>',
+        "empty-run": '<w:r><w:rPr><w:b/></w:rPr></w:r>',
+        "numbering": '<w:pPr><w:numPr><w:numId w:val="0"/></w:numPr></w:pPr>',
+        "style": '<w:pPr><w:pStyle w:val="Normal"/></w:pPr>',
+        "opaque": '<w:pPr><x:keep xmlns:x="urn:opaque" flag="unchanged"/></w:pPr>',
+        "tabs-capsule": '<w:pPr><w:tabs><w:tab w:val="left" w:pos="720"/></w:tabs></w:pPr>',
+        "mark-style": '<w:pPr><w:rPr><w:rStyle w:val="DefaultParagraphFont"/></w:rPr></w:pPr>',
+    }
+    if kind in fragments:
+        cell.paragraphs[0].replace_xml(prefix + fragments[kind] + '</w:p>')
+    elif kind == "two-paragraphs":
+        cell.add_paragraph("")
+    elif kind == "cell-shading":
+        cell.shading = "FFFFFF"
+    else:
+        cell.element.replace_xml('<w:tc xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:tcPr><x:keep xmlns:x="urn:opaque" flag="unchanged"/></w:tcPr><w:p/></w:tc>')
+    table = document.tables[0]
+    held = table.cell(0, 1)
+    held_text = held.text
+    held_xml = held.element.xml
+    before = document.to_bytes()
+    clone = rdocx.Document.from_bytes(before)
+    with pytest.raises(rdocx.RdocxError, match="horizontal merge cannot consume a nonempty cell"):
+        table.set_cell_grid_span(0, 0, 2)
+    assert document.to_bytes() == before
+    assert held.text == held_text and held.element.xml == held_xml
+    assert len(table.rows[0].cells) == 3
+    assert clone.to_bytes() == before
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert reopened.tables[0].cell(0, 1).element.xml == held_xml
+
+
+def test_fx293_partial_span_refusal_and_same_count_edit_keep_scopes():
+    import rdocx
+
+    document = rdocx.Document()
+    table = document.add_table(1, 3)
+    table.cell(0, 0).text = "Total"
+    table.cell(0, 1).paragraphs[0].alignment = 2
+    table.cell(0, 2).text = " "
+    held = table.cell(0, 1)
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="horizontal merge cannot consume a nonempty cell"):
+        table.set_cell_grid_span(0, 0, 3)
+    assert document.to_bytes() == before
+    assert held.text == "" and held.paragraphs[0].alignment == 2
+    assert len(table.rows[0].cells) == 3
+    table.set_cell_grid_span(0, 0, 1)
+    assert held.text == ""
+    assert table.cell(0, 0).text == "Total" and table.cell(0, 2).text == " "
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert len(reopened.tables[0].rows[0].cells) == 3
+    assert reopened.tables[0].cell(0, 1).paragraphs[0].alignment == 2
+
+
+@pytest.mark.parametrize("owner", ["nested", "footer", "control"])
+def test_fx293_grid_span_uses_the_selected_physical_table(owner):
+    import rdocx
+
+    document = rdocx.Document()
+    document.add_table(1, 3).cell(0, 0).text = "same-shaped sibling"
+    if owner == "nested":
+        table = document.add_table(1, 1).cell(0, 0).add_table(1, 3)
+    elif owner == "footer":
+        table = document.section(0).footer.add_table(1, 3)
+    else:
+        table = document.add_table(1, 3)
+    table.cell(0, 0).text = "Total"
+    table.cell(0, 1).paragraphs[0].alignment = 2
+    table.cell(0, 2).text = "physical neighbor"
+    if owner == "control":
+        def wrap(name, data):
+            if name != "word/document.xml":
+                return data
+            matches = list(re.finditer(rb"<w:tbl(?:>|\s).*?</w:tbl>", data, re.S))
+            assert len(matches) == 2
+            selected = matches[1]
+            wrapper = b'<w:sdt><w:sdtPr><w:tag w:val="selected-table"/><w:id w:val="293"/></w:sdtPr><w:sdtContent>' + selected.group() + b'</w:sdtContent></w:sdt>'
+            return data[:selected.start()] + wrapper + data[selected.end():]
+        document = _rewrite_package(document, wrap)
+    def selected(doc):
+        if owner == "nested":
+            return doc.tables[1].cell(0, 0).tables[0]
+        if owner == "footer":
+            return doc.section(0).footer.tables[0]
+        return doc.tables[1]
+    source = document.to_bytes()
+    document = rdocx.Document.from_bytes(source)
+    table = selected(document)
+    assert table.cell(0, 0).text == "Total"
+    assert table.cell(0, 1).paragraphs[0].alignment == 2
+    sibling_xml = document.tables[0].element.xml
+    held = table.cell(0, 1)
+    table.set_cell_grid_span(0, 0, 2)
+    with pytest.raises(rdocx.StaleElementError, match="Table.set_cell_grid_span"):
+        _ = held.text
+    fresh = selected(document)
+    assert len(fresh.rows[0].cells) == 2
+    assert [p.text for p in fresh.cell(0, 0).paragraphs] == ["Total"]
+    assert fresh.cell(0, 1).text == "physical neighbor"
+    assert document.tables[0].element.xml == sibling_xml
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert selected(reopened).cell(0, 0).text == "Total"
+    assert len(selected(reopened).rows[0].cells) == 2
+    assert reopened.tables[0].element.xml == sibling_xml
+    if owner == "control":
+        assert 'selected-table' in _package_part(reopened, "word/document.xml")
+
 @pytest.mark.parametrize("operation", ["row", "before", "after"])
 def test_issue432_new_cells_inherit_paragraph_formatting(operation):
     from rdocx import Document
@@ -16857,15 +19398,15 @@ def test_issue430_compare_note_creation_survives_reopen_and_reject():
         _ = live.text
     pending = original.to_bytes()
     with zipfile.ZipFile(io.BytesIO(pending)) as archive:
-        assert b"_rdocxCmpNoteF" in archive.read("word/document.xml")
-        assert b"_rdocxCmpNoteF" in archive.read("word/footnotes.xml")
+        assert b"_rdocxCmpN1F" in archive.read("word/document.xml")
+        assert b"_rdocxCmpN1F" in archive.read("word/footnotes.xml")
     for accept in (True, False):
         resolved = rdocx.Document.from_bytes(pending)
         count = resolved.accept_all() if accept else resolved.reject_all()
         assert count > 0
         with zipfile.ZipFile(io.BytesIO(resolved.to_bytes())) as archive:
             assert ("word/footnotes.xml" in archive.namelist()) is accept
-            assert all(b"_rdocxCmpNoteF" not in archive.read(name)
+            assert all(b"_rdocxCmpNoteF" not in archive.read(name) and b"_rdocxCmpN1F" not in archive.read(name)
                        for name in archive.namelist() if name.endswith(".xml"))
         assert any(paragraph.text == "payment" for paragraph in resolved.paragraphs)
 
@@ -16920,7 +19461,7 @@ def test_issue430_normalized_element_ids_require_complete_custody_selection():
     partial.accept_revisions_by_author("Issue430")
     with zipfile.ZipFile(io.BytesIO(partial.to_bytes())) as archive:
         assert b"note" in archive.read("word/footnotes.xml")
-        assert b"_rdocxCmpNoteF" not in archive.read("word/footnotes.xml")
+        assert b"_rdocxCmpNoteF" not in archive.read("word/footnotes.xml") and b"_rdocxCmpN1F" not in archive.read("word/footnotes.xml")
     rejected = rdocx.Document.from_bytes(pending)
     rejected.reject_all()
     with zipfile.ZipFile(io.BytesIO(rejected.to_bytes())) as archive:
@@ -17761,3 +20302,8357 @@ def test_issue434_coalesced_held_container_preserves_equal_partitions(owner, gra
             with pytest.raises(rdocx.RdocxError, match=r"body/.*existing tracked revision"):
                 original.compare(edited, "Reviewer", "2026-11-06T10:00:00Z", granularity=granularity, ignore_formatting=ignore_formatting)
             assert original.to_bytes() == before and held.text == run.text == "observer"
+
+
+@pytest.mark.parametrize("paragraph_count", [1, 200])
+def test_issue446_word_compare_compact_payload_and_resolution(paragraph_count):
+    import xml.etree.ElementTree as ET
+    import rdocx
+
+    original = rdocx.Document()
+    edited = rdocx.Document()
+    original_texts, edited_texts = [], []
+    for i in range(paragraph_count):
+        if paragraph_count == 200:
+            left = f"Paragraph {i}: the bearing at pier {i} moved about twelve millimetres since the last survey."
+            right = f"Paragraph {i}: the bearing at pier {i} moved about fifteen millimetres since the last survey."
+        else:
+            left, right = "Pay within thirty days.", "Pay within sixty days."
+        original.add_paragraph(left)
+        edited.add_paragraph(right)
+        original_texts.append(left)
+        edited_texts.append(right)
+    if paragraph_count == 200:
+        original = rdocx.Document.from_bytes(original.to_bytes())
+        author, date, deleted, inserted = "R", "2026-11-09T00:00:00Z", "twelve", "fifteen"
+        edited_before = None
+    else:
+        author, date, deleted, inserted = "Ada", "2026-11-09T10:00:00Z", "thirty", "sixty"
+        edited_before = edited.to_bytes()
+    held = original.paragraphs[0] if paragraph_count == 1 else None
+    held_edited = edited.paragraphs[0] if paragraph_count == 1 else None
+    assert original.compare(edited, author, date, granularity="word") == ()
+    if held is not None:
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held.text
+    assert [(revision.kind, revision.text) for revision in original.revisions] == [
+        ("deletion", deleted), ("insertion", inserted)
+    ] * paragraph_count
+    assert all(revision.author == author and revision.timestamp == date for revision in original.revisions)
+    assert edited.revisions == ()
+    if held_edited is not None:
+        assert held_edited.text == edited_texts[0]
+    assert [p.text for p in edited.paragraphs] == edited_texts
+    if edited_before is not None:
+        assert edited.to_bytes() == edited_before
+    pending = original.to_bytes()
+    ns = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    with zipfile.ZipFile(io.BytesIO(pending)) as package:
+        main = ET.fromstring(package.read("word/document.xml"))
+    paragraphs = main.findall("w:body/w:p", ns)
+    assert len(paragraphs) == paragraph_count
+    # Public runs are the accepted projection, excluding the deletion run.
+    assert sum(len(p.runs) for p in original.paragraphs) == 3 * paragraph_count
+    for i, paragraph in enumerate(paragraphs):
+        assert len(paragraph.findall(".//w:r", ns)) == 4
+        assert len(paragraph.findall(".//w:t", ns)) == 3
+        assert len(paragraph.findall(".//w:delText", ns)) == 1
+        assert len(paragraph.findall("w:del", ns)) == len(paragraph.findall("w:ins", ns)) == 1
+        prefix, suffix = (f"Paragraph {i}: the bearing at pier {i} moved about ", " millimetres since the last survey.") if paragraph_count == 200 else ("Pay within ", " days.")
+        assert [leaf.text for leaf in paragraph.iter() if leaf.tag in {
+            f"{{{ns['w']}}}t", f"{{{ns['w']}}}delText"
+        }] == [prefix, deleted, inserted, suffix]
+    for accept, expected in [(True, edited_texts), (False, original_texts)]:
+        resolved = rdocx.Document.from_bytes(pending)
+        if accept:
+            resolved.accept_all()
+        else:
+            resolved.reject_all()
+        reopened = rdocx.Document.from_bytes(resolved.to_bytes())
+        assert reopened.revisions == ()
+        assert [paragraph.text for paragraph in reopened.paragraphs] == expected
+
+
+def test_issue446_word_text_atom_fallback_keeps_public_resolution():
+    import xml.etree.ElementTree as ET
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    def document(payload):
+        seed = rdocx.Document()
+        xml = f'<w:document xmlns:w="{w}"><w:body><w:p><w:r>{payload}</w:r></w:p></w:body></w:document>'.encode()
+        return _fx261_replace_part(seed, "word/document.xml", lambda _: xml)
+
+    original = document("<w:t>cut</w:t>")
+    edited = document("<w:tab/>")
+    edited_before = edited.to_bytes()
+    # A plain text group paired with an atomic tab selects the existing Word
+    # fallback. There is no empty Text unit or second owner in either input.
+    assert original.compare(edited, "Ada", "2026-11-09T10:00:00Z", granularity="word") == ()
+    pending = original.to_bytes()
+    assert [revision.kind for revision in original.revisions] == ["deletion", "insertion"]
+    with zipfile.ZipFile(io.BytesIO(pending)) as package:
+        main = ET.fromstring(package.read("word/document.xml"))
+    assert [leaf.text for leaf in main.iter(f"{{{w}}}delText")] == ["cut"]
+    assert len(list(main.iter(f"{{{w}}}tab"))) == 1
+    for accept, expected in [(True, "\t"), (False, "cut")]:
+        resolved = rdocx.Document.from_bytes(pending)
+        if accept:
+            resolved.accept_all()
+        else:
+            resolved.reject_all()
+        reopened = rdocx.Document.from_bytes(resolved.to_bytes())
+        assert reopened.revisions == ()
+        assert reopened.paragraphs[0].text == expected
+    assert edited.to_bytes() == edited_before
+
+
+def test_fx285_reply_first_error_and_held_comment_state():
+    import rdocx
+
+    seed = rdocx.Document()
+    seed.add_paragraph("target")
+    seed.add_paragraph("neighbor")
+    parent = seed.add_comment_on_text("target", author="Ada", text="root")
+    document = rdocx.Document.from_bytes(seed.to_bytes())
+    held_comment = document.comments[0]
+    held_item = held_comment.anchor.start.item
+    held_paragraph = document.paragraphs[0]
+    held_run = held_paragraph.runs[0]
+    before = document.to_bytes()
+    date = "2026-09-29T10:45:00Z"
+    errors = [
+        ("A\x00", "I\x00", "bad-date", rdocx.XmlError, r"comment author holds U\+0000"),
+        ("Ben", "I\x00", "bad-date", rdocx.XmlError, r"comment initials holds U\+0000"),
+        ("Ben", "BX", "bad-date", rdocx.RdocxError, "^invalid RFC 3339 comment timestamp: bad-date$"),
+        ("Ben", "BX", date, rdocx.RdocxError, "^comment id 999 does not exist$"),
+    ]
+    for author, initials, timestamp, exception, message in errors:
+        with pytest.raises(exception, match=message):
+            document.reply_to(999, author=author, initials=initials, text="reply", date=timestamp)
+        assert document.to_bytes() == before
+        assert document.comments[0] == held_comment
+        assert held_item.text == held_paragraph.text == held_run.text == "target"
+
+    reply = document.reply_to(parent, author="Ben", initials="BX", text="reply", date=date)
+    assert reply == 1
+    for held in (held_paragraph, held_run):
+        with pytest.raises(rdocx.StaleElementError, match="Document.reply_to"):
+            _ = held.text
+    assert (held_comment.id, held_comment.author, held_comment.text) == (parent, "Ada", "root")
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    for current in (document, reopened):
+        child = current.comments[1]
+        assert (child.id, child.parent_id, child.author, child.initials, child.date) == (
+            reply, parent, "Ben", "BX", date
+        )
+        assert child.anchor_text == current.paragraphs[0].text == "target"
+        assert current.paragraphs[1].text == "neighbor"
+
+
+def test_fx285_reply_shared_source_and_held_publication():
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+    import rdocx
+
+    shared = os.environ.get("RDOCX_FX285_SHARED_INPUT")
+    if shared:
+        source = Path(shared).read_bytes()
+        assert os.environ.get("RDOCX_FX285_PYTHON_OUTPUT"), "shared qualification needs Python output"
+    else:
+        seed = rdocx.Document()
+        seed.add_paragraph("thirty")
+        assert seed.add_comment_on_text("thirty", author="Ada", text="root") == 0
+        source = seed.to_bytes()
+    # Principal lane deliberately has no held views or extra reads before reply.
+    document = rdocx.Document.from_bytes(source)
+    reply = document.reply_to(0, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z")
+    assert reply == 1
+    pending = document.to_bytes()
+    for current in [document, rdocx.Document.from_bytes(pending)]:
+        root, child = current.comments
+        assert (root.id, root.author, root.initials, root.date, root.text, root.parent_id) == (0, "Ada", None, None, "root", None)
+        assert (child.id, child.parent_id, child.author, child.initials, child.date, child.text, child.anchor_text) == (1, 0, "Ben", "B", "2026-09-29T10:45:00Z", "one\ntwo", "thirty")
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    with zipfile.ZipFile(io.BytesIO(pending)) as package:
+        main = ET.fromstring(package.read("word/document.xml"))
+        comments = ET.fromstring(package.read("word/comments.xml"))
+    families = {f"{{{w}}}commentRangeStart": 0, f"{{{w}}}commentRangeEnd": 1, f"{{{w}}}commentReference": 2}
+    assert [(families[node.tag], int(node.get(f"{{{w}}}id"))) for node in main.iter() if node.tag in families] == [(0, 0), (0, 1), (1, 0), (2, 0), (1, 1), (2, 1)]
+    child = next(node for node in comments if node.get(f"{{{w}}}id") == "1")
+    assert ["".join(node.itertext()) for node in child.findall(f"{{{w}}}p")] == ["one", "two"]
+    if shared:
+        Path(os.environ["RDOCX_FX285_PYTHON_OUTPUT"]).write_bytes(pending)
+        assert Path(shared).read_bytes() == source
+    refused = rdocx.Document.from_bytes(source)
+    before = refused.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match=r"^comment id 999 does not exist$"):
+        refused.reply_to(999, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z")
+    assert refused.to_bytes() == before
+    # Explicit separate owner-state companion, never used as the fresh lane.
+    for valid in [False, True]:
+        companion = rdocx.Document.from_bytes(source)
+        held = companion.paragraphs[0]
+        run = held.runs[0]
+        before = companion.to_bytes()
+        if valid:
+            assert companion.reply_to(0, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z") == 1
+            with pytest.raises(rdocx.StaleElementError, match="Document.reply_to"):
+                _ = held.text
+            with pytest.raises(rdocx.StaleElementError, match="Document.reply_to"):
+                _ = run.text
+            assert companion.paragraphs[0].text == "thirty"
+            with zipfile.ZipFile(io.BytesIO(companion.to_bytes())) as actual, zipfile.ZipFile(io.BytesIO(pending)) as expected:
+                assert {n: actual.read(n) for n in actual.namelist()} == {n: expected.read(n) for n in expected.namelist()}
+        else:
+            with pytest.raises(rdocx.RdocxError, match=r"^comment id 999 does not exist$"):
+                companion.reply_to(999, author="Ben", initials="B", text="one\ntwo", date="2026-09-29T10:45:00Z")
+            assert held.text == run.text == "thirty"
+            assert companion.to_bytes() == before
+
+
+def _fx309_reporter_package(bom_parts=()):
+    import io, zipfile
+
+    W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+    R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+
+    BOM = b"\xef\xbb\xbf"
+
+    def build(bom_parts=()):
+        parts = {
+            "[Content_Types].xml": '<?xml version="1.0" encoding="utf-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            '<Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>',
+            "_rels/.rels": '<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+            "word/_rels/document.xml.rels": '<?xml version="1.0" encoding="utf-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rIdH" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/header" Target="header1.xml"/></Relationships>',
+            "word/header1.xml": f'<?xml version="1.0" encoding="utf-8"?><w:hdr xmlns:w="{W}"><w:p><w:r><w:t>Header text</w:t></w:r></w:p></w:hdr>',
+            "word/document.xml": f'<?xml version="1.0" encoding="utf-8"?><w:document xmlns:w="{W}" xmlns:r="{R}"><w:body><w:p><w:r><w:t>Body text</w:t></w:r></w:p>'
+            '<w:sectPr><w:headerReference w:type="default" r:id="rIdH"/></w:sectPr></w:body></w:document>',
+        }
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as z:
+            for name, xml in parts.items():
+                z.writestr(name, (BOM if name in bom_parts else b"") + xml.encode())
+        return out.getvalue()
+    return build(bom_parts)
+
+
+@pytest.mark.parametrize("label,selection", [
+    ("none", ()), ("main", ("word/document.xml",)),
+    ("header", ("word/header1.xml",)),
+], ids=["none", "main", "header"])
+@pytest.mark.parametrize("opening", ["from_bytes", "open"])
+def test_fx309_original_bom_selections_keep_actual_header(label, selection, opening, tmp_path):
+    import rdocx
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+
+    if os.environ.get("RDOCX_FX309_INPUT_DIR"):
+        source_path = Path(os.environ["RDOCX_FX309_INPUT_DIR"]) / ("original-" + label + ".docx")
+        source = source_path.read_bytes()
+    else:
+        source = _fx309_reporter_package(selection)
+        source_path = tmp_path / ("original-" + label + ".docx")
+        source_path.write_bytes(source)
+    with zipfile.ZipFile(io.BytesIO(source)) as archive:
+        names = archive.namelist()
+        assert len(names) == len(set(names)) == 5
+        assert set(names) == {"[Content_Types].xml", "_rels/.rels", "word/_rels/document.xml.rels", "word/header1.xml", "word/document.xml"}
+        raw_header = archive.read("word/header1.xml")
+    assert raw_header.startswith(b"\xef\xbb\xbf") == (label == "header")
+    print("FX309", label, opening, "stage=opening")
+    document = rdocx.Document.from_bytes(source) if opening == "from_bytes" else rdocx.Document.open(source_path)
+    print("FX309", label, opening, "stage=opened")
+    assert document.to_markdown().strip() == "Body text"
+    stories = document.stories
+    assert isinstance(stories, tuple)
+    headers = [story for story in stories if story.kind == "header" and story.part_name == "/word/header1.xml" and story.owner_index == 0]
+    assert len(headers) == 1
+    items = document.story_items
+    assert isinstance(items, tuple)
+    selected = [item for item in items if item.story.kind == "header" and item.story.part_name == "/word/header1.xml" and item.story.owner_index == 0 and item.kind == "paragraph" and item.index_path == (0,)]
+    assert len(selected) == 1
+    item = selected[0]
+    assert item.text == "Header text"
+    paragraph = item.paragraph
+    assert paragraph is not None and paragraph.text == "Header text"
+    expected = b'<w:p xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>Header text</w:t></w:r></w:p>'
+    assert item.xml == expected
+    assert ET.fromstring(item.xml).tag == "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}p"
+    output = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(output)) as archive:
+        assert archive.read("word/header1.xml") == raw_header
+    reopened = rdocx.Document.from_bytes(output)
+    selected = [item for item in reopened.story_items if item.story.kind == "header" and item.story.part_name == "/word/header1.xml" and item.kind == "paragraph" and item.index_path == (0,)]
+    assert len(selected) == 1 and selected[0].text == "Header text"
+    assert source_path.read_bytes() == source
+    print("FX309", label, opening, "stage=actual_header_namespace_bytes_and_reopen_verified")
+
+
+def _fx309_source_none():
+    from pathlib import Path
+    directory = os.environ.get("RDOCX_FX309_INPUT_DIR")
+    return (Path(directory) / "original-none.docx").read_bytes() if directory else _fx309_reporter_package()
+
+
+def _fx309_members(source):
+    with zipfile.ZipFile(io.BytesIO(source)) as package:
+        assert len(package.namelist()) == len(set(package.namelist()))
+        return {name: package.read(name) for name in package.namelist()}
+
+
+def _fx309_pack(members):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w") as package:
+        for name, data in members.items():
+            package.writestr(name, data)
+    return output.getvalue()
+
+
+def test_fx309_nested_header_cell_public_edit_refusal_and_held_policy():
+    import rdocx
+    import xml.etree.ElementTree as ET
+
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    original = "π\ufeff Ω"
+    raw_paragraph = f"<q:p><q:r><q:t>{original}</q:t></q:r></q:p>".encode()
+    opaque = b"<x:keep x:flag='exact'><x:child/></x:keep>"
+    neighbor = b"<q:p><q:r><q:t>neighbor</q:t></q:r></q:p>"
+    raw = f'<q:hdr xmlns:q="{word}" xmlns:x="urn:producer"><q:tbl><q:tr><q:tc>'.encode() + raw_paragraph + opaque + neighbor + b"</q:tc></q:tr></q:tbl></q:hdr>"
+    expected_closed = f'<q:p xmlns:q="{word}" xmlns:x="urn:producer">'.encode() + raw_paragraph[len(b"<q:p>"):]
+    def selected(document):
+        rows = [item for item in document.story_items if item.story.kind == "table_cell" and item.story.part_name == "/word/header1.xml" and item.story.owner_index == 0 and item.kind == "paragraph" and item.index_path == (0,)]
+        assert len(rows) == 1
+        return rows[0]
+    def held_value(handle):
+        try:
+            return ("value", handle.text)
+        except rdocx.StaleElementError as error:
+            return ("StaleElementError", str(error))
+    observations = []
+    for bom in (False, True):
+        members = _fx309_members(_fx309_source_none())
+        members["word/header1.xml"] = (b"\xef\xbb\xbf" if bom else b"") + raw
+        source = _fx309_pack(members)
+        document = rdocx.Document.from_bytes(source)
+        item = selected(document)
+        assert item.text == original and item.xml == expected_closed
+        assert ET.fromstring(item.xml).tag == f"{{{word}}}p"
+        paragraph = item.paragraph
+        assert paragraph is not None and paragraph.text == original
+        held_run = paragraph.runs[0]
+        before = document.to_bytes()
+        before_members = _fx309_members(before)
+        before_revision = selected(document).revision
+        with pytest.raises(rdocx.ReplacementCountError):
+            paragraph.replace_text("absent", "x", expect=1)
+        assert document.to_bytes() == before
+        assert selected(document).revision == before_revision
+        assert paragraph.text == held_run.text == original
+        # Real document-owned setter. Compare its established no-BOM held policy,
+        # never invent a blanket stale or live rule for selected/child handles.
+        paragraph.text = "Changed Ω"
+        after = document.to_bytes()
+        after_members = _fx309_members(after)
+        current = selected(document)
+        assert current.text == current.paragraph.text == "Changed Ω"
+        assert current.revision > before_revision
+        assert set(after_members) == set(before_members)
+        assert {name: data for name, data in after_members.items() if name != "word/header1.xml"} == {name: data for name, data in before_members.items() if name != "word/header1.xml"}
+        header = after_members["word/header1.xml"]
+        assert header.startswith(b"\xef\xbb\xbf") == bom
+        assert opaque in header and neighbor in header
+        # Locate actual target only, then require its original surrounding bytes.
+        root = ET.fromstring(header)
+        assert [node.text for node in root.iter(f"{{{word}}}t")] == ["Changed Ω", "neighbor"]
+        start = header.index(b"<", 3 if bom else 0)
+        assert header[start:].startswith(raw[:raw.index(raw_paragraph)])
+        assert header.endswith(raw[raw.index(raw_paragraph) + len(raw_paragraph):])
+        assert _fx309_members(source) == members  # observing the input never rewrites it
+        held = (held_value(paragraph), held_value(held_run))
+        reopened = rdocx.Document.from_bytes(after)
+        assert selected(reopened).paragraph.text == "Changed Ω"
+        assert _fx309_members(reopened.to_bytes())["word/header1.xml"] == header
+        observations.append((held, current.revision - before_revision, header[3:] if bom else header))
+        print("FX309 cell", bom, "held", held, "revision_delta", current.revision-before_revision)
+    assert observations[0] == observations[1]
+
+
+@pytest.mark.parametrize("part", ["_rels/.rels", "word/_rels/document.xml.rels", "[Content_Types].xml"])
+def test_fx309_relationship_and_content_type_signatures_keep_existing_opening(part):
+    import rdocx
+    members = _fx309_members(_fx309_source_none())
+    members[part] = b"\xef\xbb\xbf" + members[part]
+    source = _fx309_pack(members)
+    document = rdocx.Document.from_bytes(source)
+    assert document.to_markdown().strip() == "Body text"
+    assert any(item.text == "Header text" for item in document.story_items)
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert any(item.text == "Header text" for item in reopened.story_items)
+
+
+def test_fx309_all_related_container_sources_keep_bom_and_opaque_bytes():
+    import rdocx
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    members = _fx309_members(_fx309_source_none())
+    families = [
+        ("footer", "ftr", '<w:p><w:r><w:t>footer</w:t></w:r></w:p>'),
+        ("footnotes", "footnotes", '<w:footnote w:id="-1" w:type="separator"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:id="0" w:type="continuationSeparator"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:t>footnote</w:t></w:r></w:p></w:footnote>'),
+        ("endnotes", "endnotes", '<w:endnote w:id="-1" w:type="separator"><w:p><w:r><w:separator/></w:r></w:p></w:endnote><w:endnote w:id="2"><w:p><w:r><w:t>endnote</w:t></w:r></w:p></w:endnote>'),
+        ("comments", "comments", '<w:comment w:id="2" w:author="Ada"><w:p><w:r><w:t>comment</w:t></w:r></w:p></w:comment>'),
+    ]
+    relationships = []
+    overrides = []
+    for family, root, body in families:
+        name = f"word/{family}-fx309.xml"
+        members[name] = b"\xef\xbb\xbf" + f'<w:{root} xmlns:w="{word}" xmlns:x="urn:producer">{body}<x:keep x:flag="exact"/></w:{root}>'.encode()
+        relationships.append(f'<Relationship Id="fx309{family}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/{family}" Target="{family}-fx309.xml"/>'.encode())
+        suffix = "footer+xml" if family == "footer" else family + "+xml"
+        overrides.append(f'<Override PartName="/{name}" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.{suffix}"/>'.encode())
+    members["word/_rels/document.xml.rels"] = members["word/_rels/document.xml.rels"].replace(b"</Relationships>", b"".join(relationships) + b"</Relationships>")
+    members["[Content_Types].xml"] = members["[Content_Types].xml"].replace(b"</Types>", b"".join(overrides) + b"</Types>")
+    members["word/document.xml"] = members["word/document.xml"].replace(b"</w:sectPr>", b'<w:footerReference w:type="default" r:id="fx309footer"/></w:sectPr>')
+    members["word/header1.xml"] = b"\xef\xbb\xbf" + members["word/header1.xml"]
+    source = _fx309_pack(members)
+    document = rdocx.Document.from_bytes(source)
+    actual = [(item.story.kind, item.text) for item in document.story_items if item.kind == "paragraph"]
+    for expected in [("header", "Header text"), ("footer", "footer"), ("footnote", "footnote"), ("endnote", "endnote"), ("comment", "comment")]:
+        assert expected in actual
+    assert sum(kind == "footnote" for kind, _ in actual) == 1
+    assert sum(kind == "endnote" for kind, _ in actual) == 1
+    saved = document.to_bytes()
+    parts = _fx309_members(saved)
+    for name in ["word/header1.xml"] + [f"word/{family}-fx309.xml" for family, _, _ in families]:
+        assert parts[name] == members[name]
+    reopened = rdocx.Document.from_bytes(saved)
+    assert [(item.story.kind, item.text) for item in reopened.story_items if item.kind == "paragraph"] == actual
+
+# F-X287 closed raw factories. These helpers do not infer imported ownership.
+_FX287_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+_FX287_DATE = "2026-11-05T00:00:00Z"
+
+
+def _fx287_package(body, notes):
+    entries = {
+        "[Content_Types].xml": ('<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+            '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+            '<Default Extension="xml" ContentType="application/xml"/>'
+            '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+            + ('<Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/>' if notes is not None else '')
+            + '</Types>'),
+        "_rels/.rels": ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+            '</Relationships>'),
+        "word/document.xml": f'<w:document xmlns:w="{_FX287_W}"><w:body>{body}<w:sectPr/></w:body></w:document>',
+    }
+    if notes is not None:
+        entries["word/footnotes.xml"] = f'<w:footnotes xmlns:w="{_FX287_W}">{notes}</w:footnotes>'
+        entries["word/_rels/document.xml.rels"] = ('<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="noteRel" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/>'
+            '</Relationships>')
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_STORED) as archive:
+        for name, text in sorted(entries.items()):
+            info = zipfile.ZipInfo(name, (2026, 11, 5, 0, 0, 0))
+            info.external_attr = 0o600 << 16
+            archive.writestr(info, text.encode())
+    return stream.getvalue()
+
+
+def _fx287_reference(owner):
+    return f'<w:r><w:footnoteReference w:id="{owner}"/></w:r>'
+
+
+def _fx287_paragraph(text, owner=None):
+    return f'<w:p><w:r><w:t>{text}</w:t></w:r>{_fx287_reference(owner) if owner is not None else ""}</w:p>'
+
+
+def _fx287_owner(owner, text):
+    return f'<w:footnote w:id="{owner}"><w:p><w:r><w:footnoteRef/><w:t>{text}</w:t></w:r></w:p></w:footnote>'
+
+
+def _fx287_factory(case):
+    if case in ("addition-original", "addition-edited"):
+        first, payment = _fx287_paragraph("seller", 1), _fx287_paragraph("payment")
+        edited = case.endswith("edited")
+        return _fx287_package(first + (_fx287_paragraph("middle seller", 2) if edited else "") + payment,
+                              _fx287_owner(1, "original") + (_fx287_owner(2, "new") if edited else ""))
+    if case in ("unused-original", "unused-edited"):
+        return _fx287_package(_fx287_paragraph("seller", 2 if case.endswith("edited") else None),
+                              _fx287_owner(2, "already existed unused"))
+    assert case in ("pending-two", "pending-orphan")
+    include_a = case == "pending-two"
+    a_body = (f'<w:p><w:bookmarkStart w:id="80" w:name="_rdocxCmpNoteF7P01B"/><w:bookmarkEnd w:id="80"/>'
+              f'<w:ins w:id="1" w:author="A" w:date="{_FX287_DATE}">{_fx287_reference(5)}</w:ins></w:p>') if include_a else ''
+    a_note = (f'<w:footnote w:id="5"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="A" w:date="{_FX287_DATE}"/></w:rPr></w:pPr>'
+              f'<w:ins w:id="3" w:author="A" w:date="{_FX287_DATE}"><w:bookmarkStart w:id="81" w:name="_rdocxCmpNoteF7P01N"/>'
+              '<w:bookmarkEnd w:id="81"/><w:r><w:footnoteRef/><w:t>A note</w:t></w:r></w:ins></w:p></w:footnote>') if include_a else ''
+    bits = "11" if include_a else "01"
+    b_body = (f'<w:p><w:bookmarkStart w:id="82" w:name="_rdocxCmpNoteF8P{bits}B"/><w:bookmarkEnd w:id="82"/>'
+              f'<w:ins w:id="10" w:author="B" w:date="{_FX287_DATE}">{_fx287_reference(6)}</w:ins></w:p>')
+    b_note = (f'<w:footnote w:id="6"><w:p><w:pPr><w:rPr><w:ins w:id="11" w:author="B" w:date="{_FX287_DATE}"/></w:rPr></w:pPr>'
+              f'<w:ins w:id="12" w:author="B" w:date="{_FX287_DATE}"><w:r><w:footnoteRef/><w:t>B note</w:t></w:r></w:ins></w:p></w:footnote>')
+    return _fx287_package(a_body + b_body + _fx287_paragraph("payment"), a_note + b_note)
+
+
+def _fx287_input(case):
+    directory = os.environ.get("RDOCX_FX287_INPUT_DIR")
+    if directory:
+        from pathlib import Path
+        return (Path(directory) / (case + ".docx")).read_bytes()
+    return _fx287_factory(case)
+
+
+def _fx287_members(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        names = archive.namelist()
+        assert len(names) == len(set(names))
+        return {name: archive.read(name) for name in names}
+
+
+def _fx287_normal_ids(raw):
+    import xml.etree.ElementTree as ET
+    members = _fx287_members(raw)
+    if "word/footnotes.xml" not in members:
+        return []
+    w = "{" + _FX287_W + "}"
+    return sorted(int(element.attrib[w + "id"]) for element in ET.fromstring(members["word/footnotes.xml"])
+                  if element.tag == w + "footnote" and element.get(w + "type", "normal") == "normal")
+
+
+def _fx287_assert_settled(raw, normal_ids):
+    import xml.etree.ElementTree as ET
+    w = "{" + _FX287_W + "}"
+    assert _fx287_normal_ids(raw) == normal_ids
+    for name, payload in _fx287_members(raw).items():
+        if name not in ("word/document.xml", "word/footnotes.xml"):
+            continue
+        root = ET.fromstring(payload)
+        assert all(node.tag not in (w + "ins", w + "del") for node in root.iter())
+        assert b"_rdocxCmpNoteF" not in payload and b"_rdocxCmpN1F" not in payload
+
+
+def _fx287_assert_addition_v1(raw):
+    import xml.etree.ElementTree as ET
+    members = _fx287_members(raw)
+    w = "{" + _FX287_W + "}"
+    body = ET.fromstring(members["word/document.xml"])
+    parents = {child: parent for parent in body.iter() for child in parent}
+    starts = [node for node in body.iter(w + "bookmarkStart")
+              if node.get(w + "name", "").startswith("_rdocxCmpN1F") and node.get(w + "name", "").endswith("B")]
+    assert len(starts) == 1, "FX287 intended RED: successful comparison emits one V1 body unit"
+    start = starts[0]
+    assert re.fullmatch(r"_rdocxCmpN1F(?:0|[1-9][0-9]{0,8})P11D01O00000002B", start.get(w + "name"))
+    parent = parents[start]
+    assert parent.tag == w + "ins"
+    children = list(parent)
+    end = [node for node in children if node.tag == w + "bookmarkEnd" and node.get(w + "id") == start.get(w + "id")]
+    assert len(end) == 1
+    interval = children[children.index(start) + 1:children.index(end[0])]
+    assert len(interval) == 1 and interval[0].tag == w + "r"
+    run = interval[0]
+    assert all(node.tag in (w + "rPr", w + "footnoteReference") for node in run)
+    refs = [node for node in run if node.tag == w + "footnoteReference"]
+    assert len(refs) == 1 and refs[0].get(w + "id") == "2"
+    notes = ET.fromstring(members["word/footnotes.xml"])
+    note_parents = {child: parent for parent in notes.iter() for child in parent}
+    counterparts = [node for node in notes.iter(w + "bookmarkStart") if node.get(w + "name") == start.get(w + "name")[:-1] + "N"]
+    assert len(counterparts) == 1
+    counterpart = counterparts[0]
+    children = list(note_parents[counterpart])
+    following = children[children.index(counterpart) + 1]
+    assert following.tag == w + "bookmarkEnd" and following.get(w + "id") == counterpart.get(w + "id")
+
+
+def test_fx287_public_middle_compare_has_reference_contained_v1_after_destinations():
+    import rdocx
+    original = rdocx.Document.from_bytes(_fx287_input("addition-original"))
+    edited = rdocx.Document.from_bytes(_fx287_input("addition-edited"))
+    held = original.paragraphs[0]
+    assert held.text == "seller"
+    assert original.compare(edited, "Issue430", _FX287_DATE) == ()
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    pending = original.to_bytes()
+    assert len(original.revisions) > 0
+    for accept, expected in ((True, [1, 2]), (False, [1])):
+        resolved = rdocx.Document.from_bytes(pending)
+        count = resolved.accept_all() if accept else resolved.reject_all()
+        assert count > 0 and resolved.revisions == ()
+        _fx287_assert_settled(resolved.to_bytes(), expected)
+        assert any(paragraph.text == "payment" for paragraph in resolved.paragraphs)
+    print("FX287 public addition semantic compare/destinations/held prelude passed")
+    _fx287_assert_addition_v1(pending)
+
+
+def test_fx287_public_pending_lifetime_includes_unbound_other_author():
+    import rdocx
+    document = rdocx.Document.from_bytes(_fx287_input("pending-two"))
+    snapshots = document.revisions
+    assert len(snapshots) == 6 and sum(item.author == "A" for item in snapshots) == 3
+    assert document.accept_revisions_by_author("A") == 3
+    assert len(document.revisions) == 3 and all(item.author == "B" for item in document.revisions)
+    assert len(snapshots) == 6
+    pending = document.to_bytes()
+    assert _fx287_normal_ids(pending) == [5, 6]
+    print("FX287 public lifetime A accepted/B actual pending/normal owners prelude passed")
+    members = _fx287_members(pending)
+    assert b"_rdocxCmpNoteF8P11B" in members["word/document.xml"], "FX287 intended RED: preserve orphan marker while B work remains"
+    assert b"_rdocxCmpNoteF7P01B" in members["word/document.xml"]
+    assert _fx287_members(rdocx.Document.from_bytes(pending).to_bytes())["word/document.xml"] == members["word/document.xml"]
+
+
+def test_fx287_public_last_unbound_work_retires_without_inferred_owner():
+    import rdocx
+    document = rdocx.Document.from_bytes(_fx287_input("pending-orphan"))
+    assert len(document.revisions) == 3
+    assert document.accept_revisions_by_author("B") == 3
+    assert document.revisions == () and _fx287_normal_ids(document.to_bytes()) == [6]
+    print("FX287 public unbound ordinary Accept count/destination prelude passed")
+    members = _fx287_members(document.to_bytes())
+    assert b"B note" in members["word/footnotes.xml"]
+    assert b"_rdocxCmpNoteF8" not in members["word/document.xml"], "FX287 intended RED: retire endpoints after last actual note work"
+
+
+def test_fx287_public_originally_unused_definition_retains_baseline():
+    import rdocx
+    original = rdocx.Document.from_bytes(_fx287_input("unused-original"))
+    edited = rdocx.Document.from_bytes(_fx287_input("unused-edited"))
+    assert original.compare(edited, "Issue430", _FX287_DATE) == ()
+    pending = original.to_bytes()
+    assert all(b"_rdocxCmpN1F" not in value for value in _fx287_members(pending).values())
+    for accept in (True, False):
+        resolved = rdocx.Document.from_bytes(pending)
+        assert (resolved.accept_all() if accept else resolved.reject_all()) > 0
+        assert resolved.revisions == ()
+        assert _fx287_normal_ids(resolved.to_bytes()) == [2]
+        assert b"already existed unused" in _fx287_members(resolved.to_bytes())["word/footnotes.xml"]
+
+
+def _fx287_versioned_pending(owner=2, token=5, provenance="00000009", with_n=True, shared_id=None):
+    name = f"_rdocxCmpN1F{token}P01D01O{provenance}"
+    body = (f'<w:p><w:bookmarkStart w:id="90" w:name="ordinary-kept"/>'
+            f'<w:ins w:id="1" w:author="A" w:date="{_FX287_DATE}">'
+            f'<w:bookmarkStart w:id="80" w:name="{name}B"/>{_fx287_reference(owner)}'
+            '<w:bookmarkEnd w:id="80"/></w:ins><w:bookmarkEnd w:id="90"/></w:p>'
+            + _fx287_paragraph("payment"))
+    marker = (f'<w:bookmarkStart w:id="81" w:name="{name}N"/><w:bookmarkEnd w:id="81"/>') if with_n else ''
+    notes = (f'<w:footnote w:id="{owner}"><w:p><w:pPr><w:rPr><w:ins w:id="2" w:author="A" w:date="{_FX287_DATE}"/></w:rPr></w:pPr>'
+             f'<w:ins w:id="3" w:author="A" w:date="{_FX287_DATE}">{marker}<w:r><w:footnoteRef/><w:t>note</w:t></w:r></w:ins></w:p></w:footnote>')
+    if shared_id is not None:
+        # This changes actual revision IDs only, never bookmarks/ref/owner IDs.
+        body = re.sub(r'(<w:ins w:id=")[123](")', lambda match: match[1] + str(shared_id) + match[2], body)
+        notes = re.sub(r'(<w:ins w:id=")[123](")', lambda match: match[1] + str(shared_id) + match[2], notes)
+    return _fx287_package(body, notes)
+
+
+@pytest.mark.parametrize("with_n", (False, True))
+def test_fx287_public_v1_current_owner_selectors_atomicity_and_held(with_n):
+    import rdocx
+    source = _fx287_versioned_pending(token=999999999, provenance="80000000", with_n=with_n)
+    document = rdocx.Document.from_bytes(source)
+    revisions = document.revisions
+    assert [(revision.id, revision.author) for revision in revisions] == [(1, "A"), (2, "A"), (3, "A")]
+    held = document.paragraphs[-1]
+    assert held.text == "payment"
+    before = document.to_bytes()
+    assert document.accept_revisions_by_author("Other") == 0
+    assert document.to_bytes() == before and held.text == "payment"
+    with pytest.raises(rdocx.RdocxError, match="partial footnote custody"):
+        document.accept_revision_id(1)
+    assert document.to_bytes() == before and held.text == "payment"
+    with pytest.raises(rdocx.RdocxError):
+        document.reject_revisions_in_date_range(start="not a date", end=_FX287_DATE)
+    assert document.to_bytes() == before and held.text == "payment"
+    assert document.accept_revisions_in_date_range(start=_FX287_DATE, end=_FX287_DATE) == 3
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert len(revisions) == 3 and document.revisions == ()
+    _fx287_assert_settled(document.to_bytes(), [2])
+    for mode in ("accept", "reject"):
+        for selector in ("all", "author", "date", "id"):
+            selected_source = _fx287_versioned_pending(token=999999999, provenance="80000000", with_n=with_n, shared_id=17 if selector == "id" else None)
+            fresh = rdocx.Document.from_bytes(selected_source)
+            old_snapshot = fresh.revisions
+            assert len(old_snapshot) == 3
+            if selector == "id":
+                assert [item.id for item in old_snapshot] == [17, 17, 17]
+            live = fresh.paragraphs[-1]
+            assert live.text == "payment"
+            if selector == "all":
+                count = getattr(fresh, f"{mode}_all")()
+            elif selector == "author":
+                count = getattr(fresh, f"{mode}_revisions_by_author")("A")
+            elif selector == "date":
+                count = getattr(fresh, f"{mode}_revisions_in_date_range")(start=_FX287_DATE, end=_FX287_DATE)
+            else:
+                count = getattr(fresh, f"{mode}_revision_id")(17)
+            assert count == 3 and len(old_snapshot) == 3 and fresh.revisions == ()
+            with pytest.raises(rdocx.StaleElementError):
+                _ = live.text
+            raw = fresh.to_bytes()
+            _fx287_assert_settled(raw, [2] if mode == "accept" else [])
+            assert any(paragraph.text == "payment" for paragraph in rdocx.Document.from_bytes(raw).paragraphs)
+            assert b'ordinary-kept' in _fx287_members(raw)["word/document.xml"]
+
+
+def test_fx287_public_authentic_legacy_nonempty_A_safe_operations():
+    import hashlib
+    from pathlib import Path
+    import rdocx
+    path = os.environ.get("RDOCX_FX287_ACTUAL_A")
+    fallback_edited = None
+    if path:
+        source = Path(path).read_bytes()
+        assert hashlib.sha256(source).hexdigest() == "794a4c435ca5df8fd0df57b06afc97bad06c57ffebf1114509fd174f9fb91a14"
+    else:
+        # Deliberate source-derived legacy shape fallback, not the vendor A ZIP.
+        # The closed ZIP must be rebuilt after changing a member, not raw-patched.
+        members = _fx287_members(_fx287_versioned_pending(with_n=False))
+        members["word/document.xml"] = members["word/document.xml"].replace(b"_rdocxCmpN1F5P01D01O00000009B", b"_rdocxCmpNoteF5P11B")
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as archive:
+            for name, payload in members.items():
+                archive.writestr(name, payload)
+        source = out.getvalue()
+        # Build the unrelated edit from the same raw root. Re-serializing this
+        # minimal root changes the held paragraph's source scope, which is a
+        # generic existing-revision refusal unrelated to note custody.
+        assert members["word/document.xml"].count(b">payment<") == 1
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as archive:
+            for name, payload in members.items():
+                if name == "word/document.xml":
+                    payload = payload.replace(b">payment<", b">updated payment<")
+                archive.writestr(name, payload)
+        fallback_edited = out.getvalue()
+    document = rdocx.Document.from_bytes(source)
+    count = len(document.revisions)
+    assert count > 0
+    before = document.to_bytes()
+    owners = _fx287_normal_ids(before)
+    assert _fx287_members(rdocx.Document.from_bytes(before).to_bytes()) == _fx287_members(before)
+    held = document.paragraphs[-1]
+    assert held.text == "payment"
+    assert document.accept_all() == count
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    _fx287_assert_settled(document.to_bytes(), owners)
+    pending = rdocx.Document.from_bytes(before)
+    if fallback_edited is None:
+        edited = rdocx.Document.from_bytes(before)
+        assert edited.try_replace_text("payment", "updated payment") == 1
+    else:
+        edited = rdocx.Document.from_bytes(fallback_edited)
+    assert pending.compare(edited, "Other", _FX287_DATE) == ()
+    assert any(paragraph.text == "updated payment" for paragraph in pending.paragraphs)
+
+
+def test_fx287_public_root_tombstones_both_formats_zero_many_append_settle():
+    import rdocx
+    import xml.etree.ElementTree as ET
+    w = "{" + _FX287_W + "}"
+    for count in (0, 1, 3):
+        pairs = []
+        for index in range(count):
+            name = f"_rdocxCmpN1F{30+index}P11D01O00000009B" if index % 2 == 0 else f"_rdocxCmpNoteF{30+index}P11B"
+            pairs.append(f'<w:bookmarkStart w:id="{100+index}" w:name="{name}"/><w:bookmarkEnd w:id="{100+index}"/>')
+        notes = f'<w:footnote w:id="6"><w:p><w:r><w:footnoteRef/></w:r><w:ins w:id="10" w:author="B" w:date="{_FX287_DATE}"><w:r><w:t>pending unused</w:t></w:r></w:ins></w:p></w:footnote>'
+        source = _fx287_package("".join(pairs), notes)
+        document = rdocx.Document.from_bytes(source)
+        assert len(document.paragraphs) == 0
+        assert [(revision.id, revision.author) for revision in document.revisions] == [(10, "B")]
+        before = document.to_bytes()
+        assert document.accept_revisions_by_author("Other") == 0 and document.to_bytes() == before
+        document.add_paragraph("append")
+        document.add_table(1, 1)
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        root = ET.fromstring(_fx287_members(reopened.to_bytes())["word/document.xml"])
+        body = root.find(w + "body")
+        assert [node.get(w + "name") for node in body if node.tag == w + "bookmarkStart"] == [ET.fromstring(f'<w:body xmlns:w="{_FX287_W}">{pair}</w:body>')[0].get(w+"name") for pair in pairs]
+        assert reopened.accept_revisions_by_author("B") == 1
+        _fx287_assert_settled(reopened.to_bytes(), [6])
+        assert reopened.paragraphs[0].text == "append"
+
+
+def test_fx287_public_known_interval_refusal_is_immediate_and_keeps_held():
+    import rdocx
+    members = _fx287_members(_fx287_versioned_pending())
+    for mutation in (lambda raw: raw.replace(b'D01', b'D11'),
+                     lambda raw: raw.replace(b'<w:footnoteReference w:id="2"/>', b'<w:t>visible</w:t><w:footnoteReference w:id="2"/>'),
+                     lambda raw: raw.replace(b'<w:bookmarkEnd w:id="80"/>', b'')):
+        payloads = dict(members)
+        payloads["word/document.xml"] = mutation(payloads["word/document.xml"])
+        if b'D11' in payloads["word/document.xml"]:
+            payloads["word/footnotes.xml"] = payloads["word/footnotes.xml"].replace(b'D01', b'D11')
+        out = io.BytesIO()
+        with zipfile.ZipFile(out, "w") as archive:
+            for name, payload in payloads.items():
+                archive.writestr(name, payload)
+        document = rdocx.Document.from_bytes(out.getvalue())
+        held = document.paragraphs[-1]
+        before = document.to_bytes()
+        with pytest.raises(rdocx.RdocxError):
+            document.accept_all()
+        assert document.to_bytes() == before and held.text == "payment"
+
+
+@pytest.mark.parametrize("order", (("A", "B"), ("B", "A")))
+def test_fx287_public_pending_authors_both_orders_keep_immediate_state(order):
+    import rdocx
+    source = _fx287_input("pending-two")
+    document = rdocx.Document.from_bytes(source)
+    snapshots = document.revisions
+    assert len(snapshots) == 6
+    first, last = order
+    assert document.accept_revisions_by_author(first) == 3
+    pending = document.to_bytes()
+    assert len(document.revisions) == 3 and all(item.author == last for item in document.revisions)
+    members = _fx287_members(pending)
+    assert b"_rdocxCmpNoteF7P01B" in members["word/document.xml"]
+    assert b"_rdocxCmpNoteF8P11B" in members["word/document.xml"]
+    fresh = document.paragraphs[-1]
+    assert fresh.text == "payment"
+    assert document.accept_revisions_by_author("Other") == 0
+    assert document.to_bytes() == pending and fresh.text == "payment"
+    with pytest.raises(rdocx.RdocxError):
+        document.reject_revision_id(11 if last == "B" else 2)
+    assert document.to_bytes() == pending and fresh.text == "payment"
+    document = rdocx.Document.from_bytes(pending)
+    assert document.accept_revisions_by_author(last) == 3
+    assert document.revisions == () and len(snapshots) == 6
+    _fx287_assert_settled(document.to_bytes(), [5, 6])
+
+
+def test_fx303_open_reopen_keeps_opaque_source_and_payload():
+    import rdocx
+    document = rdocx.Document()
+    document.add_paragraph('F303 public Word')
+    opaque = b"<x:opaque xmlns:x='urn:fx303' key='raw&amp;value'><![CDATA[\xce\xbc]]><!--kept--><?pi kept?>&amp;&#65;</x:opaque>"
+    payload = b'\x7f' * 100_000
+    with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as source:
+        parts = {name: source.read(name) for name in source.namelist()}
+    parts['word/document.xml'] = parts['word/document.xml'].replace(b'</w:p>', opaque + b'</w:p>', 1)
+    parts['custom/f303.bin'] = payload
+    stream = io.BytesIO()
+    with zipfile.ZipFile(stream, 'w', zipfile.ZIP_DEFLATED) as target:
+        for name, value in parts.items():
+            target.writestr(name, value)
+    before = stream.getvalue()
+    opened = rdocx.Document.from_bytes(before)
+    assert opened.paragraphs[0].text == 'F303 public Word'
+    held = opened.paragraphs[0]
+    after = opened.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(after)) as saved:
+        assert saved.read('word/document.xml') == parts['word/document.xml']
+        assert saved.read('custom/f303.bin') == payload
+    reopened = rdocx.Document.from_bytes(after)
+    assert reopened.paragraphs[0].text == held.text == 'F303 public Word'
+    assert stream.getvalue() == before
+
+def test_f302_direct_literal_forward_space_unicode_and_current_consumers(tmp_path):
+    from pathlib import Path
+    from xml.etree import ElementTree as ET
+    import rdocx
+
+    source_path = os.environ.get("RDOCX_FX302_INPUT")
+    if source_path:
+        source = Path(source_path).read_bytes()
+    else:
+        document = _replace_document_body(
+            rdocx.Document(),
+            "<w:p><w:r><w:t> Xq Xz</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>é:é</w:t></w:r></w:p>"
+            "<w:p><w:r><w:t>A</w:t></w:r></w:p>",
+        )
+        source = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(source)) as archive:
+        original = {name: archive.read(name) for name in archive.namelist()}
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    xml_space = "{http://www.w3.org/XML/1998/namespace}space"
+    root = ET.fromstring(original["word/document.xml"])
+    assert root.find(f"{word}body/{word}p/{word}r/{word}t").get(xml_space) is None
+    document = rdocx.Document.from_bytes(source)
+    assert [paragraph.text for paragraph in document.paragraphs] == [" Xq Xz", "é:é", "A"]
+    held = document.paragraphs[0]
+    assert document.try_replace_text("ABSENT", "ignored", expect=0) == 0
+    assert held.text == " Xq Xz"
+    counts = document.replace_all([(" X", "", 2), ("é", "太", 2), ("A", "AA", 1), ("AA", "B", 1)])
+    assert counts == (2, 2, 1, 1)
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held.text
+    assert [paragraph.text for paragraph in document.paragraphs] == ["qz", "太:太", "B"]
+    saved = document.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(saved)) as archive:
+        actual = {name: archive.read(name) for name in archive.namelist()}
+    assert actual.keys() == original.keys()
+    for name in original:
+        if name != "word/document.xml":
+            assert actual[name] == original[name]
+    root = ET.fromstring(actual["word/document.xml"])
+    assert root.find(f"{word}body/{word}p/{word}r/{word}t").get(xml_space) is None
+    reopened = rdocx.Document.from_bytes(saved)
+    assert [paragraph.text for paragraph in reopened.paragraphs] == ["qz", "太:太", "B"]
+    output_dir = os.environ.get("RDOCX_FX302_OUTPUT_DIR")
+    output = Path(output_dir) / "python.docx" if output_dir else tmp_path / "python.docx"
+    with output.open("xb") as stream:
+        stream.write(saved)
+
+
+# These exact-original controls are called by an authenticated external driver.
+# They are not pytest nodes, so ordinary CI needs no ignored input or skip flag.
+def _fx289_members(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        entries = archive.infolist()
+        assert len(entries) == len({entry.filename for entry in entries})
+        assert all(not entry.is_dir() and (entry.external_attr >> 16) & 0o170000 != 0o120000
+                   for entry in entries)
+        return {entry.filename: archive.read(entry) for entry in entries}
+
+
+def _fx289_toc_graph(raw, expected_titles):
+    import xml.etree.ElementTree as ET
+
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    root = ET.fromstring(_fx289_members(raw)["word/document.xml"])
+    parents = {child: parent for parent in root.iter() for child in parent}
+
+    def paragraph(node):
+        while node.tag != word + "p":
+            node = parents[node]
+        return node
+
+    starts = list(root.iter(word + "bookmarkStart"))
+    ends = list(root.iter(word + "bookmarkEnd"))
+    assert len(starts) == len(ends) == len(expected_titles)
+    ids = [node.get(word + "id") for node in starts]
+    names = [node.get(word + "name") for node in starts]
+    assert all(value is not None for value in ids + names)
+    assert len(set(ids)) == len(ids) and len(set(names)) == len(names)
+    assert all(name.startswith("_Toc") for name in names)
+    assert {node.get(word + "id") for node in ends} == set(ids)
+    destinations = {}
+    for node in starts:
+        title = "".join(text.text or "" for text in paragraph(node).iter(word + "t"))
+        destinations[node.get(word + "name")] = title
+        end = next(end for end in ends if end.get(word + "id") == node.get(word + "id"))
+        assert paragraph(node) is paragraph(end)
+        children = list(paragraph(node))
+        left, right = children.index(node), children.index(end)
+        assert left < right
+        texts = lambda nodes: "".join(text.text or "" for child in nodes for text in child.iter(word + "t"))
+        assert texts(children[:left]) == texts(children[right + 1:]) == ""
+        assert texts(children[left + 1:right]) == title
+    assert tuple(destinations.values()) == tuple(expected_titles)
+    links = list(root.iter(word + "hyperlink"))
+    assert len(links) == len(expected_titles)
+    assert [link.get(word + "anchor") for link in links] == names
+    assert ["".join(text.text or "" for text in link.iter(word + "t")) for link in links] == list(expected_titles)
+    page_fields = []
+    entry_styles = []
+    for link in links:
+        owner = paragraph(link)
+        style = owner.find(word + "pPr/" + word + "pStyle")
+        assert style is not None and style.get(word + "val").startswith("TOC")
+        entry_styles.append(style.get(word + "val"))
+        fields = list(owner.iter(word + "fldSimple"))
+        assert len(fields) == 1
+        field = fields[0]
+        assert field.get(word + "instr").split() == ["PAGEREF", link.get(word + "anchor"), r"\h"]
+        assert field.get(word + "dirty") == "0"
+        label = "".join(text.text or "" for text in field.iter(word + "t"))
+        assert label
+        page_fields.append([link.get(word + "anchor"), label])
+    assert len(list(root.iter(word + "fldSimple"))) == len(expected_titles)
+    assert [node.get(word + "fldCharType") for node in root.iter(word + "fldChar")] == ["begin", "separate", "end"]
+    instructions = [node.text or "" for node in root.iter(word + "instrText")]
+    assert len(instructions) == 1 and instructions[0].split() == ["TOC", r"\o", '"1-3"', r"\h", r"\z"]
+    return {"bookmark_ids": ids, "bookmark_names": names,
+            "ordered_titles": list(destinations.values()), "page_fields": page_fields,
+            "entry_styles": entry_styles, "instruction": instructions[0]}
+
+
+def _fx289_outside_owned_bytes(before, after, graph):
+    """Compare literal bytes outside the operation's proved owned intervals."""
+    import xml.etree.ElementTree as ET
+
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    old, new = _fx289_members(before), _fx289_members(after)
+    assert set(old) == set(new)
+    for name in old:
+        if name not in {"word/document.xml", "word/styles.xml"}:
+            assert new[name] == old[name], name
+    original = old["word/document.xml"]
+    current = new["word/document.xml"]
+    paragraphs = lambda data: list(re.finditer(rb"<w:p\b[^>]*>.*?</w:p>", data, re.S))
+    original_paragraphs = paragraphs(original)
+    owners = [match for match in original_paragraphs if b"<w:fldSimple" in match[0]]
+    assert len(owners) == 1 and b"TOC " in owners[0][0]
+    assert b"<w:bookmarkStart" not in original and b"<w:bookmarkEnd" not in original
+    current_paragraphs = paragraphs(current)
+    begin = next(index for index, match in enumerate(current_paragraphs)
+                 if b'<w:fldChar w:fldCharType="begin"' in match[0])
+    end = next(index for index, match in enumerate(current_paragraphs)
+               if b'<w:fldChar w:fldCharType="end"' in match[0])
+    assert end - begin + 1 == len(graph["ordered_titles"])
+    first, last = current_paragraphs[begin], current_paragraphs[end]
+    original_root = ET.fromstring(original)
+    current_root = ET.fromstring(current)
+    old_owner = next(node for node in original_root.iter(word + "p")
+                     if any(field.get(word + "instr", "").lstrip().startswith("TOC ")
+                            for field in node.iter(word + "fldSimple")))
+    first_entry = next(node for node in current_root.iter(word + "p")
+                       if any((text.text or "").lstrip().startswith("TOC ")
+                              for text in node.iter(word + "instrText")))
+    old_spacing = old_owner.find(word + "pPr/" + word + "spacing")
+    new_spacing = first_entry.find(word + "pPr/" + word + "spacing")
+    assert old_spacing is not None and new_spacing is not None
+    assert old_spacing.attrib == new_spacing.attrib
+    raw_spacing = re.search(rb"<w:spacing\b[^>]*/>", owners[0][0])
+    assert raw_spacing is not None and first[0].count(raw_spacing[0]) == 1
+    # No XML serialization or generic cleanup: only declared generated owners
+    # can be excluded, and the complete output graph was checked before this.
+    outside_current = current[:first.start()] + current[last.end():]
+    owned_ids = {value.encode() for value in graph["bookmark_ids"]}
+    removed = []
+
+    def owned_marker(match):
+        identity = re.search(rb'\bw:id="([^"]+)"', match[0])
+        assert identity is not None and identity[1] in owned_ids
+        removed.append(identity[1])
+        return b""
+
+    outside_current = re.sub(rb"<w:bookmark(?:Start|End)\b[^>]*/>", owned_marker, outside_current)
+    assert len(removed) == 2 * len(owned_ids)
+    assert all(removed.count(identity) == 2 for identity in owned_ids)
+    assert outside_current == original[:owners[0].start()] + original[owners[0].end():]
+    old_styles = old["word/styles.xml"]
+    new_styles = new["word/styles.xml"]
+    old_style_ids = {node.get(word + "styleId") for node in ET.fromstring(old_styles).iter(word + "style")}
+    new_owned_styles = set(graph["entry_styles"]) - old_style_ids
+    assert new_owned_styles
+    removed_styles = []
+
+    def owned_style(match):
+        identity = re.search(rb'\bw:styleId="([^"]+)"', match[0])
+        assert identity is not None
+        name = identity[1].decode()
+        if name in new_owned_styles:
+            removed_styles.append(name)
+            return b""
+        return match[0]
+
+    outside_styles = re.sub(rb"<w:style\b[^>]*>.*?</w:style>", owned_style, new_styles, flags=re.S)
+    assert set(removed_styles) == new_owned_styles and len(removed_styles) == len(new_owned_styles)
+    assert outside_styles == old_styles
+
+
+def _fx289_original_selected_toc_public_case(input_path, expected_titles, output_dir):
+    """One exact source supplied by the guarded external-original driver."""
+    import hashlib
+    import json
+    from pathlib import Path
+    import rdocx
+
+    source, output = Path(input_path), Path(output_dir)
+    assert source.is_file() and not source.is_symlink() and not output.exists()
+    output.mkdir()
+    raw = source.read_bytes()
+    source_hash = hashlib.sha256(raw).hexdigest()
+    phases = []
+
+    def record(phase, **facts):
+        phases.append({"phase": phase, **facts})
+        (output / "PHASES.json").write_text(json.dumps(phases, indent=2) + "\n")
+
+    def report_tuple(report):
+        assert isinstance(report.diagnostics, tuple)
+        return report.entry_count, report.bookmark_count, report.diagnostics, report.diagnostic_count
+
+    record("ordinary-no-action-open-save")
+    baseline = rdocx.Document.open(str(source))
+    baseline_held = baseline.paragraphs[0]
+    baseline_text = baseline_held.text
+    destination = output / "operation.docx"
+    baseline.save(str(destination))
+    before = destination.read_bytes()
+    (output / "no-action.docx").write_bytes(before)
+    assert baseline_held.text == baseline_text
+    document = rdocx.Document.from_bytes(raw)
+    assert _fx289_members(document.to_bytes()) == _fx289_members(before)
+    first = document.paragraphs[0]
+    run = first.runs[0]
+    table = document.tables[0]
+    cell = table.cell(0, 1)
+    held_cell_paragraph = cell.paragraphs[0]
+    first_text, run_text, cell_text = first.text, run.text, held_cell_paragraph.text
+    record("installed-python-rebuild-begin", source_sha256=source_hash)
+    report = document.rebuild_toc()
+    record("installed-python-rebuild-returned", report=list(report_tuple(report)))
+    assert report_tuple(report) == (len(expected_titles), len(expected_titles), (), 0)
+    for read in (lambda: first.text, lambda: run.text, lambda: table.xml,
+                 lambda: cell.text, lambda: held_cell_paragraph.text):
+        with pytest.raises(rdocx.StaleElementError):
+            read()
+    assert document.paragraphs[0].text == first_text
+    assert document.paragraphs[0].runs[0].text == run_text
+    assert document.tables[0].cell(0, 1).paragraphs[0].text == cell_text
+    assert tuple(p.text.split("\t")[0] for p in document.paragraphs
+                 if (p.style or "").upper().startswith("TOC")) == tuple(expected_titles)
+    document.save(str(destination))  # SAME output target/stage as no action.
+    saved = destination.read_bytes()
+    assert _fx289_members(saved) != _fx289_members(before)
+    graph = _fx289_toc_graph(saved, expected_titles)
+    _fx289_outside_owned_bytes(before, saved, graph)
+    (output / "first-rebuild.docx").write_bytes(saved)
+    record("saved-full-target-graph", graph=graph, output_sha256=hashlib.sha256(saved).hexdigest())
+    fresh = document.paragraphs[0]
+    fresh_run = fresh.runs[0]
+    repeat_before = document.to_bytes()
+    repeat = document.rebuild_toc()
+    repeat_after = document.to_bytes()
+    assert report_tuple(repeat) == (len(expected_titles), 0, (), 0)
+    assert _fx289_members(repeat_before) == _fx289_members(repeat_after) == _fx289_members(saved)
+    if repeat_before == repeat_after:
+        assert fresh.text == first_text and fresh_run.text == run_text
+        repeat_held = "live-unchanged-serialized-candidate"
+    else:
+        for read in (lambda: fresh.text, lambda: fresh_run.text):
+            with pytest.raises(rdocx.StaleElementError):
+                read()
+        repeat_held = "retired-changed-serialized-candidate"
+    (output / "repeat-rebuild.docx").write_bytes(repeat_after)
+    assert _fx289_toc_graph(repeat_after, expected_titles) == graph
+    reopened = rdocx.Document.open(str(destination))
+    assert tuple(p.text.split("\t")[0] for p in reopened.paragraphs
+                 if (p.style or "").upper().startswith("TOC")) == tuple(expected_titles)
+    reopened_held = reopened.paragraphs[0]
+    reopened_before = reopened.to_bytes()
+    reopened_report = reopened.rebuild_toc()
+    reopened_after = reopened.to_bytes()
+    assert report_tuple(reopened_report) == (len(expected_titles), 0, (), 0)
+    assert _fx289_members(reopened_after) == _fx289_members(saved)
+    if reopened_before == reopened_after:
+        assert reopened_held.text == first_text
+    else:
+        with pytest.raises(rdocx.StaleElementError):
+            _ = reopened_held.text
+    reopened.save(str(output / "reopened-repeat.docx"))
+    assert _fx289_members((output / "reopened-repeat.docx").read_bytes()) == _fx289_members(saved)
+    assert _fx289_toc_graph(reopened_after, expected_titles) == graph
+    assert source.read_bytes() == raw
+    record("complete", repeat_held=repeat_held, graph=graph)
+    result = {"source_sha256": source_hash, "expected_titles": list(expected_titles),
+              "report": {"entry_count": report.entry_count, "bookmark_count": report.bookmark_count,
+                         "diagnostics": list(report.diagnostics)}, "graph": graph,
+              "saved": str(output / "first-rebuild.docx"), "saved_sha256": hashlib.sha256(saved).hexdigest(),
+              "outside_owned_bytes_exact": True, "same_target_no_action_recorded": True,
+              "held_changed_retired": True, "repeat_held": repeat_held, "save_reopen_repeat": True}
+    (output / "RESULT.json").write_text(json.dumps(result, indent=2) + "\n")
+    return result
+
+
+# F295 original word catalogue. Final growth selector, not LOCAL execution.
+# F295_WORD_CATALOGUE_BEGIN
+import io as _f295_word_builder_io
+
+import random as _f295_word_builder_random
+
+import re as _f295_word_builder_re
+
+import zipfile as _f295_word_builder_zipfile
+
+import docx as _f295_word_builder_docx
+
+from docx.oxml import parse_xml as _f295_word_builder_parse_xml
+
+from docx.oxml.ns import nsdecls as _f295_word_builder_nsdecls, qn as _f295_word_builder_qn
+
+from PIL import Image as _f295_word_builder_Image
+
+_f295_word_builder_W15 = 'http://schemas.microsoft.com/office/word/2012/wordml'
+
+def _f295_word_builder_noise_png(side, seed):
+    """A PNG of random pixels, which does not compress: about 3 * side * side bytes."""
+    noise = _f295_word_builder_random.Random(seed).randbytes(side * side * 3)
+    buffer = _f295_word_builder_io.BytesIO()
+    _f295_word_builder_Image.frombytes('RGB', (side, side), noise).save(buffer, format='PNG')
+    return buffer.getvalue()
+
+def _f295_word_builder_edit_cost_docx(path, paragraphs, picture_side=0, probes=3):
+    """`paragraphs` body paragraphs of 6 runs, each run with the run properties Google Docs writes on every run
+    (the tensorbee/rdocx#407 build), and a 2x2 table after every 10th; with `picture_side`, every 10th paragraph also
+    holds a random-noise PNG of that side in pixels (about 3 bytes a pixel), so that the package grows with the
+    body. Two sections: the first one has a header, which the second one follows. The second one ends with the
+    targets of tests/test_docx_scaling.py, `probes` of each, since making one costs about as much as a timed call:
+    paragraphs "alpha beta k" of two runs (twice as many), paragraphs holding a picture, paragraphs "commented k"
+    with comment k, paragraphs with a tracked insertion of id 901 + k, block content controls tagged probe_k each
+    followed by a paragraph "spot k", a repeating section tagged rows, 2x2 tables with "alpha k" in their first
+    cell, and a last paragraph."""
+    d = _f295_word_builder_docx.Document()
+    for i in range(paragraphs):
+        p = d.add_paragraph()
+        for k in range(6):
+            font = p.add_run(f'run {k} of paragraph {i} ').font
+            font.name, font.size, font.color.rgb = ('Arial', _f295_word_builder_docx.shared.Pt(10), _f295_word_builder_docx.shared.RGBColor(0, 0, 0))
+            font.bold = font.italic = font.small_caps = font.strike = font.underline = False
+        if i % 10 == 9:
+            if picture_side:
+                p.add_run().add_picture(_f295_word_builder_io.BytesIO(_f295_word_builder_noise_png(picture_side, i)), width=_f295_word_builder_docx.shared.Inches(1))
+            table = d.add_table(rows=2, cols=2)
+            for c, cell in enumerate(table._cells):
+                cell.text = f'cell {c} of table {i // 10}'
+    d.sections[0].header.is_linked_to_previous = False
+    d.sections[0].header.paragraphs[0].text = 'header'
+    d.add_section()
+    d.add_paragraph('the second section')
+    for k in range(2 * probes):
+        d.add_paragraph('alpha ').add_run(f'beta {k}')
+    for k in range(probes):
+        d.add_paragraph().add_run().add_picture(_f295_word_builder_io.BytesIO(_f295_word_builder_noise_png(8, 50 + k)), width=_f295_word_builder_docx.shared.Inches(1))
+    for k in range(probes):
+        p = d.add_paragraph(f'commented {k}')
+        d.add_comment(p.runs, text=f'comment {k}', author='Reviewer', initials='RV')
+    for k in range(probes):
+        d.add_paragraph(f'tracked {k} ')._p.append(_f295_word_builder_parse_xml(f'''<w:ins {_f295_word_builder_nsdecls('w')} w:id="{901 + k}" w:author="Editor" w:date="2026-01-01T00:00:00Z"><w:r><w:t>inserted {k}</w:t></w:r></w:ins>'''))
+    for k in range(probes):
+        d.add_paragraph(f'spot {k}')._p.addprevious(_f295_word_builder_parse_xml(f"""<w:sdt {_f295_word_builder_nsdecls('w')}><w:sdtPr><w:tag w:val="probe{k}"/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>control {k}</w:t></w:r></w:p></w:sdtContent></w:sdt>"""))
+    d.add_paragraph('after the rows')._p.addprevious(_f295_word_builder_parse_xml(f'''<w:sdt {_f295_word_builder_nsdecls('w')} xmlns:w15="{_f295_word_builder_W15}"><w:sdtPr><w:tag w:val="rows"/><w15:repeatingSection/></w:sdtPr><w:sdtContent><w:sdt><w:sdtPr><w15:repeatingSectionItem/></w:sdtPr><w:sdtContent><w:p><w:r><w:t>row</w:t></w:r></w:p></w:sdtContent></w:sdt></w:sdtContent></w:sdt>'''))
+    for k in range(probes):
+        d.add_table(rows=2, cols=2).cell(0, 0).text = f'alpha {k}'
+    d.add_paragraph('end')
+    d.save(path)
+    return _f295_word_builder_lean_template(path)
+
+def _f295_word_builder_lean_template(path):
+    """Drop from a python-docx document the 98 table styles of its template but Table Normal and Table Grid, and its
+    stylesWithEffects part: 750 kB that would weigh more than the body."""
+    with _f295_word_builder_zipfile.ZipFile(path) as z:
+        parts = {name: z.read(name) for name in z.namelist() if name != 'word/stylesWithEffects.xml'}
+    parts['word/styles.xml'] = _f295_word_builder_re.sub('<w:style w:type="table"(?:(?!</w:style>).)*?w:styleId="(?!TableNormal"|TableGrid")[^"]*".*?</w:style>', '', parts['word/styles.xml'].decode(), flags=_f295_word_builder_re.S).encode()
+    for name, pattern in (('word/_rels/document.xml.rels', '<Relationship [^>]*stylesWithEffects[^>]*/>'), ('[Content_Types].xml', '<Override [^>]*stylesWithEffects[^>]*/>')):
+        parts[name] = _f295_word_builder_re.sub(pattern, '', parts[name].decode()).encode()
+    with _f295_word_builder_zipfile.ZipFile(path, 'w', _f295_word_builder_zipfile.ZIP_DEFLATED) as z:
+        for name, data in parts.items():
+            z.writestr(name, data)
+    return path
+
+"docx: every public mutating call of rdocx costs about the same in a document of N paragraphs and in one of 4N, as\nin python-docx, where an edit touches its element and, for a picture or a note, its own part. A call whose cost grows\nwith the document is a strict xfail (tests/gaps.py, docx-edit-cost-grows-with-body), so a fix of some calls of the\nfamily shows up as XPASSes at the next build. `test_every_mutating_call_is_timed` keeps the list complete as the API\ngrows; the reads tensorbee/rdocx#407 names are timed the same way (READS_TIMED).\n\nEach paragraph of the two documents holds 6 runs with the run properties Google Docs writes on every run; every 10th\nparagraph also holds a picture and is followed by a 2x2 table, and the documents have two sections, the first with a\nheader: the body's XML, its tables and the bytes of the package grow fourfold. Making a target costs about as much as\na timed call, so the documents end with targets made in advance (builders.edit_cost_docx), and each timed call opens\nits documents again, so that no call sees the targets another one changed."
+
+import ast as _f295_word_ast
+
+import datetime as _f295_word_datetime
+
+import io as _f295_word_io
+
+import itertools as _f295_word_itertools
+
+import re as _f295_word_re
+
+import time as _f295_word_time
+
+from pathlib import Path as _f295_word_Path
+
+import docx as _f295_word_docx
+
+import pytest as _f295_word_pytest
+
+import rdocx as _f295_word_rdocx
+
+from PIL import ImageFont as _f295_word_ImageFont
+
+from rdocx import WD_ALIGN_PARAGRAPH as _f295_word_WD_ALIGN_PARAGRAPH, WD_CELL_VERTICAL_ALIGNMENT as _f295_word_WD_CELL_VERTICAL_ALIGNMENT, WD_ROW_HEIGHT_RULE as _f295_word_WD_ROW_HEIGHT_RULE, WD_TABLE_ALIGNMENT as _f295_word_WD_TABLE_ALIGNMENT, XL_CHART_TYPE as _f295_word_XL_CHART_TYPE, CategoryChartData as _f295_word_CategoryChartData, Inches as _f295_word_Inches, Pt as _f295_word_Pt, RGBColor as _f295_word_RGBColor
+
+_f295_word_N = 25
+
+_f295_word_CALLS = 3
+
+_f295_word_RATIO, _f295_word_FIXED, _f295_word_FLOOR_MS = (2.5, 1.5, 5)
+
+_f295_word_GROWS = 'docx-edit-cost-grows-with-body'
+
+_f295_word_STAMP = '2026-10-01T12:00:00Z'
+
+_f295_word_LICENSE = _f295_word_rdocx.FontEmbeddingLicense(authorized=True, identity='CC0-1.0: Aileron')
+
+_f295_word_FONT = _f295_word_ImageFont.load_default(12).font_bytes
+
+_f295_word_KINDS = ['regular', 'bold', 'italic']
+
+_f295_word_RGB = _f295_word_RGBColor(123, 30, 58)
+
+_f295_word_URL = 'https://example.com/a'
+
+_f295_word_IDS = _f295_word_itertools.count(1)
+
+def _f295_word_document(doc, k):
+    return doc
+
+def _f295_word_last(items, pick):
+    """The last of `items` that pick() accepts: the targets sit at the end of the body."""
+    return next((items[i] for i in range(len(items) - 1, -1, -1) if pick(items[i])))
+
+def _f295_word_para(doc, k):
+    """The paragraph "alpha beta k", of the runs "alpha " and "beta k"."""
+    return _f295_word_last(doc.paragraphs, lambda p: p.text == f'alpha beta {k}')
+
+def _f295_word_run(doc, k):
+    return _f295_word_para(doc, k).runs[0]
+
+def _f295_word_table(doc, k):
+    """A 2x2 table with "alpha k" in its first cell."""
+    return _f295_word_last(doc.tables, lambda t: t.cell(0, 0).text == f'alpha {k}')
+
+def _f295_word_cell(doc, k):
+    return _f295_word_table(doc, k).cell(0, 0)
+
+def _f295_word_row(doc, k):
+    return _f295_word_table(doc, k).rows[0]
+
+def _f295_word_picture(doc, k):
+    """The picture of the k-th of the paragraphs that hold one, after the "alpha beta" ones."""
+    return doc.pictures()[k - _f295_word_CALLS]
+
+def _f295_word_section(doc, k):
+    return doc.section(0)
+
+def _f295_word_footnote(doc, k):
+    return doc.add_footnote(_f295_word_para(doc, k), f'note {k}')
+
+def _f295_word_endnote(doc, k):
+    return doc.add_endnote(_f295_word_para(doc, k), f'note {k}')
+
+def _f295_word_tab_stops(doc, k):
+    stops = _f295_word_para(doc, k).paragraph_format.tab_stops
+    stops.add_tab_stop(_f295_word_Inches(1))
+    return stops
+
+def _f295_word_bordered(doc, k):
+    fmt = _f295_word_para(doc, k).paragraph_format
+    fmt.set_border('bottom', 'single', size=8, color='000000')
+    return fmt
+
+def _f295_word_merged(doc, k):
+    t = _f295_word_table(doc, k)
+    return t.cell(0, 0).merge(t.cell(0, 1))
+
+def _f295_word_index_of(doc, k):
+    return doc.find_content_index(_f295_word_para(doc, k))
+
+def _f295_word_item_of(doc, p):
+    """The body StoryItem of paragraph p."""
+    bi = doc.find_content_index(p)
+    return next((it for it in doc.story_items if it.story.kind == 'body' and it.kind == 'paragraph' and (it.direct_body_index == bi)))
+
+def _f295_word_location_of(doc, p):
+    it = _f295_word_item_of(doc, p)
+    return _f295_word_rdocx.ContentLocation(it.story, it.kind, it.index_path)
+
+def _f295_word_location(doc, k):
+    return _f295_word_location_of(doc, _f295_word_para(doc, k))
+
+def _f295_word_body_story(doc):
+    return next((s for s in doc.stories if s.kind == 'body'))
+
+def _f295_word_run_range(doc, k):
+    bi = _f295_word_index_of(doc, k)
+    return _f295_word_rdocx.RunRange(start=_f295_word_rdocx.RunPosition(body_index=bi, run_index=0), end=_f295_word_rdocx.RunPosition(body_index=bi, run_index=1))
+
+def _f295_word_story_range(doc, k):
+    it = _f295_word_item_of(doc, _f295_word_para(doc, k))
+    return _f295_word_rdocx.StoryRunRange(start=_f295_word_rdocx.StoryRunPosition(item=it, run_index=0), end=_f295_word_rdocx.StoryRunPosition(item=it, run_index=1))
+
+def _f295_word_comment(doc, k):
+    return next((c.id for c in doc.comments if c.text == f'comment {k}'))
+
+def _f295_word_found(doc, pick):
+    it = next((it for it in doc.story_items if pick(it)))
+    return _f295_word_rdocx.ContentLocation(it.story, it.kind, it.index_path)
+
+def _f295_word_tagged(tag):
+    return lambda it: it.kind == 'content_control' and f'<w:tag w:val="{tag}"/>'.encode() in it.xml
+
+def _f295_word_control(doc, k):
+    """The location of the block content control probe_k of the document (edit_cost_docx)."""
+    return _f295_word_found(doc, _f295_word_tagged(f'probe{k}'))
+
+def _f295_word_controls(doc, k):
+    """(the location of the content control probe_k, the location of the paragraph after it)."""
+    return (_f295_word_control(doc, k), _f295_word_found(doc, lambda it: it.kind == 'paragraph' and it.text == f'spot {k}'))
+
+def _f295_word_hyperlink(doc, k):
+    text = f'link {next(_f295_word_IDS)}'
+    _f295_word_para(doc, k).add_hyperlink(text, _f295_word_URL)
+    return next((h for h in doc.hyperlinks if h.text == text))
+
+def _f295_word_revision(doc, k):
+    """The id of the tracked insertion in the paragraph "tracked k"."""
+    return 901 + k
+
+def _f295_word_style(doc, k, kind='paragraph'):
+    return doc.add_style(f'Probe style {next(_f295_word_IDS)}', kind).style_id
+
+def _f295_word_numbering_definition(doc, k):
+    return doc.add_numbering_definition([_f295_word_rdocx.ListLevel(format='decimal', text='%1.')])
+
+def _f295_word_chart_data():
+    data = _f295_word_CategoryChartData()
+    data.categories = ['a', 'b']
+    data.add_series('s', (1, 2))
+    return data
+
+def _f295_word_small_document(k, paragraphs=1):
+    """A document from python-docx's template, as the timed ones: a new rdocx.Document() does not go into those
+    (RdocxError "more than one default")."""
+    other = _f295_word_docx.Document()
+    for i in range(paragraphs):
+        other.add_paragraph(f'inserted {k}.{i}')
+    buffer = _f295_word_io.BytesIO()
+    other.save(buffer)
+    return _f295_word_rdocx.Document.from_bytes(buffer.getvalue())
+
+def _f295_word_fragment(k):
+    other = _f295_word_small_document(k, 2)
+    story = _f295_word_body_story(other)
+    return _f295_word_rdocx.DocumentFragment.from_range(other, _f295_word_rdocx.ContentLocation(story, 'paragraph', [0]), _f295_word_rdocx.ContentLocation(story, 'paragraph', [1]))
+
+def _f295_word_with_xml(target, edit):
+    """(target, its XML edited): for replace_xml."""
+
+    def make(doc, k):
+        obj = target(doc, k)
+        return (obj, edit(obj.xml, k))
+    return make
+
+class _f295_word_FromDoc:
+    """A setter value read from (or made in) the document being timed."""
+
+    def __init__(self, read):
+        self.read = read
+
+def _f295_word_setter(target, attr, value):
+    """`target(...).attr = value` (value[k] for a list) on fresh targets."""
+
+    def setup(doc):
+        resolved = value.read(doc) if isinstance(value, _f295_word_FromDoc) else value
+
+        def ready(k):
+            obj, v = (target(doc, k), resolved[k] if isinstance(resolved, list) else resolved)
+            return lambda: setattr(obj, attr, v)
+        return ready
+    return setup
+
+def _f295_word_toggled(target, attr):
+    """`target(...).attr = not target(...).attr` on fresh targets."""
+
+    def setup(doc):
+
+        def ready(k):
+            obj = target(doc, k)
+            v = not getattr(obj, attr)
+            return lambda: setattr(obj, attr, v)
+        return ready
+    return setup
+
+def _f295_word_method(target, name, *args, **kwargs):
+    """`target(...).name(*args, **kwargs)` on fresh targets; a function argument is called with (doc, k)."""
+
+    def setup(doc):
+
+        def ready(k):
+            obj = target(doc, k)
+            values = [a(doc, k) if callable(a) else a for a in args]
+            named = {key: v(doc, k) if callable(v) else v for key, v in kwargs.items()}
+            return lambda: getattr(obj, name)(*values, **named)
+        return ready
+    return setup
+
+def _f295_word_on_made(make, act):
+    """act(doc, obj) on objects that make(doc, k) creates."""
+
+    def setup(doc):
+
+        def ready(k):
+            obj = make(doc, k)
+            return lambda: act(doc, obj)
+        return ready
+    return setup
+
+def _f295_word_each(setup):
+    """A setup written out: `setup(doc)` makes every target first and returns call(k)."""
+
+    def eager(doc):
+        call = setup(doc)
+        return lambda k: lambda: call(k)
+    return eager
+
+def _f295_word_path(*names):
+    """A target reached from another one by attribute names: path(run, "font", "color")."""
+
+    def make(doc, k):
+        obj = names[0](doc, k)
+        for name in names[1:]:
+            obj = getattr(obj, name)
+        return obj
+    return make
+
+def _f295_word_per_call(*values):
+    """values[k], as a method argument."""
+    return lambda doc, k: values[k]
+
+def _f295_word_fonts_embedded(doc, names, kinds=('regular',)):
+    for name in names:
+        for kind in kinds:
+            doc.embed_font(name, _f295_word_FONT, kind, license=_f295_word_LICENSE)
+
+def _f295_word_bookmarked(doc, k):
+    """The paragraph "alpha beta k", holding the bookmark target_k."""
+    doc.add_bookmark(f'target_{k}', _f295_word_run_range(doc, k))
+    return _f295_word_para(doc, k)
+
+def _f295_word_section_xml(xml, k):
+    return _f295_word_re.sub('w:top="\\d+"', f'w:top="{1500 + 10 * k}"', xml, count=1)
+
+_f295_word_VARIANTS = ['first', 'even', 'default']
+
+_f295_word_VARIANT_PARTS = ['header', 'footer', 'even_page_header']
+
+_f295_word_TIMED = {
+    'Document.set_font': _f295_word_method(_f295_word_document, 'set_font', lambda doc, k: _f295_word_rdocx.FontDefinition(f'Probe {next(_f295_word_IDS)}')),
+    'Document.embed_font': _f295_word_each(lambda doc: lambda k: doc.embed_font('Aileron', _f295_word_FONT, _f295_word_KINDS[k], license=_f295_word_LICENSE)),
+    'Document.remove_embedded_font': _f295_word_each(lambda doc: (_f295_word_fonts_embedded(doc, ['Aileron'], _f295_word_KINDS), lambda k: doc.remove_embedded_font('Aileron', _f295_word_KINDS[k]))[1]),
+    'Document.remove_font': _f295_word_on_made(lambda doc, k: (lambda name: (doc.set_font(_f295_word_rdocx.FontDefinition(name)), name)[1])(f'Gone {k}'), lambda doc, name: doc.remove_font(name)),
+    'Document.embed_true_type_fonts': _f295_word_setter(_f295_word_document, 'embed_true_type_fonts', [True, False, True]),
+    'Document.save_subset_fonts': _f295_word_setter(_f295_word_document, 'save_subset_fonts', [True, False, True]),
+    'Document.embed_system_fonts': _f295_word_setter(_f295_word_document, 'embed_system_fonts', [True, False, True]),
+    'Document.default_font_name': _f295_word_setter(_f295_word_document, 'default_font_name', ['Georgia', 'Verdana', 'Tahoma']),
+    'Document.default_font_size': _f295_word_setter(_f295_word_document, 'default_font_size', [_f295_word_Pt(13), _f295_word_Pt(14), _f295_word_Pt(15)]),
+    'Document.update_fields_on_open': _f295_word_setter(_f295_word_document, 'update_fields_on_open', [True, False, True]),
+    'Document.set_default_paragraph_format': _f295_word_method(_f295_word_document, 'set_default_paragraph_format', space_after=lambda doc, k: _f295_word_Pt(k + 3)),
+    'Document.set_page_color': _f295_word_method(_f295_word_document, 'set_page_color', _f295_word_per_call('FFF2CC', 'E2EFDA', 'DDEBF7')),
+    'Document.set_text_watermark': _f295_word_method(_f295_word_document, 'set_text_watermark', _f295_word_per_call('DRAFT', 'COPY', 'VOID')),
+    'Document.set_image_watermark': _f295_word_method(_f295_word_document, 'set_image_watermark', lambda doc, k: _f295_word_builder_noise_png(8, 600 + k), 'mark.png', _f295_word_Inches(2), _f295_word_Inches(2)),
+    'Document.set_note_policy': _f295_word_method(_f295_word_document, 'set_note_policy', 'footnote', start=lambda doc, k: k + 2),
+    'Document.set_header': _f295_word_method(_f295_word_document, 'set_header', _f295_word_per_call('header 0', 'header 1', 'header 2')),
+    'Document.set_footer': _f295_word_method(_f295_word_document, 'set_footer', _f295_word_per_call('footer 0', 'footer 1', 'footer 2')),
+    'Settings.track_revisions': _f295_word_setter(_f295_word_path(_f295_word_document, 'settings'), 'track_revisions', [True, False, True]),
+    'Settings.odd_and_even_pages_header_footer': _f295_word_setter(_f295_word_path(_f295_word_document, 'settings'), 'odd_and_even_pages_header_footer', [True, False, True]),
+    'Document.add_style': _f295_word_each(lambda doc: lambda k: doc.add_style(f'Probe style {next(_f295_word_IDS)}', bold=True)),
+    'Document.set_style': _f295_word_on_made(_f295_word_style, lambda doc, s: doc.set_style(s, bold=True)),
+    'Document.remove_style': _f295_word_on_made(_f295_word_style, lambda doc, s: doc.remove_style(s)),
+    'Document.set_default_style': _f295_word_on_made(_f295_word_style, lambda doc, s: doc.set_default_style(s)),
+    'Document.add_numbering_definition': _f295_word_each(lambda doc: lambda k: _f295_word_numbering_definition(doc, k)),
+    'Document.add_numbering_instance': _f295_word_on_made(_f295_word_numbering_definition, lambda doc, d: doc.add_numbering_instance(d)),
+    'Document.link_style_to_numbering': _f295_word_on_made(lambda doc, k: (_f295_word_style(doc, k), doc.add_numbering_instance(_f295_word_numbering_definition(doc, k))), lambda doc, made: doc.link_style_to_numbering(made[0], made[1], 0)),
+    'Document.add_bullet_list_item': _f295_word_each(lambda doc: lambda k: doc.add_bullet_list_item(f'item {k}')),
+    'Document.add_numbered_list_item': _f295_word_each(lambda doc: lambda k: doc.add_numbered_list_item(f'item {k}')),
+    'Document.restart_numbering': _f295_word_on_made(lambda doc, k: doc.add_numbered_list_item(f'item {k}'), lambda doc, p: doc.restart_numbering(p, start=3)),
+    'Document.update_section': _f295_word_method(_f295_word_document, 'update_section', 0, margin_top=lambda doc, k: _f295_word_Inches(1 + k / 10)),
+    'Document.insert_section': _f295_word_on_made(lambda doc, k: len(doc.sections), lambda doc, i: doc.insert_section(i)),
+    'Document.remove_section': _f295_word_on_made(lambda doc, k: (doc.insert_section(len(doc.sections)), len(doc.sections) - 1)[1], lambda doc, s: doc.remove_section(s)),
+    'Document.create_section_story': _f295_word_each(lambda doc: lambda k: doc.create_section_story(1, 'footer', _f295_word_VARIANTS[k])),
+    'Document.unlink_section_story': _f295_word_on_made(lambda doc, k: (doc.create_section_story(0, 'footer', _f295_word_VARIANTS[k]), _f295_word_VARIANTS[k])[1], lambda doc, variant: doc.unlink_section_story(1, 'footer', variant)),
+    'Document.link_section_story': _f295_word_on_made(lambda doc, k: doc.create_section_story(0, 'footer', _f295_word_VARIANTS[k]), lambda doc, story: doc.link_section_story(1, 'footer', 'default', story)),
+    'SectionHandle.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_section, _f295_word_section_xml), lambda doc, made: made[0].replace_xml(made[1])),
+    'SectionHandle.set_text_watermark': _f295_word_method(_f295_word_section, 'set_text_watermark', _f295_word_per_call('DRAFT', 'COPY', 'VOID'), width=_f295_word_Inches(4), height=_f295_word_Inches(1), font_size=_f295_word_Pt(36)),
+    'SectionHandle.set_image_watermark': _f295_word_method(_f295_word_section, 'set_image_watermark', lambda doc, k: _f295_word_builder_noise_png(8, 700 + k), 'mark.png', width=_f295_word_Inches(2), height=_f295_word_Inches(2)),
+    'SectionHandle.remove_watermark': _f295_word_on_made(lambda doc, k: (doc.section(0).set_text_watermark(f'DRAFT {k}', width=_f295_word_Inches(4), height=_f295_word_Inches(1), font_size=_f295_word_Pt(36)), doc.section(0))[1], lambda doc, s: s.remove_watermark()),
+    'SectionHandle.set_page_border': _f295_word_method(_f295_word_section, 'set_page_border', _f295_word_per_call('top', 'left', 'bottom')),
+    'SectionHandle.set_note_policy': _f295_word_method(_f295_word_section, 'set_note_policy', 'footnote', start=lambda doc, k: k + 2),
+    'SectionHandle.different_first_page_header_footer': _f295_word_setter(_f295_word_section, 'different_first_page_header_footer', [True, False, True]),
+    'SectionHandle.orientation': _f295_word_setter(_f295_word_section, 'orientation', ['landscape', 'portrait', 'landscape']),
+    'HeaderFooter.is_linked_to_previous': _f295_word_setter(lambda doc, k: getattr(doc.section(1), _f295_word_VARIANT_PARTS[k]), 'is_linked_to_previous', False),
+    'HeaderFooter.add_paragraph': _f295_word_method(lambda doc, k: doc.section(0).header, 'add_paragraph', 'header text'),
+    'HeaderFooter.add_table': _f295_word_method(lambda doc, k: doc.section(0).header, 'add_table', 1, 1),
+    'Document.add_footnote': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.add_footnote(p, 'note')),
+    'Document.add_endnote': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.add_endnote(p, 'note')),
+    'Document.remove_footnote': _f295_word_on_made(lambda doc, k: _f295_word_footnote(doc, k).id, lambda doc, i: doc.remove_footnote(i)),
+    'Document.remove_endnote': _f295_word_on_made(lambda doc, k: _f295_word_endnote(doc, k).id, lambda doc, i: doc.remove_endnote(i)),
+    'FootnoteEndnote.add_paragraph': _f295_word_method(_f295_word_footnote, 'add_paragraph', 'more'),
+    'FootnoteEndnote.add_table': _f295_word_method(_f295_word_footnote, 'add_table', 1, 1),
+    'FootnoteEndnote.delete': _f295_word_method(_f295_word_footnote, 'delete'),
+    'Document.add_paragraph': _f295_word_each(lambda doc: lambda k: doc.add_paragraph('x')),
+    'Document.add_heading': _f295_word_each(lambda doc: lambda k: doc.add_heading('x', level=1)),
+    'Document.add_page_break': _f295_word_each(lambda doc: lambda k: doc.add_page_break()),
+    'Document.add_table': _f295_word_each(lambda doc: lambda k: doc.add_table(2, 2)),
+    'Document.insert_paragraph': _f295_word_each(lambda doc: lambda k: doc.insert_paragraph(10, 'x')),
+    'Document.insert_table': _f295_word_each(lambda doc: lambda k: doc.insert_table(10, 2, 2)),
+    'Document.remove_content': _f295_word_on_made(_f295_word_index_of, lambda doc, i: doc.remove_content(i)),
+    'Document.remove_content_range': _f295_word_on_made(_f295_word_index_of, lambda doc, i: doc.remove_content_range(i, i + 1)),
+    'Document.pop_content': _f295_word_on_made(_f295_word_index_of, lambda doc, i: doc.pop_content(i)),
+    'Document.insert_content': _f295_word_on_made(lambda doc, k: doc.pop_content(_f295_word_index_of(doc, k)), lambda doc, f: doc.insert_content(10, f)),
+    'Document.clone_content': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.clone_content(p, 10)),
+    'Document.move_content': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.move_content(p, 10)),
+    'Document.insert_document': _f295_word_on_made(lambda doc, k: _f295_word_small_document(k), lambda doc, other: doc.insert_document(other, at=10)),
+    'Document.import_fragment': _f295_word_on_made(lambda doc, k: (_f295_word_rdocx.ContentLocation.end(_f295_word_body_story(doc)), _f295_word_fragment(k)), lambda doc, made: doc.import_fragment(*made)),
+    'Document.insert_html': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.insert_html('<p>inserted</p>', after=p)),
+    'Document.split_run': _f295_word_on_made(_f295_word_para, lambda doc, p: doc.split_run(p, 0, 3)),
+    'Document.add_picture': _f295_word_each(lambda doc: lambda k: doc.add_picture(_f295_word_builder_noise_png(8, 800 + k), 'probe.png', _f295_word_Inches(1), _f295_word_Inches(1))),
+    'Document.replace_image': _f295_word_on_made(lambda doc, k: (_f295_word_picture(doc, k).relationship_id, _f295_word_builder_noise_png(8, 900 + k)), lambda doc, made: doc.replace_image(*made)),
+    'Document.replace_image_for_story': _f295_word_on_made(lambda doc, k: (lambda rid: (_f295_word_body_story(doc), rid, _f295_word_builder_noise_png(8, 1000 + k)))(_f295_word_picture(doc, k).relationship_id), lambda doc, made: doc.replace_image_for_story(*made)),
+    'Document.set_picture_size': _f295_word_on_made(_f295_word_picture, lambda doc, pic: doc.set_picture_size(pic, _f295_word_Inches(2), _f295_word_Inches(2))),
+    'Document.set_picture_sizes_for_relationship': _f295_word_on_made(lambda doc, k: _f295_word_picture(doc, k).relationship_id, lambda doc, rid: doc.set_picture_sizes_for_relationship(rid, _f295_word_Inches(2), _f295_word_Inches(2))),
+    'Document.add_chart': _f295_word_on_made(lambda doc, k: (_f295_word_para(doc, k), _f295_word_chart_data()), lambda doc, made: doc.add_chart(_f295_word_XL_CHART_TYPE.COLUMN_CLUSTERED, made[1], _f295_word_Inches(4), _f295_word_Inches(3), after=made[0])),
+    'Document.set_chart_legend': _f295_word_on_made(lambda doc, k: doc.add_chart(_f295_word_XL_CHART_TYPE.COLUMN_CLUSTERED, _f295_word_chart_data(), _f295_word_Inches(4), _f295_word_Inches(3)), lambda doc, p: doc.set_chart_legend(p, visible=True, position='b')),
+    'Document.add_heading_hyperlink': _f295_word_on_made(lambda doc, k: (_f295_word_para(doc, k), doc.add_heading(f'Heading {k}', level=1)), lambda doc, made: doc.add_heading_hyperlink(*made, 'see')),
+    'Document.add_comment': _f295_word_on_made(_f295_word_run_range, lambda doc, r: doc.add_comment(r, author='Reviewer', text='c', date=_f295_word_STAMP)),
+    'Document.move_comment': _f295_word_on_made(lambda doc, k: (_f295_word_comment(doc, k), _f295_word_story_range(doc, k)), lambda doc, made: doc.move_comment(*made)),
+    'Document.reply_to': _f295_word_on_made(_f295_word_comment, lambda doc, c: doc.reply_to(c, author='Author', text='r', date=_f295_word_STAMP)),
+    'Document.resolve_comment': _f295_word_on_made(_f295_word_comment, lambda doc, c: doc.resolve_comment(c)),
+    'Document.remove_comment': _f295_word_on_made(_f295_word_comment, lambda doc, c: doc.remove_comment(c)),
+    'Document.add_bookmark': _f295_word_on_made(lambda doc, k: (f'probe_{next(_f295_word_IDS)}', _f295_word_run_range(doc, k)), lambda doc, made: doc.add_bookmark(*made)),
+    'Document.accept_revision_id': _f295_word_on_made(_f295_word_revision, lambda doc, rid: doc.accept_revision_id(rid)),
+    'Document.reject_revision_id': _f295_word_on_made(_f295_word_revision, lambda doc, rid: doc.reject_revision_id(rid)),
+    'Document.replace_text_at': _f295_word_on_made(lambda doc, k: _f295_word_item_of(doc, _f295_word_para(doc, k)), lambda doc, it: doc.replace_text_at(it, 'alpha', 'omega')),
+    'Document.set_story_text': _f295_word_on_made(lambda doc, k: _f295_word_item_of(doc, _f295_word_para(doc, k)), lambda doc, it: doc.set_story_text(it, 'omega')),
+    'Document.add_hyperlink_to_story': _f295_word_on_made(lambda doc, k: _f295_word_body_story(doc), lambda doc, story: doc.add_hyperlink_to_story(story, 'link', _f295_word_URL)),
+    'Document.set_hyperlink_url': _f295_word_on_made(_f295_word_hyperlink, lambda doc, h: doc.set_hyperlink_url(h, _f295_word_URL + 'b')),
+    'Document.remove_hyperlink': _f295_word_on_made(_f295_word_hyperlink, lambda doc, h: doc.remove_hyperlink(h)),
+    'Document.insert_content_control': _f295_word_on_made(_f295_word_location, lambda doc, loc: doc.insert_content_control(loc, 'block', 'plain_text', tag='new')),
+    'Document.set_content_control_tag': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_tag(loc, 'renamed')),
+    'Document.set_content_control_alias': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_alias(loc, 'Alias')),
+    'Document.set_content_control_lock': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_lock(loc, 'sdtLocked')),
+    'Document.set_content_control_appearance': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_appearance(loc, 'hidden')),
+    'Document.set_content_control_placeholder': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_placeholder(loc, True)),
+    'Document.set_content_control_type': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.set_content_control_type(loc, _f295_word_rdocx.ContentControlTypePayload.plain_text())),
+    'Document.remove_content_control': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.remove_content_control(loc)),
+    'Document.unwrap_content_control': _f295_word_on_made(_f295_word_control, lambda doc, loc: doc.unwrap_content_control(loc)),
+    'Document.move_content_control': _f295_word_on_made(_f295_word_controls, lambda doc, made: doc.move_content_control(*made)),
+    'Document.clone_content_control': _f295_word_on_made(_f295_word_controls, lambda doc, made: doc.clone_content_control(*made)),
+    'Document.repeat_content_control': _f295_word_on_made(lambda doc, k: _f295_word_found(doc, _f295_word_tagged('rows')), lambda doc, loc: doc.repeat_content_control(loc)),
+    'Document.add_custom_xml_store': _f295_word_each(lambda doc: lambda k: doc.add_custom_xml_store(f'<data><v>{k}</v></data>'.encode())),
+    'Document.set_content_control_binding': _f295_word_on_made(lambda doc, k: (lambda store: (_f295_word_control(doc, k), store))(doc.add_custom_xml_store(b'<data><v>x</v></data>')), lambda doc, made: doc.set_content_control_binding(made[0], made[1], '/data/v')),
+    'Paragraph.insert_paragraph_before': _f295_word_method(_f295_word_para, 'insert_paragraph_before', 'x'),
+    'Paragraph.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_para, lambda xml, k: xml.replace('alpha', 'omega')), lambda doc, made: made[0].replace_xml(made[1])),
+    'Paragraph.add_equation': _f295_word_method(_f295_word_para, 'add_equation', 'x^2', format='latex'),
+    'Paragraph.replace_text': _f295_word_method(_f295_word_para, 'replace_text', 'alpha', 'omega'),
+    'Paragraph.text': _f295_word_setter(_f295_word_para, 'text', 'x'),
+    'Paragraph.alignment': _f295_word_setter(_f295_word_para, 'alignment', _f295_word_WD_ALIGN_PARAGRAPH.CENTER),
+    'Paragraph.add_run': _f295_word_method(_f295_word_para, 'add_run', 'x'),
+    'Paragraph.add_hyperlink': _f295_word_method(_f295_word_para, 'add_hyperlink', 'x', _f295_word_URL),
+    'Paragraph.add_internal_hyperlink': _f295_word_method(_f295_word_bookmarked, 'add_internal_hyperlink', 'x', lambda doc, k: f'target_{k}'),
+    'Paragraph.style': _f295_word_setter(_f295_word_para, 'style', 'Title'),
+    'Paragraph.numbering': _f295_word_setter(_f295_word_para, 'numbering', _f295_word_FromDoc(lambda doc: (doc.add_numbering_instance(_f295_word_numbering_definition(doc, 0)), 0))),
+    'Run.bold': _f295_word_setter(_f295_word_run, 'bold', True),
+    'Run.italic': _f295_word_setter(_f295_word_run, 'italic', True),
+    'Run.underline': _f295_word_setter(_f295_word_run, 'underline', True),
+    'Run.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_run, lambda xml, k: xml.replace('alpha', 'omega')), lambda doc, made: made[0].replace_xml(made[1])),
+    'Run.text': _f295_word_setter(_f295_word_run, 'text', 'x'),
+    'Run.remove': _f295_word_method(lambda doc, k: _f295_word_para(doc, k).runs[1], 'remove'),
+    'Run.style_id': _f295_word_setter(_f295_word_run, 'style_id', _f295_word_FromDoc(lambda doc: _f295_word_style(doc, 0, 'character'))),
+    'Run.add_tab': _f295_word_method(_f295_word_run, 'add_tab'),
+    'Run.add_break': _f295_word_method(_f295_word_run, 'add_break'),
+    'Run.add_picture': _f295_word_method(_f295_word_run, 'add_picture', lambda doc, k: _f295_word_builder_noise_png(8, 1100 + k), 'probe.png', _f295_word_Inches(1), _f295_word_Inches(1)),
+    'Run.add_field': _f295_word_method(_f295_word_run, 'add_field', 'PAGE', '1'),
+    'ColorFormat.rgb': _f295_word_setter(_f295_word_path(_f295_word_run, 'font', 'color'), 'rgb', _f295_word_RGB),
+    'ColorFormat.theme_color': _f295_word_setter(_f295_word_path(_f295_word_run, 'font', 'color'), 'theme_color', 'accent2'),
+    'Font.highlight_color': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'highlight_color', _f295_word_rdocx.enum.text.WD_COLOR_INDEX.YELLOW),
+    'Font.superscript': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'superscript', True),
+    'Font.subscript': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'subscript', True),
+    'Font.all_caps': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'all_caps', True),
+    'Font.small_caps': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'small_caps', True),
+    'Font.double_strike': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'double_strike', True),
+    'Font.hidden': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'hidden', True),
+    'Font.rtl': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'rtl', True),
+    'Font.language': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'language', 'fr-FR'),
+    'Font.language_east_asia': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'language_east_asia', 'ja-JP'),
+    'Font.language_bidi': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'language_bidi', 'ar-SA'),
+    'Font.name_east_asia': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'name_east_asia', 'MS Gothic'),
+    'Font.name_complex_script': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'name_complex_script', 'Arial'),
+    'Font.character_spacing': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'character_spacing', _f295_word_Pt(1)),
+    'Font.name': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'name', 'Georgia'),
+    'Font.size': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'size', _f295_word_Pt(14)),
+    'Font.color': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'color', _f295_word_RGB),
+    'Font.bold': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'bold', True),
+    'Font.italic': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'italic', True),
+    'Font.underline': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'underline', True),
+    'Font.strike': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'strike', True),
+    'Font.highlight': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'highlight', 'yellow'),
+    'Font.shading': _f295_word_setter(_f295_word_path(_f295_word_run, 'font'), 'shading', _f295_word_RGB),
+    'ParagraphFormat.set_border': _f295_word_method(_f295_word_path(_f295_word_para, 'paragraph_format'), 'set_border', 'bottom', 'single', size=8, color='000000'),
+    'ParagraphFormat.clear_border': _f295_word_method(_f295_word_bordered, 'clear_border', 'bottom'),
+    'ParagraphFormat.clear_borders': _f295_word_method(_f295_word_bordered, 'clear_borders'),
+    'ParagraphFormat.shading': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'shading', _f295_word_RGB),
+    'ParagraphFormat.outline_level': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'outline_level', 1),
+    'ParagraphFormat.rtl': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'rtl', True),
+    'ParagraphFormat.alignment': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'alignment', _f295_word_WD_ALIGN_PARAGRAPH.RIGHT),
+    'ParagraphFormat.space_before': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'space_before', _f295_word_Pt(6)),
+    'ParagraphFormat.space_after': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'space_after', _f295_word_Pt(6)),
+    'ParagraphFormat.left_indent': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'left_indent', _f295_word_Inches(0.5)),
+    'ParagraphFormat.right_indent': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'right_indent', _f295_word_Inches(0.5)),
+    'ParagraphFormat.first_line_indent': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'first_line_indent', _f295_word_Inches(0.2)),
+    'ParagraphFormat.line_spacing': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'line_spacing', 1.5),
+    'ParagraphFormat.keep_with_next': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'keep_with_next', True),
+    'ParagraphFormat.keep_together': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'keep_together', True),
+    'ParagraphFormat.page_break_before': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'page_break_before', True),
+    'ParagraphFormat.widow_control': _f295_word_setter(_f295_word_path(_f295_word_para, 'paragraph_format'), 'widow_control', False),
+    'TabStops.add_tab_stop': _f295_word_method(_f295_word_path(_f295_word_para, 'paragraph_format', 'tab_stops'), 'add_tab_stop', _f295_word_Inches(1)),
+    'TabStops.__delitem__': _f295_word_method(_f295_word_tab_stops, '__delitem__', 0),
+    'TabStops.clear_all': _f295_word_method(_f295_word_tab_stops, 'clear_all'),
+    'Table.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_table, lambda xml, k: xml.replace('alpha', 'omega')), lambda doc, made: made[0].replace_xml(made[1])),
+    'Table.style': _f295_word_setter(_f295_word_table, 'style', 'TableGrid'),
+    'Table.indent': _f295_word_setter(_f295_word_table, 'indent', _f295_word_Inches(0.2)),
+    'Table.alignment': _f295_word_setter(_f295_word_table, 'alignment', _f295_word_WD_TABLE_ALIGNMENT.CENTER),
+    'Table.width': _f295_word_setter(_f295_word_table, 'width', _f295_word_Inches(5)),
+    'Table.set_borders': _f295_word_method(_f295_word_table, 'set_borders', 'single', size=8, color='000000'),
+    'Table.set_border': _f295_word_method(_f295_word_table, 'set_border', 'top', 'single', size=8, color='000000'),
+    'Table.set_cell_margins': _f295_word_method(_f295_word_table, 'set_cell_margins', top=_f295_word_Pt(2), right=_f295_word_Pt(2), bottom=_f295_word_Pt(2), left=_f295_word_Pt(2)),
+    'Table.grid_widths': _f295_word_setter(_f295_word_table, 'grid_widths', [[_f295_word_Inches(2), _f295_word_Inches(3)]] * _f295_word_CALLS),
+    'Table.set_column_width': _f295_word_method(_f295_word_table, 'set_column_width', 0, _f295_word_Inches(2)),
+    'Table.set_cell_grid_span': _f295_word_method(_f295_word_table, 'set_cell_grid_span', 0, 0, 2),
+    'Table.set_cell_vertical_merge': _f295_word_method(_f295_word_table, 'set_cell_vertical_merge', 0, 0, 'restart'),
+    'Table.add_row': _f295_word_method(_f295_word_table, 'add_row'),
+    'Table.insert_column': _f295_word_method(_f295_word_table, 'insert_column', 0),
+    'Table.delete_column': _f295_word_method(_f295_word_table, 'delete_column', 0),
+    'Table.autofit': _f295_word_toggled(_f295_word_table, 'autofit'),
+    'Table.first_row': _f295_word_toggled(_f295_word_table, 'first_row'),
+    'Table.last_row': _f295_word_toggled(_f295_word_table, 'last_row'),
+    'Table.first_column': _f295_word_toggled(_f295_word_table, 'first_column'),
+    'Table.last_column': _f295_word_toggled(_f295_word_table, 'last_column'),
+    'Table.banded_rows': _f295_word_toggled(_f295_word_table, 'banded_rows'),
+    'Table.banded_columns': _f295_word_toggled(_f295_word_table, 'banded_columns'),
+    'Table.clone_row': _f295_word_method(_f295_word_table, 'clone_row', 0),
+    'Table.remove_row': _f295_word_method(_f295_word_table, 'remove_row', 0),
+    'Row.height': _f295_word_setter(_f295_word_row, 'height', _f295_word_Inches(0.5)),
+    'Row.height_rule': _f295_word_setter(lambda doc, k: (lambda r: (setattr(r, 'height', _f295_word_Inches(0.5)), r)[1])(_f295_word_row(doc, k)), 'height_rule', _f295_word_WD_ROW_HEIGHT_RULE.EXACTLY),
+    'Row.cant_split': _f295_word_setter(_f295_word_row, 'cant_split', True),
+    'Row.is_header': _f295_word_setter(_f295_word_row, 'is_header', True),
+    'Cell.replace_xml': _f295_word_on_made(_f295_word_with_xml(_f295_word_cell, lambda xml, k: xml.replace('alpha', 'omega')), lambda doc, made: made[0].replace_xml(made[1])),
+    'Cell.add_picture': _f295_word_method(_f295_word_cell, 'add_picture', lambda doc, k: _f295_word_builder_noise_png(8, 1200 + k), 'probe.png', _f295_word_Inches(1), _f295_word_Inches(1)),
+    'Cell.replace_text': _f295_word_method(_f295_word_cell, 'replace_text', 'alpha', 'omega'),
+    'Cell.text': _f295_word_setter(_f295_word_cell, 'text', 'x'),
+    'Cell.add_table': _f295_word_method(_f295_word_cell, 'add_table', 1, 1),
+    'Cell.merge': _f295_word_on_made(lambda doc, k: (lambda t: (t.cell(0, 0), t.cell(0, 1)))(_f295_word_table(doc, k)), lambda doc, cells: cells[0].merge(cells[1])),
+    'Cell.split': _f295_word_method(_f295_word_merged, 'split'),
+    'Cell.add_paragraph': _f295_word_method(_f295_word_cell, 'add_paragraph', 'x'),
+    'Cell.width': _f295_word_setter(_f295_word_cell, 'width', _f295_word_Inches(2)),
+    'Cell.vertical_alignment': _f295_word_setter(_f295_word_cell, 'vertical_alignment', _f295_word_WD_CELL_VERTICAL_ALIGNMENT.CENTER),
+    'Cell.shading': _f295_word_setter(_f295_word_cell, 'shading', _f295_word_RGB),
+    'Cell.set_border': _f295_word_method(_f295_word_cell, 'set_border', 'top', 'single', size=8, color='000000'),
+    'Cell.set_margins': _f295_word_method(_f295_word_cell, 'set_margins', top=_f295_word_Pt(2), right=_f295_word_Pt(2), bottom=_f295_word_Pt(2), left=_f295_word_Pt(2)),
+    'CustomProperties.__setitem__': _f295_word_each(lambda doc: lambda k: doc.custom_properties.__setitem__(f'key{k}', 'value')),
+    'CustomProperties.set': _f295_word_each(lambda doc: lambda k: doc.custom_properties.set(f'key{k}', 'value')),
+    'CustomProperties.__delitem__': _f295_word_each(lambda doc: ([doc.custom_properties.set(f'gone{k}', 'v') for k in range(_f295_word_CALLS)], lambda k: doc.custom_properties.__delitem__(f'gone{k}'))[1]),
+    'CustomProperties.delete': _f295_word_each(lambda doc: ([doc.custom_properties.set(f'gone{k}', 'v') for k in range(_f295_word_CALLS)], lambda k: doc.custom_properties.delete(f'gone{k}'))[1]),
+}
+
+_f295_word_DATES = [_f295_word_datetime.datetime(2026, 10, k + 1, 12, tzinfo=_f295_word_datetime.timezone.utc) for k in range(_f295_word_CALLS)]
+
+_f295_word_CORE = {'created': _f295_word_DATES, 'modified': _f295_word_DATES, 'last_printed': _f295_word_DATES, 'revision': [k + 2 for k in range(_f295_word_CALLS)]}
+
+for _f295_word_name in ('author', 'category', 'comments', 'content_status', 'created', 'identifier', 'keywords', 'language', 'last_modified_by', 'last_printed', 'modified', 'revision', 'subject', 'title', 'version'):
+    _f295_word_TIMED[f'CoreProperties.{_f295_word_name}'] = _f295_word_setter(_f295_word_path(_f295_word_document, 'core_properties'), _f295_word_name, _f295_word_CORE.get(_f295_word_name, [f'{_f295_word_name} {k}' for k in range(_f295_word_CALLS)]))
+
+for _f295_word_name in ('page_width', 'page_height', 'margin_top', 'margin_right', 'margin_bottom', 'margin_left', 'top_margin', 'right_margin', 'bottom_margin', 'left_margin', 'gutter', 'header_distance', 'footer_distance'):
+    _f295_word_TIMED[f'SectionHandle.{_f295_word_name}'] = _f295_word_setter(_f295_word_section, _f295_word_name, [_f295_word_Inches(8 + k / 10) if _f295_word_name.startswith('page') else _f295_word_Inches(0.5 + k / 10) for k in range(_f295_word_CALLS)])
+
+for _f295_word_name in ('company', 'manager', 'template', 'application', 'application_version', 'presentation_format'):
+    _f295_word_TIMED[f'AppProperties.{_f295_word_name}'] = _f295_word_setter(_f295_word_path(_f295_word_document, 'app_properties'), _f295_word_name, [f'{_f295_word_name} {k}' if _f295_word_name != 'application_version' else f'16.{k}000' for k in range(_f295_word_CALLS)])
+
+_f295_word_READS_TIMED = {'Paragraph.xml': _f295_word_on_made(_f295_word_para, lambda doc, p: p.xml), 'ParagraphFormat.line_spacing (read)': _f295_word_on_made(_f295_word_path(_f295_word_para, 'paragraph_format'), lambda doc, fmt: fmt.line_spacing)}
+
+_f295_word_WHOLE_DOCUMENT = {
+    'Document.sign': 'signs every part of the package',
+    'Document.compare': 'compares every story',
+    'Document.accept_all': 'every revision',
+    'Document.reject_all': 'every revision',
+    'Document.accept_revisions_by_author': 'searches every revision',
+    'Document.reject_revisions_by_author': 'searches every revision',
+    'Document.accept_revisions_in_date_range': 'searches every revision',
+    'Document.reject_revisions_in_date_range': 'searches every revision',
+    'Document.try_replace_text': 'searches every story',
+    'Document.replace_all': 'searches every story',
+    'Document.replace_all_regex': 'searches every story',
+    'Document.replace_all_regex_expected': 'searches every story',
+    'Document.add_comment_on_text': 'searches the text',
+    'Document.move_comment_to_text': 'searches the text',
+    'Document.bind_content_controls': 'searches every content control by tag',
+    'Document.fill_content_control_tags': 'searches every content control by tag',
+    'Document.set_content_control_value_by_tag': 'searches every content control by tag',
+    'Document.set_content_control_value_by_alias': 'searches every content control by alias',
+    'Document.set_legacy_form_field_value': "searches every story for the field's name",
+    'Document.update_fields': 'every field',
+    'Document.update_all_fields': 'every field',
+    'Document.update_page_fields': 'lays out every page',
+    'Document.update_layout_backed_fields': 'lays out every page',
+    'Document.rebuild_toc': 'lists every heading',
+    'Document.insert_toc': 'lists every heading',
+}
+
+_f295_word_RAISES = {'Document.add_section', 'Table.add_column', 'Section.left_margin', 'Section.different_first_page_header_footer', 'TabStop.alignment'}
+
+_f295_word_READS = {
+    'Document.verify_signatures',
+    'Document.chart_legend',
+    'Document.text',
+    'Document.text_report',
+    'Document.word_count',
+    'Document.character_count',
+    'Document.page_count',
+    'Document.validate',
+    'Document.section',
+    'Document.save',
+    'Document.image_data',
+    'Document.pictures',
+    'Document.part_names',
+    'Document.part_xml',
+    'Document.legacy_form_fields',
+    'Document.content_controls',
+    'Document.layout',
+    'Document.layout_page',
+    'Document.find_content_index',
+    'Document.find_content_indices',
+    'Paragraph.equations',
+    'ParagraphFormat.border',
+    'Table.cell',
+    'Table.border',
+    'Cell.border',
+    'CustomProperties.items',
+    'CustomProperties.get',
+    'FragmentConflictPolicy.with_style_reuse',
+    'FragmentConflictPolicy.with_numbering_reuse',
+    'FragmentConflictPolicy.with_related_part_reuse',
+}
+
+def _f295_word_mutating_surface():
+    """Class.member for every public method, property setter, __setitem__ and __delitem__ of the rdocx stubs, but the
+    outputs (render*, to_*), READS and RAISES."""
+    tree = _f295_word_ast.parse((_f295_word_Path(_f295_word_rdocx.__file__).parent / '_rdocx.pyi').read_text())
+    surface = set()
+    for node in tree.body:
+        if not isinstance(node, _f295_word_ast.ClassDef):
+            continue
+        for f in node.body:
+            if not isinstance(f, _f295_word_ast.FunctionDef):
+                continue
+            decorators = [_f295_word_ast.unparse(d) for d in f.decorator_list]
+            setter_ = any((d.endswith('.setter') for d in decorators))
+            if f.name in ('__setitem__', '__delitem__') or setter_ or (not f.name.startswith('_') and (not set(decorators) & {'property', 'staticmethod', 'classmethod'}) and (not f.name.startswith(('render', 'to_')))):
+                surface.add(f'{node.name}.{f.name}')
+    return surface - _f295_word_READS - _f295_word_RAISES
+
+def _f295_word_costs_ms(paths, setup):
+    """The fastest of CALLS calls on fresh targets in each of the documents opened from `paths`, or of two calls once
+    each one takes over 50 ms. The documents take turns, so that a change of the machine's load hits all of them."""
+    readies = [setup(_f295_word_rdocx.Document.open(path)) for path in paths]
+    best = [float('inf')] * len(paths)
+    for k in range(_f295_word_CALLS):
+        for i, ready in enumerate(readies):
+            action = ready(k)
+            start = _f295_word_time.perf_counter()
+            action()
+            best[i] = min(best[i], _f295_word_time.perf_counter() - start)
+        if k and min(best) > 0.05:
+            break
+    return [b * 1000 for b in best]
+
+@_f295_word_pytest.fixture(scope='module')
+def _f295_word_documents(tmp_path_factory):
+    folder = tmp_path_factory.mktemp('scaling')
+    return (_f295_word_builder_edit_cost_docx(folder / 'n.docx', _f295_word_N, picture_side=100), _f295_word_builder_edit_cost_docx(folder / '4n.docx', 4 * _f295_word_N, picture_side=100))
+
+_f295_word_GROWING = {
+    'Document.set_font',
+    'Document.embed_font',
+    'Document.remove_embedded_font',
+    'Document.remove_font',
+    'Document.embed_true_type_fonts',
+    'Document.save_subset_fonts',
+    'Document.embed_system_fonts',
+    'Document.set_page_color',
+    'Document.set_text_watermark',
+    'Document.set_image_watermark',
+    'Document.set_note_policy',
+    'Document.set_header',
+    'Document.set_footer',
+    'Settings.odd_and_even_pages_header_footer',
+    'Document.add_numbering_definition',
+    'Document.add_numbering_instance',
+    'Document.link_style_to_numbering',
+    'Document.add_bullet_list_item',
+    'Document.add_numbered_list_item',
+    'Document.restart_numbering',
+    'Document.insert_section',
+    'Document.remove_section',
+    'Document.create_section_story',
+    'Document.unlink_section_story',
+    'Document.link_section_story',
+    'SectionHandle.replace_xml',
+    'SectionHandle.set_text_watermark',
+    'SectionHandle.set_image_watermark',
+    'SectionHandle.remove_watermark',
+    'SectionHandle.set_page_border',
+    'SectionHandle.set_note_policy',
+    'HeaderFooter.is_linked_to_previous',
+    'HeaderFooter.add_paragraph',
+    'HeaderFooter.add_table',
+    'Document.add_footnote',
+    'Document.add_endnote',
+    'Document.remove_footnote',
+    'Document.remove_endnote',
+    'FootnoteEndnote.add_paragraph',
+    'FootnoteEndnote.add_table',
+    'FootnoteEndnote.delete',
+    'Document.add_paragraph',
+    'Document.add_heading',
+    'Document.add_page_break',
+    'Document.add_table',
+    'Document.insert_paragraph',
+    'Document.insert_table',
+    'Document.remove_content',
+    'Document.remove_content_range',
+    'Document.pop_content',
+    'Document.insert_content',
+    'Document.clone_content',
+    'Document.move_content',
+    'Document.insert_document',
+    'Document.import_fragment',
+    'Document.insert_html',
+    'Document.split_run',
+    'Document.add_picture',
+    'Document.replace_image',
+    'Document.replace_image_for_story',
+    'Document.set_picture_size',
+    'Document.set_picture_sizes_for_relationship',
+    'Document.add_chart',
+    'Document.set_chart_legend',
+    'Document.add_heading_hyperlink',
+    'Document.add_comment',
+    'Document.move_comment',
+    'Document.reply_to',
+    'Document.resolve_comment',
+    'Document.remove_comment',
+    'Document.accept_revision_id',
+    'Document.reject_revision_id',
+    'Document.replace_text_at',
+    'Document.set_story_text',
+    'Document.add_hyperlink_to_story',
+    'Document.set_hyperlink_url',
+    'Document.remove_hyperlink',
+    'Document.insert_content_control',
+    'Document.set_content_control_tag',
+    'Document.set_content_control_alias',
+    'Document.set_content_control_lock',
+    'Document.set_content_control_appearance',
+    'Document.set_content_control_placeholder',
+    'Document.set_content_control_type',
+    'Document.remove_content_control',
+    'Document.unwrap_content_control',
+    'Document.move_content_control',
+    'Document.clone_content_control',
+    'Document.repeat_content_control',
+    'Document.add_custom_xml_store',
+    'Document.set_content_control_binding',
+    'Paragraph.insert_paragraph_before',
+    'Paragraph.replace_xml',
+    'Paragraph.add_equation',
+    'Paragraph.replace_text',
+    'Paragraph.text',
+    'Paragraph.add_run',
+    'Paragraph.add_hyperlink',
+    'Paragraph.add_internal_hyperlink',
+    'Run.replace_xml',
+    'Run.text',
+    'Run.remove',
+    'Run.add_picture',
+    'Run.add_field',
+    'Table.replace_xml',
+    'Table.indent',
+    'Table.alignment',
+    'Table.width',
+    'Table.set_borders',
+    'Table.set_border',
+    'Table.set_cell_margins',
+    'Table.grid_widths',
+    'Table.set_column_width',
+    'Table.set_cell_grid_span',
+    'Table.set_cell_vertical_merge',
+    'Table.add_row',
+    'Table.insert_column',
+    'Table.delete_column',
+    'Table.autofit',
+    'Table.first_row',
+    'Table.last_row',
+    'Table.first_column',
+    'Table.last_column',
+    'Table.banded_rows',
+    'Table.banded_columns',
+    'Table.clone_row',
+    'Table.remove_row',
+    'Row.height',
+    'Row.height_rule',
+    'Row.cant_split',
+    'Row.is_header',
+    'Cell.replace_xml',
+    'Cell.add_picture',
+    'Cell.replace_text',
+    'Cell.text',
+    'Cell.add_table',
+    'Cell.merge',
+    'Cell.split',
+    'Cell.add_paragraph',
+    'Cell.width',
+    'Cell.vertical_alignment',
+    'Cell.shading',
+    'Cell.set_border',
+    'Cell.set_margins',
+    'Paragraph.xml',
+}
+
+@_f295_word_pytest.mark.parametrize('name', [_f295_word_pytest.param(name, marks=_f295_word_pytest.mark.gap(_f295_word_GROWS)) if name in _f295_word_GROWING else name for name in _f295_word_TIMED | _f295_word_READS_TIMED])
+@_f295_word_pytest.mark.f295_final_growth
+def test_f295_original_word_scaling(_f295_word_documents, name):
+    small, large = _f295_word_costs_ms(_f295_word_documents, (_f295_word_TIMED | _f295_word_READS_TIMED)[name])
+    bound = (_f295_word_FIXED if name in _f295_word_GROWING else _f295_word_RATIO) * small + _f295_word_FLOOR_MS
+    assert large < bound, f'{name}: {large:.1f} ms at {4 * _f295_word_N} paragraphs, {small:.1f} ms at {_f295_word_N}'
+
+@_f295_word_pytest.mark.f295_final_growth
+def test_f295_original_word_surface_audit():
+    assert sorted(_f295_word_GROWING - set(_f295_word_TIMED) - set(_f295_word_READS_TIMED)) == []
+    timed = {name.split(' (')[0] for name in _f295_word_TIMED}
+    assert sorted(_f295_word_mutating_surface() - timed - set(_f295_word_WHOLE_DOCUMENT)) == []
+    assert sorted((timed | set(_f295_word_WHOLE_DOCUMENT)) - _f295_word_mutating_surface()) == []
+# F295_WORD_CATALOGUE_END
+
+_F295_WORD_CATALOGUE_SOURCE = {'original_driver_sha256': 'cc01fdcfaf1df1722741b37b338f10959e8da86b1ba9c69fbba530ec9cb00ccb',
+ 'original_builder_sha256': '55eff6eb9f97330884aa5939fece2521be64a4b3d1848813023e0aabe61ccca5',
+ 'selected_builder_names': ['Image',
+                            'W15',
+                            'docx',
+                            'edit_cost_docx',
+                            'io',
+                            'lean_template',
+                            'noise_png',
+                            'nsdecls',
+                            'parse_xml',
+                            'random',
+                            're',
+                            'zipfile'],
+ 'fixture_arg_aliases': {'test_call_cost_does_not_grow_with_the_document': {'documents': '_f295_word_documents'}},
+ 'transformed_complete_ast_sha256': '3d2331caae03dcb267a07405417f71b5b468b16f16c8cccf722032349cb16119',
+ 'timing_keys': ['Document.set_font',
+                 'Document.embed_font',
+                 'Document.remove_embedded_font',
+                 'Document.remove_font',
+                 'Document.embed_true_type_fonts',
+                 'Document.save_subset_fonts',
+                 'Document.embed_system_fonts',
+                 'Document.default_font_name',
+                 'Document.default_font_size',
+                 'Document.update_fields_on_open',
+                 'Document.set_default_paragraph_format',
+                 'Document.set_page_color',
+                 'Document.set_text_watermark',
+                 'Document.set_image_watermark',
+                 'Document.set_note_policy',
+                 'Document.set_header',
+                 'Document.set_footer',
+                 'Settings.track_revisions',
+                 'Settings.odd_and_even_pages_header_footer',
+                 'Document.add_style',
+                 'Document.set_style',
+                 'Document.remove_style',
+                 'Document.set_default_style',
+                 'Document.add_numbering_definition',
+                 'Document.add_numbering_instance',
+                 'Document.link_style_to_numbering',
+                 'Document.add_bullet_list_item',
+                 'Document.add_numbered_list_item',
+                 'Document.restart_numbering',
+                 'Document.update_section',
+                 'Document.insert_section',
+                 'Document.remove_section',
+                 'Document.create_section_story',
+                 'Document.unlink_section_story',
+                 'Document.link_section_story',
+                 'SectionHandle.replace_xml',
+                 'SectionHandle.set_text_watermark',
+                 'SectionHandle.set_image_watermark',
+                 'SectionHandle.remove_watermark',
+                 'SectionHandle.set_page_border',
+                 'SectionHandle.set_note_policy',
+                 'SectionHandle.different_first_page_header_footer',
+                 'SectionHandle.orientation',
+                 'HeaderFooter.is_linked_to_previous',
+                 'HeaderFooter.add_paragraph',
+                 'HeaderFooter.add_table',
+                 'Document.add_footnote',
+                 'Document.add_endnote',
+                 'Document.remove_footnote',
+                 'Document.remove_endnote',
+                 'FootnoteEndnote.add_paragraph',
+                 'FootnoteEndnote.add_table',
+                 'FootnoteEndnote.delete',
+                 'Document.add_paragraph',
+                 'Document.add_heading',
+                 'Document.add_page_break',
+                 'Document.add_table',
+                 'Document.insert_paragraph',
+                 'Document.insert_table',
+                 'Document.remove_content',
+                 'Document.remove_content_range',
+                 'Document.pop_content',
+                 'Document.insert_content',
+                 'Document.clone_content',
+                 'Document.move_content',
+                 'Document.insert_document',
+                 'Document.import_fragment',
+                 'Document.insert_html',
+                 'Document.split_run',
+                 'Document.add_picture',
+                 'Document.replace_image',
+                 'Document.replace_image_for_story',
+                 'Document.set_picture_size',
+                 'Document.set_picture_sizes_for_relationship',
+                 'Document.add_chart',
+                 'Document.set_chart_legend',
+                 'Document.add_heading_hyperlink',
+                 'Document.add_comment',
+                 'Document.move_comment',
+                 'Document.reply_to',
+                 'Document.resolve_comment',
+                 'Document.remove_comment',
+                 'Document.add_bookmark',
+                 'Document.accept_revision_id',
+                 'Document.reject_revision_id',
+                 'Document.replace_text_at',
+                 'Document.set_story_text',
+                 'Document.add_hyperlink_to_story',
+                 'Document.set_hyperlink_url',
+                 'Document.remove_hyperlink',
+                 'Document.insert_content_control',
+                 'Document.set_content_control_tag',
+                 'Document.set_content_control_alias',
+                 'Document.set_content_control_lock',
+                 'Document.set_content_control_appearance',
+                 'Document.set_content_control_placeholder',
+                 'Document.set_content_control_type',
+                 'Document.remove_content_control',
+                 'Document.unwrap_content_control',
+                 'Document.move_content_control',
+                 'Document.clone_content_control',
+                 'Document.repeat_content_control',
+                 'Document.add_custom_xml_store',
+                 'Document.set_content_control_binding',
+                 'Paragraph.insert_paragraph_before',
+                 'Paragraph.replace_xml',
+                 'Paragraph.add_equation',
+                 'Paragraph.replace_text',
+                 'Paragraph.text',
+                 'Paragraph.alignment',
+                 'Paragraph.add_run',
+                 'Paragraph.add_hyperlink',
+                 'Paragraph.add_internal_hyperlink',
+                 'Paragraph.style',
+                 'Paragraph.numbering',
+                 'Run.bold',
+                 'Run.italic',
+                 'Run.underline',
+                 'Run.replace_xml',
+                 'Run.text',
+                 'Run.remove',
+                 'Run.style_id',
+                 'Run.add_tab',
+                 'Run.add_break',
+                 'Run.add_picture',
+                 'Run.add_field',
+                 'ColorFormat.rgb',
+                 'ColorFormat.theme_color',
+                 'Font.highlight_color',
+                 'Font.superscript',
+                 'Font.subscript',
+                 'Font.all_caps',
+                 'Font.small_caps',
+                 'Font.double_strike',
+                 'Font.hidden',
+                 'Font.rtl',
+                 'Font.language',
+                 'Font.language_east_asia',
+                 'Font.language_bidi',
+                 'Font.name_east_asia',
+                 'Font.name_complex_script',
+                 'Font.character_spacing',
+                 'Font.name',
+                 'Font.size',
+                 'Font.color',
+                 'Font.bold',
+                 'Font.italic',
+                 'Font.underline',
+                 'Font.strike',
+                 'Font.highlight',
+                 'Font.shading',
+                 'ParagraphFormat.set_border',
+                 'ParagraphFormat.clear_border',
+                 'ParagraphFormat.clear_borders',
+                 'ParagraphFormat.shading',
+                 'ParagraphFormat.outline_level',
+                 'ParagraphFormat.rtl',
+                 'ParagraphFormat.alignment',
+                 'ParagraphFormat.space_before',
+                 'ParagraphFormat.space_after',
+                 'ParagraphFormat.left_indent',
+                 'ParagraphFormat.right_indent',
+                 'ParagraphFormat.first_line_indent',
+                 'ParagraphFormat.line_spacing',
+                 'ParagraphFormat.keep_with_next',
+                 'ParagraphFormat.keep_together',
+                 'ParagraphFormat.page_break_before',
+                 'ParagraphFormat.widow_control',
+                 'TabStops.add_tab_stop',
+                 'TabStops.__delitem__',
+                 'TabStops.clear_all',
+                 'Table.replace_xml',
+                 'Table.style',
+                 'Table.indent',
+                 'Table.alignment',
+                 'Table.width',
+                 'Table.set_borders',
+                 'Table.set_border',
+                 'Table.set_cell_margins',
+                 'Table.grid_widths',
+                 'Table.set_column_width',
+                 'Table.set_cell_grid_span',
+                 'Table.set_cell_vertical_merge',
+                 'Table.add_row',
+                 'Table.insert_column',
+                 'Table.delete_column',
+                 'Table.autofit',
+                 'Table.first_row',
+                 'Table.last_row',
+                 'Table.first_column',
+                 'Table.last_column',
+                 'Table.banded_rows',
+                 'Table.banded_columns',
+                 'Table.clone_row',
+                 'Table.remove_row',
+                 'Row.height',
+                 'Row.height_rule',
+                 'Row.cant_split',
+                 'Row.is_header',
+                 'Cell.replace_xml',
+                 'Cell.add_picture',
+                 'Cell.replace_text',
+                 'Cell.text',
+                 'Cell.add_table',
+                 'Cell.merge',
+                 'Cell.split',
+                 'Cell.add_paragraph',
+                 'Cell.width',
+                 'Cell.vertical_alignment',
+                 'Cell.shading',
+                 'Cell.set_border',
+                 'Cell.set_margins',
+                 'CustomProperties.__setitem__',
+                 'CustomProperties.set',
+                 'CustomProperties.__delitem__',
+                 'CustomProperties.delete',
+                 'CoreProperties.author',
+                 'CoreProperties.category',
+                 'CoreProperties.comments',
+                 'CoreProperties.content_status',
+                 'CoreProperties.created',
+                 'CoreProperties.identifier',
+                 'CoreProperties.keywords',
+                 'CoreProperties.language',
+                 'CoreProperties.last_modified_by',
+                 'CoreProperties.last_printed',
+                 'CoreProperties.modified',
+                 'CoreProperties.revision',
+                 'CoreProperties.subject',
+                 'CoreProperties.title',
+                 'CoreProperties.version',
+                 'SectionHandle.page_width',
+                 'SectionHandle.page_height',
+                 'SectionHandle.margin_top',
+                 'SectionHandle.margin_right',
+                 'SectionHandle.margin_bottom',
+                 'SectionHandle.margin_left',
+                 'SectionHandle.top_margin',
+                 'SectionHandle.right_margin',
+                 'SectionHandle.bottom_margin',
+                 'SectionHandle.left_margin',
+                 'SectionHandle.gutter',
+                 'SectionHandle.header_distance',
+                 'SectionHandle.footer_distance',
+                 'AppProperties.company',
+                 'AppProperties.manager',
+                 'AppProperties.template',
+                 'AppProperties.application',
+                 'AppProperties.application_version',
+                 'AppProperties.presentation_format',
+                 'Paragraph.xml',
+                 'ParagraphFormat.line_spacing (read)'],
+ 'keys_sha256': '6f1e691d772af9a79bde338d267ec6301f38467529b307d6a36a650c3d9892a4',
+ 'final_selector': 'f295_final_growth',
+ 'scope': 'AST/collection/custody locally, original function/numeric final campaign still pending',
+ 'original_rule_by_key': {'Document.set_font': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.embed_font': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_embedded_font': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_font': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.embed_true_type_fonts': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.save_subset_fonts': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.embed_system_fonts': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.default_font_name': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.default_font_size': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.update_fields_on_open': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.set_default_paragraph_format': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.set_page_color': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_text_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_image_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_note_policy': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_header': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_footer': 'large_ms < 1.5 * small_ms + 5',
+                          'Settings.track_revisions': 'large_ms < 2.5 * small_ms + 5',
+                          'Settings.odd_and_even_pages_header_footer': 'large_ms < 1.5 * small_ms '
+                                                                       '+ 5',
+                          'Document.add_style': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.set_style': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.remove_style': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.set_default_style': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.add_numbering_definition': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_numbering_instance': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.link_style_to_numbering': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_bullet_list_item': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_numbered_list_item': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.restart_numbering': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.update_section': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.insert_section': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_section': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.create_section_story': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.unlink_section_story': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.link_section_story': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.set_text_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.set_image_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.remove_watermark': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.set_page_border': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.set_note_policy': 'large_ms < 1.5 * small_ms + 5',
+                          'SectionHandle.different_first_page_header_footer': 'large_ms < 2.5 * '
+                                                                              'small_ms + 5',
+                          'SectionHandle.orientation': 'large_ms < 2.5 * small_ms + 5',
+                          'HeaderFooter.is_linked_to_previous': 'large_ms < 1.5 * small_ms + 5',
+                          'HeaderFooter.add_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'HeaderFooter.add_table': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_footnote': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_endnote': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_footnote': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_endnote': 'large_ms < 1.5 * small_ms + 5',
+                          'FootnoteEndnote.add_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'FootnoteEndnote.add_table': 'large_ms < 1.5 * small_ms + 5',
+                          'FootnoteEndnote.delete': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_heading': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_page_break': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_table': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_table': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_content_range': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.pop_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.clone_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.move_content': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_document': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.import_fragment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_html': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.split_run': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_picture': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.replace_image': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.replace_image_for_story': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_picture_size': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_picture_sizes_for_relationship': 'large_ms < 1.5 * '
+                                                                         'small_ms + 5',
+                          'Document.add_chart': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_chart_legend': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_heading_hyperlink': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_comment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.move_comment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.reply_to': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.resolve_comment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_comment': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_bookmark': 'large_ms < 2.5 * small_ms + 5',
+                          'Document.accept_revision_id': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.reject_revision_id': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.replace_text_at': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_story_text': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_hyperlink_to_story': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_hyperlink_url': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_hyperlink': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.insert_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_tag': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_alias': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_lock': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_appearance': 'large_ms < 1.5 * small_ms + '
+                                                                     '5',
+                          'Document.set_content_control_placeholder': 'large_ms < 1.5 * small_ms + '
+                                                                      '5',
+                          'Document.set_content_control_type': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.remove_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.unwrap_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.move_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.clone_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.repeat_content_control': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.add_custom_xml_store': 'large_ms < 1.5 * small_ms + 5',
+                          'Document.set_content_control_binding': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.insert_paragraph_before': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.add_equation': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.replace_text': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.text': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.alignment': 'large_ms < 2.5 * small_ms + 5',
+                          'Paragraph.add_run': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.add_hyperlink': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.add_internal_hyperlink': 'large_ms < 1.5 * small_ms + 5',
+                          'Paragraph.style': 'large_ms < 2.5 * small_ms + 5',
+                          'Paragraph.numbering': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.bold': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.italic': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.underline': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'Run.text': 'large_ms < 1.5 * small_ms + 5',
+                          'Run.remove': 'large_ms < 1.5 * small_ms + 5',
+                          'Run.style_id': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.add_tab': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.add_break': 'large_ms < 2.5 * small_ms + 5',
+                          'Run.add_picture': 'large_ms < 1.5 * small_ms + 5',
+                          'Run.add_field': 'large_ms < 1.5 * small_ms + 5',
+                          'ColorFormat.rgb': 'large_ms < 2.5 * small_ms + 5',
+                          'ColorFormat.theme_color': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.highlight_color': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.superscript': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.subscript': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.all_caps': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.small_caps': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.double_strike': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.hidden': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.rtl': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.language': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.language_east_asia': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.language_bidi': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.name_east_asia': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.name_complex_script': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.character_spacing': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.name': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.size': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.color': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.bold': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.italic': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.underline': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.strike': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.highlight': 'large_ms < 2.5 * small_ms + 5',
+                          'Font.shading': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.set_border': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.clear_border': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.clear_borders': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.shading': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.outline_level': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.rtl': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.alignment': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.space_before': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.space_after': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.left_indent': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.right_indent': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.first_line_indent': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.line_spacing': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.keep_with_next': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.keep_together': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.page_break_before': 'large_ms < 2.5 * small_ms + 5',
+                          'ParagraphFormat.widow_control': 'large_ms < 2.5 * small_ms + 5',
+                          'TabStops.add_tab_stop': 'large_ms < 2.5 * small_ms + 5',
+                          'TabStops.__delitem__': 'large_ms < 2.5 * small_ms + 5',
+                          'TabStops.clear_all': 'large_ms < 2.5 * small_ms + 5',
+                          'Table.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.style': 'large_ms < 2.5 * small_ms + 5',
+                          'Table.indent': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.alignment': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.width': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_borders': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_border': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_cell_margins': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.grid_widths': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_column_width': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_cell_grid_span': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.set_cell_vertical_merge': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.add_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.insert_column': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.delete_column': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.autofit': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.first_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.last_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.first_column': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.last_column': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.banded_rows': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.banded_columns': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.clone_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Table.remove_row': 'large_ms < 1.5 * small_ms + 5',
+                          'Row.height': 'large_ms < 1.5 * small_ms + 5',
+                          'Row.height_rule': 'large_ms < 1.5 * small_ms + 5',
+                          'Row.cant_split': 'large_ms < 1.5 * small_ms + 5',
+                          'Row.is_header': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.replace_xml': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.add_picture': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.replace_text': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.text': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.add_table': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.merge': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.split': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.add_paragraph': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.width': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.vertical_alignment': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.shading': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.set_border': 'large_ms < 1.5 * small_ms + 5',
+                          'Cell.set_margins': 'large_ms < 1.5 * small_ms + 5',
+                          'CustomProperties.__setitem__': 'large_ms < 2.5 * small_ms + 5',
+                          'CustomProperties.set': 'large_ms < 2.5 * small_ms + 5',
+                          'CustomProperties.__delitem__': 'large_ms < 2.5 * small_ms + 5',
+                          'CustomProperties.delete': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.author': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.category': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.comments': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.content_status': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.created': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.identifier': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.keywords': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.language': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.last_modified_by': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.last_printed': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.modified': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.revision': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.subject': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.title': 'large_ms < 2.5 * small_ms + 5',
+                          'CoreProperties.version': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.page_width': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.page_height': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.margin_top': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.margin_right': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.margin_bottom': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.margin_left': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.top_margin': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.right_margin': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.bottom_margin': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.left_margin': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.gutter': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.header_distance': 'large_ms < 2.5 * small_ms + 5',
+                          'SectionHandle.footer_distance': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.company': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.manager': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.template': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.application': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.application_version': 'large_ms < 2.5 * small_ms + 5',
+                          'AppProperties.presentation_format': 'large_ms < 2.5 * small_ms + 5',
+                          'Paragraph.xml': 'large_ms < 1.5 * small_ms + 5',
+                          'ParagraphFormat.line_spacing (read)': 'large_ms < 2.5 * small_ms + 5'},
+ 'extra_three_reads': ['Run.xml', 'Table.xml', 'Cell.xml'],
+ 'separate_five_linear': ['Cell.replace_text',
+                          'Document.set_picture_size',
+                          'Document.add_picture',
+                          'Document.move_content_control',
+                          'Document.move_comment'],
+ 'groups': {'required-flat76': 76,
+            'historical-nongrowing107': 107,
+            'other-growing69-no-new-flatness': 69},
+ 'historical_outcome': '39FAIL/214PASS including separate audit, not current acceptance'}
+
+
+# Exact original issue authorities, stored as source custody rather than executed during collection.
+_F295_ORIGINAL_ISSUE_CUSTODY = {378: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/issue378-source-intake-1/issue378-original.py',
+                   'sha256': '5623639f0b45d896e8a577c4fbf1b1ccde0931a2f3b8eae857d3315c0daa5eb2',
+                   'source': 'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             '\n'
+                             'def table_document(rows, columns=6):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_table(rows, columns)\n'
+                             '    start = time.perf_counter()\n'
+                             '    for row in range(rows):\n'
+                             '        for column in range(columns):\n'
+                             '            doc.tables[0].cell(row, column).text = f"r{row} '
+                             'c{column}"\n'
+                             '    fill = time.perf_counter() - start\n'
+                             '    return doc.to_bytes(), fill\n'
+                             '\n'
+                             '\n'
+                             'for rows in (10, 20, 40):\n'
+                             '    data, fill = table_document(rows)\n'
+                             '    start = time.perf_counter()\n'
+                             '    doc = rdocx.Document.from_bytes(data)\n'
+                             '    reopen = time.perf_counter() - start\n'
+                             '    start = time.perf_counter()\n'
+                             '    doc.tables[0].cell(0, 0).text = "edited"\n'
+                             '    edit = time.perf_counter() - start\n'
+                             '    print(f"{rows * 6:3d} cells: fill {fill:7.2f} s, from_bytes '
+                             '{reopen:6.3f} s, one cell edit {edit:6.3f} s")\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'Original10/20/40rows x6cells, each cell reacquired through '
+                            'doc.tables[0].cell(row,column), text r{row} c{column}; fill then '
+                            'to_bytes, from_bytes then firstcell edit',
+       'original_gate': 'F237samehost0.16.0 baseline;1warmup+5open/edit and3fill samples. Open '
+                        'median<=max(3baseline,10ms), edit<=max(3baseline,30ms). Fill former '
+                        'max(3baseline,500ms) diagnostic ONLY under exact existing exception. No '
+                        'reinstated hardfill cap.',
+       'custody': 'Root actual readonly GitHub GET receipt supplies exact original fence. Reporter '
+                  'M3Max/Py3.14.7 values distinct. Historical baseline/candidate files may be '
+                  'absent and are not claimed recovered here.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:9174 '
+                                     'test_fx237_table_open_edit_and_fill_costs',
+                                     'crates/rdocx/src/document.rs:67109 '
+                                     'fx237_table_cell_snapshots_scan_each_source_and_visit_each_cell_once',
+                                     'crates/rdocx-py/src/document.rs:19495 '
+                                     'fx237_revision_route_work_is_linear'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue378',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 389: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S95.3-takeover-evidence/s95.3-opaque-issue389-release.py',
+                   'sha256': '72ec425562a3211d2a828313c82d9bcb90471b3f07ce94a156bafbedba805b62',
+                   'source': '"""The cost of one structural edit grows with the whole package '
+                             '(rpptx shapes, rdocx replace_xml / remove_content).\n'
+                             '\n'
+                             'Builds its own input. Prints the cost per edit in a small and a '
+                             'large package, and FAIL when the large one is more\n'
+                             'than 3x the small one (the edited part is the same size in both). '
+                             'Exits 1 if any case fails.\n'
+                             '"""\n'
+                             '\n'
+                             'import importlib.metadata\n'
+                             'import sys\n'
+                             'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             'import rpptx\n'
+                             'from rpptx import Inches\n'
+                             'from rpptx.enum.shapes import MSO_SHAPE\n'
+                             '\n'
+                             'RATIO = 3.0\n'
+                             'results = []\n'
+                             '\n'
+                             '\n'
+                             'def per_call(op, n=5):\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(n):\n'
+                             '        op()\n'
+                             '    return (time.perf_counter() - start) / n * 1000\n'
+                             '\n'
+                             '\n'
+                             'def pptx_costs(extra_slides):\n'
+                             '    prs = rpptx.Presentation()\n'
+                             '    for _ in range(extra_slides):\n'
+                             '        slide = prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '        for _ in range(40):\n'
+                             '            slide.shapes.add_textbox(0, 0, Inches(1), Inches(1))\n'
+                             '    slide = prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    shape = slide.shapes.add_shape(MSO_SHAPE.OVAL, 0, 0, Inches(1), '
+                             'Inches(1))\n'
+                             '    return {\n'
+                             '        "add_textbox": per_call(lambda: slide.shapes.add_textbox(0, '
+                             '0, Inches(1), Inches(1))),\n'
+                             '        "alt_text": per_call(lambda: setattr(shape, "alt_text", '
+                             '"x")),\n'
+                             '        "left": per_call(lambda: setattr(shape, "left", '
+                             'Inches(1))),\n'
+                             '        "fill.solid": per_call(lambda: shape.fill.solid()),\n'
+                             '        "replace_xml": per_call(lambda: '
+                             'shape.element.replace_xml(shape.element.xml)),\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             'def docx_costs(n):\n'
+                             "    x = '<w:p "
+                             'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:r><w:t>x</w:t></w:r></w:p>\'\n'
+                             '    doc = rdocx.Document()\n'
+                             '    for i in range(n):\n'
+                             '        doc.add_paragraph(f"paragraph {i}")\n'
+                             '    p = doc.insert_paragraph(n // 2, "")\n'
+                             '    replace = per_call(lambda: p.replace_xml(x))\n'
+                             '    k = iter(range(n, 0, -1))\n'
+                             '    remove = per_call(lambda: doc.remove_content(next(k)))\n'
+                             '    return {"replace_xml": replace, "remove_content": remove}\n'
+                             '\n'
+                             '\n'
+                             '\n'
+                             'import hashlib, json, pathlib, math\n'
+                             "probe_root=pathlib.Path('/tmp/s95.3-opaque-release-probe').resolve()\n"
+                             'for package in (rdocx, rpptx):\n'
+                             '    '
+                             "extension=__import__(package.__name__+'._'+package.__name__,fromlist=['_'])\n"
+                             '    path=pathlib.Path(extension.__file__).resolve()\n'
+                             '    assert probe_root in path.parents, (path,probe_root)\n'
+                             '    '
+                             "print(json.dumps({'package':package.__name__,'path':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest()}),flush=True)\n"
+                             "print('python',sys.version,flush=True)\n"
+                             '\n'
+                             'records=[]\n'
+                             'for family, measure, sizes in '
+                             "[('rpptx',pptx_costs,(0,40)),('rdocx',docx_costs,(50,800))]:\n"
+                             '    samples=[]\n'
+                             '    for size in sizes:\n'
+                             '        start=time.perf_counter()\n'
+                             '        values=measure(size)\n'
+                             '        elapsed=(time.perf_counter()-start)*1000\n'
+                             '        samples.append(values)\n'
+                             '        '
+                             "print(json.dumps({'family':family,'size':size,'construction_plus_probe_ms':elapsed,'per_call_ms':values}),flush=True)\n"
+                             '    small,large=samples\n'
+                             '    for name in small:\n'
+                             '        ratio=large[name]/small[name]\n'
+                             '        passed=math.isfinite(ratio) and ratio<3.0\n'
+                             '        '
+                             "row={'family':family,'operation':name,'small_ms':small[name],'large_ms':large[name],'ratio':ratio,'passed':passed}\n"
+                             '        records.append(row)\n'
+                             '        print(json.dumps(row),flush=True)\n'
+                             "has_range='remove_content_range' in dir(rdocx.Document)\n"
+                             "print(json.dumps({'range_method_present':has_range,'all_seven_passed':len(records)==7 "
+                             "and all(row['passed'] for row in records)}),flush=True)\n"
+                             "sys.exit(0 if has_range and len(records)==7 and all(row['passed'] "
+                             'for row in records) else 1)\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'PPT extra0/40slides with40boxes then edited slide; original5calls '
+                            'percall loop for add_textbox/alt_text/left/fill.solid/replace_xml. '
+                            'Word50/800paras, inserted target midpoint, replace_xml and '
+                            'descending-index remove_content5calls.',
+       'original_gate': 'ExactlyfivePPTandtwoWordrelease '
+                        'ratiosmath.isfinite(large/small)andlarge/small<3.0, noadditivefloor; '
+                        'sameoriginalper_call5/clocks andsizesPPT0/40extra,Word50/800. '
+                        'Wordremove_content_rangepresenceauditrequiredseparately. ExistingNative '
+                        'selectedslide/bodyvisit1 remains separatequalifiedfixturecounterevidence.',
+       'custody': 'Retained executed S95.3 wrapper contains original operation cores plus explicit '
+                  'artifact guard/reporter. Not claimed byte-identical GitHub body or current run. '
+                  'Pin complete file, port cores without stale /tmp import path.',
+       'existing_tracked_carriers': ['crates/rpptx-py/tests/test_documented_examples.py:12154 '
+                                     'test_issue389_local_edits_do_not_scale_with_unrelated_package',
+                                     'crates/rpptx/src/lib.rs:44731 '
+                                     'issue389_local_edits_do_not_scale_with_unrelated_package',
+                                     'crates/rdocx/src/document.rs:84413 '
+                                     'issue389_local_edits_do_not_scale_with_unrelated_package',
+                                     'crates/rdocx-py/tests/test_core.py:12572 '
+                                     'test_issue389_tail_removal_retires_held_owners_without_resurrection'],
+       'final_numeric_destination': [{'family': 'rpptx',
+                                      'carrier': 'crates/rpptx-py/tests/test_documented_examples.py',
+                                      'function': 'test_f295_original_issue389_ppt',
+                                      'operation_parameters': ['add_textbox',
+                                                               'alt_text',
+                                                               'left',
+                                                               'fill.solid',
+                                                               'replace_xml'],
+                                      'logical_keys': ['rpptx/add_textbox',
+                                                       'rpptx/alt_text',
+                                                       'rpptx/left',
+                                                       'rpptx/fill.solid',
+                                                       'rpptx/replace_xml'],
+                                      'sizes': [0, 40],
+                                      'size_meaning': 'extra_slides, eachwith40textboxes, '
+                                                      'thenoneactualeditedslide/target',
+                                      'public_clock': 'Originalpptx_costs andper_call(op,n=5) '
+                                                      'unchanged. '
+                                                      'Onestart/endclockaroundthefivecalls, '
+                                                      'averagepercall. '
+                                                      'Factory/layout/targetsetupoutsideper_callclock, '
+                                                      'sourcegetterinsideoriginalreplace_xmllambda.'},
+                                     {'family': 'rdocx',
+                                      'carrier': 'crates/rdocx-py/tests/test_core.py',
+                                      'function': 'test_f295_original_issue389_word',
+                                      'operation_parameters': ['replace_xml', 'remove_content'],
+                                      'logical_keys': ['rdocx/replace_xml', 'rdocx/remove_content'],
+                                      'sizes': [50, 800],
+                                      'size_meaning': 'originalbodyparagraphs '
+                                                      'beforeinsertedmidpointtarget',
+                                      'public_clock': 'Originaldocx_costs andper_call(op,n=5) '
+                                                      'unchanged, exactmidpointparagraphXMLreplace '
+                                                      'anddescendingremoveindices. '
+                                                      'Oneclockaroundfivecalls, averagepercall. '
+                                                      'Noextraoldsourcegettersortimedsetup.'}],
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 398: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S95.3-takeover-evidence/s95.3-opaque-issue398-release.py',
+                   'sha256': 'ede74695f11b567790eadedd907901d97d8fd695359ff4981a4d1af8b0603d24',
+                   'source': '"""Python: getting a paragraph handle costs a time that grows with '
+                             'the document (body), or faster (table cells).\n'
+                             '\n'
+                             'Builds its own input with Document.from_html. Prints the cost of one '
+                             'handle in a small and a large document, and\n'
+                             'FAIL when the large one is more than 3x the small one (the paragraph '
+                             'read is the same in both). Exits 1 if any\n'
+                             'case fails.\n'
+                             '"""\n'
+                             '\n'
+                             'import importlib.metadata\n'
+                             'import sys\n'
+                             'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'RATIO = 3.0\n'
+                             'WORDS = "alpha beta gamma delta epsilon zeta theta kappa lambda '
+                             'sigma omega river stone cloud field".split()\n'
+                             '\n'
+                             '\n'
+                             'def build(tables, paragraphs_per_table):\n'
+                             '    html, k = [], 0\n'
+                             '    for _ in range(tables):\n'
+                             '        for _ in range(paragraphs_per_table):\n'
+                             '            html.append("<p>" + " ".join(WORDS[(k + j) % len(WORDS)] '
+                             'for j in range(15)) + "</p>")\n'
+                             '            k += 1\n'
+                             '        rows = "".join("<tr>" + "".join(f"<td>cell {r} {c} '
+                             'text</td>" for c in range(3)) + "</tr>" for r in range(4))\n'
+                             '        html.append(f"<table>{rows}</table>")\n'
+                             '    document, _ = rdocx.Document.from_html("".join(html))\n'
+                             '    return document\n'
+                             '\n'
+                             '\n'
+                             'def per_call(op, n=5):\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(n):\n'
+                             '        op()\n'
+                             '    return (time.perf_counter() - start) / n * 1000\n'
+                             '\n'
+                             '\n'
+                             'def costs(document):\n'
+                             '    paragraphs = document.paragraphs\n'
+                             '    last = document.tables[len(document.tables) - 1]\n'
+                             '    row = last.rows[2]\n'
+                             '    cell = row.cells[1]\n'
+                             '    cell_paragraphs = cell.paragraphs\n'
+                             '    return {\n'
+                             '        "doc.paragraphs[-1].text": per_call(lambda: '
+                             'paragraphs[len(paragraphs) - 1].text),\n'
+                             '        "last table: row.cells[1]": per_call(lambda: row.cells[1]),\n'
+                             '        "last table: cell.paragraphs[0].text": per_call(lambda: '
+                             'cell_paragraphs[0].text),\n'
+                             '        "last table: cell.text (reference)": per_call(lambda: '
+                             'cell.text),\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             '\n'
+                             'import pathlib,hashlib,json,math\n'
+                             'import rdocx._rdocx as extension\n'
+                             'path=pathlib.Path(extension.__file__).resolve()\n'
+                             "assert pathlib.Path('/tmp/s95.3-opaque-release-probe').resolve() in "
+                             'path.parents\n'
+                             "print(json.dumps({'path':str(path),'sha256':hashlib.sha256(path.read_bytes()).hexdigest(),'python':sys.version}),flush=True)\n"
+                             '\n'
+                             'values=[]\n'
+                             'documents=[]\n'
+                             'for size in (2,16):\n'
+                             '    start=time.perf_counter()\n'
+                             '    document=build(size,25)\n'
+                             '    construction_ms=(time.perf_counter()-start)*1000\n'
+                             '    '
+                             "print(json.dumps({'tables':size,'initial_construction_ms':construction_ms}),flush=True)\n"
+                             '    documents.append(document)\n'
+                             '    values.append(costs(document))\n'
+                             'small,large=values\n'
+                             'passed=[]\n'
+                             'for name in small:\n'
+                             '    ratio=large[name]/small[name]\n'
+                             '    ok=math.isfinite(ratio) and ratio<3.0\n'
+                             '    '
+                             "print(json.dumps({'operation':name,'small_ms':small[name],'large_ms':large[name],'ratio':ratio,'passed':ok,'reference_only':name.endswith('(reference)')}),flush=True)\n"
+                             "    if not name.endswith('(reference)'):passed.append(ok)\n"
+                             "for label,document in zip(('small','large'),documents):\n"
+                             '    start=time.perf_counter()\n'
+                             '    texts=[paragraph.text for paragraph in document.paragraphs]\n'
+                             '    for table in document.tables:\n'
+                             '        for row in table.rows:\n'
+                             '            for cell in row.cells:\n'
+                             '                texts.extend(paragraph.text for paragraph in '
+                             'cell.paragraphs)\n'
+                             '    elapsed=(time.perf_counter()-start)*1000\n'
+                             '    expected=len(document.paragraphs)+len(document.tables)*12\n'
+                             '    assert len(texts)==expected,(len(texts),expected)\n'
+                             '    start=time.perf_counter()\n'
+                             '    reference=document.text()\n'
+                             '    native_ms=(time.perf_counter()-start)*1000\n'
+                             '    '
+                             "print(json.dumps({'whole_walk':label,'paragraphs_read':len(texts),'walk_ms':elapsed,'native_text_ms':native_ms,'native_text_characters':len(reference)}),flush=True)\n"
+                             "print(json.dumps({'all_three_passed':len(passed)==3 and "
+                             'all(passed)}),flush=True)\n'
+                             'sys.exit(0 if len(passed)==3 and all(passed) else 1)\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'from_html exact2/16groups each25bodyparas+4x3table =>50/400paras '
+                            'and2/16tables. Acquire collections/late row/cell outside each '
+                            'original per_call5 loop; three named rows plus separate cell.text '
+                            'reference. Include initialconstruction and fullwalk as separately '
+                            'reported, no hidden warmup.',
+       'original_gate': 'Each3required release ratios<3; reference row is not a fourth '
+                        'requiredratio. First/late reads and preparation identified. Selected '
+                        'visits>0and<=32; equalN/8N; fullwalk<=32*readcount; fallback '
+                        'actually>=paragraphcount.',
+       'custody': 'Retained S95.3 actualwrapper/core source and plan independently pinned, not '
+                  'currentexecution or exact body provenance.',
+       'existing_tracked_carriers': ['crates/rdocx-py/src/document.rs:20154 '
+                                     'issue398_read_handles_visit_only_the_selected_owner_after_open',
+                                     'crates/rdocx-py/tests/test_core.py:12611 '
+                                     'test_issue398_read_indexes_follow_current_owners_after_edits',
+                                     'crates/rdocx-py/tests/test_core.py:12894 '
+                                     'test_issue398_controlled_cell_edit_selects_read_owner'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue398',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 403: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/pptx403-authority-recovery-20261107/issue403-body.md',
+                   'sha256': '03f2246e3785e12779e91843fe88640a45c032c6069026f98d9dfefb7cd362c2',
+                   'source': 'Follow-up of #389. rpptx 0.14.3 fixed the five calls #389 measured '
+                             '(`add_textbox`, `alt_text`, a position, a solid\n'
+                             'fill on a shape, `replace_xml` on a shape): they now cost the same '
+                             'in a deck of 10 or 80 slides. Timing every public\n'
+                             'mutating call of the Python binding shows that most others still '
+                             'cost a time that grows with the whole deck, and that\n'
+                             'they were as slow before 0.14.3: the release added fast paths call '
+                             'by call. This issue asks for a fix of the shared\n'
+                             'cause, so that the family closes at once.\n'
+                             '\n'
+                             'Measured on rpptx 0.14.3 from conda-forge (osx-arm64, abi3, Python '
+                             '3.13) and on `main` a57be365 built locally (the\n'
+                             'same commit as `rpptx-v0.14.3`; same growth, the local build up to '
+                             '30 % faster), Apple M3 Max.\n'
+                             '\n'
+                             '## Every public mutating call, in a deck of 5 slides and in one of '
+                             '20\n'
+                             '\n'
+                             'Each slide of the two decks holds 25 text boxes, 12 rectangles, a '
+                             '4x4 table, a random-noise PNG of about 1 MB (it does\n'
+                             'not compress) and speaker notes; the decks are built with '
+                             'python-pptx and opened with rpptx. Each call is timed on a\n'
+                             'fresh target on a new slide (the fastest of up to 3 calls). The '
+                             'calls are the methods and property setters of\n'
+                             '`_rpptx.pyi`, minus those that read or write output (`render*`, '
+                             '`to_*`, `save*`, `validate`...) and those that work on\n'
+                             'every slide by design (`replace_text`, `set_header_footer`, '
+                             '`apply_to_all`, `sign`...). A cost independent of the deck\n'
+                             'gives a ratio of 1; 4 means linear in the deck.\n'
+                             '\n'
+                             'The scan is a test of our acceptance suite, '
+                             '[`tests/test_pptx_scaling.py`](https://github.com/hadim/rdocx-skills/blob/3374348a48164f198ef077af46df485d0a1c469d/tests/test_pptx_scaling.py) '
+                             '(decks from\n'
+                             '`edit_cost_pptx` in '
+                             '[`tests/builders.py`](https://github.com/hadim/rdocx-skills/blob/3374348a48164f198ef077af46df485d0a1c469d/tests/builders.py)); '
+                             '`pytest --runxfail tests/test_pptx_scaling.py` prints\n'
+                             'the numbers of each growing call.\n'
+                             '\n'
+                             '| calls | 5 slides (ms) | 20 slides (ms) | ratio |\n'
+                             '|---|---:|---:|---:|\n'
+                             '| 89 constant: `add_textbox`, position and size, `rotation`, '
+                             '`alt_text`, shape fills, lines, colours, shadows, paragraph and font '
+                             'formatting, `Run.text`, text frame margins, column widths, row '
+                             'heights, cell margins and anchors, `Slide.hidden`, `slide_width` | '
+                             '0.0 to 0.1 | 0.0 to 0.1 | 1 |\n'
+                             '| 52 growing with the shapes: adding a shape, picture, table, chart, '
+                             'slide or group, `add_run`, `add_paragraph`, the text setters but '
+                             '`Run.text`, `alt_title`, `name`, crops, connector ends, table and '
+                             'cell edits but fills, `replace_xml` that changes text | 4 to 16 '
+                             '(median 9) | 17 to 80 (median 55) | 3.1 to 7.5 |\n'
+                             '| 98 growing with the package: notes, comments, `shapes.remove`, '
+                             '`slides.remove`, `add_slide_at`, imports, `replace_image`, '
+                             '`insert_picture`, `FillFormat.picture`, table cell fills, `flip_h` / '
+                             '`flip_v`, `align`, `distribute`, connections, click actions, '
+                             '`add_field`, `fit_text`, slide and layout properties, transitions, '
+                             'header and footer, master text styles, theme colours and fonts, '
+                             'core, app and custom properties | 109 to 218 (median 155) | 428 to '
+                             '762 (median 555) | 2.9 to 3.9 |\n'
+                             '| 9 at about twice that: font embedding, `Theme.name`, chart legend '
+                             'and `replace_data` | 333 to 379 | 1219 to 1264 | 3.3 to 3.7 |\n'
+                             '\n'
+                             '<details><summary>The 159 growing calls</summary>\n'
+                             '\n'
+                             '| call | 5 slides (ms) | 20 slides (ms) | ratio |\n'
+                             '|---|---:|---:|---:|\n'
+                             '| `Presentation.embed_true_type_fonts` | 343.9 | 1250.8 | 3.6 |\n'
+                             '| `Presentation.save_subset_fonts` | 193.5 | 719.3 | 3.7 |\n'
+                             '| `Presentation.slide_number_start` | 153.1 | 560.9 | 3.7 |\n'
+                             '| `Presentation.add_comment_author` | 157.8 | 567.7 | 3.6 |\n'
+                             '| `Presentation.embed_font` | 342.6 | 1246.5 | 3.6 |\n'
+                             '| `Presentation.remove_embedded_font` | 342.4 | 1247.4 | 3.6 |\n'
+                             '| `Presentation.remove_font` | 349.8 | 1244.4 | 3.6 |\n'
+                             '| `Presentation.apply_theme` | 191.9 | 643.0 | 3.4 |\n'
+                             '| `SlideLayout.name` | 142.1 | 505.1 | 3.6 |\n'
+                             '| `SlideLayout.show_master_shapes` | 153.6 | 553.5 | 3.6 |\n'
+                             '| `SlideLayout.follow_master_background` | 182.7 | 622.5 | 3.4 |\n'
+                             '| `SlideLayoutCollection.duplicate` | 189.1 | 638.2 | 3.4 |\n'
+                             '| `SlideLayoutCollection.remove` | 194.5 | 685.3 | 3.5 |\n'
+                             '| `Slide.show_master_shapes` | 155.2 | 555.4 | 3.6 |\n'
+                             '| `Slide.notes_text` | 152.4 | 551.1 | 3.6 |\n'
+                             '| `Slide.slide_layout` | 150.9 | 554.3 | 3.7 |\n'
+                             '| `Slide.follow_master_background` | 180.9 | 635.1 | 3.5 |\n'
+                             '| `Slide.try_replace_text` | 8.3 | 59.6 | 7.1 |\n'
+                             '| `Slide.add_comment` | 158.3 | 573.7 | 3.6 |\n'
+                             '| `Slide.reply_to_comment` | 158.0 | 569.6 | 3.6 |\n'
+                             '| `Slide.resolve_comment` | 160.1 | 573.9 | 3.6 |\n'
+                             '| `Slide.remove_comment` | 161.2 | 579.1 | 3.6 |\n'
+                             '| `Slide.move_comment` | 160.6 | 583.5 | 3.6 |\n'
+                             '| `Slide.move_reply` | 162.1 | 572.8 | 3.5 |\n'
+                             '| `Slide.replace_media` | 170.4 | 599.6 | 3.5 |\n'
+                             '| `Slide.remove_media` | 167.1 | 620.4 | 3.7 |\n'
+                             '| `NotesTextFrame.text` | 205.7 | 762.4 | 3.7 |\n'
+                             '| `SlideCollection.add_slide` | 8.7 | 55.1 | 6.4 |\n'
+                             '| `SlideCollection.add_slide_at` | 156.4 | 585.6 | 3.7 |\n'
+                             '| `SlideCollection.import_slide` | 191.2 | 647.7 | 3.4 |\n'
+                             '| `SlideCollection.import_slide_with_diagnostics` | 194.9 | 680.0 | '
+                             '3.5 |\n'
+                             '| `SlideCollection.import_slides` | 195.6 | 672.0 | 3.4 |\n'
+                             '| `SlideCollection.remove` | 167.7 | 601.0 | 3.6 |\n'
+                             '| `SlideCollection.duplicate` | 15.6 | 79.5 | 5.1 |\n'
+                             '| `SlideCollection.move` | 8.7 | 56.8 | 6.5 |\n'
+                             '| `SlideTransition.type` | 164.1 | 612.4 | 3.7 |\n'
+                             '| `SlideTransition.direction` | 166.1 | 604.0 | 3.6 |\n'
+                             '| `SlideTransition.duration` | 167.5 | 595.7 | 3.6 |\n'
+                             '| `SlideTransition.advance_on_click` | 164.3 | 597.6 | 3.6 |\n'
+                             '| `SlideTransition.advance_after` | 162.7 | 603.1 | 3.7 |\n'
+                             '| `HeaderFooter.slide_number` | 199.1 | 687.1 | 3.5 |\n'
+                             '| `HeaderFooter.footer` | 192.5 | 718.2 | 3.7 |\n'
+                             '| `HeaderFooter.date` | 200.7 | 720.8 | 3.6 |\n'
+                             '| `HeaderFooter.date_format` | 197.4 | 708.3 | 3.6 |\n'
+                             '| `FillFormat.solid (slide background)` | 161.6 | 578.2 | 3.6 |\n'
+                             '| `Theme.name` | 340.2 | 1249.1 | 3.7 |\n'
+                             '| `ThemeColors.__setitem__` | 154.3 | 552.9 | 3.6 |\n'
+                             '| `ThemeFontSet.latin` | 155.7 | 554.2 | 3.6 |\n'
+                             '| `ThemeFontSet.east_asian` | 154.8 | 559.0 | 3.6 |\n'
+                             '| `ThemeFontSet.complex_script` | 149.6 | 537.2 | 3.6 |\n'
+                             '| `Font.size (master text style)` | 176.0 | 612.1 | 3.5 |\n'
+                             '| `ShapeCollection.add_shape` | 9.0 | 59.1 | 6.6 |\n'
+                             '| `ShapeCollection.add_connector` | 7.6 | 56.7 | 7.5 |\n'
+                             '| `ShapeCollection.add_group_shape` | 14.4 | 74.9 | 5.2 |\n'
+                             '| `ShapeCollection.add_table` | 14.7 | 74.8 | 5.1 |\n'
+                             '| `ShapeCollection.add_picture` | 13.4 | 79.2 | 5.9 |\n'
+                             '| `ShapeCollection.add_chart` | 10.2 | 57.5 | 5.6 |\n'
+                             '| `ShapeCollection.add_movie` | 156.8 | 567.3 | 3.6 |\n'
+                             '| `ShapeCollection.group` | 14.8 | 72.4 | 4.9 |\n'
+                             '| `ShapeCollection.align` | 200.7 | 740.9 | 3.7 |\n'
+                             '| `ShapeCollection.distribute` | 192.3 | 714.8 | 3.7 |\n'
+                             '| `ShapeCollection.remove` | 162.5 | 587.1 | 3.6 |\n'
+                             '| `ShapeCollection.move` | 9.2 | 58.9 | 6.4 |\n'
+                             '| `Shape.alt_title` | 5.0 | 17.3 | 3.5 |\n'
+                             '| `Shape.decorative` | 5.2 | 18.9 | 3.6 |\n'
+                             '| `Shape.flip_h` | 197.9 | 755.7 | 3.8 |\n'
+                             '| `Shape.flip_v` | 202.0 | 746.9 | 3.7 |\n'
+                             '| `Shape.begin_x` | 11.3 | 40.7 | 3.6 |\n'
+                             '| `Shape.begin_y` | 12.3 | 37.9 | 3.1 |\n'
+                             '| `Shape.end_x` | 12.3 | 41.4 | 3.4 |\n'
+                             '| `Shape.end_y` | 11.7 | 39.7 | 3.4 |\n'
+                             '| `Shape.name` | 3.9 | 19.5 | 5.0 |\n'
+                             '| `Shape.auto_shape_type` | 4.5 | 18.1 | 4.0 |\n'
+                             '| `Shape.theme_effect_index` | 4.7 | 20.2 | 4.3 |\n'
+                             '| `Shape.crop_left` | 6.3 | 19.4 | 3.1 |\n'
+                             '| `Shape.crop_top` | 5.2 | 18.6 | 3.5 |\n'
+                             '| `Shape.crop_right` | 5.3 | 20.5 | 3.9 |\n'
+                             '| `Shape.crop_bottom` | 5.8 | 18.9 | 3.3 |\n'
+                             '| `Shape.text` | 9.5 | 67.8 | 7.2 |\n'
+                             '| `Shape.begin_connect` | 198.5 | 738.0 | 3.7 |\n'
+                             '| `Shape.end_connect` | 198.8 | 741.3 | 3.7 |\n'
+                             '| `Shape.ungroup` | 15.3 | 73.7 | 4.8 |\n'
+                             '| `Shape.remove_style` | 5.6 | 20.7 | 3.7 |\n'
+                             '| `Shape.insert_picture` | 108.6 | 428.4 | 3.9 |\n'
+                             '| `Shape.replace_image` | 155.7 | 530.5 | 3.4 |\n'
+                             '| `AdjustmentCollection.__setitem__` | 6.0 | 20.0 | 3.3 |\n'
+                             '| `ShapeClickAction.target_slide` | 169.0 | 586.1 | 3.5 |\n'
+                             '| `ShapeHyperlink.address` | 169.5 | 588.1 | 3.5 |\n'
+                             '| `Element.replace_xml (shape text)` | 8.8 | 56.0 | 6.3 |\n'
+                             '| `Element.replace_xml (slide)` | 176.5 | 622.0 | 3.5 |\n'
+                             '| `FillFormat.picture` | 151.6 | 543.3 | 3.6 |\n'
+                             '| `FillFormat.solid (table cell)` | 153.3 | 547.9 | 3.6 |\n'
+                             '| `FillFormat.background (table cell)` | 161.2 | 555.6 | 3.4 |\n'
+                             '| `TextFrame.text` | 9.3 | 60.7 | 6.5 |\n'
+                             '| `TextFrame.clear` | 9.5 | 67.8 | 7.1 |\n'
+                             '| `TextFrame.try_replace_text` | 9.0 | 61.0 | 6.8 |\n'
+                             '| `TextFrame.fit_text` | 217.8 | 635.6 | 2.9 |\n'
+                             '| `TextFrame.add_paragraph` | 8.9 | 54.8 | 6.2 |\n'
+                             '| `Paragraph.text` | 7.7 | 57.0 | 7.4 |\n'
+                             '| `Paragraph.add_field` | 180.4 | 626.4 | 3.5 |\n'
+                             '| `Paragraph.add_run` | 9.0 | 58.6 | 6.5 |\n'
+                             '| `Hyperlink.address` | 7.4 | 28.3 | 3.8 |\n'
+                             '| `Hyperlink.target_slide` | 7.4 | 27.5 | 3.7 |\n'
+                             '| `Table.first_row` | 8.8 | 50.2 | 5.7 |\n'
+                             '| `Table.last_row` | 10.0 | 52.0 | 5.2 |\n'
+                             '| `Table.first_col` | 10.2 | 52.6 | 5.1 |\n'
+                             '| `Table.last_col` | 8.7 | 50.0 | 5.8 |\n'
+                             '| `Table.horz_banding` | 10.2 | 51.6 | 5.1 |\n'
+                             '| `Table.vert_banding` | 9.9 | 52.2 | 5.3 |\n'
+                             '| `Table.style_id` | 10.3 | 53.5 | 5.2 |\n'
+                             '| `ColumnCollection.add_column` | 8.2 | 61.0 | 7.4 |\n'
+                             '| `ColumnCollection.remove` | 9.9 | 55.7 | 5.6 |\n'
+                             '| `RowCollection.add_row` | 9.2 | 57.0 | 6.2 |\n'
+                             '| `RowCollection.remove` | 10.0 | 61.0 | 6.1 |\n'
+                             '| `Cell.text` | 11.0 | 64.7 | 5.9 |\n'
+                             '| `Cell.merge` | 11.0 | 64.6 | 5.9 |\n'
+                             '| `Cell.split` | 11.4 | 66.2 | 5.8 |\n'
+                             '| `Chart.has_legend` | 365.8 | 1253.6 | 3.4 |\n'
+                             '| `Chart.legend_position` | 378.5 | 1263.6 | 3.3 |\n'
+                             '| `Chart.legend_overlay` | 342.5 | 1224.0 | 3.6 |\n'
+                             '| `Chart.replace_data` | 332.6 | 1219.1 | 3.7 |\n'
+                             '| `CustomProperties.set` | 149.6 | 513.0 | 3.4 |\n'
+                             '| `CustomProperties.delete` | 150.9 | 517.6 | 3.4 |\n'
+                             '| `CoreProperties.author` | 147.2 | 514.6 | 3.5 |\n'
+                             '| `CoreProperties.category` | 147.8 | 521.0 | 3.5 |\n'
+                             '| `CoreProperties.comments` | 146.4 | 515.7 | 3.5 |\n'
+                             '| `CoreProperties.content_status` | 146.0 | 520.2 | 3.6 |\n'
+                             '| `CoreProperties.created` | 145.4 | 518.1 | 3.6 |\n'
+                             '| `CoreProperties.identifier` | 148.0 | 515.9 | 3.5 |\n'
+                             '| `CoreProperties.keywords` | 145.6 | 518.5 | 3.6 |\n'
+                             '| `CoreProperties.language` | 147.3 | 510.9 | 3.5 |\n'
+                             '| `CoreProperties.last_modified_by` | 149.7 | 504.2 | 3.4 |\n'
+                             '| `CoreProperties.last_printed` | 143.1 | 520.9 | 3.6 |\n'
+                             '| `CoreProperties.modified` | 148.1 | 508.2 | 3.4 |\n'
+                             '| `CoreProperties.revision` | 147.1 | 519.1 | 3.5 |\n'
+                             '| `CoreProperties.subject` | 142.1 | 494.3 | 3.5 |\n'
+                             '| `CoreProperties.title` | 148.1 | 507.2 | 3.4 |\n'
+                             '| `CoreProperties.version` | 147.2 | 512.2 | 3.5 |\n'
+                             '| `AppProperties.template` | 146.3 | 510.0 | 3.5 |\n'
+                             '| `AppProperties.manager` | 147.1 | 513.1 | 3.5 |\n'
+                             '| `AppProperties.company` | 146.7 | 510.8 | 3.5 |\n'
+                             '| `AppProperties.presentation_format` | 142.3 | 504.4 | 3.5 |\n'
+                             '| `AppProperties.application` | 147.7 | 512.2 | 3.5 |\n'
+                             '| `AppProperties.application_version` | 141.1 | 508.6 | 3.6 |\n'
+                             '| `AppProperties.pages` | 148.0 | 511.5 | 3.5 |\n'
+                             '| `AppProperties.words` | 151.4 | 521.3 | 3.4 |\n'
+                             '| `AppProperties.characters` | 144.8 | 517.4 | 3.6 |\n'
+                             '| `AppProperties.lines` | 141.2 | 518.5 | 3.7 |\n'
+                             '| `AppProperties.paragraphs` | 147.3 | 515.6 | 3.5 |\n'
+                             '| `AppProperties.slides` | 148.9 | 514.9 | 3.5 |\n'
+                             '| `AppProperties.notes` | 149.9 | 515.6 | 3.4 |\n'
+                             '| `AppProperties.total_time` | 142.4 | 496.2 | 3.5 |\n'
+                             '| `AppProperties.hidden_slides` | 146.4 | 513.2 | 3.5 |\n'
+                             '| `AppProperties.multimedia_clips` | 145.0 | 511.2 | 3.5 |\n'
+                             '| `AppProperties.characters_with_spaces` | 146.0 | 514.1 | 3.5 |\n'
+                             '| `AppProperties.scale_crop` | 147.9 | 508.6 | 3.4 |\n'
+                             '| `AppProperties.links_up_to_date` | 145.3 | 513.5 | 3.5 |\n'
+                             '| `AppProperties.shared_document` | 145.5 | 512.1 | 3.5 |\n'
+                             '| `AppProperties.hyperlinks_changed` | 145.8 | 518.3 | 3.6 |\n'
+                             '\n'
+                             'Constant (89): `Presentation.slide_width`, '
+                             '`Presentation.slide_height`, `Slide.hidden`, '
+                             '`ShapeCollection.add_textbox`, `Shape.alt_text`, `Shape.left`, '
+                             '`Shape.top`, `Shape.width`, `Shape.height`, `Shape.rotation`, '
+                             '`FillFormat.solid`, `FillFormat.background`, `FillFormat.gradient`, '
+                             '`FillFormat.patterned`, `FillFormat.transparency`, '
+                             '`FillFormat.pattern`, `FillFormat.gradient_angle`, '
+                             '`FillFormat.gradient_path`, `FillFormat.solid (line)`, '
+                             '`FillFormat.solid (cell border)`, `GradientStops.append`, '
+                             '`GradientStops.__delitem__`, `GradientStop.position`, '
+                             '`LineFormat.width`, `LineFormat.dash_style`, `LineFormat.width (cell '
+                             'border)`, `LineEndFormat.type`, `LineEndFormat.width`, '
+                             '`LineEndFormat.length`, `ColorFormat.rgb`, '
+                             '`ColorFormat.theme_color`, `ColorFormat.brightness`, '
+                             '`ColorFormat.rgb (font)`, `ShadowFormat.inherit`, '
+                             '`ShadowFormat.visible`, `ShadowFormat.alpha`, '
+                             '`ShadowFormat.blur_radius`, `ShadowFormat.distance`, '
+                             '`ShadowFormat.direction`, `ShadowFormat.align`, '
+                             '`ShadowFormat.rotate_with_shape`, `TextFrame.auto_size`, '
+                             '`TextFrame.margin_left`, `TextFrame.margin_right`, '
+                             '`TextFrame.margin_top`, `TextFrame.margin_bottom`, '
+                             '`TextFrame.vertical_anchor`, `TextFrame.word_wrap`, '
+                             '`Paragraph.level`, `Paragraph.alignment`, `Paragraph.line_spacing`, '
+                             '`Paragraph.space_before`, `Paragraph.space_after`, '
+                             '`Paragraph.left_indent`, `Paragraph.right_indent`, '
+                             '`Paragraph.first_line_indent`, `Paragraph.bullet`, '
+                             '`Paragraph.bullet_char`, `Paragraph.auto_number`, '
+                             '`Paragraph.auto_number_start`, `Paragraph.bullet_color`, '
+                             '`Paragraph.bullet_size`, `Paragraph.bullet_font`, `Font.bold '
+                             '(paragraph)`, `Run.text`, `Font.name`, `Font.color`, '
+                             '`Font.highlight_color`, `Font.highlight`, `Font.bold`, '
+                             '`Font.italic`, `Font.underline`, `Font.strike`, `Font.all_caps`, '
+                             '`Font.small_caps`, `Font.size`, `Font.baseline`, `Font.spacing`, '
+                             '`Font.language_id`, `Font.language`, `Font.east_asian_name`, '
+                             '`Font.complex_script_name`, `Column.width`, `Row.height`, '
+                             '`Cell.vertical_anchor`, `Cell.margin_left`, `Cell.margin_right`, '
+                             '`Cell.margin_top`, `Cell.margin_bottom`\n'
+                             '\n'
+                             '</details>\n'
+                             '\n'
+                             '## The same calls as one deck grows\n'
+                             '\n'
+                             '`shape_calls.py` below: the #389 build (25 text boxes with an alt '
+                             'text, 12 rectangles with a solid fill) plus a 4x4\n'
+                             'table a slide, grown in one in-memory `Presentation`; at 10, 40 and '
+                             '80 slides, each call is timed 10 times on fresh\n'
+                             'targets of a new slide. `--media` adds a picture of about 270 KB and '
+                             'a notes slide to each slide. Mean ms a call:\n'
+                             '\n'
+                             '```text\n'
+                             'rpptx 0.14.3 - mean ms a call      no picture, no notes       a '
+                             'picture and notes a slide\n'
+                             '                          10 slides  40 slides  80 slides    10 '
+                             'slides  40 slides  80 slides\n'
+                             'build 10 slides (s)             4.0       74.5      305.7          '
+                             '6.6       91.7      348.3\n'
+                             'add_textbox                     0.1        0.1        0.1          '
+                             '0.1        0.1        0.2\n'
+                             'add_shape                      16.1      149.6      536.9         '
+                             '18.8      156.2      532.2\n'
+                             'add_picture                    22.5      170.5      575.0         '
+                             '26.4      183.8      589.9\n'
+                             'text_frame.text                19.7      189.4      685.3         '
+                             '21.5      197.6      692.3\n'
+                             'cell.text_frame.text           19.3      188.7      682.7         '
+                             '22.0      198.8      696.0\n'
+                             'fill.solid                      0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'fore_color.rgb                  0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'fill.background                 0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'line.fill.background            0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'cell.fill.solid               122.0      450.6     1060.8        '
+                             '166.3      637.3     1422.1\n'
+                             'cell.fill.background          123.7      457.0     1077.8        '
+                             '164.8      635.0     1421.3\n'
+                             'alt_text                        0.1        0.1        0.1          '
+                             '0.1        0.1        0.1\n'
+                             'left                            0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'replace_xml (same XML)          0.0        0.0        0.0          '
+                             '0.0        0.0        0.0\n'
+                             'replace_xml (new text)         18.7      165.2      585.3         '
+                             '18.9      170.8      591.2\n'
+                             'add_run                        18.6      152.9      536.4         '
+                             '19.4      158.2      536.6\n'
+                             'notes_text_frame              127.1      471.8     1097.2        '
+                             '170.1      652.0     1435.4\n'
+                             'replace_image                 112.6      342.0      665.0        '
+                             '157.7      532.2     1011.6\n'
+                             'shapes.remove                 136.4      504.1     1203.5        '
+                             '185.4      697.6     1565.8\n'
+                             'add_slide                      18.1      153.8      529.9         '
+                             '18.9      158.4      527.1\n'
+                             'slides.remove                 129.2      496.6     1189.6        '
+                             '178.1      693.1     1584.3\n'
+                             '```\n'
+                             '\n'
+                             'Every timed call changes something. `replace_xml` with the XML the '
+                             'shape already has returns at once (0.0 ms),\n'
+                             'one that changes the text still grows. Pictures and notes (about 22 '
+                             'MB at 80 slides) add 340 to 400 ms, at 80 slides,\n'
+                             'to the calls that rewrite the package, and leave the others '
+                             'unchanged.\n'
+                             '\n'
+                             'The build itself grows faster than linearly: the last 10 of 80 '
+                             'slides take 306 s, the first 10 take 4 s.\n'
+                             '\n'
+                             '## Calls whose cost follows the bytes of the package\n'
+                             '\n'
+                             '`package_calls.py` below: decks of N slides, each with one '
+                             'random-noise PNG and 10 text boxes, saved and reopened; mean\n'
+                             'of 5 calls:\n'
+                             '\n'
+                             '```text\n'
+                             'rpptx 0.14.3\n'
+                             'slides  png KB  deck MB  replace_image s  slides.remove s  '
+                             'add_picture s  add_slide s\n'
+                             '    10     271      2.8            0.085            0.067          '
+                             '0.012        0.004\n'
+                             '    40     271     10.9            0.256            0.251          '
+                             '0.029        0.014\n'
+                             '    80     271     21.8            0.487            0.504          '
+                             '0.057        0.036\n'
+                             '    40    1082     43.4            0.752            0.693          '
+                             '0.055        0.018\n'
+                             '```\n'
+                             '\n'
+                             '`replace_image` and `slides.remove` cost about 22 ms per MB of '
+                             'package: at 40 slides, pictures four times larger make\n'
+                             'them three times slower.\n'
+                             '\n'
+                             '## Not regressions\n'
+                             '\n'
+                             'An earlier version of `shape_calls.py` on 0.14.2 and 0.14.3. In it, '
+                             '`replace_xml` passed the XML the shape already\n'
+                             'had, and the cell fill was repeated on the same 4 cells, so that 6 '
+                             'of its 10 calls changed nothing (the table above\n'
+                             'times 10 distinct cells: about 2.5 times these figures):\n'
+                             '\n'
+                             '```text\n'
+                             'mean ms a call            0.14.2 @10  0.14.2 @40  0.14.3 @10  0.14.3 '
+                             '@40\n'
+                             'build 10 slides (s)             35.7       284.5         4.4        '
+                             '75.5\n'
+                             'add_textbox                     22.9       172.2         0.1         '
+                             '0.1\n'
+                             'fill.solid                     117.3       448.9         0.0         '
+                             '0.0\n'
+                             'fill.background                118.3       458.4         0.0         '
+                             '0.0\n'
+                             'alt_text                        98.7       406.0         0.1         '
+                             '0.1\n'
+                             'left                           111.1       460.8         0.0         '
+                             '0.0\n'
+                             'replace_xml                    128.0       511.3         0.0         '
+                             '0.0\n'
+                             'cell.fill.background            47.4       177.4        46.5       '
+                             '167.5\n'
+                             'add_run                         19.5       216.7        18.8       '
+                             '145.4\n'
+                             'notes_text_frame               122.7       510.4       131.0       '
+                             '452.7\n'
+                             'shapes.remove                  127.6       535.2       136.1       '
+                             '480.0\n'
+                             'add_slide                       17.4       187.0        18.1       '
+                             '148.8\n'
+                             '```\n'
+                             '\n'
+                             '## Causes found in the code (a57be365)\n'
+                             '\n'
+                             'Two whole-deck steps, which many calls take both of.\n'
+                             '\n'
+                             '**1. The binding copies the deck and rebuilds the owner inventory of '
+                             'every slide** (the 52 calls that grow with the\n'
+                             'shapes, and the binding side of most of the others). 79 call sites '
+                             'in `crates/rpptx-py/src` do\n'
+                             '`let mut candidate = presentation.inner.clone()`, edit the '
+                             'candidate, then `prepare_owners(&candidate, ...)` and\n'
+                             '`publish_owners`:\n'
+                             '\n'
+                             '- `Presentation::clone()` copies every part: `OpcPackage.parts` is a '
+                             '`HashMap<String, Vec<u8>>`\n'
+                             '  (`crates/oxml-opc/src/package.rs:75`), and `MediaStore` keeps a '
+                             'second copy of each medium\n'
+                             '  (`crates/rpptx/src/lib.rs:2718`);\n'
+                             '- `owner_addresses(candidate)` '
+                             '(`crates/rpptx-py/src/presentation.rs:2774`) walks every shape, text '
+                             'body, paragraph,\n'
+                             '  run and cell of every slide, layout and master;\n'
+                             '- `finish_prepare_owners` (`presentation.rs:3357`) matches each '
+                             'survival proof with a linear search over all owners\n'
+                             '  (`self.owners.iter().find(...)` at 3387, '
+                             '`next.iter().position(...)` just below, `retained.iter().find(...)` '
+                             'for each\n'
+                             '  address at 3534). Most callers pass a proof for every owner of the '
+                             'deck (`unchanged_owners()`, `presentation.rs:4199`,\n'
+                             '  or the variants that remap one slide), so the step is quadratic in '
+                             'the number of owners: `add_slide` and `add_run`\n'
+                             '  go up about 8 times from 10 to 40 slides.\n'
+                             '\n'
+                             'Examples: `Paragraph.add_run` (`text.rs:1049`), '
+                             '`SlideCollection.add_slide` (`slide.rs:1355`), `Slide.notes_slide`\n'
+                             '(`slide.rs:682`), `ShapeCollection.remove` (`shape.rs:2348`), '
+                             '`SlideCollection.remove` (`slide.rs:1532`),\n'
+                             '`write_fill` for every target but a shape (`dml.rs:198`), '
+                             '`replace_xml` unless `prove_local_shape_xml` accepts the\n'
+                             'change (`presentation.rs:2415`, `4012`): a name, alt text or '
+                             'geometry change only.\n'
+                             '\n'
+                             '**2. The native crate commits by rewriting and reparsing the whole '
+                             'package** (the 98 + 9 calls that grow with the\n'
+                             'package). `Presentation::commit_candidate` '
+                             '(`crates/rpptx/src/lib.rs:8468`) and `commit_owned_parts` '
+                             '(`lib.rs:6694`)\n'
+                             'copy the package again and serialize its modelled parts '
+                             '(`staged_package`, 4210), write the whole ZIP with every part\n'
+                             'deflated again, media included (`package.write_to`), then parse it '
+                             'all back (`Self::from_bytes`, which also rescans\n'
+                             'and hashes every medium). 53 call sites use them, after a `let mut '
+                             'staged = self.clone()`: among them `remove_slide` (8487), '
+                             '`remove_shape_at` (11819), `set_notes_text` when\n'
+                             'the slide has no notes yet (8531), `replace_picture_image_at` '
+                             '(11662), `set_fill_at` for any owner but a slide shape\n'
+                             '(11367), `replace_checked_owner_xml` when `assign_local_owner_xml` '
+                             'declines (6175), comments, properties, layouts and\n'
+                             'themes. The ZIP round trip is the 22 ms per MB above. Calls such as '
+                             '`ShapeCollection.remove`, `SlideCollection.remove`,\n'
+                             'a first `notes_slide` and a table cell fill pay both steps, with '
+                             'three copies of the deck.\n'
+                             '\n'
+                             'The fast paths 0.14.3 added (`prepare_local_property`, '
+                             '`prepare_appended_textbox`, `prepare_shape_xml` in the binding;\n'
+                             '`local_shape_fill`, `assign_local_owner_xml` in the crate) show that '
+                             'an edit can stay local; each covers one call.\n'
+                             '\n'
+                             '## Expected\n'
+                             '\n'
+                             'Each call costs a time independent of the rest of the package, as '
+                             'with python-pptx: an edit touches its element and,\n'
+                             'for a picture or a slide, its own part and relationships. A fix of '
+                             'the two steps rather than more fast paths, for\n'
+                             'example:\n'
+                             '\n'
+                             '- index the owners by generation and the proofs by destination, so '
+                             'that `finish_prepare_owners` is linear, and rebuild\n'
+                             '  only the inventory of the slide or part an edit touches;\n'
+                             '- validate a native candidate on the parts it changed, without '
+                             'writing and reading back the whole ZIP, and share the\n'
+                             '  part bytes (`Arc<[u8]>` or similar) so that a candidate copy does '
+                             'not copy the media;\n'
+                             '- a test that times each public mutating call in decks of N and 4N '
+                             'slides and fails when the ratio is far above 1, so\n'
+                             '  that the family stays closed (the scan above is one).\n'
+                             '\n'
+                             '## In a real use\n'
+                             '\n'
+                             'A deck builder (about 80 slides, 1,000 shapes, 50 pictures, 21 MB) '
+                             'ported from python-pptx: building the deck takes\n'
+                             '902 s with rpptx 0.14.3 and 106 s with python-pptx (figure rendering '
+                             'included in both); updating it (52 pictures\n'
+                             'replaced, tables rewritten) takes 89 s with rpptx 0.14.3, 87.5 s of '
+                             'them in `replace_image`, and 1.4 s with python-pptx.\n'
+                             '\n'
+                             '## Reproductions\n'
+                             '\n'
+                             'Both need `rpptx`, `numpy` and `pillow` and write nothing outside a '
+                             'temporary folder.\n'
+                             '`python shape_calls.py 10 40` takes about 3 minutes, the default 10, '
+                             '40 and 80 slides about 30 (40 with `--media`);\n'
+                             '`python package_calls.py` about a minute.\n'
+                             '\n'
+                             '<details><summary>shape_calls.py</summary>\n'
+                             '\n'
+                             '```python\n'
+                             '"""rpptx: per-call cost of shape-level edits as one in-memory deck '
+                             'grows (neutral, synthetic deck).\n'
+                             '\n'
+                             '    python shape_calls.py [--media] [SLIDES ...]   # 10, 40 and 80 '
+                             'slides by default\n'
+                             '\n'
+                             'Without --media, slides of text boxes, autoshapes and a table; with '
+                             'it, also a picture and speaker notes a slide.\n'
+                             '\n'
+                             'The issue 389 build (slides of 25 text boxes with an alt text and 12 '
+                             'autoshapes with a solid fill) plus a 4x4 table a\n'
+                             'slide, grown in one Presentation. With --media each slide also holds '
+                             'a random-noise PNG of about 270 KB (it does not\n'
+                             'compress) and a notes slide. At each size, each call below is timed '
+                             '10 times on a fresh shape, cell or slide,\n'
+                             'and its mean printed, with the time the last 10 slides took to '
+                             'build. Every timed call changes something: the\n'
+                             'same call repeated on an unchanged target returns early and would '
+                             'measure nothing.\n'
+                             '"""\n'
+                             '\n'
+                             'import argparse\n'
+                             'import io\n'
+                             'import time\n'
+                             '\n'
+                             'import numpy as np\n'
+                             'import rpptx\n'
+                             'from PIL import Image\n'
+                             'from rpptx import Inches\n'
+                             'from rpptx.dml.color import RGBColor\n'
+                             'from rpptx.enum.shapes import MSO_SHAPE\n'
+                             '\n'
+                             '\n'
+                             'def png(seed: int, side: int) -> bytes:\n'
+                             '    rng = np.random.default_rng(seed)\n'
+                             '    buffer = io.BytesIO()\n'
+                             '    Image.fromarray(rng.integers(0, 255, (side, side, 3), '
+                             'dtype=np.uint8)).save(buffer, format="PNG")\n'
+                             '    return buffer.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def add_content(prs, layout, index: int, media: bool) -> None:\n'
+                             '    slide = prs.slides.add_slide(layout)\n'
+                             '    for box_index in range(25):\n'
+                             '        box = slide.shapes.add_textbox(Inches(0.2 + 0.5 * (box_index '
+                             '% 5)), Inches(0.2 + 0.5 * (box_index // 5)), Inches(2), '
+                             'Inches(0.4))\n'
+                             '        box.text_frame.text = f"text {box_index}"\n'
+                             '        box.alt_text = f"tag {box_index}"\n'
+                             '    for shape_index in range(12):\n'
+                             '        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(4 '
+                             '+ 0.4 * shape_index), Inches(4), Inches(0.3), Inches(0.3))\n'
+                             '        shape.fill.solid()\n'
+                             '        shape.fill.fore_color.rgb = RGBColor(0x1F, 0x3A, 0x5F)\n'
+                             '    table = slide.shapes.add_table(4, 4, Inches(0.5), Inches(5), '
+                             'Inches(6), Inches(1.5)).table\n'
+                             '    for row in range(4):\n'
+                             '        for column in range(4):\n'
+                             '            table.cell(row, column).text_frame.text = '
+                             'f"{row}.{column}"\n'
+                             '    if media:\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(index, 300)), '
+                             'Inches(7), Inches(0.5), Inches(2.5), Inches(2.5))\n'
+                             '        slide.notes_slide.notes_text_frame.text = f"notes {index}"\n'
+                             '\n'
+                             '\n'
+                             'def mean(call, count: int = 10) -> float:\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index in range(count):\n'
+                             '        call(index)\n'
+                             '    return (time.perf_counter() - start) / count * 1000\n'
+                             '\n'
+                             '\n'
+                             'def probe(prs, layout) -> dict[str, float]:\n'
+                             '    slide = prs.slides.add_slide(layout)\n'
+                             '    shapes = [slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1), '
+                             'Inches(1), Inches(1), Inches(1)) for _ in range(10)]\n'
+                             '    for shape in shapes:\n'
+                             '        shape.text_frame.text = "a"\n'
+                             '    boxes = [slide.shapes.add_textbox(Inches(1), Inches(3), '
+                             'Inches(2), Inches(0.4)) for _ in range(10)]\n'
+                             '    table = slide.shapes.add_table(4, 4, Inches(1), Inches(5), '
+                             'Inches(3), Inches(1)).table\n'
+                             '    small = [png(1_000 + index, 32) for index in range(20)]\n'
+                             '    pictures = []\n'
+                             '    fresh = [prs.slides.add_slide(layout) for _ in range(10)]\n'
+                             '    added = []\n'
+                             '    cell = lambda i: table.cell(i // 4, i % 4)  # noqa: E731, ten '
+                             'distinct cells\n'
+                             '    results = {\n'
+                             '        "add_textbox": mean(lambda i: '
+                             'slide.shapes.add_textbox(Inches(5), Inches(5), Inches(1), '
+                             'Inches(0.4))),\n'
+                             '        "add_shape": mean(lambda i: '
+                             'slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(5), Inches(1), '
+                             'Inches(1), Inches(1))),\n'
+                             '        "add_picture": mean(lambda i: '
+                             'pictures.append(slide.shapes.add_picture(io.BytesIO(small[i]), '
+                             'Inches(6), Inches(1)))),\n'
+                             '        "text_frame.text": mean(lambda i: '
+                             'setattr(boxes[i].text_frame, "text", "b")),\n'
+                             '        "cell.text_frame.text": mean(lambda i: '
+                             'setattr(cell(i).text_frame, "text", "b")),\n'
+                             '        "fill.solid": mean(lambda i: shapes[i].fill.solid()),\n'
+                             '        "fore_color.rgb": mean(lambda i: '
+                             'setattr(shapes[i].fill.fore_color, "rgb", RGBColor(0x1F, 0x3A, '
+                             '0x5F))),\n'
+                             '        "fill.background": mean(lambda i: '
+                             'shapes[i].fill.background()),\n'
+                             '        "line.fill.background": mean(lambda i: '
+                             'shapes[i].line.fill.background()),\n'
+                             '        "cell.fill.solid": mean(lambda i: cell(i).fill.solid()),\n'
+                             '        "cell.fill.background": mean(lambda i: '
+                             'cell(i).fill.background()),\n'
+                             '        "alt_text": mean(lambda i: setattr(shapes[i], "alt_text", '
+                             '"x")),\n'
+                             '        "left": mean(lambda i: setattr(shapes[i], "left", '
+                             'Inches(2))),\n'
+                             '        "replace_xml (same XML)": mean(lambda i: '
+                             'shapes[i].element.replace_xml(shapes[i].element.xml)),\n'
+                             '        "replace_xml (new text)": mean(lambda i: '
+                             'shapes[i].element.replace_xml(shapes[i].element.xml.replace(">a<", '
+                             '">c<"))),\n'
+                             '        "add_run": mean(lambda i: '
+                             'boxes[i].text_frame.paragraphs[0].add_run()),\n'
+                             '        "notes_text_frame": mean(lambda i: '
+                             'fresh[i].notes_slide.notes_text_frame),\n'
+                             '        "replace_image": mean(lambda i: '
+                             'pictures[i].replace_image(io.BytesIO(small[10 + i]))),\n'
+                             '        "shapes.remove": mean(lambda i: '
+                             'slide.shapes.remove(shapes[i])),\n'
+                             '        "add_slide": mean(lambda i: '
+                             'added.append(prs.slides.add_slide(layout))),\n'
+                             '        "slides.remove": mean(lambda i: '
+                             'prs.slides.remove(added[i])),\n'
+                             '    }\n'
+                             '    for extra in [slide, *fresh]:\n'
+                             '        prs.slides.remove(extra)\n'
+                             '    return results\n'
+                             '\n'
+                             '\n'
+                             'parser = argparse.ArgumentParser()\n'
+                             'parser.add_argument("--media", action="store_true", help="add a '
+                             'picture and speaker notes to each slide")\n'
+                             'parser.add_argument("slides", nargs="*", type=int, default=[10, 40, '
+                             '80], help="deck sizes to probe")\n'
+                             'args = parser.parse_args()\n'
+                             'sizes = args.slides\n'
+                             '\n'
+                             'version = '
+                             '__import__("importlib.metadata").metadata.version("rpptx")\n'
+                             'print("rpptx", version, "- mean ms a call -", "with a picture and '
+                             'notes a slide" if args.media else "no picture, no notes")\n'
+                             'prs = rpptx.Presentation()\n'
+                             'layout = prs.slide_layouts[6]\n'
+                             'rows = {}\n'
+                             'built = 0\n'
+                             'for target in sizes:\n'
+                             '    start = time.perf_counter()\n'
+                             '    while built < target:\n'
+                             '        add_content(prs, layout, built, args.media)\n'
+                             '        built += 1\n'
+                             '        if built == target - 10:\n'
+                             '            start = time.perf_counter()\n'
+                             '    last_ten = time.perf_counter() - start\n'
+                             '    rows[target] = (last_ten, probe(prs, layout))\n'
+                             '    print(f"{target} slides done", flush=True)\n'
+                             '\n'
+                             'names = list(rows[sizes[0]][1])\n'
+                             'print(f"{\'call\':<24}" + "".join(f"{f\'{n} slides\':>12}" for n in '
+                             'rows))\n'
+                             'print(f"{\'build 10 slides (s)\':<24}" + '
+                             '"".join(f"{rows[n][0]:>12.1f}" for n in rows))\n'
+                             'for name in names:\n'
+                             '    print(f"{name:<24}" + "".join(f"{rows[n][1][name]:>12.1f}" for n '
+                             'in rows))\n'
+                             '```\n'
+                             '\n'
+                             '</details>\n'
+                             '\n'
+                             '<details><summary>package_calls.py</summary>\n'
+                             '\n'
+                             '```python\n'
+                             '"""rpptx: cost of replace_image, slides.remove, add_picture and '
+                             'add_slide as a deck grows (neutral, synthetic deck).\n'
+                             '\n'
+                             '    python package_calls.py\n'
+                             '\n'
+                             'Builds decks of N slides, each with one picture (a random-noise PNG '
+                             'of about SIZE_KB, so it does not compress) and a\n'
+                             'few text boxes, saves and reopens them, then times replace_image on '
+                             '5 pictures, slides.remove on 5 slides, add_picture of 5 pictures and '
+                             'add_slide of 5\n'
+                             'slides.\n'
+                             '"""\n'
+                             '\n'
+                             'import io\n'
+                             'import os\n'
+                             'import tempfile\n'
+                             'import time\n'
+                             '\n'
+                             'import numpy as np\n'
+                             'import rpptx\n'
+                             'from PIL import Image\n'
+                             'from rpptx import Inches\n'
+                             '\n'
+                             '\n'
+                             'def png(seed: int, side: int) -> bytes:\n'
+                             '    rng = np.random.default_rng(seed)\n'
+                             '    buffer = io.BytesIO()\n'
+                             '    Image.fromarray(rng.integers(0, 255, (side, side, 3), '
+                             'dtype=np.uint8)).save(buffer, format="PNG")\n'
+                             '    return buffer.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def build(path: str, slides: int, side: int) -> None:\n'
+                             '    prs = rpptx.Presentation()\n'
+                             '    layout = prs.slide_layouts[6]\n'
+                             '    for index in range(slides):\n'
+                             '        slide = prs.slides.add_slide(layout)\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(index, side)), '
+                             'Inches(1), Inches(1), Inches(4), Inches(4))\n'
+                             '        for box in range(10):\n'
+                             '            slide.shapes.add_textbox(Inches(5), Inches(0.5 * box), '
+                             'Inches(3), Inches(0.4)).text_frame.text = f"text {box}"\n'
+                             '    prs.save(path)\n'
+                             '\n'
+                             '\n'
+                             'def timed(path: str, side: int) -> tuple[float, float]:\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    pictures = [shape for slide in list(prs.slides)[:5] for shape in '
+                             'slide.shapes if shape.shape_type == '
+                             'rpptx.enum.shapes.MSO_SHAPE_TYPE.PICTURE]\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index, picture in enumerate(pictures):\n'
+                             '        picture.replace_image(io.BytesIO(png(10_000 + index, '
+                             'side)))\n'
+                             '    replace = (time.perf_counter() - start) / len(pictures)\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    start = time.perf_counter()\n'
+                             '    for slide in list(prs.slides)[:5]:\n'
+                             '        prs.slides.remove(slide)\n'
+                             '    remove = (time.perf_counter() - start) / 5\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    slide = prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index in range(5):\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(20_000 + index, '
+                             'side)), Inches(1), Inches(1), Inches(2), Inches(2))\n'
+                             '    add = (time.perf_counter() - start) / 5\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(5):\n'
+                             '        prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    new_slide = (time.perf_counter() - start) / 5\n'
+                             '    return replace, remove, add, new_slide\n'
+                             '\n'
+                             '\n'
+                             'print("rpptx", '
+                             '__import__("importlib.metadata").metadata.version("rpptx"))\n'
+                             'print(f"{\'slides\':>6} {\'png KB\':>7} {\'deck MB\':>8} '
+                             "{'replace_image s':>16} {'slides.remove s':>16} {'add_picture "
+                             's\':>14} {\'add_slide s\':>12}")\n'
+                             'with tempfile.TemporaryDirectory() as folder:\n'
+                             '    for slides, side in ((10, 300), (40, 300), (80, 300), (40, '
+                             '600)):\n'
+                             '        path = os.path.join(folder, f"deck_{slides}_{side}.pptx")\n'
+                             '        build(path, slides, side)\n'
+                             '        kb = len(png(0, side)) / 1e3\n'
+                             '        replace, remove, add, new_slide = timed(path, side)\n'
+                             '        print(f"{slides:>6} {kb:>7.0f} {os.path.getsize(path) / '
+                             '1e6:>8.1f} {replace:>16.3f} {remove:>16.3f} {add:>14.3f} '
+                             '{new_slide:>12.3f}")\n'
+                             '```\n'
+                             '\n'
+                             '</details>\n',
+                   'kind': 'original issue source fences'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/pptx403-authority-recovery-20261107/original-drivers/issue403_shape_calls.py',
+                   'sha256': 'a3291eff0b369f033e2441b8177093ac57a049826049be5932b01b9a30a7487b',
+                   'source': '"""rpptx: per-call cost of shape-level edits as one in-memory deck '
+                             'grows (neutral, synthetic deck).\n'
+                             '\n'
+                             '    python shape_calls.py [--media] [SLIDES ...]   # 10, 40 and 80 '
+                             'slides by default\n'
+                             '\n'
+                             'Without --media, slides of text boxes, autoshapes and a table; with '
+                             'it, also a picture and speaker notes a slide.\n'
+                             '\n'
+                             'The issue 389 build (slides of 25 text boxes with an alt text and 12 '
+                             'autoshapes with a solid fill) plus a 4x4 table a\n'
+                             'slide, grown in one Presentation. With --media each slide also holds '
+                             'a random-noise PNG of about 270 KB (it does not\n'
+                             'compress) and a notes slide. At each size, each call below is timed '
+                             '10 times on a fresh shape, cell or slide,\n'
+                             'and its mean printed, with the time the last 10 slides took to '
+                             'build. Every timed call changes something: the\n'
+                             'same call repeated on an unchanged target returns early and would '
+                             'measure nothing.\n'
+                             '"""\n'
+                             '\n'
+                             'import argparse\n'
+                             'import io\n'
+                             'import time\n'
+                             '\n'
+                             'import numpy as np\n'
+                             'import rpptx\n'
+                             'from PIL import Image\n'
+                             'from rpptx import Inches\n'
+                             'from rpptx.dml.color import RGBColor\n'
+                             'from rpptx.enum.shapes import MSO_SHAPE\n'
+                             '\n'
+                             '\n'
+                             'def png(seed: int, side: int) -> bytes:\n'
+                             '    rng = np.random.default_rng(seed)\n'
+                             '    buffer = io.BytesIO()\n'
+                             '    Image.fromarray(rng.integers(0, 255, (side, side, 3), '
+                             'dtype=np.uint8)).save(buffer, format="PNG")\n'
+                             '    return buffer.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def add_content(prs, layout, index: int, media: bool) -> None:\n'
+                             '    slide = prs.slides.add_slide(layout)\n'
+                             '    for box_index in range(25):\n'
+                             '        box = slide.shapes.add_textbox(Inches(0.2 + 0.5 * (box_index '
+                             '% 5)), Inches(0.2 + 0.5 * (box_index // 5)), Inches(2), '
+                             'Inches(0.4))\n'
+                             '        box.text_frame.text = f"text {box_index}"\n'
+                             '        box.alt_text = f"tag {box_index}"\n'
+                             '    for shape_index in range(12):\n'
+                             '        shape = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(4 '
+                             '+ 0.4 * shape_index), Inches(4), Inches(0.3), Inches(0.3))\n'
+                             '        shape.fill.solid()\n'
+                             '        shape.fill.fore_color.rgb = RGBColor(0x1F, 0x3A, 0x5F)\n'
+                             '    table = slide.shapes.add_table(4, 4, Inches(0.5), Inches(5), '
+                             'Inches(6), Inches(1.5)).table\n'
+                             '    for row in range(4):\n'
+                             '        for column in range(4):\n'
+                             '            table.cell(row, column).text_frame.text = '
+                             'f"{row}.{column}"\n'
+                             '    if media:\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(index, 300)), '
+                             'Inches(7), Inches(0.5), Inches(2.5), Inches(2.5))\n'
+                             '        slide.notes_slide.notes_text_frame.text = f"notes {index}"\n'
+                             '\n'
+                             '\n'
+                             'def mean(call, count: int = 10) -> float:\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index in range(count):\n'
+                             '        call(index)\n'
+                             '    return (time.perf_counter() - start) / count * 1000\n'
+                             '\n'
+                             '\n'
+                             'def probe(prs, layout) -> dict[str, float]:\n'
+                             '    slide = prs.slides.add_slide(layout)\n'
+                             '    shapes = [slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(1), '
+                             'Inches(1), Inches(1), Inches(1)) for _ in range(10)]\n'
+                             '    for shape in shapes:\n'
+                             '        shape.text_frame.text = "a"\n'
+                             '    boxes = [slide.shapes.add_textbox(Inches(1), Inches(3), '
+                             'Inches(2), Inches(0.4)) for _ in range(10)]\n'
+                             '    table = slide.shapes.add_table(4, 4, Inches(1), Inches(5), '
+                             'Inches(3), Inches(1)).table\n'
+                             '    small = [png(1_000 + index, 32) for index in range(20)]\n'
+                             '    pictures = []\n'
+                             '    fresh = [prs.slides.add_slide(layout) for _ in range(10)]\n'
+                             '    added = []\n'
+                             '    cell = lambda i: table.cell(i // 4, i % 4)  # noqa: E731, ten '
+                             'distinct cells\n'
+                             '    results = {\n'
+                             '        "add_textbox": mean(lambda i: '
+                             'slide.shapes.add_textbox(Inches(5), Inches(5), Inches(1), '
+                             'Inches(0.4))),\n'
+                             '        "add_shape": mean(lambda i: '
+                             'slide.shapes.add_shape(MSO_SHAPE.OVAL, Inches(5), Inches(1), '
+                             'Inches(1), Inches(1))),\n'
+                             '        "add_picture": mean(lambda i: '
+                             'pictures.append(slide.shapes.add_picture(io.BytesIO(small[i]), '
+                             'Inches(6), Inches(1)))),\n'
+                             '        "text_frame.text": mean(lambda i: '
+                             'setattr(boxes[i].text_frame, "text", "b")),\n'
+                             '        "cell.text_frame.text": mean(lambda i: '
+                             'setattr(cell(i).text_frame, "text", "b")),\n'
+                             '        "fill.solid": mean(lambda i: shapes[i].fill.solid()),\n'
+                             '        "fore_color.rgb": mean(lambda i: '
+                             'setattr(shapes[i].fill.fore_color, "rgb", RGBColor(0x1F, 0x3A, '
+                             '0x5F))),\n'
+                             '        "fill.background": mean(lambda i: '
+                             'shapes[i].fill.background()),\n'
+                             '        "line.fill.background": mean(lambda i: '
+                             'shapes[i].line.fill.background()),\n'
+                             '        "cell.fill.solid": mean(lambda i: cell(i).fill.solid()),\n'
+                             '        "cell.fill.background": mean(lambda i: '
+                             'cell(i).fill.background()),\n'
+                             '        "alt_text": mean(lambda i: setattr(shapes[i], "alt_text", '
+                             '"x")),\n'
+                             '        "left": mean(lambda i: setattr(shapes[i], "left", '
+                             'Inches(2))),\n'
+                             '        "replace_xml (same XML)": mean(lambda i: '
+                             'shapes[i].element.replace_xml(shapes[i].element.xml)),\n'
+                             '        "replace_xml (new text)": mean(lambda i: '
+                             'shapes[i].element.replace_xml(shapes[i].element.xml.replace(">a<", '
+                             '">c<"))),\n'
+                             '        "add_run": mean(lambda i: '
+                             'boxes[i].text_frame.paragraphs[0].add_run()),\n'
+                             '        "notes_text_frame": mean(lambda i: '
+                             'fresh[i].notes_slide.notes_text_frame),\n'
+                             '        "replace_image": mean(lambda i: '
+                             'pictures[i].replace_image(io.BytesIO(small[10 + i]))),\n'
+                             '        "shapes.remove": mean(lambda i: '
+                             'slide.shapes.remove(shapes[i])),\n'
+                             '        "add_slide": mean(lambda i: '
+                             'added.append(prs.slides.add_slide(layout))),\n'
+                             '        "slides.remove": mean(lambda i: '
+                             'prs.slides.remove(added[i])),\n'
+                             '    }\n'
+                             '    for extra in [slide, *fresh]:\n'
+                             '        prs.slides.remove(extra)\n'
+                             '    return results\n'
+                             '\n'
+                             '\n'
+                             'parser = argparse.ArgumentParser()\n'
+                             'parser.add_argument("--media", action="store_true", help="add a '
+                             'picture and speaker notes to each slide")\n'
+                             'parser.add_argument("slides", nargs="*", type=int, default=[10, 40, '
+                             '80], help="deck sizes to probe")\n'
+                             'args = parser.parse_args()\n'
+                             'sizes = args.slides\n'
+                             '\n'
+                             'version = '
+                             '__import__("importlib.metadata").metadata.version("rpptx")\n'
+                             'print("rpptx", version, "- mean ms a call -", "with a picture and '
+                             'notes a slide" if args.media else "no picture, no notes")\n'
+                             'prs = rpptx.Presentation()\n'
+                             'layout = prs.slide_layouts[6]\n'
+                             'rows = {}\n'
+                             'built = 0\n'
+                             'for target in sizes:\n'
+                             '    start = time.perf_counter()\n'
+                             '    while built < target:\n'
+                             '        add_content(prs, layout, built, args.media)\n'
+                             '        built += 1\n'
+                             '        if built == target - 10:\n'
+                             '            start = time.perf_counter()\n'
+                             '    last_ten = time.perf_counter() - start\n'
+                             '    rows[target] = (last_ten, probe(prs, layout))\n'
+                             '    print(f"{target} slides done", flush=True)\n'
+                             '\n'
+                             'names = list(rows[sizes[0]][1])\n'
+                             'print(f"{\'call\':<24}" + "".join(f"{f\'{n} slides\':>12}" for n in '
+                             'rows))\n'
+                             'print(f"{\'build 10 slides (s)\':<24}" + '
+                             '"".join(f"{rows[n][0]:>12.1f}" for n in rows))\n'
+                             'for name in names:\n'
+                             '    print(f"{name:<24}" + "".join(f"{rows[n][1][name]:>12.1f}" for n '
+                             'in rows))\n',
+                   'kind': 'python'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/pptx403-authority-recovery-20261107/original-drivers/issue403_package_calls.py',
+                   'sha256': '6810c7ab9269f86d789ccc3d8b75ffd5baa1999cefbe1ac45d61c31325d35594',
+                   'source': '"""rpptx: cost of replace_image, slides.remove, add_picture and '
+                             'add_slide as a deck grows (neutral, synthetic deck).\n'
+                             '\n'
+                             '    python package_calls.py\n'
+                             '\n'
+                             'Builds decks of N slides, each with one picture (a random-noise PNG '
+                             'of about SIZE_KB, so it does not compress) and a\n'
+                             'few text boxes, saves and reopens them, then times replace_image on '
+                             '5 pictures, slides.remove on 5 slides, add_picture of 5 pictures and '
+                             'add_slide of 5\n'
+                             'slides.\n'
+                             '"""\n'
+                             '\n'
+                             'import io\n'
+                             'import os\n'
+                             'import tempfile\n'
+                             'import time\n'
+                             '\n'
+                             'import numpy as np\n'
+                             'import rpptx\n'
+                             'from PIL import Image\n'
+                             'from rpptx import Inches\n'
+                             '\n'
+                             '\n'
+                             'def png(seed: int, side: int) -> bytes:\n'
+                             '    rng = np.random.default_rng(seed)\n'
+                             '    buffer = io.BytesIO()\n'
+                             '    Image.fromarray(rng.integers(0, 255, (side, side, 3), '
+                             'dtype=np.uint8)).save(buffer, format="PNG")\n'
+                             '    return buffer.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def build(path: str, slides: int, side: int) -> None:\n'
+                             '    prs = rpptx.Presentation()\n'
+                             '    layout = prs.slide_layouts[6]\n'
+                             '    for index in range(slides):\n'
+                             '        slide = prs.slides.add_slide(layout)\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(index, side)), '
+                             'Inches(1), Inches(1), Inches(4), Inches(4))\n'
+                             '        for box in range(10):\n'
+                             '            slide.shapes.add_textbox(Inches(5), Inches(0.5 * box), '
+                             'Inches(3), Inches(0.4)).text_frame.text = f"text {box}"\n'
+                             '    prs.save(path)\n'
+                             '\n'
+                             '\n'
+                             'def timed(path: str, side: int) -> tuple[float, float]:\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    pictures = [shape for slide in list(prs.slides)[:5] for shape in '
+                             'slide.shapes if shape.shape_type == '
+                             'rpptx.enum.shapes.MSO_SHAPE_TYPE.PICTURE]\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index, picture in enumerate(pictures):\n'
+                             '        picture.replace_image(io.BytesIO(png(10_000 + index, '
+                             'side)))\n'
+                             '    replace = (time.perf_counter() - start) / len(pictures)\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    start = time.perf_counter()\n'
+                             '    for slide in list(prs.slides)[:5]:\n'
+                             '        prs.slides.remove(slide)\n'
+                             '    remove = (time.perf_counter() - start) / 5\n'
+                             '    prs = rpptx.Presentation(path)\n'
+                             '    slide = prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    start = time.perf_counter()\n'
+                             '    for index in range(5):\n'
+                             '        slide.shapes.add_picture(io.BytesIO(png(20_000 + index, '
+                             'side)), Inches(1), Inches(1), Inches(2), Inches(2))\n'
+                             '    add = (time.perf_counter() - start) / 5\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(5):\n'
+                             '        prs.slides.add_slide(prs.slide_layouts[6])\n'
+                             '    new_slide = (time.perf_counter() - start) / 5\n'
+                             '    return replace, remove, add, new_slide\n'
+                             '\n'
+                             '\n'
+                             'print("rpptx", '
+                             '__import__("importlib.metadata").metadata.version("rpptx"))\n'
+                             'print(f"{\'slides\':>6} {\'png KB\':>7} {\'deck MB\':>8} '
+                             "{'replace_image s':>16} {'slides.remove s':>16} {'add_picture "
+                             's\':>14} {\'add_slide s\':>12}")\n'
+                             'with tempfile.TemporaryDirectory() as folder:\n'
+                             '    for slides, side in ((10, 300), (40, 300), (80, 300), (40, '
+                             '600)):\n'
+                             '        path = os.path.join(folder, f"deck_{slides}_{side}.pptx")\n'
+                             '        build(path, slides, side)\n'
+                             '        kb = len(png(0, side)) / 1e3\n'
+                             '        replace, remove, add, new_slide = timed(path, side)\n'
+                             '        print(f"{slides:>6} {kb:>7.0f} {os.path.getsize(path) / '
+                             '1e6:>8.1f} {replace:>16.3f} {remove:>16.3f} {add:>14.3f} '
+                             '{new_slide:>12.3f}")\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'Both exact original shape and package scripts. Preserve all original '
+                            'subject sizes/picture pixels/probe setup/reopens and media creation '
+                            'inside original clocks; no toy3/12 fixture substitution.',
+       'original_gate': 'F267: all248catalogue large<2small+5ms at5/20; preserve89nongrowing '
+                        'controls and8whole-deck meaning exclusions. Originalshape10/40/80with '
+                        'andwithoutmedia, mean10; package mean5. Each40/80timededit '
+                        'unit_ms<2*samepayload10baseline_ms+5. Additional10slide600payloadbaseline '
+                        'required for original40slide600case; original40case stays printed. '
+                        'Originalscript arithmetic/PNG-inside-clock remains unchanged.',
+       'custody': 'Actual recovery source pinned. Count fixtures are counterparts, not the '
+                  'unreduced reporter. Exact stdout rows not all hard assertions.',
+       'existing_tracked_carriers': ['crates/rpptx-py/tests/test_documented_examples.py:12188 '
+                                     'test_issue403_shape_edits_do_the_same_inventory_work_at_n_and_4n_slides',
+                                     'crates/rpptx-py/tests/test_documented_examples.py:12240 '
+                                     'test_issue403_package_edits_do_the_same_commit_work_at_n_and_4n_slides',
+                                     'crates/rpptx/src/lib.rs:35431 '
+                                     'issue403_a_clone_shares_records_and_bytes_until_an_edit_copies_one',
+                                     'crates/rpptx/src/lib.rs:36324 '
+                                     'issue403_a_commit_reuses_unchanged_records_and_keeps_edits_made_in_place'],
+       'final_numeric_destination': 'crates/rpptx-py/tests/test_documented_examples.py::test_f295_original_issue403',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 407: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/performance-authority-recovery-20261107/issue-407-body.md',
+                   'sha256': 'e90e6dad452e4402e9bbeee0d261af376dd01240caf223bb16fdfc3713c9154b',
+                   'source': 'Follow-up of #389 (closed in 0.16.3; #403 is its rpptx counterpart). '
+                             'On main `a57be365` (rdocx 0.16.3), one `Paragraph.xml`, '
+                             '`insert_paragraph` or `remove_content` costs a time in proportion to '
+                             "the bytes of the document's body, whatever the element read or "
+                             "edited. #389's script passes on 0.16.3, but it measures bodies of "
+                             'one-word paragraphs (50 against 800), whose XML stays small. With '
+                             'paragraphs as editors write them, several runs each carrying its run '
+                             'properties (Google Docs writes them in full on every run), the cost '
+                             'of a call grows tenfold when the body does.\n'
+                             '\n'
+                             '| Call | 100 paragraphs (241 kB of `document.xml`) | 1000 paragraphs '
+                             '(2.4 MB) | Expected |\n'
+                             '|---|---|---|---|\n'
+                             '| `Paragraph.xml` of the same paragraph | 12.9 ms | 126.8 ms | a '
+                             'cost in proportion to the paragraph, as #389 expects |\n'
+                             '| `insert_paragraph(10, "x")` | 44.4 ms | 466.5 ms | the same |\n'
+                             '| `remove_content(10)` | 37.4 ms | 394.4 ms | the same |\n'
+                             '\n'
+                             'Reading the XML of every paragraph of such a document is therefore '
+                             'quadratic. `remove_content_range` and `insert_document` (one call '
+                             'for many blocks) are a way out for structural edits; nothing is for '
+                             'reading the XML of many paragraphs.\n'
+                             '\n'
+                             'The script builds its own input (body paragraphs of 6 runs, each '
+                             'with the run properties Google Docs writes), prints the cost per '
+                             'call in a small and a large body (the same paragraph read, the same '
+                             'edit) and prints FAIL when the large one is more than 3 times the '
+                             'small one. It exits 1 while a case fails. Output on main `a57be365`, '
+                             'macOS arm64 (Apple M3 Max), release build:\n'
+                             '\n'
+                             '```text\n'
+                             'rdocx 0.16.3\n'
+                             'document.xml: 241042 and 2410942 bytes (100 and 1000 paragraphs of 6 '
+                             'runs)\n'
+                             'FAIL Paragraph.xml: 12.9 ms with 100 paragraphs, 126.8 ms with 1000\n'
+                             'FAIL insert_paragraph: 44.4 ms with 100 paragraphs, 466.5 ms with '
+                             '1000\n'
+                             'FAIL remove_content: 37.4 ms with 100 paragraphs, 394.4 ms with '
+                             '1000\n'
+                             '```\n'
+                             '\n'
+                             '<details><summary>Repro script (builds its own input, exits 1 while '
+                             'a case fails)</summary>\n'
+                             '\n'
+                             '```python\n'
+                             '"""rdocx: one Paragraph.xml, insert_paragraph or remove_content '
+                             "costs a time that grows with the size of the document's\n"
+                             'XML (its body), not with the element. Builds its own input: body '
+                             'paragraphs whose runs carry the verbose run\n'
+                             'properties Google Docs writes on every run.\n'
+                             '\n'
+                             'Prints the cost per call in a small and a large body (the same '
+                             'paragraph read, the same edit), and FAIL when the large\n'
+                             'one is more than 3 times the small one. Exits 1 if any case fails.\n'
+                             '"""\n'
+                             '\n'
+                             'import importlib.metadata\n'
+                             'import io\n'
+                             'import sys\n'
+                             'import time\n'
+                             'import zipfile\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'RATIO = 3.0\n'
+                             'RPR = (\n'
+                             '    \'<w:rPr><w:rFonts w:ascii="Arial" w:cs="Arial" '
+                             'w:eastAsia="Arial" w:hAnsi="Arial"/><w:b w:val="0"/>\'\n'
+                             '    \'<w:i w:val="0"/><w:smallCaps w:val="0"/><w:strike '
+                             'w:val="0"/><w:color w:val="000000"/><w:sz w:val="20"/>\'\n'
+                             '    \'<w:szCs w:val="20"/><w:u w:val="none"/><w:shd w:fill="auto" '
+                             'w:val="clear"/><w:vertAlign w:val="baseline"/>\'\n'
+                             '    \'<w:rtl w:val="0"/></w:rPr>\'\n'
+                             ')\n'
+                             '\n'
+                             '\n'
+                             'def build(paragraphs: int) -> rdocx.Document:\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("first")\n'
+                             '    z = zipfile.ZipFile(io.BytesIO(doc.to_bytes()))\n'
+                             '    parts = {i.filename: z.read(i.filename) for i in z.infolist()}\n'
+                             '    xml = parts["word/document.xml"].decode()\n'
+                             '    body = "".join(\n'
+                             '        f"<w:p>{\'\'.join(f\'<w:r>{RPR}<w:t '
+                             'xml:space=\\"preserve\\">run {k} of paragraph {i} </w:t></w:r>\' for '
+                             'k in range(6))}</w:p>"\n'
+                             '        for i in range(paragraphs)\n'
+                             '    )\n'
+                             '    at = xml.index("<w:sectPr")\n'
+                             '    parts["word/document.xml"] = (xml[:at] + body + '
+                             'xml[at:]).encode()\n'
+                             '    out = io.BytesIO()\n'
+                             '    with zipfile.ZipFile(out, "w") as archive:\n'
+                             '        for name, data in parts.items():\n'
+                             '            archive.writestr(name, data)\n'
+                             '    return rdocx.Document.from_bytes(out.getvalue())\n'
+                             '\n'
+                             '\n'
+                             'def per_call(op, n=3):\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(n):\n'
+                             '        op()\n'
+                             '    return (time.perf_counter() - start) / n * 1000\n'
+                             '\n'
+                             '\n'
+                             'def costs(doc):\n'
+                             '    p = doc.paragraphs[20]\n'
+                             '    return {\n'
+                             '        "Paragraph.xml": per_call(lambda: p.xml),\n'
+                             '        "insert_paragraph": per_call(lambda: '
+                             'doc.insert_paragraph(10, "x")),\n'
+                             '        "remove_content": per_call(lambda: doc.remove_content(10)),\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             'print("rdocx", importlib.metadata.version("rdocx"))\n'
+                             'small, large = build(100), build(1000)\n'
+                             'sizes = '
+                             '[len(zipfile.ZipFile(io.BytesIO(d.to_bytes())).read("word/document.xml")) '
+                             'for d in (small, large)]\n'
+                             'print(f"document.xml: {sizes[0]} and {sizes[1]} bytes (100 and 1000 '
+                             'paragraphs of 6 runs)")\n'
+                             'a, b = costs(small), costs(large)\n'
+                             'failed = False\n'
+                             'for name in a:\n'
+                             '    bad = b[name] > RATIO * max(a[name], 1.0)\n'
+                             '    failed |= bad\n'
+                             '    print(f"{\'FAIL\' if bad else \'PASS\'} {name}: {a[name]:.1f} ms '
+                             'with 100 paragraphs, {b[name]:.1f} ms with 1000")\n'
+                             'sys.exit(1 if failed else 0)\n'
+                             '```\n'
+                             '\n'
+                             '</details>\n',
+                   'kind': 'original issue source fences'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96-final-evidence/performance-authority-recovery-20261107/original-drivers/issue407_original.py',
+                   'sha256': '164051552d774912ec12c0ea7958f21f1f3e304f77a25356f83a00790ef4127a',
+                   'source': '"""rdocx: one Paragraph.xml, insert_paragraph or remove_content '
+                             "costs a time that grows with the size of the document's\n"
+                             'XML (its body), not with the element. Builds its own input: body '
+                             'paragraphs whose runs carry the verbose run\n'
+                             'properties Google Docs writes on every run.\n'
+                             '\n'
+                             'Prints the cost per call in a small and a large body (the same '
+                             'paragraph read, the same edit), and FAIL when the large\n'
+                             'one is more than 3 times the small one. Exits 1 if any case fails.\n'
+                             '"""\n'
+                             '\n'
+                             'import importlib.metadata\n'
+                             'import io\n'
+                             'import sys\n'
+                             'import time\n'
+                             'import zipfile\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'RATIO = 3.0\n'
+                             'RPR = (\n'
+                             '    \'<w:rPr><w:rFonts w:ascii="Arial" w:cs="Arial" '
+                             'w:eastAsia="Arial" w:hAnsi="Arial"/><w:b w:val="0"/>\'\n'
+                             '    \'<w:i w:val="0"/><w:smallCaps w:val="0"/><w:strike '
+                             'w:val="0"/><w:color w:val="000000"/><w:sz w:val="20"/>\'\n'
+                             '    \'<w:szCs w:val="20"/><w:u w:val="none"/><w:shd w:fill="auto" '
+                             'w:val="clear"/><w:vertAlign w:val="baseline"/>\'\n'
+                             '    \'<w:rtl w:val="0"/></w:rPr>\'\n'
+                             ')\n'
+                             '\n'
+                             '\n'
+                             'def build(paragraphs: int) -> rdocx.Document:\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("first")\n'
+                             '    z = zipfile.ZipFile(io.BytesIO(doc.to_bytes()))\n'
+                             '    parts = {i.filename: z.read(i.filename) for i in z.infolist()}\n'
+                             '    xml = parts["word/document.xml"].decode()\n'
+                             '    body = "".join(\n'
+                             '        f"<w:p>{\'\'.join(f\'<w:r>{RPR}<w:t '
+                             'xml:space=\\"preserve\\">run {k} of paragraph {i} </w:t></w:r>\' for '
+                             'k in range(6))}</w:p>"\n'
+                             '        for i in range(paragraphs)\n'
+                             '    )\n'
+                             '    at = xml.index("<w:sectPr")\n'
+                             '    parts["word/document.xml"] = (xml[:at] + body + '
+                             'xml[at:]).encode()\n'
+                             '    out = io.BytesIO()\n'
+                             '    with zipfile.ZipFile(out, "w") as archive:\n'
+                             '        for name, data in parts.items():\n'
+                             '            archive.writestr(name, data)\n'
+                             '    return rdocx.Document.from_bytes(out.getvalue())\n'
+                             '\n'
+                             '\n'
+                             'def per_call(op, n=3):\n'
+                             '    start = time.perf_counter()\n'
+                             '    for _ in range(n):\n'
+                             '        op()\n'
+                             '    return (time.perf_counter() - start) / n * 1000\n'
+                             '\n'
+                             '\n'
+                             'def costs(doc):\n'
+                             '    p = doc.paragraphs[20]\n'
+                             '    return {\n'
+                             '        "Paragraph.xml": per_call(lambda: p.xml),\n'
+                             '        "insert_paragraph": per_call(lambda: '
+                             'doc.insert_paragraph(10, "x")),\n'
+                             '        "remove_content": per_call(lambda: doc.remove_content(10)),\n'
+                             '    }\n'
+                             '\n'
+                             '\n'
+                             'print("rdocx", importlib.metadata.version("rdocx"))\n'
+                             'small, large = build(100), build(1000)\n'
+                             'sizes = '
+                             '[len(zipfile.ZipFile(io.BytesIO(d.to_bytes())).read("word/document.xml")) '
+                             'for d in (small, large)]\n'
+                             'print(f"document.xml: {sizes[0]} and {sizes[1]} bytes (100 and 1000 '
+                             'paragraphs of 6 runs)")\n'
+                             'a, b = costs(small), costs(large)\n'
+                             'failed = False\n'
+                             'for name in a:\n'
+                             '    bad = b[name] > RATIO * max(a[name], 1.0)\n'
+                             '    failed |= bad\n'
+                             '    print(f"{\'FAIL\' if bad else \'PASS\'} {name}: {a[name]:.1f} ms '
+                             'with 100 paragraphs, {b[name]:.1f} ms with 1000")\n'
+                             'sys.exit(1 if failed else 0)\n',
+                   'kind': 'python'}],
+       'unreduced_subject': 'Original407verbose sixrun RPr at100/1000paragraphs, actualcold '
+                            'insert/remove plus originalcurrent-context histories; '
+                            'catalogue79flat/5linear remain separate, not replaced by simpler1run '
+                            'test.',
+       'original_gate': 'Original primary3calls at100/1000: large<=3*max(small,1ms), eachcost '
+                        'averages3calls, not a minimum. Retainsecondary407singlecall7 median '
+                        'protocol and same<=3*max(small,1ms) rule independently. Catalogue76+3 '
+                        'flat<=1.5small+5ms and5linear<=5small+5ms are separate scopes.',
+       'custody': 'Use actual record_primary407/record_secondary407 history/source, all samples; '
+                  'no new decidingrun now.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:15846 '
+                                     'test_fx268_original407_insert_prepares_one_complete_splice_packet',
+                                     'crates/rdocx/src/document.rs:85496 '
+                                     'issue407_direct_body_reads_and_plain_edits_do_not_grow_with_the_body',
+                                     'crates/rdocx/src/document.rs:84853 '
+                                     'staging_reads_only_the_main_part_blocks_an_edit_changes'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue407',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 437: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/static-review4-facts-1/ISSUE437_BODY.md',
+                   'sha256': 'e71a0db893a2d9c4c1c0625630420736ed82775d947cbde5dd45eba3517ff7f4',
+                   'source': 'Found while comparing rdocx and rpptx with other Office libraries on '
+                             'synthetic tasks, all on main 24af95d3 (v0.16.4, rpptx 0.14.4), Linux '
+                             'x86_64. Each case has a script that prints PASS or FAIL.\n'
+                             '\n'
+                             'The output is right in every case. Only the time grows. The checks '
+                             'are on growth (the ratio of two timings on the same machine), not on '
+                             'absolute times, with generous limits.\n'
+                             '\n'
+                             '| Case | What happens | Expected |\n'
+                             '|---|---|---|\n'
+                             '| 1 | `run.text = ...`, `try_replace_text`, `add_row`, `clone_row` '
+                             'and a cell paragraph setter cost 12 to 54 times more when '
+                             '`styles.xml` grows from 6 KB to 419 KB of unused styles | The cost '
+                             'of an edit does not depend on the size of the styles part (at most '
+                             'x3) |\n'
+                             "| 2 | A setter on a table cell's paragraph or run (`alignment`, "
+                             '`style`, `runs[0].font.size`) costs 12 to 17 times more in row 40 '
+                             'than in row 1, and 6 to 8 times more with 2000 body paragraphs after '
+                             'the table. The same setter on a body paragraph costs nothing '
+                             "measurable | The cost does not depend on the cell's place or on the "
+                             'body (at most x3) |\n'
+                             '| 3 | Filling a table one cell at a time costs time in the square of '
+                             'its cells: the time per call is 4.3 times higher at 120 cells than '
+                             'at 30 | A flat time per call (at most x2), so a time linear in the '
+                             'cells |\n'
+                             '\n'
+                             'Taken together this makes building a long document by filling tables '
+                             'slow. A synthetic 198-page report with tables in every chapter takes '
+                             'about 209 s with rdocx, against under 2 s with other Office '
+                             'libraries. By cProfile, 170 s of a 214 s run go to table cells, '
+                             "already with each chapter built in its own document and each table's "
+                             'cell styles written by one `replace_xml`.\n'
+                             '\n'
+                             '## 1. An edit costs time in proportion to styles.xml\n'
+                             '\n'
+                             "With rdocx's own 6 KB `styles.xml`, `run.text = ...`, "
+                             '`try_replace_text`, `table.add_row()` and `table.clone_row()` take '
+                             '0.5 to 4 ms a call. With 2000 unused paragraph styles added to the '
+                             'same document (419 KB), they take 26 to 53 ms, the body being the '
+                             "same. A cell paragraph's `alignment` goes from 3 ms to 116 ms. "
+                             '`add_paragraph` is not affected. Real templates reach that size: a '
+                             'template that defines every built-in style has a styles part of '
+                             'several hundred KB.\n'
+                             '\n'
+                             'From reading the binding, each of these edits clones the whole '
+                             'document (`Document::clone_for_staging`) and publishes the candidate '
+                             'through `prepare_word_revision`, which enumerates every story owner '
+                             'of the candidate (`word_owner_locations`, `story_owner_snapshots`). '
+                             '`Run.text` also calls `Document::saves_as` first, which saves both '
+                             'packages to compare them. One of these steps reads or rewrites the '
+                             'styles part on every call. We did not pin down which one.\n'
+                             '\n'
+                             'Acceptance criterion: each edit costs at most 3 times more with the '
+                             '419 KB styles part than with the 6 KB one.\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 1: an edit costs time in proportion to styles.xml. The same '
+                             'one-table document is opened with its own\n'
+                             'styles part (6 KB) and with 2000 unused paragraph styles added (419 '
+                             'KB). Each edit should cost about the same in\n'
+                             'both. Builds its own input with rdocx and zipfile."""\n'
+                             'import io, sys, time, zipfile\n'
+                             'import rdocx\n'
+                             '\n'
+                             'LIMIT = 3.0  # allowed ratio between the large and the small styles '
+                             'part\n'
+                             '\n'
+                             '\n'
+                             'def ms(fn, n):\n'
+                             '    t0 = time.perf_counter()\n'
+                             '    for i in range(n):\n'
+                             '        fn(i)\n'
+                             '    return 1000 * (time.perf_counter() - t0) / n\n'
+                             '\n'
+                             '\n'
+                             'def with_styles(data, n):\n'
+                             '    zin, out = zipfile.ZipFile(io.BytesIO(data)), io.BytesIO()\n'
+                             '    extra = "".join(\n'
+                             '        f\'<w:style w:type="paragraph" w:customStyle="1" '
+                             'w:styleId="Extra{i}"><w:name w:val="Extra {i}"/>\'\n'
+                             '        f\'<w:basedOn w:val="Normal"/><w:pPr><w:spacing '
+                             'w:after="{i}"/></w:pPr>\'\n'
+                             '        f\'<w:rPr><w:sz w:val="{20 + i % 10}"/></w:rPr></w:style>\' '
+                             'for i in range(n)).encode()\n'
+                             '    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:\n'
+                             '        for item in zin.infolist():\n'
+                             '            x = zin.read(item.filename)\n'
+                             '            if item.filename == "word/styles.xml":\n'
+                             '                x = x.replace(b"</w:styles>", extra + '
+                             'b"</w:styles>")\n'
+                             '            z.writestr(item, x)\n'
+                             '    return out.getvalue()\n'
+                             '\n'
+                             '\n'
+                             'def document(styles):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("Intro text")\n'
+                             '    table = doc.add_table(3, 6)\n'
+                             '    for r in range(3):\n'
+                             '        for c in range(6):\n'
+                             '            table.cell(r, c).text = f"r{r}c{c}"\n'
+                             '    return rdocx.Document.from_bytes(with_styles(doc.to_bytes(), '
+                             'styles))\n'
+                             '\n'
+                             '\n'
+                             'OPS = {\n'
+                             '    "run.text = ...": lambda d, i: setattr(d.paragraphs[0].runs[0], '
+                             '"text", f"Intro {i}"),\n'
+                             '    "try_replace_text": lambda d, i: d.try_replace_text(f"r0c{i % '
+                             '3}", f"r0c{i % 3}"),\n'
+                             '    "table.add_row()": lambda d, i: d.tables[0].add_row(),\n'
+                             '    "table.clone_row(1)": lambda d, i: d.tables[0].clone_row(1),\n'
+                             '    "cell paragraph alignment": lambda d, i: '
+                             'setattr(d.tables[0].cell(0, 5).paragraphs[0], "alignment", i % 2),\n'
+                             '}\n'
+                             'sizes = '
+                             '[len(zipfile.ZipFile(io.BytesIO(document(n).to_bytes())).read("word/styles.xml")) '
+                             'for n in (0, 2000)]\n'
+                             'print(f"styles.xml: {sizes[0]} bytes, then {sizes[1]} bytes")\n'
+                             'failed = False\n'
+                             'for name, op in OPS.items():\n'
+                             '    small, large = (ms(lambda i: op(d, i), 10) for d in '
+                             '(document(0), document(2000)))\n'
+                             '    ratio = large / small\n'
+                             '    if ratio <= LIMIT:\n'
+                             '        print(f"PASS {name}: {small:.1f} ms, then {large:.1f} ms a '
+                             'call (x{ratio:.1f})")\n'
+                             '    else:\n'
+                             '        failed = True\n'
+                             '        print(f"FAIL {name} grows with styles.xml: got {small:.1f} '
+                             'ms, then {large:.1f} ms a call "\n'
+                             '              f"(x{ratio:.1f}), expected at most x{LIMIT:.0f}")\n'
+                             'sys.exit(1 if failed else 0)\n'
+                             '```\n'
+                             '\n'
+                             'Output on 24af95d3:\n'
+                             '\n'
+                             '```\n'
+                             'styles.xml: 6466 bytes, then 419136 bytes\n'
+                             'FAIL run.text = ... grows with styles.xml: got 1.5 ms, then 52.6 ms '
+                             'a call (x36.0), expected at most x3\n'
+                             'FAIL try_replace_text grows with styles.xml: got 0.5 ms, then 26.6 '
+                             'ms a call (x53.7), expected at most x3\n'
+                             'FAIL table.add_row() grows with styles.xml: got 2.9 ms, then 44.3 ms '
+                             'a call (x15.1), expected at most x3\n'
+                             'FAIL table.clone_row(1) grows with styles.xml: got 3.7 ms, then 46.9 '
+                             'ms a call (x12.6), expected at most x3\n'
+                             'FAIL cell paragraph alignment grows with styles.xml: got 2.9 ms, '
+                             'then 115.8 ms a call (x39.5), expected at most x3\n'
+                             'exit=1\n'
+                             '```\n'
+                             '\n'
+                             "## 2. A setter through a table cell grows with the cell's place and "
+                             'with the body\n'
+                             '\n'
+                             'In a 40 x 6 table, setting `alignment` or `style` on the paragraph '
+                             'of cell (0, 5) takes 11 ms, and on cell (39, 5) 129 ms. '
+                             '`runs[0].font.size` goes from 15 ms to 250 ms. With 2000 body '
+                             'paragraphs after the table, the same `alignment` on cell (0, 5) '
+                             'takes 87 ms. These times are from a quiet run. The output below was '
+                             'measured under heavier load, so its times are about twice as high '
+                             'and the body ratio reads x5.7. The same setter on a body paragraph '
+                             'takes under 0.01 ms. `cell.text` and `cell.vertical_alignment` do '
+                             "not grow with the cell's place but grow with the body.\n"
+                             '\n'
+                             'From reading the code, the cause looks like this. A body paragraph '
+                             'resolves to `ParagraphLocation::Body` and is edited in place through '
+                             '`paragraph_mut`. A cell paragraph resolves to '
+                             '`ParagraphLocation::Cell`, and `ParagraphLocation::edit` calls '
+                             '`Document::cell_paragraph_story_location` on every call. That '
+                             'function clones the document, serializes the whole body with '
+                             '`to_xml`, then walks every table-cell owner of the body in order '
+                             'until it finds the selected cell. For each owner it walks, '
+                             '`modeled_main_cell_route` scans the story owners of the whole body '
+                             "twice more. So one call costs about (cell's place) x (body size). "
+                             '`edit_story_paragraph` then parses the paragraph from its snapshot '
+                             'and writes it back with `replace_story_content`, which clones and '
+                             'flushes the document and reopens the staged package.\n'
+                             '\n'
+                             'Acceptance criterion: each setter costs at most 3 times more on cell '
+                             '(39, 5) than on cell (0, 5), and at most 3 times more with 2000 body '
+                             'paragraphs than without.\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 2: a setter reached through a table cell\'s paragraph or run '
+                             "costs time in proportion to the cell's place\n"
+                             'in the table and to the body around the table. The same setter on a '
+                             'body paragraph is constant. Builds its own\n'
+                             'input with rdocx: a 40 x 6 table, then 2000 body paragraphs after '
+                             'it."""\n'
+                             'import sys, time\n'
+                             'import rdocx\n'
+                             'from rdocx.shared import Pt\n'
+                             '\n'
+                             'LIMIT = 3.0  # allowed ratio between the two sides of each check\n'
+                             '\n'
+                             '\n'
+                             'def ms(fn, n=3):\n'
+                             '    t0 = time.perf_counter()\n'
+                             '    for i in range(n):\n'
+                             '        fn(i)\n'
+                             '    return 1000 * (time.perf_counter() - t0) / n\n'
+                             '\n'
+                             '\n'
+                             'def document(body):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("Intro text")\n'
+                             '    table = doc.add_table(40, 6)\n'
+                             '    for r in range(40):\n'
+                             '        for c in range(6):\n'
+                             '            table.cell(r, c).text = f"r{r}c{c}"\n'
+                             '    for i in range(body):\n'
+                             '        doc.add_paragraph(f"Body paragraph {i} with a few words.")\n'
+                             '    doc.add_style("TT", based_on="Normal", font_size=Pt(9))\n'
+                             '    return doc\n'
+                             '\n'
+                             '\n'
+                             'SETTERS = {\n'
+                             '    "paragraph.alignment": lambda p, i: setattr(p, "alignment", i % '
+                             '2),\n'
+                             '    "paragraph.style": lambda p, i: setattr(p, "style", "TT" if i % '
+                             '2 else "Normal"),\n'
+                             '    "runs[0].font.size": lambda p, i: setattr(p.runs[0].font, '
+                             '"size", Pt(9 + i % 2)),\n'
+                             '}\n'
+                             'failed = False\n'
+                             '\n'
+                             '\n'
+                             'def check(what, small, large):\n'
+                             '    global failed\n'
+                             '    ratio = large / small\n'
+                             '    if ratio <= LIMIT:\n'
+                             '        print(f"PASS {what}: {small:.1f} ms, then {large:.1f} ms '
+                             '(x{ratio:.1f})")\n'
+                             '    else:\n'
+                             '        failed = True\n'
+                             '        print(f"FAIL {what}: got {small:.1f} ms, then {large:.1f} ms '
+                             '(x{ratio:.1f}), expected at most x{LIMIT:.0f}")\n'
+                             '\n'
+                             '\n'
+                             'doc = document(0)\n'
+                             'body = ms(lambda i: setattr(doc.paragraphs[0], "alignment", i % 2), '
+                             '20)\n'
+                             'print(f"body paragraph alignment: {body:.2f} ms a call")\n'
+                             'for name, setter in SETTERS.items():\n'
+                             '    first = ms(lambda i: setter(doc.tables[0].cell(0, '
+                             '5).paragraphs[0], i))\n'
+                             '    last = ms(lambda i: setter(doc.tables[0].cell(39, '
+                             '5).paragraphs[0], i))\n'
+                             '    check(f"{name} in cell (39, 5) against cell (0, 5)", first, '
+                             'last)\n'
+                             '# One untimed call on each document first, so both sides time warm '
+                             'calls.\n'
+                             'ms(lambda i: setattr(doc.tables[0].cell(0, 5).paragraphs[0], '
+                             '"alignment", i % 2), 1)\n'
+                             'alone = ms(lambda i: setattr(doc.tables[0].cell(0, 5).paragraphs[0], '
+                             '"alignment", i % 2))\n'
+                             'big = document(2000)\n'
+                             'ms(lambda i: setattr(big.tables[0].cell(0, 5).paragraphs[0], '
+                             '"alignment", i % 2), 1)\n'
+                             'around = ms(lambda i: setattr(big.tables[0].cell(0, '
+                             '5).paragraphs[0], "alignment", i % 2))\n'
+                             'check("paragraph.alignment in cell (0, 5) with 2000 body paragraphs '
+                             'against none", alone, around)\n'
+                             'sys.exit(1 if failed else 0)\n'
+                             '```\n'
+                             '\n'
+                             'Output on 24af95d3:\n'
+                             '\n'
+                             '```\n'
+                             'body paragraph alignment: 0.00 ms a call\n'
+                             'FAIL paragraph.alignment in cell (39, 5) against cell (0, 5): got '
+                             '20.4 ms, then 213.8 ms (x10.5), expected at most x3\n'
+                             'FAIL paragraph.style in cell (39, 5) against cell (0, 5): got 20.0 '
+                             'ms, then 213.5 ms (x10.7), expected at most x3\n'
+                             'FAIL runs[0].font.size in cell (39, 5) against cell (0, 5): got 26.4 '
+                             'ms, then 416.8 ms (x15.8), expected at most x3\n'
+                             'FAIL paragraph.alignment in cell (0, 5) with 2000 body paragraphs '
+                             'against none: got 17.0 ms, then 97.1 ms (x5.7), expected at most x3\n'
+                             'exit=1\n'
+                             '```\n'
+                             '\n'
+                             '## 3. Filling a table is quadratic in its cells\n'
+                             '\n'
+                             "Because the cost of a cell setter grows with the cell's place (case "
+                             '2), filling a fresh table cell by cell costs time in the square of '
+                             'its cells. Setting a paragraph style on every cell paragraph takes '
+                             '3.5 ms a call for a 30-cell table and 15.4 ms a call for a 120-cell '
+                             'table: 0.11 s against 1.85 s for the whole table. With body text '
+                             'around the tables, as in a real report, the constant grows too (case '
+                             '2).\n'
+                             '\n'
+                             'Acceptance criterion: the time per call for the 120-cell table is at '
+                             'most 2 times the time per call for the 30-cell table.\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 3: filling a table cell by cell costs time in the square of '
+                             'its cells. A paragraph style is set on every\n'
+                             'cell paragraph of a fresh table, one call per cell. The time per '
+                             "call should not depend on the table's size.\n"
+                             'Builds its own input with rdocx."""\n'
+                             'import sys, time\n'
+                             'import rdocx\n'
+                             'from rdocx.shared import Pt\n'
+                             '\n'
+                             'LIMIT = 2.0  # allowed ratio of the time per call between the '
+                             '120-cell and the 30-cell table\n'
+                             '\n'
+                             '\n'
+                             'def per_call(rows):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    doc.add_paragraph("Intro text")\n'
+                             '    doc.add_table(rows, 6)\n'
+                             '    doc.add_style("TT", based_on="Normal", font_size=Pt(9))\n'
+                             '    cells = [(r, c) for r in range(rows) for c in range(6)]\n'
+                             '    t0 = time.perf_counter()\n'
+                             '    for r, c in cells:\n'
+                             '        doc.tables[0].cell(r, c).paragraphs[0].style = "TT"\n'
+                             '    seconds = time.perf_counter() - t0\n'
+                             '    print(f"{len(cells):3} cells: {1000 * seconds / len(cells):5.1f} '
+                             'ms per call, {seconds:5.2f} s for the table")\n'
+                             '    return seconds / len(cells)\n'
+                             '\n'
+                             '\n'
+                             'small, large = per_call(5), per_call(20)\n'
+                             'ratio = large / small\n'
+                             'if ratio <= LIMIT:\n'
+                             '    print(f"PASS time per call is flat: x{ratio:.1f} from 30 to 120 '
+                             'cells")\n'
+                             '    sys.exit(0)\n'
+                             'print(f"FAIL time per call grows with the table: got x{ratio:.1f} '
+                             'from 30 to 120 cells, expected at most x{LIMIT:.0f}")\n'
+                             'sys.exit(1)\n'
+                             '```\n'
+                             '\n'
+                             'Output on 24af95d3:\n'
+                             '\n'
+                             '```\n'
+                             ' 30 cells:   3.5 ms per call,  0.11 s for the table\n'
+                             '120 cells:  15.4 ms per call,  1.85 s for the table\n'
+                             'FAIL time per call grows with the table: got x4.3 from 30 to 120 '
+                             'cells, expected at most x2\n'
+                             'exit=1\n'
+                             '```\n'
+                             '\n',
+                   'kind': 'original issue source fences'}],
+       'unreduced_subject': 'All3original code fences: styles0/2000unusedstyles '
+                            'actual6466/419136byteparts5ops10calls;40x6first/lastcells3coldcalls;2000paragraph '
+                            'surroundingbody exactly1warmup/3calls;30/120cellfill complete loop.',
+       'original_gate': 'ExactLinuxreleasePy3.12 ratios<=3 styles/body/firstlast, fillpercall<=2; '
+                        'no debugsubstitute. All fences retain factory and clock.',
+       'custody': 'Pin body and each complete Python fence below. Existing Native/Python '
+                  'smallstate controls not unreduced timingproof.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:16687 '
+                                     'test_issue437_cell_edits_keep_handles_values_and_avoid_staging',
+                                     'crates/rdocx-py/tests/test_core.py:16748 '
+                                     'test_issue437_control_owned_table_keeps_held_physical_paragraphs',
+                                     'crates/rdocx/src/document.rs:57018 '
+                                     'issue437_styles_open_proof_and_unchanged_flush',
+                                     'crates/rdocx/src/document.rs:56381 '
+                                     'issue437_direct_cell_edit_publishes_once_and_roundtrips'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue437',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 445: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/static-review4-facts-1/ISSUE445_BODY.md',
+                   'sha256': '60e20b2e1ca33a3ff0829d10dea13e973d61278f6c6f769a90503c28e32750c1',
+                   'source': 'Follows #437 and #443. Two Python costs that a benchmark of long '
+                             'generated reports still finds after #443, which made the cell '
+                             'paragraph setters flat but not the cell setters below. Measured on '
+                             '`main` 24af95d3 (v0.16.4) and on hadim/rdocx '
+                             '`integration/open-prs-2026-10-31` b3be9b6d (v0.16.4 plus #427, #428, '
+                             '#438 to #444), release wheels and CLI, Linux x86_64: the same '
+                             'numbers on both.\n'
+                             '\n'
+                             '## Case 1: `Cell.text`, `Cell.vertical_alignment` and `Cell.shading` '
+                             'cost grows with the body\n'
+                             '\n'
+                             'Each call costs 4 to 5 ms in an empty document and grows with the '
+                             'paragraphs of the body, so filling the tables of a long document is '
+                             'quadratic. A 52-page report with 18 tables (about 1,000 cells, each '
+                             'given a text, an alignment and sometimes a fill) takes about 34 s to '
+                             'build, 27 s of it in these setters, against 0.3 s with docx-js for '
+                             'the same content.\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 1: Cell.text, Cell.vertical_alignment and Cell.shading cost '
+                             'grows with the body.\n'
+                             '\n'
+                             'Builds its own input: a body of N paragraphs, then one 20 x 5 table '
+                             'whose 100 cells are set.\n'
+                             'PASS when each setter costs under 1 ms per call at 2000 paragraphs '
+                             'and at most 1.5 times its empty-body cost\n'
+                             '(plus 0.05 ms, as timings that small are noise).\n'
+                             '"""\n'
+                             'import platform\n'
+                             'from importlib.metadata import version\n'
+                             'import sys\n'
+                             'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'print(f"rdocx {version(\'rdocx\')}, Python '
+                             '{platform.python_version()}, {platform.system()} '
+                             '{platform.machine()}")\n'
+                             'SETTERS = {\n'
+                             '    "Cell.text": lambda cell: setattr(cell, "text", "12.50"),\n'
+                             '    "Cell.vertical_alignment": lambda cell: setattr(\n'
+                             '        cell, "vertical_alignment", '
+                             'rdocx.WD_CELL_VERTICAL_ALIGNMENT.CENTER\n'
+                             '    ),\n'
+                             '    "Cell.shading": lambda cell: setattr(cell, "shading", '
+                             '"D9E2F3"),\n'
+                             '}\n'
+                             'costs = {name: {} for name in SETTERS}\n'
+                             'for body in (0, 500, 2000):\n'
+                             '    doc = rdocx.Document()\n'
+                             '    for index in range(body):\n'
+                             '        doc.add_paragraph(f"Body paragraph {index} with some text in '
+                             'it to look like a report.")\n'
+                             '    table = doc.add_table(20, 5)\n'
+                             '    cells = [table.cell(row, column) for row in range(20) for column '
+                             'in range(5)]\n'
+                             '    for name, setter in SETTERS.items():\n'
+                             '        started = time.perf_counter()\n'
+                             '        for cell in cells:\n'
+                             '            setter(cell)\n'
+                             '        costs[name][body] = 1000 * (time.perf_counter() - started) / '
+                             'len(cells)\n'
+                             'failed = False\n'
+                             'for name, cost in costs.items():\n'
+                             '    ok = cost[2000] < 1.0 and cost[2000] <= 1.5 * cost[0] + 0.05\n'
+                             '    failed |= not ok\n'
+                             '    print(f"{\'PASS\' if ok else \'FAIL\'} {name}: "\n'
+                             '          + ", ".join(f"{cost[body]:.2f} ms at {body}" for body in '
+                             'cost)\n'
+                             '          + f" paragraphs (x{cost[2000] / cost[0]:.1f})")\n'
+                             'sys.exit(1 if failed else 0)\n'
+                             '```\n'
+                             '\n'
+                             'Output on b3be9b6d (24af95d3 within 15 %):\n'
+                             '\n'
+                             '```\n'
+                             'rdocx 0.16.4, Python 3.15.0, Linux x86_64\n'
+                             'FAIL Cell.text: 4.79 ms at 0, 11.83 ms at 500, 43.17 ms at 2000 '
+                             'paragraphs (x9.0)\n'
+                             'FAIL Cell.vertical_alignment: 4.15 ms at 0, 5.50 ms at 500, 13.23 ms '
+                             'at 2000 paragraphs (x3.2)\n'
+                             'FAIL Cell.shading: 4.80 ms at 0, 6.16 ms at 500, 14.10 ms at 2000 '
+                             'paragraphs (x2.9)\n'
+                             '```\n'
+                             '\n'
+                             'Acceptance: the three lines print PASS.\n'
+                             '\n'
+                             'Where the time goes:\n'
+                             '\n'
+                             '- `vertical_alignment` and `shading` (and `width`, `set_border`, '
+                             '`set_margins`) go through `PyCell::edit`, which clones the whole '
+                             'document, edits the clone and calls `adopt_property_edit`, which '
+                             'assembles the pieces again and rebuilds every owner location. A '
+                             'paragraph property setter edits the paragraph in place since #443.\n'
+                             '- `Cell.text` on a body table calls `Document::try_set_cell_text`, '
+                             'which clones the document a second time, runs '
+                             '`reconcile_comment_removal` (two `flush_to_package`) and '
+                             '`prepare_and_reopen_staged`, before the `CellText` publication. The '
+                             'cell route for that publication comes from `TableLocation::native`, '
+                             'not from the prepared index.\n'
+                             '- Found while measuring: `Paragraph.text` on a cell paragraph takes '
+                             'its `ParagraphText` route from `ParagraphLocation::native`, the '
+                             'checked physical walk, so it costs 160 ms per call at 2000 '
+                             'paragraphs (10 ms for a body paragraph).\n'
+                             '\n'
+                             '## Case 2: `Document.open` + `try_replace_text` + `save` in Python '
+                             'cost about twice `rdocx replace`\n'
+                             '\n'
+                             'Agents use the binding for counted replacements, so this is the cost '
+                             'they pay. On synthetic reports with tables, footnotes, comments and '
+                             'tracked changes the gap is 3 to 4 times: `Document.open` + '
+                             '`try_replace_text` take 0.8 + 1.6 s for 111 replacements in a '
+                             '52-page report (the CLI 0.67 s in all), and 3.6 + 7.8 s for 352 '
+                             'replacements in a 198-page report (the CLI 2.8 s).\n'
+                             '\n'
+                             '```python\n'
+                             '"""Case 2: Document.open + try_replace_text + save in Python costs '
+                             'about twice `rdocx replace`.\n'
+                             '\n'
+                             'Builds its own input: 4000 paragraphs of three runs each, "water" in '
+                             'every fourth one.\n'
+                             'Run with RDOCX_CLI set to the rdocx CLI of the same build.\n'
+                             'PASS when the Python total (open, replace, save) is at most 1.2 '
+                             "times the CLI's time, process start included.\n"
+                             '"""\n'
+                             'import os\n'
+                             'import platform\n'
+                             'from importlib.metadata import version\n'
+                             'import subprocess\n'
+                             'import sys\n'
+                             'import tempfile\n'
+                             'import time\n'
+                             '\n'
+                             'import rdocx\n'
+                             '\n'
+                             'print(f"rdocx {version(\'rdocx\')}, Python '
+                             '{platform.python_version()}, {platform.system()} '
+                             '{platform.machine()}")\n'
+                             'cli = os.environ.get("RDOCX_CLI", "rdocx")\n'
+                             'with tempfile.TemporaryDirectory() as folder:\n'
+                             '    doc = rdocx.Document()\n'
+                             '    for index in range(4000):\n'
+                             '        paragraph = doc.add_paragraph()\n'
+                             '        paragraph.add_run(f"Section {index}: ").font.bold = True\n'
+                             '        paragraph.add_run("the plant treats " + ("water" if index % '
+                             '4 == 0 else "air") + " for the town, ")\n'
+                             '        paragraph.add_run("as the report explains.").font.italic = '
+                             'True\n'
+                             '    source = os.path.join(folder, "in.docx")\n'
+                             '    doc.save(source)\n'
+                             '    python, command = [], []\n'
+                             '    for trial in range(3):\n'
+                             '        t0 = time.perf_counter()\n'
+                             '        doc = rdocx.Document.open(source)\n'
+                             '        t1 = time.perf_counter()\n'
+                             '        count = doc.try_replace_text("water", "WATER")\n'
+                             '        t2 = time.perf_counter()\n'
+                             '        doc.save(os.path.join(folder, f"py{trial}.docx"))\n'
+                             '        t3 = time.perf_counter()\n'
+                             '        python.append((t3 - t0, t1 - t0, t2 - t1, t3 - t2))\n'
+                             '        started = time.perf_counter()\n'
+                             '        subprocess.run([cli, "replace", source, "-p", "water", "-v", '
+                             '"WATER",\n'
+                             '                        "-o", os.path.join(folder, '
+                             'f"cli{trial}.docx")], check=True, capture_output=True)\n'
+                             '        command.append(time.perf_counter() - started)\n'
+                             'total, opened, replaced, saved = min(python)\n'
+                             'best_cli = min(command)\n'
+                             'ok = total <= 1.2 * best_cli\n'
+                             'print(f"{\'PASS\' if ok else \'FAIL\'} {count} replaced: Python open '
+                             '{opened:.2f} s + replace {replaced:.2f} s "\n'
+                             '      f"+ save {saved:.2f} s = {total:.2f} s; CLI {best_cli:.2f} s '
+                             '(x{total / best_cli:.1f})")\n'
+                             'sys.exit(0 if ok else 1)\n'
+                             '```\n'
+                             '\n'
+                             'Output on b3be9b6d (the same on 24af95d3):\n'
+                             '\n'
+                             '```\n'
+                             'rdocx 0.16.4, Python 3.15.0, Linux x86_64\n'
+                             'FAIL 1000 replaced: Python open 0.33 s + replace 0.40 s + save 0.10 '
+                             's = 0.83 s; CLI 0.44 s (x1.9)\n'
+                             '```\n'
+                             '\n'
+                             'Acceptance: the line prints PASS.\n'
+                             '\n'
+                             'Where the time goes, timed in Rust on the same file: '
+                             '`Document::open` 0.10 s, `try_replace_text` 0.21 s, `to_bytes` 0.12 '
+                             's, so 0.43 s, what the CLI takes. The binding adds two passes over '
+                             'every owner of the document:\n'
+                             '\n'
+                             '- `PyDocument::from_document` builds the whole owner inventory when '
+                             'the document opens (`WordPieces::assemble`, the owner snapshots read '
+                             'again from the part XML, one revision scope per owner, '
+                             '`WordOwnerIndexes::prepare`): about 0.29 s.\n'
+                             '- `counted_mutation` clones the document and publishes the '
+                             'replacement through `prepare_word_revision(Conservative)`, which '
+                             'builds that inventory again for the candidate: about 0.28 s beyond '
+                             'the replacement itself.\n'
+                             '\n'
+                             'A script that opens, replaces and saves takes no handle, so neither '
+                             'pass serves it. Building the owner inventory lazily, on the first '
+                             'handle a script takes, would let such a script pay what the CLI '
+                             'pays. That is a change to how `PyDocument` keeps its owners, so it '
+                             'is left to you. #443 does not touch it.\n'
+                             '\n'
+                             '## In #443\n'
+                             '\n'
+                             '#443 (`fix/437-edit-cost-cells-styles`) now also carries case 1:\n'
+                             '\n'
+                             '- `PyCell::edit` sets a body table cell property in place, as a body '
+                             'paragraph property setter does (each of its edits validates before '
+                             "it changes `w:tcPr`). Writing the cell's first `w:tcPr`, which a new "
+                             'cell lacks, moves every item of the cell story by one, so the owners '
+                             'of that story move one item and change route bucket '
+                             '(`move_cell_story_items`), and debug builds check them against a '
+                             'rebuilt inventory. A cell of a table in another story keeps the '
+                             'staged candidate and `adopt_property_edit`.\n'
+                             "- `Cell.text` edits the cell's first paragraph in the candidate as "
+                             "the story-table branch already did, without `try_set_cell_text`'s "
+                             'second clone, comment reconciliation and staged reopen '
+                             '(`Paragraph::set_text` keeps every comment, bookmark and permission '
+                             'anchor), and takes its table route from the owner index.\n'
+                             '- `Paragraph.text` takes its route from `paragraph_route`, as `Run` '
+                             'does since #443.\n'
+                             '\n'
+                             'Case 1 on #443 (local release build without LTO, so a little slower '
+                             'than a release wheel):\n'
+                             '\n'
+                             '```\n'
+                             'rdocx 0.16.4, Python 3.13.16, Linux x86_64\n'
+                             'FAIL Cell.text: 3.46 ms at 0, 5.30 ms at 500, 12.75 ms at 2000 '
+                             'paragraphs (x3.7)\n'
+                             'PASS Cell.vertical_alignment: 0.00 ms at 0, 0.01 ms at 500, 0.02 ms '
+                             'at 2000 paragraphs (x13.4)\n'
+                             'PASS Cell.shading: 0.00 ms at 0, 0.00 ms at 500, 0.01 ms at 2000 '
+                             'paragraphs (x22.2)\n'
+                             '```\n'
+                             '\n'
+                             '`Cell.text` now costs what a body `Paragraph.text` costs in the same '
+                             'document (about 10 ms at 2000 paragraphs), but it still grows with '
+                             'the body: what remains is the revision publication every text setter '
+                             'shares (`clone_for_staging`, `WordPieces::assemble`, the owner '
+                             'indexes). Making it local is the same kind of change as case 2, so '
+                             '`Cell.text` keeps its FAIL until then.\n',
+                   'kind': 'original issue source fences'}],
+       'unreduced_subject': 'Case1body0/500/2000 then20x5table, acquire100cells once, '
+                            'text→verticalalignment→shading, sequential1setter/cell/no warmup. '
+                            'Case2exact4000paras boldprefix/normalmiddle/italicend, '
+                            'everyfourthmiddlewater=>1000changes, Pythonopen+replace+save '
+                            'andCLIprocess.',
+       'original_gate': 'Each2000-body cost<1ms and<=1.5empty+0.05ms;3pairedtrials '
+                        'lexicographicminPython(total,open,replace,save), minCLI; total<=1.2CLI. '
+                        'Linuxsameordinaryreleasepair. Paragraph.text separate no invented '
+                        'timelimit.',
+       'custody': 'Exact two fences preserved. Native/local success cannot replace both original '
+                  'Linux workloads.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:16778 '
+                                     'test_fx283_cell_text_keeps_cross_cell_comment_parts_and_current_anchors',
+                                     'crates/rdocx-py/tests/test_core.py private_fx283 embedded '
+                                     'regression carriers (see source index)',
+                                     'crates/rdocx-py/src/document.rs dormant/active authority '
+                                     'inline controls'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue445',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'},
+ 446: {'source': [{'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/preparation-3/ISSUE_446_BODY.md',
+                   'sha256': 'c59b37f750d0b5309af6eef6e811641d6755cb24ef1a949f0d98a31e9c76541b',
+                   'source': 'Found while moving rdocx-skills from 0.16.4 plus #427/#428/#438-#444 '
+                             'onto v0.17.0 (eb980e94). Cases 1 and 2 are regressions from 0.16.4. '
+                             'Case 3 is a leftover of #432 case 4. All scripts are synthetic and '
+                             'run on the v0.17.0 macOS arm64 wheel from the release.\n'
+                             '\n'
+                             '### 1. `compare(..., granularity="word")` splits every changed '
+                             'paragraph into one run per character\n'
+                             '\n'
+                             '```python\n'
+                             'import rdocx, time\n'
+                             'o, e = rdocx.Document(), rdocx.Document()\n'
+                             'for i in range(200):\n'
+                             '    o.add_paragraph(f"Paragraph {i}: the bearing at pier {i} moved '
+                             'about twelve millimetres since the last survey.")\n'
+                             '    e.add_paragraph(f"Paragraph {i}: the bearing at pier {i} moved '
+                             'about fifteen millimetres since the last survey.")\n'
+                             'out = rdocx.Document.from_bytes(o.to_bytes())\n'
+                             't = time.perf_counter(); out.compare(e, "R", "2026-11-09T00:00:00Z", '
+                             'granularity="word"); dt = time.perf_counter() - t\n'
+                             'print(f"{dt:.2f} s, document.xml '
+                             '{len(out.part_xml(\'word/document.xml\')) // 1024} KiB, "\n'
+                             '      f"{sum(len(p.runs) for p in out.paragraphs)} runs, '
+                             '{len(out.revisions)} revisions")\n'
+                             '```\n'
+                             '\n'
+                             '| | compare | document.xml | runs |\n'
+                             '|---|---|---|---|\n'
+                             '| 0.16.4 | 0.65 s | 245 KiB | 6,200 |\n'
+                             '| 0.17.0 | 6.85 s | 517 KiB | 17,180 |\n'
+                             '\n'
+                             'The revisions are the same (400). In 0.17.0 every character of a '
+                             'changed paragraph becomes its own `w:r`, and each deleted or '
+                             'inserted letter becomes its own `w:delText` / `w:t` inside the '
+                             'revision\'s run. For "Pay within thirty days." -> "Pay within sixty '
+                             'days.", 0.16.4 writes 8 runs and `<w:delText>thirty</w:delText>`. '
+                             '0.17.0 writes 18 runs and '
+                             '`<w:delText>t</w:delText><w:delText>h</w:delText>...`. Word shows '
+                             'the same redline. But the file doubles, the compare takes ten times '
+                             'as long, and `p.runs` of a changed paragraph gives one run per '
+                             'character. The `run` granularity is unaffected.\n'
+                             '\n'
+                             'Expected: whole words in runs, as 0.16.4 wrote them, with one '
+                             '`w:delText` per deleted stretch.\n'
+                             '\n'
+                             '### 2. Moving a thread moves the root only; removing the old text '
+                             'then drops the replies\n'
+                             '\n'
+                             "Since 0.17.0 a reply has its own range over its parent's text (#434 "
+                             'case 1). `move_comment_to_text`, `move_comment` and `rdocx comment '
+                             "move` still move only the root's range. A reply cannot be moved on "
+                             'its own (`comment 1 is a reply, not a movable root`), and removing '
+                             'the old text silently removes the replies:\n'
+                             '\n'
+                             '```python\n'
+                             'import rdocx\n'
+                             'doc = rdocx.Document()\n'
+                             'doc.add_paragraph("Keep the bearing positions here.")\n'
+                             'doc.add_paragraph("The bearing at pier 2 moved about 12 mm.")\n'
+                             'cid = doc.add_comment_on_text("about 12 mm", author="R", text="Which '
+                             'reference?")\n'
+                             'rid = doc.reply_to(cid, author="A", text="The 2019 survey marks.")\n'
+                             'doc.move_comment_to_text(cid, "bearing positions")\n'
+                             'print([(c.id, c.anchor_text) for c in doc.comments])  # [(0, '
+                             "'bearing positions'), (1, 'about 12 mm')]\n"
+                             'doc.remove_content(doc.find_content_index(doc.paragraphs[1]))\n'
+                             'print([c.id for c in doc.comments])                    # [0]: the '
+                             'reply is gone\n'
+                             '```\n'
+                             '\n'
+                             'On 0.16.4 the reply had no range, so it followed the root and '
+                             'survived the removal. The stubs say "Move an existing root thread". '
+                             "Expected: the replies' ranges and references move with the root, as "
+                             'when the commented text is moved in Word.\n'
+                             '\n'
+                             '### 3. `set_cell_grid_span` refuses an empty cell whose paragraph '
+                             'carries properties; `Cell.merge` accepts it\n'
+                             '\n'
+                             '```python\n'
+                             'import rdocx\n'
+                             'doc = rdocx.Document()\n'
+                             't = doc.add_table(1, 3, style="Table Grid")\n'
+                             't.cell(0, 0).text = "Total"\n'
+                             't.cell(0, 1).paragraphs[0].alignment = '
+                             'rdocx.WD_ALIGN_PARAGRAPH.RIGHT\n'
+                             'doc.tables[0].set_cell_grid_span(0, 0, 2)  # RdocxError: horizontal '
+                             'merge cannot consume a nonempty cell\n'
+                             '```\n'
+                             '\n'
+                             '`doc.tables[0].cell(0, 0).merge(doc.tables[0].cell(0, 1))` consumes '
+                             'the same cell and leaves `["Total"]` (fixed for #432). The grid-span '
+                             'route still counts the properties-only paragraph as content. The '
+                             'same happens in 0.16.4.\n'
+                             '\n'
+                             'rdocx-skills keeps these as strict expected failures, works around '
+                             'case 2 by removing the replies and adding them again under the moved '
+                             'root, and points case 3 at `Cell.merge`.\n',
+                   'kind': 'original issue source fences'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/preparation-3/issue446-case-1-original.py',
+                   'sha256': '20f8d5417ee5f937af792bcfbc3add61ad9ee371f36dc97cdf414260a5913370',
+                   'source': 'import rdocx, time\n'
+                             'o, e = rdocx.Document(), rdocx.Document()\n'
+                             'for i in range(200):\n'
+                             '    o.add_paragraph(f"Paragraph {i}: the bearing at pier {i} moved '
+                             'about twelve millimetres since the last survey.")\n'
+                             '    e.add_paragraph(f"Paragraph {i}: the bearing at pier {i} moved '
+                             'about fifteen millimetres since the last survey.")\n'
+                             'out = rdocx.Document.from_bytes(o.to_bytes())\n'
+                             't = time.perf_counter(); out.compare(e, "R", "2026-11-09T00:00:00Z", '
+                             'granularity="word"); dt = time.perf_counter() - t\n'
+                             'print(f"{dt:.2f} s, document.xml '
+                             '{len(out.part_xml(\'word/document.xml\')) // 1024} KiB, "\n'
+                             '      f"{sum(len(p.runs) for p in out.paragraphs)} runs, '
+                             '{len(out.revisions)} revisions")\n',
+                   'kind': 'python'},
+                  {'original_path': '/Users/atulsharma/Documents/projects/tensorbee/rdocx/.claude/scratch/S96.1-design-inputs/performance/preparation-3/record_issue446.py',
+                   'sha256': 'd2289cc49ffed1255957a8452313ab8aa2bbaf838f1b4cb8cfe8541157e20d0e',
+                   'source': '"""Private F284 exact Issue446 row recorder. Source/control review '
+                             'before product use.\n'
+                             'Fixture preparation is a separate untimed child. Each observation '
+                             'repeats the\n'
+                             "reporter's original construction and one timed full public compare. "
+                             'No warmup.\n'
+                             '"""\n'
+                             'import '
+                             'argparse,ast,copy,hashlib,importlib,json,math,sys,time,traceback\n'
+                             'from pathlib import Path\n'
+                             'import xml.etree.ElementTree as ET\n'
+                             'import zipfile,io\n'
+                             'from qualification_common import '
+                             'identity,specification,new_output,atomic,digest\n'
+                             '\n'
+                             'HERE=Path(__file__).resolve().parent\n'
+                             "ROWS={'body200-word':(200,1,'word'),'dense400-run':(400,1,'run'),'dense400-word':(400,1,'word'),'sparse1000-run':(1000,10,'run'),'sparse1000-word':(1000,10,'word')}\n"
+                             "W='{http://schemas.openxmlformats.org/wordprocessingml/2006/main}'\n"
+                             '\n'
+                             'def require(value,message):\n'
+                             '    if not value:raise ValueError(message)\n'
+                             'def derivative(row):\n'
+                             '    n,stride,granularity=ROWS[row]\n'
+                             '    '
+                             "original=ast.parse((HERE/'issue446-case-1-original.py').read_text())\n"
+                             '    require([type(x).__name__ for x in '
+                             "original.body]==['Import','Assign','For','Assign','Assign','Expr','Assign','Expr'],'original "
+                             "reporter script shape differs')\n"
+                             '    tree=copy.deepcopy(original);loop=tree.body[2]\n'
+                             "    require(ast.unparse(loop.iter)=='range(200)' and "
+                             "len(loop.body)==2,'original paragraph factory differs')\n"
+                             '    loop.iter.args[0]=ast.Constant(n)\n'
+                             '    if stride!=1:\n'
+                             '        '
+                             'orig_text=copy.deepcopy(loop.body[0].value.args[0]);edit_text=loop.body[1].value.args[0]\n'
+                             '        '
+                             "loop.body[1].value.args[0]=ast.IfExp(test=ast.Compare(left=ast.BinOp(left=ast.Name(id='i',ctx=ast.Load()),op=ast.Mod(),right=ast.Constant(stride)),ops=[ast.Eq()],comparators=[ast.Constant(0)]),body=edit_text,orelse=orig_text)\n"
+                             '    compare=tree.body[5].value\n'
+                             '    require(ast.unparse(compare)=="out.compare(e, \'R\', '
+                             '\'2026-11-09T00:00:00Z\', granularity=\'word\')",\'original public '
+                             "compare differs')\n"
+                             '    compare.keywords[0].value=ast.Constant(granularity)\n'
+                             '    # Preserve the sole existing to_bytes call and byte-open. '
+                             'Capture its exact\n'
+                             '    # temporary only long enough to hash it, then delete BEFORE '
+                             'startclock.\n'
+                             '    original_bytes_call=tree.body[3].value.args[0]\n'
+                             '    '
+                             "tree.body[3].value.args[0]=ast.NamedExpr(target=ast.Name(id='_f284_original_bytes',ctx=ast.Store()),value=original_bytes_call)\n"
+                             '    # Capture the original endclock operand without adding a clock '
+                             'call.\n'
+                             '    endclock=tree.body[6].value.left\n'
+                             "    require(ast.unparse(endclock)=='time.perf_counter()', 'original "
+                             "endclock differs')\n"
+                             '    '
+                             "tree.body[6].value.left=ast.NamedExpr(target=ast.Name(id='_f284_end',ctx=ast.Store()),value=endclock)\n"
+                             '    tree=ast.fix_missing_locations(tree)\n'
+                             '    return tree\n'
+                             '\n'
+                             'def construct(product,row):\n'
+                             "    tree=derivative(row);scope={'rdocx':product,'time':time}\n"
+                             '    '
+                             "exec(compile(ast.Module(body=tree.body[1:4],type_ignores=[]),str(HERE/'issue446-case-1-original.py'),'exec'),scope)\n"
+                             '    '
+                             "original_hash=hashlib.sha256(scope.pop('_f284_original_bytes')).hexdigest()\n"
+                             '    return tree,scope,original_hash\n'
+                             '\n'
+                             'def observed_clock(scope):\n'
+                             "    start,end,elapsed=scope['t'],scope['_f284_end'],scope['dt']\n"
+                             '    require(all(type(x) in (int,float) and math.isfinite(x) for x in '
+                             '(start,end,elapsed)) and end>=start and elapsed==end-start,\n'
+                             "            'invalid actual clock values: "
+                             "'+repr((start,end,elapsed)))\n"
+                             '    return '
+                             "{'start_seconds':start,'end_seconds':end,'elapsed_seconds':elapsed}\n"
+                             '\n'
+                             'def package_facts(data):\n'
+                             '    with zipfile.ZipFile(io.BytesIO(data)) as z:\n'
+                             '        '
+                             "names=z.namelist();require(len(names)==len(set(names)),'duplicate "
+                             "output package member')\n"
+                             '        members={n:hashlib.sha256(z.read(n)).hexdigest() for n in '
+                             "names};xml=z.read('word/document.xml')\n"
+                             "    root=ET.fromstring(xml);body=root.find(W+'body');require(body is "
+                             "not None,'missing document body')\n"
+                             "    paragraphs=body.findall(W+'p')\n"
+                             '    return '
+                             "{'sha256':hashlib.sha256(data).hexdigest(),'members':members,'document_xml_sha256':hashlib.sha256(xml).hexdigest(),'document_xml_bytes':len(xml),'paragraphs':len(paragraphs),'physical_runs':len(root.findall('.//'+W+'r')),'text_leaves':len(root.findall('.//'+W+'t')),'deleted_text_leaves':len(root.findall('.//'+W+'delText')),'physical_insertions':len(root.findall('.//'+W+'ins')),'physical_deletions':len(root.findall('.//'+W+'del')),'body_paragraph_texts':[''.join(t.text "
+                             "or '' for t in p.iter(W+'t')) for p in paragraphs]}\n"
+                             '\n'
+                             'def '
+                             'destination_completion(count,expected_count,remaining,reopened_remaining,facts,expected_text):\n'
+                             "    text_matches=facts['body_paragraph_texts']==expected_text\n"
+                             '    complete=(type(count) is int and count==expected_count and '
+                             'remaining==0 and reopened_remaining==0\n'
+                             "              and facts['physical_insertions']==0 and "
+                             "facts['physical_deletions']==0 and text_matches)\n"
+                             '    return '
+                             "{'returned_count':count,'expected_count':expected_count,'remaining_public_revisions':remaining,\n"
+                             '            '
+                             "'reopened_remaining_public_revisions':reopened_remaining,'facts':facts,'body_text_matches':text_matches,'complete':complete}\n"
+                             '\n'
+                             'def main():\n'
+                             '    '
+                             "p=argparse.ArgumentParser(description=__doc__);p.add_argument('--context',required=True);p.add_argument('--row',choices=list(ROWS),required=True);p.add_argument('--trial',type=int,choices=range(3));p.add_argument('--fixture');p.add_argument('--prepare-fixture',action='store_true');p.add_argument('--output',required=True);a=p.parse_args()\n"
+                             '    '
+                             "output=new_output(a.output);report={'kind':'F284-issue446-v1','row':a.row,'trial':a.trial,'preparation_only':a.prepare_fixture,'recording_complete':False,'errors':[],'active_phase':'identity','original_script_sha256':digest(HERE/'issue446-case-1-original.py'),'driver_sha256':digest(__file__),'argv':sys.argv}\n"
+                             '    status=1\n'
+                             '    try:\n'
+                             "        require(a.prepare_fixture != (a.fixture is not None),'choose "
+                             "preparation or observation with frozen fixture')\n"
+                             "        require(a.prepare_fixture or a.trial in range(3),'exact "
+                             "observation trial required')\n"
+                             '        '
+                             "spec=specification();before=identity(a.context,spec);report['identity_before']=before\n"
+                             '        if not '
+                             "a.prepare_fixture:require(before['context']['measurement_conditions']=={'compilation_stopped':True,'serial_session':True},'Root "
+                             "fresh quiet host admission required')\n"
+                             "        require('rdocx' not in sys.modules and 'rdocx._rdocx' not in "
+                             "sys.modules,'fresh product process required')\n"
+                             '        '
+                             "report['active_phase']='product_import';product=importlib.import_module('rdocx')\n"
+                             '        '
+                             "require(Path(product.__file__).resolve()==Path(before['context']['expected_word_module']['path']).resolve(),'source "
+                             "fallback/module import differs')\n"
+                             '        '
+                             "require(identity(a.context,spec,loaded=True)==before,'identity "
+                             "changed during import')\n"
+                             '        '
+                             "report['active_phase']='construct_original_factory';tree,scope,original_hash=construct(product,a.row)\n"
+                             '        '
+                             "n,stride,g=ROWS[a.row];changed=list(range(0,n,stride));report.update(paragraphs=n,changed_indices=changed,granularity=g,granularity_argument='explicit "
+                             'original '
+                             "keyword',factory_AST_sha256=hashlib.sha256(ast.dump(tree,include_attributes=False).encode()).hexdigest(),original_package_sha256=original_hash,expected_revisions=2*len(changed),prior_compare_calls=0)\n"
+                             '        if a.prepare_fixture:\n'
+                             '            '
+                             "report['active_phase']='freeze_separate_fixture';original=scope['o'].to_bytes();edited=scope['e'].to_bytes()\n"
+                             '            '
+                             "require(hashlib.sha256(original).hexdigest()==original_hash,'original "
+                             "fixture serialization changed')\n"
+                             '            for label,data in '
+                             "[('original',original),('edited',edited)]:\n"
+                             '                '
+                             "path=output.parent/(output.stem+'-'+label+'.docx');require(not "
+                             "path.exists(),'new frozen fixture path "
+                             "required');path.write_bytes(data);report[label+'_fixture']={'path':str(path),'sha256':hashlib.sha256(data).hexdigest(),'facts':package_facts(data)}\n"
+                             '        else:\n'
+                             '            '
+                             "fixture_path=Path(a.fixture);f=json.loads(fixture_path.read_text());report['frozen_fixture_receipt']={'path':str(fixture_path.resolve()),'sha256':digest(fixture_path)}\n"
+                             "            require(f['preparation_only'] and "
+                             "f['recording_complete'] and f['row']==a.row,'complete matching "
+                             "independent frozen fixture required')\n"
+                             "            require(f['driver_sha256']==report['driver_sha256'] and "
+                             "f['original_script_sha256']==report['original_script_sha256'] and "
+                             "f['identity_before']['installed_extensions']==before['installed_extensions'] "
+                             'and '
+                             "f['identity_before']['declared_source_inputs']==before['declared_source_inputs'], "
+                             "'fixture producer/observer identity differs')\n"
+                             '            '
+                             "require(f['factory_AST_sha256']==report['factory_AST_sha256'] and "
+                             "f['original_fixture']['sha256']==original_hash,'factory or original "
+                             "input differs from frozen fixture')\n"
+                             "            for key in ['original_fixture','edited_fixture']:\n"
+                             '                '
+                             "require(digest(f[key]['path'])==f[key]['sha256'],'frozen input byte "
+                             "drift')\n"
+                             "            report['active_phase']='public_compare'\n"
+                             '            # Exact original startclock/call/endclock AST nodes, '
+                             'unchanged apart\n'
+                             '            # from the explicit approved row granularity keyword '
+                             'above.\n'
+                             '            '
+                             "exec(compile(ast.Module(body=tree.body[4:7],type_ignores=[]),str(HERE/'issue446-case-1-original.py'),'exec'),scope)\n"
+                             '            report.update(observed_clock(scope))\n'
+                             '            '
+                             "report['active_phase']='post_call_inspection';edited=scope['e'].to_bytes()\n"
+                             '            '
+                             "require(hashlib.sha256(edited).hexdigest()==f['edited_fixture']['sha256'],'actual "
+                             "edited input differs from pre-frozen independent fixture')\n"
+                             '            '
+                             "out=scope['out'];data=out.to_bytes();path=output.parent/(output.stem+'-output.docx');require(not "
+                             "path.exists(),'new output package required');path.write_bytes(data)\n"
+                             '            '
+                             "report['output']={'path':str(path),'facts':package_facts(data)}\n"
+                             "            report['public_run_count']=sum(len(par.runs) for par in "
+                             "out.paragraphs);report['public_revision_count']=len(out.revisions)\n"
+                             '            '
+                             "report['revision_count_matches']=report['public_revision_count']==report['expected_revisions']\n"
+                             "            report['destination_checks']={}\n"
+                             '            for method,expected in '
+                             "[('accept_all',f['edited_fixture']['facts']['body_paragraph_texts']),('reject_all',f['original_fixture']['facts']['body_paragraph_texts'])]:\n"
+                             '                '
+                             'destination=product.Document.from_bytes(data);count=getattr(destination,method)();remaining=len(destination.revisions);settled=destination.to_bytes();facts=package_facts(settled);reopened=product.Document.from_bytes(settled);reopened_remaining=len(reopened.revisions)\n'
+                             '                '
+                             "report['destination_checks'][method]=destination_completion(count,report['expected_revisions'],remaining,reopened_remaining,facts,expected)\n"
+                             '            '
+                             "report['semantic_checks_passed']=report['revision_count_matches'] "
+                             "and all(v['complete'] for v in "
+                             "report['destination_checks'].values())\n"
+                             '        '
+                             "require(identity(a.context,spec,loaded=True)==before,'identity/source/artifact "
+                             "changed during observation')\n"
+                             '        '
+                             "report['active_phase']=None;report['recording_complete']=True;status=0 "
+                             "if a.prepare_fixture or report['semantic_checks_passed'] else 1\n"
+                             '    except BaseException as error:\n'
+                             "        if report['active_phase']=='public_compare' and 'scope' in "
+                             "locals() and 't' in scope:\n"
+                             "            report['failed_start_seconds_repr']=repr(scope['t'])\n"
+                             '        '
+                             "report['errors'].append({'type':type(error).__name__,'message':str(error),'phase':report['active_phase'],'traceback':traceback.format_exc()})\n"
+                             "    report['driver_exitstatus']=status;atomic(output,report);return "
+                             'status\n'
+                             '\n'
+                             "if __name__=='__main__':raise SystemExit(main())\n",
+                   'kind': 'python'}],
+       'unreduced_subject': 'Original200-word+4derivatives400dense run/word and1000sparse every10 '
+                            'run/word,3freshprocesses each, full original publiccompare clock. '
+                            'Independentfrozenfactory and bothAccept/Reject '
+                            'semanticdestinations/reopen. OriginalF291/F294 '
+                            'workload/clocknotcollapsed.',
+       'original_gate': 'F291Equal-output andF294original48pre/24M-final ifrepair protocols '
+                        'independent, all decidingtimingsconsolidated. Counts/profiles maynotclaim '
+                        'finalnumericPASS.',
+       'custody': 'ActualF284frozenfactoryAST/15observations retained; no invalidXML/untimedgetter '
+                  'or sample selection inserted.',
+       'existing_tracked_carriers': ['crates/rdocx-py/tests/test_core.py:18209 '
+                                     'test_issue446_word_compare_compact_payload_and_resolution',
+                                     'crates/rdocx-py/tests/test_core.py:18277 '
+                                     'test_issue446_word_text_atom_fallback_keeps_public_resolution',
+                                     'crates/rdocx/src/comparison.rs existing F291/F294 exact '
+                                     'carriers'],
+       'final_numeric_destination': 'crates/rdocx-py/tests/test_core.py::test_f295_original_issue446',
+       'local_scope': 'original source/AST/collection/custody only. Numerical and full functional '
+                      'qualification remains final, under original authorities.'}}
+
+@pytest.mark.parametrize("issue", [378, 389, 398, 403, 407, 437, 445, 446])
+def test_f295_original_issue_source_custody_is_complete(issue):
+    import ast
+    import hashlib
+    import sys
+    row = _F295_ORIGINAL_ISSUE_CUSTODY[issue]
+    assert row["unreduced_subject"] and row["original_gate"] and row["custody"]
+    assert row["existing_tracked_carriers"] and row["final_numeric_destination"]
+    assert row["source"]
+    for source in row["source"]:
+        assert hashlib.sha256(source["source"].encode()).hexdigest() == source["sha256"]
+        if source["kind"] == "python":
+            parse_source = source["source"]
+            if sys.version_info < (3, 12) and source["sha256"] == (
+                "164051552d774912ec12c0ea7958f21f1f3e304f77a25356f83a00790ef4127a"
+            ):
+                # Python 3.12 accepts backslashes inside nested f-string expressions.
+                # Keep the pinned attachment above and normalize only the parse input.
+                escaped_attribute = r'xml:space=\"preserve\"'
+                assert parse_source.count(escaped_attribute) == 1
+                parse_source = parse_source.replace(
+                    escaped_attribute, "xml:space={chr(34)}preserve{chr(34)}", 1
+                )
+            ast.parse(parse_source)
+    # No original workload, timer, factory or product operation is executed here.
+
+
+# Exact retained P1, not a new input variant or generated RSS subject.
+FX286_RELATED_P1_B64 = "UEsDBBQAAAAIAAAAIQBws25rSAEAALIEAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbLWUPU/DMBBA9/4Kyytq3DIghJJ24GOEDuUHGPuSWth3ln0t6b9HSWlBiKKglsWLfe89e3A5b4MXG0jZEVZyWkykADRkHTaVfF4+jK+lyKzRak8IldxClvPZqFxuI2TRBo+5kivmeKNUNisIOhcUAdvga0pBcy4oNSpq86obUJeTyZUyhAzIY+4YcjYSoryDWq89i/uWAXctCXyW4nZ3ttNVUsfondHsCNUG7TfR+ENSJPD9mbxyMV+0wUt1TNJtHnd8jj5tICVnQSx04kcdoJLKklkkilnpGIvfQT/EUl07A5bMOgByAV2TBTuOiSIkdvC1/Fe9oQR/9+8fq5seLn2jZNUh+tRLd7SYyEDODpvgi8NO0A6HpNSEvNQvHs7fckAP6cjA7LDJ58/YkwdV8NbDfzT03CEFvIIAu3V6ckeP2VtL1X85s3dQSwMEFAAAAAgAAAAhABdWvsHqAAAAVwIAAAsAAABfcmVscy8ucmVsc62SwUoDMRCG732KMPduthVEZLO9iNCbyPoAQzK7G0wyIRl1+/aCKFqx2oPX4eebb4a/2y0xqGcq1XMysGlaUJQsO58mAw/D7foKVBVMDgMnMnCgCrt+1d1TQPGc6uxzVUsMqRqYRfK11tXOFLE2nCktMYxcIkptuEw6o33EifS2bS91+cqAfqXUEVbtnYGydxtQwyHTOXgeR2/phu1TpCQ/bPmWADVgmUgMvHBx2r2PmyUG0CeFtucL5ZP36kiCDgW15ULrXDhTEU/108mxvSuc61viD6eL/3wSLULJkfvdCnP+kOr0UR/6V1BLAwQUAAAACAAAACEAKowf+esAAADNAgAAHAAAAHdvcmQvX3JlbHMvZG9jdW1lbnQueG1sLnJlbHOt0rFOwzAQxvG9T2HdTpwyIITidEGVukJ4AONcEgv7HPkOlLw9Ek2hlUBlyHjf8PdvcLWbYlAfmNknMrAtSlBILrWeegMvzf7mHhSLpdaGRGhgRoZdvameMFjxiXjwI6spBmIDg8j4oDW7AaPlIo1IUwxdytEKFyn3erTuzfaob8vyTufzBtQbpS6y6tAayIe2BNXMI/4nn7rOO3xM7j0iyS+vaJY5IINqbO5RDBzvYooB9B+CNrnpGUU89bwq5ad5wizLVU4zYMQ1LbIEF8jXeRy3VzH7RNLY17AqqDuLLqjv6SSq9MUvrD8BUEsDBBQAAAAIAAAAIQCcV2mYuAAAADIBAAAQAAAAZG9jUHJvcHMvYXBwLnhtbJ2QzYoCMRCEX2XI3Un04C6SiQjieQ/qPSQ9Gki6Q7pX4tsvKvtz3mtV8VFVdttLHm7QOBFOajkaNQAGigkvkzodD4t3NbB4jD4TwqTuwGrr7EejCk0S8NBLRp7UVaRutOZwheJ5pArYS56pFS88UrtomucUYE/hswCKXhmz1tAFMEJc1B+gehE3N/kvNFJ49OPz8V6BlbO7WnMKXhKha5FCt/qv9PDPrwucMaMxy7dn4Fuz+neu+wJQSwMEFAAAAAgAAAAhAJZc0hXVAAAAbQEAABEAAABkb2NQcm9wcy9jb3JlLnhtbG2QTWvDMBBE7/kVRndr5RRCMbZz66mFQhPoVUhbR0RfaLe18+9DTOsWmvO8eTDT7efgqy8s5FLsRSOVqDCaZF0ce3E8PNWPoiLW0WqfIvbigiT2w6YzuTWp4GtJGQs7pGoOPlJrci9OzLkFIHPCoEmmjHEO/iOVoJlkKiNkbc56RNgqtYOArK1mDTdhnVej+FZasyrzZ/GLwBpAjwEjEzSygV+WsQS6W1iSP2RwfMl4F/0JV3omt4LTNMnpYUG3SjXw/vL8tkytXbxdZVAMmw7+PTRcAVBLAwQUAAAACAAAACEAfJJHfXkBAABgAwAAEQAAAHdvcmQvZG9jdW1lbnQueG1sjVPBTuMwEP2VyHfqtFtKqZpyALEnJCRAnB3bSSxsjzWeblq+HjlO1KJltb3MeDzznuY9y9u7g7PFH43RgK/YfFayQnsJyvi2Ym+vj1drVkQSXgkLXlfsqCO72237jQK5d9pTcXDWx01fsY4obDiPstNOxBkE7Q/ONoBOUJwBtrwHVAFB6hiNb53li7JccSeMZyMNXkIDTWOkfhgXyCSorSADPnYmxInNyUvonMCPfbiS4IIgUxtr6DiQTjR9uIRGoejPVH3X+pCbLDlXgzqmHFLAFGjXGIy05emYIg5xGKDajuk5z9b2veiT37e/ViUr+g0dg66YOgjGB9j56G80Kh1bNOoebAYuV+syzf7jmn9DUqaSP25cSG3tD2vzCUF/4aKW4NV/gCnlu1F+1JKyqNC+fOZ954vFcjCgq9j8er0cNYX2SWCyBULF5ss8gqbt6FTWQATuVFvdnHXbPZHGimVyLVQqbhZD2QAMvVRmr6bV+PSy/PQ5dl9QSwMEFAAAAAgAAAAhAEig0/ubAAAAzQAAABIAAAB3b3JkL2ZvbnRUYWJsZS54bWxljkEKwjAQAL8S9m5TPYgU0x4Ejx5EHxDbbRvI7pZsMPX3IujJ8wzDHLuVonli0iDsYFvVYJB7GQJPDu638+YARrPnwUdhdPBCha49lmYUzmpWiqxNcTDnvDTWaj8jea1kQV4pjpLIZ60kTbZIGpYkPaoGnijaXV3vLfnA8OuZ0rAndHDyMTxSAPtHboFQzQWLuQp5/hj2O9O+AVBLAwQUAAAACAAAACEAy/Rl/cAAAAAVAQAAEQAAAHdvcmQvc2V0dGluZ3MueG1sZc8xbsMwDAXQqwjcazkFWhSG5WzZOqU9gCrTDgGRNEQldm5fpBk8dCM+8P8D++PG2d2wGKkEODQtOJSkI8kc4Pvr9PIBzmqUMWYVDHBHg+PQr51hrSSzuY2zWLcGuNS6dN5buiBHa3RB2ThPWjhWa7TMftUyLkUTmpHMnP1r2757jiTwmEzKS6z7dX4Sbu0kMgZ4pvRDmer9U0cEt3bXQv9oplTUdKpNUvY6TZTwD38UbjEHOLyBH3q/m37/aPgFUEsDBBQAAAAIAAAAIQCmLgwm6gMAAEIZAAAPAAAAd29yZC9zdHlsZXMueG1s3Zhfk5s2EMC/CqP3HAYDtpmQzNUZ9zpzvV6TS/ssw9pWIyQqyYcvn74jIRzbQP2PaWc8PBjtotXqt6uVpfcfNzl1XkFIwlmCvLsBcoClPCNsmaCvL7N3Y+RIhVmGKWeQoDeQ6OOH92Us1RsF6WxyymRcJmilVBG7rkxXkGN5xwtgm5wuuMixkndcLN2Si6wQPAUpCVvm1PUHg8jNMWHImhGnmOGLBUnhE0/XOTBVGRFAsSKcyRUpJNLuZTz9BAu8pkrqpngWtmlb5mfGmZJOGWOZEpKgKaZkLghyynh1z+S+BLBU95LgPWEqE/RCcpDOE5TOZ55jhlxD57tTxq+YJsj3a8lU7stc64h76F5x2DL9C5wSttTeLhSIBHnRQLtAiQ6LH07qxuc1hQThteJ2EGPA3TfrNgiZeDplrN4KSFCBBV4KXKy0VaP6JUvQkw4D1aKs6pkgz9BmOId6cvajamzT9VTzD4B13jVNriqF41Uo51hC9htrDljGDDaqTW4hfgMonmCj3LrxSBhId5/vHBZcaKaBAWxxD3ZpblNoXjk0rWyknHKxDfIsDCbRYToMW9JheJgOl1DzO6n5F1Nbk2dBuCDqrdZOrIKtSAZ/roB9lZAZ0d8zs0Yvpt2EXcZ8rXRGP77SenyvNQoncPejlmUY9cB92Ml9eEPc/ePcvdlwFA0b3IMW7kEP3INO7kH/3CXk5IFkGbD/NwzD1jAQ8zX59yJ0Je6wE3d4u7iDc6rNlYCjTsDR7QIOzykrVwIedQIe3S7g6NyC0RvucSfu8e3iHp1QMEb6aWyTXss26fUQhklnGCa3G4bx2dvkfxSUF6IoNCJSSfuLhmfBtMBunCJ3z5AV3OYZUsNiCjZqjemXykAb3x+2jRfvaje+gdhOyB8fQg5b/phXskshf1nPVSvnraJH1N7pqPWB/Wh5CO/1Y5HsA/XCi+4WzmL3xG2AW471Tq3qYtFv1u3cXJw1hd/XXDVjX0n7C7w/OWG225uEwW7ZsnlQxoRleuawUAkaR4H+RJDlyrbMJ3+l9YApMAXi3MIWDPRzTUY8Eqmet5pDrFrr/FAf49vkOAw6Oe7iGfmD45Xo3KlNcaEvDRuTSq28v2wZhldskI3VY9PpxPVzUpoEYRDdH5YXb9wsL5XseDIpPKewv/dpyc+CZM39T2sco+riZ1dbH/WkjNWcbl9+4iIDYW5AFS/q8fQFtXX/uz4G6pcCp2BHMux290edpJf2nXOleH5pb1MwLu1MmCQZPFzX/Y/LursN/HM6BUp/xVVoTDBK27fKqWyD93CX+q/OuEW/RdrRv4bWYaBybetM1dxP9/pNfvgHUEsDBBQAAAAIAAAAIQBYt7Om7QYAABEiAAAVAAAAd29yZC90aGVtZS90aGVtZTEueG1s7VrPb9vIFf5XBrwrIilRP4wwC/3cbGInhq2k2OMzOSInHs4QMyPbwiLAInvqpUCBbdFLgd56KIou0AW66KV/TIAN2u0fUXBIUxxptI53nTZAbR3MGX3f4zfvvXnzROnhJ1cZRRdYSMJZ6HgPXAdhFvGYsCR0XizmrYGDpAIWA+UMh84aS+eTRw/hQKU4w+gqo0weQOikSuUH7baMUpyBfMBzzK4yuuQiAyUfcJG0YwGXhCUZbfuu22tnQJiDGGQ4dJ4vlyTCaFGYdGrjM4ozzJQsJiIqTgvT2GBobHzuFf/kWk6oQBdAQ+eSsJhfLvCVchAFqSZUhI6r/5z2o4ftmkTVHm6DN9d/Fa8ixOe+5onkrCa6M3/Q9Wr7GkDVLm42KF61PQ2AKMKs0tLEekHPHfgVtgEqLy22h32vY+Ib9ju79oe9sd818BpUXnZ31zgfzqaBgdeg8jLYwY9cfzzsGHgNKi97O/jubNT3ZwZeg1JK2PkuutcfDHoVuoYsOX1shQ97Pbc/reAbVLuRXSWfqX25lsErLuacKR1cUIQhtc7xEiIcOqNccYmmROYU1g7KgXGJQ8f1Pc913a7r1y/tcTjA0GCXU5HcmSr0IBkJkqvQeZIDcxqQ77/77u2bb9+++dvbr756++Yv6JAkqbLwHgNLmrwf/vjrf//+S/Svv/7hh69/Y8fLJv7dn3/57u//+DHzypD122/effvN97/71T//9LUFPhJw1oQvSIYleoYv0QnPgNlugM/E7RiLFEiTMWKJBAYFx4KeqdRAP1sDBQtujE0/vhSExTbgp6tXhuDTVKwUsQCfppkBPOKcjrmwrulpca+mF1Yssd9crJq4E4AL270nW1GerfIUZ8RmcpJiQ+YxBaYgwQwrVLzHzzG20D4nxPDrEYkEl3yp0OcEjYFYXbIgZ8pOekwyoLC2CVykYPjm6CUac2ozP8UXJhJYAtRmElPDjZ/CSkFmVQwZbSIPQaU2kadrERkOl0oASzDlaBZjKW2c52JtyH0KlNjDfkTXmYkUipzbkIfAeRM55eeTFLLcqpmwtIn9TJ5zTgEdc2UVwc0dUow5JcD2hvslwep2e/sFSVJ7ghTvrIRtS2Bu7sc1XQK2GR+JzCixI0Gs2TFeJUZqH2JM4RJijNGLz2x4nnO76CcpZsljbPPNEzBztRgzLDHSzY0lsEQaKXuKE75Hz9F6q/CsgWUg9ll+dm6mzOxMkMyarzQ6N0opEcWmtYt4LjN4L6vHKRhpVYylPV/Xgt12j52uxaufwMG35nAB7+2bBVBsT5gFEHRoK7cLMCvWhlJsJ01bWXlLc9NuwtDeanoywm7ogP43nc8H63nuvtvZV1C2e5x9uO3OZsJFTD7+xmYKK3aMWXrf19z3Nf+Xfc2+/Xzfzdx3M/fdzH+tm9k0MO3mwx5tJdv75GdJKD1Va4oPpW59JKcknhNK9UCT6gdNeTqh+jNIewuXCNDXSHD1C6LS0xRyHDqevkMiK9OJRDmXoeM6e23r5muVHfG4eo7nXT/bhAMJajPvBvW8IkyVs73+5kFobV6PEtkUUHBvI6JxM1NExyKi33k/EXpld6JiaFEx8H5MRbsRFUoYguKheNAtFSEZAcVxEaeSfx3dO4/0Pmeay/Ytyxt27yzShohGupkiGmmYQoy3p+841sNNSA15vlVGf/AhYt3erQ2UmSN0WWjqF3YiyENnSUE5KMryOHRkUaqAJix0IlV5+qeUllxINQWZljD9VumAjCgsECVZ6BTrrz1AWUPc0A0+WnF+EYSPTVx7O8p4ucSR2jOzGR5KVRqxvvszwcWArxQWp2l8ic7oSpxAHDpB3yuiGxOp6lDHRDSye+PFrXpV7UXjK6DNHgWap1AdKc1qXsL1dS2nsQ6tdHtV5rhazFkyv4tj92bSVtXcc4IUx6a9gHy4U76hqmNXFViL3XBwwzHx80+EhrSBXVrHLm3f4XGHHUHjdnVq7jsk7vo42M7adqOx1KOdb7f52SscqSlewoqWM5RN8VJLzo+F1n7G43V1SWW5S8o1XZcByk7wEpH4KnR8m3Oqr4/rInZS3qA4vGqiezOxwm8KT032bibXjOuevSbrttxmQF3Vdy7xZcDqqlF5qm3zIr5SAibXX+6W5VTPXpfoK4VWgoTOF24w6k78YNJyB8Gs1e103dYgGHVaoyDoeLPAc6dj/7Xz6KFKMy8oAziHjNB19QsIPb/zK4js+gPLg4hnba4/TbQ1Wf8KwvP3/woCkTh0vvBnXtcf+ZPWZOr1Wl1/2msN+p1Ra+L3pv7IDdzefPTaQRca7I2n0/k88Fu9ybTX6rqjoDUadyat3mA29uferDt1R6+vA3FV1eDKF9dZ+eg/UEsBAhQDFAAAAAgAAAAhAHCzbmtIAQAAsgQAABMAAAAAAAAAAAAAAKSBAAAAAFtDb250ZW50X1R5cGVzXS54bWxQSwECFAMUAAAACAAAACEAF1a+weoAAABXAgAACwAAAAAAAAAAAAAApIF5AQAAX3JlbHMvLnJlbHNQSwECFAMUAAAACAAAACEAKowf+esAAADNAgAAHAAAAAAAAAAAAAAApIGMAgAAd29yZC9fcmVscy9kb2N1bWVudC54bWwucmVsc1BLAQIUAxQAAAAIAAAAIQCcV2mYuAAAADIBAAAQAAAAAAAAAAAAAACkgbEDAABkb2NQcm9wcy9hcHAueG1sUEsBAhQDFAAAAAgAAAAhAJZc0hXVAAAAbQEAABEAAAAAAAAAAAAAAKSBlwQAAGRvY1Byb3BzL2NvcmUueG1sUEsBAhQDFAAAAAgAAAAhAHySR315AQAAYAMAABEAAAAAAAAAAAAAAKSBmwUAAHdvcmQvZG9jdW1lbnQueG1sUEsBAhQDFAAAAAgAAAAhAEig0/ubAAAAzQAAABIAAAAAAAAAAAAAAKSBQwcAAHdvcmQvZm9udFRhYmxlLnhtbFBLAQIUAxQAAAAIAAAAIQDL9GX9wAAAABUBAAARAAAAAAAAAAAAAACkgQ4IAAB3b3JkL3NldHRpbmdzLnhtbFBLAQIUAxQAAAAIAAAAIQCmLgwm6gMAAEIZAAAPAAAAAAAAAAAAAACkgf0IAAB3b3JkL3N0eWxlcy54bWxQSwECFAMUAAAACAAAACEAWLezpu0GAAARIgAAFQAAAAAAAAAAAAAApIEUDQAAd29yZC90aGVtZS90aGVtZTEueG1sUEsFBgAAAAAKAAoAfwIAADQUAAAAAA=="
+FX286_RELATED_CLOSED = b'<w:p xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:r><w:t>first cell</w:t></w:r></w:p>'
+
+
+def _fx286_related_p1():
+    import base64
+    import hashlib
+    source = base64.b64decode(FX286_RELATED_P1_B64, validate=True)
+    assert hashlib.sha256(source).hexdigest() == "6a43b7e4fdbd2c222de759e7a66a1f0b7c3391cb4383fbec7fef901418048855"
+    return source
+
+
+def _fx286_related_members(source):
+    with zipfile.ZipFile(io.BytesIO(source)) as package:
+        names = package.namelist()
+        assert len(names) == len(set(names))
+        return {name: package.read(name) for name in names}
+
+
+def _fx286_related_item(document, text):
+    selected = [item for item in document.story_items
+                if item.story.kind == "table_cell" and item.kind == "paragraph"
+                and item.text == text]
+    assert len(selected) == 1
+    return selected[0]
+
+
+def test_fx286_related_paragraph_text_uses_checked_cell_publication():
+    import rdocx
+    from pathlib import Path
+    source = _fx286_related_p1()
+    original = _fx286_related_members(source)
+    document = rdocx.Document.from_bytes(source)
+    item = _fx286_related_item(document, "first cell")
+    assert item.xml == FX286_RELATED_CLOSED
+    paragraph = item.paragraph
+    assert paragraph is not None and paragraph.text == "first cell"
+    run = paragraph.runs[0]
+    assert run.text == "first cell"
+    assert document.paragraphs[0].text == "first"
+    assert document.tables[0].cell(0, 1).text == "second cell"
+    paragraph.text = "F286 direct cell changed"
+    # Observed supported Related owner policy. No blanket all-handles stale rule.
+    assert paragraph.text == "F286 direct cell changed"
+    assert item.text == "first cell" and item.xml == FX286_RELATED_CLOSED
+    with pytest.raises(rdocx.StaleElementError, match="Paragraph.text"):
+        _ = run.text
+    assert document.tables[0].cell(0, 0).text == "F286 direct cell changed"
+    assert document.tables[0].cell(0, 1).text == "second cell"
+    assert document.paragraphs[0].text == "first"
+    bare = b"<w:p><w:r><w:t>first cell</w:t></w:r></w:p>"
+    assert original["word/document.xml"].count(bare) == 1
+    expected = dict(original)
+    expected["word/document.xml"] = original["word/document.xml"].replace(
+        bare, bare.replace(b">first cell<", b">F286 direct cell changed<"), 1)
+    saved = document.to_bytes()
+    assert _fx286_related_members(saved) == expected
+    reference_dir = os.environ.get("RDOCX_FX286_NATIVE_REFERENCE_DIR")
+    if reference_dir:
+        # Local runner seals actual current-source Native output before Python.
+        assert _fx286_related_members((Path(reference_dir) / "checked.docx").read_bytes()) == expected
+    reopened = rdocx.Document.from_bytes(saved)
+    assert _fx286_related_item(reopened, "F286 direct cell changed").paragraph.text == "F286 direct cell changed"
+    assert _fx286_related_members(reopened.to_bytes()) == expected
+
+
+def test_fx286_related_paragraph_none_and_empty_keep_existing_defaults():
+    import rdocx
+    outputs = []
+    for value in (None, ""):
+        document = rdocx.Document.from_bytes(_fx286_related_p1())
+        paragraph = _fx286_related_item(document, "first cell").paragraph
+        assert paragraph is not None
+        paragraph.text = value
+        assert paragraph.text == ""
+        assert document.tables[0].cell(0, 1).text == "second cell"
+        assert document.paragraphs[0].text == "first"
+        saved = document.to_bytes()
+        reopened = rdocx.Document.from_bytes(saved)
+        assert reopened.tables[0].cell(0, 0).text == ""
+        outputs.append(_fx286_related_members(saved))
+    assert outputs[0] == outputs[1]
+
+
+def test_fx286_related_namespace_and_type_refusal_preserve_current_handles():
+    import rdocx
+    document = rdocx.Document.from_bytes(_fx286_related_p1())
+    paragraph = _fx286_related_item(document, "first cell").paragraph
+    assert paragraph is not None
+    run = paragraph.runs[0]
+    before = document.to_bytes()
+    foreign = paragraph.xml.replace(
+        "http://schemas.openxmlformats.org/wordprocessingml/2006/main", "urn:f-x286:foreign")
+    with pytest.raises(rdocx.RdocxError, match="qualified Word p root"):
+        paragraph.replace_xml(foreign)
+    assert document.to_bytes() == before
+    assert paragraph.text == run.text == "first cell"
+    with pytest.raises(TypeError):
+        paragraph.text = object()
+    assert document.to_bytes() == before
+    assert paragraph.text == run.text == "first cell"
+    paragraph.text = "after refused operations"
+    assert paragraph.text == "after refused operations"
+    assert _fx286_related_item(document, "after refused operations").paragraph.text == "after refused operations"
+
+
+_FX304_NOT_A_PACKAGE = (
+    "OPC package error: ZIP error: invalid Zip archive: end of central directory not found"
+)
+
+
+class _Fx304Stream:
+    def __init__(self, data=b"", read=None, write=None, seekable=True):
+        self.data, self.calls = data, []
+        self._read, self._write = read, write
+        if seekable:
+            self.seek = self._seek
+
+    def _seek(self, offset):
+        self.calls.append(("seek", offset))
+
+    def read(self):
+        self.calls.append(("read",))
+        return self._read() if self._read else self.data
+
+    def write(self, data):
+        self.calls.append(("write", len(data)))
+        return self._write(data) if self._write else len(data)
+
+
+def test_fx304_stream_callbacks_keep_first_error_and_order(tmp_path):
+    import rdocx
+
+    package = rdocx.Document().to_bytes()
+
+    def raise_lookup():
+        raise LookupError("read failed")
+
+    for route in (rdocx.Document, rdocx.Document.open):
+        stream = _Fx304Stream(read=raise_lookup)
+        with pytest.raises(LookupError, match="read failed"):
+            route(stream)
+        assert stream.calls == [("seek", 0), ("read",)]
+        stream = _Fx304Stream(read=lambda: "text")
+        with pytest.raises(TypeError, match=r"stream\.read\(\) must return binary bytes"):
+            route(stream)
+        stream = _Fx304Stream(data=package, seekable=False)
+        with pytest.raises(TypeError, match="seekable binary stream"):
+            route(stream)
+        assert stream.calls == []
+        stream = _Fx304Stream(data=b"not a package")
+        with pytest.raises(rdocx.PackageError) as refused:
+            route(stream)
+        assert type(refused.value) is rdocx.PackageError
+        assert str(refused.value) == _FX304_NOT_A_PACKAGE
+        assert stream.calls == [("seek", 0), ("read",)]
+
+    def reenter():
+        other = rdocx.Document()
+        other.add_paragraph("unrelated")
+        assert rdocx.Document.from_bytes(other.to_bytes()).paragraphs[-1].text == "unrelated"
+        return package
+
+    reentered = rdocx.Document(_Fx304Stream(read=reenter))
+    assert reentered.to_bytes() == rdocx.Document.from_bytes(package).to_bytes()
+
+    document = rdocx.Document()
+    document.add_paragraph("saved once")
+    expected = document.to_bytes()
+
+    def raise_write(data):
+        raise BlockingIOError("write failed")
+
+    stream = _Fx304Stream(write=raise_write)
+    with pytest.raises(BlockingIOError, match="write failed"):
+        document.save(stream)
+    assert stream.calls == [("write", len(expected))]
+    for returned in (lambda data: len(data) - 1, lambda data: "all", lambda data: None):
+        stream = _Fx304Stream(write=returned)
+        with pytest.raises(OSError, match="short or invalid byte count"):
+            document.save(stream)
+        assert stream.calls == [("write", len(expected))]
+
+    written = []
+
+    def reenter_write(data):
+        other = rdocx.Document()
+        other.add_paragraph("unrelated")
+        written.append((bytes(data), other.to_bytes()[:2]))
+        return len(data)
+
+    document.save(_Fx304Stream(write=reenter_write))
+    assert written == [(expected, b"PK")]
+    with pytest.raises(TypeError, match="binary writable stream"):
+        document.save(object())
+    with pytest.raises(ValueError, match="use to_pdf"):
+        document.save(tmp_path / "refused.pdf")
+    assert not (tmp_path / "refused.pdf").exists()
+    with pytest.raises(rdocx.PackageError) as missing:
+        rdocx.Document(tmp_path / "missing.docx")
+    assert type(missing.value) is rdocx.PackageError
+    assert str(missing.value) == "OPC package error: I/O error: No such file or directory (os error 2)"
+    with pytest.raises(rdocx.PackageError) as refused:
+        rdocx.Document.from_bytes(b"not a package")
+    assert type(refused.value) is rdocx.PackageError
+    assert str(refused.value) == _FX304_NOT_A_PACKAGE
+    print("FX304_REFUSALS", type(missing.value).__name__, type(refused.value).__name__)
+    assert document.to_bytes() == expected
+
+
+def test_fx304_io_routes_same_result(tmp_path):
+    import hashlib
+
+    import rdocx
+
+    document = rdocx.Document()
+    for index in range(40):
+        document.add_paragraph(f"route paragraph {index}")
+    package = document.to_bytes()
+    path = tmp_path / "source.docx"
+    path.write_bytes(package)
+    routes = {
+        "path": rdocx.Document(path),
+        "str": rdocx.Document(str(path)),
+        "open": rdocx.Document.open(path),
+        "stream": rdocx.Document(io.BytesIO(package)),
+        "open_stream": rdocx.Document.open(io.BytesIO(package)),
+        "bytes": rdocx.Document.from_bytes(package),
+    }
+    outputs = {name: opened.to_bytes() for name, opened in routes.items()}
+    assert len(set(outputs.values())) == 1
+    saved = tmp_path / "saved.docx"
+    assert routes["path"].save(saved) is None
+    stream = io.BytesIO()
+    assert routes["path"].save(stream) is None
+    assert saved.read_bytes() == stream.getvalue() == outputs["path"]
+    assert len(rdocx.Document().paragraphs) == len(rdocx.Document(None).paragraphs)
+    signatures = [
+        getattr(member, "__text_signature__", None)
+        for member in (rdocx.Document, rdocx.Document.open, rdocx.Document.from_bytes,
+                       rdocx.Document.save, rdocx.Document.to_bytes)
+    ]
+    print("FX304_SIGNATURES", signatures)
+    print("FX304_OUTPUT_SHA256", hashlib.sha256(outputs["path"]).hexdigest())
+
+
+def test_fx304_late_graph_refusal_is_unchanged(tmp_path):
+    """A valid archive whose main part fails to parse after the package
+    opened refuses with the same class and message on every open route."""
+    import rdocx
+
+    seed = rdocx.Document().to_bytes()
+    output = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(seed)) as source, zipfile.ZipFile(output, "w") as target:
+        for name in source.namelist():
+            target.writestr(
+                name,
+                b"<w:document xmlns:w='http://schemas.openxmlformats.org/wordprocessingml/2006/main'><w:body><w:p>"
+                if name == "word/document.xml"
+                else source.read(name),
+            )
+    package = output.getvalue()
+    with zipfile.ZipFile(io.BytesIO(package)) as archive:
+        assert archive.testzip() is None
+    path = tmp_path / "late.docx"
+    path.write_bytes(package)
+    expected = (
+        "OXML parsing error: XML error: ill-formed document: expected `</w:p>`, "
+        "but `</rdocxAdmission>` was found"
+    )
+    routes = {
+        "path": lambda: rdocx.Document(path),
+        "open": lambda: rdocx.Document.open(str(path)),
+        "stream": lambda: rdocx.Document(io.BytesIO(package)),
+        "bytes": lambda: rdocx.Document.from_bytes(package),
+    }
+    for name, route in routes.items():
+        with pytest.raises(rdocx.XmlError) as refused:
+            route()
+        assert type(refused.value) is rdocx.XmlError, name
+        assert str(refused.value) == expected, name
+        print("FX304_LATE_REFUSAL", name, type(refused.value).__name__, str(refused.value))
+    assert path.read_bytes() == package
+
+def _require_external_env(primary, required=None):
+    present_primary = [name for name in primary if name in os.environ]
+    if not present_primary:
+        pytest.skip(f"external fixture env vars not set: {', '.join(primary)}")
+    all_names = tuple(primary) if required is None else tuple(required)
+    missing = [name for name in all_names if not os.environ.get(name)]
+    assert not missing, f"incomplete or empty external fixture env vars: {', '.join(missing)}"
+    return {name: os.environ[name] for name in all_names}
+
+
+# F375 TESTS-ONLY BEGIN.
+@pytest.mark.parametrize("owner", ["direct", "nested", "footer"])
+def test_row_boundary_span_edits_preserve_children(owner):
+    import posixpath
+    from xml.etree import ElementTree as etree
+    import rdocx
+
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    rel = "http://schemas.openxmlformats.org/package/2006/relationships"
+    row = ('<w:tr w:rsidR="12345678"><w:permStart w:id="5" w:edGrp="everyone"/>'
+           '<w:tc><w:p><w:r><w:t>A</w:t></w:r></w:p></w:tc><w:tc><w:p/></w:tc>'
+           '<w:bookmarkStart w:id="7" w:name="F375"/><w:bookmarkEnd w:id="7"/>'
+           '<w:tc><w:p><w:r><w:t>B</w:t></w:r></w:p></w:tc><w:permEnd w:id="5"/></w:tr>')
+    document = rdocx.Document()
+    document.add_table(1, 3).cell(0, 0).text = "unrelated table"
+    if owner == "nested":
+        table = document.add_table(1, 1).cell(0, 0).add_table(1, 3)
+    elif owner == "footer":
+        table = document.section(0).footer.add_table(1, 3)
+    else:
+        table = document.add_table(1, 3)
+    table.grid_widths = [700 * 635, 1100 * 635, 2300 * 635]
+    part = "word/document.xml"
+    if owner == "footer":
+        with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+            relations = etree.fromstring(archive.read("word/_rels/document.xml.rels"))
+        targets = [item.get("Target") for item in relations.findall(f"{{{rel}}}Relationship")
+                   if item.get("Type") == word.replace("wordprocessingml/2006/main", "officeDocument/2006/relationships/footer")
+                   and item.get("TargetMode") != "External"]
+        assert len(targets) == 1
+        part = posixpath.normpath(posixpath.join("word", targets[0])).lstrip("/")
+
+    def replace(name, data):
+        if name != part:
+            return data
+        starts = list(re.finditer(rb"<w:tr(?:\s[^>]*)?>", data))
+        assert starts
+        chosen = starts[-1]
+        end = data.index(b"</w:tr>", chosen.end()) + len(b"</w:tr>")
+        return data[:chosen.start()] + row.encode() + data[end:]
+
+    document = _rewrite_package(document, replace)
+    frozen = document.to_bytes()
+
+    def selected(doc):
+        if owner == "nested":
+            return doc.tables[1].cell(0, 0).tables[0]
+        if owner == "footer":
+            return doc.section(0).footer.tables[0]
+        return doc.tables[1]
+
+    def child_names(doc):
+        with zipfile.ZipFile(io.BytesIO(doc.to_bytes())) as archive:
+            root = etree.fromstring(archive.read(part))
+        rows = root.findall(f".//{{{word}}}tr")
+        return [child.tag for child in rows[-1] if child.tag != f"{{{word}}}trPr"]
+
+    names = [f"{{{word}}}{name}" for name in ["permStart", "tc", "tc", "bookmarkStart", "bookmarkEnd", "tc", "permEnd"]]
+    assert child_names(document) == names
+    for negative in [False, True]:
+        candidate = rdocx.Document.from_bytes(frozen)
+        clone = rdocx.Document.from_bytes(frozen)
+        table = selected(candidate)
+        sibling = candidate.tables[0].element.xml
+        held = table.cell(0, 1)
+        row_index, col_index = (-1, -3) if negative else (0, 0)
+        assert table.set_cell_grid_span(row_index, col_index, 2) is None
+        with pytest.raises(rdocx.StaleElementError, match="Table.set_cell_grid_span"):
+            _ = held.text
+        assert child_names(candidate) == [f"{{{word}}}{name}" for name in ["permStart", "tc", "bookmarkStart", "bookmarkEnd", "tc", "permEnd"]]
+        fresh = selected(candidate)
+        assert [cell.text for cell in fresh.rows[0].cells] == ["A", "B"]
+        assert candidate.tables[0].element.xml == sibling
+        before_refusal = candidate.to_bytes()
+        live = fresh.cell(0, 0)
+        with pytest.raises(rdocx.RdocxError, match="positive"):
+            fresh.set_cell_grid_span(0, 0, 0)
+        assert live.text == "A"
+        assert candidate.to_bytes() == before_refusal
+        fresh.set_cell_grid_span(0, 0, 2)
+        assert live.text == "A", "same-count property edit keeps owner"
+        selected(candidate).set_cell_grid_span(-1 if negative else 0, -2 if negative else 0, None)
+        assert child_names(candidate) == names
+        reopened = rdocx.Document.from_bytes(candidate.to_bytes())
+        assert [cell.text for cell in selected(reopened).rows[0].cells] == ["A", "", "B"]
+        assert child_names(reopened) == names
+        assert clone.to_bytes() == frozen
+    if owner == "direct":
+        # These are actual Native-produced outputs from the same frozen integration case.
+        fixture_dir = _require_external_env(("F375_NATIVE_FIXTURE_DIR",))["F375_NATIVE_FIXTURE_DIR"]
+        for omission, expected in [
+            ("leading", ["permStart", "bookmarkStart", "bookmarkEnd", "tc", "tc", "permEnd"]),
+            ("trailing", ["permStart", "tc", "tc", "bookmarkStart", "bookmarkEnd", "permEnd"]),
+        ]:
+            with open(os.path.join(fixture_dir, f"f375-{omission}-edited.docx"), "rb") as artifact:
+                native_output = artifact.read()
+            imported = rdocx.Document.from_bytes(native_output)
+            assert len(imported.tables[0].rows[0].cells) == 2
+            with zipfile.ZipFile(io.BytesIO(native_output)) as archive:
+                native_root = etree.fromstring(archive.read("word/document.xml"))
+            native_row = native_root.find(f".//{{{word}}}tr")
+            assert [node.tag for node in native_row if node.tag != f"{{{word}}}trPr"] == [f"{{{word}}}{name}" for name in expected]
+            with zipfile.ZipFile(io.BytesIO(imported.to_bytes())) as archive:
+                python_root = etree.fromstring(archive.read("word/document.xml"))
+            python_row = python_root.find(f".//{{{word}}}tr")
+            assert etree.tostring(python_row) == etree.tostring(native_row)
+    if owner == "direct":
+        fixture_dir = _require_external_env(("F375_NATIVE_FIXTURE_DIR",))["F375_NATIVE_FIXTURE_DIR"]
+
+        def controlled_facts(doc):
+            with zipfile.ZipFile(io.BytesIO(doc.to_bytes())) as archive:
+                root = etree.fromstring(archive.read("word/document.xml"))
+            actual_row = root.find(f".//{{{word}}}tr")
+            position = 0
+            raw_before = 0
+            facts, payloads, order = [], [], []
+            for child in actual_row:
+                if child.tag == f"{{{word}}}trPr":
+                    continue
+                if child.tag == f"{{{word}}}tc":
+                    order.append("T")
+                    position += 1
+                    raw_before = 0
+                elif child.tag == f"{{{word}}}sdt":
+                    tag = child.find(f"{{{word}}}sdtPr/{{{word}}}tag")
+                    assert tag is not None
+                    facts.append((position, raw_before, tag.get(f"{{{word}}}val")))
+                    payloads.append(etree.tostring(child))
+                    order.append("S")
+                else:
+                    assert child.tag == "{urn:f375}marker"
+                    assert child.find("{urn:f375}child") is not None
+                    raw_before += 1
+                    order.append("M")
+            return facts, payloads, order
+
+        def native_control_artifact(mode, suffix):
+            with open(os.path.join(fixture_dir, f"f375-control-{mode}-{suffix}.docx"), "rb") as artifact:
+                return artifact.read()
+
+        source_bytes = native_control_artifact("span", "input")
+        controlled = rdocx.Document.from_bytes(source_bytes)
+        initial, payloads, initial_order = controlled_facts(controlled)
+        assert initial == [(0, 1, "C0"), (0, 2, "C1"), (1, 1, "C2"), (1, 1, "C3"), (2, 1, "C4"), (2, 2, "C5"), (3, 1, "C6")]
+        assert initial_order == ["M", "S", "M", "S", "T", "M", "S", "S", "T", "M", "S", "M", "S", "T", "M", "S"]
+        controlled.tables[0].set_cell_grid_span(0, 0, 2)
+        facts, saved_payloads, order = controlled_facts(controlled)
+        assert [(p, b) for p, b, _ in facts] == [(0, 1), (0, 2), (1, 1), (1, 1), (1, 2), (1, 3), (2, 1)]
+        assert [name for _, _, name in facts] == ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]
+        assert saved_payloads == payloads
+        assert order == ["M", "S", "M", "S", "T", "M", "S", "S", "M", "S", "M", "S", "T", "M", "S"]
+        controlled.tables[0].set_cell_grid_span(0, 0, None)
+        facts, saved_payloads, order = controlled_facts(rdocx.Document.from_bytes(controlled.to_bytes()))
+        assert [(p, b) for p, b, _ in facts] == [(0, 1), (0, 2), (2, 1), (2, 1), (2, 2), (2, 3), (3, 1)]
+        assert saved_payloads == payloads
+        assert order == ["M", "S", "M", "S", "T", "T", "M", "S", "S", "M", "S", "M", "S", "T", "M", "S"]
+        for mode, suffix, coordinates, expected_order in [
+            ("leading", "edited", [(0, 1), (0, 2), (0, 3), (0, 3), (1, 1), (1, 2), (2, 1)], ["M", "S", "M", "S", "M", "S", "S", "T", "M", "S", "M", "S", "T", "M", "S"]),
+            ("leading", "restored", [(0, 1), (0, 2), (0, 3), (0, 3), (2, 1), (2, 2), (3, 1)], ["M", "S", "M", "S", "M", "S", "S", "T", "T", "M", "S", "M", "S", "T", "M", "S"]),
+            ("trailing", "edited", [(0, 1), (0, 2), (1, 1), (1, 1), (2, 1), (2, 2), (2, 3)], ["M", "S", "M", "S", "T", "M", "S", "S", "T", "M", "S", "M", "S", "M", "S"]),
+            ("trailing", "restored", [(0, 1), (0, 2), (1, 1), (1, 1), (3, 1), (3, 2), (3, 3)], ["M", "S", "M", "S", "T", "M", "S", "S", "T", "T", "M", "S", "M", "S", "M", "S"]),
+        ]:
+            native_input = rdocx.Document.from_bytes(native_control_artifact(mode, "input"))
+            _, native_payloads, _ = controlled_facts(native_input)
+            native_output = rdocx.Document.from_bytes(native_control_artifact(mode, suffix))
+            facts, actual_payloads, order = controlled_facts(native_output)
+            assert [(p, b) for p, b, _ in facts] == coordinates
+            assert [name for _, _, name in facts] == ["C0", "C1", "C2", "C3", "C4", "C5", "C6"]
+            assert actual_payloads == native_payloads
+            assert order == expected_order
+
+
+@pytest.mark.parametrize("fixture_name", ['f375-span-input.docx', 'f375-span-edited.docx', 'f375-leading-input.docx', 'f375-leading-edited.docx', 'f375-trailing-input.docx', 'f375-trailing-edited.docx', 'f375-control-span-input.docx', 'f375-control-span-edited.docx', 'f375-control-span-restored.docx', 'f375-control-leading-input.docx', 'f375-control-leading-edited.docx', 'f375-control-leading-restored.docx', 'f375-control-trailing-input.docx', 'f375-control-trailing-edited.docx', 'f375-control-trailing-restored.docx'])
+def test_row_boundary_native_fixtures_survive_python_resave(fixture_name):
+    from xml.etree import ElementTree as etree
+    import rdocx
+
+    fixture_dir = _require_external_env(("F375_NATIVE_FIXTURE_DIR",))["F375_NATIVE_FIXTURE_DIR"]
+    with open(os.path.join(fixture_dir, fixture_name), "rb") as fixture:
+        native_bytes = fixture.read()
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+    def main_facts(package_bytes):
+        with zipfile.ZipFile(io.BytesIO(package_bytes)) as package:
+            main = etree.fromstring(package.read("word/document.xml"))
+        row = main.find(f"{{{word}}}body/{{{word}}}tbl/{{{word}}}tr")
+        neighbor = main.find(f"{{{word}}}body/{{{word}}}p")
+        assert row is not None and neighbor is not None
+        return etree.tostring(row), etree.tostring(neighbor)
+
+    mode = fixture_name.removesuffix(".docx").split("-")[-2]
+    expected = {
+        "span": ["A", "", "B"],
+        "leading": ["", "A", "B"],
+        "trailing": ["A", "B", ""],
+    }[mode]
+    if fixture_name.endswith("-edited.docx"):
+        expected = ["A", "B"]
+    native_facts = main_facts(native_bytes)
+    imported = rdocx.Document.from_bytes(native_bytes)
+    assert [cell.text for cell in imported.tables[0].rows[0].cells] == expected
+    saved = imported.to_bytes()
+    assert main_facts(saved) == native_facts
+    reopened = rdocx.Document.from_bytes(saved)
+    assert [cell.text for cell in reopened.tables[0].rows[0].cells] == expected
+    assert main_facts(reopened.to_bytes()) == native_facts
+
+# F375 TESTS-ONLY END.
+
+
+@pytest.mark.parametrize("case", ["G-ROOT", "G-LOCAL", "G-ALIAS", "G-SHADOW"])
+def test_fragment_comment_namespace_lifetime(case):
+    """Use the actual qualified Native input through installed General insertion."""
+    import os
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    rel = "http://schemas.openxmlformats.org/package/2006/relationships"
+    directory = _require_external_env(("F382_NATIVE_FIXTURE_DIR",))["F382_NATIVE_FIXTURE_DIR"]
+    frozen = (Path(directory) / f"PY-{case}.docx").read_bytes()
+    source = rdocx.Document.from_bytes(frozen)
+    held_source = source.paragraphs[0]
+    assert held_source.text == "selectedcommented"
+    assert len(source.comments) == 1
+    assert source.comments[0].author == "F382"
+    assert source.comments[0].anchor_text == "commented"
+    source_before = source.to_bytes()
+
+    def graph(data, copied):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            main = ET.fromstring(package.read("word/document.xml"))
+            comments = ET.fromstring(package.read("word/comments.xml"))
+            entries = comments.findall(f"{{{w}}}comment")
+            assert len(entries) == 1
+            entry = entries[0]
+            owner = entry.attrib[f"{{{w}}}id"]
+            markers = [
+                (element.tag.rsplit("}", 1)[-1], element.attrib[f"{{{w}}}id"])
+                for element in main.iter()
+                if element.tag in {f"{{{w}}}commentRangeStart", f"{{{w}}}commentRangeEnd", f"{{{w}}}commentReference"}
+            ]
+            assert markers == [("commentRangeStart", owner), ("commentRangeEnd", owner), ("commentReference", owner)]
+            links = list(entry.iter(f"{{{w}}}hyperlink"))
+            assert len(links) == 2
+            assert [element.get(f"{{{w}}}tooltip") for element in links] == ["F382-relationship", "F382-local"]
+            assert ["".join(element.itertext()) for element in links] == ["relationship-label", "local-label"]
+            assert links[0].get(f"{{{w}}}anchor") == "Mark"
+            assert links[1].get(f"{{{w}}}anchor") == ("MailMerge1" if copied else "Mark")
+            relationship_id = links[0].get(f"{{{r}}}id")
+            assert relationship_id is not None, "qualified Relationship id must survive"
+            assert links[1].get(f"{{{r}}}id") is None
+            relationships = ET.fromstring(package.read("word/_rels/comments.xml.rels"))
+            edges = [edge for edge in relationships.findall(f"{{{rel}}}Relationship") if edge.get("Id") == relationship_id]
+            assert len(edges) == 1
+            edge = edges[0]
+            assert edge.get("Type") == f"{r}/hyperlink"
+            assert edge.get("TargetMode") == "External"
+            assert edge.get("Target") == "https://example.test/F382-comment"
+            return tuple(markers), tuple(element.attrib for element in links), edge.attrib["Target"]
+
+    graph(frozen, False)
+    graph(source_before, False)
+
+    # The same host already qualified through Native E-LATE, not an early binding refusal.
+    late_frozen = (Path(directory) / "PY-E-LATE-HOST.docx").read_bytes()
+    late = rdocx.Document.from_bytes(late_frozen)
+    held_late_paragraph = late.paragraphs[0]
+    held_late_run = held_late_paragraph.runs[0]
+    late_text = held_late_paragraph.text
+    assert "late-host-held" in late_text
+    assert held_late_run.text == "late-host-held"
+
+    def late_graph(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            main = ET.fromstring(package.read("word/document.xml"))
+            comment_bytes = package.read("word/comments.xml")
+            comments = ET.fromstring(comment_bytes)
+            entries = comments.findall(f"{{{w}}}comment")
+            assert len(entries) == 1
+            assert entries[0].get(f"{{{w}}}id") == "9"
+            assert entries[0].get(f"{{{w}}}author") == "Host"
+            links = list(entries[0].iter(f"{{{w}}}hyperlink"))
+            assert len(links) == 1
+            assert links[0].get(f"{{{r}}}id") == "rIdHost"
+            assert "".join(links[0].itertext()) == "host-existing-link"
+            markers = [
+                (element.tag.rsplit("}", 1)[-1], element.get(f"{{{w}}}id"))
+                for element in main.iter()
+                if element.tag in {f"{{{w}}}commentRangeStart", f"{{{w}}}commentRangeEnd", f"{{{w}}}commentReference"}
+            ]
+            assert markers == [("commentRangeStart", "9"), ("commentRangeEnd", "9"), ("commentReference", "9")]
+            relationships = ET.fromstring(package.read("word/_rels/comments.xml.rels"))
+            edges = [edge for edge in relationships.findall(f"{{{rel}}}Relationship") if edge.get("Id") == "rIdHost"]
+            assert len(edges) == 1
+            assert edges[0].get("Type") == f"{r}/hyperlink"
+            assert edges[0].get("TargetMode") == "External"
+            assert edges[0].get("Target") == "https://example.test/F382-host"
+            return comment_bytes, tuple(markers), tuple(edges[0].attrib.items()), edges[0].attrib["Target"]
+
+    def revision_state(document):
+        return [(item.id, item.author, item.timestamp, item.kind, item.story, item.text) for item in document.revisions]
+
+    def comment_state(document):
+        return [(item.id, item.author, item.initials, item.date, item.text, item.parent_id, item.resolved, item.anchor_text) for item in document.comments]
+
+    late_before = late.to_bytes()
+    assert late_graph(late_before) == late_graph(late_frozen)
+    late_revisions = revision_state(late)
+    assert len(late_revisions) == 1
+    assert late_revisions[0][0] == 41
+    assert late_revisions[0][1] == "Host"
+    assert late_revisions[0][-1] == "host-revision"
+    late_comments = comment_state(late)
+    with pytest.raises(rdocx.XmlError) as error:
+        late.insert_document(source, at=0)
+    assert str(error.value) == (
+        "OXML parsing error: invalid value: comments root: fixed writer prefix w "
+        "has foreign namespace urn:F382-host-foreign"
+    )
+    assert late.to_bytes() == late_before
+    assert late_graph(late.to_bytes()) == late_graph(late_frozen)
+    assert revision_state(late) == late_revisions
+    assert comment_state(late) == late_comments
+    assert held_late_paragraph.text == late_text
+    assert held_late_run.text == "late-host-held"
+    assert held_source.text == "selectedcommented"
+    assert source.to_bytes() == source_before
+    destination = rdocx.Document()
+    destination.add_paragraph("host-held")
+    held_destination = destination.paragraphs[0]
+    before = destination.to_bytes()
+    assert destination.insert_document(rdocx.Document(), at=0) is None
+    assert destination.to_bytes() == before
+    assert held_destination.text == "host-held"
+    with pytest.raises(TypeError):
+        destination.insert_document(source, at=True)
+    assert destination.to_bytes() == before
+    assert held_destination.text == "host-held"
+    assert destination.insert_document(source, at=0) is None
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held_destination.text
+    assert [paragraph.text for paragraph in destination.paragraphs] == ["selectedcommented", "host-held"]
+    assert len(destination.comments) == 1
+    assert destination.comments[0].anchor_text == "commented"
+    saved = destination.to_bytes()
+    expected = graph(saved, True)
+    reopened = rdocx.Document.from_bytes(saved)
+    assert graph(reopened.to_bytes(), True) == expected
+    assert reopened.comments[0].anchor_text == "commented"
+    assert held_source.text == "selectedcommented"
+    assert source.to_bytes() == source_before
+
+
+def test_checked_merge_retains_semantic_paragraphs_and_owners():
+    import rdocx
+    from xml.etree import ElementTree as ET
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    ns = {"w": w}
+
+    def table_for(document, route):
+        if route == "nested":
+            return document.tables[0].cell(0, 0).tables[0]
+        if route == "header":
+            return document.section(0).header.tables[0]
+        return document.tables[0]
+
+    tracked_ppr = '<w:rPr><w:ins w:id="17" w:author="F376"/></w:rPr>'
+    inherited_mark = '<w:ins w:id="17" w:author="F376" />'
+    closed_mark = f'<w:ins w:id="17" w:author="F376"  xmlns:w="{w}"/>'
+
+    def loaded_fixture(route, ppr, defaults, *, close_header_mark=True):
+        document = rdocx.Document()
+        document.add_paragraph("exact unrelated neighbour")
+        if route == "nested":
+            document.add_table(1, 1).cell(0, 0).add_table(1, 2)
+        elif route == "header":
+            document.section(0).header.add_table(1, 2)
+        else:
+            document.add_table(1, 2)
+        table_for(document, route).cell(0, 1).text = "Total"
+        # Section-bearing fixtures must enter through real package loading,
+        # before the existing public fragment refusal being tested at merge.
+        source = document.to_bytes()
+        with zipfile.ZipFile(io.BytesIO(source)) as archive:
+            members = {name: archive.read(name) for name in archive.namelist()}
+        owner = next(name for name in members if re.fullmatch(r"word/header\d+\.xml", name)) if route == "header" else "word/document.xml"
+        def root_bindings(xml):
+            bindings = {}
+            for event, value in ET.iterparse(io.BytesIO(xml), events=("start-ns", "start")):
+                if event == "start":
+                    break
+                prefix, namespace = value
+                bindings[prefix] = namespace
+            return bindings
+
+        header_bindings = root_bindings(members[owner]) if route == "header" else {}
+        main_bindings = root_bindings(members["word/document.xml"]) if route == "header" else {}
+        root = ET.fromstring(members[owner])
+        tables = root.findall(".//w:tbl", ns)
+        selected = tables[1] if route == "nested" else tables[0]
+        paragraph = selected.find("w:tr/w:tc/w:p", ns)
+        assert paragraph is not None and not paragraph.findall("w:r", ns)
+        assert paragraph.find("w:pPr", ns) is None
+        if ppr:
+            paragraph.append(ET.fromstring(f'<w:pPr xmlns:w="{w}" xmlns:x="urn:F376-producer">{ppr}</w:pPr>'))
+        ET.register_namespace("w", w)
+        ET.register_namespace("r", "http://schemas.openxmlformats.org/officeDocument/2006/relationships")
+        members[owner] = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+        if route == "header":
+            # Qualify only the controlled no-attribute generated empty paragraph.
+            empty_placeholder_count = members[owner].count(b"<w:p />")
+            if not ppr:
+                assert not paragraph.attrib and len(paragraph) == 0
+                assert paragraph.text in (None, "")
+                assert empty_placeholder_count >= 1
+            members[owner] = members[owner].replace(b"<w:p />", b"<w:p/>")
+            from xml.sax.saxutils import quoteattr
+            # Preserve actual existing header declarations and conflicts first.
+            # Only these actual main-root bindings are inherited for this fixture.
+            required = dict(header_bindings)
+            for prefix in ("mc", "r", "wp"):
+                if prefix in main_bindings:
+                    required.setdefault(prefix, main_bindings[prefix])
+            emitted = root_bindings(members[owner])
+            extra = []
+            for prefix, namespace in required.items():
+                if prefix in emitted:
+                    assert emitted[prefix] == namespace
+                else:
+                    name = "xmlns:" + prefix if prefix else "xmlns"
+                    extra.append(" " + name + "=" + quoteattr(namespace))
+            declaration_end = members[owner].find(b"?>")
+            root_start = members[owner].find(b"<", declaration_end + 2)
+            opening_end = members[owner].index(b">", root_start)
+            members[owner] = members[owner][:opening_end] + "".join(extra).encode() + members[owner][opening_end:]
+            if ppr == tracked_ppr and close_header_mark:
+                # Keep the explicit-binding input alongside the inherited case.
+                assert members[owner].count(inherited_mark.encode()) == 1
+                members[owner] = members[owner].replace(inherited_mark.encode(), closed_mark.encode(), 1)
+        if defaults is not None:
+            members["word/styles.xml"] = (f'<w:styles xmlns:w="{w}" xmlns:x="urn:F376-producer"><w:docDefaults><w:pPrDefault>{defaults}</w:pPrDefault></w:docDefaults>'
+                '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+                '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/></w:style></w:styles>').encode()
+        if defaults is not None and "numId" in defaults:
+            members["word/numbering.xml"] = (f'<w:numbering xmlns:w="{w}"><w:abstractNum w:abstractNumId="1"><w:multiLevelType w:val="singleLevel"/><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/><w:lvlJc w:val="left"/></w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="1"/></w:num></w:numbering>').encode()
+            relationships = ET.fromstring(members["word/_rels/document.xml.rels"])
+            relationship_ns = "http://schemas.openxmlformats.org/package/2006/relationships"
+            numbering_type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"
+            if not any(edge.get("Type") == numbering_type for edge in relationships):
+                ET.SubElement(relationships, "{" + relationship_ns + "}Relationship", {"Id": "rIdF376Numbering", "Type": numbering_type, "Target": "numbering.xml"})
+            members["word/_rels/document.xml.rels"] = ET.tostring(relationships, encoding="utf-8", xml_declaration=True)
+            types = ET.fromstring(members["[Content_Types].xml"])
+            content_type_ns = "http://schemas.openxmlformats.org/package/2006/content-types"
+            if not any(entry.get("PartName") == "/word/numbering.xml" for entry in types):
+                ET.SubElement(types, "{" + content_type_ns + "}Override", {"PartName": "/word/numbering.xml", "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"})
+            members["[Content_Types].xml"] = ET.tostring(types, encoding="utf-8", xml_declaration=True)
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, data in members.items():
+                archive.writestr(name, data)
+        loaded = rdocx.Document.from_bytes(output.getvalue())
+        # One complete actual loaded history supplies all pre-merge expected XML.
+        loaded = rdocx.Document.from_bytes(loaded.to_bytes())
+        return loaded, owner
+
+    for route in ["direct", "nested", "header"]:
+        cases = [
+            ("tracked-mark", tracked_ppr, None, True),
+            ("ordinary", '<w:jc w:val="right"/>', None, False),
+            ("numbered-sourced-default", "", '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>', True),
+            ("clean-sourced-default", "", '<w:pPr><w:jc w:val="right"/></w:pPr>', False),
+            ("opaque-sourced-default", "", '<w:pPr x:producer="kept"><w:jc w:val="right"/></w:pPr>', True),
+        ]
+        if route == "header":
+            cases.append(("inherited-tracked-mark", tracked_ppr, None, True))
+        for name, ppr, defaults, retain in cases:
+            inherited_header = name == "inherited-tracked-mark"
+            document, owner = loaded_fixture(route, ppr, defaults, close_header_mark=not inherited_header)
+            table = table_for(document, route)
+            first, second = table.cell(0, 0), table.cell(0, 1)
+            neighbour = document.paragraphs[0]
+            before = document.to_bytes()
+            expected = [(p.text, p.element.xml) for cell in [first, second] for p in cell.paragraphs]
+            assert len(expected) == 2 and expected[0][0] == "" and expected[1][0] == "Total"
+            if name in ("tracked-mark", "inherited-tracked-mark"):
+                assert "F376" in expected[0][1]
+            if name == "tracked-mark" and route == "header":
+                text, xml = expected[0]
+                assert xml.count(closed_mark) == 1
+                expected[0] = text, xml.replace(closed_mark, inherited_mark, 1)
+            if inherited_header:
+                with zipfile.ZipFile(io.BytesIO(before)) as archive:
+                    header_xml = archive.read(owner)
+                assert header_xml.count(inherited_mark.encode()) == 1
+                assert closed_mark.encode() not in header_xml
+                text, xml = expected[0]
+                assert xml.count(inherited_mark) == 1 and closed_mark not in xml
+            if name.endswith("sourced-default"):
+                assert first.paragraphs[0].alignment is None
+                with zipfile.ZipFile(io.BytesIO(before)) as archive:
+                    assert defaults.encode() in archive.read("word/styles.xml")
+                    if name == "numbered-sourced-default":
+                        numbering = ET.fromstring(archive.read("word/numbering.xml"))
+                        instance = numbering.find("w:num[@w:numId='7']", ns)
+                        assert instance is not None and instance.find("w:abstractNumId", ns).get("{" + w + "}val") == "1"
+                        assert numbering.find("w:abstractNum[@w:abstractNumId='1']/w:lvl[@w:ilvl='0']/w:numFmt", ns).get("{" + w + "}val") == "decimal"
+            assert first.merge(first) is first
+            assert document.to_bytes() == before
+            merged = first.merge(second)
+            if not retain:
+                expected = expected[1:]
+            assert [(p.text, p.element.xml) for p in merged.paragraphs] == expected, (route, name)
+            assert neighbour.text == "exact unrelated neighbour"
+            for held in [first, second]:
+                with pytest.raises(rdocx.StaleElementError, match="Cell.merge"):
+                    _ = held.text
+            fresh = table_for(document, route)
+            assert len(fresh.rows[0].cells) == 1
+            assert [(p.text, p.element.xml) for p in fresh.cell(0, 0).paragraphs] == expected
+            saved = document.to_bytes()
+            reopened = rdocx.Document.from_bytes(saved)
+            assert [(p.text, p.element.xml) for p in table_for(reopened, route).cell(0, 0).paragraphs] == expected
+            with zipfile.ZipFile(io.BytesIO(before)) as old, zipfile.ZipFile(io.BytesIO(saved)) as new:
+                assert set(old.namelist()) == set(new.namelist())
+                assert all(old.read(part) == new.read(part) for part in old.namelist() if part != owner)
+            print(f"F376 installed {route}/{name} PASS")
+
+    document, _ = loaded_fixture("direct", '<w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>', None)
+    first, second = document.tables[0].cell(0, 0), document.tables[0].cell(0, 1)
+    neighbour = document.paragraphs[0]
+    before = document.to_bytes()
+    states = [(cell.text, cell.element.xml, [(p.text, p.element.xml) for p in cell.paragraphs]) for cell in [first, second]]
+    with pytest.raises(rdocx.RdocxError, match="section-owning paragraph"):
+        first.merge(second)
+    assert document.to_bytes() == before
+    assert [(cell.text, cell.element.xml, [(p.text, p.element.xml) for p in cell.paragraphs]) for cell in [first, second]] == states
+    assert neighbour.text == "exact unrelated neighbour"
+    assert len(document.tables[0].rows[0].cells) == 2
+    assert rdocx.Document.from_bytes(before).tables[0].cell(0, 0).element.xml == first.element.xml
+
+    document, _ = loaded_fixture("direct", '<w:rPr><w:ins w:id="17" w:author="F376"/></w:rPr>', None)
+    other = rdocx.Document()
+    other.add_table(1, 1)
+    first = document.tables[0].cell(0, 0)
+    foreign = other.tables[0].cell(0, 0)
+    before, other_before = document.to_bytes(), other.to_bytes()
+    with pytest.raises(ValueError, match="different document"):
+        first.merge(foreign)
+    assert document.to_bytes() == before and other.to_bytes() == other_before
+    assert first.text == "" and foreign.text == ""
+    document.add_table(1, 1)
+    first, other_table = document.tables[0].cell(0, 0), document.tables[1].cell(0, 0)
+    before = document.to_bytes()
+    with pytest.raises(ValueError, match="different physical tables"):
+        first.merge(other_table)
+    assert document.to_bytes() == before
+    assert first.text == "" and other_table.text == ""
+
+
+
+def test_checked_grid_context_refusal_preserves_owners():
+    """Same actual Native marker inputs through installed public span publication."""
+    from pathlib import Path
+    from xml.etree import ElementTree as ET
+    import rdocx
+
+    env = _require_external_env(("F379_NATIVE_FIXTURE_DIR", "F379_PYTHON_OUTPUT_DIR"))
+    fixtures = Path(env["F379_NATIVE_FIXTURE_DIR"])
+    output = Path(env["F379_PYTHON_OUTPUT_DIR"])
+    output.mkdir(parents=True, exist_ok=True)
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+
+    def members(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            return {name: package.read(name) for name in package.namelist()}
+
+    failures = []
+    for negative in [False, True]:
+        for numbered in [True, False]:
+            frozen = (fixtures / f"span-{str(numbered).lower()}-input.docx").read_bytes()
+            document = rdocx.Document.from_bytes(frozen)
+            clone = rdocx.Document.from_bytes(frozen)
+            table = document.tables[0]
+            assert [cell.text for cell in table.rows[0].cells] == ["Total", ""]
+            target = table.cell(0, 1)
+            paragraph = target.paragraphs[0]
+            total = table.cell(0, 0)
+            assert paragraph.text == ""
+            assert len(paragraph.runs) == 0
+            source = ET.fromstring(members(frozen)["word/document.xml"])
+            cells = source.findall(f"{{{w}}}body/{{{w}}}tbl/{{{w}}}tr/{{{w}}}tc")
+            assert len(cells) == 2
+            assert cells[1].find(f"{{{w}}}p/{{{w}}}pPr") is None
+            assert cells[0].find(f"{{{w}}}p/{{{w}}}pPr/{{{w}}}numPr/{{{w}}}numId").get(f"{{{w}}}val") == "0"
+            before = document.to_bytes()
+            before_members = members(before)
+            assert before_members == members(frozen)
+            row, col = (-1, -2) if negative else (0, 0)
+            error = None
+            try:
+                result = table.set_cell_grid_span(row, col, 2)
+                assert result is None
+            except rdocx.RdocxError as caught:
+                error = caught
+            saved = document.to_bytes()
+            (output / f"span-{str(numbered).lower()}-{negative}-output.docx").write_bytes(saved)
+            if numbered and error is None:
+                assert [cell.text for cell in document.tables[0].rows[0].cells] == ["Total"]
+                with pytest.raises(rdocx.StaleElementError):
+                    _ = target.text
+                failures.append(f"span/negative={negative}")
+                print(f"F379 installed admitted old span deleted target negative={negative}")
+            elif numbered:
+                assert str(error) == "horizontal merge cannot consume a nonempty cell"
+                assert target.text == ""
+                assert paragraph.text == ""
+                assert total.text == "Total"
+                assert [cell.text for cell in table.rows[0].cells] == ["Total", ""]
+                assert [cell.text for cell in document.tables[0].rows[0].cells] == ["Total", ""]
+                assert saved == before
+                assert members(saved) == before_members
+            else:
+                assert error is None
+                assert [cell.text for cell in document.tables[0].rows[0].cells] == ["Total"]
+                with pytest.raises(rdocx.StaleElementError):
+                    _ = target.text
+                print(f"F379 installed ordinary span PASS negative={negative}")
+            assert clone.to_bytes() == frozen
+            reopened = rdocx.Document.from_bytes(saved)
+            assert reopened.to_bytes() == saved
+
+    # There is no public omission setter. Read and resave actual Native outputs.
+    for mode in ["leading", "trailing"]:
+        for phase in ["input", "output"]:
+            frozen = (fixtures / f"{mode}-true-{phase}.docx").read_bytes()
+            document = rdocx.Document.from_bytes(frozen)
+            before = members(frozen)
+            saved = document.to_bytes()
+            assert members(saved) == before
+            reopened = rdocx.Document.from_bytes(saved)
+            assert members(reopened.to_bytes()) == before
+            print(f"F379 installed Native {mode}/{phase} read-resave PASS")
+    assert failures == [], f"F379 installed inherited marker target consumption must refuse: {failures}"
+
+
+
+def test_checked_grid_current_context_selects_physical_owners():
+    """Current source, selected owners and real fact-changing public publishers."""
+    from pathlib import Path
+    from xml.etree import ElementTree as ET
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/package/2006/relationships"
+    env = _require_external_env(("F379_NATIVE_FIXTURE_DIR", "F379_OWNER_FIXTURE_DIR"))
+    native = Path(env["F379_NATIVE_FIXTURE_DIR"])
+    retained = Path(env["F379_OWNER_FIXTURE_DIR"])
+    retained.mkdir(parents=True, exist_ok=True)
+
+    def members(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            return {name: package.read(name) for name in package.namelist()}
+
+    def selected(document, route):
+        if route == "nested":
+            return document.tables[1].cell(0, 0).tables[0]
+        if route == "deep":
+            return document.tables[1].cell(0, 0).tables[0].cell(0, 0).tables[0]
+        if route == "header":
+            return document.section(0).header.tables[0]
+        if route == "footer":
+            return document.section(0).footer.tables[0]
+        return document.tables[1]
+
+    def fixture(route, numbered):
+        document = rdocx.Document()
+        document.add_paragraph("exact before neighbour")
+        document.add_table(1, 2).cell(0, 0).text = "exact unrelated table"
+        document.add_paragraph("exact after neighbour")
+        if route == "nested":
+            document.add_table(1, 1).cell(0, 0).add_table(1, 2)
+        elif route == "deep":
+            document.add_table(1, 1).cell(0, 0).add_table(1, 1).cell(0, 0).add_table(1, 2)
+        elif route == "header":
+            document.section(0).header.add_table(1, 2)
+        elif route == "footer":
+            document.section(0).footer.add_table(1, 2)
+        else:
+            document.add_table(1, 2)
+        table = selected(document, route)
+        table.grid_widths = [3000 * 635, 3000 * 635]
+        table.cell(0, 0).text = f"Owner Total {route}"
+        table.cell(0, 0).paragraphs[0].numbering = (0, 0)
+        data = members(document.to_bytes())
+        ppr = '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="7"/></w:numPr></w:pPr>'
+        data["word/styles.xml"] = (f'<w:styles xmlns:w="{w}">'
+            '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
+            f'<w:style w:type="paragraph" w:styleId="F379NumberedParagraph"><w:name w:val="Numbered Paragraph"/>{ppr}</w:style>'
+            '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/></w:style>'
+            '<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:basedOn w:val="TableNormal"/></w:style>'
+            f'<w:style w:type="table" w:styleId="F379Numbered"><w:name w:val="Numbered Table"/>{ppr}</w:style>'
+            '<w:style w:type="table" w:styleId="F379Clean"><w:name w:val="Clean Table"/></w:style></w:styles>').encode()
+        data["word/numbering.xml"] = members((native / "span-true-input.docx").read_bytes())["word/numbering.xml"]
+        relations = ET.fromstring(data["word/_rels/document.xml.rels"])
+        numbering_type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering"
+        if not any(item.get("Type") == numbering_type for item in relations):
+            ET.SubElement(relations, f"{{{r}}}Relationship", {"Id": "rIdF379Numbering", "Type": numbering_type, "Target": "numbering.xml"})
+        data["word/_rels/document.xml.rels"] = ET.tostring(relations, encoding="utf-8", xml_declaration=True)
+        types = ET.fromstring(data["[Content_Types].xml"])
+        ct = "http://schemas.openxmlformats.org/package/2006/content-types"
+        if not any(item.get("PartName") == "/word/numbering.xml" for item in types):
+            ET.SubElement(types, f"{{{ct}}}Override", {"PartName": "/word/numbering.xml", "ContentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"})
+        data["[Content_Types].xml"] = ET.tostring(types, encoding="utf-8", xml_declaration=True)
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as package:
+            for name, value in data.items():
+                package.writestr(name, value)
+        document = rdocx.Document.from_bytes(output.getvalue())
+        if route in ["nested", "deep"]:
+            document.tables[1].style = "F379Clean" if numbered else "F379Numbered"
+            if route == "deep":
+                document.tables[1].cell(0, 0).tables[0].style = "F379Clean" if numbered else "F379Numbered"
+        selected(document, route).style = "F379Numbered" if numbered else "F379Clean"
+        frozen = document.to_bytes()
+        (retained / f"{route}-{numbered}-input.docx").write_bytes(frozen)
+        document = rdocx.Document.from_bytes(frozen)
+        return document, frozen
+
+    for route in ["direct", "nested", "deep", "header", "footer"]:
+        for numbered in [True, False]:
+            document, frozen = fixture(route, numbered)
+            clone = rdocx.Document.from_bytes(frozen)
+            table = selected(document, route)
+            target, origin = table.cell(0, 1), table.cell(0, 0)
+            target_paragraph = target.paragraphs[0]
+            assert target.text == "" and len(target_paragraph.runs) == 0
+            assert target_paragraph.numbering is None
+            table_xml = ET.fromstring(table.element.xml)
+            cells = table_xml.findall(f"{{{w}}}tr/{{{w}}}tc")
+            assert len(cells) == 2
+            assert cells[1].find(f"{{{w}}}p/{{{w}}}pPr") is None
+            assert table.style == ("F379Numbered" if numbered else "F379Clean")
+            unrelated = document.tables[0]
+            unrelated_cell = unrelated.cell(0, 0)
+            unrelated_xml = unrelated.element.xml
+            old_origin = origin.paragraphs[0].element.xml
+            before = document.to_bytes()
+            before_members = members(before)
+            if numbered:
+                with pytest.raises(rdocx.RdocxError, match="^horizontal merge cannot consume a nonempty cell$"):
+                    table.set_cell_grid_span(-1, -2, 2)
+                assert target.text == "" and target_paragraph.text == ""
+                assert origin.text == f"Owner Total {route}"
+                assert unrelated_cell.text == "exact unrelated table"
+                assert table.element.xml == selected(document, route).element.xml
+                assert [cell.text for cell in selected(document, route).rows[0].cells] == [f"Owner Total {route}", ""]
+                assert document.to_bytes() == before
+                assert members(document.to_bytes()) == before_members
+            else:
+                table.set_cell_grid_span(-1, -2, 2)
+                with pytest.raises(rdocx.StaleElementError):
+                    _ = target.text
+                fresh = selected(document, route)
+                assert [cell.text for cell in fresh.rows[0].cells] == [f"Owner Total {route}"]
+                assert fresh.cell(0, 0).paragraphs[0].element.xml == old_origin
+            assert document.tables[0].element.xml == unrelated_xml
+            saved = document.to_bytes()
+            (retained / f"{route}-{numbered}-output.docx").write_bytes(saved)
+            assert clone.to_bytes() == frozen
+            reopened = rdocx.Document.from_bytes(saved)
+            assert members(reopened.to_bytes()) == members(saved)
+            assert len(selected(reopened, route).rows[0].cells) == (2 if numbered else 1)
+            assert reopened.tables[0].element.xml == unrelated_xml
+            print(f"F379 installed physical {route} PASS numbered={numbered}")
+
+    document, _ = fixture("direct", False)
+    table = selected(document, "direct")
+    target = table.cell(0, 1)
+    table.style = "F379Numbered"
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="nonempty cell"):
+        table.set_cell_grid_span(0, 0, 2)
+    assert target.text == "" and document.to_bytes() == before
+    table.style = "F379Clean"
+    target.paragraphs[0].numbering = (7, 0)
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="nonempty cell"):
+        table.set_cell_grid_span(0, 0, 2)
+    assert target.paragraphs[0].numbering == (7, 0)
+    assert document.to_bytes() == before
+    target.paragraphs[0].numbering = None
+    table.set_cell_grid_span(0, 0, 2)
+    assert len(selected(document, "direct").rows[0].cells) == 1
+    print("F379 installed current same-handle table/paragraph edits PASS")
+
+    document, _ = fixture("direct", False)
+    document.set_default_style("F379NumberedParagraph")
+    table = selected(document, "direct")
+    before = document.to_bytes()
+    with pytest.raises(rdocx.RdocxError, match="nonempty cell"):
+        table.set_cell_grid_span(0, 0, 2)
+    assert document.to_bytes() == before
+    document.set_default_style("Normal")
+    selected(document, "direct").set_cell_grid_span(0, 0, 2)
+    assert len(selected(document, "direct").rows[0].cells) == 1
+    print("F379 installed current fresh default paragraph PASS")
+
+
+@pytest.mark.parametrize("granularity", ["run", "word", "character"])
+def test_fx385_shared_drawing_field_public_comparison_roundtrips(granularity):
+    import xml.etree.ElementTree as ET
+    import posixpath
+    import rdocx
+
+    # These exact tuples describe this literal Before./After. fixture, not R1.
+    expected_pending = {
+        "run": [("deletion", "Before."), ("insertion", "After.")],
+        "word": [("deletion", "Before"), ("insertion", "After")],
+        "character": [
+            ("deletion", "Be"), ("insertion", "A"),
+            ("deletion", "or"), ("insertion", "t"), ("insertion", "r"),
+        ],
+    }[granularity]
+
+    def physical_facts(data, expected_text, require_shared_input=False):
+        word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        drawing = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
+        art = "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+        relationship = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
+        package_relationship = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            root = ET.fromstring(package.read("word/document.xml"))
+            assert root.tag == word + "document"
+            bodies = root.findall(word + "body")
+            assert len(bodies) == 1
+            paragraphs = bodies[0].findall(word + "p")
+            assert len(paragraphs) == 1
+            paragraph = paragraphs[0]
+            assert not list(paragraph.iter(word + "fldSimple"))
+            characters = list(paragraph.iter(word + "fldChar"))
+            assert [node.get(word + "fldCharType") for node in characters] == ["begin", "separate", "end"]
+            assert ["".join(node.itertext()).strip() for node in paragraph.iter(word + "instrText")] == ["PAGE"]
+            cache, in_result = [], False
+            for node in paragraph.iter():
+                if node.tag == word + "fldChar":
+                    in_result = node.get(word + "fldCharType") == "separate"
+                elif node.tag == word + "t" and in_result:
+                    cache.append("".join(node.itertext()))
+            assert "".join(cache) == "1"
+            assert "".join("".join(node.itertext()) for node in paragraph.iter(word + "t")) == expected_text
+            shared = [run for run in paragraph.findall(word + "r") if any(node.get(word + "fldCharType") == "begin" for node in run.findall(word + "fldChar"))]
+            assert len(shared) == 1
+            if require_shared_input:
+                assert len(list(shared[0].iter(word + "drawing"))) == 1
+            identifiers = list(paragraph.iter(drawing + "docPr"))
+            assert len(identifiers) == 1 and int(identifiers[0].attrib["id"]) > 0
+            blips = list(paragraph.iter(art + "blip"))
+            assert len(blips) == 1
+            image_id = blips[0].attrib[relationship + "embed"]
+            links = ET.fromstring(package.read("word/_rels/document.xml.rels"))
+            matching = [node for node in links.findall(package_relationship + "Relationship") if node.attrib["Id"] == image_id]
+            assert len(matching) == 1
+            link = matching[0]
+            assert link.attrib["Type"] == relationship[1:-1] + "/image"
+            assert link.get("TargetMode") in [None, "Internal"]
+            target = posixpath.normpath(posixpath.join("word", link.attrib["Target"]))
+            if link.attrib["Target"].startswith("/"):
+                target = link.attrib["Target"].lstrip("/")
+            media = package.read(target)
+            assert media == _one_pixel_png(b"\xff\x00\x00")
+            types = ET.fromstring(package.read("[Content_Types].xml"))
+            namespace = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+            overrides = [node.attrib["ContentType"] for node in types.findall(namespace + "Override") if node.attrib["PartName"].lstrip("/") == target]
+            defaults = [node.attrib["ContentType"] for node in types.findall(namespace + "Default") if node.attrib["Extension"].lower() == target.rsplit(".", 1)[1].lower()]
+            assert (overrides or defaults) == ["image/png"]
+            return image_id, link.attrib["Type"], link.attrib["Target"], link.get("TargetMode"), media
+
+    def physical_revisions(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as package:
+            root = ET.fromstring(package.read("word/document.xml"))
+        word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+        names = {word + "del": "deletion", word + "ins": "insertion"}
+        return [(names[node.tag], "".join(node.itertext())) for node in root.iter() if node.tag in names]
+
+    # The local installed gate supplies these exact Native-exported inputs.
+    # The ordinary full suite also has a self-contained public-factory recipe.
+    native_root = os.environ.get("F385_FIXTURE_DIR")
+    if native_root:
+        mode = granularity.capitalize()
+        prefix = os.path.join(native_root, f"anchor-false-{mode}")
+        with open(prefix + "-original.docx", "rb") as source:
+            original_bytes = source.read()
+        with open(prefix + "-edited.docx", "rb") as source:
+            edited_bytes = source.read()
+        with open(prefix + "-pending.docx", "rb") as source:
+            assert physical_revisions(source.read()) == expected_pending
+    else:
+        seed = rdocx.Document()
+        seed.add_picture(_one_pixel_png(b"\xff\x00\x00"), "f385.png", 914400, 914400)
+        with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as package:
+            parts = {name: package.read(name) for name in package.namelist()}
+        raw = parts["word/document.xml"].decode()
+        word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+        root = ET.fromstring(raw)
+        assert root.tag == f"{{{word}}}document"
+        assert len(root.findall(f"{{{word}}}body")) == 1
+        bodies = list(re.finditer(r"(<w:body\b[^>]*>)(.*?)(</w:body>)", raw, re.S))
+        assert len(bodies) == 1
+        body = bodies[0]
+        drawings = re.findall(r"<w:drawing\b[^>]*>.*?</w:drawing>", body[2], re.S)
+        sections = re.findall(r"<w:sectPr\b[^>]*(?:/>|>.*?</w:sectPr>)", body[2], re.S)
+        assert len(drawings) == 1 and len(sections) <= 1
+        section = sections[0] if sections else ""
+
+        def document_bytes(text):
+            paragraph = (
+                f"<w:p><w:r><w:t>{text}</w:t></w:r>"
+                f'<w:r>{drawings[0]}<w:fldChar w:fldCharType="begin"/></w:r>'
+                '<w:r><w:instrText xml:space="preserve"> PAGE </w:instrText></w:r>'
+                '<w:r><w:fldChar w:fldCharType="separate"/></w:r>'
+                '<w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p>'
+            )
+            xml = raw[:body.start(2)] + paragraph + section + raw[body.end(2):]
+            output = io.BytesIO()
+            with zipfile.ZipFile(output, "w", zipfile.ZIP_STORED) as package:
+                for name, payload in parts.items():
+                    package.writestr(name, xml.encode() if name == "word/document.xml" else payload)
+            return output.getvalue()
+
+        original_bytes, edited_bytes = document_bytes("Before."), document_bytes("After.")
+
+    original_graph = physical_facts(original_bytes, "Before.1", require_shared_input=True)
+    edited_graph = physical_facts(edited_bytes, "After.1", require_shared_input=True)
+    original = rdocx.Document.from_bytes(original_bytes)
+    edited = rdocx.Document.from_bytes(edited_bytes)
+    original_before, edited_before = original.to_bytes(), edited.to_bytes()
+    assert original.compare(edited, "F385", "2026-11-28T00:00:00Z", granularity=granularity) == ()
+    assert [(revision.kind, revision.text) for revision in original.revisions] == expected_pending
+    assert edited.to_bytes() == edited_before and edited.revisions == ()
+    pending = original.to_bytes()
+    assert physical_revisions(pending) == expected_pending
+    for accept in [False, True]:
+        output = rdocx.Document.from_bytes(pending)
+        assert [(revision.kind, revision.text) for revision in output.revisions] == expected_pending
+        assert (output.accept_all() if accept else output.reject_all()) == len(expected_pending)
+        reopened = rdocx.Document.from_bytes(output.to_bytes())
+        assert reopened.revisions == ()
+        assert [paragraph.text for paragraph in reopened.paragraphs] == ["After.1" if accept else "Before.1"]
+        wanted = edited_before if accept else original_before
+        assert physical_facts(reopened.to_bytes(), "After.1" if accept else "Before.1") == (edited_graph if accept else original_graph)
+        assert _body_images(reopened.to_bytes()) == _body_images(wanted)
+        baseline = rdocx.Document.from_bytes(wanted)
+        assert reopened.compare(baseline, "F385-repeat", "2026-11-28T00:00:00Z", granularity=granularity) == ()
+        assert reopened.revisions == ()
+
+
+@pytest.mark.parametrize("footer", [False, True])
+@pytest.mark.parametrize("rename", [False, True])
+@pytest.mark.parametrize("insertion", ["fragment", "document"])
+def test_fragment_selected_story_companion_maps(footer, rename, insertion):
+    """F378 same literal Native owner data through both Python import surfaces."""
+    import io
+    import posixpath
+    import zipfile
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    w14 = "http://schemas.microsoft.com/office/word/2010/wordml"
+    w15 = "http://schemas.microsoft.com/office/word/2012/wordml"
+    kind, root = ("footer", "ftr") if footer else ("header", "hdr")
+    story = f"word/{kind}1.xml"
+    note_kind = "endnote" if footer else "footnote"
+    note_part = f"word/{note_kind}s.xml"
+
+    def package(populated):
+        author = "F378-host" if populated else "F378-source"
+        seed = rdocx.Document().to_bytes()
+        with zipfile.ZipFile(io.BytesIO(seed)) as archive:
+            parts = {name: archive.read(name) for name in archive.namelist()}
+        note_ref = "" if populated else f'<d:r><d:{note_kind}Reference d:id="4"/></d:r>'
+        parts["word/document.xml"] = (
+            f'<w:document xmlns:w="{w}" xmlns:r="{r}"><w:body><w:p><w:pPr>'
+            f'<w:sectPr><w:{kind}Reference w:type="default" r:id="rIdSelected"/>'
+            '</w:sectPr></w:pPr><w:commentRangeStart w:id="0"/><w:r>'
+            f'<w:t>{author}</w:t></w:r><w:commentRangeEnd w:id="0"/>'
+            '<w:r><w:commentReference w:id="0"/></w:r></w:p><w:p><w:r>'
+            '<w:t>F378-unselected-tail</w:t></w:r></w:p><w:sectPr>'
+            '<w:headerReference w:type="default" r:id="rIdExcluded"/>'
+            '</w:sectPr></w:body></w:document>'
+        ).encode()
+        parts[story] = (
+            f'<d:{root} xmlns:d="{w}" xmlns:w="urn:F378-foreign" xmlns:rr="{r}">'
+            '<d:p><d:commentRangeStart d:id="1"/><d:r>'
+            f'<d:t>{author}-selected-story</d:t></d:r><d:commentRangeEnd d:id="1"/>'
+            '<d:r><d:commentReference d:id="1"/></d:r><d:hyperlink rr:id="rIdSame">'
+            f'<d:r><d:t>{author}-owned-link</d:t></d:r></d:hyperlink>'
+            '<w:commentReference w:id="777"/>'
+            '<x:keep xmlns:x="urn:F378-opaque" x:name="x:token"/>'
+            f'{note_ref}</d:p></d:{root}>'
+        ).encode()
+        parts["word/f378-story-target.xml"] = f"<target owner='{author}-story'/>".encode()
+        parts[f"word/_rels/{kind}1.xml.rels"] = (
+            f'<Relationships xmlns="{pr}"><Relationship Id="rIdSame" Type="{r}/hyperlink" '
+            'Target="f378-story-target.xml"/></Relationships>'
+        ).encode()
+        parts["word/excluded.xml"] = (
+            f'<w:hdr xmlns:w="{w}"><w:p><w:r><w:t>{author}-excluded-final</w:t>'
+            '</w:r></w:p></w:hdr>'
+        ).encode()
+        parts["word/comments.xml"] = (
+            f'<w:comments xmlns:w="{w}" xmlns:w14="{w14}">'
+            f'<w:comment w:id="0" w:author="{author}-root"><w:p w14:paraId="00000010">'
+            f'<w:r><w:t>{author}-root-definition</w:t></w:r></w:p></w:comment>'
+            f'<w:comment w:id="1" w:author="{author}-reply"><w:p w14:paraId="00000011">'
+            f'<w:r><w:t>{author}-reply-definition</w:t></w:r></w:p></w:comment></w:comments>'
+        ).encode()
+        parts["word/commentsExtended.xml"] = (
+            f'<w15:commentsEx xmlns:w15="{w15}"><w15:commentEx w15:paraId="00000010"/>'
+            '<w15:commentEx w15:paraId="00000011" w15:paraIdParent="00000010"/>'
+            '</w15:commentsEx>'
+        ).encode()
+        relations = [
+            ("rIdSelected", f"{r}/{kind}", f"{kind}1.xml"),
+            ("rIdExcluded", f"{r}/header", "excluded.xml"),
+            ("rIdComments", f"{r}/comments", "comments.xml"),
+            ("rIdCommentsEx", "http://schemas.microsoft.com/office/2011/relationships/commentsExtended", "commentsExtended.xml"),
+        ]
+        overrides = [
+            (story, f"application/vnd.openxmlformats-officedocument.wordprocessingml.{kind}+xml"),
+            ("word/excluded.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"),
+            ("word/comments.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml"),
+            ("word/commentsExtended.xml", "application/vnd.ms-word.commentsExtended+xml"),
+            ("word/f378-story-target.xml", "application/xml"),
+        ]
+        if not populated:
+            parts[note_part] = (
+                f'<w:{note_kind}s xmlns:w="{w}" xmlns:r="{r}"><w:{note_kind} w:id="4"><w:p>'
+                '<w:pPr><w:pStyle w:val="F378Note"/><w:numPr><w:ilvl w:val="0"/>'
+                f'<w:numId w:val="7"/></w:numPr></w:pPr><w:r><w:t>F378-{note_kind}</w:t></w:r>'
+                '<w:hyperlink r:id="rIdSame"><w:r><w:t>F378-note-owned-link</w:t></w:r>'
+                f'</w:hyperlink></w:p></w:{note_kind}></w:{note_kind}s>'
+            ).encode()
+            parts[f"word/_rels/{note_kind}s.xml.rels"] = (
+                f'<Relationships xmlns="{pr}"><Relationship Id="rIdSame" Type="{r}/hyperlink" '
+                'Target="f378-note-target.xml"/></Relationships>'
+            ).encode()
+            parts["word/f378-note-target.xml"] = b"<target owner='F378-note'/>"
+            parts["word/styles.xml"] = parts["word/styles.xml"].replace(
+                b"</w:styles>", b'<w:style w:type="paragraph" w:styleId="F378Note">'
+                b'<w:name w:val="F378 selected note only"/></w:style></w:styles>'
+            )
+            parts["word/numbering.xml"] = (
+                f'<w:numbering xmlns:w="{w}"><w:abstractNum w:abstractNumId="7"><w:lvl w:ilvl="0">'
+                '<w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/>'
+                '</w:lvl></w:abstractNum><w:num w:numId="7"><w:abstractNumId w:val="7"/>'
+                '</w:num></w:numbering>'
+            ).encode()
+            relations += [("rIdF378Notes", f"{r}/{note_kind}s", f"{note_kind}s.xml"),
+                          ("rIdF378Numbering", f"{r}/numbering", "numbering.xml")]
+            overrides += [(note_part, f"application/vnd.openxmlformats-officedocument.wordprocessingml.{note_kind}s+xml"),
+                          ("word/numbering.xml", "application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"),
+                          ("word/f378-note-target.xml", "application/xml")]
+        if populated:
+            for host_kind in ["footnote", "endnote"]:
+                host_part = f"word/{host_kind}s.xml"
+                parts[host_part] = (
+                    f'<w:{host_kind}s xmlns:w="{w}"><w:{host_kind} w:id="4"><w:p><w:r>'
+                    f'<w:t>F378-host-{host_kind}</w:t></w:r></w:p></w:{host_kind}></w:{host_kind}s>'
+                ).encode()
+                relations.append((f"rIdHost{host_kind}", f"{r}/{host_kind}s", f"{host_kind}s.xml"))
+                overrides.append((host_part, f"application/vnd.openxmlformats-officedocument.wordprocessingml.{host_kind}s+xml"))
+        rel_xml = parts["word/_rels/document.xml.rels"]
+        parts["word/_rels/document.xml.rels"] = rel_xml.replace(
+            b"</Relationships>",
+            "".join(f'<Relationship Id="{key}" Type="{typ}" Target="{target}"/>'
+                    for key, typ, target in relations).encode() + b"</Relationships>",
+        )
+        parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace(
+            b"</Types>", "".join(f'<Override PartName="/{name}" ContentType="{typ}"/>'
+                                  for name, typ in overrides).encode() + b"</Types>",
+        )
+        result = io.BytesIO()
+        with zipfile.ZipFile(result, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, data in parts.items():
+                archive.writestr(name, data)
+        return result.getvalue()
+
+    def physical(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def target(parts, owner, rel_id):
+        sidecar = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+        matches = [node for node in ET.fromstring(parts[sidecar])
+                   if node.tag == f"{{{pr}}}Relationship" and node.get("Id") == rel_id]
+        assert len(matches) == 1
+        relation = matches[0]
+        assert relation.get("TargetMode") in (None, "Internal")
+        return posixpath.normpath(posixpath.join(posixpath.dirname(owner), relation.get("Target"))), relation.get("Type")
+
+    import hashlib
+    import importlib.machinery
+    from pathlib import Path
+    import rdocx._rdocx as installed_extension
+
+    extension = Path(installed_extension.__file__).resolve()
+    assert any(str(extension).endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)
+    print("F378 installed-extension", extension.name, hashlib.sha256(extension.read_bytes()).hexdigest())
+    source = rdocx.Document.from_bytes(package(False))
+    destination = rdocx.Document.from_bytes(package(True))
+    source_before = source.to_bytes()
+    destination_before = destination.to_bytes()
+    old_parts = physical(destination_before)
+    held_source = source.paragraphs[0]
+    held_destination = destination.paragraphs[0]
+    assert held_source.text == "F378-source"
+    assert held_destination.text == "F378-host"
+    assert destination.insert_document(rdocx.Document(), at=0) is None
+    assert destination.to_bytes() == destination_before
+    with pytest.raises(TypeError):
+        destination.insert_document(source, at=True)
+    assert destination.to_bytes() == destination_before
+    assert held_destination.text == "F378-host"
+    policy = (rdocx.FragmentConflictPolicy.rename_all() if rename
+              else rdocx.FragmentConflictPolicy.reuse_equivalent())
+    if insertion == "fragment":
+        body = next(item for item in source.stories if item.kind == "body")
+        fragment = rdocx.DocumentFragment.from_range(
+            source, rdocx.ContentLocation(body, "paragraph", [0]),
+            rdocx.ContentLocation(body, "paragraph", [1]),
+            include_final_section_properties=False,
+        )
+        host_body = next(item for item in destination.stories if item.kind == "body")
+        assert destination.import_fragment(rdocx.ContentLocation(host_body, "paragraph", [0]), fragment, policy=policy) is None
+    else:
+        assert destination.insert_document(source, at=0, policy=policy) is None
+    with pytest.raises(rdocx.StaleElementError):
+        _ = held_destination.text
+    assert source.to_bytes() == source_before
+    assert held_source.text == "F378-source"
+
+    def check(data):
+        parts = physical(data)
+        main = ET.fromstring(parts["word/document.xml"])
+        comments = ET.fromstring(parts["word/comments.xml"])
+        by_author = {node.get(f"{{{w}}}author"): node for node in comments if node.tag == f"{{{w}}}comment"}
+        assert set(by_author) == {"F378-host-root", "F378-host-reply", "F378-source-root", "F378-source-reply"}
+        assert {key: node.get(f"{{{w}}}id") for key, node in by_author.items()} == {
+            "F378-host-root": "0", "F378-host-reply": "1", "F378-source-root": "2", "F378-source-reply": "3"}
+        assert [node.get(f"{{{w}}}id") for node in main.iter(f"{{{w}}}commentReference")] == ["2", "0"]
+        copied = []
+        for reference in main.iter(f"{{{w}}}{kind}Reference"):
+            name, typ = target(parts, "word/document.xml", reference.get(f"{{{r}}}id"))
+            assert typ == f"{r}/{kind}"
+            if b"F378-source-selected-story" in parts[name]:
+                copied.append(name)
+        assert len(copied) == 1
+        name = copied[0]
+        node = ET.fromstring(parts[name])
+        for tag in ["commentRangeStart", "commentRangeEnd", "commentReference"]:
+            assert [item.get(f"{{{w}}}id") for item in node.iter(f"{{{w}}}{tag}")] == ["3"]
+        assert [item.get("{urn:F378-foreign}id") for item in node.iter("{urn:F378-foreign}commentReference")] == ["777"]
+        assert [item.get("{urn:F378-opaque}name") for item in node.iter("{urn:F378-opaque}keep")] == ["x:token"]
+        for owner, tree, payload in [(name, node, b"<target owner='F378-source-story'/>"),
+                                     (note_part, ET.fromstring(parts[note_part]), b"<target owner='F378-note'/>")]:
+            links = list(tree.iter(f"{{{w}}}hyperlink"))
+            assert len(links) == 1
+            linked, typ = target(parts, owner, links[0].get(f"{{{r}}}id"))
+            assert typ == f"{r}/hyperlink"
+            assert parts[linked] == payload
+        refs = [item.get(f"{{{w}}}id") for item in node.iter(f"{{{w}}}{note_kind}Reference")]
+        assert len(refs) == 1
+        definitions = [item for item in ET.fromstring(parts[note_part])
+                       if item.tag == f"{{{w}}}{note_kind}" and item.get(f"{{{w}}}type") in (None, "normal")]
+        assert len(definitions) == 2
+        assert refs == ["2"]
+        actual_notes = {item.get(f"{{{w}}}id"): item for item in definitions}
+        assert set(actual_notes) == {"2", "4"}
+        assert "".join(item.text or "" for item in actual_notes["4"].iter(f"{{{w}}}t")) == f"F378-host-{note_kind}"
+        assert "".join(item.text or "" for item in actual_notes["2"].iter(f"{{{w}}}t")) == f"F378-{note_kind}F378-note-owned-link"
+        style_id = actual_notes["2"].find(f".//{{{w}}}pStyle").get(f"{{{w}}}val")
+        styles = ET.fromstring(parts["word/styles.xml"])
+        assert [item.find(f"{{{w}}}name").get(f"{{{w}}}val") for item in styles
+                if item.tag == f"{{{w}}}style" and item.get(f"{{{w}}}styleId") == style_id] == ["F378 selected note only"]
+        num_id = actual_notes["2"].find(f".//{{{w}}}numId").get(f"{{{w}}}val")
+        numbering = ET.fromstring(parts["word/numbering.xml"])
+        nums = [item for item in numbering if item.tag == f"{{{w}}}num" and item.get(f"{{{w}}}numId") == num_id]
+        assert len(nums) == 1
+        abstract_id = nums[0].find(f"{{{w}}}abstractNumId").get(f"{{{w}}}val")
+        abstracts = [item for item in numbering if item.tag == f"{{{w}}}abstractNum" and item.get(f"{{{w}}}abstractNumId") == abstract_id]
+        assert len(abstracts) == 1
+        level = abstracts[0].find(f"{{{w}}}lvl")
+        assert level.get(f"{{{w}}}ilvl") == "0"
+        assert level.find(f"{{{w}}}start").get(f"{{{w}}}val") == "1"
+        assert level.find(f"{{{w}}}numFmt").get(f"{{{w}}}val") == "decimal"
+        assert level.find(f"{{{w}}}lvlText").get(f"{{{w}}}val") == "%1."
+        other_note = "word/footnotes.xml" if footer else "word/endnotes.xml"
+        assert parts[other_note] == old_parts[other_note]
+        para = by_author["F378-source-reply"].find(f"{{{w}}}p").get(f"{{{w14}}}paraId")
+        parent = by_author["F378-source-root"].find(f"{{{w}}}p").get(f"{{{w14}}}paraId")
+        ex = ET.fromstring(parts["word/commentsExtended.xml"])
+        assert [item.get(f"{{{w15}}}paraIdParent") for item in ex if item.get(f"{{{w15}}}paraId") == para] == [parent]
+        for unchanged in [story, "word/f378-story-target.xml", "word/excluded.xml"]:
+            assert parts[unchanged] == old_parts[unchanged]
+        assert not any(b"F378-source-excluded-final" in value for value in parts.values())
+        texts = [item.text for item in main.iter(f"{{{w}}}t")]
+        assert texts.count("F378-unselected-tail") == (1 if insertion == "fragment" else 2)
+        assert len(main.findall(f".//{{{w}}}commentReference")) == 2
+
+    saved = destination.to_bytes()
+    check(saved)
+    reopened = rdocx.Document.from_bytes(saved)
+    check(reopened.to_bytes())
+    assert reopened.paragraphs[0].text == "F378-source"
+    assert source.to_bytes() == source_before
+
+
+def test_fragment_selected_story_styles_and_numbering():
+    """F380 strict installed General pairs use independently fixed wire graphs."""
+    import base64
+    import csv
+    import hashlib
+    import importlib.machinery
+    import importlib.metadata
+    import io
+    import json
+    import os
+    import posixpath
+    from pathlib import Path
+    import sys
+    import sysconfig
+    import xml.etree.ElementTree as ET
+    import zipfile
+    import rdocx
+    import rdocx._rdocx as extension
+
+    image_sha = "25e03f65b04f3526033b8d96f6eddaeee05422f2fbfc396492ea14bbe6d8c3a1"
+    input_sha = "40e066a46f94f963250019a4034cadbca165d4bdc5244235d0001d5aae3d9342"
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    cases = (
+        ("G-H", "default", False, ("Gp", "Gr", "Gt"), "1", "0"),
+        ("G-H", "reuse", False, ("Gp", "Gr", "Gt"), "1", "0"),
+        ("G-F", "default", True, ("Gp", "Gr", "Gt"), "1", "0"),
+        ("G-F", "reuse", True, ("Gp", "Gr", "Gt"), "1", "0"),
+        ("C-EQUIV", "reuse", False, ("GpMerge1", "Gr", "Gt"), "7", "40"),
+        ("C-RENAME", "rename", False, ("GpMerge1", "GrMerge1", "GtMerge1"), "8", "41"),
+    )
+    refusals = (
+        ("E-OLD-FIRST", "document fragment bookmark ownership is incomplete or ambiguous"),
+        ("E-OPAQUE", "document fragment part /word/f380-story-target.xml embeds renamed target f380-child.xml; opaque payload cannot be rewritten safely"),
+        ("E-LATE", "rich mail merge relationship allocation failed for /word/document.xml: relationship id range is exhausted"),
+    )
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    f380_primary = (
+        "F380_PY_FIXTURE_DIR",
+        "F380_PY_INPUT_MANIFEST",
+        "F380_PY_EVIDENCE_DIR",
+        "F380_PY_NATIVE_OUTPUT_DIR",
+        "F380_PY_NATIVE_OUTPUT_MANIFEST",
+        "F380_PY_NATIVE_OUTPUT_MANIFEST_SHA256",
+    )
+    f380_env = _require_external_env(
+        f380_primary,
+        f380_primary + ("F380_WHEEL_PATH", "F380_WHEEL_SHA256", "F380_INSTALLED_EXTENSION_SHA256"),
+    )
+    fixtures = Path(f380_env["F380_PY_FIXTURE_DIR"]).resolve(strict=True)
+    input_bytes = Path(f380_env["F380_PY_INPUT_MANIFEST"]).read_bytes()
+    assert digest(input_bytes) == input_sha
+    inputs = json.loads(input_bytes)
+    assert len(inputs["fixtures"]) == 70
+    output = Path(f380_env["F380_PY_EVIDENCE_DIR"]).resolve(strict=True)
+    native = Path(f380_env["F380_PY_NATIVE_OUTPUT_DIR"]).resolve(strict=True)
+    native_manifest_bytes = Path(f380_env["F380_PY_NATIVE_OUTPUT_MANIFEST"]).read_bytes()
+    assert digest(native_manifest_bytes) == f380_env["F380_PY_NATIVE_OUTPUT_MANIFEST_SHA256"]
+    native_manifest = json.loads(native_manifest_bytes)
+    assert native_manifest["kind"] == "F380_STRICT_NATIVE_6_3"
+    assert native_manifest["expected_image_sha256"] == image_sha
+    assert native_manifest["inputs_manifest_sha256"] == input_sha
+    assert native_manifest["body_exit_code"] == 0
+    assert native_manifest["successes"] == [f"{row[0]}/{row[1]}" for row in cases]
+    assert native_manifest["refusals"] == [f"{label}/reuse" for label, _ in refusals]
+    expected_native_files = {f"{label}-{option}-{phase}.docx" for label, option, *_ in cases for phase in ("saved", "reopened")}
+    assert set(native_manifest["outputs"]) == expected_native_files
+
+    # Installed package and native member must belong to the actual recorded
+    # wheel. These are artifact identities, never a semantic output oracle.
+    assert sys.version_info[:3] == (3, 12, 13)
+    assert pytest.__version__ == "9.1.1"
+    assert not os.environ.get("PYTHONPATH")
+    wheel_path = Path(os.environ["F380_WHEEL_PATH"]).resolve(strict=True)
+    wheel_bytes = wheel_path.read_bytes()
+    assert digest(wheel_bytes) == os.environ["F380_WHEEL_SHA256"]
+    dist = importlib.metadata.distribution("rdocx")
+    extension_path = Path(extension.__file__).resolve(strict=True)
+    assert extension_path.is_relative_to(Path(sys.prefix).resolve())
+    with zipfile.ZipFile(io.BytesIO(wheel_bytes)) as wheel:
+        extensions = [name for name in wheel.namelist() if name.startswith("rdocx/_rdocx") and any(name.endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)]
+        assert len(extensions) == 1
+        assert extension_path == Path(dist.locate_file(extensions[0])).resolve(strict=True)
+        assert digest(extension_path.read_bytes()) == digest(wheel.read(extensions[0])) == os.environ["F380_INSTALLED_EXTENSION_SHA256"]
+        assert Path(rdocx.__file__).resolve(strict=True) == Path(dist.locate_file("rdocx/__init__.py")).resolve(strict=True)
+        assert digest(Path(rdocx.__file__).read_bytes()) == digest(wheel.read("rdocx/__init__.py"))
+        metadata_name = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
+        metadata = wheel.read(metadata_name).decode()
+        assert f"Version: {dist.version}\n" in metadata
+        record = next(name for name in wheel.namelist() if name.endswith(".dist-info/RECORD"))
+        for name, recorded, length in csv.reader(io.StringIO(wheel.read(record).decode())):
+            if recorded:
+                algorithm, expected = recorded.split("=", 1)
+                assert algorithm == "sha256"
+                installed = Path(dist.locate_file(name)).read_bytes()
+                assert len(installed) == int(length)
+                assert base64.urlsafe_b64encode(hashlib.sha256(installed).digest()).rstrip(b"=").decode() == expected
+    print("F380 STRICT_PY_IDENTITY", json.dumps({"interpreter": sys.executable, "version": sys.version, "soabi": sysconfig.get_config_var("SOABI"), "distribution_version": dist.version, "extension": str(extension_path), "extension_sha256": digest(extension_path.read_bytes()), "wheel_sha256": digest(wheel_bytes)}, sort_keys=True))
+
+    def parts(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            assert len(archive.namelist()) == len(set(archive.namelist()))
+            return {"/" + name: archive.read(name) for name in archive.namelist()}
+
+    def read(name):
+        data = (fixtures / name).read_bytes()
+        assert digest(data) == inputs["fixtures"][name]["sha256"]
+        assert len(data) == inputs["fixtures"][name]["bytes"]
+        return data
+
+    def read_native(name):
+        data = (native / name).read_bytes()
+        assert digest(data) == native_manifest["outputs"][name]["sha256"]
+        assert len(data) == native_manifest["outputs"][name]["bytes"]
+        return data
+
+    def values(root, local, attr="val", ns=w):
+        return [node.attrib[f"{{{ns}}}{attr}"] for node in root.iter(f"{{{w}}}{local}") if f"{{{ns}}}{attr}" in node.attrib]
+
+    def relation(data, owner, identity, kind):
+        sidecar = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+        matches = [node for node in ET.fromstring(data[sidecar]) if node.tag == f"{{{pr}}}Relationship" and node.get("Id") == identity]
+        assert len(matches) == 1
+        edge = matches[0]
+        assert edge.get("Type") == f"{r}/{kind}"
+        assert edge.get("TargetMode") is None
+        return posixpath.normpath(posixpath.join(posixpath.dirname(owner), edge.get("Target")))
+
+    def canonical(node):
+        return (node.tag, tuple(sorted(node.attrib.items())), node.text, tuple(canonical(child) for child in node))
+
+    def defaults(data):
+        styles = ET.fromstring(data["/word/styles.xml"])
+        assert styles.find(f"{{{w}}}docDefaults") is None
+        main = ET.fromstring(data["/word/document.xml"])
+        assert values(main, "rFonts", "ascii") == []
+        assert values(main, "rFonts", "hAnsi") == []
+        assert values(main, "sz") == []
+
+    def graph(wire, original, label, option, footer, selected_styles, num_id, abstract_id):
+        data = parts(wire)
+        defaults(data)
+        main = ET.fromstring(data["/word/document.xml"])
+        kind = "footer" if footer else "header"
+        selected = [(node.get(f"{{{r}}}id"), relation(data, "/word/document.xml", node.get(f"{{{r}}}id"), kind)) for node in main.iter(f"{{{w}}}{kind}Reference")]
+        selected = [pair for pair in selected if pair[1] != "/word/excluded.xml"]
+        target = f"/word/{kind}1-merge-1.xml"
+        assert selected == [("rId0", target)]
+        assert values(main, "pStyle") == ["NormalMerge1"]
+        assert values(main, "hyperlink", "id", r) == ["rId1", "rIdSame"]
+        for identity, wanted, payload in (("rId1", "/word/f380-main-target-merge-1.xml", b"<target owner='F380-main'/>"), ("rIdSame", "/word/f380-main-target.xml", b"<target owner='F380-host-main'/>")):
+            assert relation(data, "/word/document.xml", identity, "hyperlink") == wanted
+            assert data[wanted] == payload
+        story = ET.fromstring(data[target])
+        assert (values(story, "pStyle"), values(story, "rStyle"), values(story, "tblStyle"), values(story, "numId")) == ([selected_styles[0]], [selected_styles[1]], [selected_styles[2]], [num_id])
+        assert values(story, "hyperlink", "id", r) == ["rIdSame"]
+        story_target = "/word/f380-story-target-merge-1.xml" if option == "rename" else "/word/f380-story-target.xml"
+        assert relation(data, target, "rIdSame", "hyperlink") == story_target
+        assert data[story_target] == b"<target owner='F380-story'/>"
+        assert b'<x:keep x:val="raw&amp;story"/>' in data[target]
+        assert data[f"/word/{kind}1.xml"] == original[f"/word/{kind}1.xml"]
+        assert data["/word/excluded.xml"] == original["/word/excluded.xml"]
+        styles = {node.get(f"{{{w}}}styleId"): node for node in ET.fromstring(data["/word/styles.xml"]) if node.tag == f"{{{w}}}style"}
+        old_styles = {node.get(f"{{{w}}}styleId"): node for node in ET.fromstring(original["/word/styles.xml"]) if node.tag == f"{{{w}}}style"}
+        assert all(canonical(styles[key]) == canonical(node) for key, node in old_styles.items())
+        assert styles["Normal"].get(f"{{{w}}}default") == "1"
+        assert styles["Normal"].find(f"{{{w}}}basedOn") is None
+        assert styles["NormalMerge1"].get(f"{{{w}}}default") in (None, "0", "false")
+        assert styles["NormalMerge1"].find(f"{{{w}}}basedOn") is None
+        p, char, table = (styles[name] for name in selected_styles)
+        assert p.find(f"{{{w}}}basedOn").get(f"{{{w}}}val") == "NormalMerge1"
+        if label in ("C-EQUIV", "C-RENAME"):
+            assert styles["Gp"].find(f"{{{w}}}basedOn").get(f"{{{w}}}val") == "Normal"
+        for style in (p, char, table):
+            assert style.get(f"{{{w}}}default") in (None, "0", "false")
+        bold = p.find(f"{{{w}}}rPr/{{{w}}}b")
+        assert bold is not None and bold.get(f"{{{w}}}val") in (None, "1", "true", "on")
+        assert p.find(f"{{{w}}}rPr/{{{w}}}color").get(f"{{{w}}}val") == "112233"
+        italic = char.find(f"{{{w}}}rPr/{{{w}}}i")
+        assert italic is not None and italic.get(f"{{{w}}}val") in (None, "1", "true", "on")
+        assert table.find(f"{{{w}}}rPr/{{{w}}}color").get(f"{{{w}}}val") == "445566"
+        numbering = ET.fromstring(data["/word/numbering.xml"])
+        old_numbering = ET.fromstring(original["/word/numbering.xml"])
+        for old in old_numbering:
+            if old.tag in (f"{{{w}}}num", f"{{{w}}}abstractNum"):
+                identity_key = f"{{{w}}}numId" if old.tag == f"{{{w}}}num" else f"{{{w}}}abstractNumId"
+                retained = [node for node in numbering if node.tag == old.tag and node.get(identity_key) == old.get(identity_key)]
+                assert len(retained) == 1 and canonical(retained[0]) == canonical(old)
+        nums = [node for node in numbering if node.tag == f"{{{w}}}num" and node.get(f"{{{w}}}numId") == num_id]
+        assert len(nums) == 1
+        assert nums[0].find(f"{{{w}}}abstractNumId").get(f"{{{w}}}val") == abstract_id
+        abstracts = [node for node in numbering if node.tag == f"{{{w}}}abstractNum" and node.get(f"{{{w}}}abstractNumId") == abstract_id]
+        assert len(abstracts) == 1
+        assert abstracts[0].find(f"{{{w}}}lvl/{{{w}}}lvlText").get(f"{{{w}}}val") == "H.%1"
+        assert nums[0].find(f"{{{w}}}lvlOverride/{{{w}}}startOverride").get(f"{{{w}}}val") == "3"
+        return {"selected": selected, "styles": selected_styles, "num": num_id, "abstract": abstract_id, "main_style": values(main, "pStyle"), "story_target": story_target, "owned_styles": tuple((name, canonical(styles[name])) for name in ("Normal", "NormalMerge1", *selected_styles)), "numbering": (canonical(nums[0]), canonical(abstracts[0]))}
+
+    def style_snapshot(document):
+        return tuple((style.style_id, style.name, style.based_on, style.style_type, style.is_default) for style in document.styles)
+
+    completed, refused = [], []
+    for label, option, footer, selected_styles, num_id, abstract_id in cases:
+        print(f"F380 STRICT_PY {label}/{option} BEGIN_SETUP")
+        host = rdocx.Document.from_bytes(read(f"{label}-host.docx"))
+        source = rdocx.Document.from_bytes(read(f"{label}-fragment.docx"))
+        before, source_before = host.to_bytes(), source.to_bytes()
+        original = parts(before)
+        defaults(original)
+        defaults(parts(source_before))
+        assert len(host.paragraphs) == 2 and len(source.paragraphs) == 1
+        held_host, held_source = host.paragraphs[0], source.paragraphs[0]
+        held_run, source_run = held_host.runs[0], held_source.runs[0]
+        old_text, old_run = held_host.text, held_run.text
+        source_text, source_run_text = held_source.text, source_run.text
+        held_styles = host.styles
+        styles_before = style_snapshot(host)
+        source_styles = style_snapshot(source)
+        old_numbering, source_numbering = held_host.numbering, held_source.numbering
+        assert host.insert_document(rdocx.Document(), at=0) is None
+        assert host.to_bytes() == before and held_host.text == old_text and held_run.text == old_run
+        for boolean in (False, True):
+            with pytest.raises(TypeError) as error:
+                host.insert_document(source, at=boolean)
+            assert str(error.value) == "at must be a physical body index, not bool"
+            assert host.to_bytes() == before and source.to_bytes() == source_before
+            assert held_host.text == old_text and held_run.text == old_run
+        print(f"F380 STRICT_PY {label}/{option} ADMITTED_BODY0_END_FALSE")
+        if option == "default":
+            result = host.insert_document(source, at=0)
+        else:
+            policy = rdocx.FragmentConflictPolicy.reuse_equivalent() if option == "reuse" else rdocx.FragmentConflictPolicy.rename_all()
+            result = host.insert_document(source, at=0, policy=policy)
+        assert result is None
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_host.text
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_run.text
+        assert source.to_bytes() == source_before
+        assert held_source.text == source_text and source_run.text == source_run_text
+        assert held_source.numbering == source_numbering and style_snapshot(source) == source_styles
+        assert tuple((style.style_id, style.name, style.based_on, style.style_type, style.is_default) for style in held_styles) == styles_before
+        assert len(host.paragraphs) == 3
+        assert host.paragraphs[0].text == source_text and host.paragraphs[0].runs[0].text == source_run_text
+        assert host.paragraphs[0].style == "NormalMerge1"
+        assert host.paragraphs[1].text == old_text and host.paragraphs[1].numbering == old_numbering
+        fresh = {style.style_id: style for style in host.styles}
+        assert fresh["Normal"].is_default and not fresh["NormalMerge1"].is_default
+        assert fresh[selected_styles[0]].based_on == "NormalMerge1"
+        path = output / f"{label}-{option}-python-saved.docx"
+        assert not path.exists()
+        assert host.save(path) is None
+        saved = path.read_bytes()
+        reopened = rdocx.Document.open(path)
+        reopened_wire = reopened.to_bytes()
+        second = output / f"{label}-{option}-python-reopened.docx"
+        with second.open("xb") as stream:
+            stream.write(reopened_wire)
+        for phase, wire in (("saved", saved), ("reopened", reopened_wire)):
+            actual_graph = graph(wire, original, label, option, footer, selected_styles, num_id, abstract_id)
+            native_graph = graph(read_native(f"{label}-{option}-{phase}.docx"), original, label, option, footer, selected_styles, num_id, abstract_id)
+            assert actual_graph == native_graph
+            assert host.paragraphs[0].style == reopened.paragraphs[0].style == "NormalMerge1"
+            assert reopened.paragraphs[0].text == source_text
+        assert source.to_bytes() == source_before and held_source.text == source_text
+        completed.append(f"{label}/{option}")
+        print(f"F380 STRICT_PY {label}/{option} COMPLETE independent_graph=true native_pair=true source_held=true")
+    for label, message in refusals:
+        print(f"F380 STRICT_PY {label}/reuse BEGIN_SETUP")
+        host = rdocx.Document.from_bytes(read(f"{label}-host.docx"))
+        source = rdocx.Document.from_bytes(read(f"{label}-fragment.docx"))
+        before, source_before = host.to_bytes(), source.to_bytes()
+        held_host, held_source = host.paragraphs[0], source.paragraphs[0]
+        held_run, source_run = held_host.runs[0], held_source.runs[0]
+        old_text, old_run = held_host.text, held_run.text
+        source_text, source_run_text = held_source.text, source_run.text
+        old_styles, old_numbering = style_snapshot(host), held_host.numbering
+        with pytest.raises(rdocx.RdocxError) as error:
+            host.insert_document(source, at=0, policy=rdocx.FragmentConflictPolicy.reuse_equivalent())
+        assert type(error.value) is rdocx.RdocxError and str(error.value) == message
+        assert host.to_bytes() == before and parts(host.to_bytes()) == parts(before)
+        assert source.to_bytes() == source_before and parts(source.to_bytes()) == parts(source_before)
+        assert held_host.text == host.paragraphs[0].text == old_text
+        assert held_run.text == old_run and held_host.numbering == old_numbering
+        assert style_snapshot(host) == old_styles
+        assert held_source.text == source_text and source_run.text == source_run_text
+        refused.append(f"{label}/reuse")
+        print(f"F380 STRICT_PY {label}/reuse EXACT_REFUSAL_COMPLETE receiver_held=true source_held=true")
+    assert completed == [f"{row[0]}/{row[1]}" for row in cases]
+    assert refused == [f"{label}/reuse" for label, _ in refusals]
+    ledger = {"kind": "F380_STRICT_INSTALLED_6_3", "expected_image_sha256": image_sha, "inputs_manifest_sha256": input_sha, "successes": completed, "refusals": refused, "wheel_sha256": digest(wheel_bytes), "extension_sha256": digest(extension_path.read_bytes())}
+    with (output / "STRICT-PYTHON-LEDGER.json").open("x") as stream:
+        json.dump(ledger, stream, sort_keys=True, indent=2)
+    print("F380 STRICT_PYTHON_COMPLETE success6 refusal3 image=25e03f65")
+
+
+def test_f380_internal_hyperlink_inventory_views_and_edits():
+    import xml.etree.ElementTree as ET
+    import rdocx
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    target_bytes = b"<target keep='exact&amp;opaque'/>"
+
+    def fixture(mode=None, shared=False, duplicate=False, kind=None, target=True):
+        seed = rdocx.Document()
+        seed.add_paragraph("sentinel")
+        link = '<w:hyperlink r:id="rIdInventory" w:anchor="destination"><w:r><w:t>here</w:t></w:r></w:hyperlink>'
+        xml = f'<w:document xmlns:w="{w}" xmlns:r="{r}"><w:body><w:p><w:r><w:t>sentinel</w:t></w:r>{link}{link if shared else ""}</w:p></w:body></w:document>'.encode()
+        with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as archive:
+            parts = {name: archive.read(name) for name in archive.namelist()}
+        parts["word/document.xml"] = xml
+        rels = ET.fromstring(parts["word/_rels/document.xml.rels"])
+        attributes = {"Id": "rIdInventory", "Type": kind or f"{r}/hyperlink", "Target": "inventory-target.xml"}
+        if mode is not None:
+            attributes["TargetMode"] = mode
+        ET.SubElement(rels, f"{{{pr}}}Relationship", attributes)
+        if duplicate:
+            ET.SubElement(rels, f"{{{pr}}}Relationship", {"Id": "rIdInventory", "Type": f"{r}/hyperlink", "Target": "https://later/", "TargetMode": "External"})
+        parts["word/_rels/document.xml.rels"] = ET.tostring(rels)
+        if target:
+            parts["word/inventory-target.xml"] = target_bytes
+        result = io.BytesIO()
+        with zipfile.ZipFile(result, "w") as archive:
+            for name, data in parts.items():
+                archive.writestr(name, data)
+        return result.getvalue()
+
+    def saved_parts(document):
+        with zipfile.ZipFile(io.BytesIO(document.to_bytes())) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def content_types(parts):
+        namespace = "{http://schemas.openxmlformats.org/package/2006/content-types}"
+        entries = ET.fromstring(parts["[Content_Types].xml"])
+        mapping = tuple(sorted((item.tag, tuple(sorted(item.attrib.items()))) for item in entries))
+        defaults = {item.get("Extension"): item.get("ContentType") for item in entries if item.tag == namespace + "Default"}
+        overrides = {item.get("PartName"): item.get("ContentType") for item in entries if item.tag == namespace + "Override"}
+        assert defaults["xml"] == "application/xml"
+        assert overrides.get("/word/inventory-target.xml", defaults["xml"]) == "application/xml"
+        return mapping
+
+    # Constructor, cached inventory, paragraph/run handles and both publication
+    # epochs must preserve the actual internal reference, not expose it as URL.
+    for mode in [None, "Internal"]:
+        print(f"F380_EDIT case=E0-unshared-internal mode={mode} stage=before-fixture")
+        document = rdocx.Document.from_bytes(fixture(mode))
+        paragraph = document.paragraphs[0]
+        run = paragraph.runs[0]
+        before = saved_parts(document)
+        original_types = content_types(before)
+        held = document.hyperlinks[0]
+        assert (held.text, held.url, held.anchor, held.relationship_id) == ("here", None, "destination", "rIdInventory")
+        assert paragraph.text == "sentinelhere" and run.text == "sentinel"
+        assert saved_parts(document) == before
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        assert [(item.url, item.anchor, item.relationship_id) for item in reopened.hyperlinks] == [(None, "destination", "rIdInventory")]
+        print(f"F380_EDIT case=E0-unshared-internal mode={mode} stage=before-setter")
+        document.set_hyperlink_url(held, "https://new/")
+        print(f"F380_EDIT case=E0-unshared-internal mode={mode} stage=setter-ok")
+        assert (held.url, held.anchor, held.relationship_id) == (None, "destination", "rIdInventory")
+        fresh = document.hyperlinks[0]
+        assert fresh.url == "https://new/" and fresh.anchor is None
+        assert fresh.relationship_id != "rIdInventory"
+        assert paragraph.text == "sentinelhere" and run.text == "sentinel"
+        parts = saved_parts(document)
+        assert parts["word/inventory-target.xml"] == target_bytes
+        assert content_types(parts) == original_types
+        rels = ET.fromstring(parts["word/_rels/document.xml.rels"])
+        assert not any(item.get("Id") == "rIdInventory" for item in rels)
+        reopened = rdocx.Document.from_bytes(document.to_bytes())
+        assert content_types(saved_parts(document)) == original_types
+        assert content_types(saved_parts(reopened)) == original_types
+        assert reopened.hyperlinks[0].url == "https://new/"
+        print(f"F380_EDIT case=E0-unshared-internal mode={mode} stage=complete-saved-reopened-graph")
+
+    # Actual captured ordinal/owner disambiguates equal public fields. A
+    # reconstructed record cannot grant that authority by equal text or IDs.
+    document = rdocx.Document.from_bytes(fixture(shared=True))
+    held = document.hyperlinks
+    assert len(held) == 2 and held[0].text == held[1].text
+    reconstructed = rdocx.Hyperlink(story=held[0].story, index_path=held[0].index_path, text=held[0].text, url=held[0].url, anchor=held[0].anchor, relationship_id=held[0].relationship_id)
+    before = saved_parts(document)
+    original_types = content_types(before)
+    with pytest.raises(rdocx.RdocxError, match="re-fetch"):
+        document.set_hyperlink_url(reconstructed, "https://ambiguous/")
+    assert saved_parts(document) == before
+    print("F380_EDIT case=E1-shared-internal stage=before-setter")
+    document.set_hyperlink_url(held[0], "https://selected/")
+    print("F380_EDIT case=E1-shared-internal stage=setter-ok")
+    assert [(item.url, item.relationship_id) for item in document.hyperlinks] == [("https://selected/", document.hyperlinks[0].relationship_id), (None, "rIdInventory")]
+    assert held[0].url is None and held[1].url is None
+    assert saved_parts(document)["word/inventory-target.xml"] == target_bytes
+    assert content_types(saved_parts(document)) == original_types
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert content_types(saved_parts(document)) == original_types
+    assert content_types(saved_parts(reopened)) == original_types
+    print("F380_EDIT case=E1-shared-internal stage=complete-saved-reopened-graph")
+
+    print("F380_EDIT case=E2-shared-then-final-removal stage=before-fixture")
+    document = rdocx.Document.from_bytes(fixture(shared=True))
+    original_types = content_types(saved_parts(document))
+    held = document.hyperlinks
+    foreign = rdocx.Document.from_bytes(fixture(shared=True))
+    foreign_before = saved_parts(foreign)
+    with pytest.raises(ValueError, match="hyperlink belongs to a different document"):
+        foreign.set_hyperlink_url(held[0], "https://foreign/")
+    assert saved_parts(foreign) == foreign_before
+    print("F380_EDIT case=E2-shared-then-final-removal stage=before-first-remove")
+    document.remove_hyperlink(held[0])
+    print("F380_EDIT case=E2-shared-then-final-removal stage=first-remove-ok")
+    assert content_types(saved_parts(document)) == original_types
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert content_types(saved_parts(document)) == original_types
+    assert content_types(saved_parts(reopened)) == original_types
+    assert len(document.hyperlinks) == 1
+    assert document.hyperlinks[0].relationship_id == "rIdInventory"
+    assert any(item.get("Id") == "rIdInventory" for item in ET.fromstring(saved_parts(document)["word/_rels/document.xml.rels"]))
+    before = saved_parts(document)
+    with pytest.raises(rdocx.StaleElementError, match="Document.remove_hyperlink"):
+        document.set_hyperlink_url(held[0], "https://stale/")
+    assert saved_parts(document) == before
+    print("F380_EDIT case=E2-shared-then-final-removal stage=before-final-remove")
+    document.remove_hyperlink(document.hyperlinks[0])
+    print("F380_EDIT case=E2-shared-then-final-removal stage=final-remove-ok")
+    assert document.hyperlinks == ()
+    parts = saved_parts(document)
+    assert parts["word/inventory-target.xml"] == target_bytes
+    assert not any(item.get("Id") == "rIdInventory" for item in ET.fromstring(parts["word/_rels/document.xml.rels"]))
+    assert content_types(parts) == original_types
+    reopened = rdocx.Document.from_bytes(document.to_bytes())
+    assert content_types(saved_parts(document)) == original_types
+    assert content_types(saved_parts(reopened)) == original_types
+    assert reopened.hyperlinks == ()
+    assert document.paragraphs[0].text == "sentinelherehere"
+    print("F380_EDIT case=E2-shared-then-final-removal stage=complete-saved-reopened-graph")
+
+    # D0: serialized duplicate IDs fail OPC admission before a Python document
+    # or hyperlink owner can exist. Native D0 separately tests its live injected
+    # duplicate graph after valid construction, without serializing it.
+    print("F380_EDIT case=D0-valid-first-duplicate stage=before-fixture")
+    duplicate_wire = fixture(duplicate=True)
+    import hashlib
+    before_input = hashlib.sha256(duplicate_wire).digest()
+    unrelated = rdocx.Document()
+    unrelated.add_paragraph("unrelated duplicate-admission sentinel")
+    held_paragraph = unrelated.paragraphs[0]
+    held_run = held_paragraph.runs[0]
+    before_receiver = saved_parts(unrelated)
+    print("F380_EDIT case=D0-valid-first-duplicate stage=before-constructor")
+    with pytest.raises(rdocx.PackageError, match="^OPC package error: invalid relationship XML$"):
+        rdocx.Document.from_bytes(duplicate_wire)
+    print("F380_EDIT case=D0-valid-first-duplicate stage=expected-package-error-observed")
+    assert hashlib.sha256(duplicate_wire).digest() == before_input
+    assert saved_parts(unrelated) == before_receiver
+    assert held_paragraph.text == "unrelated duplicate-admission sentinel"
+    assert held_run.text == "unrelated duplicate-admission sentinel"
+    assert unrelated.hyperlinks == ()
+    print("F380_EDIT case=D0-valid-first-duplicate stage=input-and-unrelated-receiver-preserved")
+    for mode, kind, target, cause in [
+        ("internal", None, True, "story relationship rIdInventory is not an external hyperlink"),
+        (None, "urn:wrong", True, "story relationship rIdInventory is not an external hyperlink"),
+        (None, None, False, "story relationship rIdInventory targets missing part /word/inventory-target.xml"),
+    ]:
+        with pytest.raises(rdocx.RdocxError, match=re.escape(cause)):
+            rdocx.Document.from_bytes(fixture(mode=mode, kind=kind, target=target))
+
+
+def test_f380_numbering_derivatives_and_level_run_styles_same_input(tmp_path):
+    """Seven fixed public General graphs, never inferred from Native outputs."""
+    import base64
+    import csv
+    import hashlib
+    import importlib.machinery
+    import importlib.metadata
+    import sys
+    import sysconfig
+    import json
+    import os
+    import posixpath
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+    import rdocx
+    import rdocx._rdocx as extension
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    roles = (
+        ("PAIR-NUM-H-canonical", False, "7", ""),
+        ("PAIR-NUM-H-leading-zero", False, "07", ""),
+        ("PAIR-NUM-F-canonical", True, "7", ""),
+        ("PAIR-NUM-F-leading-zero", True, "07", ""),
+        ("PAIR-RSTYLE-S-header", False, "7", "S"),
+        ("PAIR-RSTYLE-P-main", False, "7", "P"),
+        ("PAIR-RSTYLE-DELTA-note", False, "7", "DELTA"),
+    )
+    digest = lambda data: hashlib.sha256(data).hexdigest()
+    pair_primary = (
+        "F380_NUMBERING_PAIR_DIR",
+        "F380_NUMBERING_PAIR_MANIFEST",
+        "F380_NUMBERING_PAIR_MANIFEST_SHA256",
+    )
+    pair_env = _require_external_env(
+        pair_primary,
+        pair_primary + ("F380_WHEEL_PATH", "F380_WHEEL_SHA256", "F380_INSTALLED_EXTENSION_SHA256"),
+    )
+    root = Path(pair_env["F380_NUMBERING_PAIR_DIR"]).resolve(strict=True)
+    manifest_wire = Path(pair_env["F380_NUMBERING_PAIR_MANIFEST"]).read_bytes()
+    assert digest(manifest_wire) == pair_env["F380_NUMBERING_PAIR_MANIFEST_SHA256"]
+    manifest = json.loads(manifest_wire)
+    assert manifest["kind"] == "F380_NUMBERING_DERIVATIVE_SAME_INPUT_7"
+    assert manifest["roles"] == [row[0] for row in roles]
+    assert manifest["native_body_exit"] == 0
+    assert manifest["native_completed"] == [row[0] for row in roles]
+    names = {f"{label}-{phase}.docx" for label, *_ in roles for phase in ("host", "donor", "saved", "reopened")}
+    assert set(manifest["files"]) == names
+
+    assert sys.version_info[:3] == (3, 12, 13)
+    assert pytest.__version__ == "9.1.1"
+    assert not os.environ.get("PYTHONPATH")
+    wheel_path = Path(os.environ["F380_WHEEL_PATH"]).resolve(strict=True)
+    wheel_bytes = wheel_path.read_bytes()
+    assert digest(wheel_bytes) == os.environ["F380_WHEEL_SHA256"]
+    dist = importlib.metadata.distribution("rdocx")
+    extension_path = Path(extension.__file__).resolve(strict=True)
+    assert extension_path.is_relative_to(Path(sys.prefix).resolve())
+    with zipfile.ZipFile(io.BytesIO(wheel_bytes)) as wheel:
+        extensions = [name for name in wheel.namelist() if name.startswith("rdocx/_rdocx") and any(name.endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)]
+        assert len(extensions) == 1
+        assert extension_path == Path(dist.locate_file(extensions[0])).resolve(strict=True)
+        assert digest(extension_path.read_bytes()) == digest(wheel.read(extensions[0])) == os.environ["F380_INSTALLED_EXTENSION_SHA256"]
+        assert Path(rdocx.__file__).resolve(strict=True) == Path(dist.locate_file("rdocx/__init__.py")).resolve(strict=True)
+        assert digest(Path(rdocx.__file__).read_bytes()) == digest(wheel.read("rdocx/__init__.py"))
+        metadata_name = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
+        metadata = wheel.read(metadata_name).decode()
+        assert f"Version: {dist.version}\n" in metadata
+        record = next(name for name in wheel.namelist() if name.endswith(".dist-info/RECORD"))
+        for name, recorded, length in csv.reader(io.StringIO(wheel.read(record).decode())):
+            if recorded:
+                algorithm, expected = recorded.split("=", 1)
+                assert algorithm == "sha256"
+                installed = Path(dist.locate_file(name)).read_bytes()
+                assert len(installed) == int(length)
+                assert base64.urlsafe_b64encode(hashlib.sha256(installed).digest()).rstrip(b"=").decode() == expected
+    print("F380 NUMBERING_PY_IDENTITY", json.dumps({"interpreter": sys.executable, "version": sys.version, "soabi": sysconfig.get_config_var("SOABI"), "distribution_version": dist.version, "extension": str(extension_path), "extension_sha256": digest(extension_path.read_bytes()), "wheel_sha256": digest(wheel_bytes)}, sort_keys=True))
+
+
+    def read(name):
+        wire = (root / name).read_bytes()
+        assert digest(wire) == manifest["files"][name]["sha256"]
+        assert len(wire) == manifest["files"][name]["bytes"]
+        return wire
+
+    def parts(wire):
+        with zipfile.ZipFile(io.BytesIO(wire)) as archive:
+            assert len(archive.namelist()) == len(set(archive.namelist()))
+            return {"/" + name: archive.read(name) for name in archive.namelist()}
+
+    def values(node, local, attr="val", namespace=w):
+        return [item.attrib[f"{{{namespace}}}{attr}"] for item in node.iter(f"{{{w}}}{local}") if f"{{{namespace}}}{attr}" in item.attrib]
+
+    def canonical(node):
+        return node.tag, tuple(sorted(node.attrib.items())), node.text, tuple(canonical(child) for child in node)
+
+    def styles(data):
+        return {item.get(f"{{{w}}}styleId"): item for item in ET.fromstring(data["/word/styles.xml"]) if item.tag == f"{{{w}}}style"}
+
+    def relation(data, identity, kind):
+        matches = [item for item in ET.fromstring(data["/word/_rels/document.xml.rels"]) if item.tag == f"{{{pr}}}Relationship" and item.get("Id") == identity]
+        assert len(matches) == 1
+        item = matches[0]
+        assert item.get("Type") == f"{r}/{kind}" and item.get("TargetMode") in (None, "Internal")
+        return posixpath.normpath(posixpath.join("/word", item.get("Target")))
+
+    def linked_graph(wire, original, donor_parts, selected, footer, style_route):
+        data = parts(wire)
+        main = ET.fromstring(data["/word/document.xml"])
+        assert ET.fromstring(data["/word/styles.xml"]).find(f"{{{w}}}docDefaults") is None
+        assert values(main, "rFonts", "ascii") == values(main, "rFonts", "hAnsi") == values(main, "sz") == []
+        kind = "footer" if footer else "header"
+        owners = [relation(data, item.get(f"{{{r}}}id"), kind) for item in main.iter(f"{{{w}}}{kind}Reference")]
+        imported = [owner for owner in owners if owner not in (selected, "/word/excluded.xml")]
+        assert len(imported) == 1 and imported[0] == f"/word/{kind}1-merge-1.xml"
+        assert data[selected] == original[selected]
+        assert data["/word/excluded.xml"] == original["/word/excluded.xml"]
+        story = ET.fromstring(data[imported[0]])
+        assert values(story, "hyperlink", "id", r) == ["rIdSame"]
+        owner = imported[0]
+        sidecar = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+        edges = [item for item in ET.fromstring(data[sidecar]) if item.get("Id") == "rIdSame"]
+        assert len(edges) == 1 and edges[0].get("Type") == f"{r}/hyperlink"
+        assert edges[0].get("TargetMode") in (None, "Internal")
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(owner), edges[0].get("Target")))
+        assert target == "/word/f380-story-target.xml"
+        assert data[target] == b"<target owner='F380-story'/>"
+        assert data["/word/f380-main-target.xml"] == original["/word/f380-main-target.xml"]
+        assert b'<x:keep x:val="raw&amp;story"/>' in data[imported[0]]
+        if style_route == "DELTA":
+            refs = values(story, "footnoteReference", "id")
+            assert len(refs) == 1
+            notes = ET.fromstring(data[relation(data, next(item.get("Id") for item in ET.fromstring(data["/word/_rels/document.xml.rels"]) if item.get("Type") == f"{r}/footnotes"), "footnotes")])
+            normal = [note for note in notes if note.tag == f"{{{w}}}footnote" and note.get(f"{{{w}}}id") == refs[0] and note.get(f"{{{w}}}type") is None]
+            assert len(normal) == 1 and values(normal[0], "numId") == ["1"]
+            assert [item.text for item in normal[0].iter(f"{{{w}}}t")] == ["F380 delta numbering"]
+            assert len(list(normal[0].iter(f"{{{w}}}footnoteRef"))) == 1
+            # Q1462: selected normal2 is allocated3. This empty host owns no
+            # specials, and unselected donor specials are not imported owners.
+            assert refs == ["3"]
+            assert len(list(notes)) == 1
+            only = list(notes)[0]
+            assert only.tag == f"{{{w}}}footnote"
+            assert only.get(f"{{{w}}}id") == "3"
+            assert only.get(f"{{{w}}}type") is None
+            assert values(story, "numId") == []
+        else:
+            assert values(story, "numId") == ["1"]
+        numbering = ET.fromstring(data["/word/numbering.xml"])
+        nums = [item for item in numbering if item.tag == f"{{{w}}}num" and item.get(f"{{{w}}}numId") == "1"]
+        abstracts = [item for item in numbering if item.tag == f"{{{w}}}abstractNum" and item.get(f"{{{w}}}abstractNumId") == "0"]
+        assert len(nums) == len(abstracts) == 1
+        assert values(nums[0], "abstractNumId") == ["0"]
+        assert values(abstracts[0], "lvlText") == ["H.%1"]
+        assert values(nums[0], "startOverride") == ["3"]
+        actual_styles, old_styles = styles(data), styles(original)
+        assert all(canonical(actual_styles[key]) == canonical(value) for key, value in old_styles.items())
+        if style_route:
+            assert values(abstracts[0], "rStyle") == ["RMerge1"]
+            assert values(actual_styles["RMerge1"], "color") == ["FF0000"]
+            assert values(actual_styles["R"], "color") == ["0000FF"]
+            assert values(main, "rStyle") == ["R"]
+        return (tuple(imported), canonical(nums[0]), canonical(abstracts[0]), tuple(sorted((key, canonical(value)) for key, value in actual_styles.items())), canonical(story))
+
+    complete = []
+    for label, footer, raw_number, style_route in roles:
+        print(f"F380_PAIRED_NUMBERING_PY {label} stage=before-pinned-inputs")
+        host_wire, donor_wire = read(f"{label}-host.docx"), read(f"{label}-donor.docx")
+        original, donor_parts = parts(host_wire), parts(donor_wire)
+        selected = "/word/footer1.xml" if footer else "/word/header1.xml"
+        source_story = ET.fromstring(donor_parts[selected])
+        assert values(source_story, "numId") == ([] if style_route == "DELTA" else [raw_number])
+        source_numbers = ET.fromstring(donor_parts["/word/numbering.xml"])
+        assert [item.get(f"{{{w}}}numId") for item in source_numbers if item.tag == f"{{{w}}}num"] == ["7"]
+        assert values(source_numbers, "abstractNumId") == ["40"]
+        assert not list(ET.fromstring(original["/word/numbering.xml"]))
+        if style_route:
+            assert "RMerge1" not in styles(original)
+            assert values(styles(original)["R"], "color") == ["0000FF"]
+            assert values(styles(donor_parts)["R"], "color") == ["FF0000"]
+            assert values(source_numbers, "rStyle") == ["R"]
+        main_input = ET.fromstring(donor_parts["/word/document.xml"])
+        assert values(main_input, "numId") == (["7"] if style_route == "P" else [])
+        if style_route == "DELTA":
+            assert values(main_input, "footnoteReference", "id") == []
+            assert values(source_story, "footnoteReference", "id") == ["2"]
+        host, source = rdocx.Document.from_bytes(host_wire), rdocx.Document.from_bytes(donor_wire)
+        assert len(host.paragraphs) == 2 and len(source.paragraphs) == 1
+        held_host, held_source = host.paragraphs[0], source.paragraphs[0]
+        held_run, source_run = held_host.runs[0], held_source.runs[0]
+        host_text, source_text = held_host.text, held_source.text
+        host_run_text, source_run_text = held_run.text, source_run.text
+        source_before = source.to_bytes()
+        source_styles = tuple((item.style_id, item.name, item.based_on, item.style_type, item.is_default) for item in source.styles)
+        source_numbering = held_source.numbering
+        old_numbering = held_host.numbering
+        held_styles = host.styles
+        style_fields = lambda items: tuple((item.style_id, item.name, item.based_on, item.style_type, item.is_default) for item in items)
+        old_style_fields = style_fields(held_styles)
+        print(f"F380_PAIRED_NUMBERING_PY {label} stage=public-default-General-insert")
+        assert host.insert_document(source, at=0) is None
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_host.text
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_run.text
+        assert source.to_bytes() == source_before and held_source.text == source_text and source_run.text == source_run_text
+        assert held_source.numbering == source_numbering
+        assert tuple((item.style_id, item.name, item.based_on, item.style_type, item.is_default) for item in source.styles) == source_styles
+        assert style_fields(held_styles) == old_style_fields
+        assert len(host.paragraphs) == 3
+        assert host.paragraphs[0].text == source_text and host.paragraphs[1].text == host_text
+        assert host.paragraphs[1].runs[0].text == host_run_text
+        assert host.paragraphs[1].numbering == old_numbering
+        path = tmp_path / f"{label}-saved.docx"
+        assert not path.exists()
+        assert host.save(path) is None
+        reopened = rdocx.Document.open(path)
+        for phase, wire in (("saved", path.read_bytes()), ("reopened", reopened.to_bytes())):
+            actual = linked_graph(wire, original, donor_parts, selected, footer, style_route)
+            native = linked_graph(read(f"{label}-{phase}.docx"), original, donor_parts, selected, footer, style_route)
+            assert actual == native
+            assert reopened.paragraphs[0].text == source_text and reopened.paragraphs[1].text == host_text
+        assert source.to_bytes() == source_before and held_source.text == source_text
+        complete.append(label)
+        print(f"F380_PAIRED_NUMBERING_PY {label} stage=complete-two-epochs-donor-held")
+    assert complete == [row[0] for row in roles]
+    print("F380_PAIRED_NUMBERING_PY_COMPLETE seven=7 fixed_graphs=14")
+
+
+def test_f380_old_prefix_numeric_note_comment_owners_same_input(tmp_path):
+    import base64
+    import csv
+    import hashlib
+    import importlib.machinery
+    import importlib.metadata
+    import sys
+    import sysconfig
+    import json
+    import os
+    import posixpath
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+    import rdocx
+    import rdocx._rdocx as extension
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    roles = [(f"OLDP-{owner}-{'identity' if identity else 'rename'}-{raw}", owner, raw, identity, False) for owner in ("footnote", "endnote", "comment") for raw in ("7", "07") for identity in (False, True)]
+    roles += [(f"OLDP-comment-extended-{'identity' if identity else 'rename'}-07", "comment", "07", identity, True) for identity in (False, True)]
+    digest = lambda wire: hashlib.sha256(wire).hexdigest()
+    oldp_primary = (
+        "F380_OLDP_NUMBERING_DIR",
+        "F380_OLDP_NUMBERING_MANIFEST",
+        "F380_OLDP_NUMBERING_MANIFEST_SHA256",
+    )
+    oldp_env = _require_external_env(
+        oldp_primary,
+        oldp_primary + ("F380_WHEEL_PATH", "F380_WHEEL_SHA256", "F380_INSTALLED_EXTENSION_SHA256"),
+    )
+    root = Path(oldp_env["F380_OLDP_NUMBERING_DIR"]).resolve(strict=True)
+    manifest_wire = Path(oldp_env["F380_OLDP_NUMBERING_MANIFEST"]).read_bytes()
+    assert digest(manifest_wire) == oldp_env["F380_OLDP_NUMBERING_MANIFEST_SHA256"]
+    manifest = json.loads(manifest_wire)
+    assert manifest["kind"] == "F380_OLDP_NUMBERING_SAME_INPUT_14"
+    assert manifest["native_body_exit"] == 0
+    assert manifest["completed"] == [row[0] for row in roles]
+    assert set(manifest["files"]) == {f"{label}-{phase}.docx" for label, *_ in roles for phase in ("host", "donor", "saved", "reopened")}
+
+    assert sys.version_info[:3] == (3, 12, 13)
+    assert pytest.__version__ == "9.1.1"
+    assert not os.environ.get("PYTHONPATH")
+    wheel_path = Path(os.environ["F380_WHEEL_PATH"]).resolve(strict=True)
+    wheel_bytes = wheel_path.read_bytes()
+    assert digest(wheel_bytes) == os.environ["F380_WHEEL_SHA256"]
+    dist = importlib.metadata.distribution("rdocx")
+    extension_path = Path(extension.__file__).resolve(strict=True)
+    assert extension_path.is_relative_to(Path(sys.prefix).resolve())
+    with zipfile.ZipFile(io.BytesIO(wheel_bytes)) as wheel:
+        extensions = [name for name in wheel.namelist() if name.startswith("rdocx/_rdocx") and any(name.endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)]
+        assert len(extensions) == 1
+        assert extension_path == Path(dist.locate_file(extensions[0])).resolve(strict=True)
+        assert digest(extension_path.read_bytes()) == digest(wheel.read(extensions[0])) == os.environ["F380_INSTALLED_EXTENSION_SHA256"]
+        assert Path(rdocx.__file__).resolve(strict=True) == Path(dist.locate_file("rdocx/__init__.py")).resolve(strict=True)
+        assert digest(Path(rdocx.__file__).read_bytes()) == digest(wheel.read("rdocx/__init__.py"))
+        metadata_name = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
+        metadata = wheel.read(metadata_name).decode()
+        assert f"Version: {dist.version}\n" in metadata
+        record = next(name for name in wheel.namelist() if name.endswith(".dist-info/RECORD"))
+        for name, recorded, length in csv.reader(io.StringIO(wheel.read(record).decode())):
+            if recorded:
+                algorithm, expected = recorded.split("=", 1)
+                assert algorithm == "sha256"
+                installed = Path(dist.locate_file(name)).read_bytes()
+                assert len(installed) == int(length)
+                assert base64.urlsafe_b64encode(hashlib.sha256(installed).digest()).rstrip(b"=").decode() == expected
+    print("F380 OLDP_PY_IDENTITY", json.dumps({"interpreter": sys.executable, "version": sys.version, "soabi": sysconfig.get_config_var("SOABI"), "distribution_version": dist.version, "extension": str(extension_path), "extension_sha256": digest(extension_path.read_bytes()), "wheel_sha256": digest(wheel_bytes)}, sort_keys=True))
+
+
+    def read(name):
+        wire = (root / name).read_bytes()
+        assert digest(wire) == manifest["files"][name]["sha256"]
+        assert len(wire) == manifest["files"][name]["bytes"]
+        return wire
+
+    def parts(wire):
+        with zipfile.ZipFile(io.BytesIO(wire)) as archive:
+            assert len(archive.namelist()) == len(set(archive.namelist()))
+            return {"/" + name: archive.read(name) for name in archive.namelist()}
+
+    def values(xml, local, attr="val"):
+        node = ET.fromstring(xml) if isinstance(xml, bytes) else xml
+        return [item.get(f"{{{w}}}{attr}") for item in node.iter(f"{{{w}}}{local}") if f"{{{w}}}{attr}" in item.attrib]
+
+    def canonical(node):
+        return node.tag, tuple(sorted(node.attrib.items())), node.text, tuple(canonical(child) for child in node)
+
+    def graph(wire, original, owner, raw, identity, extended):
+        data = parts(wire)
+        main = ET.fromstring(data["/word/document.xml"])
+        ids = values(main, f"{owner}Reference", "id")
+        assert len(ids) == 1
+        kind = "comments" if owner == "comment" else f"{owner}s"
+        edges = [item for item in ET.fromstring(data["/word/_rels/document.xml.rels"]) if item.tag == f"{{{pr}}}Relationship" and item.get("Type") == f"{r}/{kind}"]
+        assert len(edges) == 1 and edges[0].get("TargetMode") in (None, "Internal")
+        target = posixpath.normpath(posixpath.join("/word", edges[0].get("Target")))
+        payload = data[target]
+        definitions = ET.fromstring(payload)
+        matches = [item for item in definitions if item.tag == f"{{{w}}}{owner}" and item.get(f"{{{w}}}id") == ids[0]]
+        assert len(matches) == 1 and matches[0].get(f"{{{w}}}type") is None
+        number, abstract = ("7", "40") if identity else ("1", "0")
+        scanner_before = "7" if owner == "comment" and not extended else raw
+        expected_raw = scanner_before if identity else "1"
+        assert values(matches[0], "numId") == [expected_raw]
+        declaration = ' xmlns:np="urn:F380:retained-producer"' if extended else ""
+        assert f'<w:numId w:val="{expected_raw}"{declaration}/>'.encode() in payload
+        assert [item.text for item in matches[0].iter(f"{{{w}}}t")] == ["F380 oldP owner payload"]
+        assert b'raw&amp;owner' in payload and b'<x:numId x:val="07"/>' in payload
+        if owner != "comment":
+            assert len(list(definitions)) == 3
+            for special, kind, marker in (("-1", "separator", "separator"), ("0", "continuationSeparator", "continuationSeparator")):
+                items = [item for item in definitions if item.get(f"{{{w}}}id") == special]
+                assert len(items) == 1 and items[0].get(f"{{{w}}}type") == kind
+                assert len(list(items[0].iter(f"{{{w}}}{marker}"))) == 1
+            old_definition_root = ET.fromstring(original[f"/word/{owner}s.xml"])
+            assert len(list(old_definition_root)) == 2
+            assert all(item.get(f"{{{w}}}type") in ("separator", "continuationSeparator") for item in old_definition_root)
+            for special in old_definition_root:
+                assert any(canonical(item) == canonical(special) for item in definitions)
+            for kind in ("separator", "continuationSeparator"):
+                marker = "old-separator" if kind == "separator" else "old-continuation"
+                retained = f'<w:{owner} w:type="{kind}" w:id="{-1 if kind == "separator" else 0}"><w:p><w:r><w:{kind}/></w:r><x:keep x:val="{marker}"/></w:p></w:{owner}>'.encode()
+                assert retained in original[f"/word/{owner}s.xml"] and retained in payload
+        else:
+            assert len(list(definitions)) == 1
+        numbering = ET.fromstring(data["/word/numbering.xml"])
+        nums = [item for item in numbering if item.tag == f"{{{w}}}num" and item.get(f"{{{w}}}numId") == number]
+        abstracts = [item for item in numbering if item.tag == f"{{{w}}}abstractNum" and item.get(f"{{{w}}}abstractNumId") == abstract]
+        assert len(nums) == len(abstracts) == 1 and values(nums[0], "abstractNumId") == [abstract]
+        assert values(abstracts[0], "lvlText") == ["H.%1"]
+        assert values(nums[0], "startOverride") == ["3"]
+        assert values(main, "numId") == (["7"] if identity else [])
+        assert data["/word/header1.xml"] == original["/word/header1.xml"]
+        assert data["/word/excluded.xml"] == original["/word/excluded.xml"]
+        old_numbers = ET.fromstring(original["/word/numbering.xml"])
+        for item in old_numbers:
+            assert any(canonical(candidate) == canonical(item) for candidate in numbering)
+        old_styles = ET.fromstring(original["/word/styles.xml"])
+        all_styles = ET.fromstring(data["/word/styles.xml"])
+        for item in old_styles:
+            assert any(canonical(candidate) == canonical(item) for candidate in all_styles)
+        return canonical(main), canonical(definitions), canonical(numbering), canonical(all_styles), target
+
+    def style_snapshot(items):
+        return tuple((item.style_id, item.name, item.based_on, item.style_type, item.is_default) for item in items)
+
+    complete = []
+    for label, owner, raw, identity, extended in roles:
+        print(f"F380_OLDP_PY {label} stage=before-frozen-inputs")
+        host_wire, donor_wire = read(f"{label}-host.docx"), read(f"{label}-donor.docx")
+        original, donor_parts = parts(host_wire), parts(donor_wire)
+        assert values(donor_parts["/word/document.xml"], f"{owner}Reference", "id") == (["0"] if owner == "comment" else ["2"])
+        assert values(donor_parts[f"/word/{'comments' if owner == 'comment' else owner + 's'}.xml"], "numId") == [raw]
+        assert values(donor_parts["/word/header1.xml"], "numId") == []
+        if extended:
+            source_owner = donor_parts["/word/comments.xml"]
+            assert b'<w:numId w:val="07" xmlns:np="urn:F380:retained-producer"/>' in source_owner
+
+        host, donor = rdocx.Document.from_bytes(host_wire), rdocx.Document.from_bytes(donor_wire)
+        assert len(host.paragraphs) == 2 and len(donor.paragraphs) == 1
+        held_host, held_tail, held_donor = host.paragraphs[0], host.paragraphs[1], donor.paragraphs[0]
+        held_run = held_host.runs[0]
+        old_text, tail_text, old_run_text = held_host.text, held_tail.text, held_run.text
+        donor_text = held_donor.text
+        donor_before = donor.to_bytes()
+        old_numbering, donor_numbering = held_host.numbering, held_donor.numbering
+        held_styles = host.styles
+        old_styles, donor_styles = style_snapshot(held_styles), style_snapshot(donor.styles)
+        print(f"F380_OLDP_PY {label} stage=public-General-import")
+        if identity:
+            assert host.insert_document(donor, at=0, policy=rdocx.FragmentConflictPolicy.reuse_equivalent()) is None
+        else:
+            assert host.insert_document(donor, at=0) is None
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_host.text
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_run.text
+        assert style_snapshot(held_styles) == old_styles
+        assert donor.to_bytes() == donor_before and held_donor.text == donor_text
+        assert held_donor.numbering == donor_numbering and style_snapshot(donor.styles) == donor_styles
+        assert len(host.paragraphs) == 3
+        assert host.paragraphs[0].text == donor_text
+        assert host.paragraphs[1].text == old_text and host.paragraphs[2].text == tail_text
+        assert host.paragraphs[1].runs[0].text == old_run_text and host.paragraphs[1].numbering == old_numbering
+        path = tmp_path / f"{label}-saved.docx"
+        assert not path.exists() and host.save(path) is None
+        reopened = rdocx.Document.open(path)
+        for phase, wire in (("saved", path.read_bytes()), ("reopened", reopened.to_bytes())):
+            actual = graph(wire, original, owner, raw, identity, extended)
+            native = graph(read(f"{label}-{phase}.docx"), original, owner, raw, identity, extended)
+            assert actual == native
+            assert reopened.paragraphs[1].text == old_text and reopened.paragraphs[2].text == tail_text
+            print(f"F380_OLDP_PY {label} phase={phase} complete-fixed-graph")
+        assert donor.to_bytes() == donor_before and held_donor.text == donor_text
+        complete.append(label)
+    assert complete == [row[0] for row in roles]
+    print("F380_OLDP_PY_COMPLETE fourteen=14 fixed_graphs=28")
+
+# Exact Native-tested literal ZIP records and controlled XML, with no external fixture.
+_FX392_BANK = {
+    '9899cf246ae7b698a9033c8f42c516891ba93bc6ea832fc1684740745a0ecab7': (
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xcbc\x10T\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00word/document.xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00word/footnotes.xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote></w:footnotes>""",
+        b'PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xcbc\x10T\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xb1\x06\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x13\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x003\n\x00\x00\x00\x00',
+    ),
+    '1fd167a08bf7f6275617a0cd9745d7de5989f1c49e5c8d817f7e2c4fcd8a8350': (
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x0b)\x17\x02[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00word/document.xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence B carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00word/footnotes.xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote><w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note B, distinct identity three, blueberry.</w:t></w:r></w:p></w:footnote></w:footnotes>""",
+        b'PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x0b)\x17\x02[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81L\x07\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xae\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x00\\\x0b\x00\x00\x00\x00',
+    ),
+    '287a1edd44b2a1b46396131242bd7d876cbcbf26abb3acedf5b08643d8dd304d': (
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00J\x1c\x8d\xc5[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00word/document.xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence B carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="3"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00word/footnotes.xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote><w:footnote w:id="3"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note B, distinct identity three, blueberry.</w:t></w:r></w:p></w:footnote></w:footnotes>""",
+        b'PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00J\x1c\x8d\xc5[\x03\x00\x00[\x03\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81L\x07\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xe8+\xa5\x1c~\x02\x00\x00~\x02\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xae\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x00\\\x0b\x00\x00\x00\x00',
+    ),
+    '602cf149f158b2b0a597c9c1dc2a21fea3fb9d763d082deb0ea5b0559c36657a': (
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00[Content_Types].xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"/></Types>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00_rels/.rels',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdOfficeDocument" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00[\xb7\xfd2\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00word/document.xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>F392 unchanged leading sentinel, amber.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged middle sentinel, cobalt.</w:t></w:r></w:p><w:p><w:r><w:t xml:space="preserve">F392 sentence A carries its own note</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r><w:r><w:t>.</w:t></w:r></w:p><w:p><w:r><w:t>F392 unchanged trailing sentinel, jade.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/></w:sectPr></w:body></w:document>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00word/_rels/document.xml.rels',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdFootnotes" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes" Target="footnotes.xml"/></Relationships>""",
+        b'PK\x03\x04\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00word/footnotes.xml',
+        b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:footnotes xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0"><w:p><w:r><w:continuationSeparator/></w:r></w:p></w:footnote><w:footnote w:id="2"><w:p><w:r><w:footnoteRef/></w:r><w:r><w:t>F392 note A, persistent identity two, apricot.</w:t></w:r></w:p></w:footnote></w:footnotes>""",
+        b'PK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00Ic\xff02\x02\x00\x002\x02\x00\x00\x13\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x00\x00\x00\x00[Content_Types].xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\xb8ULB6\x01\x00\x006\x01\x00\x00\x0b\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81c\x02\x00\x00_rels/.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00[\xb7\xfd2\xc0\x02\x00\x00\xc0\x02\x00\x00\x11\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xc2\x03\x00\x00word/document.xmlPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00\x89\xaa\xf69(\x01\x00\x00(\x01\x00\x00\x1c\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\xb1\x06\x00\x00word/_rels/document.xml.relsPK\x01\x02\x14\x03\x14\x00\x00\x00\x00\x00\x00\x00!\x00bH\xf0\x92\xf0\x01\x00\x00\xf0\x01\x00\x00\x12\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\xa4\x81\x13\x08\x00\x00word/footnotes.xmlPK\x05\x06\x00\x00\x00\x00\x05\x00\x05\x00C\x01\x00\x003\n\x00\x00\x00\x00',
+    ),
+}
+_FX392_ROLES = {
+    ('new-before', False): ('9899cf246ae7b698a9033c8f42c516891ba93bc6ea832fc1684740745a0ecab7', {'paragraphs': ['F392 unchanged leading sentinel, amber.', 'F392 sentence A carries its own note.', 'F392 unchanged middle sentinel, cobalt.', 'F392 unchanged trailing sentinel, jade.'], 'references': [{'id': 2, 'paragraph': 1, 'offset': 36, 'reference_only_run': True}], 'definitions': [[2, 'F392 note A, persistent identity two, apricot.', 1]], 'specials': [[-1, 'separator', 'separator'], [0, 'continuationSeparator', 'continuationSeparator']], 'relationships': [['rIdFootnotes', 'footnotes.xml', None, '/word/footnotes.xml']], 'physical_revisions': 0, 'ranges': 0}),
+    ('new-before', True): ('287a1edd44b2a1b46396131242bd7d876cbcbf26abb3acedf5b08643d8dd304d', {'paragraphs': ['F392 unchanged leading sentinel, amber.', 'F392 sentence B carries its own note.', 'F392 sentence A carries its own note.', 'F392 unchanged middle sentinel, cobalt.', 'F392 unchanged trailing sentinel, jade.'], 'references': [{'id': 3, 'paragraph': 1, 'offset': 36, 'reference_only_run': True}, {'id': 2, 'paragraph': 2, 'offset': 36, 'reference_only_run': True}], 'definitions': [[2, 'F392 note A, persistent identity two, apricot.', 1], [3, 'F392 note B, distinct identity three, blueberry.', 1]], 'specials': [[-1, 'separator', 'separator'], [0, 'continuationSeparator', 'continuationSeparator']], 'relationships': [['rIdFootnotes', 'footnotes.xml', None, '/word/footnotes.xml']], 'physical_revisions': 0, 'ranges': 0}),
+    ('new-after', False): ('9899cf246ae7b698a9033c8f42c516891ba93bc6ea832fc1684740745a0ecab7', {'paragraphs': ['F392 unchanged leading sentinel, amber.', 'F392 sentence A carries its own note.', 'F392 unchanged middle sentinel, cobalt.', 'F392 unchanged trailing sentinel, jade.'], 'references': [{'id': 2, 'paragraph': 1, 'offset': 36, 'reference_only_run': True}], 'definitions': [[2, 'F392 note A, persistent identity two, apricot.', 1]], 'specials': [[-1, 'separator', 'separator'], [0, 'continuationSeparator', 'continuationSeparator']], 'relationships': [['rIdFootnotes', 'footnotes.xml', None, '/word/footnotes.xml']], 'physical_revisions': 0, 'ranges': 0}),
+    ('new-after', True): ('1fd167a08bf7f6275617a0cd9745d7de5989f1c49e5c8d817f7e2c4fcd8a8350', {'paragraphs': ['F392 unchanged leading sentinel, amber.', 'F392 sentence A carries its own note.', 'F392 sentence B carries its own note.', 'F392 unchanged middle sentinel, cobalt.', 'F392 unchanged trailing sentinel, jade.'], 'references': [{'id': 2, 'paragraph': 1, 'offset': 36, 'reference_only_run': True}, {'id': 3, 'paragraph': 2, 'offset': 36, 'reference_only_run': True}], 'definitions': [[2, 'F392 note A, persistent identity two, apricot.', 1], [3, 'F392 note B, distinct identity three, blueberry.', 1]], 'specials': [[-1, 'separator', 'separator'], [0, 'continuationSeparator', 'continuationSeparator']], 'relationships': [['rIdFootnotes', 'footnotes.xml', None, '/word/footnotes.xml']], 'physical_revisions': 0, 'ranges': 0}),
+    ('swap', False): ('1fd167a08bf7f6275617a0cd9745d7de5989f1c49e5c8d817f7e2c4fcd8a8350', {'paragraphs': ['F392 unchanged leading sentinel, amber.', 'F392 sentence A carries its own note.', 'F392 sentence B carries its own note.', 'F392 unchanged middle sentinel, cobalt.', 'F392 unchanged trailing sentinel, jade.'], 'references': [{'id': 2, 'paragraph': 1, 'offset': 36, 'reference_only_run': True}, {'id': 3, 'paragraph': 2, 'offset': 36, 'reference_only_run': True}], 'definitions': [[2, 'F392 note A, persistent identity two, apricot.', 1], [3, 'F392 note B, distinct identity three, blueberry.', 1]], 'specials': [[-1, 'separator', 'separator'], [0, 'continuationSeparator', 'continuationSeparator']], 'relationships': [['rIdFootnotes', 'footnotes.xml', None, '/word/footnotes.xml']], 'physical_revisions': 0, 'ranges': 0}),
+    ('swap', True): ('287a1edd44b2a1b46396131242bd7d876cbcbf26abb3acedf5b08643d8dd304d', {'paragraphs': ['F392 unchanged leading sentinel, amber.', 'F392 sentence B carries its own note.', 'F392 sentence A carries its own note.', 'F392 unchanged middle sentinel, cobalt.', 'F392 unchanged trailing sentinel, jade.'], 'references': [{'id': 3, 'paragraph': 1, 'offset': 36, 'reference_only_run': True}, {'id': 2, 'paragraph': 2, 'offset': 36, 'reference_only_run': True}], 'definitions': [[2, 'F392 note A, persistent identity two, apricot.', 1], [3, 'F392 note B, distinct identity three, blueberry.', 1]], 'specials': [[-1, 'separator', 'separator'], [0, 'continuationSeparator', 'continuationSeparator']], 'relationships': [['rIdFootnotes', 'footnotes.xml', None, '/word/footnotes.xml']], 'physical_revisions': 0, 'ranges': 0}),
+    ('moved-sentence', False): ('9899cf246ae7b698a9033c8f42c516891ba93bc6ea832fc1684740745a0ecab7', {'paragraphs': ['F392 unchanged leading sentinel, amber.', 'F392 sentence A carries its own note.', 'F392 unchanged middle sentinel, cobalt.', 'F392 unchanged trailing sentinel, jade.'], 'references': [{'id': 2, 'paragraph': 1, 'offset': 36, 'reference_only_run': True}], 'definitions': [[2, 'F392 note A, persistent identity two, apricot.', 1]], 'specials': [[-1, 'separator', 'separator'], [0, 'continuationSeparator', 'continuationSeparator']], 'relationships': [['rIdFootnotes', 'footnotes.xml', None, '/word/footnotes.xml']], 'physical_revisions': 0, 'ranges': 0}),
+    ('moved-sentence', True): ('602cf149f158b2b0a597c9c1dc2a21fea3fb9d763d082deb0ea5b0559c36657a', {'paragraphs': ['F392 unchanged leading sentinel, amber.', 'F392 unchanged middle sentinel, cobalt.', 'F392 sentence A carries its own note.', 'F392 unchanged trailing sentinel, jade.'], 'references': [{'id': 2, 'paragraph': 2, 'offset': 36, 'reference_only_run': True}], 'definitions': [[2, 'F392 note A, persistent identity two, apricot.', 1]], 'specials': [[-1, 'separator', 'separator'], [0, 'continuationSeparator', 'continuationSeparator']], 'relationships': [['rIdFootnotes', 'footnotes.xml', None, '/word/footnotes.xml']], 'physical_revisions': 0, 'ranges': 0}),
+}
+
+# F392 controlled public comparison inputs and shared refusal policy.
+def _fx392_members(raw):
+    with zipfile.ZipFile(io.BytesIO(raw)) as archive:
+        names = archive.namelist()
+        assert len(names) == len(set(names))
+        return {name: archive.read(name) for name in (
+            "word/document.xml", "word/footnotes.xml", "word/_rels/document.xml.rels")}
+
+
+def _fx392_graph(raw):
+    import xml.etree.ElementTree as ET
+
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    members = _fx392_members(raw)
+    main = ET.fromstring(members["word/document.xml"])
+    notes = ET.fromstring(members["word/footnotes.xml"])
+    paragraphs, references = [], []
+    for index, paragraph in enumerate(main.find(word + "body").findall(word + "p")):
+        text = ""
+        for run in paragraph.findall(word + "r"):
+            substantive = [child for child in run if child.tag != word + "rPr"]
+            for child in substantive:
+                if child.tag == word + "t":
+                    text += child.text or ""
+                elif child.tag == word + "footnoteReference":
+                    references.append({"id": int(child.attrib[word + "id"]),
+                                       "paragraph": index, "offset": len(text),
+                                       "reference_only_run": len(substantive) == 1})
+        paragraphs.append(text)
+    definitions, specials = [], []
+    for owner in notes:
+        assert owner.tag == word + "footnote"
+        identity = int(owner.attrib[word + "id"])
+        kind = owner.get(word + "type", "normal")
+        if kind == "normal":
+            definitions.append([identity, "".join(node.text or "" for node in owner.iter(word + "t")),
+                                sum(1 for _ in owner.iter(word + "footnoteRef"))])
+        else:
+            # Fixed special payloads retain their exact simple Word child shape.
+            assert kind in ("separator", "continuationSeparator")
+            assert set(owner.attrib) == {word + "id", word + "type"}
+            assert len(owner) == 1 and owner[0].tag == word + "p" and not owner[0].attrib
+            assert len(owner[0]) == 1 and owner[0][0].tag == word + "r" and not owner[0][0].attrib
+            assert len(owner[0][0]) == 1
+            marker = owner[0][0][0]
+            assert marker.tag == word + kind and not marker.attrib and not len(marker)
+            assert not any((node.text or "").strip() for node in owner.iter())
+            specials.append([identity, kind, kind])
+    residue = {"ins", "del", "moveFrom", "moveTo", "rPrChange", "pPrChange", "tblPrChange",
+               "trPrChange", "tcPrChange", "sectPrChange", "tblGridChange", "cellIns", "cellDel",
+               "cellMerge", "numberingChange"}
+    revisions = sum(node.tag == word + name for root in (main, notes)
+                    for node in root.iter() for name in residue)
+    ranges = sum(node.tag == word + name for root in (main, notes) for node in root.iter()
+                 for name in ("moveFromRangeStart", "moveFromRangeEnd", "moveToRangeStart", "moveToRangeEnd"))
+    assert sum(1 for _ in main.iter(word + "footnoteReference")) == len(references), "no hidden reference"
+    rels = ET.fromstring(members["word/_rels/document.xml.rels"])
+    footnote_type = "http://schemas.openxmlformats.org/officeDocument/2006/relationships/footnotes"
+    relationships = []
+    for relation in rels:
+        if relation.attrib["Type"] == footnote_type:
+            import posixpath
+            target = relation.attrib["Target"]
+            relationships.append([relation.attrib["Id"], target, relation.get("TargetMode"),
+                                  posixpath.normpath(posixpath.join("/word", target))])
+    assert len(relationships) == 1 and relationships[0][2] is None
+    return {"paragraphs": paragraphs, "references": references, "definitions": sorted(definitions),
+            "specials": sorted(specials), "relationships": relationships,
+            "physical_revisions": revisions, "ranges": ranges}
+
+
+def _fx392_input(shape, edited):
+    import hashlib
+
+    digest, expected = _FX392_ROLES[(shape, edited)]
+    wire = b"".join(_FX392_BANK[digest])
+    assert hashlib.sha256(wire).hexdigest() == digest
+    with zipfile.ZipFile(io.BytesIO(wire)) as archive:
+        assert sorted(archive.namelist()) == sorted(("[Content_Types].xml", "_rels/.rels",
+            "word/document.xml", "word/footnotes.xml", "word/_rels/document.xml.rels"))
+        assert archive.testzip() is None
+    assert _fx392_graph(wire) == expected, (shape, edited)
+    return wire
+
+
+@pytest.mark.parametrize("shape", ("swap", "moved-sentence", "new-before", "new-after"))
+@pytest.mark.parametrize("options", ({}, {"granularity": "run"}, {"granularity": "word"},
+    {"granularity": "character"}, {"ignore_formatting": True}, {"ignore_whitespace": True},
+    {"ignore_fields": True}, {"ignore_comments": True}, {"ignored_stories": ["footnote"]}))
+def test_fx392_public_comparison_shared_modes_and_destinations(shape, options):
+    import rdocx
+
+    original = rdocx.Document.from_bytes(_fx392_input(shape, False))
+    edited = rdocx.Document.from_bytes(_fx392_input(shape, True))
+    paragraph = original.paragraphs[0]
+    run = paragraph.runs[0]
+    text, run_text = paragraph.text, run.text
+    before, other = original.to_bytes(), edited.to_bytes()
+    revisions = original.revisions
+    if shape in ("swap", "moved-sentence"):
+        expected = "comparison cannot safely move an existing footnote reference"
+    elif options.get("ignored_stories") == ["footnote"]:
+        expected = "ignored footnotes cannot supply reference 3"
+    else:
+        expected = None
+    if expected is not None:
+        with pytest.raises(rdocx.RdocxError) as caught:
+            original.compare(edited, "F392-cli", "2026-11-27T00:00:00Z", **options)
+        assert type(caught.value) is rdocx.RdocxError and str(caught.value) == expected
+        assert original.to_bytes() == before and edited.to_bytes() == other
+        assert original.revisions == revisions
+        assert paragraph.text == text and run.text == run_text
+        # These genuine retained public handles keep their preexisting operations.
+        run.text = run_text
+        assert paragraph.text == text
+    else:
+        assert original.compare(edited, "F392-cli", "2026-11-27T00:00:00Z", **options) == ()
+        assert edited.to_bytes() == other
+        with pytest.raises(rdocx.StaleElementError):
+            _ = paragraph.text
+        pending = original.to_bytes()
+        reopened = rdocx.Document.from_bytes(pending)
+        assert reopened.revisions
+        for accept in (True, False):
+            resolved = rdocx.Document.from_bytes(pending)
+            count = resolved.accept_all() if accept else resolved.reject_all()
+            assert count > 0
+            saved = rdocx.Document.from_bytes(resolved.to_bytes())
+            assert saved.revisions == ()
+            assert _fx392_graph(saved.to_bytes()) == _FX392_ROLES[(shape, accept)][1]
+
+
+def test_fx392_factory_note_handle_survives_genuine_move_refusal():
+    import rdocx
+
+    original = rdocx.Document()
+    for text in ("F392 unchanged leading sentinel, amber.", "F392 sentence A carries its own note.",
+                 "F392 unchanged middle sentinel, cobalt.", "F392 unchanged trailing sentinel, jade."):
+        original.add_paragraph(text)
+    note = original.add_footnote(original.paragraphs[1], "F392 retained factory note.")
+    assert note.id == 2
+    note_paragraph = note.paragraphs[0]
+    note_text = note_paragraph.text
+    paragraph = original.paragraphs[1]
+    run = paragraph.runs[0]
+    run_text = run.text
+    edited = rdocx.Document.from_bytes(original.to_bytes())
+    edited.move_content(edited.paragraphs[1], 3)
+    assert [p.text for p in edited.paragraphs] == [original.paragraphs[index].text for index in (0, 2, 1, 3)]
+    before, other = original.to_bytes(), edited.to_bytes()
+    with pytest.raises(rdocx.RdocxError) as caught:
+        original.compare(edited, "F392-cli", "2026-11-27T00:00:00Z")
+    assert type(caught.value) is rdocx.RdocxError
+    assert str(caught.value) == "comparison cannot safely move an existing footnote reference"
+    assert original.to_bytes() == before and edited.to_bytes() == other
+    assert run.text == run_text and note.paragraphs[0].text == note_text and note_paragraph.text == note_text
+    run.text = run_text
+
+
+def test_fx392_prior_success_and_real_revision_handle_keep_old_error_policy():
+    import rdocx
+
+    original = rdocx.Document.from_bytes(_fx392_input("new-after", False))
+    edited = rdocx.Document.from_bytes(_fx392_input("new-after", True))
+    assert original.compare(edited, "F392-cli", "2026-11-27T00:00:00Z") == ()
+    revision = original.revisions[0]
+    revision_snapshot = (revision.id, revision.author, revision.kind, revision.text)
+    paragraph = original.paragraphs[0]
+    text = paragraph.text
+    before = original.to_bytes()
+    with pytest.raises(rdocx.RdocxError) as caught:
+        original.compare(edited, "F392-cli", "bad")
+    assert type(caught.value) is rdocx.RdocxError
+    assert str(caught.value) == "invalid RFC 3339 revision timestamp: bad"
+    assert original.to_bytes() == before
+    assert (revision.id, revision.author, revision.kind, revision.text) == revision_snapshot
+    assert paragraph.text == text
+
+
+@pytest.mark.parametrize("shape", ("swap", "moved-sentence"))
+def test_fx392_ignored_main_keeps_noop_handles(shape):
+    import rdocx
+
+    original = rdocx.Document.from_bytes(_fx392_input(shape, False))
+    edited = rdocx.Document.from_bytes(_fx392_input(shape, True))
+    paragraph = original.paragraphs[0]
+    run = paragraph.runs[0]
+    text = run.text
+    before, other = original.to_bytes(), edited.to_bytes()
+    assert original.compare(edited, "F392-cli", "2026-11-27T00:00:00Z", ignored_stories=["body"]) == ()
+    assert original.to_bytes() == before and edited.to_bytes() == other
+    assert original.revisions == ()
+    assert paragraph.text == text and run.text == text
+    assert _fx392_graph(original.to_bytes()) == _FX392_ROLES[(shape, False)][1]
+# END F392 controlled public comparison inputs and shared refusal policy.
+
+
+@pytest.mark.s961_same_input
+@pytest.mark.parametrize(
+    "case,grammar,copies,enabled",
+    [
+        ("legacy-0", None, 0, None),
+        ("legacy-1", None, 1, None),
+        ("legacy-2", None, 2, None),
+        ("grammar1-2", 1, 2, None),
+        ("conditional-legacy-false", None, None, False),
+        ("conditional-legacy-true", None, None, True),
+        ("conditional-grammar1-false", 1, None, False),
+        ("conditional-grammar1-true", 1, None, True),
+    ],
+)
+def test_template_retained_comment_publication(case, grammar, copies, enabled):
+    import hashlib
+    import json
+    from pathlib import Path
+    import xml.etree.ElementTree as ET
+
+    import rdocx
+
+    # The capture owns and inventories exact pre-call exports from the Rust bank.
+    # Missing files/manifest are setup failures, never skips or semantic RED.
+    directory = Path(os.environ["F407_SHARED_INPUT_DIR"])
+    name = f"{case}.docx"
+    manifest = json.loads((directory / "INPUT-MANIFEST.json").read_text())
+    wire = (directory / name).read_bytes()
+    assert len(wire) == manifest["files"][name]["bytes"]
+    assert hashlib.sha256(wire).hexdigest() == manifest["files"][name]["sha256"]
+    source = rdocx.Document.from_bytes(wire)
+    source_before = source.to_bytes()
+    source_held = source.paragraphs[0]
+    source_text = source_held.text
+    document = rdocx.Document.from_bytes(wire)
+    before = document.to_bytes()
+    held = document.paragraphs[0]
+    held_text = held.text
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    w15 = "{http://schemas.microsoft.com/office/word/2012/wordml}"
+
+    def parts(data):
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def counts(package, part, identifier):
+        tree = ET.fromstring(package[part])
+        return tuple(
+            sum(node.get(w + "id") == identifier for node in tree.iter(w + kind))
+            for kind in ("commentRangeStart", "commentRangeEnd", "commentReference")
+        )
+
+    original = parts(before)
+    assert counts(original, "word/document.xml", "0") == (1, 1, 1)
+    assert counts(original, "word/header1.xml", "1") == (1, 1, 1)
+    extended = ET.fromstring(original["word/commentsExtended.xml"])
+    assert extended.find(f"{w15}commentEx[@{w15}paraId='00000011']").get(w15 + "paraIdParent") == "00000010"
+    kwargs = {} if grammar is None else {"grammar_version": grammar}
+    if enabled is None:
+        with pytest.raises(ValueError, match=r"^invalid template: template publication would orphan retained comment root 0$"):
+            document.render_template({"rows": [{"name": f"row{index}"} for index in range(copies)]}, **kwargs)
+        assert document.to_bytes() == before
+        assert held.text == held_text
+    else:
+        assert document.render_template({"enabled": enabled, "outside": "kept"}, **kwargs) == 1
+        saved = document.to_bytes()
+        reopened = rdocx.Document.from_bytes(saved)
+        for package in [parts(saved), parts(reopened.to_bytes())]:
+            assert counts(package, "word/document.xml", "0") == ((1, 1, 1) if enabled else (0, 0, 1))
+            assert counts(package, "word/document.xml", "2") == (1, 1, 1)
+            assert counts(package, "word/header1.xml", "1") == (1, 1, 1)
+            for retained in ["word/comments.xml", "word/commentsExtended.xml", "word/commentsIds.xml", "word/commentsExtensible.xml", "word/header1.xml", "word/excluded.xml"]:
+                assert package[retained] == original[retained]
+    assert source.to_bytes() == source_before
+    assert source_held.text == source_text
+
+
+@pytest.mark.parametrize("surface", ["fragment", "document"])
+@pytest.mark.parametrize("policy_name", ["default", "rename"])
+@pytest.mark.parametrize("case", ["selected", "root-refusal"])
+def test_fragment_selected_modern_comment_metadata(surface, policy_name, case):
+    """F381 controlled Native General input through actual public Python callers."""
+    import hashlib
+    import importlib.machinery
+    import xml.etree.ElementTree as ET
+    from pathlib import Path
+    import rdocx
+    import rdocx._rdocx as installed_extension
+
+    w = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    r = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
+    pr = "http://schemas.openxmlformats.org/package/2006/relationships"
+    w14 = "http://schemas.microsoft.com/office/word/2010/wordml"
+    w15 = "http://schemas.microsoft.com/office/word/2012/wordml"
+    cid = "http://schemas.microsoft.com/office/word/2016/wordml/cid"
+    cex = "http://schemas.microsoft.com/office/word/2018/wordml/cex"
+    cid_rel = "http://schemas.microsoft.com/office/2016/09/relationships/commentsIds"
+    cex_rel = "http://schemas.microsoft.com/office/2018/08/relationships/commentsExtensible"
+    extended_rel = "http://schemas.microsoft.com/office/2011/relationships/commentsExtended"
+    opaque = "urn:F381:opaque"
+    foreign = "urn:F381:foreign"
+
+    def physical(wire):
+        with zipfile.ZipFile(io.BytesIO(wire)) as archive:
+            assert len(archive.namelist()) == len(set(archive.namelist()))
+            return {name: archive.read(name) for name in archive.namelist()}
+
+    def encode(parts):
+        output = io.BytesIO()
+        with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
+            for name, payload in parts.items():
+                archive.writestr(name, payload)
+        assert physical(output.getvalue()) == parts
+        return output.getvalue()
+
+    def bank(host):
+        # Exact Native f378_fixture(false, host) and f381_fixture default/opaque
+        # literal values. Only the constructor's two modern parts are new.
+        author = "F378-host" if host else "F378-source"
+        parts = physical(rdocx.Document().to_bytes())
+        marker = lambda ident, text: (
+            f'<w:commentRangeStart w:id="{ident}"/><w:r><w:t>{text}</w:t></w:r>'
+            f'<w:commentRangeEnd w:id="{ident}"/><w:r><w:commentReference w:id="{ident}"/></w:r>'
+        )
+        tail = ('<w:r><w:t>F378-unselected-tail</w:t></w:r>' if host
+                else marker(2, "F381 unselected thread"))
+        parts["word/document.xml"] = (
+            f'<w:document xmlns:w="{w}" xmlns:r="{r}"><w:body><w:p><w:pPr><w:sectPr>'
+            '<w:headerReference w:type="default" r:id="rIdSelected"/></w:sectPr></w:pPr>'
+            f'{marker(0, author)}</w:p><w:p>{tail}</w:p>'
+            '<w:p><w:r><w:t>F381 plain selection</w:t></w:r></w:p>'
+            '<w:p><w:r><w:t>F381 end boundary</w:t></w:r></w:p>'
+            '<w:sectPr><w:headerReference w:type="default" r:id="rIdExcluded"/>'
+            '</w:sectPr></w:body></w:document>'
+        ).encode()
+        parts["word/header1.xml"] = (
+            f'<d:hdr xmlns:d="{w}" xmlns:w="urn:F378-foreign" xmlns:rr="{r}"><d:p>'
+            '<d:commentRangeStart d:id="1"/><d:r>'
+            f'<d:t>{author}-selected-story</d:t></d:r><d:commentRangeEnd d:id="1"/>'
+            '<d:r><d:commentReference d:id="1"/></d:r><d:hyperlink rr:id="rIdSame">'
+            f'<d:r><d:t>{author}-owned-link</d:t></d:r></d:hyperlink>'
+            '<w:commentReference w:id="777"/>'
+            '<x:keep xmlns:x="urn:F378-opaque" x:name="x:token"/></d:p></d:hdr>'
+        ).encode()
+        parts["word/f378-story-target.xml"] = f"<target owner='{author}-story'/>".encode()
+        parts["word/_rels/header1.xml.rels"] = (
+            f'<Relationships xmlns="{pr}"><Relationship Id="rIdSame" Type="{r}/hyperlink" '
+            'Target="f378-story-target.xml"/></Relationships>'
+        ).encode()
+        parts["word/excluded.xml"] = (
+            f'<w:hdr xmlns:w="{w}"><w:p><w:r><w:t>{author}-excluded-final</w:t>'
+            '</w:r></w:p></w:hdr>'
+        ).encode()
+        comments = (
+            f'<w:comments xmlns:w="{w}" xmlns:w14="{w14}">'
+            f'<w:comment w:id="0" w:author="{author}-root"><w:p w14:paraId="00000010">'
+            f'<w:r><w:t>{author}-root-definition</w:t></w:r></w:p></w:comment>'
+            f'<w:comment w:id="1" w:author="{author}-reply"><w:p w14:paraId="00000011">'
+            f'<w:r><w:t>{author}-reply-definition</w:t></w:r></w:p></w:comment>'
+        )
+        extended = (
+            f'<w15:commentsEx xmlns:w15="{w15}"><w15:commentEx w15:paraId="00000010"/>'
+            '<w15:commentEx w15:paraId="00000011" w15:paraIdParent="00000010"/>'
+        )
+        if not host:
+            comments += ('<w:comment w:id="2" w:author="F381-unselected">'
+                         '<w:p w14:paraId="00000012"><w:r><w:t>F381 unselected definition</w:t>'
+                         '</w:r></w:p></w:comment>')
+            extended += '<w15:commentEx w15:paraId="00000012"/>'
+        parts["word/comments.xml"] = (comments + "</w:comments>").encode()
+        parts["word/commentsExtended.xml"] = (extended + "</w15:commentsEx>").encode()
+        root_payload = ' x:sourceRoot="keep"' if not host and case == "root-refusal" else ""
+        for prefix, root, item, namespace, part in [
+            ("ci", "commentsIds", "commentId", cid, "word/commentsIds.xml"),
+            ("ce", "commentsExtensible", "commentExtensible", cex, "word/commentsExtensible.xml"),
+        ]:
+            xml = (f'<{prefix}:{root} xmlns:{prefix}="{namespace}" xmlns:x="{opaque}" '
+                   f'xmlns:rr="{r}" xmlns:foreign="{foreign}"{root_payload}>')
+            for index in range(2 if host else 3):
+                para, durable = f"{0x10 + index:08X}", f"{(index + 1) * 16:08X}"
+                identity = (f'{prefix}:paraId="{para}" {prefix}:durableId="{durable}" '
+                            'foreign:paraId="00000010"' if namespace == cid
+                            else f'{prefix}:durableId="{durable}" foreign:durableId="00000010"')
+                xml += (f'<{prefix}:{item} {identity} x:producer="00000010">'
+                        f'<x:payload x:token="00000010"/></{prefix}:{item}>')
+            if root_payload:
+                xml += '<x:rootPayload x:token="keep"/>'
+            parts[part] = (xml + f'</{prefix}:{root}>').encode()
+        relations = [
+            ("rIdSelected", f"{r}/header", "header1.xml"),
+            ("rIdExcluded", f"{r}/header", "excluded.xml"),
+            ("rIdComments", f"{r}/comments", "comments.xml"),
+            ("rIdCommentsEx", extended_rel, "commentsExtended.xml"),
+            ("rIdF381ids", cid_rel, "/word/commentsIds.xml"),
+            ("rIdF381cex", cex_rel, "/word/commentsExtensible.xml"),
+        ]
+        existing = parts["word/_rels/document.xml.rels"]
+        # Document::new's ordinary seed relationships are preserved in both banks.
+        parts["word/_rels/document.xml.rels"] = existing.replace(
+            b"</Relationships>", "".join(
+                f'<Relationship Id="{ident}" Type="{kind}" Target="{target}"/>'
+                for ident, kind, target in relations
+            ).encode() + b"</Relationships>",
+        )
+        overrides = {
+            "word/header1.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            "word/excluded.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml",
+            "word/f378-story-target.xml": "application/xml",
+            "word/comments.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.comments+xml",
+            "word/commentsExtended.xml": "application/vnd.ms-word.commentsExtended+xml",
+            "word/commentsIds.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsIds+xml",
+            "word/commentsExtensible.xml": "application/vnd.openxmlformats-officedocument.wordprocessingml.commentsExtensible+xml",
+        }
+        parts["[Content_Types].xml"] = parts["[Content_Types].xml"].replace(
+            b"</Types>", "".join(f'<Override PartName="/{name}" ContentType="{kind}"/>'
+                                 for name, kind in overrides.items()).encode() + b"</Types>",
+        )
+        return encode(parts)
+
+    def relation_part(parts, owner, kind):
+        sidecar = posixpath.join(posixpath.dirname(owner), "_rels", posixpath.basename(owner) + ".rels")
+        matches = [node for node in ET.fromstring(parts[sidecar])
+                   if node.tag == f"{{{pr}}}Relationship" and node.get("Type") == kind]
+        assert len(matches) == 1
+        edge = matches[0]
+        assert edge.get("TargetMode") in (None, "Internal")
+        target = posixpath.normpath(posixpath.join(posixpath.dirname(owner), edge.get("Target"))).lstrip("/")
+        assert target in parts
+        return target
+
+    def check_graph(wire, expected):
+        parts = physical(wire)
+        comment_part = relation_part(parts, "word/document.xml", f"{r}/comments")
+        definitions = ET.fromstring(parts[comment_part]).findall(f"{{{w}}}comment")
+        assert [int(node.get(f"{{{w}}}id")) for node in definitions] == [row[0] for row in expected]
+        by_id = {int(node.get(f"{{{w}}}id")): node for node in definitions}
+        ids_part = relation_part(parts, "word/document.xml", cid_rel)
+        cex_part = relation_part(parts, "word/document.xml", cex_rel)
+        ids = ET.fromstring(parts[ids_part]).findall(f"{{{cid}}}commentId")
+        extended = ET.fromstring(parts[cex_part]).findall(f"{{{cex}}}commentExtensible")
+        assert [(node.get(f"{{{cid}}}paraId"), node.get(f"{{{cid}}}durableId")) for node in ids] == [row[1:3] for row in expected]
+        assert [node.get(f"{{{cex}}}durableId") for node in extended] == [row[2] for row in expected]
+        for ident, para, _, author, text, _ in expected:
+            definition = by_id[ident]
+            assert definition.get(f"{{{w}}}author") == author
+            assert definition.findall(f"{{{w}}}p")[-1].get(f"{{{w14}}}paraId") == para
+            assert "".join(node.text or "" for node in definition.iter(f"{{{w}}}t")) == text
+        parent_part = relation_part(parts, "word/document.xml", extended_rel)
+        parents = ET.fromstring(parts[parent_part]).findall(f"{{{w15}}}commentEx")
+        assert [(node.get(f"{{{w15}}}paraId"), node.get(f"{{{w15}}}paraIdParent")) for node in parents] == [(row[1], row[5]) for row in expected]
+        for rows, namespace, key in [(ids, cid, "paraId"), (extended, cex, "durableId")]:
+            for node in rows:
+                assert node.get(f"{{{opaque}}}producer") == "00000010"
+                assert node.get(f"{{{foreign}}}{key}") == "00000010"
+                assert len(node) == 1 and node[0].tag == f"{{{opaque}}}payload"
+                assert node[0].attrib == {f"{{{opaque}}}token": "00000010"}
+        return parts
+
+    extension = Path(installed_extension.__file__).resolve()
+    assert any(str(extension).endswith(suffix) for suffix in importlib.machinery.EXTENSION_SUFFIXES)
+    print("F381 installed-extension", extension.name, hashlib.sha256(extension.read_bytes()).hexdigest())
+    source_wire, host_wire = bank(False), bank(True)
+    source, destination = rdocx.Document.from_bytes(source_wire), rdocx.Document.from_bytes(host_wire)
+    source_before, before = source.to_bytes(), destination.to_bytes()
+    old_parts = physical(before)
+    source_expected = [
+        (0, "00000010", "00000010", "F378-source-root", "F378-source-root-definition", None),
+        (1, "00000011", "00000020", "F378-source-reply", "F378-source-reply-definition", "00000010"),
+        (2, "00000012", "00000030", "F381-unselected", "F381 unselected definition", None),
+    ]
+    host_expected = [
+        (0, "00000010", "00000010", "F378-host-root", "F378-host-root-definition", None),
+        (1, "00000011", "00000020", "F378-host-reply", "F378-host-reply-definition", "00000010"),
+    ]
+    source_parts = check_graph(source_before, source_expected)
+    check_graph(before, host_expected)
+    label = "U-ROOT-REFUSE" if case == "root-refusal" else "C-DURABLE"
+    for role, parts in [("source", source_parts), ("destination", old_parts)]:
+        for name in ["word/document.xml", "word/header1.xml", "word/comments.xml", "word/commentsExtended.xml",
+                     "word/commentsIds.xml", "word/commentsExtensible.xml", "word/excluded.xml", "word/f378-story-target.xml"]:
+            print(f"F381_SHARED_INPUT label={label} role={role} member=/{name} sha256={hashlib.sha256(parts[name]).hexdigest()}")
+    held_source, held_destination = source.paragraphs[0], destination.paragraphs[0]
+    held_section = destination.section(0)
+    section_xml = held_section.xml
+    source_comments, host_comments = source.comments, destination.comments
+    assert held_source.text == "F378-source" and held_destination.text == "F378-host"
+    policy = {} if policy_name == "default" else {"policy": rdocx.FragmentConflictPolicy.rename_all()}
+    with pytest.raises(TypeError):
+        destination.insert_document(source, at=True, **policy)
+    assert destination.to_bytes() == before
+    assert destination.insert_document(rdocx.Document(), at=0, **policy) is None
+    assert destination.to_bytes() == before
+    if surface == "fragment":
+        story = next(item for item in source.stories if item.kind == "body")
+        fragment = rdocx.DocumentFragment.from_range(
+            source, rdocx.ContentLocation(story, "paragraph", [0]),
+            rdocx.ContentLocation(story, "paragraph", [1]), include_final_section_properties=False,
+        )
+        target_story = next(item for item in destination.stories if item.kind == "body")
+        call = lambda: destination.import_fragment(
+            rdocx.ContentLocation(target_story, "paragraph", [0]), fragment, **policy,
+        )
+    else:
+        call = lambda: destination.insert_document(source, at=0, **policy)
+    if case == "root-refusal":
+        with pytest.raises(rdocx.RdocxError) as caught:
+            call()
+        assert str(caught.value) == "document fragment modern comment root payload cannot be merged without changing ownership"
+        assert destination.to_bytes() == before
+        assert physical(destination.to_bytes()) == old_parts
+        assert held_destination.text == "F378-host"
+        assert held_section.xml == section_xml
+        assert destination.comments == host_comments
+    else:
+        assert call() is None
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_destination.text
+        with pytest.raises(rdocx.StaleElementError):
+            _ = held_section.xml
+        assert destination.paragraphs[0].text == "F378-source"
+        expected = [
+            (0, "00000010", "00000010", "F378-host-root", "F378-host-root-definition", None),
+            (1, "00000011", "00000020", "F378-host-reply", "F378-host-reply-definition", "00000010"),
+            (2, "00000012", "00000021", "F378-source-root", "F378-source-root-definition", None),
+            (3, "00000013", "00000022", "F378-source-reply", "F378-source-reply-definition", "00000012"),
+        ]
+        if surface == "document":
+            expected.append((4, "00000014", "00000030", "F381-unselected", "F381 unselected definition", None))
+        # Document inserts the full source body. Fragment selects the same first
+        # Native General paragraph and selected header, retaining thread2 outside.
+        saved = destination.to_bytes()
+        parts = check_graph(saved, expected)
+        check_graph(rdocx.Document.from_bytes(saved).to_bytes(), expected)
+        for kind in [cid_rel, cex_rel]:
+            old_part = relation_part(old_parts, "word/document.xml", kind)
+            old = old_parts[old_part]
+            assert parts[old_part].startswith(old[:old.rfind(b"</")])
+        assert host_comments == tuple(destination.comments[:2])
+    assert source.to_bytes() == source_before
+    assert held_source.text == "F378-source"
+    assert source.comments == source_comments
+    print(f"F381 PYTHON_END surface={surface} policy={policy_name} case={case}")
+
+
+def test_paragraph_cnf_style_scalar_survives_public_append(tmp_path):
+    import rdocx
+    from xml.etree import ElementTree as ET
+
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    original = rdocx.Document()
+    original.add_paragraph("selector owner")
+    payload = original.to_bytes()
+    with zipfile.ZipFile(io.BytesIO(payload)) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    carrier = (b"<w:pPr><w:cnfStyle w:val='100000000001' "
+               b"xmlns:x='urn:producer' x:keep='a&#38;b'/></w:pPr>")
+    body, count = re.subn(rb"(<w:p(?:\s[^>]*)?>)",
+                          lambda match: match[1] + carrier,
+                          parts["word/document.xml"], count=1)
+    assert count == 1
+    parts["word/document.xml"] = body
+    supplied = io.BytesIO()
+    with zipfile.ZipFile(supplied, "w") as archive:
+        for name, content in parts.items():
+            archive.writestr(name, content)
+    document = rdocx.Document.from_bytes(supplied.getvalue())
+    held = document.paragraphs[0]
+    assert held.text == "selector owner"
+    assert "100000000001" in held.xml
+    returned = document.add_paragraph("dirty append")
+    assert returned.text == "dirty append"
+    assert held.text == document.paragraphs[0].text == "selector owner"
+    path = tmp_path / "cnf-scalar.docx"
+    document.save(str(path))
+    reopened = rdocx.Document(str(path))
+    assert [p.text for p in reopened.paragraphs] == ["selector owner", "dirty append"]
+    for saved in [path.read_bytes(), reopened.to_bytes()]:
+        with zipfile.ZipFile(io.BytesIO(saved)) as archive:
+            current = archive.read("word/document.xml")
+        assert b"x:keep='a&#38;b'" in current
+        assert b"xmlns:x='urn:producer'" in current
+        node = ET.fromstring(current).find(".//{" + word + "}cnfStyle")
+        assert node is not None
+        assert node.attrib["{" + word + "}val"] == "100000000001"
+        assert node.attrib["{urn:producer}keep"] == "a&b"
+
+def test_cnf_style_payload_survives_public_append(tmp_path):
+    import rdocx
+    from xml.etree import ElementTree as ET
+
+    word = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    seed = rdocx.Document()
+    seed.add_paragraph("before table")
+    seed.add_table(1, 1).cell(0, 0).text = "held cell"
+    with zipfile.ZipFile(io.BytesIO(seed.to_bytes())) as archive:
+        parts = {name: archive.read(name) for name in archive.namelist()}
+    row = (b"<w:cnfStyle w:val='100000000001' w:firstRow='1' "
+           b"xmlns:x='urn:producer' x:row='a&#38;b'/>")
+    cell = (b"<w:cnfStyle w:val='001000000001' xmlns:x='urn:producer' "
+            b"x:cell='KEEP'><x:leaf/><!--keep--><?keep data?></w:cnfStyle>")
+    body = parts["word/document.xml"]
+    body, count = re.subn(rb"<w:trPr\s*/>", b"<w:trPr>" + row + b"</w:trPr>", body, count=1)
+    if not count:
+        body, count = re.subn(rb"(<w:trPr(?:\s[^>]*)?>)", lambda match: match[1] + row, body, count=1)
+    if not count:
+        body, count = re.subn(rb"(<w:tr(?:\s[^>]*)?>)",
+                              lambda match: match[1] + b"<w:trPr>" + row + b"</w:trPr>", body, count=1)
+    assert count == 1
+    body, count = re.subn(rb"<w:tcPr\s*/>", b"<w:tcPr>" + cell + b"</w:tcPr>", body, count=1)
+    if not count:
+        body, count = re.subn(rb"(<w:tcPr(?:\s[^>]*)?>)",
+                              lambda match: match[1] + cell, body, count=1)
+    if not count:
+        body, count = re.subn(rb"(<w:tc(?:\s[^>]*)?>)",
+                              lambda match: match[1] + b"<w:tcPr>" + cell + b"</w:tcPr>",
+                              body, count=1)
+    assert count == 1
+    parts["word/document.xml"] = body
+    supplied = io.BytesIO()
+    with zipfile.ZipFile(supplied, "w") as archive:
+        for name, content in parts.items():
+            archive.writestr(name, content)
+    document = rdocx.Document.from_bytes(supplied.getvalue())
+    held_row = document.tables[0].rows[0]
+    held_cell = held_row.cells[0]
+    assert held_cell.text == "held cell"
+    for text in ["first append", "second append", "third append"]:
+        returned = document.add_paragraph(text)
+        assert returned.text == text
+        assert held_cell.text == held_row.cells[0].text == document.tables[0].cell(0, 0).text == "held cell"
+    path = tmp_path / "cnf-row-cell.docx"
+    document.save(str(path))
+    reopened = rdocx.Document(str(path))
+    assert reopened.tables[0].cell(0, 0).text == "held cell"
+    assert [p.text for p in reopened.paragraphs] == ["before table", "first append", "second append", "third append"]
+    for saved in [path.read_bytes(), reopened.to_bytes()]:
+        with zipfile.ZipFile(io.BytesIO(saved)) as archive:
+            current = archive.read("word/document.xml")
+        assert row in current and cell in current
+        root = ET.fromstring(current)
+        row_node = root.find(".//{" + word + "}trPr/{" + word + "}cnfStyle")
+        cell_node = root.find(".//{" + word + "}tcPr/{" + word + "}cnfStyle")
+        assert row_node is not None and cell_node is not None
+        assert row_node.attrib["{" + word + "}val"] == "100000000001"
+        assert row_node.attrib["{urn:producer}row"] == "a&b"
+        assert cell_node.attrib["{" + word + "}val"] == "001000000001"
+        assert cell_node.attrib["{urn:producer}cell"] == "KEEP"

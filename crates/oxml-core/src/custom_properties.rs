@@ -381,16 +381,29 @@ fn parse_r8(text: &str) -> Result<f64> {
 
 fn write_property(writer: &mut Writer<Vec<u8>>, property: &CustomProperty) -> Result<()> {
     let mut start = BytesStart::new("property");
-    start.push_attribute(("fmtid", property.fmtid.as_str()));
+    let fmtid = escape_property_attribute(&property.fmtid);
+    start.push_attribute(("fmtid".as_bytes(), fmtid.as_bytes()));
     let pid = property.pid.to_string();
     start.push_attribute(("pid", pid.as_str()));
     if let Some(name) = &property.name {
-        start.push_attribute(("name", name.as_str()));
+        let name = escape_property_attribute(name);
+        start.push_attribute(("name".as_bytes(), name.as_bytes()));
     }
     writer.write_event(Event::Start(start))?;
     write_value(writer, &property.value)?;
     writer.write_event(Event::End(BytesEnd::new("property")))?;
     Ok(())
+}
+
+// The pinned quick-xml escape plus tab, line feed and carriage return as
+// decimal references, because attribute value normalization on read turns each
+// literal one into a space. Pushed through the raw byte tuple, which copies it
+// unchanged. Namespace declarations at the root keep the plain tuple.
+fn escape_property_attribute(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
 }
 
 fn write_value(writer: &mut Writer<Vec<u8>>, value: &CustomPropertyValue) -> Result<()> {
@@ -469,6 +482,61 @@ mod tests {
 
         let output = properties.to_xml().unwrap();
         assert_eq!(CustomProperties::from_xml(&output).unwrap(), properties);
+    }
+
+    // F-X314 A12. A property name holding tab, LF or CR is written with
+    // decimal references and reads back exactly. The extra namespace
+    // declaration keeps its bytes.
+    #[test]
+    fn custom_property_names_round_trip_whitespace() {
+        let samples = [
+            ("a\tb", "a&#9;b"),
+            ("a\nb", "a&#10;b"),
+            ("a\rb", "a&#13;b"),
+            ("a\r\nb", "a&#13;&#10;b"),
+            ("a\t\tb", "a&#9;&#9;b"),
+            ("\tab\t", "&#9;ab&#9;"),
+        ];
+        let xml = format!(
+            r#"<Properties xmlns="{CUSTOM_PROPERTIES_NS}" xmlns:vt="{VARIANT_TYPES_NS}" xmlns:x="urn:x"><property fmtid="{FMTID}" pid="2" name="seed"><vt:lpwstr>v</vt:lpwstr></property></Properties>"#
+        );
+        let mut properties = CustomProperties::from_xml(xml.as_bytes()).unwrap();
+        let template = properties.properties[0].clone();
+        properties.properties.clear();
+        for (index, (name, _)) in samples.iter().enumerate() {
+            let mut property = template.clone();
+            property.pid = i32::try_from(index).unwrap() + 2;
+            property.name = Some((*name).to_owned());
+            properties.properties.push(property);
+        }
+        let output = String::from_utf8(properties.to_xml().unwrap()).unwrap();
+        assert!(output.contains(r#" xmlns:x="urn:x""#), "{output}");
+        for (_, written) in samples {
+            assert!(
+                output.contains(&format!(r#" name="{written}">"#)),
+                "{written} in {output}"
+            );
+        }
+        assert!(
+            !output
+                .bytes()
+                .any(|byte| matches!(byte, b'\t' | b'\n' | b'\r')),
+            "{output}"
+        );
+        let reread = CustomProperties::from_xml(output.as_bytes()).unwrap();
+        let names = reread
+            .properties
+            .iter()
+            .map(|property| property.name.clone().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            names,
+            samples
+                .iter()
+                .map(|(name, _)| (*name).to_owned())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(reread, properties);
     }
 
     #[test]

@@ -1,0 +1,35 @@
+# F-X374 product Source3 Native runtime pass 1
+
+Defects: 0. Smells: 0. Nitpicks: 0.
+
+This verdict concerns the finite evidence contract and its truthful first-frontier classification. It does not approve the incomplete feature. Known product/test findings Q1511, Q1512 and Q1513 remain open for a separate author phase.
+
+## Provenance and actual child qualification
+
+All80 immutable payloads authenticate under manifest9d668ffbf5848a47cace7dee469949bb62f03c5d5e342417203a9c17de75b65a. The four-member source capsule remains443ed8f186a5a504cc41b8589ff6f27d2f0fc55d9dd80475d29bb187e3579544 and matches the independently assessed helper/request/source epoch. Every child's before/after7333-row map equals the request pins with no mismatch. The live worker still matches those same pins. No source or expectation changed in this epoch. I did not author this capture, execute a helper/test, reopen a document in Word or modify product source.
+
+The actual pinned all-features LIB child exits0 after41.438 seconds. Its Cargo stream contains a successful build-finished record and exactly the required rdocx test-library artifact. That record matches ARTIFACT.json, including fresh=false, actual resolved features and executable. The durable234479288-byte executable authenticates as0fdbeb926b50c6b510714cc424e762a26e1ffad1f676a6c0d2821a4400287a75. All three actual catalogue children exit0 and contain exactly their one selected test plus the one-test footer. See `.claude/scratch/F-X374-product3-native1-20261130/LIB-END.json:2`, `.claude/scratch/F-X374-product3-native1-20261130/ARTIFACT.json:2` and `.claude/scratch/F-X374-product3-native1-20261130/CAT3.stdout:1`.
+
+All seven children retain distinct actual pid/argv/cwd/start/end/elapsed/exit receipts, raw streams and source guards. Child and stage-end paths remain separate. Each phase grant binds the current capsule and precedes its actual child. BODY2 and BODY3 grants are later than the preceding body's actual end, retain the earlier first-frontier classification and explicitly grant only their named body. See `.claude/scratch/F-X374-product3-native1-20261130/ROOT-BODY2-GRANT.json:2`, `.claude/scratch/F-X374-product3-native1-20261130/ROOT-BODY3-GRANT.json:2` and `.claude/scratch/F-X374-product3-native1-20261130/BODY3-END.json:2`.
+
+## BODY1 and known first frontiers
+
+Preservation BODY1 actually exits101. Its raw membership ledger enters all21 cards and records12 complete passes, C1/C2/C4/C8 in each Native mode. The remaining nine failures are the three modes of C3, C9 and C10. The final failure roster and test footer agree. See `.claude/scratch/F-X374-product3-native1-20261130/BODY1.stderr:6897` and `.claude/scratch/F-X374-product3-native1-20261130/BODY1.stdout:10`.
+
+Q1511 has a real source-preservation frontier. The compiled C3 helper first proves ordinary source admission, qualified foreign991 and expected formatting in the prepared input. It then logs public-call for shape0/table and receives the exact Native missing-definition panic for991. These premises occur before that call in `crates/rdocx/src/document.rs:62568` of the frozen worker. The actual public-call and failure are retained at `.claude/scratch/F-X374-product3-native1-20261130/BODY1.stderr:1366` and `.claude/scratch/F-X374-product3-native1-20261130/BODY1.stderr:1424`. Append and append-with-break reach the same cause with their own preserved expect prefixes at1540 and1655. No failure is falsely attributed to malformed fixture setup. The later shape/textbox/partial/metadata/reopen predicates within each failed card remain unvisited. This observation does not identify the exact transforming helper that caused the foreign atom to acquire a comment identity.
+
+Q1512 is a distinct oracle premise error. C9 starts from f378_fixture through f374_selected_story_package, whose comment and extension sources do not seed the F374 normal/extended grants or payloads. The generic f374_assert_metadata nonetheless requires those F374-specific facts at its C9 call. The first reached assertion is the normal inherited-grant expectation, after the public call returned. See `crates/rdocx/src/document.rs:63532`, `crates/rdocx/src/document.rs:64362`, `crates/rdocx/src/document.rs:64425`, `crates/rdocx/src/document.rs:64434` and `crates/rdocx/src/document.rs:63940`. Actual C9 failures occur at `.claude/scratch/F-X374-product3-native1-20261130/BODY1.stderr:3620`,3866 and4116. They do not prove loss of a grant present in this source. Remaining C9 shape/kind/footer/relationship/lifecycle tails are unvisited and are not granted card credit.
+
+Q1513 is the exact rich-policy assertion mismatch. The real rich operation refuses with the primary existing non-internal relationship cause, but the test requires its string to contain external. The assertion then fails in each C10 card. See `crates/rdocx/src/field.rs:6496`, `crates/rdocx/src/document.rs:64206` and `.claude/scratch/F-X374-product3-native1-20261130/BODY1.stderr:5043`. This does not establish a missing rich refusal. The assertions after that failing check remain unvisited. No finding here is duplicated or relabeled as a new product defect.
+
+## Independently granted BODY2 and BODY3
+
+Priority BODY2 actually exits0 with all nine C5/C6/C7 cards marked PASS and the exact one-test success footer. Its caught panics are required assertions, including selected modern unsupported relationships, missing note99, actual allocation exhaustion, old append style/bundle priority and the independent source-first C7 insertion error. Actual failed operations pass their immediate-state checks before a card receives PASS. See `.claude/scratch/F-X374-product3-native1-20261130/BODY2.stderr:4148`, `.claude/scratch/F-X374-product3-native1-20261130/BODY2.stderr:3519` and `.claude/scratch/F-X374-product3-native1-20261130/BODY2.stdout:4`.
+
+BODY3 separately exits0 with the selected shared-context unit's success footer. Its unchanged frozen body iterates the seven independently seeded normal/extended variants, requiring context/payload, old users, repeat and reopen assertions. This is one actual passing unit with seven source-defined variants, not seven separately logged children or a public thirty-card completion. See `crates/rdocx/src/comments.rs:5035` and `.claude/scratch/F-X374-product3-native1-20261130/BODY3.stdout:2`.
+
+## Truthful remaining scope
+
+The actual total is30 entered cards,21 passed and9 failed. BODY1's archive contains only reached partial input/output material and no complete eight-role same-input manifest. Installed Python has not run and is not granted by these receipts. Prior compile, Clippy and source reviews remain their own stated applicability, not substituted for these semantic outcomes. No full GREEN, omission sensitivity, LOCAL, completed microscope, HLD completion, Word/schema result or final sprint acceptance is inferred. No additional evidence-contract defect, smell or nitpick is identified. Return to Root for separate remediation of the registered first frontiers.
+
+END.

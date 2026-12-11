@@ -39,6 +39,10 @@ on:
         type: string
         required: false
         default: ''
+      f285_benchmark:
+        description: Require the five reviewed F285 Linux benchmarks on the final sprint source
+        type: boolean
+        default: false
   schedule:
     # A dependency can become vulnerable without any change to this repo, so the
     # supply-chain job also runs on a schedule rather than only on pushes.
@@ -394,13 +398,29 @@ jobs:
             ${{ runner.temp }}/issue433-linux-font-entrypoints/report
             ${{ runner.temp }}/issue433-linux-font-entrypoints/wheels
             ${{ runner.temp }}/issue433-linux-font-entrypoints/bin
+      - name: Collect exact F295 Native LOCAL members
+        env:
+          RUST_MIN_STACK: "8388608"
+        run: |
+          python3 -c "from scripts.test_sprint_workflow import f295_cargo_members; f295_cargo_members('native')"
       - name: Run full workspace suite
         env:
           UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"
           RUST_MIN_STACK: "8388608"
-        run: >-
-          cargo test --workspace --all-features
-          --exclude rdocx-py --exclude rpptx-py
+        run: |
+          python3 -c "import sys; from scripts.test_sprint_workflow import f295_cargo_members; f295_cargo_members('native-workspace', sys.argv[1:])" cargo test --workspace --all-features --exclude rdocx-py --exclude rpptx-py --message-format=json -- --color never
+      - name: Retain F295 Native workspace diagnostics
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: f295-native-workspace-diagnostics
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            ${{ runner.temp }}/f295-native-workspace/*.json
+            ${{ runner.temp }}/f295-native-workspace/*.stdout
+            ${{ runner.temp }}/f295-native-workspace/*.stderr
+            ${{ runner.temp }}/f295-native/*.json
       - name: Run deterministic animation golden
         env:
           RUST_MIN_STACK: "8388608"
@@ -503,6 +523,15 @@ jobs:
             Pillow==12.3.0 \
             meson==1.9.1 \
             "${{ matrix.package.oracle }}"
+      - name: Run exact F295 embedded Word LOCAL members
+        if: matrix.package.distribution == 'rdocx'
+        shell: bash
+        env:
+          RUST_MIN_STACK: "8388608"
+        run: |
+          binding_venv="${RUNNER_TEMP}/${{ matrix.package.distribution }}-venv"
+          binding_python="$binding_venv/bin/python"
+          PYO3_PYTHON="$binding_python" "$binding_python" -c "from scripts.test_sprint_workflow import f295_cargo_members; f295_cargo_members('binding')"
       - name: Build Python extension
         shell: bash
         run: |
@@ -527,7 +556,12 @@ jobs:
         run: |
           binding_venv="${RUNNER_TEMP}/${{ matrix.package.distribution }}-venv"
           binding_python="$binding_venv/bin/python"
-          "$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests"
+          "$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests" -m "not f295_final_growth and not s961_same_input" --junitxml "${RUNNER_TEMP}/${{ matrix.package.distribution }}-binding-tests.xml"
+      - name: Require exact F295 installed PPT LOCAL outcomes
+        if: matrix.package.distribution == 'rpptx'
+        shell: bash
+        run: |
+          python3 -c "from scripts.test_sprint_workflow import f295_installed_members; f295_installed_members('${{ runner.temp }}/rpptx-binding-tests.xml')"
       - name: Validate retained compatibility report contracts
         if: matrix.package.distribution == 'rdocx'
         run: python3 -m unittest -v scripts.test_sprint_workflow.CompatibilityReportTests
@@ -541,6 +575,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test -p oxml-layout --no-default-features
+      - name: Set up uv 0.10.2
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          version: "0.10.2"
+          enable-cache: false
+      - name: Fetch pinned presentation corpus
+        run: python3 scripts/fetch_pptx_corpus.py
+      - name: Test presentations with only the default template
+        env:
+          UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"
+          RUST_MIN_STACK: "8388608"
+        run: cargo test -p rpptx --no-default-features --features default-template --test integration
 
   wasm:
     needs: changes
@@ -637,8 +683,37 @@ jobs:
             )
           }
 
+          # The ordinary default packages keep every export. A reduced recipe is
+          # a separate opt-in artifact, never this package.
+          assert_exports() {
+            local package_dir="$1"
+            local stem="$2"
+            local expected="$3"
+            node --input-type=module - "$package_dir" "$stem" "$expected" <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          const [packageDir, stem, expected] = process.argv.slice(2);
+          const declarations = readFileSync(`${packageDir}/${stem}.d.ts`, "utf8");
+          const methods = new Set();
+          for (const [, body] of declarations.matchAll(/export class \w+ \{([\s\S]*?)\n\}/g)) {
+            for (const [, name] of body.matchAll(/^\s+(?:static\s+)?([A-Za-z_]\w*)\(/gm)) {
+              if (name !== "free") {
+                methods.add(name);
+              }
+            }
+          }
+          const actual = [...methods].sort().join(",");
+          const wanted = expected.split(",").sort().join(",");
+          if (actual !== wanted) {
+            throw new Error(`${stem} exports ${actual}, expected ${wanted}`);
+          }
+          NODE
+          }
+
           verify_package "$package_root/rdocx-wasm" "@tensorbee/rdocx-wasm" "0.17.0" "rdocx_wasm"
           verify_package "$package_root/rpptx-wasm" "@tensorbee/rpptx-wasm" "0.12.1" "rpptx_wasm"
+          assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" "constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,addTable,getText,paragraphCount,toDocxBytes,toPdf,toHtml,toHtmlFragment,toMarkdown,replacePlaceholder"
+          assert_exports "$package_root/rpptx-wasm" "rpptx_wasm" "constructor,fromBytes,toBytes,slideCount,addSlide"
 
   release-regressions:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true) }}
@@ -775,6 +850,9 @@ jobs:
       - run: >-
           cargo clippy --workspace --all-targets --all-features
           --exclude rdocx-py --exclude rpptx-py -- -D warnings
+      - run: cargo clippy -p rpptx --no-default-features -- -D warnings
+      - run: cargo clippy -p rpptx-cli -- -D warnings
+      - run: cargo clippy -p rpptx --no-default-features --features default-template --test integration -- -D warnings
 
   fmt:
     if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true) }}
@@ -860,6 +938,16 @@ jobs:
           diff -u \
             <(printf '%s\n' "$expected_fonts") \
             <(printf '%s\n' "$packaged_fonts")
+
+          # Every original TTF ships beside its compressed built-in asset.
+          packaged_assets=$(
+            cargo package -p oxml-layout --list |
+              grep -E '^fonts/.*\.ttf\.zlib$' |
+              sort
+          )
+          diff -u \
+            <(printf '%s\n' "$expected_fonts" | sed 's/$/.zlib/') \
+            <(printf '%s\n' "$packaged_assets")
 
           packaged_legal=$(
             cargo package -p oxml-layout --list |
@@ -1475,6 +1563,663 @@ jobs:
           if-no-files-found: warn
 
 
+
+  f285-linux-release-benchmarks:
+    name: F285 Linux release benchmarks
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true &&
+      inputs.owner_compatibility == false && inputs.f283_benchmark == false &&
+      github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' &&
+      github.sha == inputs.source_sha && github.ref == inputs.source_ref &&
+      github.workflow_sha == inputs.workflow_sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.source_sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        timeout-minutes: 5
+        with:
+          python-version: '3.12.13'
+          architecture: x64
+          check-latest: false
+      - name: Prepare pinned Linux build tools
+        timeout-minutes: 22
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/f285-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          setup="$base-setup"
+          mkdir "$setup"
+          python -I -B - "$setup" "$base-build-tools" <<'PYTHON'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import shutil
+          import signal
+          import subprocess
+          import sys
+          import sysconfig
+          import time
+
+          setup, venv = map(Path, sys.argv[1:])
+          expected_wheel = "4667ef609ab446c1b5e0bfe4f9fb99699ab6d8548433f8d1a684256e0b67217f"
+          toolchain = "1.97.1-x86_64-unknown-linux-gnu"
+          requirements = setup / "requirements.txt"
+          requirements.write_text(f"maturin==1.13.3 --hash=sha256:{expected_wheel}\n")
+          python = venv / "bin/python"
+          env = {key: os.environ[key] for key in ("HOME", "PATH", "LANG", "CARGO_HOME", "RUSTUP_HOME") if key in os.environ}
+          records = {}
+          summary = {"schema": "f285-hosted-setup-v1", "complete": False, "stages": records}
+
+          def save(path, value):
+              with path.open("x", encoding="utf-8") as stream:
+                  json.dump(value, stream, indent=2, sort_keys=True)
+                  stream.write("\n")
+
+          def member(path):
+              with path.open("rb") as stream:
+                  digest = hashlib.file_digest(stream, "sha256").hexdigest()
+              return {"path": str(path), "sha256": digest, "bytes": path.stat().st_size}
+
+          def group_exists(pid):
+              try:
+                  os.killpg(pid, 0)
+              except ProcessLookupError:
+                  return False
+              return True
+
+          def observe(label, argv, timeout):
+              stage = setup / label
+              stage.mkdir()
+              argv = [str(value) for value in argv]
+              stdout, stderr = (stage / name for name in ("stdout", "stderr"))
+              request = stage / "REQUEST.json"
+              started = stage / "START.json"
+              terminal = stage / "RESULT.json"
+              save(request, {"argv": argv, "env": env, "cwd": os.getcwd(), "timeout_seconds": timeout})
+              result = {"exit": None, "group_drained": False, "failure": None}
+              child = None
+              try:
+                  with stdout.open("xb") as out, stderr.open("xb") as err:
+                      child = subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                                               start_new_session=True)
+                      save(started, {"pid": child.pid, "pgid": child.pid, "monotonic_ns": time.monotonic_ns()})
+                      result["exit"] = child.wait(timeout=timeout)
+                      if group_exists(child.pid):
+                          raise RuntimeError("Setup producer left a live process group")
+              except BaseException as error:
+                  result["failure"] = {"type": type(error).__name__, "message": str(error)}
+              finally:
+                  if child is not None:
+                      try:
+                          if group_exists(child.pid):
+                              try:
+                                  os.killpg(child.pid, signal.SIGKILL)
+                              except ProcessLookupError:
+                                  pass
+                          result["exit"] = child.wait(timeout=15)
+                          deadline = time.monotonic() + 5
+                          while group_exists(child.pid) and time.monotonic() < deadline:
+                              time.sleep(0.05)
+                          result["group_drained"] = not group_exists(child.pid)
+                      except Exception as error:
+                          result["drain_failure"] = {"type": type(error).__name__, "message": str(error)}
+                  result["monotonic_ns"] = time.monotonic_ns()
+                  result["members"] = [member(path) for path in (request, started, stdout, stderr) if path.is_file()]
+                  save(terminal, result)
+                  records[label] = member(terminal)
+              if result["exit"] != 0 or result["failure"] is not None or not result["group_drained"]:
+                  raise RuntimeError(f"Hosted setup stage failed: {label}")
+              return stdout.read_text(encoding="utf-8").strip()
+
+          try:
+              if sys.version_info[:3] != (3, 12, 13) or os.uname().machine != "x86_64":
+                  raise RuntimeError("Expected the exact setup-python version and Linux x86_64 guest")
+              rustup = shutil.which("rustup", path=env["PATH"])
+              if rustup is None:
+                  raise RuntimeError("Rustup executable was not available")
+              observe("rustup-install", [rustup, "toolchain", "install", toolchain, "--profile", "minimal"], 600)
+              cargo = Path(observe("cargo-path", [rustup, "which", "--toolchain", toolchain, "cargo"], 20))
+              rustc = Path(observe("rustc-path", [rustup, "which", "--toolchain", toolchain, "rustc"], 20))
+              cargo_version = observe("cargo-version", [cargo, "--version"], 20)
+              rustc_version = observe("rustc-version", [rustc, "--version", "--verbose"], 20)
+              if not cargo_version.startswith("cargo 1.97.1 ") or not rustc_version.startswith("rustc 1.97.1 "):
+                  raise RuntimeError("The observed Rust tools do not match the reviewed version")
+              if "host: x86_64-unknown-linux-gnu" not in rustc_version.splitlines():
+                  raise RuntimeError("The observed Rust host does not match the reviewed target")
+              observe("build-venv", [sys.executable, "-m", "venv", venv], 90)
+              pip = [python, "-m", "pip", "--isolated", "--disable-pip-version-check", "--no-cache-dir"]
+              observe("maturin-download", [*pip, "download", "--only-binary=:all:", "--no-deps", "--require-hashes",
+                                           "--dest", setup, "--requirement", requirements], 240)
+              wheels = list(setup.glob("maturin-*.whl"))
+              if len(wheels) != 1 or member(wheels[0])["sha256"] != expected_wheel:
+                  raise RuntimeError("The actual Maturin package bytes differ from the reviewed wheel")
+              observe("maturin-install", [*pip, "install", "--no-index", "--no-deps", "--require-hashes",
+                                          "--find-links", setup, "--requirement", requirements], 120)
+              maturin = venv / "bin/maturin"
+              maturin_version = observe("maturin-version", [maturin, "--version"], 20)
+              if maturin_version != "maturin 1.13.3":
+                  raise RuntimeError("The installed Maturin version differs")
+              summary.update({
+                  "complete": True,
+                  "maturin": member(maturin),
+                  "maturin_wheel": member(wheels[0]),
+                  "requirements": member(requirements),
+                  "python": member(python),
+                  "python_version": sys.version,
+                  "python_abi": sysconfig.get_config_var("SOABI"),
+                  "cargo": member(cargo),
+                  "rustc": member(rustc),
+              })
+          except BaseException as error:
+              summary["failure"] = {"type": type(error).__name__, "message": str(error)}
+              raise
+          finally:
+              save(setup / "SETUP-RESULTS.json", summary)
+          PYTHON
+      - name: Build the same-source pair and run the five exact workloads
+        timeout-minutes: 313
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/f285-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          setup="$base-setup"
+          build_python="$base-build-tools/bin/python"
+          actual_commit="$(git rev-parse HEAD)"
+          actual_tree="$(git rev-parse 'HEAD^{tree}')"
+          test "$actual_commit" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          test ! -e "$base-build"
+          test ! -e "$base-results"
+          "$build_python" -I -B - "$setup/recipe.json" "$actual_commit" "$actual_tree" \
+            "$base-build" "$setup" <<'PYTHON'
+          import hashlib
+          import json
+          import os
+          from pathlib import Path
+          import sys
+
+          output, commit, tree, staging, setup = sys.argv[1:]
+          setup_receipt = Path(setup) / "SETUP-RESULTS.json"
+          setup_bytes = setup_receipt.read_bytes()
+          observed = json.loads(setup_bytes)
+          if observed["schema"] != "f285-hosted-setup-v1" or observed["complete"] is not True:
+              raise RuntimeError("Successful owned tool setup is required")
+          if sys.executable != observed["python"]["path"]:
+              raise RuntimeError("The actual setup Python path differs from the setup receipt")
+          recipe = {
+              "schema": "f285-hosted-recipe-v1",
+              "source_commit": commit,
+              "source_tree": tree,
+              "source_root": str(Path(os.environ["GITHUB_WORKSPACE"]).resolve(strict=True)),
+              "source_ref": os.environ["GITHUB_REF"],
+              "workflow_sha": os.environ["GITHUB_WORKFLOW_SHA"],
+              "run_id": os.environ["GITHUB_RUN_ID"],
+              "run_attempt": os.environ["GITHUB_RUN_ATTEMPT"],
+              "python": observed["python"]["path"],
+              "cargo": observed["cargo"]["path"],
+              "rustc": observed["rustc"]["path"],
+              "staging_root": staging,
+              "setup_root": setup,
+              "setup_receipt_sha256": hashlib.sha256(setup_bytes).hexdigest(),
+              "locked_fetch_network_authorized": True,
+          }
+          with Path(output).open("x", encoding="utf-8") as stream:
+              json.dump(recipe, stream, indent=2, sort_keys=True)
+              stream.write("\n")
+          PYTHON
+          recipe_sha="$(sha256sum "$setup/recipe.json" | cut -d ' ' -f 1)"
+          "$build_python" -I -B scripts/benchmark_f283.py --hosted-f285 \
+            --hosted-recipe "$setup/recipe.json" --hosted-recipe-sha256 "$recipe_sha" \
+            --output "$base-results" 2>&1 | tee "$setup/controller.log"
+      - name: Retain observed setup, builds, measurements and partial results
+        if: always()
+        timeout-minutes: 10
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: f285-linux-gates-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/f285-${{ github.run_id }}-${{ github.run_attempt }}-setup
+            ${{ runner.temp }}/f285-${{ github.run_id }}-${{ github.run_attempt }}-results
+          if-no-files-found: error
+
+
+  sprint-publication-dry-run:
+    name: Workspace publication dry run
+    if: >-
+      github.repository == 'tensorbee/rdocx' && (
+      (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == false &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sprint/')) &&
+      github.sha == inputs.source_sha && github.ref == inputs.source_ref &&
+      github.workflow_sha == inputs.workflow_sha))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        timeout-minutes: 5
+        with:
+          ref: ${{ inputs.source_sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
+        timeout-minutes: 5
+        with:
+          python-version: '3.12.13'
+          architecture: x64
+          check-latest: false
+      - uses: dtolnay/rust-toolchain@4360b52568e2003a75bf9bc1d59f33a8e3fc893c # stable
+        timeout-minutes: 10
+        with:
+          toolchain: 1.97.1
+      - name: Verify and retain the exact workspace packaging dry run
+        timeout-minutes: 75
+        shell: bash
+        env:
+          EXPECTED_SHA: ${{ inputs.source_sha }}
+          EXPECTED_REF: ${{ inputs.source_ref }}
+          EXPECTED_WORKFLOW_SHA: ${{ inputs.workflow_sha }}
+          ACTUAL_WORKFLOW_SHA: ${{ github.workflow_sha }}
+          PACKAGING_MODE: ${{ github.event_name == 'push' || inputs.owner_compatibility == false }}
+        run: |
+          python -I -B - <<'PYTHON'
+          from hashlib import sha256
+          from io import BytesIO
+          import json
+          import os
+          from pathlib import Path, PurePosixPath
+          import platform
+          import re
+          import signal
+          import stat
+          import subprocess
+          import tarfile
+          import time
+          import tomllib
+
+          PATCHES = (
+              ("oxml-core", "crates/oxml-core"),
+              ("oxml-drawing", "crates/oxml-drawing"),
+              ("oxml-layout", "crates/oxml-layout"),
+              ("oxml-media", "crates/oxml-media"),
+              ("oxml-opc", "crates/oxml-opc"),
+              ("oxml-pdf", "crates/oxml-pdf"),
+              ("oxml-sml", "crates/oxml-sml"),
+              ("oxml-cli-support", "crates/oxml-cli-support"),
+              ("oxml-chart", "crates/oxml-chart"),
+              ("rdocx", "crates/rdocx"),
+              ("rdocx-cli", "crates/rdocx-cli"),
+              ("rdocx-html", "crates/rdocx-html"),
+              ("rdocx-layout", "crates/rdocx-layout"),
+              ("rdocx-opc", "crates/rdocx-opc"),
+              ("rdocx-oxml", "crates/rdocx-oxml"),
+              ("rdocx-pdf", "crates/rdocx-pdf"),
+              ("rpptx", "crates/rpptx"),
+              ("rpptx-cli", "crates/rpptx-cli"),
+              ("rpptx-chart", "crates/rpptx-chart"),
+              ("rpptx-layout", "crates/rpptx-layout"),
+              ("rpptx-oxml", "crates/rpptx-oxml"),
+              ("rpptx-render", "crates/rpptx-render"),
+          )
+          LIMIT = 10 * 1024 * 1024
+          TIMEOUT = 65 * 60
+          DEPENDENCY_TABLES = ("dependencies", "build-dependencies", "dev-dependencies")
+
+
+          def need(ok, message):
+              if not ok:
+                  raise ValueError(message)
+
+
+          def digest(payload):
+              return sha256(payload).hexdigest()
+
+
+          def pin(path):
+              data = path.read_bytes()
+              return {"name": path.name, "bytes": len(data), "sha256": digest(data)}
+
+
+          def record(path, data):
+              with path.open("x", encoding="utf-8") as stream:
+                  json.dump(data, stream, indent=2, sort_keys=True, allow_nan=False)
+                  stream.write("\n")
+                  stream.flush()
+                  os.fsync(stream.fileno())
+
+
+          def same_checkout(repo, head, tree, lock, workflow):
+              def git(*args):
+                  return subprocess.check_output(["/usr/bin/git", "-C", str(repo), *args])
+
+              need(git("rev-parse", "HEAD", "HEAD^{tree}").decode().splitlines() == [head, tree]
+                   and not git("status", "--porcelain=v1", "--untracked-files=all", "-z"),
+                   "exact clean checkout required")
+              need(pin(repo / "Cargo.lock") == lock
+                   and pin(repo / ".github/workflows/ci.yml") == workflow, "checkout operands changed")
+
+
+          def owned_cargo(argv, repo, env, evidence, timeout=TIMEOUT):
+              request = evidence / "REQUEST.json"
+              start = evidence / "START.json"
+              stdout = evidence / "stdout"
+              stderr = evidence / "stderr"
+              record(request, {"argv": argv, "cwd": str(repo), "environment": env, "timeout_seconds": timeout})
+              result = {"pid": None, "start": None, "request": pin(request), "exit": None, "group_drained": False,
+                        "timeout": False, "cancelled": False, "failure": None}
+              child = None
+
+              def group_live():
+                  try:
+                      os.killpg(child.pid, 0)
+                  except ProcessLookupError:
+                      return False
+                  return True
+
+              def cancelled(signum, _frame):
+                  raise KeyboardInterrupt(f"packaging interrupted by signal {signum}")
+
+              handlers = {sig: signal.signal(sig, cancelled) for sig in (signal.SIGINT, signal.SIGTERM)}
+              try:
+                  with stdout.open("xb") as out, stderr.open("xb") as err:
+                      try:
+                          child = subprocess.Popen(argv, cwd=repo, env=env, stdin=subprocess.DEVNULL,
+                                                   stdout=out, stderr=err, start_new_session=True)
+                          result["pid"] = child.pid
+                          record(start, {"pid": child.pid, "pgid": child.pid, "request": pin(request)})
+                          result["start"] = pin(start)
+                          result["exit"] = child.wait(timeout=timeout)
+                          need(not group_live(), "dry run left a live descendant")
+                      except BaseException as error:
+                          result["failure"] = {"type": type(error).__name__, "message": str(error)}
+                          result["timeout"] = isinstance(error, subprocess.TimeoutExpired)
+                          result["cancelled"] = isinstance(error, KeyboardInterrupt)
+                      finally:
+                          if child is not None:
+                              if group_live():
+                                  try:
+                                      os.killpg(child.pid, signal.SIGKILL)
+                                  except ProcessLookupError:
+                                      pass
+                              result["exit"] = child.wait(timeout=10)
+                              deadline = time.monotonic() + 5
+                              while group_live() and time.monotonic() < deadline:
+                                  time.sleep(0.05)
+                              result["group_drained"] = not group_live()
+                          for stream in (out, err):
+                              stream.flush()
+                              os.fsync(stream.fileno())
+                          result.update(stdout=pin(stdout), stderr=pin(stderr))
+                          record(evidence / "RESULT.json", result)
+              finally:
+                  for sig, handler in handlers.items():
+                      signal.signal(sig, handler)
+              return result
+
+
+          def dep_rows(manifest):
+              for scope, data in [("", manifest), *manifest.get("target", {}).items()]:
+                  for table in DEPENDENCY_TABLES:
+                      for name, raw in data.get(table, {}).items():
+                          yield (scope, table, name), {"version": raw} if isinstance(raw, str) else raw
+
+
+          def package_spec(repo, workspace):
+              shared = workspace.get("package", {})
+              specs = {}
+              for folder in workspace["members"]:
+                  folder = Path(folder)
+                  source = (repo / folder / "Cargo.toml").read_bytes()
+                  data = tomllib.loads(source.decode())
+                  package = data["package"]
+                  publish = package.get("publish", True)
+                  if publish is False:
+                      continue
+                  need(publish is True, "unexpected package registry selection")
+                  name = package["name"]
+                  version = package["version"]
+                  if version == {"workspace": True}:
+                      version = shared["version"]
+                  need(isinstance(version, str) and name not in specs, "unique workspace package version required")
+                  specs[name] = (folder, version, package, source, data)
+              need(tuple((name, str(specs[name][0])) for name, _ in PATCHES) == PATCHES
+                   and len(specs) == len(PATCHES) == len(dict(PATCHES)) == 22,
+                   "publishable workspace roster differs from the 22 reviewed patch operands")
+              return specs
+
+
+          def archive_bytes(path, expected, head, specs, shared_deps, repo):
+              before = path.stat()
+              need(path.resolve(strict=True) == path and stat.S_ISREG(before.st_mode)
+                   and 0 < before.st_size <= LIMIT, "crate file exceeds the 10 MiB limit or is not readable")
+              raw = path.read_bytes()
+              after = path.stat()
+              need((before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+                   == (after.st_dev, after.st_ino, len(raw), after.st_mtime_ns), "crate changed while read")
+              name = expected
+              folder, version, package, original, authored = specs[name]
+              prefix = f"{name}-{version}/"
+              members = {}
+              manifest_files = {}
+              with tarfile.open(fileobj=BytesIO(raw), mode="r:gz") as archive:
+                  for item in archive.getmembers():
+                      relative = item.name.removeprefix(prefix)
+                      member_path = PurePosixPath(relative)
+                      need(item.name.startswith(prefix) and item.isfile() and relative == str(member_path)
+                           and relative != "." and not member_path.is_absolute() and ".." not in member_path.parts
+                           and relative not in members, "crate member name, type or uniqueness differs")
+                      with archive.extractfile(item) as stream:
+                          data = stream.read()
+                      need(len(data) == item.size, "incomplete crate member")
+                      members[relative] = {"bytes": len(data), "sha256": digest(data)}
+                      if relative in ("Cargo.toml", "Cargo.toml.orig", "Cargo.lock", ".cargo_vcs_info.json"):
+                          manifest_files[relative] = data
+              need(set(manifest_files) == {"Cargo.toml", "Cargo.toml.orig", "Cargo.lock", ".cargo_vcs_info.json"}
+                   and manifest_files["Cargo.toml.orig"] == original, "missing or changed package source metadata")
+              vcs = json.loads(manifest_files[".cargo_vcs_info.json"])
+              need(vcs["git"]["sha1"] == head and vcs["git"].get("dirty", False) is False
+                   and vcs["path_in_vcs"] == folder.as_posix(), "crate VCS differs from exact clean checkout")
+              published = tomllib.loads(manifest_files["Cargo.toml"].decode())
+              normalized = published["package"]
+              need(normalized["name"] == name and normalized["version"] == version and "workspace" not in published
+                   and not any(isinstance(value, dict) and "workspace" in value for value in normalized.values()),
+                   "normalized package identity or workspace inheritance differs")
+              for field in ("readme", "license-file"):
+                  original_path = package.get(field)
+                  packaged_path = normalized.get(field)
+                  if isinstance(original_path, str):
+                      expected_bytes = (repo / folder / original_path).read_bytes()
+                      need(packaged_path in members and members[packaged_path]["sha256"] == digest(expected_bytes),
+                           "declared package document is missing or changed")
+              normalized_paths = [published["lib"]] if "lib" in published else []
+              for kind in ("bin", "example", "test", "bench"):
+                  normalized_paths.extend(published.get(kind, []))
+              need(bool(normalized_paths) and all(target.get("path") in members for target in normalized_paths),
+                   "declared package build target is missing")
+              if isinstance(normalized.get("build"), str):
+                  need(normalized["build"] in members, "declared build script is missing")
+
+              required = {}
+              for key, declared in dep_rows(authored):
+                  if declared.get("workspace"):
+                      base = shared_deps[key[2]]
+                      declared = ({"version": base} if isinstance(base, str) else base) | declared
+                  target = declared.get("package", key[2])
+                  if target in specs:
+                      required[key] = (target, declared["version"])
+              closure = {}
+              for key, dep in dep_rows(published):
+                  need(not {"path", "workspace", "git", "registry", "registry-index"} & dep.keys(),
+                       "packaged dependency is not normalized to the default registry")
+                  target = dep.get("package", key[2])
+                  if target in specs:
+                      need((target, dep["version"]) == required.get(key), "normalized internal dependency differs")
+                      closure[key] = (target, dep["version"])
+              need(closure == required, "normalized internal dependency inventory differs")
+              lock = tomllib.loads(manifest_files["Cargo.lock"].decode())
+              own = [row for row in lock["package"] if row["name"] == name and row["version"] == version and "source" not in row]
+              need(len(own) == 1, "generated lock does not identify its own crate")
+              evidence = {"name": path.name, "bytes": len(raw), "sha256": digest(raw), "members": members,
+                          "version": version, "workspace_path": str(folder), "vcs": vcs,
+                          "internal_dependencies": [
+                              {"target_condition": scope, "table": table, "alias": alias, "name": target, "version": value}
+                              for (scope, table, alias), (target, value) in sorted(closure.items())
+                          ]}
+              return (before.st_dev, before.st_ino), raw, evidence
+
+
+          def selected_dispatch(env):
+              head = env["GITHUB_SHA"]
+              workflow_sha = env["ACTUAL_WORKFLOW_SHA"]
+              ref = env["GITHUB_REF"]
+              if env["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+                  need((env["EXPECTED_SHA"], env["EXPECTED_REF"], env["EXPECTED_WORKFLOW_SHA"]) == (head, ref, workflow_sha)
+                       and (ref == "refs/heads/main" or re.fullmatch(r"refs/heads/sprint/[^/]+", ref)),
+                       "exact selected dispatch, checkout SHA, main or sprint branch and workflow SHA required")
+              else:
+                  need(env["GITHUB_EVENT_NAME"] == "push" and ref == "refs/heads/main",
+                       "push publication dry run runs only on main")
+              need(env["GITHUB_REPOSITORY"] == "tensorbee/rdocx" and env["PACKAGING_MODE"] == "true"
+                   and all(re.fullmatch(r"[0-9a-f]{40}", value) for value in (head, workflow_sha)),
+                   "exact repository, packaging mode, checkout SHA and workflow SHA required")
+
+              return head, workflow_sha, ref
+
+
+          def completed_dry_run(result):
+              start = result["start"]
+              return (type(result["pid"]) is int and result["pid"] > 0 and type(result["exit"]) is int
+                      and result["exit"] == 0 and isinstance(start, dict) and set(start) == {"name", "bytes", "sha256"}
+                      and start["name"] == "START.json" and type(start["bytes"]) is int and start["bytes"] > 0
+                      and result["group_drained"] is True and result["failure"] is None
+                      and result["cancelled"] is result["timeout"] is False)
+
+
+          def exact_archives(directory, expected, evidence):
+              actual = {path.name: path for path in directory.glob("*.crate")}
+              listing = sorted(str(path.relative_to(directory.parent)) for path in directory.parent.rglob("*.crate"))
+              record(evidence / "ARCHIVES.json", {"directory": str(directory), "expected": sorted(expected),
+                                                  "found": sorted(actual), "package_crate_listing": listing})
+              print(f"expected .crate outputs in {directory}: {sorted(expected)}", flush=True)
+              print(f"found .crate outputs in {directory}: {sorted(actual)}", flush=True)
+              need(set(actual) == set(expected),
+                   f"exact 22 raw .crate outputs required, missing {sorted(set(expected) - set(actual))}, "
+                   f"unexpected {sorted(set(actual) - set(expected))}")
+              return actual
+
+
+          def main():
+              platform_id = (platform.system(), platform.machine())
+              need(platform_id == ("Linux", "x86_64"), "exact hosted Linux x86_64 required")
+              os_version = platform.freedesktop_os_release()
+              need(os_version["ID"] == "ubuntu" and os_version["VERSION_ID"] == "24.04", "exact Ubuntu guest required")
+              head, workflow_sha, ref = selected_dispatch(os.environ)
+
+              run_id, attempt = (os.environ[key] for key in ("GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT"))
+              need(run_id.isdecimal() and attempt.isdecimal(), "exact hosted run and attempt needed")
+              base = Path(os.environ["RUNNER_TEMP"]).resolve() / f"s961-publication-{run_id}-{attempt}"
+              base.mkdir()
+              evidence = base / "evidence"
+              evidence.mkdir()
+              for name in ("cargo", "target", "tmp"):
+                  (base / name).mkdir()
+              repo = Path(os.environ["GITHUB_WORKSPACE"]).resolve()
+              tree = subprocess.check_output(["/usr/bin/git", "-C", str(repo), "rev-parse", "HEAD^{tree}"],
+                                             text=True).strip()
+              lock = pin(repo / "Cargo.lock")
+              workflow = pin(repo / ".github/workflows/ci.yml")
+              workflow_bytes = subprocess.check_output(
+                  ["/usr/bin/git", "-C", str(repo), "show", f"{workflow_sha}:.github/workflows/ci.yml"])
+              need(digest(workflow_bytes) == workflow["sha256"], "approved workflow bytes differ")
+              same_checkout(repo, head, tree, lock, workflow)
+
+              env = {"HOME": os.environ["HOME"], "CARGO_HOME": str(base / "cargo"),
+                     "CARGO_TARGET_DIR": str(base / "target"), "TMPDIR": str(base / "tmp"),
+                     "LANG": "C", "RUST_MIN_STACK": "8388608", "CARGO_NET_RETRY": "0",
+                     "CARGO_HTTP_TIMEOUT": "30", "CARGO_TERM_COLOR": "never"}
+              rustup = Path(os.environ["HOME"]) / ".cargo/bin/rustup"
+              toolchain = "1.97.1-x86_64-unknown-linux-gnu"
+              tool_paths = {name: Path(subprocess.check_output([str(rustup), "which", "--toolchain", toolchain, name],
+                                                              text=True).strip()).resolve(strict=True)
+                            for name in ("rustc", "cargo")}
+              need(tool_paths["cargo"].parent == tool_paths["rustc"].parent, "Rust and Cargo toolchain roots differ")
+              env.update(PATH=f"{tool_paths['cargo'].parent}:/usr/bin:/bin", RUSTC=str(tool_paths["rustc"]))
+              tools = {name: {"path": str(path), **pin(path),
+                             "version": subprocess.check_output([str(path), "--version", "--verbose"], env=env,
+                                                                text=True).splitlines()}
+                       for name, path in tool_paths.items()}
+              need(all(tool["version"][0].startswith(f"{name} 1.97.1 ") and
+                       "host: x86_64-unknown-linux-gnu" in tool["version"] for name, tool in tools.items()),
+                   "exact Rust and Cargo version and host required")
+              provenance = evidence / "PROVENANCE.json"
+              record(provenance, {"head": head, "tree": tree, "ref": ref, "workflow_sha": workflow_sha,
+                                  "workflow": workflow, "lock": lock, "tools": tools, "guest": list(platform_id),
+                                  "os": {key: os_version[key] for key in ("ID", "VERSION_ID")},
+                                  "run_id": run_id, "attempt": attempt})
+              workspace = tomllib.loads((repo / "Cargo.toml").read_text())["workspace"]
+              specs = package_spec(repo, workspace)
+              args = [str(tool_paths["cargo"]), "publish", "--workspace", "--dry-run", "--locked", "--jobs", "2"]
+              for name, folder in PATCHES:
+                  args.extend(("--config", f'patch.crates-io.{name}.path="{folder}"'))
+              result = owned_cargo(args, repo, env, evidence)
+              need(completed_dry_run(result), "dry run did not exit zero and drain")
+              for name, filename in (("request", "REQUEST.json"), ("start", "START.json"),
+                                     ("stdout", "stdout"), ("stderr", "stderr")):
+                  need(pin(evidence / filename) == result[name], "owned request, start or stream changed")
+              start = json.loads((evidence / "START.json").read_bytes())
+              need(type(start["pid"]) is type(start["pgid"]) is int
+                   and start == {"pid": result["pid"], "pgid": result["pid"], "request": result["request"]},
+                   "actual Cargo process start differs")
+              same_checkout(repo, head, tree, lock, workflow)
+
+              # Cargo 1.97 `publish --workspace` writes each tarball to target/package/tmp-crate and
+              # copies it into the tmp-registry overlay. Nothing is left directly in target/package.
+              archives = base / "target/package/tmp-crate"
+              expected = {f"{name}-{values[1]}.crate": name for name, values in specs.items()}
+              actual = exact_archives(archives, expected, evidence)
+              observed = []
+              identities = set()
+              retained = evidence / "archives"
+              retained.mkdir()
+              for filename in sorted(expected):
+                  identity, raw, info = archive_bytes(actual[filename], expected[filename], head, specs,
+                                                      workspace["dependencies"], repo)
+                  need(identity not in identities, "raw archive files are not distinct")
+                  identities.add(identity)
+                  with (retained / filename).open("xb") as stream:
+                      stream.write(raw)
+                      stream.flush()
+                      os.fsync(stream.fileno())
+                  need(pin(retained / filename) == {key: info[key] for key in ("name", "bytes", "sha256")},
+                       "retained raw archive changed")
+                  observed.append(info)
+              same_checkout(repo, head, tree, lock, workflow)
+              record(evidence / "MANIFEST.json", {"schema": "s961-hosted-publication-dry-run-v1", "head": head,
+                     "tree": tree, "ref": ref, "workflow_sha": workflow_sha, "run_id": run_id, "attempt": attempt,
+                     "provenance": pin(provenance), "request": result["request"], "start": result["start"],
+                     "result": pin(evidence / "RESULT.json"), "stdout": result["stdout"], "stderr": result["stderr"],
+                     "dry_run_complete": True, "archives_complete": True, "published": False,
+                     "archive_limit_bytes": LIMIT, "archives": observed})
+
+
+          if __name__ == "__main__":
+              main()
+          PYTHON
+      - name: Retain Cargo process evidence and raw publication archives
+        if: always()
+        timeout-minutes: 5
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: s961-publication-dry-run-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/s961-publication-${{ github.run_id }}-${{ github.run_attempt }}/evidence/
+          if-no-files-found: error
+
   ci-gate:
     name: CI gate
     if: always()
@@ -1482,6 +2227,8 @@ jobs:
       - changes
       - owner-compatibility
       - f283-linux-release-benchmarks
+      - f285-linux-release-benchmarks
+      - sprint-publication-dry-run
       - semver-linux
       - semver-macos
       - semver-windows
@@ -1518,6 +2265,10 @@ jobs:
           OWNER_RESULT: ${{ needs['owner-compatibility'].result }}
           F283_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f283_benchmark == true }}
           F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}
+          F285_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true }}
+          F285_RESULT: ${{ needs['f285-linux-release-benchmarks'].result }}
+          SPRINT_PUBLICATION_REQUIRED: ${{ github.repository == 'tensorbee/rdocx' && ((github.event_name == 'push' && github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == false && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sprint/')))) }}
+          SPRINT_PUBLICATION_RESULT: ${{ needs['sprint-publication-dry-run'].result }}
           NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}
           RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}
           CLIPPY_RESULT: ${{ needs['clippy'].result }}
@@ -1563,31 +2314,27 @@ jobs:
             echo "Owner-only mode cannot request F283 benchmarks" >&2
             exit 1
           fi
-          check_result "$F283_REQUESTED" "$F283_RESULT" f283-linux-release-benchmarks
 
-          for result in "$SEMVER_LINUX" "$SEMVER_MACOS" "$SEMVER_WINDOWS" "$SEMVER_SIGN"; do
-            if [ "$SEMVER_REQUIRED" = "true" ]; then test "$result" = "success"; else test "$result" = "skipped"; fi
-          done
-          if [ "$OWNER_MODE" = "true" ]; then
-            test "$OWNER_RESULT" = "success"
-            test "$CHANGES_RESULT" = "skipped"
-            test "$NO_DEFAULT_FEATURES_RESULT" = "skipped"
-            test "$RELEASE_REGRESSIONS_RESULT" = "skipped"
-            test "$CLIPPY_RESULT" = "skipped"
-            test "$FMT_RESULT" = "skipped"
-            test "$DOC_RESULT" = "skipped"
-            test "$PACKAGE_OXML_LAYOUT_RESULT" = "skipped"
-            for result in "$TEST_RESULT" "$MSRV_RESULT" "$WASM_RESULT" "$PYTHON_BINDINGS_RESULT" \
-              "$PRESENTATION_FIDELITY_RESULT" "$WORD_FIDELITY_RESULT" "$HASH_HARNESS_RESULT" \
-              "$SUPPLY_CHAIN_RESULT" "$PROSE_RESULT"; do
-              test "$result" = "skipped"
-            done
-            exit 0
+          if [ "$F285_REQUESTED" = "true" ] && { [ "$OWNER_MODE" = "true" ] || [ "$F283_REQUESTED" = "true" ]; }; then
+            echo "F285 benchmarks require normal CI with the separate F283 job disabled" >&2
+            exit 1
           fi
-          test "$OWNER_RESULT" = "skipped"
 
-          if [ "$EVENT_NAME" = "schedule" ]; then
-            test "$CHANGES_RESULT" = "skipped"
+          if [ "$OWNER_MODE" = "true" ]; then
+            changes_selected=false
+            unfiltered_selected=false
+            test_selected=false
+            msrv_selected=false
+            wasm_selected=false
+            python_bindings_selected=false
+            presentation_fidelity_selected=false
+            word_fidelity_selected=false
+            hash_harness_selected=false
+            supply_chain_selected=false
+            prose_selected=false
+          elif [ "$EVENT_NAME" = "schedule" ]; then
+            changes_selected=false
+            unfiltered_selected=true
             test_selected=false
             msrv_selected=false
             wasm_selected=false
@@ -1598,7 +2345,8 @@ jobs:
             supply_chain_selected=true
             prose_selected=false
           else
-            test "$CHANGES_RESULT" = "success"
+            changes_selected=true
+            unfiltered_selected=true
             test_selected="$TEST_SELECTED"
             msrv_selected="$MSRV_SELECTED"
             wasm_selected="$WASM_SELECTED"
@@ -1610,6 +2358,21 @@ jobs:
             prose_selected="$PROSE_SELECTED"
           fi
 
+          check_result "$OWNER_MODE" "$OWNER_RESULT" owner-compatibility
+          check_result "$F283_REQUESTED" "$F283_RESULT" f283-linux-release-benchmarks
+          check_result "$F285_REQUESTED" "$F285_RESULT" f285-linux-release-benchmarks
+          check_result "$SPRINT_PUBLICATION_REQUIRED" "$SPRINT_PUBLICATION_RESULT" sprint-publication-dry-run
+          check_result "$SEMVER_REQUIRED" "$SEMVER_LINUX" semver-linux
+          check_result "$SEMVER_REQUIRED" "$SEMVER_MACOS" semver-macos
+          check_result "$SEMVER_REQUIRED" "$SEMVER_WINDOWS" semver-windows
+          check_result "$SEMVER_REQUIRED" "$SEMVER_SIGN" semver-sign
+          check_result "$changes_selected" "$CHANGES_RESULT" changes
+          check_result "$unfiltered_selected" "$NO_DEFAULT_FEATURES_RESULT" no-default-features
+          check_result "$unfiltered_selected" "$RELEASE_REGRESSIONS_RESULT" release-regressions
+          check_result "$unfiltered_selected" "$CLIPPY_RESULT" clippy
+          check_result "$unfiltered_selected" "$FMT_RESULT" fmt
+          check_result "$unfiltered_selected" "$DOC_RESULT" doc
+          check_result "$unfiltered_selected" "$PACKAGE_OXML_LAYOUT_RESULT" package-oxml-layout
           check_result "$test_selected" "$TEST_RESULT" test
           check_result "$msrv_selected" "$MSRV_RESULT" msrv
           check_result "$wasm_selected" "$WASM_RESULT" wasm

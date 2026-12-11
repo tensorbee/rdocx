@@ -1,0 +1,49 @@
+# F298 owned body vector affected contract review, pass 2
+
+The affected review records zero defects, zero smells and zero nits. D298-V1 is closed in the proposed callable contract. Both public layout measurement exports now carry the actual Arc-slot reference. The new cell and initial template-preparation mechanisms are source-coherent within the scope stated by the author. Full comparison occurrence authority and merged template origins remain explicit blockers for the whole migration.
+
+Scope authored this successor. Readiness independently audited its complete report, exact predecessor delta, callable roster, custody and the affected actual source. The reviewed REPORT SHA is6bb1352a5398c4adf03551506a2793c25cb17a0e5aaa4d8d439c3286be2cbc31, MANIFEST4d143061ba04f61fe9a16b128e7eaad0698bbc88b7a07d52b30693d7efc3628b. All six members authenticate. The retained predecessor manifest, four members and actual pass1 review authenticate, and REPORT_DELTA.patch is the exact full report diff. This review grants no implementation lease or runtime proof.
+
+## D298-V1 closure
+
+The corrected report selects both measure_content_deterministic and Engine::measure_content argument types as &Arc<BodyContent>. The facade forwards the original slot reference, retaining its original deterministic Engine construction. Its default Word permission remains distinct from the Native checked facade's explicit document permission. The Engine first retains embedded/additional font, layout/media/scope/grid work and then checks the actual slot-reference identity. Payload matching follows that check. The Native bridge retains actual independent fragment parsing and selected-kind, current Source, relationship, layout construction and singleton/constructor proofs. Its parsed detached block is already an Arc under the proposed vector, so fallback retains that original detached handle.
+
+The contract includes the actual shipping forwarding call, Native caller and existing direct Engine test calls, with alias, equal-new, cloned-input wrong-slot and own-input-slot cases through both public exports. An external old &BodyContent call is explicitly a Rust compatibility break requiring the selected version/migration disposition. These changes address the missing public facade identified by pass1.
+
+Citations are /private/tmp/s961-f298-owned-body-vector-migration-2/REPORT.md:9-61, crates/rdocx-layout/src/lib.rs:732-743, crates/rdocx-layout/src/engine.rs:4322-4388, crates/rdocx/src/document.rs:51304-51356,51405-51442,55508-55527. MEASUREMENT_CALLERS.json distinguishes direct Engine calls from the unchanged Native Document signature. The path-shaped method declaration is explicitly signature notation in report line28, with no new callable implied.
+
+## Cell occurrence mechanism
+
+The private body-table projection has a concrete matching source domain. CT_Body::tables emits direct tables and calls collect_tables(SdtOwner::Body) for body controls. That contextual projection descends nested controls and emits their tables. It excludes a Cell child on that body axis and leaves table-cell nested tables outside the body table index. Native table() uses this same immutable projection, while table_mut's broader recursive helper has its own existing grammar. The proposal deliberately preserves this difference.
+
+A (body_slot, cell_pointer) key distinguishes repeated outer Arcs. Within one selected actual owned table/control payload, its row/cell descendants retain their existing owned representation. The source ordinal lookup gets its actual outer slot from the existing physical source range join. The proposed immutable nth-cell counterparts retain the original Table/Row control-boundary filters, full stored-set count helpers, selected-cell-before-descendants rule and None choices, including unsupported external model metadata. This supports the new internal key without replacing physical Source authority. The batch still stops on its original unrouteable prior owner and keeps the prior continue/seen/public-coordinate/count behavior.
+
+The old candidate.document mutable access clears opening_clone before the old read-shaped nth traversal. The successor explicitly preserves that outer gateway at the old reached points, then takes an immutable reborrow of its slots. It introduces no Arc::make_mut for the lookup itself. Actual selected mutation remains a distinct later detach. This addresses the stale-pointer hazard that an early selected payload clone would cause.
+
+Citations are /private/tmp/s961-f298-owned-body-vector-migration-2/REPORT.md:63-98, crates/rdocx-oxml/src/document.rs:13216-13225, crates/rdocx-oxml/src/content_control.rs:1274-1291,3030-3043, crates/rdocx/src/document.rs:39482-39504,23256-23359,23362-23481,23574-23620,40280-40306,40493-40593,49399-49467,7986-7989. The proposed controls at successor report lines131-132 include duplicate slots, second-only edits, old malformed-boundary cases, actual before/after source and shared/Weak behavior. They are prospective controls.
+
+## Initial template preparation and remaining authority
+
+The actual path vocabulary already includes Main, Glossary(index), BodyItem(slot) and descendant steps. The current physical map globally keys CT_P and the preparation visitor reads it later. Scoping that existing capture and consumption to each actual body root and original slot prevents the newly admitted cross-slot and Main/Glossary overwrite. The construction must begin from that slot's actual owner with its original full prefix. A one-element visitor subslice is only the visitor domain. It cannot reset the recorded BodyItem index to zero. The proposal's original slot/path requirement supplies this condition.
+
+The initial preparation schedule remains Main, footnotes, comments, glossary and the actual existing body visitor inside each slot. The source's stored structured owner path and preparation order serve distinct purposes. The proposal retains actual graph children and original visitor/None behavior inside one subtree. It does not replace the existing traversal with sorted paths. Current collect_writer_inputs validates actual shape, step equality, changed revision exclusions and origin pairs before exact-pair dedup.
+
+The merged-template origin problem is still real and explicitly open. The lower operation validator rejects repeated current Text/Field keys. Selected frozen Field origin is indexed by actual current Field address, while registration enumerates resource edges. A valid per-slot preparation mapping does not by itself resolve one current address related to several frozen origins during a whole-document writer. The report retains this as a blocker rather than choosing a permissive dedup or manufacturing ownership.
+
+Citations are /private/tmp/s961-f298-owned-body-vector-migration-2/REPORT.md:100-112, crates/rdocx/src/template.rs:275-320,465-545,600-630,838-879,891-923, crates/rdocx/src/document.rs:23687-23770 and crates/rdocx-oxml/src/document.rs:6235-6266,6294-6338. The actual per-reader body-map selection at OXML document.rs:6631 onward remains a substantive writer/source path.
+
+## Comparison and preserved partial frontier
+
+SourceSnapshots records original and edited input roles into the same pointer-keyed frame, including body-slot path/root/source/Field companions. The new repeated Arc case can collide both within a role and across roles. The successor correctly identifies compare_body_impl's actual paired indices as the source for occurrence context and retains every affected lookup/clone/root restoration as unclosed. The current pointer-equal Field clone early return supplies no occurrence authority. A bare tuple added to a few maps would not complete that migration.
+
+Citations are /private/tmp/s961-f298-owned-body-vector-migration-2/REPORT.md:114-122, crates/rdocx/src/comparison.rs:10223-10259,10943-10966,11753-11779,11967-12012,12025-12047,12156-12175. Existing nested paired/reentrant behavior, private Field origin/source IDs, temporary clone binding/unbinding, namespace, resource and first-refusal checks remain required.
+
+The predecessor's selected-slot make_mut, owned remove, Arc::into_inner iterative discard, related-state and whole migration categories are retained in their reviewed original scope. No independent whole-feature approval or actual code proof follows from this affected pass. Full comparison, merged origins, related-state mutation roster, Rust migration/version, F300 owner/projection/charge, actual compile/semantic gates and F286 exact failure/memory qualification still block the parent as stated in successor lines124-137. The source hypothesis neither removes a required mode nor turns LocalCell302 or BindingPieces28 into passes.
+
+## Source applicability exception
+
+All six successor members match their frozen hashes. Of the43 captured source pins,42 still match live bytes. The exception is canonical .claude/plans/F-X300-design.md, captured SHA7be0a4d05f26bad457b1e2c82777daa2e8b53f4b343fbe0f3a7e5fe92e342788 at21,207 bytes, now ed818682daf9e3df7bfd5041efc25874c6e32473c3dddc0b2c4f3c7151ee66f7 at22,728 bytes. This is an actual later metadata observation. The original captured pins remain preserved. Every pinned product source used above still matches, so the affected measurement/cell/template source review applies. F300 is explicitly unclosed here and this review makes no claim against its newer plan. Reconcile its current contract before broader adoption.
+
+The initial source-pin checker stopped with an AssertionError on that changed plan. The completed independent comparison then enumerated the full43 and exactly one mismatch, without changing the packet. Neither utility outcome is a product failure. No compiler, product, parser, template execution, font/native operation or runtime was invoked.
+
+The review pass ends here.

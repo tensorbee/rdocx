@@ -1,0 +1,19 @@
+# F404 Q1351 Source7 census preflight, pass 1
+
+D0 / S0 / N0. The bounded source correction closes Q1351 at source level. Actual affected Native qualification remains pending.
+
+I did not author this Root correction. My earlier F404 resource-control authoring and Source6 review do not supply independent credit for their own source here. This pass covers only the new payload census, sentinel assertion and exact preservation evidence. No Cargo, process, target, donor, source, plan, status or scratch action was performed.
+
+Read `.claude/scratch/F-X404-Q1351-source7-20261129/HANDOVER.md:1` first. Authenticated all 13 manifest payloads, MANIFEST SHA-256 `d0258ee1603c36b4b272ff1613f64c1137ca1319c804d6b16c39dfcedb211dc5`. Source7 SHA-256 is `fee5656634e60c69b6adadd979afb63eee5006c4a843efd47cc66d6c5e8eeb3a`. The full before-image is byte-exact reviewed Source6. All 7,123 tracked inputs, 24 Native pins and 30 configuration pins match the current worker. Only revision.rs changes against the before-image. Its production/old-eight/A10 prefix is exact. The owned/inverse diffs limit changes to the one existing A4 namespace-payload assertion block.
+
+The old global non-Word local-name census counted two legitimate but unrelated elements. The fixture has the independent x:keep sentinel in amber and an unprefixed keep inside the source/destination default-namespace payload at `.claude/scratch/F-X404-Q1351-source7-20261129/revision.rs.after:9381`. Neither fixture is removed or changed.
+
+The new predicate derives each actual element prefix from its qualified name, resolves that prefix through the actual parsed element source_scope, and requires the independently literal source URI for Reject or destination URI for Accept at revision.rs.after:9402. This is an expanded-name census rather than prefix-spelling or local-name equality. source_scope walks ancestors through the element itself at revision.rs.after:3735. merged_namespaces replaces inherited bindings with actual local declarations at revision.rs.after:5724, so a shadowed declaration cannot satisfy the predicate through a stale ancestor binding. The empty prefix correctly selects the default namespace for these unprefixed elements.
+
+The selected-payload count remains exactly one. The existing actual scope/default-URI check, exact raw `<keep p="literal&amp;opaque"/>` check and comment/PI custody assertion remain unchanged after the new predicate at revision.rs.after:9429. The unrelated sentinel now separately requires exactly one literal `<x:keep x:val="unchanged"/>` at revision.rs.after:9420. Required parsed qualified pair count one, selected revision count four and zero residual revision metadata still precede the payload check at revision.rs.after:9391. Thus the correction does not hide loss or duplication of the selected payload, promote the sentinel to selected content, change scope, or relax raw custody.
+
+All fixtures, 36 legacy decisions, comments/PI expectations and the other new test bodies remain unchanged. The initial formatting check exit 1 is honestly retained in rustfmt.stdout and revision.rs.draft. It asks only for chain wrapping in this new predicate. CHECKS.json:1 records the subsequent pinned formatter exit 0. This review did not execute formatting or compilation and does not relabel the first formatting attempt.
+
+Source6 A5 success and the A8 post-setup terminal errors retain their own earlier identity. The latter remain separate F392 Q1352 composition frontiers, with no Err counted as successful resolution. Source7 has no new runtime result. It still requires a separately granted affected A4 build/catalogue/body qualification. Full renderer LOCAL, sensitivities/restoration, HLD, scoped checks, full microscope/integration and final riders remain due. The prior Source6 preflight is preserved unchanged.
+
+END bounded source pass.

@@ -1,0 +1,45 @@
+# F-X406 Source1 unsafe-owner oracle audit, pass 1
+
+**Verdict: 2 defects, 0 smells, 0 nitpicks.** The referenced special-owner expectations contradict an earlier mandatory public refusal. The source-note-only opaque/plain cases also need an action-specific per-owner oracle rather than an unchanged whole-call refusal across the approved repair. Current OLD outcomes and prospective fixed outcomes must remain separate. No Rust or product result was executed or inferred as observed.
+
+## Scope and immutable basis
+
+This is a separate finite audit after the full Source1 preflight ended. Read only the final archived Source1 comparison6a50eaf49878a5c2bb6b29b07fb7c5fff9c7897e919b2975b35ed2c78e2749f4 and revisione299063d8c5320021b8fa7c87ae22724d7042d6cb8eaa688248bb85138e8a731, their original provider bodies, approved bounded per-owner contract and the actual called validation/renderer paths. Final HANDOVERf3023030/manifesta1959336 remain the binding source epoch. The preliminary handover mismatch is not a final worker defect.
+
+Concurrent Source2 remediation is outside this audit. No live worker map or source-current claim is made. No source, status, Cargo, target, process, Word, private ZIP or other file outside this report was changed or executed. Root owns finding registration and disposition. Earlier three source-preflight findings remain separate.
+
+## Defects
+
+### D1, note1-only exclusions are incorrectly treated as whole-call fixed Reject refusals
+
+Archived comparison.rs.after:63653 modifies only normal note1's owner attribute. At:63659 plain-run likewise edits only note1 payload. Main pair XML, reference2 and its closed insertion-shaped normal2 owner are not edited by either case. The healthy branch at:63752 excludes both variants, and the fallback at:63791/:63800 requires the terminal paragraph-mark error for Reject as well as Accept.
+
+The approved contract is per actual candidate owner. Existing ordinary discovery at comparison.rs.after:5820 calls ordinary_note_shape independently for each normal owner, then performs that owner's census/reference proof. The opaque root attribute makes note1 fail the closed-note root-attribute whitelist at revision.rs.after:2548 onward. The extra untracked note run fails the closed-note role grammar at:2571/:2698 onward. Neither rejection inserts a pair-wide veto or changes note2's source shape. The new lazy paired reference helper is selected only for the otherwise closed candidate, as the approved plan requires.
+
+For Reject, the existing removal predicate at comparison.rs.after:5902 is proof.selected && proof.shape.addition != accept. With accept=false, the independently healthy insertion-shaped note2 is the removed candidate. Note1 is retained and still takes its ordinary renderer path. Requiring closed note1 removal authority would remove the final-paragraph guard from the wrong role. No new proof is needed to remove note1 because it must not be removed by Reject.
+
+Checked the F404 qualifier rather than assuming that every plain-run case is the same. qualified_paragraph_moves at revision.rs.after:1715 receives one XmlTree, resolution and scope. The actual main renderer constructs it solely from main bytes at:725-748. Its side grammar at:2030-2208 requires first pPr and then directional revision children. A plain Run directly in the MAIN pair paragraph outside its directional wrappers can decline the complete pair at the direct-child revision requirement. That is a different fixture. Source1's plain-run variant is in the NOTE part, so it cannot alter that main inventory. No note-owner argument or note-part lookup exists in the qualifier. It does not decline the main pair merely because note1 has an untracked payload run.
+
+Both variants can therefore admit the approved new Reject proof for note2 while preserving unsupported note1. Once that proof is implemented and actual input admission/retained rendering is qualified, the complete main4 + removed note2 revisions2 + retained note1 revisions2 gives the expected prospective count8. This is a source-derived fixed expectation, not a claim that OLD already returned8. On current OLD the paired reference extractor is absent at revision.rs.after:2425, so note2 may still reach its old terminal guard. Preserve that actual OLD frontier when observed. It must not become a permanent negative oracle that rejects the legitimate repaired per-owner behavior.
+
+There is an additional plain-case setup qualification: Source1 inserts its untracked Run immediately after the note p opening, before the original pPr. Do not infer a schema-valid retained note or exact count merely from the variant name. Freeze/verify the actual prepared note shape and public revision membership, and place the intended retained untracked run after pPr if a legal note-payload near-twin is intended. This qualification does not make the unchanged main pair decline. No runtime admission or normalization result was obtained here.
+
+Split the action-specific intent. Accept still cannot remove unsupported note1 under the new proof and must preserve its actual old refusal. The retained-note Reject partner should qualify healthy note2 removal and independently preserve note1's opaque attribute or complete untracked payload, normal IDs, current references, styles, counts and saved/reopened graph. If a separate whole-pair plain-run refusal is intended, construct it in the main paragraph and prove that exact F404 grammar decline. Do not broaden the consumer with a global pair/owner veto to make these note-only assertions pass. Any intended contract reconciliation and revised fixture require normal Root adoption and affected source preflight.
+
+### D2, the referenced special-owner fixture is rejected before the asserted renderer outcomes
+
+Archived comparison.rs.after:63707 changes owner1 to type=separator while leaving its qualified main footnoteReference1 intact. At:63752/:63758 Accept is classified healthy with expected Ok6. Reject goes through the generic fallback expecting cannot remove the final paragraph mark.
+
+Both actual public calls enter revision.rs.after:689. After unchanged staging/preparation, validate_footnote_custody is called at:697, before ordinary discovery at:701 and before authoritative main parsing/rendering at:725 onward. Custody validation calls validate_footnote_reference_owners at comparison.rs.after:5566 for the complete actual reference list. Its explicit special-owner check at:4784-4794 returns Error::Other("footnote reference 1 targets a special owner") for this actual referenced separator. It is independent of Accept versus Reject. The main renderer, paired proof, definition-removal count and final-mark guard cannot establish either authored result after that error.
+
+The preceding story_revisions nonempty assertion is not a bypass of this public resolver validation. Ordinary discovery being deferred also does not defer the earlier custody check. Even if an initial package/preparation failure occurs first in a future run, that would be setup rather than evidence of Ok6 or the terminal renderer error.
+
+Keep the referenced-special case as a precise early-refusal control for BOTH actions, requiring the exact special-owner cause plus immediate/held model/package atomicity and no later renderer credit. Separately add an unreferenced special-owner preservation partner using the existing ordinary admitted route. Remove its actual external reference from the fixture before calling the resolver, verify the complete qualified census really has none, and freeze the special owner's exact type/ID/raw revision/payload bytes and expected public membership. Require that the real unrelated/normal work completes with its independently derived count while those special bytes remain exact after save/reopen. Do not assume the rejected referenced case supplies that preservation evidence or invent an Ok6 count for a different setup without its source-bound prerequisites.
+
+## Qualifications and limits
+
+Defects:2. Smells:0. Nitpicks:0. D1 is an action-specific oracle/scope conflict, not observed OLD success. D2 is a direct existing early-error ordering contradiction. The note plain-run edit and a main plain-run pair-grammar decline are explicitly distinct. No additional finding is manufactured from the already declared incomplete A4 matrix or from the three earlier source-test defects.
+
+Actual preparation, public setup, complete current reference census, error cause, count and exact output still need future granted characterization. No current fixed implementation, Source authority, new proof invocation, OLD semantic result, runtime permission or LOCAL credit follows this audit. Root may batch the normal oracle corrections with Q1377-1379 while retaining immutable Source1, all original A1-A7/ordinary partial/error/held/publication/work controls, eight meaningful sensitivity axes and every installed/schema/Word/hash/resource/SemVer/final rider. No valid-input refusal, final guard removal or global repeated-reference restriction is authorized.
+
+END finite independent unsafe-owner oracle audit.

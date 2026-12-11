@@ -534,3 +534,15 @@ failed. No2130 timing samples have run and quiet admission remains unset.
 The cold/four-warm sampling rule, workloads, publication boundaries, chart
 semantics and uncapped timing/growth report are unchanged. Actual final-source
 applicability, quiet observations and the complete benchmark remain due.
+
+## S96.1 versioned Markdown timing replacement
+
+The original H8 input bytes, exact row roster and timing program are unavailable. The user approved a reviewed replacement with fresh measurements. Keep the original reports attributed to their actual untimed observations. Use the approved F276 replacement v1 contract, revision 5, manifest SHA256 `7e4fd17a3413385dc415e68ba1c83199f6cba199fa7abab8e4b4e2910f4fbd32`. Its independent contract review has SHA256 `eb53ebb0bcbcf5c6933c9a2892c5a16654e0db736373c83e7813411e55d22f34`.
+
+The replacement uses ordinary release artifacts from baseline `9a3b2960ccda7c3208ecb9b753c7019b64c086f5` and the final source. Freeze 21 common timed inputs from two independent byte-identical productions. Use the plain, digit-prefix, mixed and chart families and the seven public entry points already specified above. Freeze a separate sparse chart and complete hidden-title control. The approved roster has 195 configurations, comprising 147 route defaults, 36 mixed notes or hidden-slide options and 12 mixed detached options. Use 177 independently verified controls per subject, 195 complete untimed preflights per subject and their 195 paired output classifications before measuring. Keep the two auxiliary inputs outside the timed corpus.
+
+Each SDK uses a fresh model per configuration and retains it for its first export and four subsequent exports. Each CLI call starts a fresh process and includes actual open, export and publication. Alternate each paired sample in its prescribed order. This yields 975 pair positions and 1,950 actual calls. Record every measured call, its raw clock evidence, publication or refusal, and independent semantic outcome. The quiet lease and continuous monitor cover actual worker startup, serial operations, off-clock checks and shutdown. Keep the checks outside each measured interval.
+
+Independently check complete Markdown text, structure, notes, table cells, and asset bytes with source-derived expectations and the pinned CommonMark parser. Record the known plain, mixed and digit escaping differences and the baseline chart omissions separately. Require actual chart cells, diagnostics and sparse behavior on the current product. Keep timings for outputs with different bytes or work separate from equal-output comparisons. Preserve all raw values and report cold, retained and size-growth observations with no absolute cap. The historical measurement scope and the separately versioned replacement have distinct provenance.
+
+The HLD impact is `docs/hld/12-testing-strategy.md`, under presentation semantic export qualification. Runtime fixture, artifact, preflight, timing and quiet evidence must qualify before accepting the gate.

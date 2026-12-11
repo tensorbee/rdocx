@@ -115,7 +115,7 @@ impl Document {
 
         let mut candidate = self.clone_for_staging();
         let mut report = RedactionReport::default();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         redact_package(&mut candidate.package, selector, &mut report)?;
         validate_package_integrity(&candidate.package)?;
 
@@ -1174,6 +1174,9 @@ fn escape_attribute_value(value: &str, quote: u8) -> Vec<u8> {
             '<' => escaped.extend_from_slice(b"&lt;"),
             '"' if quote == b'"' => escaped.extend_from_slice(b"&quot;"),
             '\'' if quote == b'\'' => escaped.extend_from_slice(b"&apos;"),
+            '\t' => escaped.extend_from_slice(b"&#9;"),
+            '\n' => escaped.extend_from_slice(b"&#10;"),
+            '\r' => escaped.extend_from_slice(b"&#13;"),
             _ => {
                 let mut bytes = [0; 4];
                 escaped.extend_from_slice(character.encode_utf8(&mut bytes).as_bytes());
@@ -1729,7 +1732,7 @@ fn package_bytes(package: &OpcPackage) -> Result<Vec<u8>> {
     Ok(output.into_inner())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "render"))]
 fn fail_next_package_serialization() {
     FAIL_NEXT_PACKAGE_SERIALIZATION.set(true);
 }
@@ -1740,8 +1743,8 @@ fn scan_serialized_package(
     limits: PackageReadLimits,
     depth: usize,
 ) -> Result<()> {
-    let package =
-        OpcPackage::from_reader_with_limits(Cursor::new(bytes), limits).map_err(|error| {
+    let package = OpcPackage::from_reader_with_limits_unretained(Cursor::new(bytes), limits)
+        .map_err(|error| {
             Error::Other(format!("redaction post-scan package is invalid: {error}"))
         })?;
     scan_bytes(
@@ -2189,6 +2192,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg(feature = "render")]
     fn redaction_failure_is_atomic() {
         let mut document = Document::new();
         document.add_paragraph("secret");

@@ -1,0 +1,29 @@
+# F-X345 current design contract pass3
+
+**Verdict**: 0 defects, 0 smells, 0 nitpicks. F345 remains blocked and draft. This assessment does not approve the design or authorize implementation.
+
+## Scope and actual state
+
+Read AGENTS, CLAUDE, canonical WORKFLOW/design requirements, generated design adapter, sole plan, progress and previous bounded reviews. Read custody `s961-f345-feasibility-1/HANDOVER.md` before using its historical scope. No old probe/controller or F358 witness was executed or resumed. Reviewed sole-plan SHA256 `f5599412aff83bb2fca0fa35c915b8f7d46bc905ee053e77417f262f3dd16ddd` against current ordinary Markdown/Field/public consumer source. I authored no F345 source or amendment in this pass.
+
+At entry the canonical branch is sprint/s96.1 with empty short status. F345 is draft, pending and unclaimed. Its exact dependencies are F337, F349 and F358, matching HLD14. F337 and F349 are done, F358 is pending with draft plan. Sources: `.claude/plans/F-X345-design.md:3-6`, `docs/sprints/CURRENT_SPRINT.md:77`,`:85`,`:89`,`:98`, `docs/sprints/BACKLOG.md:927`, `docs/hld/14-development-backlog.md:9721-9731`, `.claude/plans/F-X358-design.md:3`. Completed337/349 do not discharge358.
+
+## Contract closure assessed
+
+The selected Markdown contract is concrete: literal BASE (READING), empty-annotation/base/both distinctions, actual whitespace retention subject to existing container rules, child mark overlays and physical code boundaries. Ordinary escaping, outer-code raw text and bounded reference continuation are distinct required sinks. Actual unsupported raw Ruby remains provider-owned, with no local parser or core ownership repair. Sources: F345 plan:35-66 and A1-A8 at:94-109. Current Markdown has the substantive inherited Marks operand at `crates/rdocx-html/src/markdown.rs:1293`, its raw outer-code branch at:1307 and reference helpers at:1047-1085. Those are real adaptation points, not implemented Ruby output.
+
+The governing late factual reconciliation properly supersedes earlier read-time statements that F349 was unavailable. Its actual private prepare_field_display exists at `crates/rdocx-html/src/emitter.rs:19`. Markdown uses it at:1136, keeps the selected Field candidate alive through collect_field_segments at:1166, consumes an owned ordered projection at:1176 or current nonordered runs under its authority predicate, and retains original effective semantic fallback. Sources: `crates/rdocx-html/src/markdown.rs:1089-1235`, F345 plan:246-279 and:340-350. There is no need for a new public Field getter or independent F345 normalizer. A valid typed Ruby disappearing during preparation/projection remains a failed required discriminator, not a scalar fallback waiver.
+
+Native exposes the unchanged String/diagnostics methods at `crates/rdocx/src/document.rs:57640-57650`. Python delegates at `crates/rdocx-py/src/document.rs:13705-13706`, WASM at `crates/rdocx-wasm/src/lib.rs:103-104`, and CLI separately appends readable stories after body conversion at `crates/rdocx-cli/src/commands.rs:377`,`:910-912`. The plan's body-versus-story-suffix distinction is therefore accurate. No invented whole-output parity, new binding payload, imported Ruby geometry or layout behavior is promised.
+
+A1-A8 and the test table cover authored/imported actual owners, multiple/empty/whitespace states, explicit false mark overrides, code/source-kind/entity boundaries, current scalar overrides, valid typed Simple/Complex/noncontiguous Field results, real child edits/clear/refusal, held and reopened generations and containers. The two-file consumer scope and HLD10/HLD14 work list remain coherent. Source: F345 plan:94-129,`:317-328`,`:335`. Existing neighbor/code assertions, actual both-reader qualification and meaningful restored mutants are required, not declared performed. The hash contract correctly forbids a49-entry rerecord and requires actual sample-delta disposition rather than assuming Ruby-free samples at:137-139.
+
+## Explicit blockers and unverified facts
+
+Current RunContent has no Ruby variant at `crates/rdocx-oxml/src/text.rs:9394-9430`. Current CT_Ruby still has paragraph-range fields at `crates/rdocx-oxml/src/ruby.rs:386-400`. The proposed borrowed run-owned getters/factories, valid accepted typed owner and editing/publication closure are not available canonical APIs. F358 is draft and its stopped work is not a qualification route. Its proposed contract was not independently recertified here. These are acknowledged provider barriers, not newly manufactured consumer findings. Sources: F345 plan:25-31,`:330-350`.
+
+Before F345 approval, its own contract still requires approved F358 callability and genuine representative composition demonstrating that valid typed Ruby survives F349 preparation/current projection, including both Field directions, ordered owners, overrides and invalid-preparation partners. Before claim, genuine completed providers and integrated ancestry remain mandatory. Earlier clean partial reviews and the newly available F349 helper establish neither missing prerequisite. No schema-valid core base repair, missing API or unadmitted fixture may count as F345 annotation RED. Sources: F345 plan:27-31,`:145-156`,`:317-335`.
+
+Both pinned Markdown judges, actual literal/mark/token expectations, current after-edit/reopen behavior, source-bound sample inventory, installed Python, WASM/CLI and final hash/compatibility gates remain unperformed in this assessment. No external reader, native oracle, product compiler, prototype or runtime was used. Unavailable evidence is retained as pending, without inferring compatibility or approval.
+
+No new source-supported consumer contract defect was found within this boundary. Preserve the existing blockers and user stop. Only this report was written. No plan, source, scratch, state, Git, target, compiler, executable or other file was changed. Review END and lease released.

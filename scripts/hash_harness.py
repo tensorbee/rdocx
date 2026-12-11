@@ -320,6 +320,7 @@ def run_sample_generator() -> None:
         [
             "cargo",
             "run",
+            "--locked",
             "--quiet",
             "-p",
             "rdocx",

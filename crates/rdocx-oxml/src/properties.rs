@@ -1,5 +1,7 @@
 //! Paragraph properties (`CT_PPr`) and run properties (`CT_RPr`).
 
+use quick_xml::encoding::Decoder;
+use quick_xml::events::attributes::Attribute;
 use quick_xml::events::{BytesStart, Event};
 use quick_xml::{Reader, Writer, XmlVersion};
 
@@ -78,6 +80,93 @@ pub(crate) fn uchar_hex_bytes(value: u8) -> [u8; 2] {
         DIGITS[usize::from(value >> 4)],
         DIGITS[usize::from(value & 0x0f)],
     ]
+}
+
+// Keep only namespace dependencies a structured retained-attribute owner would
+// otherwise lose when its enclosing property root is discarded by the model.
+pub(crate) fn close_property_attribute_scope(
+    start: &BytesStart<'_>,
+    read_bindings: &[(String, String)],
+    consumer_bindings: &[(String, String)],
+    extra_attributes: &mut Vec<(String, String)>,
+) -> Result<()> {
+    let local = crate::text::raw_namespace_declarations(start, None)?;
+    let read = crate::numbering::merged_owner_bindings(read_bindings, &local);
+    let retained_local = local
+        .into_iter()
+        .filter(|(prefix, _)| {
+            let name = if prefix.is_empty() {
+                "xmlns".to_owned()
+            } else {
+                format!("xmlns:{prefix}")
+            };
+            extra_attributes.iter().any(|(known, _)| *known == name)
+        })
+        .collect::<Vec<_>>();
+    let consumer = crate::numbering::merged_owner_bindings(consumer_bindings, &retained_local);
+    let mut needed = Vec::<String>::new();
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        let name = std::str::from_utf8(attribute.key.as_ref())?;
+        if name == "xmlns"
+            || name.starts_with("xmlns:")
+            || !extra_attributes.iter().any(|(known, _)| known == name)
+        {
+            continue;
+        }
+        let namespace = if let Some((prefix, _)) = name.split_once(':') {
+            if prefix != "xml" && !needed.iter().any(|known| known == prefix) {
+                needed.push(prefix.to_owned());
+            }
+            if prefix == "xml" {
+                Some("http://www.w3.org/XML/1998/namespace")
+            } else {
+                read.iter()
+                    .find(|(known, _)| known == prefix)
+                    .map(|(_, uri)| uri.as_str())
+            }
+        } else {
+            None
+        };
+        let value = attribute
+            .decoded_and_normalized_value(quick_xml::XmlVersion::Implicit1_0, start.decoder())?;
+        for prefix in crate::text::root_attribute_value_prefixes(
+            namespace,
+            attribute.key.local_name().as_ref(),
+            &value,
+        ) {
+            if prefix != "xml" && !needed.iter().any(|known| known == prefix) {
+                needed.push(prefix.to_owned());
+            }
+        }
+    }
+    for prefix in needed {
+        let expected = read
+            .iter()
+            .find(|(known, _)| *known == prefix)
+            .map(|(_, uri)| uri);
+        let actual = consumer
+            .iter()
+            .find(|(known, _)| *known == prefix)
+            .map(|(_, uri)| uri);
+        if expected == actual {
+            continue;
+        }
+        let Some(uri) = expected else {
+            return Err(crate::error::OxmlError::InvalidValue(
+                "retained raw XML namespace meaning would change".into(),
+            ));
+        };
+        let name = if prefix.is_empty() {
+            "xmlns".to_owned()
+        } else {
+            format!("xmlns:{prefix}")
+        };
+        if !extra_attributes.iter().any(|(known, _)| *known == name) {
+            extra_attributes.push((name, quick_xml::escape::escape(uri).into_owned()));
+        }
+    }
+    Ok(())
 }
 
 impl CT_Shd {
@@ -202,12 +291,25 @@ impl CT_Shd {
         source_context: Option<&[(&str, &str)]>,
         emission: Option<&crate::text::FieldXmlEmission>,
     ) -> Result<()> {
-        if role == crate::text::XmlWriteRole::Source {
-            let mut root = crate::text::FieldXmlStart::word("w", name, emission)?;
+        if role == crate::text::XmlWriteRole::Source || crate::text::scoped_property_names(role) {
+            let mut root = crate::text::FieldXmlStart::word(
+                "w",
+                name.rsplit(':').next().unwrap_or(name),
+                emission,
+            )?;
             for (name, value) in &self.extra_attributes {
                 root.push_raw(name, value)?;
             }
             let prefix = root.qualify(&[], role, source_context)?;
+            if crate::text::scoped_property_names(role) {
+                let destination = crate::text::emitted_bindings();
+                crate::text::check_retained_property_attributes(
+                    root.element(),
+                    &self.extra_attributes,
+                    source_context.unwrap_or(&[]),
+                    &destination.genuine_bindings_for(&[]),
+                )?;
+            }
             self.write_xml_core(writer, root, &prefix, false)
         } else {
             let root = crate::text::FieldXmlStart::new(name, emission)?;
@@ -270,10 +372,14 @@ impl CT_Shd {
 
 const RAW_MODELED_ATTRIBUTES_FLAG: usize = 1 << (usize::BITS - 1);
 const RAW_MODELED_DUPLICATE_FLAG: usize = 1 << (usize::BITS - 2);
-const RAW_MODELED_FLAGS: usize = RAW_MODELED_ATTRIBUTES_FLAG | RAW_MODELED_DUPLICATE_FLAG;
+// Reader-selected ordinary Word jc, distinct from a schema placement fence.
+// This is model metadata, never an original-source or namespace permission.
+const RAW_ORDINARY_WORD_JC_FLAG: usize = 1 << (usize::BITS - 3);
+const RAW_POSITION_FLAGS: usize =
+    RAW_MODELED_ATTRIBUTES_FLAG | RAW_MODELED_DUPLICATE_FLAG | RAW_ORDINARY_WORD_JC_FLAG;
 
 pub(crate) fn raw_occurrence(position: (u8, usize)) -> usize {
-    position.1 & !RAW_MODELED_FLAGS
+    position.1 & !RAW_POSITION_FLAGS
 }
 
 pub(crate) fn raw_is_modeled_attribute_carrier(position: (u8, usize)) -> bool {
@@ -290,6 +396,14 @@ fn raw_is_modeled_duplicate(position: (u8, usize)) -> bool {
 
 fn modeled_duplicate_occurrence(occurrence: usize) -> usize {
     occurrence | RAW_MODELED_DUPLICATE_FLAG
+}
+
+pub(crate) fn ordinary_word_jc_occurrence(occurrence: usize) -> usize {
+    occurrence | RAW_ORDINARY_WORD_JC_FLAG
+}
+
+pub(crate) fn raw_is_ordinary_word_jc(position: (u8, usize)) -> bool {
+    position.1 & RAW_ORDINARY_WORD_JC_FLAG != 0
 }
 
 pub(crate) fn replay_modeled_toggle_raw(
@@ -340,7 +454,7 @@ pub(crate) fn remove_redundant_modeled_toggle_candidate(
             if candidate_index == index || position.0 != slot {
                 continue;
             }
-            let flags = position.1 & RAW_MODELED_FLAGS;
+            let flags = position.1 & RAW_POSITION_FLAGS;
             let occurrence = raw_occurrence(*position);
             position.1 = flags
                 | usize::from(
@@ -387,6 +501,7 @@ pub(crate) fn modeled_toggle_attributes<'a>(
             _ => continue,
         };
         let prefixes = word_prefixes_at(&source, &["w".to_owned()])?.into_owned();
+        let mut entry = Vec::new();
         // Actual reader positions select the borrowed physical header. The
         // UTF8 probe selects borrowing only, it never refuses a legacy input.
         let end = reader.buffer_position() as usize - close;
@@ -402,7 +517,7 @@ pub(crate) fn modeled_toggle_attributes<'a>(
                 let name = std::str::from_utf8(attribute.key.0)?;
                 let value = attribute
                     .decoded_and_normalized_value(XmlVersion::Implicit1_0, source.decoder())?;
-                preserved.push((std::borrow::Cow::Borrowed(name), value));
+                entry.push((std::borrow::Cow::Borrowed(name), value));
             }
         } else {
             // An invalid outer QName was not decoded by the legacy helper.
@@ -416,10 +531,61 @@ pub(crate) fn modeled_toggle_attributes<'a>(
                 let value = attribute
                     .decoded_and_normalized_value(XmlVersion::Implicit1_0, source.decoder())?
                     .into_owned();
-                preserved.push((
+                entry.push((
                     std::borrow::Cow::Owned(name),
                     std::borrow::Cow::Owned(value),
                 ));
+            }
+        }
+        // Drop pure-Word namespace declarations when no retained attribute name
+        // or namespace-valued attribute value on this toggle uses that prefix.
+        let decl_map: Vec<(&str, &str)> = entry
+            .iter()
+            .filter_map(|(name, value)| {
+                if name.as_ref() == "xmlns" {
+                    Some(("", value.as_ref()))
+                } else {
+                    name.strip_prefix("xmlns:")
+                        .filter(|prefix| !prefix.is_empty())
+                        .map(|prefix| (prefix, value.as_ref()))
+                }
+            })
+            .collect();
+        let mut used_prefixes: Vec<String> = Vec::new();
+        for (name, value) in &entry {
+            if name.as_ref() == "xmlns" || name.starts_with("xmlns:") {
+                continue;
+            }
+            if let Some((prefix, local)) = name.split_once(':') {
+                if !used_prefixes.iter().any(|used| used == prefix) {
+                    used_prefixes.push(prefix.to_owned());
+                }
+                let namespace = if prefix == "xml" {
+                    Some("http://www.w3.org/XML/1998/namespace")
+                } else {
+                    decl_map
+                        .iter()
+                        .rev()
+                        .find(|(bound, _)| *bound == prefix)
+                        .map(|(_, uri)| *uri)
+                };
+                for value_prefix in
+                    crate::text::root_attribute_value_prefixes(namespace, local.as_bytes(), value)
+                {
+                    if !used_prefixes.iter().any(|used| used == value_prefix) {
+                        used_prefixes.push(value_prefix.to_owned());
+                    }
+                }
+            }
+        }
+        for (name, value) in entry {
+            let unused_word_decl = value.as_ref() == crate::namespace::W_NS
+                && ((name.as_ref() == "xmlns" && !used_prefixes.iter().any(String::is_empty))
+                    || name.strip_prefix("xmlns:").is_some_and(|prefix| {
+                        !prefix.is_empty() && !used_prefixes.iter().any(|used| used == prefix)
+                    }));
+            if !unused_word_decl {
+                preserved.push((name, value));
             }
         }
     }
@@ -510,10 +676,23 @@ pub(crate) fn get_word_val_attr(
     for attr in e.attributes() {
         let attr = attr?;
         if is_word_attribute(attr.key.as_ref(), b"val", word_prefixes) {
-            return Ok(Some(std::str::from_utf8(&attr.value)?.to_string()));
+            return attribute_text(&attr, e.decoder()).map(Some);
         }
     }
     Ok(None)
+}
+
+/// Reads one attribute value as XML character data: references decoded and
+/// attribute value normalization applied. A value quick-xml cannot decode,
+/// such as `&nbsp;`, a bare `&` or `&#0;`, keeps its raw text, as these
+/// readers did before, so every document that opened before still opens.
+pub(crate) fn attribute_text(attribute: &Attribute<'_>, decoder: Decoder) -> Result<String> {
+    let raw = std::str::from_utf8(&attribute.value)?;
+    match attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, decoder) {
+        Ok(value) => Ok(value.into_owned()),
+        Err(quick_xml::Error::Escape(_)) => Ok(raw.to_owned()),
+        Err(error) => Err(error.into()),
+    }
 }
 
 /// Parse an integer measurement attribute, such as an `ST_TwipsMeasure`,
@@ -1022,6 +1201,363 @@ fn residual_emit_children(
             _ => {}
         }
     }
+}
+
+// This branch owns only Word val on a reader-selected cnfStyle carrier.
+// Attribute and namespace checks precede lexical span selection. The original
+// header, quotes, declarations and opaque suffix otherwise remain byte exact.
+pub(crate) fn write_cnf_style_source<W: std::io::Write>(
+    writer: &mut Writer<W>,
+    raw: &[u8],
+    value: Option<&str>,
+    context: &crate::text::PropertyReplayContext<'_>,
+    family: crate::styles::StylesLayerFamily,
+    preserve_assignment: bool,
+) -> Result<()> {
+    let invalid = || OxmlError::InvalidValue("cnfStyle scalar source bounds missing".into());
+    let table = match family {
+        crate::styles::StylesLayerFamily::Paragraph => false,
+        crate::styles::StylesLayerFamily::Row | crate::styles::StylesLayerFamily::Cell => true,
+        _ => return Err(invalid()),
+    };
+    let mut local_reads = 0usize;
+    let mut local_bytes = 0usize;
+    let mut note_read = |before: u64, after: u64| -> Result<()> {
+        let before = usize::try_from(before).map_err(|_| invalid())?;
+        let after = usize::try_from(after).map_err(|_| invalid())?;
+        if let Some(emission) = context.emission {
+            emission.record_property_validation_read(before, after)
+        } else {
+            local_reads = local_reads.checked_add(1).ok_or_else(invalid)?;
+            local_bytes = after
+                .checked_sub(before)
+                .and_then(|bytes| local_bytes.checked_add(bytes))
+                .ok_or_else(invalid)?;
+            Ok(())
+        }
+    };
+    let mut reader = Reader::from_reader(raw);
+    let before = reader.buffer_position();
+    let first = reader.read_event();
+    let first_charge = if table {
+        note_read(before, reader.buffer_position())
+    } else {
+        Ok(())
+    };
+    let (start, close, empty) = match first? {
+        Event::Empty(start) => (start, 2usize, true),
+        Event::Start(start) => (start, 1usize, false),
+        _ => return Err(invalid()),
+    };
+    let header_end = reader.buffer_position();
+    let snapshot = crate::text::emitted_bindings();
+    let bindings = context
+        .original
+        .map_or_else(|| snapshot.bindings(), |original| original.to_vec());
+    let mut prefixes = crate::numbering::property_scalar_prefixes(&start, &bindings, None)?;
+    let table_publication = table && context.role == crate::text::XmlWriteRole::Publication;
+    if context.original.is_none()
+        && !crate::text::scoped_property_names(context.role)
+        && !table_publication
+    {
+        prefixes = word_prefixes_at(&start, &["w".to_owned()])?.into_owned();
+    }
+    for attribute in start.attributes() {
+        let attribute = attribute?;
+        std::str::from_utf8(attribute.key.as_ref())?;
+        if !table {
+            attribute.decoded_and_normalized_value(XmlVersion::Implicit1_0, start.decoder())?;
+        }
+    }
+    let table_value = if table {
+        get_word_val_attr(&start, &prefixes)?
+    } else {
+        None
+    };
+    let collect_names = table && value.is_some() && table_value.is_none() && !preserve_assignment;
+    let insertion_bindings = if collect_names {
+        context.original.map_or_else(
+            || snapshot.genuine_bindings_for(raw),
+            |original| original.to_vec(),
+        )
+    } else {
+        Vec::new()
+    };
+    let mut namespace_scopes = Vec::new();
+    let mut namespace_uses = Vec::new();
+    if table {
+        if !is_word_element(start.name().as_ref(), b"cnfStyle", &prefixes)
+            || (family == crate::styles::StylesLayerFamily::Row && !empty)
+        {
+            return Err(invalid());
+        }
+        first_charge?;
+        if collect_names {
+            let declarations = crate::text::raw_namespace_declarations(&start, None)?;
+            crate::text::record_external_bindings_used(
+                &start,
+                &namespace_scopes,
+                &declarations,
+                &insertion_bindings,
+                &mut namespace_uses,
+                None,
+            )?;
+            if !empty {
+                namespace_scopes.push(declarations);
+            }
+        }
+        let mut depth = usize::from(!empty);
+        while depth != 0 {
+            let before = reader.buffer_position();
+            let result = reader.read_event();
+            let charged = note_read(before, reader.buffer_position());
+            let event = result?;
+            charged?;
+            match event {
+                Event::Start(element) => {
+                    if collect_names {
+                        let declarations = crate::text::raw_namespace_declarations(&element, None)?;
+                        crate::text::record_external_bindings_used(
+                            &element,
+                            &namespace_scopes,
+                            &declarations,
+                            &insertion_bindings,
+                            &mut namespace_uses,
+                            None,
+                        )?;
+                        namespace_scopes.push(declarations);
+                    }
+                    depth = depth.checked_add(1).ok_or_else(invalid)?;
+                }
+                Event::Empty(element) if collect_names => {
+                    let declarations = crate::text::raw_namespace_declarations(&element, None)?;
+                    crate::text::record_external_bindings_used(
+                        &element,
+                        &namespace_scopes,
+                        &declarations,
+                        &insertion_bindings,
+                        &mut namespace_uses,
+                        None,
+                    )?;
+                }
+                Event::End(_) => {
+                    if collect_names {
+                        namespace_scopes.pop();
+                    }
+                    depth = depth.checked_sub(1).ok_or_else(invalid)?;
+                }
+                Event::Eof => return Err(invalid()),
+                _ => {}
+            }
+        }
+        let before = reader.buffer_position();
+        let result = reader.read_event();
+        let charged = note_read(before, reader.buffer_position());
+        let last = result?;
+        charged?;
+        if !matches!(last, Event::Eof) {
+            return Err(invalid());
+        }
+        if preserve_assignment {
+            let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
+            return context.write_raw(writer, &raw);
+        }
+    }
+    if value.is_some()
+        && (if table {
+            table_value.as_deref() == value
+        } else {
+            get_word_val_attr(&start, &prefixes)?.as_deref() == value
+        })
+    {
+        let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
+        return context.write_raw(writer, &raw);
+    }
+    let attrs = start.attributes_raw();
+    let offset = usize::try_from(header_end)
+        .map_err(|_| invalid())?
+        .checked_sub(close)
+        .and_then(|n| n.checked_sub(attrs.len()))
+        .ok_or_else(invalid)?;
+    let mut edits = Vec::new();
+    let mut cursor = 0usize;
+    while cursor < attrs.len() {
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        if cursor == attrs.len() {
+            break;
+        }
+        let key_start = cursor;
+        while attrs
+            .get(cursor)
+            .is_some_and(|b| !b.is_ascii_whitespace() && *b != b'=')
+        {
+            cursor += 1;
+        }
+        let key = &attrs[key_start..cursor];
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        if attrs.get(cursor) != Some(&b'=') {
+            return Err(invalid());
+        }
+        cursor += 1;
+        while attrs.get(cursor).is_some_and(u8::is_ascii_whitespace) {
+            cursor += 1;
+        }
+        let quote = *attrs
+            .get(cursor)
+            .filter(|b| matches!(**b, b'\'' | b'"'))
+            .ok_or_else(invalid)?;
+        cursor += 1;
+        let value_start = cursor;
+        while attrs.get(cursor).is_some_and(|b| *b != quote) {
+            cursor += 1;
+        }
+        if cursor == attrs.len() {
+            return Err(invalid());
+        }
+        if is_word_attribute(key, b"val", &prefixes) {
+            edits.push(if value.is_some() {
+                offset + value_start..offset + cursor
+            } else {
+                offset + key_start..offset + cursor + 1
+            });
+        }
+        cursor += 1;
+    }
+    if edits.is_empty() && !table {
+        return Err(invalid());
+    }
+    let added = value
+        .unwrap_or("")
+        .bytes()
+        .try_fold(0usize, |length, byte| {
+            length
+                .checked_add(match byte {
+                    b'&' => 5,
+                    b'<' | b'>' => 4,
+                    b'\'' | b'"' => 6,
+                    b'\t' => 4,
+                    b'\n' | b'\r' => 5,
+                    _ => 1,
+                })
+                .ok_or_else(invalid)
+        })?;
+    if edits.is_empty() {
+        if !table {
+            return Err(invalid());
+        }
+        let Some(value) = value else {
+            let raw = crate::text::without_publication_word_declaration(raw, context.role)?;
+            return context.write_raw(writer, &raw);
+        };
+        let local = crate::text::raw_namespace_declarations(&start, None)?;
+        let mut names = insertion_bindings;
+        for (prefix, uri) in &local {
+            names.retain(|(known, _)| *known != prefix);
+            names.push((prefix.as_str(), uri.as_str()));
+        }
+        // The original Reader supplied these external uses, including absent
+        // MC/QName value bindings and descendant names under their real scopes.
+        for (prefix, namespace) in &namespace_uses {
+            if !names.iter().any(|(known, _)| *known == prefix) {
+                names.push((prefix.as_str(), namespace.as_deref().unwrap_or("")));
+            }
+        }
+        let element_name = start.name();
+        let name = std::str::from_utf8(element_name.as_ref())?;
+        let preferred = name
+            .split_once(':')
+            .map(|(prefix, _)| prefix)
+            .filter(|prefix| prefixes.iter().any(|candidate| candidate == prefix));
+        let plan = if let Some(prefix) = preferred {
+            let mut plan = crate::text::GeneratedWordName::fixed(prefix);
+            plan.declaration = !names.contains(&(prefix, W_NS));
+            plan
+        } else {
+            crate::text::generated_word_name(&names)?
+        };
+        let declaration = if plan.declaration {
+            plan.prefix_len()
+                .checked_add(W_NS.len())
+                .and_then(|n| n.checked_add(10))
+                .ok_or_else(invalid)?
+        } else {
+            0
+        };
+        let inserted = plan
+            .prefix_len()
+            .checked_add(added)
+            .and_then(|n| n.checked_add(8))
+            .and_then(|n| n.checked_add(declaration))
+            .ok_or_else(invalid)?;
+        let length = raw
+            .len()
+            .checked_add(inserted)
+            .filter(|n| *n <= isize::MAX as usize)
+            .ok_or_else(invalid)?;
+        if let Some(emission) = context.emission {
+            emission.reserve_inner_xml(length)?;
+        }
+        let prefix = plan.render();
+        let insert_at = usize::try_from(header_end)
+            .map_err(|_| invalid())?
+            .checked_sub(close)
+            .ok_or_else(invalid)?;
+        let mut merged = Vec::with_capacity(length);
+        merged.extend_from_slice(&raw[..insert_at]);
+        if plan.declaration {
+            merged.extend_from_slice(b" xmlns:");
+            merged.extend_from_slice(prefix.as_bytes());
+            merged.extend_from_slice(b"=\"");
+            merged.extend_from_slice(W_NS.as_bytes());
+            merged.push(b'"');
+        }
+        merged.push(b' ');
+        merged.extend_from_slice(prefix.as_bytes());
+        merged.extend_from_slice(b":val=\"");
+        crate::text::append_escaped_attribute(&mut merged, value);
+        merged.push(b'"');
+        merged.extend_from_slice(&raw[insert_at..]);
+        debug_assert_eq!(merged.len(), length);
+        let raw = crate::text::without_publication_word_declaration(&merged, context.role)?;
+        let _transport = context
+            .emission
+            .map(|emission| emission.prepaid_xml_transport(&raw))
+            .transpose()?;
+        return context.write_raw(writer, &raw);
+    }
+    let mut length = raw.len();
+    for span in &edits {
+        length = length
+            .checked_sub(span.len())
+            .and_then(|n| n.checked_add(added))
+            .ok_or_else(invalid)?;
+    }
+    if length > isize::MAX as usize {
+        return Err(invalid());
+    }
+    if let Some(emission) = context.emission {
+        emission.reserve_inner_xml(length)?;
+    }
+    let mut merged = Vec::with_capacity(length);
+    let mut copied = 0usize;
+    for span in edits {
+        merged.extend_from_slice(&raw[copied..span.start]);
+        if let Some(value) = value {
+            crate::text::append_escaped_attribute(&mut merged, value);
+        }
+        copied = span.end;
+    }
+    merged.extend_from_slice(&raw[copied..]);
+    let raw = crate::text::without_publication_word_declaration(&merged, context.role)?;
+    let _transport = context
+        .emission
+        .map(|emission| emission.prepaid_xml_transport(&raw))
+        .transpose()?;
+    context.write_raw(writer, &raw)
 }
 
 #[cfg(test)]
@@ -1817,5 +2353,166 @@ mod tests {
             super::word_prefixes_at(&start, &scope).unwrap()
         };
         assert_eq!(result.as_ref(), ["\0w\0urn:old", "tail"]);
+    }
+
+    #[test]
+    fn fx395_ordinary_jc_fact_keeps_occurrence_and_existing_carrier_policies() {
+        for occurrence in [0, 1, 19] {
+            let position = (7, ordinary_word_jc_occurrence(occurrence));
+            assert_eq!(raw_occurrence(position), occurrence);
+            assert!(raw_is_ordinary_word_jc(position));
+            assert!(!raw_is_modeled_attribute_carrier(position));
+            assert!(replay_modeled_toggle_raw(position, false));
+            assert!(replay_modeled_toggle_raw(position, true));
+        }
+        let mut raw = vec![b"<w:jc/>".to_vec()];
+        let mut positions = vec![(7, ordinary_word_jc_occurrence(0))];
+        record_modeled_toggle_candidate(
+            &mut raw,
+            &mut positions,
+            b"<w:jc w:val='left'/>".to_vec(),
+            7,
+            1,
+        );
+        record_modeled_toggle_candidate(
+            &mut raw,
+            &mut positions,
+            b"<w:jc w:val='right'/>".to_vec(),
+            7,
+            2,
+        );
+        assert!(raw_is_ordinary_word_jc(positions[0]));
+        assert!(!replay_modeled_toggle_raw(positions[1], false));
+        assert!(replay_modeled_toggle_raw(positions[1], true));
+        assert!(raw_is_modeled_attribute_carrier(positions[2]));
+        remove_redundant_modeled_toggle_candidate(&mut raw, &mut positions, 7, false);
+        assert_eq!(raw.len(), 2);
+        assert!(raw_is_ordinary_word_jc(positions[0]));
+        assert!(!replay_modeled_toggle_raw(positions[1], false));
+        assert!(replay_modeled_toggle_raw(positions[0], false));
+    }
+
+    #[test]
+    fn toggle_attributes_preserve_value_prefixes_reject_malformed_xmlns_and_align_jc_equality() {
+        let word = crate::namespace::W_NS;
+        let mc = crate::namespace::MC_NS;
+        let prefixes = vec!["w".to_owned()];
+
+        // Both authored xmlns:q and malformed `xmlns:` stay captured as raw
+        // carriers so unmodeled-attribute diffs still see them, while
+        // modeled_toggle_attributes drops only unused pure-Word declarations.
+        let valid_xml = format!(r#"w:b xmlns:q="{word}""#);
+        let valid = BytesStart::from_content(valid_xml.as_str(), 3);
+        assert!(toggle_has_unsupported_attributes(&valid, &prefixes).unwrap());
+        let unused_word_raw = vec![format!(r#"<w:b xmlns:q="{word}"/>"#).into_bytes()];
+        let positions = vec![(1, modeled_attribute_carrier_occurrence(0))];
+        assert!(
+            modeled_toggle_attributes(&unused_word_raw, &positions, 1)
+                .unwrap()
+                .is_empty(),
+            "unused pure-Word xmlns:q must be dropped by modeled_toggle_attributes"
+        );
+
+        let malformed_xml = format!(r#"w:b xmlns:="{word}""#);
+        let malformed = BytesStart::from_content(malformed_xml.as_str(), 3);
+        assert!(toggle_has_unsupported_attributes(&malformed, &prefixes).unwrap());
+
+        // Value-referenced prefix in mc:Ignorable must keep its xmlns:q declaration.
+        let ignorable_raw =
+            format!(r#"<w:b xmlns:mc="{mc}" xmlns:q="{word}" mc:Ignorable="q"/>"#).into_bytes();
+        let raw_xml = vec![ignorable_raw];
+        let retained = modeled_toggle_attributes(&raw_xml, &positions, 1).unwrap();
+        assert!(
+            retained
+                .iter()
+                .any(|(k, v)| k.as_ref() == "xmlns:q" && v.as_ref() == word),
+            "mc:Ignorable prefix declaration must be preserved: {retained:?}"
+        );
+
+        // Malformed `xmlns:` is never dropped by modeled_toggle_attributes.
+        let malformed_raw = vec![format!(r#"<w:b xmlns:="{word}"/>"#).into_bytes()];
+        let retained_malformed = modeled_toggle_attributes(&malformed_raw, &positions, 1).unwrap();
+        assert!(
+            retained_malformed
+                .iter()
+                .any(|(k, _)| k.as_ref() == "xmlns:"),
+            "malformed xmlns: must stay retained: {retained_malformed:?}"
+        );
+
+        // CT_PPr::equal_with_redundant_justification_carrier aligns with
+        // toggle_has_unsupported_attributes for both pure-Word and non-Word
+        // redundant xmlns declarations on w:jc against a plain w:jc.
+        let doc_plain_jc = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:v="urn:producer"><w:body><w:p><w:pPr><w:jc w:val="left"/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let doc_word_jc = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:v="urn:producer"><w:body><w:p><w:pPr><w:jc xmlns:w="{word}" w:val="left"/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let doc_foreign_jc = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:v="urn:producer"><w:body><w:p><w:pPr><w:jc xmlns:v="urn:producer" w:val="left"/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let dp = crate::document::CT_Document::from_xml(doc_plain_jc.as_bytes()).unwrap();
+        let d1 = crate::document::CT_Document::from_xml(doc_word_jc.as_bytes()).unwrap();
+        let d2 = crate::document::CT_Document::from_xml(doc_foreign_jc.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(pp) = dp.body.content[0].as_ref() else {
+            panic!("plain paragraph");
+        };
+        let crate::document::BodyContent::Paragraph(p1) = d1.body.content[0].as_ref() else {
+            panic!("paragraph 1");
+        };
+        let crate::document::BodyContent::Paragraph(p2) = d2.body.content[0].as_ref() else {
+            panic!("paragraph 2");
+        };
+        let bindings = vec![
+            ("xmlns:w".to_owned(), word.to_owned()),
+            ("xmlns:v".to_owned(), "urn:producer".to_owned()),
+        ];
+        assert!(
+            pp.properties
+                .as_ref()
+                .unwrap()
+                .equal_with_redundant_justification_carrier(
+                    p1.properties.as_ref().unwrap(),
+                    [
+                        (r#"<w:jc w:val="left"/>"#, &bindings),
+                        (
+                            &format!(r#"<w:jc xmlns:w="{word}" w:val="left"/>"#),
+                            &bindings
+                        ),
+                    ],
+                )
+                .unwrap()
+        );
+        assert!(
+            pp.properties
+                .as_ref()
+                .unwrap()
+                .equal_with_redundant_justification_carrier(
+                    p2.properties.as_ref().unwrap(),
+                    [
+                        (r#"<w:jc w:val="left"/>"#, &bindings),
+                        (r#"<w:jc xmlns:v="urn:producer" w:val="left"/>"#, &bindings),
+                    ],
+                )
+                .unwrap()
+        );
+
+        // Derived PartialEq on CT_PPr does not diverge between root-declared and
+        // locally declared identical opaque children.
+        let doc_root_x = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:x="urn:producer"><w:body><w:p><w:pPr><x:custom/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let doc_local_x = format!(
+            r#"<w:document xmlns:w="{word}" xmlns:x="urn:producer"><w:body><w:p><w:pPr><x:custom xmlns:x="urn:producer"/></w:pPr></w:p></w:body></w:document>"#
+        );
+        let dr = crate::document::CT_Document::from_xml(doc_root_x.as_bytes()).unwrap();
+        let dl = crate::document::CT_Document::from_xml(doc_local_x.as_bytes()).unwrap();
+        let crate::document::BodyContent::Paragraph(pr) = dr.body.content[0].as_ref() else {
+            panic!("root paragraph");
+        };
+        let crate::document::BodyContent::Paragraph(pl) = dl.body.content[0].as_ref() else {
+            panic!("local paragraph");
+        };
+        assert_eq!(pr.properties, pl.properties);
     }
 }

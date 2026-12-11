@@ -1,0 +1,15 @@
+# F387 Q2611 and Q2612 final loans, independent source pass 1
+
+Verdict: 0 defects, 0 smells, 0 nitpicks within the three-edit remediation. No new strict-Clippy or runtime result is supplied.
+
+Read HANDOVER first and authenticated all22 PROJECT manifest members. Citations below refer to `.claude/scratch/F-X387-Q2611-Q2612-FINAL-LOAN-APPLIED1-20261205`. Whole BEFORE raw_xml is independently exact to Q2610 formatted AFTER. Applying exactly the three declared textual replacements reproduces the whole46135-byte AFTER, SHA244b4f1c. Both full directional diffs independently reconstruct from the images. The7109 tracked maps show only raw_xml changed, every mode and the other7108 files exact. CONFIG30 and HLD5 maps remain byte-identical. Citations: `raw_xml.forward.diff:3`, `PRESERVATION.json:1`, `HANDOVER.md:7`.
+
+In CaptureSourceRanges::begin, work is not reassigned or otherwise consumed before its last record call. Passing the original Option of the same mutable tuple instead of a final reborrow preserves None and Some identity, counters, capacity accounting and invalidity. It changes no branch, Reader operand, opening range, initial output0 or record Result. Removing mut from that local parameter follows from the final move. The successful Some(ranges) and all earlier refusal paths remain unchanged. Citations: `raw_xml.AFTER.rs:49`, `raw_xml.AFTER.rs:72`, `raw_xml.AFTER.rs:83`.
+
+In record, the generic event arm consumes work only at its final push. The initial record visit still borrows and charges the same tuple. All raw/payload, length and checked-output guards precede the same push, and true remains its successor. No work use follows the move on that mutually exclusive arm. Text, End and DocType retain the existing mutable local and real reborrows, including their two-push paths. Actual piece insertion/capacity accounting in push is unchanged. Citations: `raw_xml.AFTER.rs:91`, `raw_xml.AFTER.rs:133`, `raw_xml.AFTER.rs:177`, `raw_xml.AFTER.rs:206`, `raw_xml.AFTER.rs:257`.
+
+The substantive capture loop still reborrows its separate transcript_work for construction and each event, preserving before-read eventNone, successful eventSome, original writes, observer order and old Reader errors. No callback, signature, API, allocation, source grammar, test assertion or lint allowance changed. Citations: `raw_xml.AFTER.rs:275`, `raw_xml.AFTER.rs:307`, `raw_xml.AFTER.rs:329`.
+
+Actual56968/wait81e6c1 remains the failed strict-Clippy receipt, not a pass produced by these source edits. The prior43 and client30614 results retain semantic source applicability through the independently reviewed formatting delta and this behavior-neutral final-loan change. Their original source/library/executable identities remain historical and must not be relabelled as executions of244b4f1c. Fresh strict-Clippy outcome, full-A, NativeB and other provider/final obligations remain pending. Citations: `ACTUAL56968.json:1`, `HANDOVER.md:9`.
+
+Only this report was written. No source, progress, state, formatter, compiler, test, client or target action occurred. Review phase ENDED.

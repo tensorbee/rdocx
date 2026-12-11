@@ -1578,6 +1578,9 @@ background and only relationships released by that change. Unsafe selected
 reference source refuses atomically.
 
 Theme application copies all three selected schemes and supported images.
+`Presentation::set_theme_name` replaces only the theme root `name` value, or
+inserts the attribute when absent, and writes a tab, line feed or carriage
+return as `&#9;`, `&#10;` or `&#13;`, so the name rereads exactly.
 Optional master import allocates fresh part names, master/layout IDs and
 relationship scopes for the selected master and its ordered layouts. Every
 qualified retained XML relationship reference must resolve in its own scope.

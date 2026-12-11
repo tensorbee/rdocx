@@ -1,0 +1,13 @@
+# F-X390 Q1164 affected type-source review, pass 1
+
+Verdict: zero defects, zero smells and zero nitpicks in the one-expression correction. The change preserves the intended byte predicate and existing proof conservatism. A renewed actual strict Clippy result remains required. This review does not claim compilation or repaired native GREEN.
+
+Read the worker Q1164 HANDOVER first. Authenticated all18 ordinary members against manifest `02a5f2fa1f4cfbb66b9e78fa9926727cc1ea18ad57d705a8a22a1367814e1fcb`. Independently verified the entire before/after equation: replacing the single text.as_ref().iter() expression with text.iter() reconstructs complete comparison source, and its inverse restores comparison6fb85e6c exactly. The successor SHA256 is `b3582b0315b11e6cfe275b3169f3f50ff31fb032280b8de5e42a540dae1ab125`.
+
+At worker `crates/rdocx/src/comparison.rs:3545`, the depth-zero Text event still accepts only bytes satisfying u8::is_ascii_whitespace. Negation, all(), branch depth and return None are unchanged. Workspace Cargo.toml:92 pins quick-xml0.41, and crates/rdocx/Cargo.toml:42 uses that workspace dependency. Cargo.lock:1453 selects0.41.0. The locally installed0.41.0 events/mod.rs:711 implements BytesText Deref with Target=[u8], so direct iter() selects the same underlying byte slice without the ambiguous AsRef target. This reasoning concerns the actual locked dependency, not a different quick-xml version.
+
+Independently checked all234 current source/build/contract/HLD roles. Only comparison and the owned plan differ from the combined source packet, leaving all232 others exact, including document328, revision092, worker field9535 and all five HLD files. The owned plan is its exact former prefix plus the canonical Q1163/Q1164 metadata tail. No fixture, assertion, selector, visibility, API, normalizer branch, suppression or other implementation byte changes. The packet records pinned formatting/check exit0 with no extra source delta, which is formatting evidence rather than a compiler claim.
+
+The prior full microscope3 remains a separate assessment of6fb and its disclosed actual compiler blocker. This bounded type correction supplies source disposition for Q1164 only. Strict Clippy5 must actually pass before final affected-native controller binding and execution. Q1153/Q1162 ordinary repaired coverage, mutation final rebind, integrated F359 field18db union qualification and final sprint riders remain pending.
+
+END. Only this canonical review report was written and prose-checked. No source, worker, compiler, target, native, product helper or Source operation occurred. Report-only lease released.

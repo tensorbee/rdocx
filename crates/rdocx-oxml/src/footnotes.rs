@@ -7,7 +7,7 @@ use crate::error::Result;
 use crate::namespace::{W_NS, matches_local_name};
 use crate::numbering::word_prefixes_at;
 use crate::properties::{is_word_attribute, is_word_element};
-use crate::text::{CT_P, ROOT_R_BINDING, declare_w14_on_part_root};
+use crate::text::{CT_P, ROOT_R_BINDING, declare_w14_on_part_root, push_attribute_value};
 
 /// `ST_FtnEdn` — what a note in the stream is for.
 ///
@@ -121,7 +121,7 @@ impl CT_Footnotes {
             match reader.read_event_into(&mut buf) {
                 Ok(Event::Start(ref e)) => {
                     let name = e.name();
-                    let prefixes = word_prefixes_at(e, &word_prefixes)?;
+                    let prefixes = word_prefixes_at(e, &word_prefixes, None)?;
                     if is_word_element(name.as_ref(), b"footnote", &prefixes)
                         || is_word_element(name.as_ref(), b"endnote", &prefixes)
                     {
@@ -263,7 +263,7 @@ impl CT_Footnotes {
             // `w:type` precedes `w:id` in the schema's attribute listing, and
             // is omitted entirely for a normal note, which is what Word writes.
             if let Some(type_str) = footnote.note_type.to_str() {
-                fn_start.push_attribute(("w:type", type_str));
+                push_attribute_value(&mut fn_start, "w:type", type_str);
             }
             fn_start.push_attribute(("w:id", buf.format(footnote.id)));
             writer.write_event(Event::Start(fn_start))?;
@@ -312,7 +312,7 @@ fn parse_footnote_content(
         match reader.read_event_into(&mut buf) {
             Ok(Event::Start(ref e)) => {
                 let name = e.name();
-                let prefixes = word_prefixes_at(e, word_prefixes)?;
+                let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                 if is_word_element(name.as_ref(), b"p", &prefixes) {
                     let mut extras = Vec::new();
                     let mut texts = Vec::new();
@@ -341,7 +341,7 @@ fn parse_footnote_content(
                 }
             }
             Ok(Event::Empty(ref e)) => {
-                let prefixes = word_prefixes_at(e, word_prefixes)?;
+                let prefixes = word_prefixes_at(e, word_prefixes, None)?;
                 if is_word_element(e.name().as_ref(), b"p", &prefixes) {
                     paragraphs.push(CT_P::from_empty_root(e, &prefixes)?);
                 }

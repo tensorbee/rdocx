@@ -1,5 +1,6 @@
 //! HTML element generation from OXML types.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 
 use rdocx_oxml::document::CT_Body;
@@ -8,11 +9,60 @@ use rdocx_oxml::properties::{CT_PPr, CT_RPr};
 use rdocx_oxml::shared::ST_Jc;
 use rdocx_oxml::styles::CT_Styles;
 use rdocx_oxml::table::{CT_Row, CT_Tbl, VMerge};
-use rdocx_oxml::text::{BreakType, CT_P, CT_R, RunContent, SpecialCharacter};
+use rdocx_oxml::text::{BreakType, CT_P, CT_R, Field, RunContent, SpecialCharacter};
 
 use crate::css;
 use crate::sanitize::{escape_html, escape_html_attr, safe_url};
 use crate::{Block, HtmlOptions, ImageData, body_blocks, cell_blocks};
+
+/// Prepare one current cached-result tree without changing its source owner.
+pub(crate) fn prepare_field_display(field: &Field) -> Option<Field> {
+    let wanted = field.effective_display().into_owned();
+    let mut stack = vec![(field, Vec::<usize>::new())];
+    let mut nodes = Vec::new();
+    let mut count = 0usize;
+    while let Some((node, path)) = stack.pop() {
+        count = count.checked_add(1)?;
+        if path.len().checked_add(1)? > 256 {
+            return None;
+        }
+        let display = node.effective_display().into_owned();
+        for (index, child) in node
+            .cached_fields_in_source_order()
+            .into_iter()
+            .enumerate()
+            .rev()
+        {
+            let mut child_path = path.clone();
+            child_path.push(index);
+            stack.push((child, child_path));
+        }
+        nodes.push((path, display));
+    }
+    let mut prepared = field.clone();
+    #[cfg(test)]
+    crate::tests::FX349_ROOT_CLONES.set(crate::tests::FX349_ROOT_CLONES.get() + 1);
+    for (path, display) in nodes.into_iter().rev() {
+        let mut node = &mut prepared;
+        for index in path {
+            node = node.cached_field_mut(index)?;
+        }
+        if node.cached_result != display {
+            node.refresh_cached_field_projection();
+            if node.cached_result != display {
+                return None;
+            }
+        }
+        #[cfg(test)]
+        crate::tests::FX349_NORMALIZATION_VISITS
+            .set(crate::tests::FX349_NORMALIZATION_VISITS.get() + 1);
+        node.normalize_cached_result_owner().ok()?;
+        if node.effective_display() != display {
+            return None;
+        }
+    }
+    (prepared.effective_display() == wanted).then_some(prepared)
+}
 
 /// Emit the full body content as HTML.
 pub(crate) fn emit_body(
@@ -24,6 +74,7 @@ pub(crate) fn emit_body(
     options: &HtmlOptions,
     charts: &HashMap<String, crate::ChartTable>,
 ) -> String {
+    let images = &mut InlineImageEncoding::new(images);
     let mut out = String::new();
     let mut list_stack: Vec<ListState> = Vec::new();
 
@@ -185,7 +236,7 @@ fn emit_paragraph(
     out: &mut String,
     para: &CT_P,
     styles: &CT_Styles,
-    images: &HashMap<String, ImageData>,
+    images: &mut InlineImageEncoding<'_>,
     hyperlink_urls: &HashMap<String, String>,
     options: &HtmlOptions,
 ) {
@@ -218,8 +269,8 @@ fn emit_paragraph(
 fn emit_paragraph_content(
     out: &mut String,
     para: &CT_P,
-    _styles: &CT_Styles,
-    images: &HashMap<String, ImageData>,
+    styles: &CT_Styles,
+    images: &mut InlineImageEncoding<'_>,
     hyperlink_urls: &HashMap<String, String>,
     options: &HtmlOptions,
 ) {
@@ -267,7 +318,19 @@ fn emit_paragraph_content(
             _ => {}
         }
 
-        emit_run(out, run, images, options);
+        emit_run(
+            out,
+            run,
+            styles,
+            images,
+            hyperlink_urls,
+            options,
+            FieldContext {
+                prepared: false,
+                properties: None,
+                enclosing_link: current_link,
+            },
+        );
     }
 
     // Close any open link
@@ -276,17 +339,137 @@ fn emit_paragraph_content(
     }
 }
 
+/// Inherited state for the current Field result, scoped to its actual caller.
+#[derive(Clone, Copy)]
+struct FieldContext<'a> {
+    prepared: bool,
+    properties: Option<&'a CT_RPr>,
+    enclosing_link: Option<&'a str>,
+}
+
 /// Emit a single run.
 fn emit_run(
     out: &mut String,
     run: &CT_R,
-    images: &HashMap<String, ImageData>,
+    styles: &CT_Styles,
+    images: &mut InlineImageEncoding<'_>,
+    hyperlink_urls: &HashMap<String, String>,
     options: &HtmlOptions,
+    context: FieldContext<'_>,
 ) {
-    let tags = css::run_tags(run.properties.as_ref());
-    let style = css::run_style(run.properties.as_ref());
+    let properties = match (context.properties, run.properties.as_ref()) {
+        (Some(parent), Some(child)) => {
+            let mut effective = parent.clone();
+            effective.merge_from(child);
+            Cow::Owned(effective)
+        }
+        (_, Some(child)) => Cow::Borrowed(child),
+        (Some(parent), None) => Cow::Borrowed(parent),
+        (None, None) => Cow::Owned(CT_RPr::default()),
+    };
+    let mut wrappers = None;
+    for content in &run.content {
+        if let RunContent::Field(field) = content {
+            if let Some((tags, has_style)) = wrappers.take() {
+                emit_run_end(out, tags, has_style);
+            }
+            let prepared = (!context.prepared)
+                .then(|| prepare_field_display(field))
+                .flatten();
+            let selected = if context.prepared {
+                Some(field)
+            } else {
+                prepared.as_ref()
+            };
+            let field_context = FieldContext {
+                prepared: true,
+                properties: Some(&properties),
+                enclosing_link: context.enclosing_link,
+            };
+            if !selected.is_some_and(|selected| {
+                emit_prepared_field(
+                    out,
+                    selected,
+                    styles,
+                    images,
+                    hyperlink_urls,
+                    options,
+                    field_context,
+                )
+            }) {
+                for (text, child_properties, _) in field.effective_display_field_segments() {
+                    let mut effective = properties.as_ref().clone();
+                    if let Some(child_properties) = child_properties {
+                        effective.merge_from(child_properties);
+                    }
+                    emit_field_display(out, &text, Some(&effective));
+                }
+            }
+            continue;
+        }
+        if wrappers.is_none() {
+            wrappers = Some(emit_run_start(out, Some(&properties)));
+        }
+        match content {
+            RunContent::DeletedText(_) if context.prepared => {}
+            RunContent::Text(t) | RunContent::DeletedText(t) => {
+                if context.prepared {
+                    emit_field_display(out, &t.text, None);
+                } else {
+                    out.push_str(&escape_html(&t.text));
+                }
+            }
+            RunContent::Tab => {
+                out.push_str("&emsp;");
+            }
+            RunContent::Break(bt) => match bt {
+                BreakType::Line => out.push_str("<br>"),
+                BreakType::Page => out.push_str("<hr>"),
+                BreakType::Column => out.push_str("<br>"),
+            },
+            RunContent::Drawing(drawing) => {
+                if options.inline_images {
+                    // Try to find image data
+                    let embed_id = drawing
+                        .inline
+                        .as_ref()
+                        .map(|i| i.embed_id.as_str())
+                        .or_else(|| drawing.anchor.as_ref().map(|a| a.embed_id.as_str()));
 
-    // Open semantic tags
+                    if let Some(eid) = embed_id
+                        && let Some((img_data, base64)) = images.image(eid)
+                    {
+                        emit_image(out, img_data, &base64);
+                    }
+                }
+            }
+            RunContent::Field(_) => unreachable!("Field dispatched before run wrappers"),
+            // A symbol is font-encoded rather than Unicode, so there is no
+            // portable HTML spelling for it.
+            RunContent::Symbol { .. } => {}
+            RunContent::SpecialCharacter(character) => match character {
+                SpecialCharacter::CarriageReturn => out.push_str("<br>"),
+                SpecialCharacter::NoBreakHyphen => out.push_str("&#8209;"),
+                SpecialCharacter::SoftHyphen => out.push_str("&shy;"),
+                SpecialCharacter::PositionalTab { .. } => out.push_str("&emsp;"),
+            },
+            RunContent::FootnoteRef { .. }
+            | RunContent::EndnoteRef { .. }
+            | RunContent::CommentReference { .. } => {}
+        }
+    }
+
+    if run.content.is_empty() {
+        wrappers = Some(emit_run_start(out, Some(&properties)));
+    }
+    if let Some((tags, has_style)) = wrappers {
+        emit_run_end(out, tags, has_style);
+    }
+}
+
+fn emit_run_start(out: &mut String, properties: Option<&CT_RPr>) -> (css::RunTags, bool) {
+    let tags = css::run_tags(properties);
+    let style = css::run_style(properties);
     let has_style = !style.is_empty();
     if has_style {
         out.push_str(&format!("<span style=\"{}\">", escape_html_attr(&style)));
@@ -310,57 +493,10 @@ fn emit_run(
         out.push_str("<sub>");
     }
 
-    // Emit content
-    for content in &run.content {
-        match content {
-            RunContent::Text(t) | RunContent::DeletedText(t) => {
-                out.push_str(&escape_html(&t.text));
-            }
-            RunContent::Tab => {
-                out.push_str("&emsp;");
-            }
-            RunContent::Break(bt) => match bt {
-                BreakType::Line => out.push_str("<br>"),
-                BreakType::Page => out.push_str("<hr>"),
-                BreakType::Column => out.push_str("<br>"),
-            },
-            RunContent::Drawing(drawing) => {
-                if options.inline_images {
-                    // Try to find image data
-                    let embed_id = drawing
-                        .inline
-                        .as_ref()
-                        .map(|i| i.embed_id.as_str())
-                        .or_else(|| drawing.anchor.as_ref().map(|a| a.embed_id.as_str()));
+    (tags, has_style)
+}
 
-                    if let Some(eid) = embed_id
-                        && let Some(img_data) = images.get(eid)
-                    {
-                        emit_image(out, img_data);
-                    }
-                }
-            }
-            RunContent::Field(field) => {
-                for (text, properties) in field.cached_display_segments() {
-                    emit_field_display(out, text, properties);
-                }
-            }
-            // A symbol is font-encoded rather than Unicode, so there is no
-            // portable HTML spelling for it.
-            RunContent::Symbol { .. } => {}
-            RunContent::SpecialCharacter(character) => match character {
-                SpecialCharacter::CarriageReturn => out.push_str("<br>"),
-                SpecialCharacter::NoBreakHyphen => out.push_str("&#8209;"),
-                SpecialCharacter::SoftHyphen => out.push_str("&shy;"),
-                SpecialCharacter::PositionalTab { .. } => out.push_str("&emsp;"),
-            },
-            RunContent::FootnoteRef { .. }
-            | RunContent::EndnoteRef { .. }
-            | RunContent::CommentReference { .. } => {}
-        }
-    }
-
-    // Close semantic tags (reverse order)
+fn emit_run_end(out: &mut String, tags: css::RunTags, has_style: bool) {
     if tags.subscript {
         out.push_str("</sub>");
     }
@@ -384,30 +520,94 @@ fn emit_run(
     }
 }
 
+fn emit_prepared_field(
+    out: &mut String,
+    field: &Field,
+    styles: &CT_Styles,
+    images: &mut InlineImageEncoding<'_>,
+    hyperlink_urls: &HashMap<String, String>,
+    options: &HtmlOptions,
+    context: FieldContext<'_>,
+) -> bool {
+    let owner = match field.cached_result_owner_projection() {
+        Ok(owner) => owner,
+        Err(_) => return false,
+    };
+    let view = owner
+        .as_ref()
+        .map(|owner| owner.accepted_view_with_field_owners().0);
+    let (runs, hyperlinks) = if let Some(view) = &view {
+        let paths = view.accepted_run_paths();
+        let Some(runs) = paths
+            .iter()
+            .map(|path| view.accepted_run(path))
+            .collect::<Option<Vec<_>>>()
+        else {
+            return false;
+        };
+        (runs, view.hyperlinks.as_slice())
+    } else {
+        let Some(runs) = field.cached_result_runs() else {
+            return false;
+        };
+        if field.cached_result != field.effective_display() {
+            return false;
+        }
+        (runs.iter().collect(), &[][..])
+    };
+    let mut current_link = None;
+    let mut emitted = String::new();
+    for (index, run) in runs.into_iter().enumerate() {
+        let link = context
+            .enclosing_link
+            .is_none()
+            .then(|| {
+                hyperlinks.iter().find_map(|link| {
+                    (link.run_start <= index && index < link.run_end)
+                        .then_some(link.rel_id.as_ref())
+                        .flatten()
+                        .and_then(|id| hyperlink_urls.get(id))
+                        .map(String::as_str)
+                        .and_then(safe_url)
+                })
+            })
+            .flatten();
+        emitted.clear();
+        emit_run(
+            &mut emitted,
+            run,
+            styles,
+            images,
+            hyperlink_urls,
+            options,
+            FieldContext {
+                prepared: true,
+                properties: context.properties,
+                enclosing_link: context.enclosing_link.or(link),
+            },
+        );
+        if emitted.is_empty() {
+            continue;
+        }
+        if link != current_link {
+            if current_link.is_some() {
+                out.push_str("</a>");
+            }
+            if let Some(link) = link {
+                out.push_str(&format!("<a href=\"{}\">", escape_html_attr(link)));
+            }
+            current_link = link;
+        }
+        out.push_str(&emitted);
+    }
+    if current_link.is_some() {
+        out.push_str("</a>");
+    }
+    true
+}
+
 fn emit_field_display(out: &mut String, text: &str, properties: Option<&CT_RPr>) {
-    let tags = css::run_tags(properties);
-    let style = css::run_style(properties);
-    if !style.is_empty() {
-        out.push_str(&format!("<span style=\"{}\">", escape_html_attr(&style)));
-    }
-    if tags.bold {
-        out.push_str("<strong>");
-    }
-    if tags.italic {
-        out.push_str("<em>");
-    }
-    if tags.underline {
-        out.push_str("<u>");
-    }
-    if tags.strike {
-        out.push_str("<s>");
-    }
-    if tags.superscript {
-        out.push_str("<sup>");
-    }
-    if tags.subscript {
-        out.push_str("<sub>");
-    }
+    let (tags, has_style) = emit_run_start(out, properties);
     for character in text.chars() {
         match character {
             '\t' => out.push_str("&emsp;"),
@@ -416,32 +616,11 @@ fn emit_field_display(out: &mut String, text: &str, properties: Option<&CT_RPr>)
             character => out.push_str(&escape_html(&character.to_string())),
         }
     }
-    if tags.subscript {
-        out.push_str("</sub>");
-    }
-    if tags.superscript {
-        out.push_str("</sup>");
-    }
-    if tags.strike {
-        out.push_str("</s>");
-    }
-    if tags.underline {
-        out.push_str("</u>");
-    }
-    if tags.italic {
-        out.push_str("</em>");
-    }
-    if tags.bold {
-        out.push_str("</strong>");
-    }
-    if !style.is_empty() {
-        out.push_str("</span>");
-    }
+    emit_run_end(out, tags, has_style);
 }
 
 /// Emit an inline image as a base64 data URI.
-fn emit_image(out: &mut String, img: &ImageData) {
-    let base64 = base64_encode(&img.data);
+fn emit_image(out: &mut String, img: &ImageData, base64: &str) {
     // `content_type` is a public field, so it is not necessarily one of the
     // literals rdocx derives from the part name.
     out.push_str(&format!(
@@ -456,7 +635,7 @@ fn emit_table(
     out: &mut String,
     tbl: &CT_Tbl,
     styles: &CT_Styles,
-    images: &HashMap<String, ImageData>,
+    images: &mut InlineImageEncoding<'_>,
     hyperlink_urls: &HashMap<String, String>,
     options: &HtmlOptions,
 ) {
@@ -611,8 +790,49 @@ fn count_vmerge_span(rows_below: &[&CT_Row], col_idx: usize) -> u32 {
     span
 }
 
+/// One public operation's base64 text per demanded image-map row. Each row
+/// is selected from the operation's immutable input map, so its key cannot
+/// resolve to other bytes while the owner lives.
+pub(crate) struct InlineImageEncoding<'a> {
+    images: &'a HashMap<String, ImageData>,
+    encoded: HashMap<&'a str, String>,
+}
+
+impl<'a> InlineImageEncoding<'a> {
+    pub(crate) fn new(images: &'a HashMap<String, ImageData>) -> Self {
+        Self {
+            images,
+            encoded: HashMap::new(),
+        }
+    }
+
+    /// The selected row and its base64 text, encoded on first demand. A
+    /// declined optional reservation returns the produced text unstored.
+    pub(crate) fn image<'m>(
+        &'m mut self,
+        relationship: &str,
+    ) -> Option<(&'a ImageData, Cow<'m, str>)> {
+        let (key, image) = self.images.get_key_value(relationship)?;
+        if self.encoded.contains_key(key.as_str()) {
+            return Some((image, Cow::Borrowed(self.encoded[key.as_str()].as_str())));
+        }
+        let text = base64_encode(&image.data);
+        #[cfg(test)]
+        let declined = crate::tests::FX301_DECLINE_ENCODING_RESERVE.with(std::cell::Cell::get);
+        #[cfg(not(test))]
+        let declined = false;
+        if declined || self.encoded.try_reserve(1).is_err() {
+            return Some((image, Cow::Owned(text)));
+        }
+        let stored = self.encoded.entry(key.as_str()).or_insert(text);
+        Some((image, Cow::Borrowed(stored.as_str())))
+    }
+}
+
 /// Simple base64 encoding.
 pub(crate) fn base64_encode(data: &[u8]) -> String {
+    #[cfg(test)]
+    crate::tests::FX301_BASE64_ENCODED_BYTES.with(|bytes| bytes.set(bytes.get() + data.len()));
     const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
     let mut result = String::with_capacity(data.len().div_ceil(3) * 4);

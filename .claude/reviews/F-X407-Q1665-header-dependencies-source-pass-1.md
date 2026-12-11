@@ -1,0 +1,17 @@
+# F-X407 Q1665 Header dependency consumer source pass 1
+
+Independent bounded review. Defects: 0. Smells: 0. Nitpicks: 0.
+
+I authored neither this consumer correction nor the Q1665 contract adoption. This review covers the changed existing helper, its single call rename and the bounded plan amendment. It does not reapprove the entire F407 implementation or qualify an unexecuted regression.
+
+Authenticated all12 payloads of manifest `26fc623e560c726f5a717369f8b57e9e60fc7792eb563903ed004f82baff3e22` and handover `40a474553aeb9e2f0d095a4d657b85064bdb6983d26036b558c10e9bde6c9b0e`. Actual worker document is `96f53319948e733a396f6763cf51a5c046db458e9b2127030d353cecb3c5f11b`, progress6d540132. All7463 tracked entries,355 source entries and30 configuration entries match the sealed maps. Base is4d6d9eba52ef01de846cbcc797429a4b286a7ede. Current governing plan is `1b7be90011986966a20d9d6dfa22888cd5a775c71e7e102a2679a8243f148b4d`.
+
+Removing the changed helper and reversing its single call rename recovers the predecessor document exactly. Thus shipping code, original F40728, Python8, other helpers and fixture constructors are unchanged. The donor Header, style and numbering input construction remains exact, including original ID23 and decimal/%1. definitions. Donor serialization custody remains asserted after saved/reopened checks. See worker `crates/rdocx/src/document.rs:63057`, `:63812`, `:63907` and `:64117`, and packet `OWNED.diff:1`.
+
+The replacement expectation follows completed F380 behavior rather than an observed output. The public General entry passes false for source-owned numbering at worker `crates/rdocx/src/document.rs:43438`. The selected Header/Footer suffix discovers definitions from its actual owner XML after completed P at worker `crates/rdocx/src/field.rs:8708`. The unchanged fixture's selected body has no numbering reference, and the host has no numbering part or F378HeaderOnly style. The new preconditions make those assumptions explicit at worker `crates/rdocx/src/document.rs:63840`.
+
+An absent destination style takes the identity-map branch at worker `crates/rdocx/src/field.rs:10722`. With no existing host numbering or earlier selected-body numbering allocation, the existing independent allocator floors yield abstract0 and instance1 at worker `crates/rdocx/src/document.rs:7484`, `:7488` and `:54824`. The suffix uses those allocators and installs the selected original definitions at worker `crates/rdocx/src/field.rs:8841` and worker `crates/rdocx/src/document.rs:54913`. The test checks the actual maps, Header pStyle/numId and saved/reopened numbering keys, abstract link, decimal format and level text, not merely successful import. See worker `crates/rdocx/src/document.rs:63850` through `:63906`.
+
+The Q1665 amendment changes only the obsolete Header dependency exclusion to the current provider contract. It expressly preserves fixtures, unrelated owners, original test banks, import policy and hash baselines, and retains independent assessment plus affected execution as obligations. See `.claude/plans/F-X407-design.md:299`. It is consistent with the actual completed-P then selected-Header suffix implementation and does not broaden Source authority or claim feature completion.
+
+No source, progress, runtime or Cargo changes occurred. The historical legacy32 failure remains a predecessor outcome. Fresh affected regression, full working/scoped qualification and final riders remain pending. Review END.

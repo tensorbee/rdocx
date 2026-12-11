@@ -29,6 +29,282 @@ from scripts import install_pinned_poppler
 from scripts import sprint_workflow as workflow
 
 
+# The finite F295 LOCAL roster. Catalogue timing selectors remain separate.
+F295_LOCAL_NATIVE = {
+    "rdocx": (
+        "document::tests::body_lookup_work_is_linear_at_250_and_1000",
+        "document::tests::staging_reads_only_the_main_part_blocks_an_edit_changes",
+        "document::tests::fx237_table_cell_snapshots_scan_each_source_and_visit_each_cell_once",
+        "document::tests::issue389_local_edits_do_not_scale_with_unrelated_package",
+        "document::tests::issue437_direct_cell_edit_publishes_once_and_roundtrips",
+        "document::tests::issue437_unqualified_cell_candidate_matches_checked_legacy_policy",
+        "document::tests::issue437_styles_copy_on_write_and_same_bytes_replacement",
+        "document::tests::fx211_selected_run_xml_replaces_checked_existing_owner_atomically",
+        "document::tests::f295_f302_body_replacement_counts_real_paragraph_work",
+        "document::tests::f295_whole_model_clone_counts_actual_typed_copies",
+        "document::tests::f295_scalar_cell_preparation_observes_real_work",
+        "document::tests::f295_real_registry_rescan_exceeds_existing_owner_budget",
+        "document::tests::f295_word_part_parser_units_keep_real_failures",
+    ),
+    "rdocx-oxml": (
+        "placeholder::tests::f295_f302_literal_miss_work_after_admission",
+        "placeholder::tests::f295_f302_literal_forward_hit_payloads",
+        "placeholder::tests::f295_f302_literal_fallback_keeps_old_work",
+        "placeholder::tests::f295_f302_real_extra_map_exceeds_zero_map_allowance",
+        "document::tests::f295_whole_writer_callee_units_are_not_site_markers",
+    ),
+    "rpptx": (
+        "issue389_local_edits_do_not_scale_with_unrelated_package",
+        "write_tests::commit_counters_follow_real_work",
+        "write_tests::f295_presentation_clone_counts_real_callee_work",
+        "write_tests::f295_complete_part_parser_units_keep_real_failures",
+    ),
+    "oxml-opc": (
+        "package::tests::f295_package_clone_counts_real_callee_work",
+        "package::tests::f295_package_work_counts_real_read_write_and_preflight_refusal",
+        "package::tests::f295_metadata_parser_units_keep_real_failures",
+    ),
+}
+F295_LOCAL_BINDING = {"rdocx-py": (
+    "document::issue398_read_handles_visit_only_the_selected_owner_after_open",
+    "document::fx237_revision_route_work_is_linear",
+    "document::fx283_first_properties_relocate_held_paragraphs_and_text_retires_descendants",
+    "document::fx283_empty_cell_birth_and_refused_commit_publish_atomically",
+)}
+F295_LOCAL_INSTALLED = (
+    "test_issue403_shape_edits_do_the_same_inventory_work_at_n_and_4n_slides",
+    "test_issue403_package_edits_do_the_same_commit_work_at_n_and_4n_slides",
+)
+
+
+def f295_validate_selected_outcomes(expected, actual):
+    """Accept exact selected execution rows only, with real child and semantic success."""
+    if len(expected) != len(set(expected)) or len(actual) != len(expected):
+        raise ValueError("F295 selected membership is incomplete or duplicated")
+    names = [row["name"] for row in actual]
+    if len(names) != len(set(names)) or set(names) != set(expected):
+        raise ValueError("F295 selected membership differs")
+    for row in actual:
+        if type(row.get("actual_exit")) is not int or row["actual_exit"] != 0 or row.get("skipped") or not row.get("one_pass_summary"):
+            raise ValueError("F295 required member failed or skipped")
+        for key in ("producer_exit", "producer_pid", "child_pid", "artifact_sha256", "source_sha256", "argv", "stdout_sha256", "stderr_sha256"):
+            if key not in row or row[key] is None:
+                raise ValueError("F295 missing actual producer/member custody")
+        if type(row["producer_exit"]) is not int or row["producer_exit"] != 0 or any(type(row[key]) is not int or row[key] <= 0 for key in ("producer_pid", "child_pid")):
+            raise ValueError("F295 invalid successful producer/member identity")
+        for key in ("artifact_sha256", "source_sha256", "stdout_sha256", "stderr_sha256"):
+            if not re.fullmatch(r"[0-9a-f]{64}", row[key]):
+                raise ValueError("F295 invalid digest")
+        if not isinstance(row["argv"], list) or not row["argv"]:
+            raise ValueError("F295 missing actual argv")
+
+
+def f295_workspace_outcomes(expected, text, custody):
+    """Join real unfiltered workspace PASS outcomes to the selected Native roster."""
+    outcomes = []
+    for name in expected:
+        matches = re.findall(r"^test " + re.escape(name) + r" \.\.\. (ok|FAILED|ignored[^\n]*)$", text, re.MULTILINE)
+        if len(matches) != 1:
+            raise ValueError("F295 workspace required member absent or duplicated")
+        outcomes.append(dict(custody, name=name, skipped=matches[0].startswith("ignored"), one_pass_summary=matches[0] == "ok"))
+    f295_validate_selected_outcomes(expected, outcomes)
+    return outcomes
+
+
+def f295_cargo_members(lane, workspace_argv=None):
+    """Bind Native workspace outcomes and the separate embedded binding controls."""
+    if lane not in ("native", "native-workspace", "binding"):
+        raise ValueError("unknown F295 LOCAL producer")
+    if "FX237_PROFILE_INPUT" in os.environ:
+        raise ValueError("F295 count producer cannot select the optional clock branch")
+    roster = F295_LOCAL_BINDING if lane == "binding" else F295_LOCAL_NATIVE
+    root = workflow.REPO
+    output = Path(os.environ["RUNNER_TEMP"]) / ("f295-" + lane)
+    output.mkdir()
+    rows = []
+    source_files = subprocess.check_output(["git", "ls-files"], cwd=root, text=True).splitlines()
+    source = {name: hashlib.sha256((root / name).read_bytes()).hexdigest() for name in source_files}
+    source_digest = hashlib.sha256(json.dumps(source, sort_keys=True).encode()).hexdigest()
+    def persist_rows():
+        temporary = output / "RESULTS.next"
+        temporary.write_text(json.dumps(rows, indent=2) + "\n")
+        temporary.replace(output / "RESULTS.json")
+    def child(name, argv):
+        stdout, stderr = output / (name + ".stdout"), output / (name + ".stderr")
+        row = {"name": name, "argv": argv, "stdout": str(stdout), "stderr": str(stderr)}
+        with stdout.open("xb") as out, stderr.open("xb") as err:
+            process = subprocess.Popen(argv, cwd=root, stdout=out, stderr=err, start_new_session=True)
+            row["child_pid"] = process.pid
+            try:
+                process.wait()
+            finally:
+                if process.poll() is None:
+                    import signal
+                    try:
+                        os.killpg(process.pid, signal.SIGTERM)
+                    except ProcessLookupError:
+                        pass
+                    try:
+                        process.wait(timeout=5)
+                    except subprocess.TimeoutExpired:
+                        try:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+                        process.wait()
+                row["actual_exit"] = process.returncode
+                rows.append(row)
+                # Actual wait/paths survive interruption before all enrichment.
+                persist_rows()
+        # The actual completed child is durable before hashes or postguards.
+        row["stdout_sha256"] = hashlib.sha256(stdout.read_bytes()).hexdigest()
+        row["stderr_sha256"] = hashlib.sha256(stderr.read_bytes()).hexdigest()
+        persist_rows()
+        if row["actual_exit"] != 0:
+            raise RuntimeError("F295 child failed: " + name)
+        if any(hashlib.sha256((root / name).read_bytes()).hexdigest() != digest for name, digest in source.items()):
+            raise RuntimeError("F295 producer source changed")
+        return row
+    argv = ["cargo", "test", "--locked", "--all-features", "--lib", "--no-run", "--message-format=json"]
+    # The binding producer deliberately has extension-module OFF.
+    if lane == "binding":
+        argv.remove("--all-features")
+    for crate in roster:
+        argv += ["-p", crate]
+    if lane == "native-workspace":
+        required = ["cargo", "test", "--workspace", "--all-features", "--exclude", "rdocx-py", "--exclude", "rpptx-py", "--message-format=json", "--", "--color", "never"]
+        if workspace_argv != required:
+            raise ValueError("F295 workspace execution changed or filtered")
+        previous = output.parent / "f295-native"
+        if json.loads((previous / "SOURCE.json").read_text()) != source:
+            raise ValueError("F295 Native collection source changed before workspace")
+        prior = json.loads((previous / "ARTIFACTS.json").read_text())
+        if set(prior) != set(roster) or any(hashlib.sha256(Path(value["f295_retained"]["path"]).read_bytes()).hexdigest() != value["f295_retained"]["sha256"] for value in prior.values()):
+            raise ValueError("F295 prior Native collection artifact changed")
+        argv = required
+    elif workspace_argv is not None:
+        raise ValueError("unexpected F295 workspace arguments")
+    build = child("workspace" if lane == "native-workspace" else "build", argv)
+    artifacts = {}
+    for line in Path(build["stdout"]).read_text().splitlines():
+        if not line.startswith("{"):
+            continue
+        item = json.loads(line)
+        if item.get("reason") != "compiler-artifact" or not item.get("executable") or not item["profile"]["test"]:
+            continue
+        crate = Path(item["manifest_path"]).parent.name
+        if crate in roster and Path(item["target"]["src_path"]).resolve() == root / "crates" / crate / "src/lib.rs":
+            if crate in artifacts or not item["profile"]["debug_assertions"] or "extension-module" in item["features"]:
+                raise ValueError("F295 wrong or duplicate test producer")
+            artifacts[crate] = item
+    if set(artifacts) != set(roster):
+        raise ValueError("F295 producer omitted a required crate")
+    outcomes = []
+    for crate, expected in roster.items():
+        artifact = Path(artifacts[crate]["executable"])
+        retained = output / (crate + "-libtest")
+        retained.write_bytes(artifact.read_bytes())
+        artifact_sha = hashlib.sha256(retained.read_bytes()).hexdigest()
+        artifacts[crate]["f295_retained"] = {"path": str(retained), "sha256": artifact_sha}
+        (output / "ARTIFACTS.json").write_text(json.dumps(artifacts, indent=2) + "\n")
+        listed = child(crate + "-list", [str(artifact), "--list"])
+        names = [line[:-6] for line in Path(listed["stdout"]).read_text().splitlines() if line.endswith(": test")]
+        if any(names.count(name) != 1 for name in expected):
+            raise ValueError("F295 exact test member absent or duplicated")
+        if lane == "native-workspace":
+            custody = dict(build, producer_exit=build["actual_exit"], producer_pid=build["child_pid"], artifact_sha256=artifact_sha, source_sha256=source_digest)
+            outcomes.extend(f295_workspace_outcomes(expected, Path(build["stdout"]).read_text(), custody))
+        if lane == "binding":
+            for index, name in enumerate(expected):
+                row = child(crate + "-case-" + str(index), [str(artifact), name, "--exact", "--nocapture"])
+                text = Path(row["stdout"]).read_text()
+                row = dict(row, name=name, producer_exit=build["actual_exit"], producer_pid=build["child_pid"], artifact_sha256=artifact_sha, source_sha256=source_digest, skipped="ignored" in text and "1 ignored" in text, one_pass_summary="1 passed; 0 failed; 0 ignored" in text)
+                outcomes.append(row)
+                f295_validate_selected_outcomes(expected[:index + 1], outcomes)
+                if hashlib.sha256(artifact.read_bytes()).hexdigest() != artifact_sha:
+                    raise ValueError("F295 executed artifact changed")
+    if lane != "native":
+        f295_validate_selected_outcomes([name for members in roster.values() for name in members], outcomes)
+    (output / "SOURCE.json").write_text(json.dumps(source, indent=2) + "\n")
+    (output / "ARTIFACTS.json").write_text(json.dumps(artifacts, indent=2) + "\n")
+    (output / "OUTCOMES.json").write_text(json.dumps(outcomes, indent=2) + "\n")
+
+
+def f295_installed_members(junit):
+    """Inspect the already executed full-suite JUnit, without another product call."""
+    import xml.etree.ElementTree as ET
+    cases = ET.parse(junit).getroot().iter("testcase")
+    selected = [case for case in cases if case.get("name") in F295_LOCAL_INSTALLED]
+    if sorted(case.get("name") for case in selected) != sorted(F295_LOCAL_INSTALLED):
+        raise ValueError("F295 installed selected member absent or duplicated")
+    if any(case.find(tag) is not None for case in selected for tag in ("skipped", "failure", "error")):
+        raise ValueError("F295 installed selected member did not pass")
+
+
+def f295_validate_final_growth_members(expected, rows):
+    """Require complete raw original membership without classifying a numeric pass."""
+    names = [row["nodeid"] for row in rows]
+    if len(names) != len(set(names)) or set(names) != set(expected):
+        raise ValueError("F295 original final growth report is incomplete")
+    for row in rows:
+        if row.get("phase") != "call" or row.get("outcome") not in ("passed", "failed"):
+            raise ValueError("F295 original final call outcome is missing or skipped")
+        if not row.get("source_sha256") or not row.get("artifact_sha256"):
+            raise ValueError("F295 original final source/artifact custody is missing")
+    # Original numeric predicates, cohorts and classification remain authoritative.
+    # A complete report can contain real failures and is not acceptance by itself.
+
+
+
+def f295_catalogue_contract(family, text):
+    """Validate tracked original recipe AST and exact ordered IDs without importing it."""
+    import ast
+    expected = {
+        "word": (252, "6f1e691d772af9a79bde338d267ec6301f38467529b307d6a36a650c3d9892a4", "3d2331caae03dcb267a07405417f71b5b468b16f16c8cccf722032349cb16119"),
+        "ppt": (248, "a0ce5063c5d11ed07fefe49a1f574f9729f82f66b9bed8e324341fd1804de49e", "09b7d8c6a5be5ee7378f9a8176a5d4da43b9deb23dbea57aa6e0f19d2b0d61bd"),
+    }
+    count, key_hash, recipe_hash = expected[family]
+    begin = "# F295_" + family.upper() + "_CATALOGUE_BEGIN\n"
+    end = "# F295_" + family.upper() + "_CATALOGUE_END\n"
+    if text.count(begin) != 1 or text.count(end) != 1:
+        raise ValueError("F295 catalogue source envelope is missing or duplicated")
+    code = text.split(begin, 1)[1].split(end, 1)[0]
+    tree = ast.parse(code)
+    # Python 3.13 omits empty fields from ast.dump by default. show_empty keeps
+    # the pinned 3.12 dump on every supported interpreter.
+    dump_options = {"show_empty": True} if sys.version_info >= (3, 13) else {}
+    dump = ast.dump(tree, include_attributes=False, **dump_options)
+    if hashlib.sha256(dump.encode()).hexdigest() != recipe_hash:
+        raise ValueError("F295 original recipe/helper/protocol AST changed")
+    prefix = "_f295_" + family + "_"
+    names = (prefix + "TIMED", prefix + "READS_TIMED")
+    keys = []
+    def literal_key(node, values):
+        if isinstance(node, ast.Constant): return node.value
+        if isinstance(node, ast.Name): return values[node.id]
+        if isinstance(node, ast.JoinedStr):
+            return "".join(str(literal_key(value.value, values)) if isinstance(value, ast.FormattedValue) else value.value for value in node.values)
+        raise ValueError("unsupported F295 original key producer")
+    for node in tree.body:
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict):
+            if any(isinstance(target, ast.Name) and target.id in names for target in node.targets):
+                keys.extend(ast.literal_eval(key) for key in node.value.keys)
+        if isinstance(node, ast.For) and isinstance(node.target, ast.Name):
+            for assignment in node.body:
+                if isinstance(assignment, ast.Assign):
+                    for target in assignment.targets:
+                        if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name) and target.value.id == names[0]:
+                            for value in ast.literal_eval(node.iter):
+                                keys.append(literal_key(target.slice, {node.target.id: value}))
+    if len(keys) != count or len(keys) != len(set(keys)) or hashlib.sha256(json.dumps(keys, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest() != key_hash:
+        raise ValueError("F295 original ordered catalogue IDs changed")
+    for name in ("test_f295_original_" + family + "_scaling", "test_f295_original_" + family + "_surface_audit"):
+        selected = [node for node in tree.body if isinstance(node, ast.FunctionDef) and node.name == name]
+        if len(selected) != 1 or not any(isinstance(tag, ast.Attribute) and tag.attr == "f295_final_growth" for tag in selected[0].decorator_list):
+            raise ValueError("F295 final growth/audit selector changed")
+    return keys
+
+
 class SprintWorkflowTests(unittest.TestCase):
 
     def assert_semver_ci_signer_write_scope(self, ci):
@@ -980,6 +1256,13 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertEqual(hashlib.sha256(published).hexdigest(),
                          "50b3e43c22f44f276537eea506b1e40136945fb8f9228d64a4bf50f5d4c244f8")
 
+    def test_s961_release_notes_preserve_published_v0170_history(self) -> None:
+        # Immutable published v0.17.0 suffix at eb980e94c, including both families.
+        changelog = (workflow.REPO / "CHANGELOG.md").read_bytes()
+        published = changelog[changelog.index(b"## v0.17.0\n"):]
+        self.assertEqual(hashlib.sha256(published).hexdigest(),
+                         "ba85e5a908604fbc2a88904d097f4f52e24dc859cc0208429519717e5e9b5195")
+
     def test_s96_release_notes_keep_exact_family_contribution_inventory(self) -> None:
         changelog = (workflow.REPO / "CHANGELOG.md").read_text()
         for tag, issues, pulls, users in (
@@ -1281,17 +1564,36 @@ class SprintWorkflowTests(unittest.TestCase):
     )
 
     def yaml_block(self, source: str, header: str) -> str:
+        """Return the header line and every line YAML nests under it.
+
+        The block ends at the first later line, other than a blank or comment
+        line, indented no deeper than the header. A comment line never ends a
+        block, because YAML gives it no structure. A run of comment lines at
+        or above the header's indentation directly before that end belongs to
+        what follows, so it and anything after it are left out, which keeps
+        every block that has no such comment followed by deeper content
+        exactly as before.
+        """
         lines = source.splitlines()
         matches = [index for index, line in enumerate(lines) if line == header]
         self.assertEqual(len(matches), 1, header)
         start = matches[0]
         indentation = len(header) - len(header.lstrip())
         end = len(lines)
+        trailing = None
         for index in range(start + 1, len(lines)):
             line = lines[index]
-            if line.strip() and len(line) - len(line.lstrip()) <= indentation:
+            stripped = line.strip()
+            shallow = stripped and len(line) - len(line.lstrip()) <= indentation
+            if shallow and not stripped.startswith("#"):
                 end = index
                 break
+            if shallow and trailing is None:
+                trailing = index
+            elif stripped and not shallow and not stripped.startswith("#"):
+                trailing = None
+        if trailing is not None:
+            end = trailing
         return "\n".join(lines[start:end]) + "\n"
 
     def yaml_step(self, job: str, name: str) -> str:
@@ -1509,8 +1811,13 @@ class SprintWorkflowTests(unittest.TestCase):
                 "OWNER_RESULT": "skipped",
                 "F283_REQUESTED": "false",
                 "F283_RESULT": "skipped",
+                "F285_REQUESTED": "false",
+                "F285_RESULT": "skipped",
+                "SPRINT_PUBLICATION_REQUIRED": "false",
+                "SPRINT_PUBLICATION_RESULT": "skipped",
                 "EVENT_NAME": event_name,
                 "CHANGES_RESULT": changes_result,
+                **{f"{key}_RESULT": "success" for key in self.F332_UNFILTERED},
             }
         )
         for job in (
@@ -1769,6 +2076,7 @@ class SprintWorkflowTests(unittest.TestCase):
             with self.subTest(normal_check=key):
                 self.assertNotEqual(run(dict(env, **{key: 'failure'})), 0)
         self.assertNotEqual(run(dict(env, TEST_SELECTED='true', TEST_RESULT='failure')), 0)
+        self.assertNotEqual(run(dict(env, F285_REQUESTED='true', F285_RESULT='success')), 0)
         owner = self.ci_gate_environment(selected={}, results={}, changes_result='skipped', event_name='workflow_dispatch')
         owner.update(OWNER_MODE='true', OWNER_RESULT='success')
         for key in ('NO_DEFAULT_FEATURES', 'RELEASE_REGRESSIONS', 'CLIPPY', 'FMT', 'DOC', 'PACKAGE_OXML_LAYOUT'):
@@ -1778,6 +2086,7 @@ class SprintWorkflowTests(unittest.TestCase):
         for result in ('success', 'failure', 'cancelled', 'skipped', ''):
             with self.subTest(conflicting_modes_result=result):
                 self.assertNotEqual(run(dict(owner, F283_REQUESTED='true', F283_RESULT=result)), 0)
+                self.assertNotEqual(run(dict(owner, F285_REQUESTED='true', F285_RESULT=result)), 0)
 
     def test_f283_optional_job_is_an_unconditional_gate_dependency(self):
         ci = (workflow.REPO / '.github/workflows/ci.yml').read_text()
@@ -1929,6 +2238,223 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertFalse((root / 'request.json').exists())
             self.assertFalse((root / 'request.json.partial').exists())
 
+    def test_f285_hosted_offline_admits_only_missing_locked_cache_diagnostics(self):
+        from scripts import benchmark_f283
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory).resolve()
+            (source / 'crates/oxml-core').mkdir(parents=True)
+            (source / 'crates/oxml-core/Cargo.toml').write_text('[package]\n')
+            registry = 'registry+https://github.com/rust-lang/crates.io-index'
+            lock = [{'name': 'oxml-core', 'version': '0.15.0'},
+                    {'name': 'quick-xml', 'version': '0.39.2', 'source': registry}]
+            member = source / 'crates/oxml-core'
+            cold = ('error: no matching package named `quick-xml` found\n'
+                    'location searched: crates.io index\n'
+                    f'required by package `oxml-core v0.15.0 ({member})`\n'
+                    'note: offline mode (via `--offline`) can sometimes cause surprising resolution failures\n'
+                    'help: if this error is too confusing you may wish to retry without `--offline`')
+            warm = ('error: failed to download `quick-xml v0.39.2`\n\nCaused by:\n'
+                    '  attempting to make an HTTP request, but --offline was specified')
+            admitted = {'cold runner without a cached index': cold, 'cached index without the archive': warm}
+            for label, diagnostic in admitted.items():
+                with self.subTest(admitted=label):
+                    self.assertTrue(benchmark_f283.hosted_missing_cache(diagnostic, lock, source))
+            refused = {
+                'unlocked package name': cold.replace('`quick-xml`', '`serde`'),
+                'unlocked archive version': warm.replace('v0.39.2', 'v0.39.3'),
+                'workspace member as missing package': cold.replace('`quick-xml`', '`oxml-core`'),
+                'requirer is not a locked member': cold.replace('oxml-core v0.15.0', 'oxml-core v0.14.0'),
+                'requirer outside the source': cold.replace(str(member), '/elsewhere/crates/oxml-core'),
+                'requirer without a manifest': cold.replace(str(member), str(source / 'crates/missing')),
+                'other registry searched': cold.replace('crates.io index', 'my-registry index'),
+                'extra trailing error': cold + '\nerror: could not compile',
+                'yanked selection failure': ('error: failed to select a version for the requirement `serde = "^1.0.220"`\n'
+                                             'version 1.0.229 is yanked'),
+                'network failure': 'error: failed to download from `https://static.crates.io/crates/quick-xml/0.39.2/download`',
+                'empty': '',
+            }
+            for label, diagnostic in refused.items():
+                with self.subTest(refused=label):
+                    self.assertFalse(benchmark_f283.hosted_missing_cache(diagnostic, lock, source))
+
+    def test_semver_windows_path_matcher_accepts_verbatim_and_mixed_case_forms(self):
+        target = 'x86_64-pc-windows-msvc'
+        plain = r'D:\a\rdocx\rdocx\crates\rdocx-opc'
+        verbatim = r'\\?\D:\a\rdocx\rdocx\crates\rdocx-opc'
+        mixed = 'd:/a/rdocx/rdocx/crates/rdocx-opc'
+        unc_plain = r'\\server\share\rdocx\crates\rdocx-opc'
+        unc_verbatim = r'\\?\UNC\server\share\rdocx\crates\rdocx-opc'
+        self.assertEqual(workflow._semver_path(verbatim, target), workflow._semver_path(plain, target))
+        self.assertEqual(workflow._semver_path(mixed, target), workflow._semver_path(plain, target))
+        self.assertEqual(workflow._semver_path(unc_verbatim, target), workflow._semver_path(unc_plain, target))
+        self.assertEqual(workflow._semver_canonical_path(verbatim, target), workflow._semver_canonical_path(mixed, target))
+        self.assertNotEqual(
+            workflow._semver_canonical_path(verbatim, target),
+            workflow._semver_canonical_path(r'D:\a\rdocx\rdocx\crates\oxml-opc', target),
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            project = root / 'target' / 'semver-checks' / 'slug-1'
+            doc_dir = project / 'target' / target / 'doc'
+            doc_dir.mkdir(parents=True)
+            row_dir = root / 'row'
+            row_dir.mkdir()
+            (project / 'Cargo.toml').write_text(
+                '[package]\nname = "placeholder"\n[workspace]\n'
+                '[dependencies]\nrdocx-opc = { path = ' + json.dumps(verbatim) + ' }\n',
+                encoding='utf-8',
+            )
+            (project / 'Cargo.lock').write_text('[[package]]\nname = "rdocx-opc"\nversion = "0.17.0"\n', encoding='utf-8')
+            (project / 'lib.rs').write_text('pub use rdocx_opc::*;\n', encoding='utf-8')
+            (doc_dir / 'rdocx_opc.json').write_text(
+                json.dumps({'crate_version': '0.17.0', 'index': {'0': {'name': 'rdocx_opc'}}, 'root': 0, 'format_version': 55}),
+                encoding='utf-8',
+            )
+            win_project = r'D:\a\rdocx\rdocx\target\semver-checks\slug-1'
+            win_target = r'\\?\D:\a\rdocx\rdocx\target\semver-checks\slug-1\target'
+            metadata = {
+                'target_directory': str(project / 'target'),
+                'packages': [{
+                    'id': 'subject-id',
+                    'name': 'rdocx-opc',
+                    'version': '0.17.0',
+                    'source': None,
+                    'manifest_path': verbatim + r'\Cargo.toml',
+                    'targets': [{'name': 'rdocx_opc', 'kind': ['lib']}],
+                    'features': {},
+                }],
+                'resolve': {'nodes': [{'id': 'subject-id', 'features': []}]},
+            }
+            (row_dir / 'current-metadata.stdout').write_text(json.dumps(metadata), encoding='utf-8')
+            (row_dir / 'current-metadata.process.json').write_text(json.dumps({'exit': 0}), encoding='utf-8')
+            common = {'target': target, 'rust': {'cargo': {'path': 'cargo'}}, 'env': {}}
+            with patch.object(workflow, '_semver_metadata', return_value=metadata):
+                with patch.object(
+                    workflow,
+                    '_semver_canonical_path',
+                    side_effect=lambda value, tgt: workflow._semver_path(
+                        win_project if Path(str(value)) == project.resolve()
+                        else win_target if Path(str(value)) == (project / 'target').resolve()
+                        else win_target + '\\' + target + '\\doc\\rdocx_opc.json'
+                        if Path(str(value)) == (doc_dir / 'rdocx_opc.json').resolve()
+                        else value,
+                        tgt,
+                    ),
+                ):
+                    side = workflow._semver_generated_side(
+                        plain, root / 'target', 'rdocx-opc', '0.17.0', 'default', common, row_dir, 'current', {}
+                    )
+            self.assertEqual(side['library'], 'rdocx_opc')
+            self.assertEqual(side['subject_package_id'], 'subject-id')
+            self.assertEqual(workflow._semver_path(side['source_root'], target), workflow._semver_path(plain, target))
+            failed_dir = root / 'failed-row'
+            failed_dir.mkdir()
+            workflow._semver_preserve_failed_generated(
+                [('current', plain, root / 'target')],
+                failed_dir,
+                target,
+                ValueError('synthetic failure'),
+            )
+            retained = json.loads((failed_dir / 'failed-retention.json').read_text(encoding='utf-8'))
+            self.assertEqual(
+                sorted(item['path'] for item in retained['files']),
+                [
+                    'failed/current/slug-1/Cargo.lock',
+                    'failed/current/slug-1/Cargo.toml',
+                    'failed/current/slug-1/doc/rdocx_opc.json',
+                    'failed/current/slug-1/lib.rs',
+                ],
+            )
+
+    def test_publication_dry_run_checker_reads_tmp_crate_and_records_mismatch(self):
+        ci = (workflow.REPO / '.github/workflows/ci.yml').read_text(encoding='utf-8')
+        job = self.yaml_block(ci, '  sprint-publication-dry-run:')
+        step = next(s for s in self.yaml_steps(job) if 'Verify and retain the exact workspace packaging dry run' in s)
+        script = self.yaml_run_script(step)
+        self.assertIn('archives = base / "target/package/tmp-crate"', script)
+        marker = "python -I -B - <<'PYTHON'\n"
+        start = script.index(marker) + len(marker)
+        end = script.index('\nPYTHON', start)
+        code = textwrap.dedent(script[start:end])
+        namespace = {}
+        exec(compile(code, 'ci-publication-dry-run', 'exec'), namespace)
+        exact_archives = namespace['exact_archives']
+        with tempfile.TemporaryDirectory() as directory:
+            base = Path(directory)
+            tmp_crate = base / 'target' / 'package' / 'tmp-crate'
+            tmp_crate.mkdir(parents=True)
+            evidence = base / 'evidence'
+            evidence.mkdir()
+            (tmp_crate / 'oxml-core-0.15.0.crate').write_bytes(b'crate-a')
+            (tmp_crate / 'rdocx-0.17.0.crate').write_bytes(b'crate-b')
+            found = exact_archives(tmp_crate, {'oxml-core-0.15.0.crate': 'oxml-core', 'rdocx-0.17.0.crate': 'rdocx'}, evidence)
+            self.assertEqual(sorted(found), ['oxml-core-0.15.0.crate', 'rdocx-0.17.0.crate'])
+            recorded = json.loads((evidence / 'ARCHIVES.json').read_text(encoding='utf-8'))
+            self.assertEqual(recorded['expected'], ['oxml-core-0.15.0.crate', 'rdocx-0.17.0.crate'])
+            self.assertEqual(recorded['found'], ['oxml-core-0.15.0.crate', 'rdocx-0.17.0.crate'])
+            self.assertEqual(recorded['package_crate_listing'], ['tmp-crate/oxml-core-0.15.0.crate', 'tmp-crate/rdocx-0.17.0.crate'])
+            evidence2 = base / 'evidence2'
+            evidence2.mkdir()
+            (tmp_crate / 'rdocx-0.17.0.crate').unlink()
+            with self.assertRaisesRegex(ValueError, r"missing \['rdocx-0.17.0.crate'\].*unexpected \[\]"):
+                exact_archives(
+                    tmp_crate, {'oxml-core-0.15.0.crate': 'oxml-core', 'rdocx-0.17.0.crate': 'rdocx'}, evidence2
+                )
+            failed_record = json.loads((evidence2 / 'ARCHIVES.json').read_text(encoding='utf-8'))
+            self.assertEqual(failed_record['found'], ['oxml-core-0.15.0.crate'])
+            self.assertEqual(failed_record['expected'], ['oxml-core-0.15.0.crate', 'rdocx-0.17.0.crate'])
+
+        selected_dispatch = namespace['selected_dispatch']
+        sha = 'a' * 40
+        wsha = 'b' * 40
+        push_main = {
+            'GITHUB_EVENT_NAME': 'push',
+            'GITHUB_REPOSITORY': 'tensorbee/rdocx',
+            'PACKAGING_MODE': 'true',
+            'GITHUB_SHA': sha,
+            'GITHUB_REF': 'refs/heads/main',
+            'ACTUAL_WORKFLOW_SHA': wsha,
+            'EXPECTED_SHA': '',
+            'EXPECTED_REF': '',
+            'EXPECTED_WORKFLOW_SHA': '',
+        }
+        self.assertEqual(selected_dispatch(push_main), (sha, wsha, 'refs/heads/main'))
+        for ref in ('refs/heads/main', 'refs/heads/sprint/s96.1', 'refs/heads/sprint/s97'):
+            dispatch_env = {
+                **push_main,
+                'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                'GITHUB_REF': ref,
+                'EXPECTED_SHA': sha,
+                'EXPECTED_REF': ref,
+                'EXPECTED_WORKFLOW_SHA': wsha,
+            }
+            with self.subTest(admitted_dispatch=ref):
+                self.assertEqual(selected_dispatch(dispatch_env), (sha, wsha, ref))
+        refused_envs = {
+            'push on sprint branch': {**push_main, 'GITHUB_REF': 'refs/heads/sprint/s96.1'},
+            'pull_request event': {**push_main, 'GITHUB_EVENT_NAME': 'pull_request'},
+            'packaging mode false': {**push_main, 'PACKAGING_MODE': 'false'},
+            'malformed sha': {**push_main, 'GITHUB_SHA': 'not-a-sha'},
+            'mismatched expected sha': {
+                **push_main,
+                'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                'EXPECTED_SHA': 'c' * 40,
+                'EXPECTED_REF': 'refs/heads/main',
+                'EXPECTED_WORKFLOW_SHA': wsha,
+            },
+            'dispatch on feature branch': {
+                **push_main,
+                'GITHUB_EVENT_NAME': 'workflow_dispatch',
+                'GITHUB_REF': 'refs/heads/feature/x',
+                'EXPECTED_SHA': sha,
+                'EXPECTED_REF': 'refs/heads/feature/x',
+                'EXPECTED_WORKFLOW_SHA': wsha,
+            },
+        }
+        for label, bad_env in refused_envs.items():
+            with self.subTest(refused_dispatch=label), self.assertRaises(ValueError):
+                selected_dispatch(bad_env)
+
     def test_f283_atomic_writer_preserves_prior_partial_and_cleans_own_temp(self):
         from scripts import benchmark_f283
         with tempfile.TemporaryDirectory() as directory:
@@ -2062,48 +2588,12 @@ class SprintWorkflowTests(unittest.TestCase):
             "supply-chain",
             "prose",
         }
-        self.assertEqual(needs, filtered_jobs | {"changes", "owner-compatibility", "f283-linux-release-benchmarks", "no-default-features", "release-regressions", "clippy", "fmt", "doc", "package-oxml-layout", "semver-linux", "semver-macos", "semver-windows", "semver-sign"})
+        self.assertEqual(needs, filtered_jobs | {"changes", "owner-compatibility", "f283-linux-release-benchmarks", "f285-linux-release-benchmarks", "sprint-publication-dry-run", "no-default-features", "release-regressions", "clippy", "fmt", "doc", "package-oxml-layout", "semver-linux", "semver-macos", "semver-windows", "semver-sign"})
         step = self.yaml_step(gate, "Validate filtered jobs")
         environment = self.yaml_block(step, "        env:")
         self.assertEqual(
             self.yaml_direct_lines(environment, 10),
-            (
-                "SEMVER_REQUIRED: ${{ github.repository == 'tensorbee/rdocx' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.owner_compatibility != true)) }}",
-                "SEMVER_LINUX: ${{ needs['semver-linux'].result }}",
-                "SEMVER_MACOS: ${{ needs['semver-macos'].result }}",
-                "SEMVER_WINDOWS: ${{ needs['semver-windows'].result }}",
-                "SEMVER_SIGN: ${{ needs['semver-sign'].result }}",
-                "OWNER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true }}",
-                "OWNER_RESULT: ${{ needs['owner-compatibility'].result }}",
-                "F283_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f283_benchmark == true }}",
-                "F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}",
-                "NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}",
-                "RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}",
-                "CLIPPY_RESULT: ${{ needs['clippy'].result }}",
-                "FMT_RESULT: ${{ needs['fmt'].result }}",
-                "DOC_RESULT: ${{ needs['doc'].result }}",
-                "PACKAGE_OXML_LAYOUT_RESULT: ${{ needs['package-oxml-layout'].result }}",
-                "EVENT_NAME: ${{ github.event_name }}",
-                "CHANGES_RESULT: ${{ needs.changes.result }}",
-                "TEST_SELECTED: ${{ needs.changes.outputs.test }}",
-                "TEST_RESULT: ${{ needs.test.result }}",
-                "MSRV_SELECTED: ${{ needs.changes.outputs.msrv }}",
-                "MSRV_RESULT: ${{ needs.msrv.result }}",
-                "WASM_SELECTED: ${{ needs.changes.outputs.wasm }}",
-                "WASM_RESULT: ${{ needs.wasm.result }}",
-                "PYTHON_BINDINGS_SELECTED: ${{ needs.changes.outputs.python_bindings }}",
-                "PYTHON_BINDINGS_RESULT: ${{ needs['python-bindings'].result }}",
-                "PRESENTATION_FIDELITY_SELECTED: ${{ needs.changes.outputs.presentation_fidelity }}",
-                "PRESENTATION_FIDELITY_RESULT: ${{ needs['presentation-fidelity'].result }}",
-                "WORD_FIDELITY_SELECTED: ${{ needs.changes.outputs.word_fidelity }}",
-                "WORD_FIDELITY_RESULT: ${{ needs['word-fidelity'].result }}",
-                "HASH_HARNESS_SELECTED: ${{ needs.changes.outputs.hash_harness }}",
-                "HASH_HARNESS_RESULT: ${{ needs['hash-harness'].result }}",
-                "SUPPLY_CHAIN_SELECTED: ${{ needs.changes.outputs.supply_chain }}",
-                "SUPPLY_CHAIN_RESULT: ${{ needs['supply-chain'].result }}",
-                "PROSE_SELECTED: ${{ needs.changes.outputs.prose }}",
-                "PROSE_RESULT: ${{ needs.prose.result }}",
-            ),
+            self.F332_GATE_ENVIRONMENT,
         )
         script = self.yaml_run_script(step)
 
@@ -2240,6 +2730,19 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assertEqual(listed_fonts, expected_fonts)
         self.assertEqual(listed_legal, expected_legal)
         self.assertIn("diff -u", script)
+        # F-X308: one compressed built-in asset ships beside each original TTF.
+        self.assertEqual(
+            tuple(f"{path}.zlib" for path in expected_fonts),
+            tuple(
+                f"fonts/{path.name}" for path in sorted(fonts.glob("*.ttf.zlib"))
+            ),
+        )
+        self.assertIn("grep -E '^fonts/.*\\.ttf\\.zlib$' |", script)
+        self.assertIn(
+            """<(printf '%s\\n' "$expected_fonts" | sed 's/$/.zlib/') \\""",
+            script,
+        )
+        self.assertIn("""<(printf '%s\\n' "$packaged_assets")""", script)
 
     def assert_pinned_libreoffice_installer_contract(self, installer: str) -> None:
         self.assertIn('LIBREOFFICE_VERSION = "26.2.5.2"', installer)
@@ -2491,9 +2994,12 @@ class SprintWorkflowTests(unittest.TestCase):
             )
 
             test_step = self.yaml_step(job, "Run full workspace suite")
+            # F-X295 wraps the test job's workspace run in its literal
+            # f295_cargo_members block. MSRV keeps the folded command.
+            run_style = "run: |" if job_name == "test" else "run: >-"
             self.assertEqual(
                 self.yaml_direct_lines(test_step, 8),
-                ("env:", "run: >-"),
+                ("env:", run_style),
             )
             environment = self.yaml_block(test_step, "        env:")
             self.assertEqual(
@@ -2507,7 +3013,7 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assert_no_success_short_circuit(self.operative_lines(test_step))
             self.assertLess(job.index(setup), job.index(test_step))
             self.assertNotIn("continue-on-error", setup + test_step)
-        self.assertEqual(self.yaml_mapping_key_count(ci, "RUST_MIN_STACK"), 4)
+        self.assertEqual(self.yaml_mapping_key_count(ci, "RUST_MIN_STACK"), 7)
 
     def assert_python_pr_job_contract(self, ci: str) -> None:
         triggers = self.yaml_block(ci, "on:")
@@ -2583,9 +3089,11 @@ class SprintWorkflowTests(unittest.TestCase):
             "Install pinned Poppler 26.01.0",
             "Install pinned LibreOffice 26.2.5.2",
             "Create isolated binding environment",
+            "Run exact F295 embedded Word LOCAL members",
             "Build Python extension",
             "Prepare independent font acceptance inputs",
             "Run full Python binding suite",
+            "Require exact F295 installed PPT LOCAL outcomes",
             "Validate retained compatibility report contracts",
         )
         self.assertEqual(identities, required_order)
@@ -2716,7 +3224,7 @@ class SprintWorkflowTests(unittest.TestCase):
             (
                 'binding_venv="${RUNNER_TEMP}/${{ matrix.package.distribution }}-venv"',
                 'binding_python="$binding_venv/bin/python"',
-                '"$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests"',
+                '"$binding_python" -m pytest "crates/${{ matrix.package.crate }}/tests" -m "not f295_final_growth and not s961_same_input" --junitxml "${RUNNER_TEMP}/${{ matrix.package.distribution }}-binding-tests.xml"',
             ),
         )
         self.assert_no_success_short_circuit(build_lines + test_lines)
@@ -3014,6 +3522,10 @@ class SprintWorkflowTests(unittest.TestCase):
             self.assertNotEqual(mutated, ci, entry)
             with self.subTest(missing=entry), self.assertRaises(AssertionError):
                 self.assert_ci_oxml_layout_package_inventory(mutated)
+        mutated = ci.replace("""| sed 's/$/.zlib/')""", ")", 1)
+        self.assertNotEqual(mutated, ci)
+        with self.assertRaises(AssertionError):
+            self.assert_ci_oxml_layout_package_inventory(mutated)
 
     def test_pinned_pandoc_installer_accepts_authenticated_archive_with_bounded_headroom(
         self,
@@ -3641,6 +4153,8 @@ class SprintWorkflowTests(unittest.TestCase):
         for job_name in ("test", "msrv"):
             job = self.yaml_block(ci, f"  {job_name}:")
             test_step = self.yaml_step(job, "Run full workspace suite")
+            run_header = "        run: |\n" if job_name == "test" else "        run: >-\n"
+            self.assertIn(run_header, test_step, job_name)
             mutations.update(
                 {
                     f"{job_name}-wrong-action": ci.replace(
@@ -3670,8 +4184,8 @@ class SprintWorkflowTests(unittest.TestCase):
                         1,
                     ),
                     f"{job_name}-default-stack": ci.replace(
-                        job,
-                        job.replace(
+                        test_step,
+                        test_step.replace(
                             '          RUST_MIN_STACK: "8388608"\n', "", 1
                         ),
                         1,
@@ -3679,8 +4193,8 @@ class SprintWorkflowTests(unittest.TestCase):
                     f"{job_name}-exit-zero": ci.replace(
                         test_step,
                         test_step.replace(
-                            "        run: >-\n",
-                            "        run: >-\n          exit 0\n",
+                            run_header,
+                            run_header + "          exit 0\n",
                             1,
                         ),
                         1,
@@ -3688,6 +4202,7 @@ class SprintWorkflowTests(unittest.TestCase):
                 }
             )
         for label, mutated in mutations.items():
+            self.assertNotEqual(mutated, ci, label)
             with self.subTest(mutation=label), self.assertRaises(AssertionError):
                 self.assert_workspace_oracle_environment_contract(mutated)
 
@@ -4558,6 +5073,12 @@ class SprintWorkflowTests(unittest.TestCase):
             '"0.17.0" "rdocx_wasm"',
             'verify_package "$package_root/rpptx-wasm" "@tensorbee/rpptx-wasm" '
             '"0.12.1" "rpptx_wasm"',
+            'assert_exports "$package_root/rdocx-wasm" "rdocx_wasm" '
+            '"constructor,fromBytes,addParagraph,addHeading,addBoldParagraph,'
+            "addTable,getText,paragraphCount,toDocxBytes,toPdf,toHtml,"
+            'toHtmlFragment,toMarkdown,replacePlaceholder"',
+            'assert_exports "$package_root/rpptx-wasm" "rpptx_wasm" '
+            '"constructor,fromBytes,toBytes,slideCount,addSlide"',
             "npm install --prefix \"$consumer_root\" --cache \"$npm_cache\" "
             "--ignore-scripts --no-audit --no-fund --package-lock=false "
             '"$tarball_root/$tarball"',
@@ -4971,13 +5492,16 @@ class SprintWorkflowTests(unittest.TestCase):
         self.assert_native_font_tool_routes(ci)
         job = self.yaml_block(ci, "  msrv:")
         step = self.yaml_step(job, "Prepare independent native font tools")
+        animation = self.yaml_step(self.yaml_block(ci, "  test:"), "Run deterministic animation golden")
         mutations = {
             "missing": ci.replace(step, ""),
             "commented": ci.replace('--native-tools-only', '# --native-tools-only', 1),
             "swallowed": ci.replace('--native-tools-only', '--native-tools-only || true', 1),
             "wrong-version": ci.replace('meson==1.9.1', 'meson==1.9.0', 1),
             "late": ci.replace(step, "").replace(job.replace(step, ""), job.replace(step, "") + step),
-            "missing-stack": ci.replace('          RUST_MIN_STACK: "8388608"\n', '', 2),
+            "missing-stack": ci.replace(
+                animation, animation.replace('          RUST_MIN_STACK: "8388608"\n', '', 1), 1
+            ),
         }
         for name, value in mutations.items():
             self.assertNotEqual(ci, value, name)
@@ -6927,6 +7451,78 @@ class SprintWorkflowTests(unittest.TestCase):
         ):
             self.assertFalse(readme_doctests.validate_inventory())
         self.assertIn("('oxml-core', 'crates/oxml-core')", errors.getvalue())
+
+        for target_kind in ("unset", "relative", "absolute"):
+            with (
+                self.subTest(target_kind=target_kind),
+                tempfile.TemporaryDirectory() as directory,
+            ):
+                temporary = Path(directory)
+                temporary_root = temporary / "repo"
+                temporary_root.mkdir()
+                root_archive = temporary_root / "target/package/oxml-core-0.15.0.crate"
+                root_archive.parent.mkdir(parents=True)
+                root_archive.write_bytes(b"stale root archive")
+                environment = os.environ.copy()
+                if target_kind == "unset":
+                    environment.pop("CARGO_TARGET_DIR", None)
+                    selected_target = temporary_root / "target"
+                elif target_kind == "relative":
+                    environment["CARGO_TARGET_DIR"] = "fresh-target"
+                    selected_target = temporary_root / "fresh-target"
+                else:
+                    selected_target = temporary / "absolute-target"
+                    environment["CARGO_TARGET_DIR"] = str(selected_target)
+                selected_archive = selected_target / "package/oxml-core-0.15.0.crate"
+
+                def produce_selected_archive(
+                    command: list[str], **kwargs: object
+                ) -> subprocess.CompletedProcess[str]:
+                    self.assertEqual(command[:3], ["cargo", "package", "--locked"])
+                    self.assertEqual(kwargs["cwd"], temporary_root)
+                    selected_archive.parent.mkdir(parents=True, exist_ok=True)
+                    selected_archive.write_bytes(b"fresh selected archive")
+                    return subprocess.CompletedProcess(command, 0, stdout="", stderr="")
+
+                with (
+                    patch.dict(os.environ, environment, clear=True),
+                    patch.object(readme_doctests, "REPO_ROOT", temporary_root),
+                    patch.object(
+                        readme_doctests.subprocess,
+                        "run",
+                        side_effect=produce_selected_archive,
+                    ) as producer,
+                ):
+                    actual = readme_doctests.build_package_archive(
+                        {"name": "oxml-core", "version": "0.15.0"}
+                    )
+                producer.assert_called_once()
+                self.assertEqual(actual, selected_archive)
+                self.assertEqual(actual.read_bytes(), b"fresh selected archive")
+                if target_kind != "unset":
+                    self.assertEqual(root_archive.read_bytes(), b"stale root archive")
+                    selected_archive.unlink()
+                    errors = io.StringIO()
+                    with (
+                        patch.dict(os.environ, environment, clear=True),
+                        patch.object(readme_doctests, "REPO_ROOT", temporary_root),
+                        patch.object(
+                            readme_doctests.subprocess,
+                            "run",
+                            return_value=subprocess.CompletedProcess(
+                                ["cargo", "package"], 0, stdout="", stderr=""
+                            ),
+                        ) as producer,
+                        contextlib.redirect_stderr(errors),
+                    ):
+                        self.assertIsNone(
+                            readme_doctests.build_package_archive(
+                                {"name": "oxml-core", "version": "0.15.0"}
+                            )
+                        )
+                    producer.assert_called_once()
+                    self.assertIn(str(selected_archive), errors.getvalue())
+                    self.assertEqual(root_archive.read_bytes(), b"stale root archive")
 
     def test_root_readme_leads_with_proven_capabilities(self) -> None:
         readme = (workflow.REPO / "README.md").read_text(encoding="utf-8")
@@ -9117,6 +9713,2040 @@ Pedro Assumpcao and the rdocx maintainers.
         with self.assertRaises(AssertionError):
             self.assert_verify_checks_both_wasm_targets(mutated)
 
+    F325_REDUCED_PRESENTATION_LINTS = (
+        "cargo clippy -p rpptx --no-default-features -- -D warnings",
+        "cargo clippy -p rpptx-cli -- -D warnings",
+        "cargo clippy -p rpptx --no-default-features --features default-template"
+        " --test integration -- -D warnings",
+    )
+    F325_WORKFLOW_KEYS = ("name", "on", "permissions", "env", "jobs")
+    F325_WORKFLOW_ENV = ("env:", "  CARGO_TERM_COLOR: always")
+    F325_CLIPPY_JOB_LINES = (
+        "    if: ${{ !(github.event_name == 'workflow_dispatch'"
+        " && inputs.owner_compatibility == true) }}",
+        "    name: Clippy",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+    )
+    F325_CLIPPY_STEPS = (
+        ("uses: actions/checkout@v5",),
+        ("uses: dtolnay/rust-toolchain@stable", "with:", "  components: clippy"),
+        ("uses: Swatinem/rust-cache@v2",),
+        (
+            "run: >-",
+            "  cargo clippy --workspace --all-targets --all-features",
+            "  --exclude rdocx-py --exclude rpptx-py -- -D warnings",
+        ),
+        *((f"run: {command}",) for command in F325_REDUCED_PRESENTATION_LINTS),
+    )
+    F328_DEFAULT_TEMPLATE_SUITE = (
+        "cargo test -p rpptx --no-default-features --features default-template"
+        " --test integration"
+    )
+    F328_NO_DEFAULT_FEATURES_JOB_LINES = (
+        F325_CLIPPY_JOB_LINES[0],
+        "    name: No default features",
+        "    runs-on: ubuntu-latest",
+        "    steps:",
+    )
+    F328_NO_DEFAULT_FEATURES_STEPS = (
+        ("uses: actions/checkout@v5",),
+        ("uses: dtolnay/rust-toolchain@stable",),
+        ("uses: Swatinem/rust-cache@v2",),
+        ("run: cargo test -p oxml-layout --no-default-features",),
+        (
+            "uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d",
+            "with:",
+            '  version: "0.10.2"',
+            "  enable-cache: false",
+        ),
+        ("run: python3 scripts/fetch_pptx_corpus.py",),
+        (
+            "env:",
+            '  UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"',
+            '  RUST_MIN_STACK: "8388608"',
+            f"run: {F328_DEFAULT_TEMPLATE_SUITE}",
+        ),
+    )
+
+    def f325_workflow_entries(self, source: str) -> tuple[tuple[str, ...], ...]:
+        entries: list[list[str]] = []
+        for raw in source.splitlines():
+            line = raw.rstrip(" ")
+            if not line or line.lstrip(" ").startswith("#"):
+                continue
+            if not line.startswith(" "):
+                entries.append([])
+            self.assertTrue(entries, f"F-X325 workflow keys: {raw!r}")
+            entries[-1].append(line)
+        return tuple(tuple(entry) for entry in entries)
+
+    def f325_job_steps(self, job: str, label: str) -> tuple[tuple[str, ...], ...]:
+        """Parse a pinned job's steps exactly, refusing any other shape.
+
+        Each step becomes its key lines relative to the step's key column.
+        Block scalar content is kept verbatim, comments and blank lines in it
+        included, because YAML treats them as content there. Only ASCII spaces
+        are stripped, because YAML keeps every other character as content. A
+        step `name:` is dropped only as a plain scalar on one line, so it
+        cannot open a quoted scalar that continues past the job's end.
+        """
+        lines = job.splitlines()
+        self.assertIn("    steps:", lines, label)
+        steps: list[list[str]] = []
+        block_key_indent: int | None = None
+        for raw in lines[lines.index("    steps:") + 1 :]:
+            line = raw.rstrip(" ")
+            indent = len(line) - len(line.lstrip(" "))
+            if block_key_indent is not None:
+                if not line or indent > block_key_indent:
+                    steps[-1].append(line[8:])
+                    continue
+                block_key_indent = None
+            text = line.strip(" ")
+            if not text or text.startswith("#"):
+                continue
+            text = text.split(" #", 1)[0].rstrip(" ")
+            if indent == 6 and text.startswith("- "):
+                steps.append([])
+                text = text[2:]
+                indent = 8
+            self.assertTrue(steps and indent >= 8, f"{label}: {raw!r}")
+            steps[-1].append(" " * (indent - 8) + text)
+            if re.search(r":\s+[|>][-+0-9]*$", text):
+                block_key_indent = indent
+        parsed = []
+        for step in steps:
+            while step and not step[-1]:
+                step.pop()
+            entries: list[list[str]] = []
+            for line in step:
+                if line and not line.startswith(" "):
+                    entries.append([line])
+                else:
+                    entries[-1].append(line)
+            parsed.append(
+                tuple(
+                    line
+                    for entry in entries
+                    if not (
+                        len(entry) == 1
+                        and (
+                            re.fullmatch(r"name: [A-Za-z0-9][\w .,()/-]*", entry[0])
+                            or entry[0] == "working-directory: crates/rpptx"
+                        )
+                    )
+                    for line in entry
+                )
+            )
+        return tuple(parsed)
+
+    def assert_reduced_presentation_profiles_are_linted(
+        self, verify: str, ci: str
+    ) -> None:
+        lint_step = verify.split("2. **Lint.**", 1)[1].split(
+            "3. **Run the affected local tests.**", 1
+        )[0]
+        normalized_lint_step = " ".join(lint_step.split())
+        self.assertIn(
+            "Under `--full`, and under `--fast` or `--scoped` when `rpptx` or"
+            " `rpptx-cli` changed, also run",
+            normalized_lint_step,
+            "F-X325 verify step 2 clause",
+        )
+        for command in self.F325_REDUCED_PRESENTATION_LINTS:
+            self.assertIn(
+                command, normalized_lint_step, "F-X325 verify step 2 command"
+            )
+        self.assert_f325_workflow_shape(ci)
+        self.assert_f325_pinned_job(
+            ci,
+            "clippy",
+            self.F325_CLIPPY_JOB_LINES,
+            self.F325_CLIPPY_STEPS,
+            "F-X325 clippy",
+        )
+
+    def assert_f325_workflow_shape(self, ci: str) -> None:
+        entries = self.f325_workflow_entries(ci)
+        self.assertEqual(
+            tuple(entry[0].split(":", 1)[0] for entry in entries),
+            self.F325_WORKFLOW_KEYS,
+            "F-X325 workflow keys",
+        )
+        self.assertEqual(
+            entries[self.F325_WORKFLOW_KEYS.index("env")],
+            self.F325_WORKFLOW_ENV,
+            "F-X325 workflow env",
+        )
+        jobs = entries[self.F325_WORKFLOW_KEYS.index("jobs")]
+        job_names = [
+            line[2:].split(":", 1)[0]
+            for line in jobs[1:]
+            if len(line) - len(line.lstrip(" ")) == 2
+        ]
+        self.assertEqual(
+            [name for name in job_names if not re.fullmatch(r"[A-Za-z_][\w-]*", name)],
+            [],
+            "F-X325 workflow jobs",
+        )
+        self.assertEqual(
+            sorted(name for name in set(job_names) if job_names.count(name) > 1),
+            [],
+            "F-X325 workflow jobs",
+        )
+
+    def assert_f325_pinned_job(
+        self,
+        ci: str,
+        name: str,
+        job_lines: tuple[str, ...],
+        steps: tuple[tuple[str, ...], ...],
+        label: str,
+    ) -> None:
+        header = re.search(rf"\n  {re.escape(name)}:\r?\n", ci)
+        self.assertIsNotNone(header, f"{label} ascii")
+        following = re.compile(r'\n {0,2}[!"$-~]').search(ci, header.end() - 1)
+        raw_job = ci[header.start() + 1 : following.start() if following else len(ci)]
+        self.assertEqual(
+            [
+                character
+                for character in raw_job
+                if not (" " <= character <= "~" or character in "\r\n")
+            ],
+            [],
+            f"{label} ascii",
+        )
+        raw_lines = raw_job.splitlines()
+        header_end = (
+            raw_lines.index("    steps:") + 1
+            if "    steps:" in raw_lines
+            else len(raw_lines)
+        )
+        self.assertEqual(
+            tuple(
+                line.split(" #", 1)[0].rstrip(" ")
+                for line in raw_lines[1:header_end]
+                if line.strip(" ") and not line.lstrip(" ").startswith("#")
+            ),
+            job_lines,
+            f"{label} job lines",
+        )
+        self.assertEqual(
+            self.f325_job_steps(raw_job, f"{label} steps"),
+            steps,
+            f"{label} steps",
+        )
+        self.assertEqual(
+            [
+                line
+                for line in raw_lines
+                if line.strip(" ") and not line.lstrip(" ").startswith("#")
+            ],
+            [
+                line
+                for line in self.yaml_block(ci, f"  {name}:").splitlines()
+                if line.strip(" ") and not line.lstrip(" ").startswith("#")
+            ],
+            f"{label} block",
+        )
+        self.assert_workflow_scalars_close_on_their_line(ci)
+
+    def test_reduced_presentation_profiles_are_linted(self) -> None:
+        verify = (workflow.REPO / ".claude/commands/verify.md").read_text(
+            encoding="utf-8"
+        )
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assert_reduced_presentation_profiles_are_linted(verify, ci)
+        rpptx_step = "      - run: " + self.F325_REDUCED_PRESENTATION_LINTS[0] + "\n"
+        cli_step = "      - run: " + self.F325_REDUCED_PRESENTATION_LINTS[1] + "\n"
+        workspace_end = "          --exclude rdocx-py --exclude rpptx-py -- -D warnings\n"
+        clippy = self.yaml_block(ci, "  clippy:")
+        scoped_clause = (
+            "Under `--full`, and under `--fast` or `--scoped` when `rpptx` or\n"
+            "   `rpptx-cli` changed, also run"
+        )
+        lint_sentence = verify.split("   Under `--full`, and under `--fast`", 1)[1].split(
+            "\n\n", 1
+        )[0]
+
+        def after(step: str, inserted: str) -> str:
+            return ci.replace(step, step + inserted, 1)
+
+        def suffix(line: str, added: str) -> str:
+            return ci.replace(line, line.removesuffix("\n") + added + "\n", 1)
+
+        def job(inserted: str) -> str:
+            return ci.replace(
+                clippy, clippy.replace("    steps:\n", inserted + "    steps:\n", 1), 1
+            )
+
+        controls = {
+            "step-name": after(rpptx_step, "        name: Lint the reduced rpptx graph\n"),
+            "step-opened-by-name": ci.replace(
+                cli_step,
+                "      - name: Lint the ordinary rpptx-cli graph\n"
+                + cli_step.replace("      - run:", "        run:", 1),
+                1,
+            ),
+            "step-working-directory": after(
+                rpptx_step, "        working-directory: crates/rpptx\n"
+            ),
+            "step-trailing-comment": suffix(cli_step, " # the ordinary CLI graph"),
+            "shallow-comment-between-steps": ci.replace(cli_step, "  # note\n" + cli_step, 1),
+        }
+        for name, mutated_ci in controls.items():
+            self.assertNotEqual(mutated_ci, ci, name)
+            with self.subTest(control=name):
+                self.assert_reduced_presentation_profiles_are_linted(verify, mutated_ci)
+
+        clause = "F-X325 verify step 2 clause"
+        command = "F-X325 verify step 2 command"
+        steps = "F-X325 clippy steps"
+        job_lines = "F-X325 clippy job lines"
+        workflow_keys = "F-X325 workflow keys"
+        workflow_env = "F-X325 workflow env"
+        ascii_only = "F-X325 clippy ascii"
+        workflow_jobs = "F-X325 workflow jobs"
+        mutations = {
+            "cli-all-targets": (
+                verify.replace("-p rpptx-cli -- -D", "-p rpptx-cli --all-targets -- -D", 1),
+                ci,
+                command,
+            ),
+            "verify-outside-lint-step": (
+                verify.replace("   Under `--full`, and under `--fast`" + lint_sentence, "", 1)
+                + "\nUnder `--full`, and under `--fast`" + lint_sentence + "\n",
+                ci,
+                clause,
+            ),
+            "verify-full-only": (
+                verify.replace(scoped_clause, "Under `--full` only, also run", 1),
+                ci,
+                clause,
+            ),
+            "verify-never-run": (verify.replace(scoped_clause, "Never run", 1), ci, clause),
+            "ci-step-removed": (verify, ci.replace(rpptx_step, "", 1), steps),
+            "ci-step-commented": (
+                verify,
+                ci.replace(rpptx_step, rpptx_step.replace("- run:", "# - run:", 1), 1),
+                steps,
+            ),
+            "ci-step-or-true": (verify, suffix(cli_step, " || true"), steps),
+            "ci-workspace-or-true": (verify, suffix(workspace_end, " || true"), steps),
+            "ci-workspace-or-colon": (verify, suffix(workspace_end, " || :"), steps),
+            "ci-workspace-or-echo": (verify, suffix(workspace_end, " || echo skipped"), steps),
+            "ci-continue-on-error": (
+                verify,
+                after(rpptx_step, "        continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-step-if-false": (verify, after(rpptx_step, "        if: false\n"), steps),
+            "ci-step-if-expression": (
+                verify,
+                after(rpptx_step, "        if: ${{ false }}\n"),
+                steps,
+            ),
+            "ci-step-if-single-quoted": (
+                verify,
+                after(rpptx_step, "        'if': false\n"),
+                steps,
+            ),
+            "ci-step-if-double-quoted": (
+                verify,
+                after(rpptx_step, '        "if": false\n'),
+                steps,
+            ),
+            "ci-step-if-spaced": (verify, after(rpptx_step, "        if : false\n"), steps),
+            "ci-continuation-allow-dead-code": (
+                verify,
+                after(rpptx_step, "          -A dead_code\n"),
+                steps,
+            ),
+            "ci-continuation-cap-lints": (
+                verify,
+                after(cli_step, "          --cap-lints allow\n"),
+                steps,
+            ),
+            "ci-continuation-or-echo": (
+                verify,
+                after(cli_step, "          || echo skipped\n"),
+                steps,
+            ),
+            "ci-continuation-pipe": (
+                verify,
+                after(cli_step, "          | tee /dev/null\n"),
+                steps,
+            ),
+            "ci-workspace-comment-line": (
+                verify,
+                ci.replace(workspace_end, "          #\n" + workspace_end, 1),
+                steps,
+            ),
+            "ci-step-shell": (verify, after(rpptx_step, "        shell: echo {0}\n"), steps),
+            "ci-step-env-rustflags": (
+                verify,
+                after(cli_step, "        env:\n          RUSTFLAGS: --cap-lints=allow\n"),
+                steps,
+            ),
+            "ci-step-working-directory-elsewhere": (
+                verify,
+                after(rpptx_step, "        working-directory: crates/rdocx\n"),
+                steps,
+            ),
+            "ci-job-env-rustflags": (
+                verify,
+                job("    env:\n      RUSTFLAGS: -A dead_code\n"),
+                job_lines,
+            ),
+            "ci-job-defaults-shell": (
+                verify,
+                job("    defaults:\n      run:\n        shell: echo {0}\n"),
+                job_lines,
+            ),
+            "ci-job-continue-on-error": (
+                verify,
+                job("    continue-on-error: true\n"),
+                job_lines,
+            ),
+            "ci-workflow-env-rustflags": (
+                verify,
+                ci.replace(
+                    "\nenv:\n",
+                    "\nenv:\n  RUSTFLAGS: --cap-lints=allow\n",
+                    1,
+                ),
+                workflow_env,
+            ),
+            "ci-workflow-defaults-shell": (
+                verify,
+                ci.replace(
+                    "\njobs:\n",
+                    "\ndefaults:\n  run:\n    shell: echo {0}\n\njobs:\n",
+                    1,
+                ),
+                workflow_keys,
+            ),
+            "ci-workflow-env-escaped-rustflags": (
+                verify,
+                ci.replace(
+                    "\nenv:\n",
+                    '\nenv:\n  "\\x52USTFLAGS": --cap-lints=allow\n',
+                    1,
+                ),
+                workflow_env,
+            ),
+            "ci-workflow-defaults-escaped-shell": (
+                verify,
+                ci.replace(
+                    "\njobs:\n",
+                    '\ndefaults:\n  run:\n    "\\x73hell": echo {0}\n\njobs:\n',
+                    1,
+                ),
+                workflow_keys,
+            ),
+            "ci-workflow-escaped-defaults-key": (
+                verify,
+                ci.replace(
+                    "\njobs:\n",
+                    '\n"\\x64efaults":\n  run:\n    shell: echo {0}\n\njobs:\n',
+                    1,
+                ),
+                workflow_keys,
+            ),
+            "ci-job-if-false-kept-exclusion": (
+                verify,
+                ci.replace(
+                    clippy,
+                    clippy.replace("    if: ${{ !(", "    if: ${{ false && !(", 1),
+                    1,
+                ),
+                job_lines,
+            ),
+            "ci-job-if-continuation": (
+                verify,
+                ci.replace(
+                    clippy,
+                    clippy.replace("    name: Clippy\n", "      && false\n    name: Clippy\n", 1),
+                    1,
+                ),
+                job_lines,
+            ),
+            "ci-job-key-after-steps": (
+                verify,
+                ci.replace(
+                    clippy, clippy.rstrip("\n") + "\n    continue-on-error: true\n\n", 1
+                ),
+                steps,
+            ),
+            "ci-duplicate-quoted-clippy-job": (
+                verify,
+                ci.replace(
+                    clippy,
+                    clippy + '  "clippy":\n    name: Clippy\n    runs-on: ubuntu-latest\n'
+                    "    steps:\n      - run: echo skipped\n\n",
+                    1,
+                ),
+                workflow_jobs,
+            ),
+            "ci-duplicate-plain-clippy-job": (
+                verify,
+                ci.replace(
+                    clippy,
+                    clippy + "  clippy:\n    name: Clippy\n    runs-on: ubuntu-latest\n"
+                    "    steps:\n      - run: echo skipped\n\n",
+                    1,
+                ),
+                workflow_jobs,
+            ),
+            "ci-shallow-comment-then-step-if": (
+                verify,
+                after(cli_step, "  # note\n        if: false\n"),
+                steps,
+            ),
+            "ci-shallow-comment-then-job-env": (
+                verify,
+                after(cli_step, " # note\n    env:\n      RUSTFLAGS: --cap-lints=allow\n"),
+                steps,
+            ),
+            "ci-shallow-comment-then-job-continue-on-error": (
+                verify,
+                after(cli_step, "  # note\n    continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-column-zero-comment-then-job-continue-on-error": (
+                verify,
+                after(cli_step, "# note\n    continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-unterminated-quoted-name": (
+                verify,
+                after(cli_step, '        name: "x\n y"\n    continue-on-error: true\n'),
+                steps,
+            ),
+            "ci-step-line-separator-comment": (
+                verify,
+                suffix(cli_step, "\u2028# || echo skipped"),
+                ascii_only,
+            ),
+            "ci-step-line-separator-line-start": (
+                verify,
+                ci.replace(cli_step, "\u2028" + cli_step, 1),
+                ascii_only,
+            ),
+            "ci-step-trailing-nbsp": (verify, suffix(cli_step, "\u00a0"), ascii_only),
+            "ci-quote-swallows-clippy": (
+                verify,
+                ci.replace(clippy, '      - run: "echo\n' + clippy, 1).replace(
+                    cli_step, cli_step + '  # "\n', 1
+                ),
+                "F-X332 workflow quoting",
+            ),
+            "ci-explicit-key-swallows-clippy": (
+                verify,
+                ci.replace(clippy, '      - ? "echo\n' + clippy, 1).replace(
+                    cli_step, cli_step + '  # "\n', 1
+                ),
+                "F-X332 workflow explicit key",
+            ),
+            "ci-step-trailing-ideographic-space": (
+                verify,
+                suffix(rpptx_step, "\u3000"),
+                ascii_only,
+            ),
+        }
+        for name, (mutated_verify, mutated_ci, check) in mutations.items():
+            self.assertNotEqual((mutated_verify, mutated_ci), (verify, ci), name)
+            with self.subTest(mutation=name):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_reduced_presentation_profiles_are_linted(
+                        mutated_verify, mutated_ci
+                    )
+                self.assertIn(check, str(raised.exception))
+
+    def assert_default_template_presentation_suite_runs(
+        self, verify: str, ci: str
+    ) -> None:
+        self.assertIn("7. **The no-default-features path.**", verify, "F-X328 verify step 7")
+        self.assertIn("8. **The wasm targets.**", verify, "F-X328 verify step 7")
+        step = verify.split("7. **The no-default-features path.**", 1)[1].split(
+            "8. **The wasm targets.**", 1
+        )[0]
+        normalized_step = " ".join(step.split())
+        self.assertIn(
+            "RUST_MIN_STACK=8388608 " + self.F328_DEFAULT_TEMPLATE_SUITE,
+            normalized_step,
+            "F-X328 verify step 7 command",
+        )
+        self.assertIn(
+            "Run once under `--full`.", normalized_step, "F-X328 verify step 7 clause"
+        )
+        self.assert_f325_workflow_shape(ci)
+        self.assert_f325_pinned_job(
+            ci,
+            "no-default-features",
+            self.F328_NO_DEFAULT_FEATURES_JOB_LINES,
+            self.F328_NO_DEFAULT_FEATURES_STEPS,
+            "F-X328 no-default-features",
+        )
+
+    def test_default_template_presentation_suite_runs(self) -> None:
+        verify = (workflow.REPO / ".claude/commands/verify.md").read_text(
+            encoding="utf-8"
+        )
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(
+            encoding="utf-8"
+        )
+        self.assert_default_template_presentation_suite_runs(verify, ci)
+        job = self.yaml_block(ci, "  no-default-features:")
+        suite_command = "RUST_MIN_STACK=8388608 " + self.F328_DEFAULT_TEMPLATE_SUITE
+        suite = "        run: " + self.F328_DEFAULT_TEMPLATE_SUITE + "\n"
+        stack = '          RUST_MIN_STACK: "8388608"\n'
+        uv_cache = '          UV_CACHE_DIR: "${{ runner.temp }}/uv-cache"\n'
+        fetch = (
+            "      - name: Fetch pinned presentation corpus\n"
+            "        run: python3 scripts/fetch_pptx_corpus.py\n"
+        )
+        setup = (
+            "      - name: Set up uv 0.10.2\n"
+            "        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d"
+            " # v10.0.1\n"
+            "        with:\n"
+            '          version: "0.10.2"\n'
+            "          enable-cache: false\n"
+        )
+        suite_step = (
+            "      - name: Test presentations with only the default template\n"
+            "        env:\n" + uv_cache + stack + suite
+        )
+        third_lint = "      - run: " + self.F325_REDUCED_PRESENTATION_LINTS[2] + "\n"
+        verify_third_lint = (
+            "`cargo\n   clippy -p rpptx --no-default-features --features default-template"
+            " --test\n   integration -- -D warnings`"
+        )
+        step_7 = verify.split("7. **The no-default-features path.**", 1)[1].split(
+            "8. **The wasm targets.**", 1
+        )[0]
+        for fragment in (suite, stack, uv_cache, fetch, setup, suite_step):
+            self.assertEqual(job.count(fragment), 1, fragment)
+        self.assertEqual(ci.count(third_lint), 1)
+        self.assertEqual(verify.count(verify_third_lint), 1)
+        self.assertEqual(verify.count(suite_command), 1)
+
+        def in_job(old: str, new: str) -> str:
+            return ci.replace(job, job.replace(old, new, 1), 1)
+
+        def job_key(inserted: str) -> str:
+            return in_job("    steps:\n", inserted + "    steps:\n")
+
+        def in_step_7(old: str, new: str) -> str:
+            return verify.replace(step_7, step_7.replace(old, new, 1), 1)
+
+        controls = {
+            "step-name-removed": in_job(
+                "      - name: Fetch pinned presentation corpus\n        run:",
+                "      - run:",
+            ),
+            "step-trailing-comment": in_job(
+                suite, suite.removesuffix("\n") + " # the reduced profile\n"
+            ),
+            "shallow-comment-between-steps": in_job(fetch, "  # note\n" + fetch),
+        }
+        for name, mutated_ci in controls.items():
+            self.assertNotEqual(mutated_ci, ci, name)
+            with self.subTest(control=name):
+                self.assert_default_template_presentation_suite_runs(verify, mutated_ci)
+
+        suite_check = self.assert_default_template_presentation_suite_runs
+        lint_check = self.assert_reduced_presentation_profiles_are_linted
+        command = "F-X328 verify step 7 command"
+        clause = "F-X328 verify step 7 clause"
+        steps = "F-X328 no-default-features steps"
+        job_lines = "F-X328 no-default-features job lines"
+        ascii_only = "F-X328 no-default-features ascii"
+        workflow_keys = "F-X325 workflow keys"
+        workflow_jobs = "F-X325 workflow jobs"
+        mutations = {
+            "verify-step-removed": (
+                suite_check, verify.replace(suite_command, "", 1), ci, command
+            ),
+            "verify-outside-step-7": (
+                suite_check,
+                in_step_7(suite_command, "the suite") + "\n" + suite_command + "\n",
+                ci,
+                command,
+            ),
+            "verify-default-stack": (
+                suite_check,
+                verify.replace(suite_command, self.F328_DEFAULT_TEMPLATE_SUITE, 1),
+                ci,
+                command,
+            ),
+            "verify-full-removed": (
+                suite_check,
+                in_step_7("Run once under `--full`. ", ""),
+                ci,
+                clause,
+            ),
+            "ci-suite-removed": (suite_check, verify, in_job(suite_step, ""), steps),
+            "ci-suite-commented": (
+                suite_check,
+                verify,
+                in_job(suite, suite.replace("run:", "# run:", 1)),
+                steps,
+            ),
+            "ci-suite-or-true": (
+                suite_check,
+                verify,
+                in_job(suite, suite.replace("integration\n", "integration || true\n")),
+                steps,
+            ),
+            "ci-continue-on-error": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-no-corpus": (suite_check, verify, in_job(fetch, ""), steps),
+            "ci-default-stack": (suite_check, verify, in_job(stack, ""), steps),
+            "ci-no-uv": (suite_check, verify, in_job(setup, ""), steps),
+            "ci-unpinned-uv": (
+                suite_check,
+                verify,
+                in_job('version: "0.10.2"', 'version: "latest"'),
+                steps,
+            ),
+            "ci-no-uv-cache": (suite_check, verify, in_job(uv_cache, ""), steps),
+            "ci-suite-if-false": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        if: false\n"),
+                steps,
+            ),
+            "ci-fetch-if-false": (
+                suite_check,
+                verify,
+                in_job(fetch, fetch + "        if: false\n"),
+                steps,
+            ),
+            "ci-setup-if-false": (
+                suite_check,
+                verify,
+                in_job(setup, setup + "        if: ${{ false }}\n"),
+                steps,
+            ),
+            "ci-suite-if-quoted": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        'if': false\n"),
+                steps,
+            ),
+            "ci-setup-other-action": (
+                suite_check,
+                verify,
+                in_job(
+                    "astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d",
+                    "astral-sh/setup-uv@v7",
+                ),
+                steps,
+            ),
+            "ci-uv-step-after-suite": (
+                suite_check,
+                verify,
+                in_job(setup, "").replace(
+                    suite_step, suite_step + setup.removesuffix("\n") + "\n", 1
+                ),
+                steps,
+            ),
+            "ci-suite-continuation-skip": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "          -- --skip python_pptx\n"),
+                steps,
+            ),
+            "ci-fetch-continuation-or-true": (
+                suite_check,
+                verify,
+                in_job(fetch, fetch + "          || true\n"),
+                steps,
+            ),
+            "ci-suite-shell": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        shell: echo {0}\n"),
+                steps,
+            ),
+            "ci-suite-env-rustflags": (
+                suite_check,
+                verify,
+                in_job(stack, stack + "          RUSTFLAGS: --cap-lints=allow\n"),
+                steps,
+            ),
+            "ci-suite-working-directory-elsewhere": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "        working-directory: crates/rdocx\n"),
+                steps,
+            ),
+            "ci-job-env-stack": (
+                suite_check,
+                verify,
+                job_key('    env:\n      RUST_MIN_STACK: "65536"\n'),
+                job_lines,
+            ),
+            "ci-job-defaults-shell": (
+                suite_check,
+                verify,
+                job_key("    defaults:\n      run:\n        shell: echo {0}\n"),
+                job_lines,
+            ),
+            "ci-job-continue-on-error": (
+                suite_check,
+                verify,
+                job_key("    continue-on-error: true\n"),
+                job_lines,
+            ),
+            "ci-job-if-false": (
+                suite_check,
+                verify,
+                in_job("    if: ${{ !(", "    if: ${{ false && !("),
+                job_lines,
+            ),
+            "ci-job-key-after-steps": (
+                suite_check,
+                verify,
+                ci.replace(job, job + "    continue-on-error: true\n", 1),
+                steps,
+            ),
+            "ci-shallow-comment-then-job-continue-on-error": (
+                suite_check,
+                verify,
+                in_job(suite, suite + "  # note\n    continue-on-error: true\n"),
+                steps,
+            ),
+            "ci-duplicate-plain-job": (
+                suite_check,
+                verify,
+                ci.replace(
+                    job,
+                    job + "\n  no-default-features:\n    name: No default features\n"
+                    "    runs-on: ubuntu-latest\n    steps:\n      - run: echo skipped\n",
+                    1,
+                ),
+                workflow_jobs,
+            ),
+            "ci-duplicate-quoted-job": (
+                suite_check,
+                verify,
+                ci.replace(
+                    job,
+                    job + '\n  "no-default-features":\n    name: No default features\n'
+                    "    runs-on: ubuntu-latest\n    steps:\n      - run: echo skipped\n",
+                    1,
+                ),
+                workflow_jobs,
+            ),
+            "ci-workflow-defaults-shell": (
+                suite_check,
+                verify,
+                ci.replace(
+                    "\njobs:\n", "\ndefaults:\n  run:\n    shell: echo {0}\n\njobs:\n", 1
+                ),
+                workflow_keys,
+            ),
+            "ci-suite-trailing-nbsp": (
+                suite_check,
+                verify,
+                in_job(suite, suite.removesuffix("\n") + "\u00a0\n"),
+                ascii_only,
+            ),
+            "ci-suite-line-separator-comment": (
+                suite_check,
+                verify,
+                in_job(suite, suite.removesuffix("\n") + "\u2028# || true\n"),
+                ascii_only,
+            ),
+            "verify-third-lint-removed": (
+                lint_check,
+                verify.replace(
+                    verify_third_lint,
+                    "`cargo clippy -p rpptx --no-default-features --features"
+                    " default-template --test integration`",
+                    1,
+                ),
+                ci,
+                "F-X325 verify step 2 command",
+            ),
+            "ci-third-lint-removed": (
+                lint_check,
+                verify,
+                ci.replace(third_lint, "", 1),
+                "F-X325 clippy steps",
+            ),
+            "ci-third-lint-if-false": (
+                lint_check,
+                verify,
+                ci.replace(third_lint, third_lint + "        if: false\n", 1),
+                "F-X325 clippy steps",
+            ),
+        }
+        for name, (check, mutated_verify, mutated_ci, label) in mutations.items():
+            self.assertNotEqual((mutated_verify, mutated_ci), (verify, ci), name)
+            with self.subTest(mutation=name):
+                with self.assertRaises(AssertionError) as raised:
+                    check(mutated_verify, mutated_ci)
+                self.assertIn(label, str(raised.exception))
+
+    F332_UNFILTERED = (
+        "NO_DEFAULT_FEATURES",
+        "RELEASE_REGRESSIONS",
+        "CLIPPY",
+        "FMT",
+        "DOC",
+        "PACKAGE_OXML_LAYOUT",
+    )
+    F332_GATE_ENVIRONMENT = (
+        "SEMVER_REQUIRED: ${{ github.repository == 'tensorbee/rdocx' && (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.owner_compatibility != true)) }}",
+        "SEMVER_LINUX: ${{ needs['semver-linux'].result }}",
+        "SEMVER_MACOS: ${{ needs['semver-macos'].result }}",
+        "SEMVER_WINDOWS: ${{ needs['semver-windows'].result }}",
+        "SEMVER_SIGN: ${{ needs['semver-sign'].result }}",
+        "OWNER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true }}",
+        "OWNER_RESULT: ${{ needs['owner-compatibility'].result }}",
+        "F283_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f283_benchmark == true }}",
+        "F283_RESULT: ${{ needs['f283-linux-release-benchmarks'].result }}",
+        "F285_REQUESTED: ${{ github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true }}",
+        "F285_RESULT: ${{ needs['f285-linux-release-benchmarks'].result }}",
+        "SPRINT_PUBLICATION_REQUIRED: ${{ github.repository == 'tensorbee/rdocx' && ((github.event_name == 'push' "
+        "&& github.ref == 'refs/heads/main') || (github.event_name == 'workflow_dispatch' "
+        "&& inputs.owner_compatibility == false && (github.ref == 'refs/heads/main' "
+        "|| startsWith(github.ref, 'refs/heads/sprint/')))) }}",
+        "SPRINT_PUBLICATION_RESULT: ${{ needs['sprint-publication-dry-run'].result }}",
+        "NO_DEFAULT_FEATURES_RESULT: ${{ needs['no-default-features'].result }}",
+        "RELEASE_REGRESSIONS_RESULT: ${{ needs['release-regressions'].result }}",
+        "CLIPPY_RESULT: ${{ needs['clippy'].result }}",
+        "FMT_RESULT: ${{ needs['fmt'].result }}",
+        "DOC_RESULT: ${{ needs['doc'].result }}",
+        "PACKAGE_OXML_LAYOUT_RESULT: ${{ needs['package-oxml-layout'].result }}",
+        "EVENT_NAME: ${{ github.event_name }}",
+        "CHANGES_RESULT: ${{ needs.changes.result }}",
+        "TEST_SELECTED: ${{ needs.changes.outputs.test }}",
+        "TEST_RESULT: ${{ needs.test.result }}",
+        "MSRV_SELECTED: ${{ needs.changes.outputs.msrv }}",
+        "MSRV_RESULT: ${{ needs.msrv.result }}",
+        "WASM_SELECTED: ${{ needs.changes.outputs.wasm }}",
+        "WASM_RESULT: ${{ needs.wasm.result }}",
+        "PYTHON_BINDINGS_SELECTED: ${{ needs.changes.outputs.python_bindings }}",
+        "PYTHON_BINDINGS_RESULT: ${{ needs['python-bindings'].result }}",
+        "PRESENTATION_FIDELITY_SELECTED: ${{ needs.changes.outputs.presentation_fidelity }}",
+        "PRESENTATION_FIDELITY_RESULT: ${{ needs['presentation-fidelity'].result }}",
+        "WORD_FIDELITY_SELECTED: ${{ needs.changes.outputs.word_fidelity }}",
+        "WORD_FIDELITY_RESULT: ${{ needs['word-fidelity'].result }}",
+        "HASH_HARNESS_SELECTED: ${{ needs.changes.outputs.hash_harness }}",
+        "HASH_HARNESS_RESULT: ${{ needs['hash-harness'].result }}",
+        "SUPPLY_CHAIN_SELECTED: ${{ needs.changes.outputs.supply_chain }}",
+        "SUPPLY_CHAIN_RESULT: ${{ needs['supply-chain'].result }}",
+        "PROSE_SELECTED: ${{ needs.changes.outputs.prose }}",
+        "PROSE_RESULT: ${{ needs.prose.result }}",
+    )
+    F332_GATE_JOB_LINES = (
+        "name: CI gate",
+        "if: always()",
+        "needs:",
+        "runs-on: ubuntu-latest",
+        "permissions:",
+        "steps:",
+    )
+    F332_GATE_NEEDS = (
+        "changes",
+        "owner-compatibility",
+        "f283-linux-release-benchmarks",
+        "f285-linux-release-benchmarks",
+        "sprint-publication-dry-run",
+        "semver-linux",
+        "semver-macos",
+        "semver-windows",
+        "semver-sign",
+        "no-default-features",
+        "release-regressions",
+        "clippy",
+        "fmt",
+        "doc",
+        "package-oxml-layout",
+        "test",
+        "msrv",
+        "wasm",
+        "python-bindings",
+        "presentation-fidelity",
+        "word-fidelity",
+        "hash-harness",
+        "supply-chain",
+        "prose",
+    )
+    F332_GATE_STEPS = (
+        "Validate filtered jobs",
+        "Checkout exact deciding source",
+        "Acquire pinned native policy tools",
+        "Consume actual completed signed native union",
+    )
+    F332_JOB_NAMES = (
+        ("changes", "name: Detect changes"),
+        ("test", "name: Test"),
+        ("python-bindings", "name: Python bindings (${{ matrix.package.distribution }})"),
+        ("no-default-features", "name: No default features"),
+        ("wasm", "name: WASM"),
+        ("release-regressions", "name: Release regressions"),
+        ("prose", "name: Prose and generated skills"),
+        ("hash-harness", "name: Output stability"),
+        ("presentation-fidelity", "name: Presentation fidelity"),
+        ("word-fidelity", "name: Word fidelity"),
+        ("clippy", "name: Clippy"),
+        ("fmt", "name: Rustfmt"),
+        ("doc", "name: Docs"),
+        ("package-oxml-layout", "name: Package oxml-layout"),
+        ("msrv", "name: MSRV (1.93)"),
+        ("supply-chain", "name: Supply chain"),
+        ("owner-compatibility", "name: Owner unchanged compatibility corpus"),
+        ("semver-linux", "name: SemVer native (linux-x86_64)"),
+        ("semver-macos", "name: SemVer native (macos-arm64)"),
+        ("semver-windows", "name: SemVer native (windows-x86_64)"),
+        ("semver-sign", "name: SemVer sign (${{ matrix.target }})"),
+        ("f283-linux-release-benchmarks", "name: F283 Linux release benchmarks (optional)"),
+        ("f285-linux-release-benchmarks", "name: F285 Linux release benchmarks"),
+        ("sprint-publication-dry-run", "name: Workspace publication dry run"),
+        ("ci-gate", "name: CI gate"),
+    )
+    F332_GATE_CHECKS = (
+        ("$OWNER_MODE", "OWNER_RESULT", "owner-compatibility"),
+        ("$F283_REQUESTED", "F283_RESULT", "f283-linux-release-benchmarks"),
+        ("$F285_REQUESTED", "F285_RESULT", "f285-linux-release-benchmarks"),
+        ("$SPRINT_PUBLICATION_REQUIRED", "SPRINT_PUBLICATION_RESULT", "sprint-publication-dry-run"),
+        ("$SEMVER_REQUIRED", "SEMVER_LINUX", "semver-linux"),
+        ("$SEMVER_REQUIRED", "SEMVER_MACOS", "semver-macos"),
+        ("$SEMVER_REQUIRED", "SEMVER_WINDOWS", "semver-windows"),
+        ("$SEMVER_REQUIRED", "SEMVER_SIGN", "semver-sign"),
+        ("$changes_selected", "CHANGES_RESULT", "changes"),
+        *(
+            ("$unfiltered_selected", f"{key}_RESULT", key.lower().replace("_", "-"))
+            for key in F332_UNFILTERED
+        ),
+        *(
+            (f"${job.replace('-', '_')}_selected", f"{job.replace('-', '_').upper()}_RESULT", job)
+            for job in (
+                "test",
+                "msrv",
+                "wasm",
+                "python-bindings",
+                "presentation-fidelity",
+                "word-fidelity",
+                "hash-harness",
+                "supply-chain",
+                "prose",
+            )
+        ),
+    )
+    F332_GATE_SCRIPT_HEAD = (
+        "check_result() {",
+        '  local selected="$1"',
+        '  local result="$2"',
+        '  local job="$3"',
+        '  case "$selected:$result" in',
+        "    true:success|false:skipped)",
+        "      ;;",
+        "    *)",
+        '      echo "$job was selected=$selected but concluded $result" >&2',
+        "      return 1",
+        "      ;;",
+        "  esac",
+        "}",
+        'if [ "$OWNER_MODE" = "true" ] && [ "$F283_REQUESTED" = "true" ]; then',
+        '  echo "Owner-only mode cannot request F283 benchmarks" >&2',
+        "  exit 1",
+        "fi",
+        'if [ "$F285_REQUESTED" = "true" ] && { [ "$OWNER_MODE" = "true" ] || [ "$F283_REQUESTED" = "true" ]; }; then',
+        '  echo "F285 benchmarks require normal CI with the separate F283 job disabled" >&2',
+        "  exit 1",
+        "fi",
+        'if [ "$OWNER_MODE" = "true" ]; then',
+        "  changes_selected=false",
+        "  unfiltered_selected=false",
+        "  test_selected=false",
+        "  msrv_selected=false",
+        "  wasm_selected=false",
+        "  python_bindings_selected=false",
+        "  presentation_fidelity_selected=false",
+        "  word_fidelity_selected=false",
+        "  hash_harness_selected=false",
+        "  supply_chain_selected=false",
+        "  prose_selected=false",
+        'elif [ "$EVENT_NAME" = "schedule" ]; then',
+        "  changes_selected=false",
+        "  unfiltered_selected=true",
+        "  test_selected=false",
+        "  msrv_selected=false",
+        "  wasm_selected=false",
+        "  python_bindings_selected=false",
+        "  presentation_fidelity_selected=false",
+        "  word_fidelity_selected=false",
+        "  hash_harness_selected=false",
+        "  supply_chain_selected=true",
+        "  prose_selected=false",
+        "else",
+        "  changes_selected=true",
+        "  unfiltered_selected=true",
+        '  test_selected="$TEST_SELECTED"',
+        '  msrv_selected="$MSRV_SELECTED"',
+        '  wasm_selected="$WASM_SELECTED"',
+        '  python_bindings_selected="$PYTHON_BINDINGS_SELECTED"',
+        '  presentation_fidelity_selected="$PRESENTATION_FIDELITY_SELECTED"',
+        '  word_fidelity_selected="$WORD_FIDELITY_SELECTED"',
+        '  hash_harness_selected="$HASH_HARNESS_SELECTED"',
+        '  supply_chain_selected="$SUPPLY_CHAIN_SELECTED"',
+        '  prose_selected="$PROSE_SELECTED"',
+        "fi",
+    )
+
+    def assert_f332_job_names(self, ci: str) -> None:
+        """Pin every job's direct `name:` line as a single-line plain scalar.
+
+        The required check is matched by name, so no second job may render as
+        `CI gate`. An escape in a quoted name, a folded or plain multi-line
+        name and an expression could all spell it, so each job's name line is
+        pinned exactly, and a deeper line directly after it, which would
+        continue the scalar, is recorded and refused. A lenient loader keeps
+        the last of two equal keys, so every direct key of a job must be a
+        plain key with no space before its colon, and none may repeat. A
+        second `name` key spelled `name :`, `"name":` or `'name':` is then
+        refused.
+        """
+        jobs = [entry for entry in self.f325_workflow_entries(ci) if entry[0] == "jobs:"]
+        self.assertEqual(len(jobs), 1, "F-X332 job names")
+        lines = jobs[0][1:]
+        names = []
+        keys: dict[str | None, list[str]] = {}
+        job = None
+        for index, line in enumerate(lines):
+            indent = len(line) - len(line.lstrip(" "))
+            if indent == 2:
+                job = line[2:].split(":", 1)[0]
+            elif indent == 4:
+                self.assertIsNotNone(
+                    re.fullmatch(r"    [a-z][a-z0-9-]*:( .*)?", line),
+                    f"F-X332 job names: key form in {job}: {line.strip()}",
+                )
+                key = line[4:].split(":", 1)[0]
+                self.assertNotIn(
+                    key, keys.setdefault(job, []), f"F-X332 job names: repeated key {key} in {job}"
+                )
+                keys[job].append(key)
+                if key == "name":
+                    names.append((job, line[4:]))
+                    following = lines[index + 1] if index + 1 < len(lines) else ""
+                    if len(following) - len(following.lstrip(" ")) > 4:
+                        names.append((job, following.lstrip(" ")))
+        self.assertEqual(tuple(names), self.F332_JOB_NAMES, "F-X332 job names")
+
+    def assert_ci_gate_requires_every_job(self, ci: str) -> None:
+        """Pin the CI gate's coverage, job keys, steps and script exactly.
+
+        Every other job of the workflow is in `needs`, and the script reads
+        each needed result once, in a `check_result` line after the mode
+        branches, so no result is read in one mode only. The branches only
+        choose whether each job must succeed or must be skipped. No job or
+        step may carry `continue-on-error`, which would report a failed job
+        as `success` to the gate, and every job's name is pinned, so no other
+        job can carry the required check's name.
+        """
+        jobs = [entry for entry in self.f325_workflow_entries(ci) if entry[0] == "jobs:"]
+        self.assertEqual(len(jobs), 1, "F-X332 gate coverage")
+        job_names = [
+            line[2:].split(":", 1)[0]
+            for line in jobs[0][1:]
+            if len(line) - len(line.lstrip(" ")) == 2
+        ]
+        gated = [job for _, _, job in self.F332_GATE_CHECKS]
+        self.assertEqual(sorted(job_names), sorted([*gated, "ci-gate"]), "F-X332 gate coverage")
+        self.assertEqual(sorted(self.F332_GATE_NEEDS), sorted(gated), "F-X332 gate coverage")
+        for _, variable, job in self.F332_GATE_CHECKS:
+            self.assertEqual(
+                len(
+                    {
+                        f"{variable}: ${{{{ needs['{job}'].result }}}}",
+                        f"{variable}: ${{{{ needs.{job}.result }}}}",
+                    }
+                    & set(self.F332_GATE_ENVIRONMENT)
+                ),
+                1,
+                "F-X332 gate coverage",
+            )
+        gate = self.yaml_block(ci, "  ci-gate:")
+        self.assertEqual(
+            self.yaml_direct_lines(gate, 4), self.F332_GATE_JOB_LINES, "F-X332 gate job lines"
+        )
+        self.assertEqual(
+            self.operative_lines(self.yaml_block(gate, "    permissions:"))[1:],
+            ("contents: read", "actions: read"),
+            "F-X332 gate job lines",
+        )
+        self.assertEqual(
+            self.operative_lines(self.yaml_block(gate, "    needs:"))[1:],
+            tuple(f"- {job}" for job in self.F332_GATE_NEEDS),
+            "F-X332 gate needs",
+        )
+        self.assertEqual(
+            [
+                line
+                for line in self.operative_lines(ci)
+                if re.fullmatch(r"(- )?name: *[\"']?CI gate[\"']?", line)
+            ],
+            ["name: CI gate"],
+            "F-X332 gate name",
+        )
+        self.assert_f332_job_names(ci)
+        steps = self.yaml_steps(gate)
+        self.assertEqual(
+            tuple(self.yaml_step_identity(step, index) for index, step in enumerate(steps)),
+            self.F332_GATE_STEPS,
+            "F-X332 gate steps",
+        )
+        self.assertEqual(
+            [line for line in self.operative_lines(gate) if "continue-on-error" in line],
+            [],
+            "F-X332 gate steps",
+        )
+        self.assertEqual(
+            [line for line in self.operative_lines(ci) if "continue-on-error" in line],
+            [],
+            "F-X332 workflow continue-on-error",
+        )
+        validate = steps[0]
+        self.assertEqual(
+            self.yaml_direct_lines(validate, 8),
+            ("shell: bash", "env:", "run: |"),
+            "F-X332 gate validate keys",
+        )
+        self.assertEqual(
+            self.yaml_direct_lines(self.yaml_block(validate, "        env:"), 10),
+            self.F332_GATE_ENVIRONMENT,
+            "F-X332 gate environment",
+        )
+        self.assertEqual(
+            tuple(
+                line.rstrip(" ")
+                for line in self.yaml_run_script(validate).splitlines()
+                if line.strip(" ")
+            ),
+            (
+                *self.F332_GATE_SCRIPT_HEAD,
+                *(
+                    f'check_result "{selector}" "${variable}" {job}'
+                    for selector, variable, job in self.F332_GATE_CHECKS
+                ),
+            ),
+            "F-X332 gate script",
+        )
+        self.assert_workflow_scalars_close_on_their_line(ci)
+
+    def f332_filtered_jobs(self) -> list[str]:
+        return [
+            selector[1:].removesuffix("_selected")
+            for selector, _, _ in self.F332_GATE_CHECKS
+            if selector.endswith("_selected")
+            and selector not in ("$changes_selected", "$unfiltered_selected")
+        ]
+
+    def f332_gate_passes(self, script: str, environment: dict[str, str]) -> bool:
+        return (
+            subprocess.run(
+                ("bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", script),
+                env=environment,
+                capture_output=True,
+                check=False,
+            ).returncode
+            == 0
+        )
+
+    def assert_f332_modes_tell_selectors_apart(
+        self, script: str, modes: dict[str, dict[str, str]]
+    ) -> None:
+        """Require some mode to refuse every filtered selector wired to another job.
+
+        Each `<job>_selected` assignment of the detector branch is rewired to
+        every other filtered job's detector output in turn, and at least one
+        mode baseline must then fail, so the mode set tells every two job
+        selectors apart.
+        """
+        filtered = self.f332_filtered_jobs()
+        for wired in filtered:
+            line = f'{wired}_selected="${wired.upper()}_SELECTED"'
+            self.assertEqual(script.count(line), 1, line)
+            for source in filtered:
+                if source != wired:
+                    crossed = script.replace(
+                        line, f'{wired}_selected="${source.upper()}_SELECTED"', 1
+                    )
+                    self.assertFalse(
+                        all(self.f332_gate_passes(crossed, environment) for environment in modes.values()),
+                        f"F-X332 gate modes: {wired} wired to {source} passes every mode",
+                    )
+
+    def f332_gate_modes(self) -> dict[str, dict[str, str]]:
+        """Return each gate mode's environment with its expected results.
+
+        Four extra pull request modes select the filtered jobs by the bits of
+        their position, counted from 1, so every two filtered jobs differ in at
+        least one mode. A selector wired to another job's detector output
+        then fails one of them.
+        """
+        selected = {"test": True, "wasm": True, "prose": True}
+        results = {job: "success" for job in selected}
+        native = {
+            "SEMVER_REQUIRED": "true",
+            **{key: "success" for key in ("SEMVER_LINUX", "SEMVER_MACOS", "SEMVER_WINDOWS", "SEMVER_SIGN")},
+        }
+        bits = {}
+        for bit in range(4):
+            chosen = {
+                job: True
+                for position, job in enumerate(self.f332_filtered_jobs(), 1)
+                if position >> bit & 1
+            }
+            bits[f"pull_request selection bit {bit}"] = self.ci_gate_environment(
+                selected=chosen, results={job: "success" for job in chosen}
+            )
+        return {
+            "pull_request": self.ci_gate_environment(selected=selected, results=results),
+            **bits,
+            "push": {
+                **self.ci_gate_environment(selected=selected, results=results, event_name="push"),
+                **native,
+                "SPRINT_PUBLICATION_REQUIRED": "true",
+                "SPRINT_PUBLICATION_RESULT": "success",
+            },
+            "schedule": self.ci_gate_environment(
+                selected={},
+                results={"supply_chain": "success"},
+                event_name="schedule",
+                changes_result="skipped",
+            ),
+            "workflow_dispatch": {
+                **self.ci_gate_environment(
+                    selected=selected, results=results, event_name="workflow_dispatch"
+                ),
+                **native,
+                "F283_REQUESTED": "true",
+                "F283_RESULT": "success",
+                "SPRINT_PUBLICATION_REQUIRED": "true",
+                "SPRINT_PUBLICATION_RESULT": "success",
+            },
+            "f285_workflow_dispatch": {
+                **self.ci_gate_environment(
+                    selected=selected, results=results, event_name="workflow_dispatch"
+                ),
+                **native,
+                "F285_REQUESTED": "true",
+                "F285_RESULT": "success",
+                "SPRINT_PUBLICATION_REQUIRED": "true",
+                "SPRINT_PUBLICATION_RESULT": "success",
+            },
+            "owner": {
+                **self.ci_gate_environment(
+                    selected={}, results={}, event_name="workflow_dispatch", changes_result="skipped"
+                ),
+                "OWNER_MODE": "true",
+                "OWNER_RESULT": "success",
+                **{f"{key}_RESULT": "skipped" for key in self.F332_UNFILTERED},
+            },
+        }
+
+    def assert_ci_gate_modes(self, script: str) -> None:
+        """Run the gate script as GitHub runs `shell: bash`, in every mode.
+
+        Each mode's expected results pass. Every other value of any one
+        needed result, an empty one included, fails the gate.
+        """
+        for mode, environment in self.f332_gate_modes().items():
+            self.assertTrue(
+                self.f332_gate_passes(script, environment), f"F-X332 gate modes: {mode} refused"
+            )
+            for _, variable, job in self.F332_GATE_CHECKS:
+                for wrong in ("success", "skipped", "failure", "cancelled", ""):
+                    if wrong != environment[variable]:
+                        self.assertFalse(
+                            self.f332_gate_passes(script, {**environment, variable: wrong}),
+                            f"F-X332 gate modes: {mode} accepted {job}={wrong or 'empty'}",
+                        )
+
+    def test_ci_gate_requires_every_covered_job_in_every_mode(self) -> None:
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assert_ci_gate_requires_every_job(ci)
+        dispatch = self.yaml_block(ci, "  workflow_dispatch:")
+        f285_input = self.yaml_block(dispatch, "      f285_benchmark:")
+        self.assertEqual(
+            tuple(
+                line
+                for line in self.yaml_direct_lines(f285_input, 8)
+                if not line.startswith("description:")
+            ),
+            ("type: boolean", "default: false"),
+            "F285 dispatch input",
+        )
+        f285_job = self.yaml_block(ci, "  f285-linux-release-benchmarks:")
+        self.assertEqual(
+            self.operative_lines(self.yaml_block(f285_job, "    if: >-")),
+            (
+                "if: >-",
+                "github.event_name == 'workflow_dispatch' && inputs.f285_benchmark == true &&",
+                "inputs.owner_compatibility == false && inputs.f283_benchmark == false &&",
+                "github.repository == 'tensorbee/rdocx' && github.ref == 'refs/heads/sprint/s96.1' &&",
+                "github.sha == inputs.source_sha && github.ref == inputs.source_ref &&",
+                "github.workflow_sha == inputs.workflow_sha",
+            ),
+            "F285 job requires the exact normal dispatch and source identity",
+        )
+        packaging_job = self.yaml_block(ci, "  sprint-publication-dry-run:")
+        self.assertEqual(
+            self.operative_lines(self.yaml_block(packaging_job, "    if: >-")),
+            (
+                "if: >-",
+                "github.repository == 'tensorbee/rdocx' && (",
+                "(github.event_name == 'push' && github.ref == 'refs/heads/main') ||",
+                "(github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == false &&",
+                "(github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sprint/')) &&",
+                "github.sha == inputs.source_sha && github.ref == inputs.source_ref &&",
+                "github.workflow_sha == inputs.workflow_sha))",
+            ),
+            "Q4023 publication dry run runs on main pushes and on exact normal main or sprint dispatches",
+        )
+        self.assertNotIn("f285_benchmark", packaging_job)
+        gate = self.yaml_block(ci, "  ci-gate:")
+        tracked_script = self.yaml_run_script(self.yaml_steps(gate)[0])
+        self.assert_ci_gate_modes(tracked_script)
+        modes = self.f332_gate_modes()
+        self.assert_f332_modes_tell_selectors_apart(tracked_script, modes)
+        for bit in range(4):
+            dropped = f"pull_request selection bit {bit}"
+            with self.subTest(modes=f"{dropped} dropped"):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_f332_modes_tell_selectors_apart(
+                        tracked_script,
+                        {mode: environment for mode, environment in modes.items() if mode != dropped},
+                    )
+                self.assertIn("passes every mode", str(raised.exception))
+        for path in sorted((workflow.REPO / ".github/workflows").glob("*.yml")):
+            if path.name != "ci.yml":
+                with self.subTest(workflow=path.name):
+                    self.assertNotIn("CI gate", path.read_text(encoding="utf-8"))
+
+        clippy_check = '          check_result "$unfiltered_selected" "$CLIPPY_RESULT" clippy\n'
+        owner_branch = "            unfiltered_selected=false\n"
+        detector_branch = "            changes_selected=true\n            unfiltered_selected=true\n"
+        validate_run = "        shell: bash\n        env:\n          SEMVER_REQUIRED:"
+        last_job = "      - name: Consume actual completed signed native union\n"
+
+        def in_gate(old: str, new: str) -> str:
+            self.assertEqual(gate.count(old), 1, old)
+            return ci.replace(gate, gate.replace(old, new, 1), 1)
+
+        controls = {
+            "shallow-comment-between-steps": in_gate(last_job, "  # note\n" + last_job),
+            "column-zero-comment-in-needs": in_gate("      - fmt\n", "# note\n      - fmt\n"),
+        }
+        for label, mutated in controls.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(control=label):
+                self.assert_ci_gate_requires_every_job(mutated)
+
+        coverage = "F-X332 gate coverage"
+        job_lines = "F-X332 gate job lines"
+        needs = "F-X332 gate needs"
+        name = "F-X332 gate name"
+        steps = "F-X332 gate steps"
+        keys = "F-X332 gate validate keys"
+        environment = "F-X332 gate environment"
+        script = "F-X332 gate script"
+        continue_on_error = "F-X332 workflow continue-on-error"
+        job_names = "F-X332 job names"
+        fmt_check = "      - run: cargo fmt --all -- --check\n"
+        changes_name = "    name: Detect changes\n"
+        self.assertEqual(ci.count(fmt_check), 1, fmt_check)
+        self.assertEqual(ci.count(changes_name), 1, changes_name)
+        workflow_lines = ci.split("\n")
+        changes_at = workflow_lines.index("  changes:")
+        self.assertEqual(workflow_lines[changes_at + 3], "    runs-on: ubuntu-latest")
+        changes_head = "\n".join(workflow_lines[changes_at : changes_at + 4]) + "\n"
+        doc_head = "    name: Docs\n    runs-on: ubuntu-latest\n"
+        for text in (changes_head, doc_head, "    name: Docs\n"):
+            self.assertEqual(ci.count(text), 1, text)
+        name_mutations = {
+            "changes-spaced-name-key-ci-gate": ci.replace(
+                changes_name, changes_name + "    name : CI gate\n", 1
+            ),
+            "changes-double-quoted-name-key-ci-gate": ci.replace(
+                changes_name, changes_name + '    "name": CI gate\n', 1
+            ),
+            "changes-single-quoted-name-key-ci-gate": ci.replace(
+                changes_name, changes_name + "    'name': CI gate\n", 1
+            ),
+            "changes-spaced-name-key-after-runs-on-ci-gate": ci.replace(
+                changes_head, changes_head + "    name : CI gate\n", 1
+            ),
+            "doc-repeated-runs-on": ci.replace(doc_head, doc_head + "    runs-on: ubuntu-latest\n", 1),
+            "doc-name-continued": ci.replace("    name: Docs\n", "    name: Docs\n      and more\n", 1),
+            "changes-name-escaped-ci-gate": ci.replace(changes_name, '    name: "CI\\x20gate"\n', 1),
+            "changes-name-folded-ci-gate": ci.replace(changes_name, "    name: >-\n      CI gate\n", 1),
+            "changes-name-plain-two-line-ci-gate": ci.replace(changes_name, "    name: CI\n      gate\n", 1),
+            "changes-name-expression-ci-gate": ci.replace(
+                changes_name, "    name: ${{ 'CI gate' }}\n", 1
+            ),
+            "doc-renamed": ci.replace("    name: Docs\n", "    name: Documentation\n", 1),
+            "job-added-with-name": ci.replace(
+                "\n  ci-gate:\n",
+                "\n  extra:\n    name: CI gate check\n    runs-on: ubuntu-latest\n"
+                "    steps:\n      - run: echo\n\n  ci-gate:\n",
+                1,
+            ),
+        }
+        mutations = {
+            "needs-drops-clippy": (in_gate("      - clippy\n", ""), needs, False),
+            "needs-duplicates-fmt": (in_gate("      - fmt\n", "      - fmt\n      - fmt\n"), needs, False),
+            "job-not-gated": (
+                ci.replace(
+                    "\n  ci-gate:\n",
+                    "\n  lint-extra:\n    name: Extra lint\n    runs-on: ubuntu-latest\n"
+                    "    steps:\n      - run: cargo clippy -- -D warnings\n\n  ci-gate:\n",
+                    1,
+                ),
+                coverage,
+                False,
+            ),
+            "clippy-read-only-in-owner-mode": (
+                in_gate(
+                    owner_branch + "            test_selected=false\n",
+                    owner_branch
+                    + '            test "$CLIPPY_RESULT" = "skipped"\n'
+                    + "            test_selected=false\n",
+                ).replace(clippy_check, "", 1),
+                script,
+                True,
+            ),
+            "clippy-check-removed": (in_gate(clippy_check, ""), script, True),
+            "clippy-or-true": (in_gate(clippy_check, clippy_check[:-1] + " || true\n"), script, True),
+            "clippy-or-colon": (in_gate(clippy_check, clippy_check[:-1] + " || :\n"), script, True),
+            "skipped-as-success": (
+                in_gate("true:success|false:skipped)", "true:success|true:skipped|false:skipped)"),
+                script,
+                True,
+            ),
+            "any-skip-accepted": (
+                in_gate("true:success|false:skipped)", "true:success|*:skipped)"),
+                script,
+                True,
+            ),
+            "unfiltered-skipped-by-design-outside-owner": (
+                in_gate(
+                    detector_branch,
+                    detector_branch.replace("unfiltered_selected=true", "unfiltered_selected=false"),
+                ),
+                script,
+                True,
+            ),
+            "check-returns-zero": (in_gate("      return 1\n", "      return 0\n"), script, True),
+            "errexit-off": (in_gate("          check_result() {\n", "          set +e\n          check_result() {\n"), script, True),
+            "early-exit": (
+                in_gate(
+                    '          check_result "$OWNER_MODE"',
+                    '          exit 0\n          check_result "$OWNER_MODE"',
+                ),
+                script,
+                True,
+            ),
+            "env-rebinds-clippy": (
+                in_gate("CLIPPY_RESULT: ${{ needs['clippy'].result }}", "CLIPPY_RESULT: ${{ needs['fmt'].result }}"),
+                environment,
+                False,
+            ),
+            "env-owner-mode-constant": (
+                in_gate(
+                    "OWNER_MODE: ${{ github.event_name == 'workflow_dispatch' && inputs.owner_compatibility == true }}",
+                    "OWNER_MODE: ${{ inputs.owner_compatibility == true }}",
+                ),
+                environment,
+                False,
+            ),
+            "gate-if-success": (in_gate("    if: always()\n", "    if: success()\n"), job_lines, False),
+            "gate-continue-on-error": (
+                in_gate("    runs-on: ubuntu-latest\n", "    continue-on-error: true\n    runs-on: ubuntu-latest\n"),
+                job_lines,
+                False,
+            ),
+            "gate-strategy-matrix": (
+                in_gate("    runs-on: ubuntu-latest\n", "    strategy:\n      matrix:\n        shard: [1]\n    runs-on: ubuntu-latest\n"),
+                job_lines,
+                False,
+            ),
+            "gate-key-after-shallow-comment": (
+                ci.replace(gate, gate.rstrip("\n") + "\n  # note\n    continue-on-error: true\n\n", 1),
+                job_lines,
+                False,
+            ),
+            "validate-step-if-false": (in_gate(validate_run, "        if: false\n" + validate_run), keys, False),
+            "validate-step-continue-on-error": (
+                in_gate(validate_run, "        continue-on-error: true\n" + validate_run),
+                steps,
+                False,
+            ),
+            "validate-shell-sh": (in_gate("        shell: bash\n        env:\n          SEMVER", "        shell: sh\n        env:\n          SEMVER"), keys, False),
+            "step-before-validate": (
+                in_gate(
+                    "      - name: Validate filtered jobs\n",
+                    '      - name: Prepare\n        run: echo "BASH_ENV=/dev/null" >> "$GITHUB_ENV"\n'
+                    "      - name: Validate filtered jobs\n",
+                ),
+                steps,
+                False,
+            ),
+            "second-ci-gate-name": (ci.replace("    name: Rustfmt\n", "    name: CI gate\n", 1), name, False),
+            "quote-swallows-gate": (
+                ci.replace("\n  ci-gate:\n", '\n      - run: "echo\n  ci-gate:\n', 1).replace(
+                    "      - name: Checkout exact deciding source\n",
+                    '  # "\n      - name: Checkout exact deciding source\n',
+                    1,
+                ),
+                "F-X332 workflow quoting",
+                False,
+            ),
+            "msrv-selector-cross-wired": (
+                in_gate('msrv_selected="$MSRV_SELECTED"', 'msrv_selected="$PYTHON_BINDINGS_SELECTED"'),
+                script,
+                True,
+            ),
+            "test-selector-cross-wired": (
+                in_gate('test_selected="$TEST_SELECTED"', 'test_selected="$WASM_SELECTED"'),
+                script,
+                True,
+            ),
+            "fmt-job-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + "    continue-on-error: true\n", 1),
+                continue_on_error,
+                False,
+            ),
+            "fmt-step-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + "        continue-on-error: true\n", 1),
+                continue_on_error,
+                False,
+            ),
+            "workflow-continue-on-error": (
+                ci.replace("\njobs:\n", "\ncontinue-on-error: true\njobs:\n", 1),
+                continue_on_error,
+                False,
+            ),
+            "fmt-job-escaped-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + '    "continue\\x2Don\\x2Derror": true\n', 1),
+                "F-X332 job names: key form",
+                False,
+            ),
+            "fmt-step-escaped-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + '        "continue\\x2Don\\x2Derror": true\n', 1),
+                "F-X332 workflow escape",
+                False,
+            ),
+            **{
+                label: (mutated, job_names, False)
+                for label, mutated in name_mutations.items()
+                if label != "job-added-with-name"
+            },
+            "job-added-with-name": (name_mutations["job-added-with-name"], coverage, False),
+        }
+        for label, mutated in name_mutations.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(job_names=label):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_f332_job_names(mutated)
+                self.assertIn(job_names, str(raised.exception))
+        for label, (mutated, check, semantic) in mutations.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(mutation=label):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_ci_gate_requires_every_job(mutated)
+                self.assertIn(check, str(raised.exception))
+                if semantic:
+                    mutated_gate = self.yaml_block(mutated, "  ci-gate:")
+                    with self.assertRaises(AssertionError) as raised:
+                        self.assert_ci_gate_modes(
+                            self.yaml_run_script(self.yaml_steps(mutated_gate)[0])
+                        )
+                    self.assertIn("F-X332 gate modes", str(raised.exception))
+
+    def f332_flow_end(self, text: str, start: int) -> int | None:
+        """Return the index just after the node opening at `start`, or None.
+
+        A quote opens a quoted scalar only at a node start: the opening
+        position, after a bracket or a comma, or after a `:` that a space
+        follows or a quoted or bracketed key precedes. YAML reads a quote
+        anywhere else as a literal character of a plain scalar, so such a quote
+        is refused here, which keeps this pairing exactly YAML's. None also
+        means the node does not close on this line.
+        """
+        depth = 0
+        index = start
+        node_start = True
+        after_json = False
+        while index < len(text):
+            character = text[index]
+            closes_json = False
+            if character in "\"'":
+                if not node_start:
+                    return None
+                if character == '"':
+                    index += 1
+                    while index < len(text) and text[index] != '"':
+                        index += 2 if text[index] == "\\" else 1
+                    if index >= len(text):
+                        return None
+                else:
+                    index = text.find("'", index + 1)
+                    while index >= 0 and text[index + 1 : index + 2] == "'":
+                        index = text.find("'", index + 2)
+                    if index < 0:
+                        return None
+                node_start = False
+                closes_json = True
+            elif character in "[{":
+                depth += 1
+                node_start = True
+            elif character in "]}":
+                depth -= 1
+                node_start = False
+                closes_json = True
+            elif character == ",":
+                node_start = True
+            elif character == ":":
+                node_start = after_json or text[index + 1 : index + 2] in ("", " ")
+            elif character != " ":
+                node_start = False
+            if character != " ":
+                after_json = closes_json
+            index += 1
+            if depth == 0:
+                return index
+        return None
+
+    F332_NODE_PROPERTIES = {
+        "&": "anchor",
+        "*": "alias",
+        "!": "tag",
+        "?": "explicit key",
+        "#": "flow comment",
+        "\\": "escape",
+    }
+
+    def assert_f332_no_node_property(self, node: str, flow: bool, number: int) -> None:
+        """Refuse an anchor, alias, tag, explicit key, comment or escape in a node.
+
+        Outside a flow collection only the node's first character can start
+        an anchor, alias or tag. Inside a flow collection every `&`, `*`, `!`,
+        `?`, `#` and `\\` is refused, quoted parts included, so no reading of
+        the collection's quotes or node starts can hide one, no comment can
+        hide its real close, and no escape can spell a key. ci.yml's flow
+        collections contain none of them.
+        """
+        found = re.search(r"[&*!?#\\]" if flow else r"^[&*!]", node)
+        self.assertIsNone(
+            found,
+            f"F-X332 workflow {self.F332_NODE_PROPERTIES[found.group(0)] if found else ''}:"
+            f" line {number}",
+        )
+
+    def assert_workflow_scalars_close_on_their_line(self, source: str) -> None:
+        """Refuse YAML whose structure a line based check would misread.
+
+        A quoted scalar or flow collection may span lines in YAML, so a
+        lenient loader can read later jobs, keys and comment lines as string
+        content while every line based check here still sees them. Such a node
+        must close on its line. Block scalar content is skipped, because a
+        quote there is literal. A quote or bracket counts only where it opens
+        a key or a value. Explicit keys, anchors, aliases and tags are refused
+        outright. An explicit key can carry such a swallow, and an alias can
+        spell a key, such as `continue-on-error`, whose text appears on no
+        line, so a policy that matches the key's text cannot see it. An escape
+        in a double-quoted key or inside a flow collection can spell such a
+        key too, so it is refused. ci.yml uses none of them.
+        """
+        self.assertEqual(
+            [character for character in source if not (" " <= character <= "~" or character == "\n")],
+            [],
+            "F-X332 workflow ascii",
+        )
+        block_key_indent = None
+        for number, line in enumerate(source.split("\n"), 1):
+            indent = len(line) - len(line.lstrip(" "))
+            if block_key_indent is not None:
+                if not line.strip(" ") or indent > block_key_indent:
+                    continue
+                block_key_indent = None
+            text = line.strip(" ")
+            if not text or text.startswith("#"):
+                continue
+            while text.startswith("- "):
+                text = text[2:].lstrip(" ")
+            self.assertFalse(
+                text == "?" or text.startswith("? "),
+                f"F-X332 workflow explicit key: line {number}",
+            )
+            column = len(line) - len(text)
+            self.assert_f332_no_node_property(text, False, number)
+            value = ""
+            if text.startswith(("\"", "'", "[", "{")):
+                end = self.f332_flow_end(text, 0)
+                if text.startswith(("[", "{")):
+                    self.assert_f332_no_node_property(text[:end], True, number)
+                self.assertIsNotNone(end, f"F-X332 workflow quoting: line {number}")
+                rest = text[end:].lstrip(" ")
+                if rest.startswith(":"):
+                    self.assertNotIn("\\", text[:end], f"F-X332 workflow escape: line {number}")
+                    value = rest[1:]
+            elif ": " in text:
+                value = text.split(": ", 1)[1]
+            value = value.lstrip(" ")
+            self.assert_f332_no_node_property(value, False, number)
+            if value.startswith(("\"", "'", "[", "{")):
+                end = self.f332_flow_end(value, 0)
+                if value.startswith(("[", "{")):
+                    self.assert_f332_no_node_property(value[:end], True, number)
+                self.assertIsNotNone(end, f"F-X332 workflow quoting: line {number}")
+            elif re.fullmatch(r"[|>][-+0-9]*( +#.*)?", value):
+                block_key_indent = column
+
+    def test_ci_workflow_scalars_close_on_their_line(self) -> None:
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assert_workflow_scalars_close_on_their_line(ci)
+        word_end = self.yaml_block(ci, "  word-fidelity:").rstrip("\n") + "\n"
+        clippy_end = self.yaml_block(ci, "  clippy:").rstrip("\n") + "\n"
+        fmt_header = "    name: Rustfmt\n"
+        script_line = "            local selected=\"$1\"\n"
+
+        def swallow(opening: str, closing: str) -> str:
+            return ci.replace(word_end, word_end + opening, 1).replace(
+                clippy_end, clippy_end + closing, 1
+            )
+
+        controls = {
+            "block-scalar-unbalanced-quote": ci.replace(script_line, script_line + "            echo \"it's\n", 1),
+            "plain-value-quote": ci.replace(fmt_header, "    name: Rustfmt's check\n", 1),
+            "quoted-value-hash": ci.replace(fmt_header, '    name: "Rustfmt # check"\n', 1),
+            "quoted-value-comment-quote": ci.replace(fmt_header, "    name: \"Rustfmt\" # it's\n", 1),
+        }
+        for label, mutated in controls.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(control=label):
+                self.assert_workflow_scalars_close_on_their_line(mutated)
+
+        quoting = "F-X332 workflow quoting"
+        ascii_only = "F-X332 workflow ascii"
+        explicit_key = "F-X332 workflow explicit key"
+        flow_comment = "F-X332 workflow flow comment"
+        anchor = "F-X332 workflow anchor"
+        alias = "F-X332 workflow alias"
+        tag = "F-X332 workflow tag"
+        test_job = self.yaml_block(ci, "  test:")
+        epubcheck = self.yaml_step(test_job, "Run pinned EPUBCheck gate").rstrip("\n") + "\n"
+        pandoc = self.yaml_step(test_job, "Run pinned Pandoc texmath gate").rstrip("\n") + "\n"
+        conformance = "      - name: Run public DOCX authoring conformance\n"
+        test_body = test_job.rstrip("\n") + "\n"
+        checkout = "    steps:\n      - uses: actions/checkout@v5\n"
+        note_anchor = checkout + "        env:\n          NOTE: &k continue-on-error\n"
+        fmt_steps = "    name: Rustfmt\n    runs-on: ubuntu-latest\n    steps:\n"
+
+        def fmt_env(line: str) -> str:
+            return ci.replace(
+                fmt_steps, fmt_steps.replace("    steps:\n", "    env:\n" + line + "    steps:\n"), 1
+            )
+
+        escape = "F-X332 workflow escape"
+        fmt_check = "      - run: cargo fmt --all -- --check\n"
+        doc_run = (
+            "      - run: >-\n"
+            "          cargo doc --workspace --no-deps --all-features\n"
+            "          --exclude rdocx-py --exclude rpptx-py\n"
+        )
+        readme = "        run: python3 scripts/readme_doctests.py\n"
+        for anchor_text in (fmt_check, doc_run, readme):
+            self.assertEqual(ci.count(anchor_text), 1, anchor_text)
+
+        def doc_env(opening: str, closing: str) -> str:
+            return ci.replace(doc_run, doc_run + "        env:\n" + opening, 1).replace(
+                readme, readme + closing, 1
+            )
+
+        mutations = {
+            "double-quote-swallows-clippy": (swallow('      - run: "echo\n', '  # "\n'), quoting),
+            "single-quote-swallows-clippy": (swallow("      - run: 'echo\n", "  # '\n"), quoting),
+            "tagged-quote-swallows-clippy": (swallow('      - run: !!str "echo\n', '  # "\n'), tag),
+            "escaped-quote-does-not-close": (swallow('      - run: "echo \\"\n', '  # "\n'), quoting),
+            "doubled-single-quote-does-not-close": (swallow("      - run: 'it''s\n", "  # '\n"), quoting),
+            "quoted-key-swallows-clippy": (swallow('      "run: echo\n', '  # ": x\n'), quoting),
+            "flow-sequence-spans-lines": (
+                ci.replace("    branches: [main]\n", "    branches: [main,\n      next]\n", 1),
+                quoting,
+            ),
+            "explicit-key-swallows-clippy": (swallow('          ? "start\n', '  # "\n'), explicit_key),
+            "dash-explicit-key-swallows-clippy": (swallow('      - ? "start\n', '  # "\n'), explicit_key),
+            "explicit-key-swallows-pandoc-step": (
+                ci.replace(epubcheck, epubcheck + '        env:\n          ? "x\n', 1).replace(
+                    pandoc, pandoc + '      # "\n', 1
+                ),
+                explicit_key,
+            ),
+            "alias-key-job-continue-on-error": (
+                ci.replace(
+                    test_body, test_body.replace(checkout, note_anchor, 1) + "    *k : true\n", 1
+                ),
+                anchor,
+            ),
+            "anchor-only": (ci.replace(test_body, test_body.replace(checkout, note_anchor, 1), 1), anchor),
+            "alias-without-anchor": (ci.replace(test_body, test_body + "    *k : true\n", 1), alias),
+            "tag-key-step-if": (
+                ci.replace(
+                    test_body,
+                    test_body.replace(checkout, checkout + "        !!str if: false\n", 1),
+                    1,
+                ),
+                tag,
+            ),
+            "flow-sequence-anchor": (
+                ci.replace("    branches: [main]\n", "    branches: [&b main]\n", 1),
+                anchor,
+            ),
+            "flow-adjacent-alias-value": (fmt_env('      A: {"x":*b}\n'), alias),
+            "flow-apostrophe-anchor": (fmt_env("      A: [it's, &a x, 'y', z's]\n"), anchor),
+            "flow-apostrophe-alias-key": (fmt_env("      A: {it's: 1, *k : true, 'q': z's}\n"), alias),
+            "flow-explicit-key-alias-mapping": (fmt_env("      A: {? *k : true}\n"), explicit_key),
+            "flow-explicit-key-alias-sequence": (fmt_env("      A: [? *k : true]\n"), explicit_key),
+            "flow-apostrophe-hides-spanning-quote": (
+                ci.replace(epubcheck, epubcheck + "        env:\n          X: [it's, ']\n", 1).replace(
+                    pandoc, pandoc + "      # ']\n", 1
+                ),
+                quoting,
+            ),
+            "flow-comment-hides-close-mapping": (
+                ci.replace(
+                    fmt_steps,
+                    fmt_steps.replace(
+                        "    steps:\n",
+                        "    env: {A: b, # }\n      C: d,\n      E: f\n      }\n    steps:\n",
+                    ),
+                    1,
+                ),
+                flow_comment,
+            ),
+            "flow-comment-hides-close-sequence": (
+                ci.replace(
+                    fmt_steps,
+                    fmt_steps.replace("    steps:\n", "    needs: [a, b, # ]\n      c\n      ]\n    steps:\n"),
+                    1,
+                ),
+                flow_comment,
+            ),
+            "explicit-key-spells-step-if": (
+                ci.replace(conformance, conformance + "        ? if\n        : false\n", 1),
+                explicit_key,
+            ),
+            "line-separator": (ci.replace(fmt_header, "    name: Rustfmt\u2028\n", 1), ascii_only),
+            "carriage-return": (ci.replace(fmt_header, "    name: Rustfmt\r\n", 1), ascii_only),
+            "dash-block-scalar-hides-doc-step-quote": (
+                doc_env('          A: "x\n', '      # "\n'),
+                quoting,
+            ),
+            "dash-block-scalar-hides-doc-step-quoted-key": (
+                doc_env('          "A": "x\n', '      # "\n'),
+                quoting,
+            ),
+            "flow-colon-quote-swallows-doc-step": (doc_env("          X: [a:', ']\n", "      # ']\n"), quoting),
+            "flow-step-alias-spells-continue-on-error": (
+                ci.replace(
+                    fmt_check,
+                    "      - {name: &k continue-on-error, run: echo}\n"
+                    "      - {*k : true, run: cargo fmt --all -- --check}\n",
+                    1,
+                ),
+                anchor,
+            ),
+            "nested-dash-quote-swallows-clippy": (swallow('      - - "start\n', '  # "\n'), quoting),
+            "bare-explicit-key-spells-step-if": (
+                ci.replace(conformance, conformance + "        ?\n          if\n        : false\n", 1),
+                explicit_key,
+            ),
+            "flow-tag": (fmt_env("      A: [!t x]\n"), tag),
+            "escaped-key-spells-continue-on-error": (
+                ci.replace(fmt_check, fmt_check + '        "continue\\x2Don\\x2Derror": true\n', 1),
+                escape,
+            ),
+            "flow-escaped-key-spells-continue-on-error": (
+                ci.replace(
+                    fmt_check,
+                    '      - {run: cargo fmt --all -- --check, "continue\\x2Don\\x2Derror": true}\n',
+                    1,
+                ),
+                escape,
+            ),
+        }
+        for label, (mutated, check) in mutations.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(mutation=label):
+                with self.assertRaises(AssertionError) as raised:
+                    self.assert_workflow_scalars_close_on_their_line(mutated)
+                self.assertIn(check, str(raised.exception))
+
+    def test_policies_see_past_shallow_comment_lines(self) -> None:
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        test_job = self.yaml_block(ci, "  test:")
+        pandoc_gate = self.yaml_step(test_job, "Run pinned Pandoc texmath gate")
+        large_gate = self.yaml_step(test_job, "Run thousand-page performance gate")
+        environment = self.yaml_block(test_job, "    env:")
+        source = "a:\n  b: 1\n# column zero\n  # shallow\n  c: 2\n\n  # next\nd:\n"
+        self.assertEqual(
+            self.yaml_block(source, "a:"),
+            "a:\n  b: 1\n# column zero\n  # shallow\n  c: 2\n\n  # next\n",
+        )
+        self.assertEqual(self.yaml_block("a:\n  b: 1\n\n# next\nd:\n", "a:"), "a:\n  b: 1\n\n")
+        hidden_debug = "RUSTFLAGS: -C debug-assertions=off -C overflow-checks=off"
+        mutations = {
+            "pandoc-gate-continue-on-error": (
+                ci.replace(pandoc_gate, pandoc_gate + "      # note\n        continue-on-error: true\n", 1),
+                self.assert_pinned_pandoc_ci_gate,
+                "'continue-on-error: true'",
+            ),
+            "large-document-gate-continue-on-error": (
+                ci.replace(large_gate, large_gate + "      # note\n        continue-on-error: true\n", 1),
+                self.assert_large_document_ci_gate,
+                "'continue-on-error: true'",
+            ),
+            "test-environment-debug-assertions-off": (
+                ci.replace(environment, environment + f"    # note\n      {hidden_debug}\n", 1),
+                self.assert_native_ci_optimization,
+                f"'{hidden_debug}'",
+            ),
+            "ci-gate-continue-on-error": (
+                ci.replace(
+                    self.yaml_block(ci, "  ci-gate:"),
+                    self.yaml_block(ci, "  ci-gate:").rstrip("\n")
+                    + "\n  # note\n    continue-on-error: true\n\n",
+                    1,
+                ),
+                self.assert_ci_gate_requires_every_job,
+                "F-X332 gate job lines",
+            ),
+        }
+        for label, (mutated, check, refusal) in mutations.items():
+            self.assertNotEqual(mutated, ci, label)
+            with self.subTest(mutation=label):
+                with self.assertRaises(AssertionError) as raised:
+                    check(mutated)
+                self.assertIn(refusal, str(raised.exception))
+
     def test_every_test_publish_yml_names_resolves_to_a_real_test(self) -> None:
         wheels = (workflow.REPO / ".github/workflows/wheels.yml").read_text()
         script = (workflow.REPO / "scripts/sprint_workflow.py").read_text()
@@ -10213,7 +12843,7 @@ Pedro Assumpcao and the rdocx maintainers.
         no_default_packages = re.findall(
             r"cargo test -p ([a-z0-9-]+) --no-default-features", verify
         )
-        self.assertEqual(no_default_packages, ["oxml-layout"])
+        self.assertEqual(no_default_packages, ["oxml-layout", "rpptx"])
 
     def test_agent_facing_repository_claims_resolve_against_the_workspace(
         self,
@@ -10855,6 +13485,134 @@ Pedro Assumpcao and the rdocx maintainers.
         self.assertLess(job.index(poppler), job.index(harness))
         self.assertNotIn("brew install --cask libreoffice", job)
 
+    def assert_f295_provider_ci(self, ci):
+        native = self.yaml_step(self.yaml_block(ci, "  test:"), "Collect exact F295 Native LOCAL members")
+        self.assertEqual(self.yaml_direct_lines(self.yaml_block(native, "        env:"), 10), ('RUST_MIN_STACK: "8388608"',))
+        self.assertIn("f295_cargo_members('native')", native)
+        self.assertNotIn("continue-on-error", native)
+        self.assert_no_success_short_circuit(self.yaml_run_lines(native))
+        workspace = self.yaml_step(self.yaml_block(ci, "  test:"), "Run full workspace suite")
+        self.assertIn("f295_cargo_members('native-workspace', sys.argv[1:])", workspace)
+        self.assertIn("cargo test --workspace --all-features", workspace)
+        self.assertIn("--message-format=json -- --color never", workspace)
+        self.assert_no_success_short_circuit(self.yaml_run_lines(workspace))
+        self.assertLess(ci.index(native), ci.index(workspace))
+        retained = self.yaml_step(self.yaml_block(ci, "  test:"), "Retain F295 Native workspace diagnostics")
+        self.assertIn("if: always()", retained)
+        self.assertIn("actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02", retained)
+        self.assertIn("if-no-files-found: warn", retained)
+        self.assertIn("retention-days: 14", retained)
+        for name in ("*.json", "*.stdout", "*.stderr"):
+            self.assertIn("${{ runner.temp }}/f295-native-workspace/" + name, retained)
+        self.assertIn("${{ runner.temp }}/f295-native/*.json", retained)
+        self.assertNotIn("continue-on-error", retained)
+        self.assertLess(ci.index(workspace), ci.index(retained))
+        job = self.yaml_block(ci, "  python-bindings:")
+        binding = self.yaml_step(job, "Run exact F295 embedded Word LOCAL members")
+        self.assertIn("if: matrix.package.distribution == 'rdocx'", binding)
+        self.assertIn("f295_cargo_members('binding')", binding)
+        self.assertIn('RUST_MIN_STACK: "8388608"', binding)
+        self.assertNotIn("continue-on-error", binding)
+        self.assert_no_success_short_circuit(self.yaml_run_lines(binding))
+        self.assertLess(job.index(binding), job.index("- name: Build Python extension"))
+        full = self.yaml_step(job, "Run full Python binding suite")
+        self.assertIn('-m "not f295_final_growth and not s961_same_input"', full)
+        self.assertIn('--junitxml', full)
+        installed = self.yaml_step(job, "Require exact F295 installed PPT LOCAL outcomes")
+        self.assertIn("if: matrix.package.distribution == 'rpptx'", installed)
+        self.assertEqual(
+            self.yaml_run_lines(installed),
+            (
+                "python3 -c \"from scripts.test_sprint_workflow import f295_installed_members; "
+                "f295_installed_members('${{ runner.temp }}/rpptx-binding-tests.xml')\"",
+            ),
+        )
+        self.assertNotIn("continue-on-error", installed)
+        self.assert_no_success_short_circuit(self.yaml_run_lines(installed))
+        self.assertLess(job.index(full), job.index(installed))
+        for step in (native, binding, full, installed):
+            self.assertNotIn("--runxfail", step, "LOCAL CI does not select final clocks")
+        for family in ("rdocx-py", "rpptx-py"):
+            config = tomllib.loads((workflow.REPO / "crates" / family / "pyproject.toml").read_text())
+            self.assertTrue(any(value.startswith("f295_final_growth:") for value in config["tool"]["pytest"]["ini_options"]["markers"]))
+
+    def test_f295_finite_provider_selection_is_complete_and_fail_closed(self):
+        self.assertEqual(sum(map(len, F295_LOCAL_NATIVE.values())), 25)
+        self.assertEqual(sum(map(len, F295_LOCAL_BINDING.values())), 4)
+        self.assertEqual(len(F295_LOCAL_INSTALLED), 2)
+        expected = [name for names in (*F295_LOCAL_NATIVE.values(), *F295_LOCAL_BINDING.values()) for name in names] + list(F295_LOCAL_INSTALLED)
+        self.assertEqual(len(expected), len(set(expected)))
+        # Labelled synthetic schema fixtures, not observed children or work passes.
+        rows = [dict(name=name, actual_exit=0, skipped=False, one_pass_summary=True, producer_exit=0, producer_pid=1, child_pid=2, artifact_sha256="a" * 64, source_sha256="b" * 64, argv=["synthetic-member", name, "--exact"], stdout_sha256="c" * 64, stderr_sha256="d" * 64, synthetic_unit_only=True) for name in expected]
+        f295_validate_selected_outcomes(expected, rows)
+        for altered in (rows[:-1], rows + [rows[0]], [dict(row, name="missing-member") if index == 0 else row for index, row in enumerate(rows)]):
+            with self.assertRaises(ValueError): f295_validate_selected_outcomes(expected, altered)
+        for key, value in (("actual_exit", 101), ("skipped", True), ("one_pass_summary", False), ("producer_exit", 101), ("producer_pid", None), ("child_pid", None), ("source_sha256", None), ("artifact_sha256", None), ("argv", []), ("stdout_sha256", None), ("stderr_sha256", None)):
+            changed = copy.deepcopy(rows); changed[0][key] = value
+            with self.subTest(field=key), self.assertRaises(ValueError): f295_validate_selected_outcomes(expected, changed)
+        # Labelled source-bound libtest transcript mutations, never actual runtime rows.
+        selected_native = [name for names in F295_LOCAL_NATIVE.values() for name in names]
+        transcript = "".join("test " + name + " ... ok\n" for name in selected_native)
+        f295_workspace_outcomes(selected_native, transcript, rows[0])
+        for changed in (transcript.replace(" ... ok", " ... ignored", 1), transcript.replace(" ... ok", " ... FAILED", 1), "\n".join(transcript.splitlines()[1:]), transcript + transcript.splitlines()[0] + "\n"):
+            with self.subTest(workspace_mutation=changed[:120]), self.assertRaises(ValueError):
+                f295_workspace_outcomes(selected_native, changed, rows[0])
+        ci = (workflow.REPO / ".github/workflows/ci.yml").read_text()
+        self.assert_f295_provider_ci(ci)
+        retained = self.yaml_step(self.yaml_block(ci, "  test:"), "Retain F295 Native workspace diagnostics")
+        for changed in ("", retained.replace("if: always()", "if: failure()"), retained.replace("f295-native-workspace/*.stdout", "f295-native-workspace/not-stdout"), retained.replace("f295-native-workspace/*.stderr", "f295-native-workspace/not-stderr"), retained.replace("f295-native-workspace/*.json", "f295-native-workspace/not-json")):
+            with self.subTest(retention_mutation=changed), self.assertRaises(AssertionError):
+                self.assert_f295_provider_ci(ci.replace(retained, changed, 1))
+        mutations = (
+            ("Collect exact F295 Native LOCAL members", "Removed F295 Native membership"),
+            ('Collect exact F295 Native LOCAL members\n        env:\n          RUST_MIN_STACK: "8388608"\n', "Collect exact F295 Native LOCAL members\n"),
+            ("f295_cargo_members('binding')", "f295_cargo_members('native')"),
+            ('-m "not f295_final_growth and not s961_same_input"', '-m "f295_final_growth and not s961_same_input"'),
+            ("f295_installed_members", "print"),
+            ("f295_installed_members('${{ runner.temp }}/rpptx-binding-tests.xml')", "print('${{ runner.temp }}/rpptx-binding-tests.xml')"),
+            ("f295_cargo_members('native-workspace', sys.argv[1:])", "print(sys.argv[1:])"),
+            ("Run exact F295 embedded Word LOCAL members\n", "Run exact F295 embedded Word LOCAL members\n        continue-on-error: true\n"),
+        )
+        for old, new in mutations:
+            self.assertIn(old, ci)
+            with self.subTest(mutation=old), self.assertRaises(AssertionError): self.assert_f295_provider_ci(ci.replace(old, new, 1))
+        original = [dict(nodeid=name, phase="call", outcome="passed", source_sha256="synthetic-source", artifact_sha256="synthetic-artifact") for name in ("word/example", "ppt/example", "word/audit", "ppt/audit")]
+        keys = [row["nodeid"] for row in original]
+        f295_validate_final_growth_members(keys, original)
+        # A complete raw failing outcome stays a failure, not a missing member.
+        failed = copy.deepcopy(original); failed[0]["outcome"] = "failed"
+        f295_validate_final_growth_members(keys, failed)
+        for altered in (original[:-1], original + [original[0]], [dict(row, outcome="skipped") for row in original]):
+            with self.assertRaises(ValueError): f295_validate_final_growth_members(keys, altered)
+
+    def test_f295_catalogue_manifest_preserves_original_rows(self):
+        import ast
+        for family, carrier in (("word", "crates/rdocx-py/tests/test_core.py"), ("ppt", "crates/rpptx-py/tests/test_documented_examples.py")):
+            text = (workflow.REPO / carrier).read_text()
+            keys = f295_catalogue_contract(family, text)
+            self.assertEqual(len(keys), 252 if family == "word" else 248)
+            prefix = "_f295_" + family + "_"
+            for old, new in ((prefix + "CALLS = 3", prefix + "CALLS = 4"), (prefix + "time.perf_counter()", prefix + "time.monotonic()"), ("test_f295_original_" + family + "_surface_audit", "removed_original_audit")):
+                self.assertIn(old, text)
+                with self.subTest(family=family, mutation=old), self.assertRaises(ValueError): f295_catalogue_contract(family, text.replace(old, new, 1))
+        word = (workflow.REPO / "crates/rdocx-py/tests/test_core.py").read_text()
+        tree = ast.parse(word)
+        custody = next(node.value for node in tree.body if isinstance(node, ast.Assign) and any(isinstance(target, ast.Name) and target.id == "_F295_ORIGINAL_ISSUE_CUSTODY" for target in node.targets))
+        issues = ast.literal_eval(custody)
+        self.assertEqual(list(issues), [378, 389, 398, 403, 407, 437, 445, 446])
+        for issue, row in issues.items():
+            self.assertTrue(row["original_gate"] and row["unreduced_subject"] and row["existing_tracked_carriers"])
+            for source in row["source"]:
+                self.assertEqual(hashlib.sha256(source["source"].encode()).hexdigest(), source["sha256"])
+                if source["kind"] == "python": ast.parse(source["source"])
+        issue389 = issues[389]["final_numeric_destination"]
+        self.assertEqual([row["family"] for row in issue389], ["rpptx", "rdocx"])
+        self.assertEqual(sum(len(row["logical_keys"]) for row in issue389), 7)
+        self.assertEqual(len({key for row in issue389 for key in row["logical_keys"]}), 7)
+        self.assertIn("F294", issues[446]["original_gate"])
+
+
+
 
 class DocxAuthoringConformanceTests(unittest.TestCase):
     def test_public_harness_is_wired_to_ci_and_private_artifacts_stay_ignored(
@@ -11231,13 +13989,267 @@ class CompatibilityReportTests(unittest.TestCase):
         self.assertLess(len(summary.encode()), 16384)
 
     def test_actual_case_timeout_reaps_its_owned_process_group(self) -> None:
+        # Safe real-function Base discriminator. No actual child or signal.
+        class Child:
+            pid = 900001
+            returncode = None
+            def __init__(self):
+                self.waits = []
+            def wait(self, timeout):
+                self.waits.append(timeout)
+                self.returncode = 0
+                return 0
+            def poll(self):
+                return self.returncode
+        child = Child()
+        observed = {}
+        signals = []
+        failure = OSError("owned observer failure")
+        mock_log = self.root / "mock-observer.log"
+        lease_path = mock_log.with_suffix(".lease.json")
+        def launch(*args, **kwargs):
+            observed["spawn_term_blocked"] = workflow.signal.SIGTERM in workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set())
+            return child
+        def observer(*args, **kwargs):
+            observed.setdefault("primary", json.loads(lease_path.read_text()) if lease_path.exists() else None)
+            raise failure
+        def signal_request(group, value):
+            if value == 0:
+                raise ProcessLookupError
+            signals.append(int(value))
+        with patch.object(workflow.subprocess, "Popen", side_effect=launch), \
+             patch.object(workflow.subprocess, "check_output", side_effect=observer), \
+             patch.object(workflow.os, "killpg", side_effect=signal_request):
+            with self.assertRaises(OSError) as caught:
+                workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, mock_log)
+        print("F373 SAFE_BASE " + json.dumps(dict(observed, signals=signals, waits=child.waits)), file=sys.stderr)
+        self.assertIs(caught.exception, failure)
+        self.assertIsNotNone(observed["primary"], "actual PID receipt must precede the first fallible observer")
+        self.assertEqual(observed["primary"]["pid"], child.pid)
+        self.assertFalse(observed["spawn_term_blocked"], "supervisor must not add a blocked TERM to the child")
+        self.assertEqual(signals, [], "an unobserved or already waited child grants no nonzero signal")
+        self.assertTrue(child.waits, "every actual launch must reach a finally-wait attempt")
+        original_handler = workflow.signal.getsignal(workflow.signal.SIGTERM)
+        original_mask = workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set())
+        for finding in ("D1-late-final-term", "D1-preserve-first-error", "D2-observer-timeout"):
+            with self.subTest(microscope_finding=finding):
+                finding_log = self.root / (finding + ".log")
+                finding_lease = finding_log.with_suffix(".lease.json")
+                state = {"waits": [], "late_term": False, "nonzero_signals": []}
+                first = (subprocess.TimeoutExpired(["/bin/ps", "owned fake child"], 5)
+                         if finding == "D2-observer-timeout" else OSError("owned first observer error"))
+                class CompletedChild:
+                    pid = 900003
+                    returncode = None
+                    def wait(self, timeout):
+                        state["waits"].append(timeout)
+                        self.returncode = 0
+                        return 0
+                    def poll(self):
+                        return self.returncode
+                completed = CompletedChild()
+                def finding_observer(argv, **kwargs):
+                    self.assertEqual(json.loads(finding_lease.read_text())["pid"], completed.pid)
+                    if "-axo" in argv:
+                        return b""
+                    if finding != "D1-late-final-term":
+                        raise first
+                    return f"{completed.pid} {os.getpid()} {os.getuid()} {completed.pid} Mon Nov 16 12:00:00 2026".encode()
+                real_fsync = os.fsync
+                def final_fsync(fd):
+                    real_fsync(fd)
+                    if finding.startswith("D1") and completed.returncode is not None and not state["late_term"]:
+                        state["late_term"] = True
+                        # Invoke only this process's installed Python handler.
+                        # No actual signal or real child is used in this probe.
+                        handler = workflow.signal.getsignal(workflow.signal.SIGTERM)
+                        self.assertTrue(callable(handler))
+                        handler(workflow.signal.SIGTERM, None)
+                def reject_signal(group, value):
+                    state["nonzero_signals"].append(int(value))
+                    raise AssertionError("completed fake child cannot authorize a signal")
+                observed_error = None
+                returned = None
+                with patch.object(workflow.subprocess, "Popen", return_value=completed), \
+                     patch.object(workflow.subprocess, "check_output", side_effect=finding_observer), \
+                     patch.object(workflow.os, "fsync", side_effect=final_fsync), \
+                     patch.object(workflow.os, "killpg", side_effect=reject_signal):
+                    try:
+                        returned = workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 30, finding_log)
+                    except BaseException as error:
+                        observed_error = error
+                lease = json.loads(finding_lease.read_text())
+                print("F373 MICROSCOPE_CONTROL " + json.dumps({"finding": finding, "state": state,
+                      "error_type": type(observed_error).__name__ if observed_error is not None else None,
+                      "same_first_error": observed_error is first, "returned": returned,
+                      "cleanup": lease["cleanup"], "timed_out": lease["timed_out"]}), file=sys.stderr)
+                self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
+                self.assertEqual(workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()), original_mask)
+                self.assertTrue(state["waits"], "actual finally wait is retained on every fault path")
+                self.assertEqual(state["nonzero_signals"], [])
+                if finding == "D1-late-final-term":
+                    self.assertTrue(state["late_term"])
+                    self.assertIsInstance(observed_error, InterruptedError, "late captured parent TERM must stop the caller")
+                    self.assertIsNone(returned)
+                else:
+                    self.assertIs(observed_error, first, "observer failure remains the exact original primary object")
+                    self.assertIsNone(returned)
+                    self.assertFalse(lease["cleanup"]["leaseReleaseSafe"])
+                    self.assertFalse(lease["timed_out"], "observer timeout is not the case wait timeout")
+
+        for case in ("normal", "reuse-after-wait", "uid", "ppid", "pgid", "start-changed",
+                     "missing-observer", "ignored-term", "wait-error", "persist-error", "interrupt", "timeout-observer-error"):
+            with self.subTest(process_control=case):
+                case_log = self.root / (case + ".log")
+                case_lease = case_log.with_suffix(".lease.json")
+                calls = []
+                observations = []
+                state = {"launched": False, "persist_failed": False, "identity_calls": 0}
+                first_error = OSError("owned " + case)
+                class ControlledChild:
+                    pid = 900002
+                    returncode = None
+                    def wait(self, timeout):
+                        calls.append(("wait", timeout))
+                        if case == "wait-error":
+                            raise first_error
+                        if case in ("start-changed", "ignored-term", "timeout-observer-error") or (case == "normal" and not any(call[0] == "TERM" for call in calls)):
+                            raise subprocess.TimeoutExpired("owned fake child", timeout)
+                        self.returncode = -15 if any(call[0] == "TERM" for call in calls) else 0
+                        return self.returncode
+                    def poll(self):
+                        return self.returncode
+                controlled = ControlledChild()
+                def fake_launch(*args, **kwargs):
+                    state["launched"] = True
+                    self.assertFalse(workflow.signal.SIGTERM in workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()))
+                    self.assertTrue(case_lease.exists(), "exclusive lease exists before Popen")
+                    if case == "interrupt":
+                        workflow.signal.getsignal(workflow.signal.SIGTERM)(workflow.signal.SIGTERM, None)
+                    return controlled
+                def fake_observer(argv, **kwargs):
+                    primary = json.loads(case_lease.read_text())
+                    if case == "persist-error":
+                        self.assertNotIn("pid", primary, "the injected primary write really failed")
+                    else:
+                        self.assertEqual(primary["pid"], controlled.pid)
+                        self.assertEqual(primary["requested_pgid"], controlled.pid)
+                    self.assertEqual(primary["cwd"], str(self.root))
+                    self.assertNotIn("environment", primary)
+                    observations.append(argv)
+                    if "-axo" in argv:
+                        return (str(controlled.pid) if case in ("reuse-after-wait", "start-changed", "ignored-term", "wait-error", "timeout-observer-error") else "").encode()
+                    state["identity_calls"] += 1
+                    if case == "missing-observer" or (case == "timeout-observer-error" and state["identity_calls"] > 1):
+                        raise first_error
+                    pid, ppid, uid, pgid = controlled.pid, os.getpid(), os.getuid(), controlled.pid
+                    if case == "uid": uid += 1
+                    if case == "ppid": ppid += 1
+                    if case == "pgid": pgid += 1
+                    start = "Mon Nov 16 12:00:00 2026"
+                    if case == "start-changed" and state["identity_calls"] > 1:
+                        start = "Mon Nov 16 12:00:01 2026"
+                    return f"{pid} {ppid} {uid} {pgid} {start}".encode()
+                def fake_signal(group, value):
+                    self.assertEqual(group, controlled.pid)
+                    self.assertEqual(value, workflow.signal.SIGTERM)
+                    self.assertIsNone(controlled.returncode)
+                    calls.append(("TERM", int(value)))
+                real_write = os.write
+                def controlled_write(fd, data):
+                    if case == "persist-error" and state["launched"] and not state["persist_failed"]:
+                        state["persist_failed"] = True
+                        raise first_error
+                    return real_write(fd, data)
+                with patch.object(workflow.subprocess, "Popen", side_effect=fake_launch), \
+                     patch.object(workflow.subprocess, "check_output", side_effect=fake_observer), \
+                     patch.object(workflow.os, "killpg", side_effect=fake_signal), \
+                     patch.object(workflow.os, "write", side_effect=controlled_write):
+                    if case in ("uid", "ppid", "pgid"):
+                        with self.assertRaisesRegex(ValueError, "not owned"):
+                            workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, case_log)
+                    elif case in ("missing-observer", "wait-error", "persist-error"):
+                        with self.assertRaises(OSError) as caught:
+                            workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, case_log)
+                        self.assertIs(caught.exception, first_error)
+                    elif case == "interrupt":
+                        with self.assertRaisesRegex(InterruptedError, "supervisor interrupted"):
+                            workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, case_log)
+                    else:
+                        result = workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, case_log)
+                        self.assertEqual(set(result), {"exit_code", "timed_out", "cleanup"})
+                        if case == "normal":
+                            self.assertTrue(result["timed_out"])
+                            self.assertEqual(result["cleanup"]["signals"], ["SIGTERM"])
+                            self.assertTrue(result["cleanup"]["leaseReleaseSafe"])
+                        else:
+                            self.assertFalse(result["cleanup"]["leaseReleaseSafe"])
+                        if case == "timeout-observer-error":
+                            self.assertTrue(result["timed_out"], "expected timeout stays the first classification")
+                lease = json.loads(case_lease.read_text())
+                if case == "timeout-observer-error":
+                    self.assertEqual(lease["timeout"]["type"], "TimeoutExpired")
+                    self.assertTrue(any(error["type"] == "OSError" and error["message"] == str(first_error) for error in lease["cleanup_errors"]))
+                    self.assertFalse(lease["actually_waited"])
+                self.assertTrue(any(call[0] == "wait" for call in calls))
+                if case in ("uid", "ppid", "pgid", "start-changed", "missing-observer", "reuse-after-wait", "persist-error", "interrupt", "timeout-observer-error"):
+                    self.assertFalse(any(call[0] == "TERM" for call in calls))
+                if case in ("start-changed", "ignored-term", "wait-error"):
+                    self.assertFalse(lease["cleanup"]["leaseReleaseSafe"])
+                if case == "ignored-term":
+                    self.assertEqual(lease["cleanup"]["signals"], ["SIGTERM"])
+                    self.assertFalse(lease["actually_waited"])
+                    self.assertLessEqual(calls[-1][1], 20)
+                self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
+                self.assertEqual(workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()), original_mask)
+                print("F373 MOCK_CONTROL " + json.dumps({"case": case, "waits_and_signals": calls, "cleanup": lease["cleanup"]}), file=sys.stderr)
+
+        for collision in ("regular", "symlink", "log", "blocked-term"):
+            with self.subTest(prelaunch=collision):
+                denied_log = self.root / ("denied-" + collision + ".log")
+                denied_lease = denied_log.with_suffix(".lease.json")
+                if collision == "regular": denied_lease.write_text("owned existing lease")
+                elif collision == "symlink": denied_lease.symlink_to(self.root / "absent-target")
+                elif collision == "log": denied_log.write_text("owned existing log")
+                else: workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, {workflow.signal.SIGTERM})
+                try:
+                    with patch.object(workflow.subprocess, "Popen") as not_launched:
+                        if collision == "blocked-term":
+                            with self.assertRaisesRegex(ValueError, "compatibility supervisor requires SIGTERM unblocked"):
+                                workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, denied_log)
+                            self.assertIn(workflow.signal.SIGTERM, workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()))
+                        else:
+                            with self.assertRaises(FileExistsError):
+                                workflow.compatibility_process([sys.executable, "-c", "pass"], self.root, {}, 1, denied_log)
+                        not_launched.assert_not_called()
+                finally:
+                    workflow.signal.pthread_sigmask(workflow.signal.SIG_SETMASK, original_mask)
+                self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
+
+        success_log = self.root / "success-mask.log"
+        mask_code = "import signal,json;print(json.dumps({'term_blocked':signal.SIGTERM in signal.pthread_sigmask(signal.SIG_BLOCK,set())}),flush=True)"
+        success = workflow.compatibility_process([sys.executable, "-c", mask_code], self.root, dict(os.environ), 5, success_log)
+        self.assertEqual(success["exit_code"], 0)
+        self.assertFalse(success["timed_out"])
+        self.assertEqual(success["cleanup"]["signals"], [])
+        self.assertTrue(success["cleanup"]["leaseReleaseSafe"])
+        self.assertFalse(json.loads(success_log.read_text())["term_blocked"])
+        print("F373 ACTUAL_SUCCESS " + json.dumps(dict(success, lease=json.loads(success_log.with_suffix(".lease.json").read_text()), child_output=success_log.read_text())), file=sys.stderr)
         log = self.root / "timeout.log"
-        result = workflow.compatibility_process([sys.executable, "-c", "import time;time.sleep(60)"], self.root,
+        timeout_code = "import signal,time,json\ndef ended(signum,frame):\n print('F373_CHILD_TERM_SENTINEL',flush=True)\n raise SystemExit(23)\nsignal.signal(signal.SIGTERM,ended)\nprint(json.dumps({'term_blocked':signal.SIGTERM in signal.pthread_sigmask(signal.SIG_BLOCK,set())}),flush=True)\ntime.sleep(3)\n"
+        result = workflow.compatibility_process([sys.executable, "-c", timeout_code], self.root,
                                                dict(os.environ), 1, log)
         self.assertTrue(result["timed_out"])
         self.assertTrue(result["cleanup"]["groupGone"])
         self.assertTrue(result["cleanup"]["leaderReaped"])
-        self.assertNotEqual(result["exit_code"], 0)
+        self.assertTrue(result["cleanup"]["leaseReleaseSafe"])
+        self.assertEqual(result["cleanup"]["signals"], ["SIGTERM"])
+        self.assertEqual(result["exit_code"], 23)
+        self.assertFalse(json.loads(log.read_text().splitlines()[0])["term_blocked"])
+        self.assertIn("F373_CHILD_TERM_SENTINEL", log.read_text())
+        self.assertIs(workflow.signal.getsignal(workflow.signal.SIGTERM), original_handler)
+        self.assertEqual(workflow.signal.pthread_sigmask(workflow.signal.SIG_BLOCK, set()), original_mask)
+        print("F373 ACTUAL_TIMEOUT " + json.dumps(dict(result, lease=json.loads(log.with_suffix(".lease.json").read_text()), child_output=log.read_text())), file=sys.stderr)
 
     def qualify(self) -> None:
         observations = [{"observation": "Unit fixture only, never native acceptance", "kind": "source-model",

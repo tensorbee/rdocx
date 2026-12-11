@@ -11,7 +11,7 @@
     "feature_showcase:pdf/bytes": "8c90d71ac00a2ed20bf6de7079fca2ca4c3ec127968dde1268bd7905c3058e9c",
     "feature_showcase:pdf/pages": "b3763260873c714fbb04790f05a930357613edd21b3ae3a9b4050dd0adf48c76",
     "feature_showcase:pdf/resources": "3573cc6e7183b5e912bfde97f11edea4ec44bb40e1b8f066eeb9b4e5e7726d62",
-    "feature_showcase:word/document.xml": "ad275d2e793fadbea37ca8c4a8d02890cae85caa0ff4326432e61f582ec148d0",
+    "feature_showcase:word/document.xml": "30476261371921b0b3e3320d1151f3d4aef1f84384c138fd7f2e2ed5b65d8466",
     "feature_showcase:word/numbering.xml": "59283ab7d3fbd70ab110b2c9aa4b9f7f41443ef7c24bc6db3c248ee908e44232",
     "feature_showcase:word/styles.xml": "36e2057c493e6695e41dc5b96a369c72a31bc1f271f6bbafdd58899352450033",
     "invoice:page1.png": "380b32f48c4e0bc3b04f5ae80204340f8181cf503a3bc3c46af26de759d6e2a3",
@@ -46,7 +46,7 @@
     "report:pdf/bytes": "cd067ee6bcc5764da7218f566bb14eea12dc21b4d83ee6f2383362be7cc27f20",
     "report:pdf/pages": "d9569892ec83e431e7a705001d945281bbce9602b432c24b9675e095826ee0cc",
     "report:pdf/resources": "5010450bb7ad7cdb168bb355dc49ba50fc520faade505e391048c44f34d0bb00",
-    "report:word/document.xml": "33c069df26f72df9963e86ff8e050a57bd25c38ae05061098020a210d1c32824",
+    "report:word/document.xml": "3400b81b157e71a86d72bc1d4ff8d7d3d60efcc92c23d09a0ad65c8d342b0760",
     "report:word/numbering.xml": "59283ab7d3fbd70ab110b2c9aa4b9f7f41443ef7c24bc6db3c248ee908e44232",
     "report:word/styles.xml": "49687b10d19688bf634d4967a488eca42eec85ee54c4730af334e5fb1107a7f4"
   },

@@ -7,6 +7,7 @@ use crate::error::{OxmlError, Result};
 use crate::namespace::{R_NS, W_NS};
 use crate::properties::{is_word_attribute, is_word_element, word_prefixes_at};
 use crate::raw_xml::{capture_element, capture_empty_element};
+use crate::text::push_attribute_value;
 
 const RDOCX_FONT_NS: &str = "urn:rdocx:font-embedding:1";
 const MC_NS: &str = "http://schemas.openxmlformats.org/markup-compatibility/2006";
@@ -261,7 +262,7 @@ impl FontTable {
         if !ignorable_prefixes.iter().any(|prefix| prefix == "rdocx") {
             ignorable_prefixes.push("rdocx".to_owned());
         }
-        push_attribute_escaped(&mut root, "mc:Ignorable", &ignorable_prefixes.join(" "));
+        push_attribute_value(&mut root, "mc:Ignorable", &ignorable_prefixes.join(" "));
         push_attributes(&mut root, &self.raw_attributes);
         writer.write_event(Event::Start(root))?;
         emit_raw(&mut writer, &self.raw_children, 0);
@@ -683,7 +684,7 @@ fn read_embedded_reference(
 
 fn write_font(writer: &mut Writer<Vec<u8>>, font: &FontRecord) -> Result<()> {
     let mut start = BytesStart::new("w:font");
-    push_attribute_escaped(&mut start, "w:name", &font.name);
+    push_attribute_value(&mut start, "w:name", &font.name);
     push_attributes(&mut start, &font.raw_attributes);
     writer.write_event(Event::Start(start))?;
     for slot in 0..FONT_CHILD_COUNT {
@@ -717,22 +718,24 @@ fn write_font(writer: &mut Writer<Vec<u8>>, font: &FontRecord) -> Result<()> {
                     .find(|embedded| embedded.kind.slot() == slot)
                 {
                     let mut element = BytesStart::new(format!("w:{}", embedded.kind.local_name()));
-                    push_attribute_escaped(&mut element, "r:id", &embedded.relationship_id);
-                    push_attribute_escaped(&mut element, "w:fontKey", &embedded.font_key);
+                    push_attribute_value(&mut element, "r:id", &embedded.relationship_id);
+                    push_attribute_value(&mut element, "w:fontKey", &embedded.font_key);
                     if let Some(subsetted) = embedded.subsetted {
-                        element.push_attribute((
+                        push_attribute_value(
+                            &mut element,
                             "w:subsetted",
                             if subsetted { "true" } else { "false" },
-                        ));
+                        );
                     }
                     if let Some(authorized) = embedded.authorized {
-                        element.push_attribute((
+                        push_attribute_value(
+                            &mut element,
                             "rdocx:authorized",
                             if authorized { "true" } else { "false" },
-                        ));
+                        );
                     }
                     if let Some(identity) = &embedded.license_identity {
-                        push_attribute_escaped(&mut element, "rdocx:license", identity);
+                        push_attribute_value(&mut element, "rdocx:license", identity);
                     }
                     push_attributes(&mut element, &embedded.raw_attributes);
                     if let Some(raw_inner) = &embedded.raw_inner {
@@ -764,7 +767,7 @@ fn write_value(
 ) -> Result<()> {
     if let Some(value) = value {
         let mut element = BytesStart::new(name);
-        push_attribute_escaped(&mut element, "w:val", value);
+        push_attribute_value(&mut element, "w:val", value);
         push_attributes(&mut element, raw_attributes);
         if let Some(raw_inner) = raw_inner {
             writer.write_event(Event::Start(element))?;
@@ -823,12 +826,8 @@ fn raw_xml_mentions_value(raw: &[u8], value: &str) -> bool {
 
 fn push_attributes(start: &mut BytesStart<'_>, attributes: &[(String, String)]) {
     for (name, value) in attributes {
-        push_attribute_escaped(start, name, value);
+        push_attribute_value(start, name, value);
     }
-}
-
-fn push_attribute_escaped(start: &mut BytesStart<'_>, name: &str, value: &str) {
-    start.push_attribute((name, value));
 }
 
 fn reject_conflicting_writer_prefixes(start: &BytesStart<'_>) -> Result<()> {

@@ -1,0 +1,41 @@
+# F-X392 final scoped evidence pass 1
+
+**Reviewed:** Actual Source4 affected Native/scoped epoch and Q1574 strict marker-collection epoch, with their frozen source, artifacts, capture contexts, validators and raw outcomes. **Verdict: 0 defects, 0 smells, 0 nitpicks.** These observations qualify their named local checks. They do not supply final native or release acceptance.
+
+## Independence and authentication
+
+I authored neither implementation nor either capture. My independent full working pass3 already assessed Source4 and reported zero findings. This pass inspects actual execution rather than recertifying authored code. Only this review file is written. No helper import, compiler, formatter, test, product execution, source/progress/configuration/HLD change, cleanup or commit occurred.
+
+Authenticated every53 payload under `.claude/scratch/F-X392-work-accounting-execution3-20261130/`, manifest ac1accae7fc3bf8689a5f2bdc12d46fde7dcff5d08a49306add7b6f352cc3187. Authenticated every143 recursive payload under `.claude/scratch/F-X392-gap-marker-collection1-20261130/EXECUTION4/`, manifest91284f1a918151086f41b35c7865a6c383a4bb7a7801b74d9cef64683fd32f81, and all11 marker protocol payloads under manifestcca14b067e1bb361f31f45df1af5255ad006b5b2744073b777ee62714bf0872a.
+
+The actual Source4 source355 and configuration30 still match their frozen map. Source355 includes pyproject3439 and unchanged Python tests8cc, with only the declared three Source4 changes. Governing Root Fda, historical worker2fa, HEAD/branch, progress and clean working reviewa83 retain separate truthful identities. Marker `SOURCE4-BINDING.json:1` binds those current inputs and the retained historical wheel manifest. Its null prospective request bindings remain immutable proposal data. The separate actual ROOT-GRANT and context bind execution before it occurs.
+
+## Source4 Native and strict checks
+
+All seven actual children ended0 with qualified pre/post guards and no overlapping child intervals: whole format, strict Clippy for the three changed Rust packages with all-targets/all-features/locked/offline/jobs2 and D warnings, fresh all-features lib build, then two exact catalogue/body pairs. See Native `END.json:2` and individual CHILD-END receipts. No warning/error diagnostic remains in the strict raw stream. Each saved complete targeted inherited/effective environment is equal across the phases. Actual tool bytes and resolutions match their recorded identities. Values remain private.
+
+The context reuses previously qualified fourteen capture primitives without invoking their main or an automatic campaign. Its new guards bind Source4, configuration, plans, progress, tool/environment and artifact identity. Reused version/host facts are supported by unchanged actual executable identities and qualified prior probes, not relabeled as new children. The actual successful Cargo JSON identifies the exact worker manifest/lib target, test profile, required seven features and fresh=false, followed by build-finished success. The original executable and durable copied234427416-byte artifact independently hash to01daa606e7260596fd020ca706227745bbd774f9ba21cc20d12da239542a17c2. See Native `ARTIFACT.json:2` and BUILD.stdout.
+
+Each catalogue completes with its sole positive selector before its exact body. Both body streams report one passed, zero failed and zero ignored. The work body's unique F392_WORK_END at `BODY-1.stderr:62` follows its real assertions and successful footer at `BODY-1.stdout:5`. It therefore qualifies the original work/storage controls plus Source4's reached first-root name ownership, first-root tree buffer demand, later16KiB bad-event demand and inactive-window partners. These assertions derive byte counts and lower bounds from authored inputs and compare exact old errors. They do not calibrate expected values from output or claim allocator-specific equality. The ancestry body retains its original positive/negative admission and full-parent controls.
+
+This actual execution closes the runtime side of Q1587 under Q1578 after clean full working pass3. Source2's six-body GREEN and22-diagnostic strict failure, and Source3's partial format/strict success, remain their own preserved epochs. No Source3 artifact/body or failed Source2 check is relabeled as this result.
+
+## Q1574 strict marker collection
+
+All eleven actual manual children ended0 in immutable request order, with qualified guards and sequential timestamps. The context supplies each declared temporary execution cwd and complete effective environment. The same guarded source355/config30, plans/progress/review, actual uv/Python/compiler bytes, eleven protocol members and historical wheel provenance hold before and after. No new wheel build or test body is present. See marker `END.json:3` and each actual CHILD-END receipt.
+
+Inspected all seven validator changes against their qualified predecessors. They retain full predicates. Changes are the new owned evidence/runtime paths, the wheel verifier's explicit historical BUILD-END input, and truthful retained-wheel wording. Runtime qualification proves fresh pinned Python3.12.13 with no initial product/distributions or checkout/builder shadow. Nine exact validation tools are installed offline. Active dependency and plugin checks remain intact.
+
+Independently reread every live tool RECORD:950 hashed entries across all nine distributions match, with identical pre/post records. Independently reread all17 hashed installed product entries and actual wrapper/extension bytes, also identical pre/post. The complete historical wheel and every original wheel member match their retained identities. Whole wheel774e8ba194db717cc03673c0b1a85e838756b3d576129cca7b5622c25df4ec09, wrapper124266c9859e5b28d75d7a65cf2d009347fc172a0ef9d591b4ffd945d64b83ac and extensione6711af7a9a860ffd76991186e83883710ab1cab991aeef5c018c1d9193acb55 remain historical wheel3 identities. They are not Source4 binary claims. See marker WHEEL-AUTH, INSTALLED-AUTH/POST and TOOLS-AUTH/POST.
+
+The actual collection argv uses current Source4 pyproject, strict markers, UnknownMarkWarning as an error, importlib collection and collect-only. Independently parsed40 distinct intended node IDs with census36+1+1+2, matching the fixed four functions and the real collected footer. COLLECT.stderr is empty. The exact marker registration is therefore qualified without rerunning forty bodies or treating an old F295 growth gap as success. Existing test cases, reasons and final growth debt stay unchanged. This is strict collection against a freshly installed retained wheel, not fresh Source4 Python behavioral qualification.
+
+## Disposition and limits
+
+Defects:0. Smells:0. Nitpicks:0. Source/artifact/child custody, scope, semantic assertions, failed-prefix accounting, collection membership, validator equivalence, environment isolation and truthful epoch distinctions found no further finding. Both complete manifests remain exact after actual process completion, with no post-seal payload drift observed.
+
+Together with the clean full working pass3 and previously qualified exact OLD/Native10,96-cell, installed40, CLI106, seven compiled omission/restoration and Source2 five unchanged local-control observations, these results satisfy the named affected product checks for scoped preparation. Their applicability follows the reviewed unchanged functional literals/policies and passive accounting/equivalent Result plumbing, not a claim that old binaries were rebuilt at Source4. No unaffected product replay is required for this paperwork. Root must still perform ordinary cheap final metadata/prose/adapter/diff and structured handoff checks before actually preparing or integrating. This report does not perform those lifecycle actions or set completion state.
+
+All named final riders remain: successful-domain Word/schema, original45A/14G, RC3, independent Q28, source/lifetime/RSS and growth acceptance, immutable49/seven samples, family compatibility/WASM/package/hosted CI/full sprint verification/review and release qualification. Intentional behavior disclosure/commit and normal prepare/integration remain required. A refused call creates no new pending output. No new publication, Source authority, quota or acceptance waiver follows from these receipts.
+
+Review END. Return to orchestration.

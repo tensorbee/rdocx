@@ -1,0 +1,15 @@
+# F-X380 strict carrier context successor, source pass 2
+
+Verdict: **0 defects, 0 smells, 0 nitpicks**. Pass1 N1 is closed by the exact one-scalar metadata correction. The prior substantive carrier review carries forward without another unchanged semantic review.
+
+I authenticated HANDOVER `b1dfe34dedd70c9c8eb21c88309c592d9af596ddd333977f9a506eef2cc7bc86` and all27 payloads against `.claude/scratch/F-X380-strict-carriers2-20261129/MANIFEST.json`, SHA-256 `af7a5963cabc85184a1284ba4db901b10622ad3da22f6af642f8542d43be27e7`. All23 predecessor payloads also authenticate. SUCCESSOR-PROVENANCE's exact20 copied payloads and prior review identity independently match their bytes.
+
+At `.claude/scratch/F-X380-strict-carriers2-20261129/CONTEXT.json:37`, template_unchanged is now the full valid digest `834296765de6d9c008f99ba7d63db421a23c8de39bb35224d1e88f3a2e996ca6`, matching the existing source/map identity. CONTEXT.before is byte-exact predecessor. Replacing only that scalar's missing db reproduces the entire successor context. Its written forward and inverse patches independently reconstruct both complete records with exact hunk contexts and lengths. No other contract context changes.
+
+All20 other claimed copied payloads are byte-exact predecessor, including Native `9dde81807d49d5ecaa3af0d2c9c49428cc09444d3a28f86adc99dd7c9ad66163`, Python `6ceed67d01dac6c5200c0c814d0e2a5c2b5d619b914310715a683ffb2df877fc`, all six source patches, four map overlays, strict image25e03f65,70-wire manifest40e066a4, source pins and execution protocol. Only the predecessor handover, context and check metadata are superseded, with original bytes retained. The added context inverse/provenance records do not regenerate source or reclassify historical evidence.
+
+Consequently pass1's authenticated complete patch/inverse, unchanged Q1409/outside-function Native scope, exact Python prefix/AST, source/config memberships and source/API/strict-oracle assessments remain applicable to their exact identities. The source author corrected this metadata. I did not author the successor or its carriers. The independent scope here is this correction and its preservation proof.
+
+The historical canonical acknowledgment remains its original epoch, with successor acknowledgment and prospective registration attributed separately at `.claude/scratch/F-X380-strict-carriers2-20261129/SUCCESSOR-PROVENANCE.json:2`. Root owns actual Q1415 registration/adoption and any exact application decision. No new canonical status is inferred from ignored metadata.
+
+No compilation, wheel build/install, product import, Native/Python body, target operation or private input action occurred. The prior protocol's positive exact memberships, actual artifact/interpreter/wheel/extension/shadowing proof, strict6/3 outcomes, healthy aggregate/channels, sensitivities/restoration, installed LOCAL and final riders remain mandatory where pending. No DATA result is promoted to strict acceptance or provider completion. Only this review was written. Review ends here.

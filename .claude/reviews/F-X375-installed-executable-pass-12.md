@@ -1,0 +1,61 @@
+# F-X375 installed executable source pass12
+
+Independent nonauthor full Carrier10 source review. Result: **0 defects, 0 smells, 0 nitpicks**. Q216's requested-cwd producer is clean in this exact source proposal. All70 rows and174 effective Source10 calls, new cwd behavior and sensitivities remain **UNEXECUTED**. This is no runtime, Code4, source-adoption, build, installed-product or final acceptance grant.
+
+## Authenticated scope
+
+Read `/private/tmp/s961-f375-installed-full-controls10/HANDOVER.md` first, then Q216 analysis, complete affected launch/finalization and census paths, field conformance, whole before/after diffs, named predecessor preservation, full174 dispatch and immutable production/helper applicability. The actual current callers, old defaults, S24/S28 sequencing, first-error and FD/child/resource failure paths were assessed. This review is distinct from the preceding normal F392 private design author phase.
+
+Manifest SHA256: `fb8be7a29067c071bddaeb015d36de9e8c3b8d614c129f70c6c951b788effabf`. Independently authenticated all1481 regular payload members,53904785 bytes, exact membership, sizes, hashes, full modes and nanosecond mtimes. Only the root manifest is excluded. Historical nested manifests remain included.
+
+All1459 named Source9 payloads match their exact current or REMEDIATION10-BEFORE locations. Retained CARRIER9-MANIFEST SHA256 is `73225339fafe395716d99ed9f7c7a690de64fcb83eb45b0edb708c4c1b593d92`, with exact original member-name correspondence. Independently reconstructed full forward and inverse diffs for actors.py, pipeline.py, HANDOVER.md and SCOPE.md. Only actors.py and pipeline.py are current code changes. The preserved Source9 independent pass11 report is exact SHA256 `a58285cb531fa197094bec148f00f3ef9da21aefffacbf7d3d0f8209ce687090`. Its narrower zero verdict is not inherited approval of new code.
+
+| Actual assessed current member | SHA256 |
+|---|---|
+| actors.py,30269 bytes | cdff854cb1674f92de71ea2083963d5a1ae50af97e2e134b2a99a721a5bb7537 |
+| pipeline.py,23179 bytes | d14aabcdedface0e00167fdd62b0e6e870bdd60b02305a102ea274b911acb391 |
+| ROW-MAP.json | 661b05e7ba456f42f0b51e11aec1cd264aa26a8bc04ae82fd170aeaf13379ba7 |
+| SOURCE3-IDENTITY.json | 19d6b719b6522746d4a45a85a44db08e6da56d7f589efd5dbe986aa169bf0b97 |
+| Immutable helper/sprint_workflow.py | 4c2abde20ad682f71e0cace3062b99db1d5ac64e8caa0489bc040d1a768e5e7a |
+
+All eight production Source3 modules independently match SOURCE10-DERIVATION's exact hashes. actor_entry, cases, driver, edges, fixtures, helper_edges, support, worker and rowmap independently match Source9 byte for byte. Unchanged source applicability uses whole-byte correspondence to the previously reviewed lineage plus actual changed-function consumers and the full effective dispatch map. It is not newly executed source or a claim of fresh universal line-by-line reinterpretation.
+
+## Actual cwd boundary and ownership
+
+Only the real group-census `/bin/ps -axo pid=,ppid=,pgid=` caller supplies explicit cwd. Other owned_launch callers keep cwd=None and their original Popen, entry registration and log arguments. The new branch refuses another role/kind/argv, uses the existing no_alias path rule, checks an actual directory owned by the current uid, and opens an actual O_DIRECTORY/O_NOFOLLOW descriptor. The fd/path identity equality is checked before launch using device/inode/full mode/uid/gid. Directory-content timestamps are intentionally not identity. Citations: `/private/tmp/s961-f375-installed-full-controls10/actors.py:26`, `:33`, `:39`, `:47`, `/private/tmp/s961-f375-installed-full-controls10/source3/protocol.py:48`.
+
+The exact recorded string is passed as the real Popen cwd operand. Its returned handle/PID is registered in the caller's roster before the post-launch lstat/fstat, descriptor close or logging can fail. The after identity is compared to the opened descriptor and before identity. The16-byte random nonce belongs to this actual launch. No filename inference or synthetic child result substitutes for the real Popen. This proves the requested operand and actual before/after directory observations, not an atomic filesystem guarantee or in-child getcwd. Citations: `/private/tmp/s961-f375-installed-full-controls10/actors.py:51`, `:53`, `:56`, `:59`.
+
+The descriptor is closed in finally. closed=true is set only after the actual close returns. A close error retains false and refuses. A prior body error remains first, with a later close error supplemental through the existing LocalFailures mechanism. Before launch, alias/path/open/identity/random/Popen errors cannot create an invented owned child. After launch, any identity, close or log failure leaves the real registered handle for the caller's protected finalizer. The caught object also carries actual launch facts when available. No speculative impossible atomic-allocation guarantee is claimed. Citations: `/private/tmp/s961-f375-installed-full-controls10/actors.py:63`, `:65`, `:72`, `:76`, `/private/tmp/s961-f375-installed-full-controls10/source3/protocol.py:344`.
+
+The caller catches the actual failure and finalizes every actual registered child even if owned_launch did not return its entry. It recovers the retained entry only for custody reporting. Existing finish_owned closes actual pipes, performs bounded waits, and may individually TERM only its own still-running handle before bounded cleanup waits. No KILL, unknown process signal or group rescue is added. A later reap cannot erase the original error or promote failed cwd provenance to a clean census. Citations: `/private/tmp/s961-f375-installed-full-controls10/pipeline.py:41`, `:72`, `:79`, `/private/tmp/s961-f375-installed-full-controls10/actors.py:83`, `:108`.
+
+## Field lifetime, raw association and refusal
+
+requested_cwd, cwd_identity_before, cwd_identity_after, cwd_passed_to_Popen, cwd_descriptor_closed and launch_nonce flow from the single actual launch boundary into its event, entry, concrete child custody and observer receipt. They are not recovered from an old Source9 receipt or an unrelated path. The same nonce/PID/argv/requested-cwd is joined to raw_snapshot's actual stdout/stderr paths, hashes and stored byte counts. Existing raw writes remain exclusive, descriptor-owned and first-error preserving. Citations: `/private/tmp/s961-f375-installed-full-controls10/actors.py:76`, `:123`, `/private/tmp/s961-f375-installed-full-controls10/pipeline.py:81`, `:98`.
+
+Terminal qualification still requires exactly one genuine child, actual wait/status0, real EOF, complete bounded capture and parse, resolved child custody and both pipes closed. It additionally requires actual cwd passed, actual directory descriptor closure, requested path equal to the real work operand, matching before/after identity and equality with the same child's custody fields. Any earlier launch/capture/parse/close/wait/raw/receipt error still raises. Error custody is not a clean admission flag. Partial data or eventual process exit is insufficient. Citations: `/private/tmp/s961-f375-installed-full-controls10/pipeline.py:107`, `:115`, `:117`, `:125`.
+
+The unchanged census still caps stdout at8MiB and stderr at1MiB, observes actual EOF, uses a five-second capture/wait deadline, retains bounded raw prefixes on overflow and requires strict actual census shape. Repetition occurs only after a successful nonempty census. A failed observer stops the row, with no lucky retry. The finite512-snapshot bound and outer quiet deadline remain. Citations: `/private/tmp/s961-f375-installed-full-controls10/pipeline.py:33`, `:46`, `:59`, `:68`, `:130`.
+
+## Full70/174 applicability and historical boundary
+
+Independently matched all70 unique rows and174 ordered effective row/variant/callable slots to SOURCE10-174-DISPATCH. The13 effective concrete handlers are stream_case, config_case, package_case, wheel_case, cache_case, record_case, terminal_notice_case, actor_custody_case, entry_lifetime_case, shared_entry_case, edge_observer_case, observer_descriptor_case and observer_control_case. Each exists in the unchanged cases source and is selected by the unchanged worker table. The C32 variant mapping and66 variant slots retain their actual representation. No assertion or variant was omitted to fit a count.
+
+C01-C34 including all seven C25 frontiers, C32 startup/ownership/edge/genuine-control/descriptor schedules and C33 stage cases, plus S01-S30 and exact S15/S17/S20-S24/S29 variants remain applicable through exact source correspondence. Existing D15 entry protection, D16 operation/control unwind and first-error ordering, Q208 exclusive-create race selection and production source/build gates are unchanged. Default-cwd ownership, observer/wrapper/Maturin cleanup and direct-entry cases still reach the original branch. The new cwd branch affects only the existing S24 finished-owner and S28 later-census route.
+
+S24's parent first actually waits its exited direct owner, retains the deliberately unfinished historical inner lease, and separately requires later quiet before dependent work. S28 keeps the leader-reaped/group-still-live unsafe result and requires separate later quiet. Their actual worker/inner-wait/resource assertions and sequential campaign gates are unchanged. New metadata does not retroactively clean historical leases or invent a missing inner wait. Citations: `/private/tmp/s961-f375-installed-full-controls10/driver.py:58`, `:64`, `:93`, `:119`, `/private/tmp/s961-f375-installed-full-controls10/cases.py:291`, `/private/tmp/s961-f375-installed-full-controls10/pipeline.py:281`.
+
+Carrier8's63 complete rows/164 calls and S24 failure remain failed partial evidence. Its observer9274 actual wait0 with unsafe unresolved release remains unchanged. The rejected tuple remains unobserved, so no fast-exit or other specific identity cause is asserted. All referenced original partial-runtime files remain retained dependencies, not recreated aliases. Source9's all174 outcomes remain unexecuted. Source10 imports no actual Carrier7 campaign outcome or relabelled Source2 actual53 result. Citations: `/private/tmp/s961-f375-installed-full-controls10/Q216-ANALYSIS.md:13`, `/private/tmp/s961-f375-installed-full-controls10/CARRIER9-INDEPENDENT-SOURCE-PASS11.md:34`, `/private/tmp/s961-f375-installed-full-controls10/CARRIER8-ACTUAL-PARTIAL/FULL-NAMED-RUNTIME-PRESERVATION.json:1`.
+
+## Separate consumer and execution gates
+
+Code4 proposal2's naming agreement is source compatibility only. It has no automatically adopted Source10 producer record. The explicitly pending Code4 successor must bind the new nonce, raw_snapshot and actual descriptor-closed facts as well as requested cwd, directory identity, same PID/argv/wait/custody/raw bytes and source identity. Fresh actual controls and independent adoption remain required. This report does not consume or approve a fabricated runtime/adoption record. Citations: `/private/tmp/s961-f375-installed-full-controls10/SOURCE10-FIELD-CONFORMANCE.json:20`, `/private/tmp/s961-f375-installed-full-controls10/HANDOVER.md:23`.
+
+Root must independently authenticate the exact packet and selected tools, then issue a NEW fixture-only grant for any fresh actual runtime. All Source10 syntax, new cwd behavior, sensitivities and70/174 outcomes remain unexecuted. Actual final outer tool wait, complete raw/FD/child/resource evidence and independent Root adoption precede Code4 or production-build decisions. No real Cargo, product wheel, uv/import/install or final gate is licensed here.
+
+## Disposition
+
+**0 defects, 0 smells, 0 nitpicks.** Q216 producer source is clean at the reviewed boundary. No confirmation review or remediation is needed in this pass. Actual execution, consumer refresh and adoption remain separate.
+
+Only this report was written under the exclusive canonical report-only lease. Inspection used read-only shell and standard-library file/hash/JSON/text/diff operations. No candidate function/import/AST, controller/helper/control execution, process probe, Cargo/compiler/Native, Source/Target application, Git/status, HOME, held tree, network or cleanup operation ran. The explicit-file prose check is documentation verification only. End the review and return the lease to Root.

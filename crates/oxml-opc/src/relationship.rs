@@ -149,7 +149,63 @@ pub struct Relationships {
     source: Option<Arc<(Vec<u8>, Vec<Relationship>)>>,
 }
 
+#[cfg(test)]
+std::thread_local! {
+    // Reached real checker calls and actual HashSet insert attempts, not allocation bytes.
+    pub(crate) static FX299_ID_WORK: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
+    // Reached complete source comparisons and their counter-scan item visits.
+    pub(crate) static FX299_AS_READ_WORK: std::cell::Cell<Option<[usize; 2]>> = const { std::cell::Cell::new(None) };
+}
+
+/// An immutable exact-ID index retaining first occurrence in the public vector.
+#[doc(hidden)]
+pub struct RelationshipLookup<'a> {
+    relationships: &'a Relationships,
+    by_id: Vec<(&'a String, usize)>,
+}
+
+impl<'a> RelationshipLookup<'a> {
+    pub fn get_by_id(&self, id: &str) -> Option<&'a Relationship> {
+        let index = self.by_id.partition_point(|(key, _)| {
+            #[cfg(test)]
+            tests::observe_id_lookup(3, 1, 4, key.len() + id.len());
+            key.as_str() < id
+        });
+        let (key, original) = self.by_id.get(index)?;
+        #[cfg(test)]
+        tests::observe_id_lookup(3, 1, 4, key.len() + id.len());
+        (key.as_str() == id).then(|| &self.relationships.items[*original])
+    }
+}
+
 impl Relationships {
+    /// Borrow a fallibly allocated first-occurrence index for an immutable phase.
+    #[doc(hidden)]
+    pub fn try_lookup(&self) -> Option<RelationshipLookup<'_>> {
+        let mut by_id = Vec::new();
+        let capacity = self.items.len();
+        #[cfg(test)]
+        let capacity = tests::reserve_request(0, capacity);
+        let reserved = by_id.try_reserve_exact(capacity);
+        #[cfg(test)]
+        tests::record_reserve(0, &reserved);
+        reserved.ok()?;
+        for (index, item) in self.items.iter().enumerate() {
+            #[cfg(test)]
+            tests::observe_id_lookup(0, 1, 0, 0);
+            by_id.push((&item.id, index));
+        }
+        by_id.sort_unstable_by(|left, right| {
+            #[cfg(test)]
+            tests::observe_id_lookup(1, 1, 2, left.0.len() + right.0.len());
+            left.0.cmp(right.0).then_with(|| left.1.cmp(&right.1))
+        });
+        Some(RelationshipLookup {
+            relationships: self,
+            by_id,
+        })
+    }
+
     pub fn new() -> Self {
         Self {
             items: Vec::new(),
@@ -160,71 +216,80 @@ impl Relationships {
 
     /// Parse from XML bytes.
     pub fn from_xml(xml: &[u8]) -> Result<Self> {
-        let mut reader = NsReader::from_reader(xml);
-        reader.config_mut().trim_text(true);
+        #[cfg(debug_assertions)]
+        let observation_row = 1;
+        #[cfg(debug_assertions)]
+        let observation = crate::package::enter_metadata_parse(observation_row, xml.len());
+        let result = (|| {
+            let mut reader = NsReader::from_reader(xml);
+            reader.config_mut().trim_text(true);
 
-        let mut items = Vec::new();
-        let mut ids = HashSet::new();
-        let mut max_id: u32 = 0;
-        let mut buf = Vec::new();
-        let mut depth = 0usize;
-        let mut owned_root = false;
+            let mut items = Vec::new();
+            let mut ids = HashSet::new();
+            let mut max_id: u32 = 0;
+            let mut buf = Vec::new();
+            let mut depth = 0usize;
+            let mut owned_root = false;
 
-        loop {
-            let decoder = reader.decoder();
-            match reader.read_resolved_event_into(&mut buf) {
-                Ok((namespace, Event::Empty(ref e)))
-                    if owned_root
-                        && depth == 1
-                        && matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
-                        && e.local_name().as_ref() == b"Relationship" =>
-                {
-                    let relationship = parse_relationship(e, reader.decoder())?;
-                    if !ids.insert(relationship.id.clone()) {
-                        return Err(OpcError::InvalidRelationship);
+            loop {
+                let decoder = reader.decoder();
+                match reader.read_resolved_event_into(&mut buf) {
+                    Ok((namespace, Event::Empty(ref e)))
+                        if owned_root
+                            && depth == 1
+                            && matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
+                            && e.local_name().as_ref() == b"Relationship" =>
+                    {
+                        let relationship = parse_relationship(e, reader.decoder())?;
+                        if !ids.insert(relationship.id.clone()) {
+                            return Err(OpcError::InvalidRelationship);
+                        }
+                        update_max_relationship_id(&relationship.id, &mut max_id);
+                        items.push(relationship);
                     }
-                    update_max_relationship_id(&relationship.id, &mut max_id);
-                    items.push(relationship);
-                }
-                Ok((namespace, Event::Start(ref e)))
-                    if owned_root
-                        && depth == 1
-                        && matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
-                        && e.local_name().as_ref() == b"Relationship" =>
-                {
-                    let relationship = parse_relationship(e, reader.decoder())?;
-                    if !ids.insert(relationship.id.clone()) {
-                        return Err(OpcError::InvalidRelationship);
+                    Ok((namespace, Event::Start(ref e)))
+                        if owned_root
+                            && depth == 1
+                            && matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
+                            && e.local_name().as_ref() == b"Relationship" =>
+                    {
+                        let relationship = parse_relationship(e, reader.decoder())?;
+                        if !ids.insert(relationship.id.clone()) {
+                            return Err(OpcError::InvalidRelationship);
+                        }
+                        update_max_relationship_id(&relationship.id, &mut max_id);
+                        items.push(relationship);
+                        reader.read_to_end_into(e.name(), &mut Vec::new())?;
                     }
-                    update_max_relationship_id(&relationship.id, &mut max_id);
-                    items.push(relationship);
-                    reader.read_to_end_into(e.name(), &mut Vec::new())?;
-                }
-                Ok((namespace, Event::Start(ref start))) => {
-                    if depth == 0 {
-                        owned_root = matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
-                            && start.local_name().as_ref() == b"Relationships";
+                    Ok((namespace, Event::Start(ref start))) => {
+                        if depth == 0 {
+                            owned_root = matches!(namespace, ResolveResult::Bound(value) if namespace_uri(value.as_ref(), decoder)? == std::str::from_utf8(RELATIONSHIPS_NAMESPACE).expect("static namespace"))
+                                && start.local_name().as_ref() == b"Relationships";
+                        }
+                        depth += 1;
                     }
-                    depth += 1;
+                    Ok((_, Event::End(_))) => {
+                        depth = depth.checked_sub(1).ok_or(OpcError::InvalidRelationship)?
+                    }
+                    Ok((_, Event::Eof)) => break,
+                    Err(e) => return Err(e.into()),
+                    _ => {}
                 }
-                Ok((_, Event::End(_))) => {
-                    depth = depth.checked_sub(1).ok_or(OpcError::InvalidRelationship)?
-                }
-                Ok((_, Event::Eof)) => break,
-                Err(e) => return Err(e.into()),
-                _ => {}
+                buf.clear();
             }
-            buf.clear();
-        }
 
-        if depth != 0 {
-            return Err(OpcError::InvalidRelationship);
-        }
-        Ok(Relationships {
-            source: Some(Arc::new((xml.to_vec(), items.clone()))),
-            items,
-            next_id: next_relationship_number(max_id),
-        })
+            if depth != 0 {
+                return Err(OpcError::InvalidRelationship);
+            }
+            Ok(Relationships {
+                source: Some(Arc::new((xml.to_vec(), items.clone()))),
+                items,
+                next_id: next_relationship_number(max_id),
+            })
+        })();
+        #[cfg(debug_assertions)]
+        crate::package::leave_metadata_parse(observation_row, observation, result.is_ok());
+        result
     }
 
     /// Rebinds one imported scope, preserving opaque source around owned records.
@@ -509,11 +574,23 @@ impl Relationships {
 
         for rel in &self.items {
             let mut elem = BytesStart::new("Relationship");
-            elem.push_attribute(("Id", rel.id.as_str()));
-            elem.push_attribute(("Type", rel.rel_type.as_str()));
-            elem.push_attribute(("Target", rel.target.as_str()));
+            elem.push_attribute((
+                b"Id".as_slice(),
+                escape_relationship_value(&rel.id).as_bytes(),
+            ));
+            elem.push_attribute((
+                b"Type".as_slice(),
+                escape_relationship_value(&rel.rel_type).as_bytes(),
+            ));
+            elem.push_attribute((
+                b"Target".as_slice(),
+                escape_relationship_value(&rel.target).as_bytes(),
+            ));
             if let Some(ref mode) = rel.target_mode {
-                elem.push_attribute(("TargetMode", mode.as_str()));
+                elem.push_attribute((
+                    b"TargetMode".as_slice(),
+                    escape_relationship_value(mode).as_bytes(),
+                ));
             }
             writer.write_event(Event::Empty(elem))?;
         }
@@ -680,23 +757,79 @@ impl Relationships {
         }
     }
 
+    fn id_is_free(&self, id: &str) -> bool {
+        self.items.iter().all(|relationship| {
+            #[cfg(test)]
+            tests::ALLOCATION_VISITS.set(tests::ALLOCATION_VISITS.get().checked_add(1).unwrap());
+            relationship.id != id
+        })
+    }
+
     fn allocate_id(&mut self) -> String {
         let mut candidate = self.next_id;
         let numeric_space = usize::try_from(u32::MAX).unwrap_or(usize::MAX);
         let attempts = self.items.len().saturating_add(1).min(numeric_space);
-        for _ in 0..attempts {
+        let mut ids: Option<HashSet<&str>> = None;
+        for attempt in 0..attempts {
             let id = format!("rId{candidate}");
             let next = next_relationship_number(candidate);
-            if self.items.iter().all(|relationship| relationship.id != id) {
+            if ids.as_ref().map_or_else(
+                || self.id_is_free(&id),
+                |ids| {
+                    #[cfg(test)]
+                    tests::observe_id_lookup(7, 1, 8, id.len());
+                    !ids.contains(id.as_str())
+                },
+            ) {
+                drop(ids);
                 self.next_id = next;
                 return id;
             }
             candidate = next;
+            if attempt == 0 && attempts > 1 {
+                let mut current_ids = HashSet::new();
+                #[cfg(test)]
+                let decline = tests::FAIL_COLLISION_SET.get();
+                #[cfg(not(test))]
+                let decline = false;
+                let reserve_succeeded = if decline {
+                    false
+                } else {
+                    let capacity = self.items.len();
+                    #[cfg(test)]
+                    let capacity = tests::reserve_request(1, capacity);
+                    let reserved = current_ids.try_reserve(capacity);
+                    #[cfg(test)]
+                    tests::record_reserve(1, &reserved);
+                    reserved.is_ok()
+                };
+                if reserve_succeeded {
+                    for relationship in &self.items {
+                        #[cfg(test)]
+                        tests::SET_BUILD_VISITS
+                            .set(tests::SET_BUILD_VISITS.get().checked_add(1).unwrap());
+                        #[cfg(test)]
+                        tests::observe_id_lookup(5, 1, 6, relationship.id.len());
+                        current_ids.insert(relationship.id.as_str());
+                    }
+                    #[cfg(test)]
+                    tests::SET_CAPACITY_MAX
+                        .set(tests::SET_CAPACITY_MAX.get().max(current_ids.capacity()));
+                    ids = Some(current_ids);
+                }
+            }
         }
 
         for ordinal in 1u128.. {
             let id = format!("rIdGenerated{ordinal}");
-            if self.items.iter().all(|relationship| relationship.id != id) {
+            if ids.as_ref().map_or_else(
+                || self.id_is_free(&id),
+                |ids| {
+                    #[cfg(test)]
+                    tests::observe_id_lookup(7, 1, 8, id.len());
+                    !ids.contains(id.as_str())
+                },
+            ) {
                 return id;
             }
         }
@@ -716,6 +849,18 @@ impl Relationships {
         let Some(source) = &self.source else {
             return false;
         };
+        #[cfg(test)]
+        FX299_AS_READ_WORK.with(|slot| {
+            if let Some(mut work) = slot.get() {
+                work[0] = work[0]
+                    .checked_add(1)
+                    .expect("F299 as-read comparison count overflow");
+                work[1] = work[1]
+                    .checked_add(self.items.len())
+                    .expect("F299 as-read counter scan overflow");
+                slot.set(Some(work));
+            }
+        });
         let mut maximum = 0;
         for item in &self.items {
             update_max_relationship_id(&item.id, &mut maximum);
@@ -724,12 +869,28 @@ impl Relationships {
     }
 
     pub(crate) fn validate_ids(&self) -> Result<()> {
+        #[cfg(test)]
+        FX299_ID_WORK.with(|slot| {
+            if let Some(mut work) = slot.get() {
+                work[0] = work[0]
+                    .checked_add(1)
+                    .expect("F299 ID checker count overflow");
+                slot.set(Some(work));
+            }
+        });
         let mut ids = HashSet::with_capacity(self.items.len());
-        if self
-            .items
-            .iter()
-            .all(|relationship| ids.insert(relationship.id.as_str()))
-        {
+        if self.items.iter().all(|relationship| {
+            #[cfg(test)]
+            FX299_ID_WORK.with(|slot| {
+                if let Some(mut work) = slot.get() {
+                    work[1] = work[1]
+                        .checked_add(1)
+                        .expect("F299 ID insert count overflow");
+                    slot.set(Some(work));
+                }
+            });
+            ids.insert(relationship.id.as_str())
+        }) {
             Ok(())
         } else {
             Err(OpcError::InvalidRelationship)
@@ -943,6 +1104,16 @@ fn apply_relationship_edits(
     Ok(result)
 }
 
+/// Escapes one relationship attribute value. Tab, line feed and carriage
+/// return become character references, because attribute value
+/// normalization on read turns each literal one into a space.
+fn escape_relationship_value(value: &str) -> String {
+    quick_xml::escape::escape(value)
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
+}
+
 fn parse_relationship(element: &BytesStart<'_>, decoder: Decoder) -> Result<Relationship> {
     let mut id = None;
     let mut rel_type = None;
@@ -985,6 +1156,229 @@ fn next_relationship_number(current: u32) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn f296_borrowed_id_lookup_keeps_first_vector_occurrence() {
+        let mut relationships = Relationships::new();
+        assert!(relationships.try_lookup().unwrap().get_by_id("").is_none());
+        for (index, id) in ["", "rId1", "rId01", "RID1", "é", "rId1", ""]
+            .iter()
+            .enumerate()
+        {
+            relationships.items.push(Relationship {
+                id: (*id).into(),
+                rel_type: format!("type{index}"),
+                target: format!("{index}.xml"),
+                target_mode: (index % 2 == 1).then(|| "External".into()),
+            });
+            ID_LOOKUP_WORK.set([0; 9]);
+            let lookup = relationships.try_lookup().unwrap();
+            let metadata_bytes = std::mem::size_of_val(&lookup)
+                + lookup.by_id.capacity() * std::mem::size_of::<(&String, usize)>();
+            for query in ["", "rId1", "rId01", "RID1", "é", "É", "absent"] {
+                assert_eq!(
+                    lookup.get_by_id(query).map(std::ptr::from_ref),
+                    relationships.get_by_id(query).map(std::ptr::from_ref)
+                );
+            }
+            let work = ID_LOOKUP_WORK.get();
+            assert_eq!(work[0], relationships.items.len());
+            eprintln!(
+                "F296_ID_INDEX_ACCOUNTING rows_sortcalls_sortofferedbytes_querycalls_queryofferedbytes_setinserts_setofferedbytes_containscalls_queryofferedbytes={work:?} retained_metadata_bytes={metadata_bytes} actual_row_bytes={} allocator_overhead_unmeasured=true",
+                std::mem::size_of::<(&String, usize)>()
+            );
+        }
+        relationships.items.reverse();
+        {
+            let lookup = relationships.try_lookup().unwrap();
+            assert_eq!(lookup.get_by_id("rId1").unwrap().target, "5.xml");
+        }
+        relationships.items.remove(1);
+        assert_eq!(
+            relationships
+                .try_lookup()
+                .unwrap()
+                .get_by_id("rId1")
+                .unwrap()
+                .target,
+            "1.xml"
+        );
+        relationships.items[0].id = "replacement".into();
+        assert_eq!(
+            relationships
+                .try_lookup()
+                .unwrap()
+                .get_by_id("replacement")
+                .unwrap()
+                .target,
+            "6.xml"
+        );
+    }
+
+    #[test]
+    fn f296_collision_decline_and_free_first_keep_old_route() {
+        struct Restore(bool);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                FAIL_COLLISION_SET.set(self.0);
+            }
+        }
+        let mut relationships = Relationships::new();
+        SET_BUILD_VISITS.set(0);
+        assert_eq!(relationships.add("type", "a.xml"), "rId1");
+        assert_eq!(
+            relationships.add_external("type", "https://example.test"),
+            "rId2"
+        );
+        assert_eq!(SET_BUILD_VISITS.get(), 0);
+        relationships.next_id = 1;
+        let mut fast = relationships.clone();
+        let _restore = Restore(FAIL_COLLISION_SET.replace(true));
+        let slow_id = relationships.add("next", "b.xml");
+        assert_eq!(SET_BUILD_VISITS.get(), 0);
+        FAIL_COLLISION_SET.set(false);
+        assert_eq!(fast.add("next", "b.xml"), slow_id);
+        assert!(relationships.same_as(&fast));
+        assert_eq!(SET_BUILD_VISITS.get(), 2);
+        relationships.add_with_id("rId4294967295", "max", "max.xml");
+        fast.add_with_id("rId4294967295", "max", "max.xml");
+        assert_eq!(
+            relationships.add_external("next", "https://example.test"),
+            fast.add_external("next", "https://example.test")
+        );
+        assert!(relationships.same_as(&fast));
+        assert_eq!(relationships.to_xml().unwrap(), fast.to_xml().unwrap());
+    }
+
+    thread_local! {
+        pub(super) static ID_LOOKUP_WORK: std::cell::Cell<[usize; 9]> = const { std::cell::Cell::new([0; 9]) };
+        pub(super) static SET_CAPACITY_MAX: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        pub(super) static FAIL_COLLISION_SET: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+        pub(super) static SET_BUILD_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+        pub(super) static ALLOCATION_VISITS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+    }
+
+    #[test]
+    fn f296_real_extra_membership_scan_breaks_collision_budget() {
+        let mut original = Relationships::new();
+        for index in 1..=128 {
+            original.items.push(Relationship {
+                id: format!("rId{index}"),
+                rel_type: "type".into(),
+                target: "target".into(),
+                target_mode: None,
+            });
+        }
+        let observe = |extra: bool| {
+            let mut relationships = original.clone();
+            ALLOCATION_VISITS.set(0);
+            assert_eq!(relationships.add("next", "next.xml"), "rId129");
+            if extra {
+                assert!(relationships.id_is_free("absent"));
+            }
+            let visits = ALLOCATION_VISITS.get();
+            eprintln!(
+                "F296_ID_SENSITIVITY semantic_ready=true extra={extra} actual_vector_comparisons={visits}"
+            );
+            visits
+        };
+        assert_eq!(observe(false), 1);
+        let extra = observe(true);
+        assert_eq!(extra, 130);
+        assert!(
+            std::panic::catch_unwind(|| assert!(extra <= 128, "same collision budget")).is_err()
+        );
+        assert_eq!(observe(false), 1);
+    }
+
+    pub(super) fn observe_id_lookup(first: usize, amount: usize, second: usize, bytes: usize) {
+        let mut work = ID_LOOKUP_WORK.get();
+        work[first] = work[first]
+            .checked_add(amount)
+            .expect("ID control work overflow");
+        work[second] = work[second]
+            .checked_add(bytes)
+            .expect("ID control byte overflow");
+        ID_LOOKUP_WORK.set(work);
+    }
+
+    #[test]
+    fn f296_collision_local_set_keeps_candidate_sequence() {
+        fn legacy_add(relationships: &mut Relationships) -> String {
+            let mut candidate = relationships.next_id;
+            let attempts = relationships
+                .items
+                .len()
+                .saturating_add(1)
+                .min(usize::try_from(u32::MAX).unwrap_or(usize::MAX));
+            let id = (0..attempts)
+                .find_map(|_| {
+                    let id = format!("rId{candidate}");
+                    let next = next_relationship_number(candidate);
+                    let free = relationships.items.iter().all(|r| r.id != id);
+                    candidate = next;
+                    free.then_some(id)
+                })
+                .unwrap();
+            relationships.next_id = candidate;
+            relationships.items.push(Relationship {
+                id: id.clone(),
+                rel_type: "type".into(),
+                target: "target".into(),
+                target_mode: None,
+            });
+            id
+        }
+        for start in [0, 1] {
+            let mut relationships = if start == 0 {
+                Relationships::default()
+            } else {
+                Relationships::new()
+            };
+            for i in start..start + 128 {
+                relationships.items.push(Relationship {
+                    id: format!("rId{i}"),
+                    rel_type: "old".into(),
+                    target: format!("{i}.xml"),
+                    target_mode: None,
+                });
+            }
+            let mut reference = relationships.clone();
+            let expected = legacy_add(&mut reference);
+            ALLOCATION_VISITS.set(0);
+            SET_BUILD_VISITS.set(0);
+            ID_LOOKUP_WORK.set([0; 9]);
+            SET_CAPACITY_MAX.set(0);
+            let actual = relationships.add("type", "target");
+            let visits = ALLOCATION_VISITS.get();
+            let set_build = SET_BUILD_VISITS.get();
+            let hash_work = ID_LOOKUP_WORK.get();
+            let set_capacity = SET_CAPACITY_MAX.get();
+            assert_eq!(actual, expected);
+            assert!(relationships.same_as(&reference));
+            assert_eq!(relationships.to_xml().unwrap(), reference.to_xml().unwrap());
+            assert_eq!(
+                relationships.add("type", "target"),
+                legacy_add(&mut reference)
+            );
+            assert!(relationships.same_as(&reference));
+            eprintln!(
+                "F296_COLLISION_SEMANTIC_READY start={start} entries=128 actual_vector_comparisons={visits} actual_set_build_visits={set_build}"
+            );
+            eprintln!(
+                "F296_COLLISION_ACCOUNTING actual_set_insert_calls={} offered_insert_ID_bytes={} actual_contains_calls={} offered_query_ID_bytes={} actual_set_logical_capacity={set_capacity} allocator_bucket_control_slack_unmeasured=true",
+                hash_work[5], hash_work[6], hash_work[7], hash_work[8]
+            );
+            assert_eq!(hash_work[5], 128);
+            assert_eq!(hash_work[7], 128);
+            assert!(set_capacity >= 128);
+            assert_eq!(set_build, 128);
+            assert!(
+                visits <= 128,
+                "one collision call repeatedly scans ID vector: {visits}"
+            );
+        }
+    }
 
     #[test]
     fn relationship_and_content_type_constants_are_unique_and_well_formed() {
@@ -1250,6 +1644,140 @@ mod tests {
                 .unwrap()
                 .contains("word/changed.xml")
         );
+    }
+
+    // Each value holding a tab, line feed or carriage return pairs with the
+    // form the writer must produce. Written as ASCII escapes.
+    const FX312_WHITESPACE: [(&str, &str); 6] = [
+        ("https://example.com/a\tb", "https://example.com/a&#9;b"),
+        ("https://example.com/a\nb", "https://example.com/a&#10;b"),
+        ("https://example.com/a\rb", "https://example.com/a&#13;b"),
+        (
+            "https://example.com/a\r\nb",
+            "https://example.com/a&#13;&#10;b",
+        ),
+        (
+            "https://example.com/a\t\tb",
+            "https://example.com/a&#9;&#9;b",
+        ),
+        (
+            "\thttps://example.com/ab\t",
+            "&#9;https://example.com/ab&#9;",
+        ),
+    ];
+
+    #[test]
+    fn whitespace_relationship_values_round_trip_as_character_references() {
+        let mut wrong = Vec::new();
+        let mut relationships = Relationships::new();
+        for (value, _) in FX312_WHITESPACE {
+            relationships.add_external(rel_types::HYPERLINK, value);
+        }
+        relationships.add("urn:a\tb", "word/opaque.xml");
+        let xml = String::from_utf8(relationships.to_xml().unwrap()).unwrap();
+        let written = FX312_WHITESPACE
+            .iter()
+            .map(|(_, written)| format!("Target=\"{written}\""))
+            .chain(["Type=\"urn:a&#9;b\"".to_owned()]);
+        for attribute in written {
+            if !xml.contains(&attribute) {
+                wrong.push(format!("A1 written form missing: {attribute}"));
+            }
+        }
+        let reread = Relationships::from_xml(xml.as_bytes()).unwrap().items;
+        if reread.len() != relationships.items.len() {
+            wrong.push(format!(
+                "A1 reread {} items, expected {}",
+                reread.len(),
+                relationships.items.len()
+            ));
+        }
+        for (read, item) in reread.iter().zip(&relationships.items) {
+            if read != item {
+                wrong.push(format!("A1 reread {item:?} as {read:?}"));
+            }
+        }
+
+        // An opened part spelled with references keeps its bytes until an edit
+        // regenerates it, and the regenerated part keeps the exact values.
+        let source = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="urn:link" Target="https://example.com/a&#x9;b" TargetMode="External"/><Relationship Id="rId2" Type="urn:link" Target="https://example.com/c&#10;d" TargetMode="External"/></Relationships>"#;
+        let targets = |items: &[Relationship]| {
+            items
+                .iter()
+                .map(|item| item.target.clone())
+                .collect::<Vec<_>>()
+        };
+        let mut opened = Relationships::from_xml(source).unwrap();
+        assert_eq!(
+            targets(&opened.items),
+            ["https://example.com/a\tb", "https://example.com/c\nd"]
+        );
+        if opened.to_xml().unwrap() != source {
+            wrong.push("A2 unchanged part does not keep its source bytes".to_owned());
+        }
+        opened.add_external(rel_types::HYPERLINK, "https://example.com/ok");
+        let edited = String::from_utf8(opened.to_xml().unwrap()).unwrap();
+        let reread = targets(&Relationships::from_xml(edited.as_bytes()).unwrap().items);
+        if reread != targets(&opened.items) {
+            wrong.push(format!("A2 regenerated part reread {reread:?}"));
+        }
+        for attribute in [
+            "Target=\"https://example.com/a&#9;b\"",
+            "Target=\"https://example.com/c&#10;d\"",
+        ] {
+            if !edited.contains(attribute) {
+                wrong.push(format!("A2 regenerated part lacks {attribute}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
+    }
+
+    #[test]
+    fn relationship_value_escaping_and_reader_normalization_are_otherwise_unchanged() {
+        let mut wrong = Vec::new();
+        let mut relationships = Relationships::new();
+        relationships.add_external(rel_types::HYPERLINK, "https://example.com/a b?x=1&y=<2>\"'");
+        relationships.add(rel_types::STYLES, "styles.xml");
+        let xml = String::from_utf8(relationships.to_xml().unwrap()).unwrap();
+        println!("FX312 A3 to_xml {}", xml.escape_debug());
+        // Captured from the predecessor writer.
+        let pinned = concat!(
+            "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n",
+            "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\">\n",
+            "  <Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink\" Target=\"https://example.com/a b?x=1&amp;y=&lt;2&gt;&quot;&apos;\" TargetMode=\"External\"/>\n",
+            "  <Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles\" Target=\"styles.xml\"/>\n",
+            "</Relationships>",
+        );
+        if xml != pinned {
+            wrong.push(format!("A3 bytes {xml:?}"));
+        }
+
+        // A literal tab, line feed or carriage return reads as one space, and a
+        // character reference reads as its character.
+        for (target, expected) in [
+            ("https://example.com/a\tb", "https://example.com/a b"),
+            ("https://example.com/a\nb", "https://example.com/a b"),
+            ("https://example.com/a\rb", "https://example.com/a b"),
+            ("https://example.com/a\r\nb", "https://example.com/a b"),
+            ("https://example.com/a&#9;b", "https://example.com/a\tb"),
+            ("https://example.com/a&#x9;b", "https://example.com/a\tb"),
+            (
+                "https://example.com/a&#13;&#10;b",
+                "https://example.com/a\r\nb",
+            ),
+        ] {
+            let part = format!(
+                "<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"urn:link\" Target=\"{target}\" TargetMode=\"External\"/></Relationships>"
+            );
+            let read = Relationships::from_xml(part.as_bytes()).unwrap().items[0]
+                .target
+                .clone();
+            if read != expected {
+                wrong.push(format!("A3 read {target:?} as {read:?}"));
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 
     #[test]
@@ -1684,5 +2212,77 @@ mod tests {
                 .record_metadata_equal_for_import("other", &other, "source")
                 .unwrap()
         );
+    }
+
+    // Capacity overflow reaches the actual production reserve statement, without
+    // requesting a huge successful allocation or pretending an early None is Err.
+    thread_local! {
+        pub(super) static RESERVE_FAIL_SITE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+        pub(super) static RESERVE_FAILURES: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+    }
+    pub(super) fn reserve_request(site: usize, natural: usize) -> usize {
+        if RESERVE_FAIL_SITE.get() == Some(site) {
+            usize::MAX
+        } else {
+            natural
+        }
+    }
+    pub(super) fn record_reserve(
+        site: usize,
+        result: &std::result::Result<(), std::collections::TryReserveError>,
+    ) {
+        if result.is_err() {
+            RESERVE_FAILURES.set(RESERVE_FAILURES.get() | (1 << site));
+        }
+    }
+
+    #[test]
+    fn f296_real_reserve_errors_keep_first_ids_and_collision_sequence() {
+        struct Restore(Option<usize>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                RESERVE_FAIL_SITE.set(self.0);
+            }
+        }
+        let _restore = Restore(RESERVE_FAIL_SITE.replace(None));
+        let mut relationships = Relationships::new();
+        relationships.add_with_id("rId1", "type", "first.xml");
+        relationships.items.push(Relationship {
+            id: "rId1".into(),
+            rel_type: "type".into(),
+            target: "duplicate.xml".into(),
+            target_mode: None,
+        });
+        relationships.add_with_id("rId2", "type", "second.xml");
+        relationships.next_id = 1;
+        let duplicate_before = relationships.clone();
+        assert!(matches!(
+            relationships.to_xml(),
+            Err(OpcError::InvalidRelationship)
+        ));
+        RESERVE_FAILURES.set(0);
+        RESERVE_FAIL_SITE.set(Some(0));
+        assert!(relationships.try_lookup().is_none());
+        assert_eq!(RESERVE_FAILURES.get(), 1);
+        assert_eq!(relationships.get_by_id("rId1").unwrap().target, "first.xml");
+        assert!(relationships.same_as(&duplicate_before));
+        assert!(matches!(
+            relationships.to_xml(),
+            Err(OpcError::InvalidRelationship)
+        ));
+        // A separate valid collision subject preserves the actual XML contract.
+        let mut relationships = Relationships::new();
+        relationships.add_with_id("rId1", "type", "first.xml");
+        relationships.add_with_id("rId2", "type", "second.xml");
+        relationships.next_id = 1;
+        let mut fast = relationships.clone();
+        RESERVE_FAILURES.set(0);
+        RESERVE_FAIL_SITE.set(Some(1));
+        let declined_id = relationships.add("next", "new.xml");
+        assert_eq!(RESERVE_FAILURES.get(), 2);
+        RESERVE_FAIL_SITE.set(None);
+        assert_eq!(fast.add("next", "new.xml"), declined_id);
+        assert!(relationships.same_as(&fast));
+        assert_eq!(relationships.to_xml().unwrap(), fast.to_xml().unwrap());
     }
 }

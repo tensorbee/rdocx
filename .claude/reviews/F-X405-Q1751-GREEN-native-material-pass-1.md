@@ -1,0 +1,7 @@
+# F-X405 Q1751 GREEN capture material pass1
+
+Integrator material assessment. Defects0, smells0, nitpicks0. Authenticated helper12, fixed Source12 packet16, actual OLD execution69 and all355 current source inputs, modes, config30, HLD5, worker identity, both plans and frozen progress. Source12 exactly restores the previously independently reviewed Source10 source map. Fourteen generic helper functions have identical ASTs to the actual OLD capture. Exact build, feature/profile and all catalogue/body selectors are unchanged.
+
+Read the complete finite7 request and main. One fresh default lower libtest build precedes three sole positive catalogues and then three independent complete controls. All three bodies must pass, including their payment, exhaustion and sticky-failure assertions. Compiler, setup, catalogue, guard or abnormal failure stops. Ordinary101 remains an actual failure and permits only the other independent bodies to run. No automatic repair, retry or source restoration occurs. See .claude/scratch/F-X405-Q1751-GREEN-native-preparation2-20261201/RUN.py:227.
+
+The prior actual OLD capture and Root manual semantic classification establish three genuine regressions. Their unchanged fixtures and source-derived expectations are retained. Actual child and external outer waits are required before lane release. This assessment authorizes no provider completion or full LOCAL credit. Review ended here.

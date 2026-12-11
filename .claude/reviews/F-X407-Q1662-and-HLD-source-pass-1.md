@@ -1,0 +1,19 @@
+# F-X407 Q1662 and owned HLD source pass 1
+
+Independent narrow affected review. Defects: 0. Smells: 0. Nitpicks: 0.
+
+I authored neither the F407 implementation, Q1662 annotation nor these Root HLD edits. Scope is the single annotation successor plus exactly five owned current-intent HLD changes. This is not full F407 implementation reapproval or runtime qualification.
+
+Authenticated all14 payloads of successor manifest `7d0a5d50ccb6e67998e806db54b92d97fe2bb20545a4722a78d8208e17264227` and handover `361a75948a17e30fe20fb119f7b38a360ea3166dd58629f2d9a02ebfa0b0344e`. Current comments is `7c20d3f1d6051008185cd39099c2c8c7ffc87bb3da6b6dd58771960561d7ce73`, progress023d36d4. All7463 tracked,355 source and30 configuration entries match actual worker files. Governing plan remains388ecb595b83edf60f1a3db1bea750e6d265a29c69ee578472f065c9c45c942f, worker Base4d6d9eba52ef01de846cbcc797429a4b286a7ede.
+
+Q1662 adds only `: Result<()>` to the marker-count closure binding. The imported crate Result and existing closure unit success/fallible calls agree with that annotation. The measured-work epilogue still precedes the same result propagation and returned counts. Removing the annotation recovers the entire Source1 comments image exactly, including tests, predicates, counters, errors and initializers. It adds no API, getter, equality, parse or changed error priority. See worker `crates/rdocx/src/comments.rs:26`, `:5440`, `:5473` and `:5489`. Source1 manifest0beec0c2 and the real failed compiler prefix retain their historical identities. No new compile success is claimed.
+
+Root HLD diff is exactly81 additions and3 removals in the plan's five impact files. The edits describe implemented current intent, not an execution history, and leave other story hunks intact. The architecture boundary retains old preparation/reopen before final proof, both actual finalizer callers, no-change exclusion, separate main/glossary owners, strict original reader behavior and no new Source authority. See `docs/hld/03-architecture.md:4341`, supported by frozen Source1 document33733 and template3282/6309.
+
+Packaging text distinguishes physical marker inventories from selected logical graph projection. Some suppresses internal marker inventory only, including empty selection, while physical identity claims still decide aliasing. None keeps the old strict domain and error order. Retained root anchoring, ancestry and owner isolation agree with the approved contract without garbage collection or synthesized anchors. See `docs/hld/04-opc-and-packaging.md:3674` and `:3686`, canonical plan's selected-reader/error laws and frozen Source1 comments5128/5311/5349.
+
+The binding paragraph retains legacy/versioned/formatter and genuine Source/Bytes publication, existing Rust template refusal and Python ValueError, old-error priority and receiver/held/identifier atomicity. It introduces no signature or Source privilege. The existing mapper recognizes the invalid-template prefix at worker `crates/rdocx-py/src/document.rs:18988`. See `docs/hld/10-bindings-spec.md:5627`.
+
+Testing and backlog text keep actual failed-prefix work, observed capacities/logical entries versus heap/RSS distinctions, the old six-value protocol, source-bound installed inputs and all final riders. They state required qualification rather than passed LOCAL, installed, schema, Word or final acceptance. See `docs/hld/12-testing-strategy.md:5344` and `docs/hld/14-development-backlog.md:17371`. Size, dependency and regression gate remain unchanged. This follows the canonical hld-discipline distinction between implemented intent and pending delivery evidence.
+
+No Cargo, probe, Native, installed runtime, source, progress or HLD mutation occurred in this review. Fresh compiler/runtime, full working/scoped/LOCAL and final riders remain pending. Review END.

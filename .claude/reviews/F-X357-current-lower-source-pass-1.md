@@ -1,0 +1,79 @@
+# F-X357 current lower source proposal, pass 1
+
+## Verdict and finite scope
+
+Defects: 0. Smells: 0. Nitpicks: 0 within this exact seven-file source-only current port.
+
+The proposal preserves the actual current entry contracts and test prefixes while adding the shared observed bodies, namespace publication plan and success-only root-context owner. Its complete current-before/final byte directions and current no-write peers correspond. I found no additional source seam needed for the eight proposed lower-only selectors beyond these seven overlays. This is source readiness, not a compiler, runtime, shipping API, whole-story or final acceptance result.
+
+I authored none of the proposal or Root direction. I read its HANDOVER first, SOURCE-NOTES, correspondence, immutable current before/final/reference images and owned changes, actual current compatibility consumers, the sole draft plan/progress and preserved selected direction, with canonical workflow/audit rules. The assessment covers the complete seven-file subject, its324owned byte hunks, substantive production/lower consumers and retained/new test contracts. Only this report was written. No candidate Rust/XML parser, AST, compiler, import, helper/function/test/control/probe/runtime/application, Source/Target mutation, Git/status/shared/plan write, Target census, held-tree, network or cleanup operation occurred. Metadata checks read existing text/JSON/stat/hash and reversible byte/diff data only.
+
+P denotes /private/tmp/s961-f357-current-lower-source-proposal1. Relative source citations below refer to P/AFTER unless explicitly marked current. Root direction is P/PROVENANCE/CURRENT-DIRECTION/F357-CURRENT-LOWER-PORT-DIRECTION1.json. Its selections authorize a private current-lower characterization only. The sole F357 plan remains draft.
+
+## Complete packet and exact ownership
+
+P/HANDOVER.md is6817a8d2acdf2d1baeb38c3e045049838607ed069a7ba89ba613db9da12c6ed2. P/MANIFEST.json is5d44fd476c1ab2d983d9fef9183669c5ea6424853aef60d7a62197adc313bfa7. Its complete189regular payload files,39583838bytes and39directories match actual full membership, every declared physical row/hash and complete per-directory child names/kinds, including the self-excluded manifest entry. Directory nanoseconds are sealing observations, not perpetual future authority.
+
+All324half-open UTF-8 byte hunks independently reconstruct each entire final image from its corresponding entire current beforeimage and reconstruct the entire original in reverse. Counts are Core2, borders28, numbering8, pPr38, RPr10, table40 and styles198. All14per-file complete textual patch directions agree with those exact whole images. No character coordinate is substituted for a byte coordinate, unowned old file transplanted or missing historical bytes invented.
+
+All seven recorded complete old-test prefixes match their beforeimage bytes at the declared actual after positions and hashes. These prefixes retain the preexisting test bodies/assertions/vectors before any new insertion at the old module end. The current test module's final delimiter is distinct from its recorded preserved prefix. Styles reference57b4820d to final5e277718 is exactly the separately recorded11call-name adaptations, including its one historical helper-test call. The complete final styles file is665182bytes, not the original57b identity. Core189a69a7, borders4dccfcd9 and numbering8e0765d0 legitimately equal their available reference images. pPrdf82e4ad, RPrd561 and tablebece are separately identified current compatibility successors.
+
+The34finite original callable declarations retain visibility/types/arity/Result, allowing the explicitly disclosed whitespace and local parameter binding mut normalization. Removing mut from the two no-observation delegating bindings does not alter a caller type. This textual check is not claimed as Rust grammar verification or proof that all source compiles.
+
+CURRENT-PRODUCT-CONTEXT before/after contain the same387current physical path rows, all independently matching current files. The after document adds summary fields, rather than changing its path table. This is the declared rg-visible source/data/root-manifest census, not a complete Git-index or assembled Source catalog. All four no-write peers, text.rs, revision.rs, lower document.rs and Native document.rs, match both their actual current rows and exact preserved bytes. Complete before-preservation row occurrences and copied provenance match actual files. No actual product source was written. Missing20bc/4f09 and lower e35/b74 remain unavailable and unguessed.
+
+## Current compatibility and actual lower observation
+
+Core xml.rs:340 exposes the existing QName function with new documentation. Its entire existing implementation and error behavior remain byte-exact. Returned prefix bytes still borrow the original input. The strict lexical Core consumers and styles.rs:890 qualifier are actual consumer families. This syntax-only function supplies neither namespace resolution nor whole-document admission. Root selected its visibility change for this private experiment. Package/public API/SemVer approval remains pending.
+
+numbering.rs:1456 preserves parse_scoped_ppr_with_observation's three-operand crate-private entry and delegates None to the substantive style-observed body at:1464. The same ordinary selection operand and Result are retained. Its actual shared reader calls the observed pPr body only when child observation was requested, and rebases against the actual reader input origin or marks observation invalid. The ordinary model/namespace parsing path remains the same body and scope order.
+
+paragraph_properties.rs:813 contains the substantive observed parser. Successful scalar assignment and selected border-owner facts are recorded at those actual assignments, not obtained from a second semantic model or equality-only ownership key. Existing property-observation entry, private writer core and modeled-record entry retain their ordinary signatures and delegate None. Observed writer/body paths use actual output cursor/positions through final positioned-raw output. Existing source/publication role, positioned flag, Field emission and source context operands remain intact.
+
+run_properties.rs:1576 supplies the actual selected-style writer and:1598 the substantive observed core. The original private core still accepts its old operands and delegates None. Actual bold emission and positioned-raw merge update the same live output observation after the successful write. No observer is silently passed to ordinary Field/current callers.
+
+borders.rs:378 introduces the finite local/slot map while preserving the actual old edge assignment order, aliases and duplicate winners. The observed read/write/merge bodies retain ordinary actual edge parsing, raw external-binding closure, before/after snapshots and existing source-role behavior. Numeric selection/ordinal/coordinate metadata is distinct from the retained model and raw buffers. Failed shape/coordinate qualification does not become a new semantic owner. Real source/model allocations and snapshots remain present.
+
+table.rs:287 owns the fixed five-slot record. Its four property/border reader fronts retain the current reader/prefix/owner-binding contracts and route optional observations into the same substantive bodies. Successful width, row-height and top-border assignments record actual spans. Split row-height/rule winners do not falsely claim a single physical owner. A later ordinary Start tcW assignment clears earlier Empty-only span proof. Ordinary nested table/row/cell and border call operands remain unchanged, while actual styles-only consumers explicitly select observed bodies. Writer coordinates come from the live sink and remain role-checked.
+
+Current text.rs:21499 calls the retained three-operand numbering entry. Current revision.rs:2310 calls the retained three-operand CT_TblPr reader. Current text.rs:22439 calls the retained four-operand property writer. The proposed declarations remain compatible at these actual unchanged seams. They do not require a text, revision, lower-document or Native-document overlay.
+
+## Publication, errors and namespace preservation
+
+styles.rs:300 owns the actual conservative output Vec, numeric roots, pending planning error and scope qualification. The full writer at:4448 performs its established mandatory serialization before exposing pending metadata failure. Its observed lower calls are real consumers of the actual emitted bytes. Ordinary CT_Style/CT_DocDefaults fragment writers retain their no-plan behavior. The current Native publication consumer is deliberately not ported here.
+
+The consuming API at styles.rs:2029 returns the selected Vec separately from Result<Vec<Range>>. A supplied empty buffer remains distinct from None. A pending metadata error returns the actual selected bytes unchanged. Eligibility requires exact original prefix/tail equality around the replaced root opening, then checked coordinate rebasing. No hash-only body certificate, caller-origin guess, fallback public model or new quota substitutes for those checks.
+
+Original and selected namespace scopes retain actual prefix identity and decoded URI. Default namespace is its own prefix. Foreign/unqualified roots, opaque/unknown owners and unselected duplicates do not regain proof merely from modeled-looking descendant names. Scalar/group transfers use actual successful assignment/emission witnesses and physical parents. Complete-unit qualification runs after local transfers and invalidates every record of a rejected unit, so later same-unit siblings cannot revive it.
+
+styles_unit_reader_error at styles.rs:1314 preserves typed outer and nested IO errors while treating the enumerated lexical/semantic input errors as finite unit vetoes. There is no string-error classifier. The ordinary shared Style reader keeps its fixed writer namespace policy, while explicit MetadataSemantic purpose skips only that policy for actual qualification. This is the selected private mechanism, not a claim that ordinary public admission widened.
+
+The final omission phase checks actual full headers, qualified expanded attributes, namespace bindings and valid lexical attribute boundaries. It removes only an equal-parent declaration and its one immediately preceding XML whitespace byte. Quotes, remaining spacing, payload, descendants and child order stay in the chosen buffer. Checked disjoint ranges precede in-place compaction. Failure/ambiguity declines qualification or returns the existing typed planning error. No namespace value re-escaping or QName rewriting is introduced by that phase.
+
+## Lazy context order, lifetime and resource limits
+
+styles.rs:1342 owns exactly two Option values, successful Word prefixes and lexical bindings. One literal None/None belongs to each actual styles_reselect_original after its old root/scope guards. At:1354 the helper reads the actual first unit event before root preparation, then successful root-prefix miss, actual unit prefixes, successful root-lexical miss, unit bindings and actual semantic reader. Assignment to each slot occurs only after its preparation succeeds. Err, unit prefixes/bindings, models, selector results and earlier publications are not cached.
+
+The immutable selected-root header and both owned root values stay within that one reselect. No public model, weak owner or input-pointer identity certifies them. Both slots drop on reselect scope exit, including errors/unwind, before consuming rebase/deletion planning. Each style model is explicitly dropped inside the helper. Defaults retain actual capture/raw/model work and explicitly drop those owners there. Unit buffers and typed reader allocations remain per-unit work.
+
+cfg(test) observation records actual success fills and owner-scope drops in two numeric slots, including borrowed-empty zero backing. It is inactive before payload-capacity census walks where guarded. Gap/overflow/refcell refusal remain diagnostic state rather than product Result. An observed owner-scope exit is not an allocator free or universal heap census.
+
+The conservative Vec, supplied selected Vec, roots vector, original/selected scope maps, decoded strings, undo/frame/owner/deletion vectors, per-unit copies/capture/closure/reader models, existing table clones and ordinary Field work remain real allocations. Fallible owned metadata reservation errors remain typed. No environmental OOM, zero-copy, allocation-free, universal linearity, quota, RSS or full phase bound is qualified by source counters. M1 and M2 resource/current-Native transport obligations remain open.
+
+## Meaningful unexecuted tests and assembly readiness
+
+The exact eight proposed styles::tests functions are present once each in the existing module. Their source retains resource31/34 schedules, helper24, five controls and the new C0-C7 aggregate. The tests authenticate ordinary producer/context/model or typed error premises before expected output/work assertions, preserve complete independently specified XML comparisons and accumulate caught row failures into an aggregate failure. They do not turn an earlier premise panic into selector RED. Capacity-overflow operands use actual try_reserve failures, distinct from environmental allocator OOM. Injected typed IO transport rows remain explicitly distinct from actual reader IO.
+
+C0-C7 includes no-event/no-preparation, real root decoder failure without cached Err, unit failure before lexical-root preparation, healthy continuation after a unit error, defaults model/error context comparisons, semantic-error then healthy dispatch, drop/unwind and fixed-observer refusal, zero/one units, and separate supplied-root publications. The root-context counters and complete output expectations are checked after real calls. All these current-port outcomes remain UNCOMPILED_UNEXECUTED. Prior20workRED and other historical results are not reclassified as current observations.
+
+At source-readiness scope, the eight lower-only selectors can be prepared on a fresh exact current HEAD export with only these seven reviewed overlays. The needed Core QName item, lower observed entries/types, styles tests and numbering cfg(test) hooks are all supplied within those files. The actual inspected current caller seams show no required eighth source overlay. Text, revision, lower document and Native document stay unchanged. This is not an inferred compiler outcome. Root must separately authenticate the full fresh export/peer/directory and tool/profile/target boundaries, then obtain actual no-run build and exact nonempty discoveries before any separately granted bodies. No Source or compiler permission follows this report.
+
+## Zero categories and retained obligations
+
+Defects: 0. Smells: 0. Nitpicks: 0 within the bounded source proposal. Root alone decides its next separate finite disposition.
+
+The plan remains draft. Full165families, current Native consumer/proof, B4, public API/package/three-host SemVer, M1 complete allocation/work/lifetime and M2 finite-phase/error transport, meaningful mutants/restoration, strict/scoped/full verification and independent full implementation/contract approval remain pending. Historical backend/resource/helper/consumer proofs keep their exact earlier scope. The old roundtrip namespace/repin debt is not repaired or hidden, and no baseline is re-recorded.
+
+Provider LOCAL/integrated ancestry, Word/schema/installed bindings/Python/CLI, unchanged49 hash baselines, final-source NativeAll/PythonAll and quiet RSS/timing, hostedCI/F-X321/sprintreview/close remain unqualified. No global resource, product, shipping API or final acceptance follows this source0.
+
+END with0 defects,0 smells,0nitpicks. Return the sole review writer lease. No self-remediation, source application, compiler, test, cleanup or adoption follows automatically.

@@ -1,0 +1,13 @@
+# F-X355 Q865 contract pass 1
+
+Independent affected contract-amendment assessment. Verdict: 0 defects, 0 structural smells, 0 nitpicks. No product implementation, execution, producer attribution or deletion eligibility is established.
+
+The current sole plan is495370 bytes, SHA256 `7014f125a8487c105b27a76130b79e253831c3f861264b7a33e795130822c419`. Its first489003 bytes exactly equal the complete pre-amendment HEAD plan. The change only appends the Q865 section beginning at `.claude/plans/F-X355-design.md:2802`. Status remains draft at line3. All earlier decisions and selected contracts remain byte-exact.
+
+Authenticated all seven ordinary members of canonical `.claude/scratch/F-X393-Q865-historical-zip-intake-20261124`, manifest `26dcff5b2719515bf57affca728d84963fd486cc3d37730684788beeeb70831f`. Independently compared the two retained archives: same eleven entry names/order, ten complete equal payloads, and only document.xml differing. Removing exactly two71-byte canonical w declarations from the two hyperlink openings recovers the entire historical XML. Both archive hashes and XML lengths agree with the amendment. Historical external paths in PINS were not followed. No retired worker, target, held tree, helper, executable or product code was accessed or run.
+
+The amendment correctly separates that finite byte fact from missing introducing provenance and current owner proof. Its actual emitter, role, final lexical frame and generated-versus-producer attribution requirements at lines2816-2820 preserve the original generated-origin and final-owner restrictions at lines27-33 and65. Parent namespace equality and lexical inversion alone grant no deletion authority. Producer declarations, Source-role content, required rebinding, standalone closure and unrelated lexical bytes stay protected. The copied-header witness is added to existing A5/A8 reconciliation without selecting a recursive cleaner, new public seam or widened namespace algorithm.
+
+The final obligations at lines2824-2830 retain the original F331 A9Z1 assertion, expected13b1e535 and recorded FAILED result. F393-local Base/current equality remains separate evidence. Exact-input predecessor/fixed qualification, meaningful positive and negative controls, independent intentional-delta review and the aggregate's own final integrated outcome remain required after actual producer/owner applicability is established. All49 baselines stay immutable. Existing B1/B2, provider, HLD, Word/schema, full checks, CI, SemVer/version and sprint final debt remain open. The amendment does not approve F355 or close Q865.
+
+No additional finding or confirmation pass is required for this bounded amendment. End of review.

@@ -480,14 +480,16 @@ impl SourceXml {
         let mut nodes: Vec<SourceXmlNode> = Vec::new();
         let mut stack: Vec<usize> = Vec::new();
         let mut roots = 0;
+        // Physical offsets: the reader skips a leading byte order mark.
+        let displacement = crate::document::story_xml_source_displacement(xml);
         loop {
-            let start = reader.buffer_position() as usize;
+            let start = displacement + reader.buffer_position() as usize;
             let (namespace, event) = reader
                 .read_resolved_event_into(&mut buffer)
                 .map_err(|error| bibliography_error(format!("invalid source XML: {error}")))?;
             let namespace = namespace_value(namespace)?;
             let event = event.into_owned();
-            let end = reader.buffer_position() as usize;
+            let end = displacement + reader.buffer_position() as usize;
             match event {
                 Event::Start(element) | Event::Empty(element) => {
                     let empty = xml.get(end.saturating_sub(2)..end) == Some(b"/>");
@@ -597,7 +599,7 @@ impl SourceXml {
                     }
                 }
                 Event::DocType(_) => return Err(bibliography_error("DOCTYPE is unsupported")),
-                Event::Decl(_) if start == 0 && roots == 0 => {}
+                Event::Decl(_) if start == displacement && roots == 0 => {}
                 Event::Decl(_) => return Err(bibliography_error("misplaced XML declaration")),
                 Event::Eof => break,
             }
@@ -1173,6 +1175,32 @@ pub(crate) fn bibliography_first_paragraph_properties(
             Ok(())
         }
         validate(parsed, old, order)?;
+        // Generated particles move into `old`. Each declares `w` only when the
+        // scope inside `old` lacks it. Reopen an empty retained tag first so its
+        // own declarations count, exactly as for an explicitly opened tag.
+        let scope = if old.empty {
+            let mut opened = xml[..old.full.end - 2].to_vec();
+            opened.push(b'>');
+            let inside = opened.len();
+            crate::field::namespace_scopes_at(&opened, [inside])?
+                .remove(&inside)
+                .unwrap_or_default()
+        } else {
+            crate::field::namespace_scopes_at(xml, [old.content.start])?
+                .remove(&old.content.start)
+                .unwrap_or_default()
+        };
+        let declared = crate::field::bindings_missing_from(
+            &BTreeMap::from([("w".into(), WORD.into())]),
+            &scope,
+        );
+        let generated_particle = |xml: &[u8]| -> Result<Vec<u8>> {
+            crate::field::xml_fragment_with_namespaces(
+                xml,
+                &declared,
+                "generated bibliography formatting",
+            )
+        };
         if old.empty {
             let mut result = xml[old.full.start..old.full.end - 2].to_vec();
             result.push(b'>');
@@ -1251,13 +1279,6 @@ pub(crate) fn bibliography_first_paragraph_properties(
             ));
         }
         apply_source_edits(&xml[old.full.clone()], edits)
-    }
-    fn generated_particle(xml: &[u8]) -> Result<Vec<u8>> {
-        crate::field::xml_fragment_with_namespaces(
-            xml,
-            &BTreeMap::from([("w".into(), WORD.into())]),
-            "generated bibliography formatting",
-        )
     }
     merge(&parsed, &scoped, *old, *new, P)
 }
@@ -1461,10 +1482,24 @@ fn source_text_xml(value: &str) -> String {
     quick_xml::escape::escape(value).replace('\r', "&#13;")
 }
 
+/// A bare authored source element. `place_source_xml` declares `b` where its
+/// placement lacks it.
 fn source_element(name: &str, text: &str) -> String {
-    format!(
-        "<b:{name} xmlns:b=\"{BIB_NS}\">{}</b:{name}>",
-        source_text_xml(text)
+    format!("<b:{name}>{}</b:{name}>", source_text_xml(text))
+}
+
+/// Declare `b` on each top-level element of `fragment` when the scope inside
+/// `node`, where the fragment is placed, lacks it.
+fn place_source_xml(xml: &[u8], node: &SourceXmlNode, fragment: &[u8]) -> Result<Vec<u8>> {
+    let start_tag_end = if node.empty {
+        node.full.end
+    } else {
+        node.content.start
+    };
+    crate::field::close_used_namespaces(
+        fragment,
+        &BTreeMap::from([("b".to_owned(), BIB_NS.to_owned())]),
+        &crate::field::element_inner_scope(xml, node.full.start, start_tag_end)?,
     )
 }
 
@@ -1472,7 +1507,7 @@ fn contributor_value_xml(value: &BibliographyAuthor) -> String {
     match value {
         BibliographyAuthor::Corporate(value) => source_element("Corporate", value),
         BibliographyAuthor::People(people) => {
-            let mut xml = format!("<b:NameList xmlns:b=\"{BIB_NS}\">");
+            let mut xml = "<b:NameList>".to_owned();
             for person in people {
                 xml.push_str("<b:Person>");
                 for (name, values) in [
@@ -1495,13 +1530,13 @@ fn contributor_value_xml(value: &BibliographyAuthor) -> String {
 fn contributor_xml(contributor: &BibliographyContributor) -> String {
     let name = contributor.role.xml_name();
     format!(
-        "<b:{name} xmlns:b=\"{BIB_NS}\">{}</b:{name}>",
+        "<b:{name}>{}</b:{name}>",
         contributor_value_xml(&contributor.value)
     )
 }
 
 fn authored_source_xml(source: &BibliographySource) -> String {
-    let mut xml = format!("<b:Source xmlns:b=\"{BIB_NS}\">");
+    let mut xml = "<b:Source>".to_owned();
     xml.push_str(&source_element("Tag", &source.tag));
     xml.push_str(&source_element("SourceType", source.kind.xml_name()));
     xml.push_str(&source_element("Guid", &source.guid));
@@ -1767,7 +1802,11 @@ fn replace_source_xml(
                     }
                     edits.push((
                         node.content.clone(),
-                        contributor_value_xml(&new.value).into_bytes(),
+                        place_source_xml(
+                            &collection.xml,
+                            node,
+                            contributor_value_xml(&new.value).as_bytes(),
+                        )?,
                     ));
                 } else {
                     edits.push((node.full.clone(), Vec::new()));
@@ -1775,7 +1814,7 @@ fn replace_source_xml(
             }
         }
         if replacement_index < source.contributors.len() {
-            appended.push_str(&format!("<b:Author xmlns:b=\"{BIB_NS}\">"));
+            appended.push_str("<b:Author>");
             for contributor in &source.contributors[replacement_index..] {
                 appended.push_str(&contributor_xml(contributor));
             }
@@ -1783,10 +1822,11 @@ fn replace_source_xml(
         }
     }
     if !appended.is_empty() {
+        let node = &parsed.nodes[index];
         edits.push(append_to_source_node(
             &collection.xml,
-            &parsed.nodes[index],
-            appended.as_bytes(),
+            node,
+            &place_source_xml(&collection.xml, node, appended.as_bytes())?,
         )?);
     }
     apply_source_edits(&collection.xml, edits)
@@ -1808,11 +1848,9 @@ pub(crate) fn stage_custom_xml_store(
     if schema_uris.iter().any(|uri| uri.is_empty()) {
         return Err(Error::Other("custom XML schema URI is empty".to_owned()));
     }
-    candidate
-        .identifiers
+    std::sync::Arc::make_mut(&mut candidate.identifiers)
         .observe_package_graph(&candidate.package)?;
-    let part = candidate
-        .identifiers
+    let part = std::sync::Arc::make_mut(&mut candidate.identifiers)
         .reserve_preferred_part_name("/customXml/item1.xml")?;
     candidate
         .package
@@ -1820,8 +1858,7 @@ pub(crate) fn stage_custom_xml_store(
         .add_override(&part, "application/xml");
     let owner = candidate.doc_part_name.clone();
     candidate.add_relative_internal_relationship_checked(&owner, CUSTOM_XML_REL, &part)?;
-    let properties = candidate
-        .identifiers
+    let properties = std::sync::Arc::make_mut(&mut candidate.identifiers)
         .reserve_preferred_part_name("/customXml/itemProps1.xml")?;
     let mut occupied = HashSet::new();
     for (name, relationships) in &candidate.package.part_rels {
@@ -1885,6 +1922,9 @@ fn xml_attribute(value: &str) -> String {
         .replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('"', "&quot;")
+        .replace('\t', "&#9;")
+        .replace('\n', "&#10;")
+        .replace('\r', "&#13;")
 }
 
 fn create_collection(candidate: &mut Document) -> Result<String> {
@@ -1911,7 +1951,7 @@ impl Document {
     pub fn add_bibliography_source(&mut self, source: &BibliographySource) -> Result<()> {
         validate_source(source)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         if bibliography_collection(&candidate.package, &candidate.doc_part_name)?.is_none() {
             create_collection(&mut candidate)?;
         }
@@ -1927,10 +1967,15 @@ impl Document {
         }) {
             return Err(bibliography_error("source identity already exists"));
         }
+        let root = &collection.parsed.nodes[0];
         let edit = append_to_source_node(
             &collection.xml,
-            &collection.parsed.nodes[0],
-            authored_source_xml(source).as_bytes(),
+            root,
+            &place_source_xml(
+                &collection.xml,
+                root,
+                authored_source_xml(source).as_bytes(),
+            )?,
         )?;
         candidate.package.set_part(
             &collection.part,
@@ -1943,7 +1988,7 @@ impl Document {
     pub fn replace_bibliography_source(&mut self, source: &BibliographySource) -> Result<()> {
         validate_source(source)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let collection = bibliography_collection(&candidate.package, &candidate.doc_part_name)?
             .ok_or_else(|| bibliography_error("source collection does not exist"))?;
         unique_collection_identities(&collection)?;
@@ -1969,7 +2014,7 @@ impl Document {
             return Err(bibliography_error("empty source tag"));
         }
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let collection = bibliography_collection(&candidate.package, &candidate.doc_part_name)?
             .ok_or_else(|| bibliography_error("source collection does not exist"))?;
         unique_collection_identities(&collection)?;
@@ -2383,10 +2428,13 @@ fn attach_style_metadata(candidate: &mut Document, style: BibliographyStyle) -> 
                 .ok_or_else(|| bibliography_error("style attribute source range disappeared"))?;
             edits.push((
                 root.full.start + begin..root.full.start + end,
-                quick_xml::escape::escape(value).as_bytes().to_vec(),
+                crate::escape_word_attribute(value).into_bytes(),
             ));
         } else {
-            appended.push_str(&format!(" {name}=\"{}\"", quick_xml::escape::escape(value)));
+            appended.push_str(&format!(
+                " {name}=\"{}\"",
+                crate::escape_word_attribute(value)
+            ));
         }
     }
     if !appended.is_empty() {
@@ -2448,7 +2496,7 @@ impl Document {
     pub fn set_bibliography_options(&mut self, options: &BibliographyOptions) -> Result<()> {
         let switches = bibliography_option_switches(options)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let before = candidate.package.clone();
         attach_style_metadata(&mut candidate, options.style)?;
         crate::field::patch_bibliography_instruction_options(&mut candidate, &switches)?;
@@ -2533,7 +2581,7 @@ impl Document {
         let instruction =
             rdocx_oxml::text::FieldInstruction::new("BIBLIOGRAPHY", Vec::new(), switches)?;
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         attach_style_metadata(&mut candidate, options.style)?;
         let mut paragraph = rdocx_oxml::text::CT_P::new();
         let mut run = rdocx_oxml::text::CT_R::new("");
@@ -2546,7 +2594,7 @@ impl Document {
         )];
         paragraph.runs.push(run);
         candidate.insert_content(position, crate::ContentFragment::paragraph(paragraph)?)?;
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         publish_source_collection(self, candidate)
     }
 }
@@ -16196,7 +16244,23 @@ fn ensure_bibliography_style(document: &mut Document) -> Result<()> {
             "unsupported namespace binding in projected Bibliography style",
         ));
     }
-    let style = b"<w:style xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\" w:type=\"paragraph\" w:styleId=\"Bibliography\"><w:name w:val=\"Bibliography\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"37\"/><w:unhideWhenUsed/></w:style>";
+    let style = b"<w:style w:type=\"paragraph\" w:styleId=\"Bibliography\"><w:name w:val=\"Bibliography\"/><w:basedOn w:val=\"Normal\"/><w:next w:val=\"Normal\"/><w:uiPriority w:val=\"37\"/><w:unhideWhenUsed/></w:style>";
+    // The style becomes a child of the styles root and declares `w` only when
+    // the root's scope does not bind it to WordprocessingML.
+    let word = BTreeMap::from([(
+        "w".to_owned(),
+        "http://schemas.openxmlformats.org/wordprocessingml/2006/main".to_owned(),
+    )]);
+    let place = |opened: &[u8], at: usize| -> Result<Vec<u8>> {
+        let scope = crate::field::namespace_scopes_at(opened, [at])?
+            .remove(&at)
+            .unwrap_or_default();
+        crate::field::xml_fragment_with_namespaces(
+            style,
+            &crate::field::bindings_missing_from(&word, &scope),
+            "bibliography style",
+        )
+    };
     if root.empty {
         let start = &xml[root.full.start..root.full.end];
         let close = start
@@ -16205,11 +16269,14 @@ fn ensure_bibliography_style(document: &mut Document) -> Result<()> {
             .ok_or_else(|| bibliography_error("empty bibliography styles root changed"))?;
         let mut replacement = start[..close].to_vec();
         replacement.push(b'>');
-        replacement.extend_from_slice(style);
+        let mut opened = xml[..root.full.start].to_vec();
+        opened.extend_from_slice(&replacement);
+        replacement.extend_from_slice(&place(&opened, opened.len())?);
         replacement.extend_from_slice(format!("</{}>", root.name).as_bytes());
         xml.splice(root.full.clone(), replacement);
     } else {
-        xml.splice(root.content.end..root.content.end, style.iter().copied());
+        let style = place(&xml, root.content.end)?;
+        xml.splice(root.content.end..root.content.end, style);
     }
     SourceXml::parse(&xml)?;
     document.package.set_part(&part, xml);
@@ -16239,7 +16306,7 @@ impl Document {
         locale: Option<u32>,
     ) -> Result<BibliographyUpdateReport> {
         let mut candidate = self.clone_for_staging();
-        candidate.prepare_staged_package()?;
+        candidate.prepare_staged_package(None)?;
         let state = BibliographyUpdateState::new(&candidate, locale)?;
         let report = crate::field::update_bibliography_caches(&mut candidate, &state)?;
         if report.updated_citations == 0 && report.rebuilt_bibliographies == 0 {

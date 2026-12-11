@@ -224,3 +224,32 @@ fn fx281_chart_tables_escape_cells_keep_display_values_and_stay_out_of_cells() {
     assert!(!to_html_fragment(&input, &HtmlOptions::default()).contains("chart-data"));
     assert!(!to_markdown(&input).contains("Zeta"));
 }
+
+/// F-X330: a chart table row is one line, as a body table row is, so a
+/// carriage return, a line feed or both in a chart cell or title is one HTML
+/// line break, never a lost character or a broken row.
+#[test]
+fn markdown_chart_cells_write_each_line_ending_as_one_break() {
+    use rdocx_html::{ChartTable, to_markdown_with_charts};
+    use rdocx_oxml::drawing::{CT_Drawing, CT_Inline};
+    use rdocx_oxml::text::RunContent;
+    let mut doc = CT_Document::new();
+    let mut paragraph = CT_P::new();
+    let mut inline = CT_Inline::new("", 914400, 914400);
+    inline.chart_rel_id = Some("chart".into());
+    paragraph.add_run("").content = vec![RunContent::Drawing(CT_Drawing::inline(inline))];
+    doc.body.add_paragraph(paragraph);
+    let charts = HashMap::from([(
+        "chart".into(),
+        ChartTable {
+            title: Some("T\rU".into()),
+            categories: vec!["a\rb".into(), "c\r\nd".into(), "e\nf".into()],
+            series: vec![("S\rT".into(), vec![1.0, 2.0, 3.0])],
+        },
+    )]);
+    let markdown = to_markdown_with_charts(&input_from(doc, HashMap::new()), &charts);
+    assert_eq!(
+        markdown,
+        "\nT<br>U\n\n|  | S<br>T |\n| --- | --- |\n| a<br>b | 1 |\n| c<br>d | 2 |\n| e<br>f | 3 |\n\n"
+    );
+}

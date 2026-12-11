@@ -838,11 +838,22 @@ fn validate_positive_percentage(element: &str, attribute: &str, value: i32) -> R
 }
 
 fn required_parse<T: std::str::FromStr>(start: &BytesStart<'_>, name: &[u8]) -> Result<T> {
-    let value = get_attr(start, name).ok_or_else(|| LineError::MissingAttribute {
+    let matched = start
+        .attributes()
+        .flatten()
+        .find(|attribute| matches_local_name(attribute.key.as_ref(), name));
+    let raw = matched
+        .as_ref()
+        .and_then(|attribute| std::str::from_utf8(attribute.value.as_ref()).ok());
+    let value = raw.ok_or_else(|| LineError::MissingAttribute {
         element: String::from_utf8_lossy(local_name(start.name().as_ref())).into_owned(),
         attribute: String::from_utf8_lossy(name).into_owned(),
     })?;
-    value.parse().map_err(|_| invalid(start, name, value))
+    #[cfg(test)]
+    tests::observe_numeric_value(start, value);
+    value
+        .parse()
+        .map_err(|_| invalid(start, name, value.to_owned()))
 }
 
 fn optional_parse<T: std::str::FromStr>(start: &BytesStart<'_>, name: &[u8]) -> Result<Option<T>> {
@@ -974,6 +985,78 @@ mod tests {
         CT_LineProperties, LineCap, LineDash, LineEnd, LineEndSize, LineEndType, LineError,
         LineJoin, ST_PresetLineDashVal,
     };
+
+    thread_local! {
+        static NUMERIC_COPIES: std::cell::RefCell<Option<Vec<usize>>> = const {
+            std::cell::RefCell::new(None)
+        };
+    }
+
+    pub(super) fn observe_numeric_value(start: &quick_xml::events::BytesStart<'_>, value: &str) {
+        let source: &[u8] = start.as_ref();
+        let begin = source.as_ptr() as usize;
+        let at = value.as_ptr() as usize;
+        let borrowed = at >= begin
+            && at
+                .checked_add(value.len())
+                .is_some_and(|end| end <= begin + source.len());
+        NUMERIC_COPIES.with(|slot| {
+            if let Some(copies) = slot.borrow_mut().as_mut() {
+                copies.push(if borrowed { 0 } else { value.len() });
+            }
+        });
+    }
+
+    #[test]
+    fn fx303_attributes_remain_raw_owned_contract() {
+        let inputs: &[&[u8]] = &[
+            b"x",
+            b"x n='42'",
+            b"x p:n='17' n='19'",
+            b"x n='&#49;'",
+            b"x n=' 2'",
+            b"x n='999999999999999999999999999999999999'",
+            b"x n=''",
+            b"x n='-12'",
+            b"x n='\xff' p:n='21'",
+            b"x n='7' n='8'",
+            b"x bad n='9'",
+            b"x other='a&amp;b' n='4'",
+        ];
+        let mut actual_copies = Vec::new();
+        for input in inputs {
+            let mut xml = b"<".to_vec();
+            xml.extend_from_slice(input);
+            xml.extend_from_slice(b"/>");
+            let mut reader = quick_xml::Reader::from_reader(xml.as_slice());
+            let quick_xml::events::Event::Empty(start) = reader.read_event().unwrap() else {
+                panic!("empty tag")
+            };
+            let owned = oxml_core::xml::get_attr(&start, b"n");
+            NUMERIC_COPIES.with(|slot| *slot.borrow_mut() = Some(Vec::new()));
+            let actual = super::required_parse::<i64>(&start, b"n");
+            let copies = NUMERIC_COPIES.with(|slot| slot.borrow_mut().take().unwrap());
+            let expected = owned
+                .ok_or_else(|| LineError::MissingAttribute {
+                    element: "x".to_owned(),
+                    attribute: "n".to_owned(),
+                })
+                .and_then(|value| {
+                    value
+                        .parse::<i64>()
+                        .map_err(|_| super::invalid(&start, b"n", value))
+                });
+            assert_eq!(format!("{actual:?}"), format!("{expected:?}"));
+            actual_copies.extend(copies);
+        }
+        assert!(actual_copies.len() >= 8);
+        eprintln!("F303 exact semantics complete before copied-byte gate");
+        assert_eq!(
+            actual_copies.iter().sum::<usize>(),
+            0,
+            "numeric parsing must borrow the selected raw value"
+        );
+    }
 
     #[test]
     fn every_preset_line_dash_value_maps_to_a_dash_array() {
