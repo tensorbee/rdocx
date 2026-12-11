@@ -11603,3 +11603,205 @@ fn cli_package_read_limits_refuse_oversized_xml_part_early() {
     );
     assert!(pdf.exists() && fs::read(&pdf).unwrap().starts_with(b"%PDF-"));
 }
+
+#[test]
+fn cli_compare_enforces_admission_limits_on_both_operands() {
+    let dir = TempWorkspace::new("fx413e-compare-limits");
+    let clean = dir.path.join("clean.docx");
+    let hostile = dir.path.join("hostile.docx");
+
+    let mut clean_doc = Document::new();
+    clean_doc.add_paragraph("Control paragraph.");
+    clean_doc.save(&clean).unwrap();
+
+    let mut pkg = oxml_opc::OpcPackage::from_reader(std::io::Cursor::new(
+        Document::new().to_bytes().unwrap(),
+    ))
+    .unwrap();
+    let xml = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>
+    <w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="1000000"/></w:tcPr><w:p><w:r><w:t>Span</w:t></w:r></w:p></w:tc></w:tr></w:tbl>
+    <w:sectPr><w:pgSz w:w="12240" w:h="15840"/></w:sectPr>
+  </w:body>
+</w:document>"#;
+    pkg.set_part("/word/document.xml", xml.as_bytes().to_vec());
+    let mut out = Vec::new();
+    pkg.write_to(std::io::Cursor::new(&mut out)).unwrap();
+    fs::write(&hostile, &out).unwrap();
+
+    for (label, first, second) in [
+        ("hostile_to_clean", &hostile, &clean),
+        ("clean_to_hostile", &clean, &hostile),
+    ] {
+        let output = dir.path.join(format!("{label}.docx"));
+        let refused = cli(&[
+            "compare",
+            path_text(first),
+            path_text(second),
+            "--author",
+            "Reviewer",
+            "--timestamp",
+            "2026-12-11T00:00:00Z",
+            "-o",
+            path_text(&output),
+        ]);
+        assert!(
+            !refused.status.success(),
+            "CLI_DEFAULT must refuse {label} compare"
+        );
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(
+            stderr.contains("input limit exceeded") && stderr.contains("gridSpan"),
+            "expected gridSpan limit diagnostic for {label}, got: {stderr}"
+        );
+        assert!(
+            !output.exists(),
+            "refused {label} compare must not write output"
+        );
+    }
+
+    for action in ["accept", "reject"] {
+        let output = dir.path.join(format!("rev_{action}.docx"));
+        let refused = cli(&[
+            "revision",
+            action,
+            path_text(&hostile),
+            "-o",
+            path_text(&output),
+        ]);
+        assert!(
+            !refused.status.success(),
+            "CLI_DEFAULT must refuse revision {action} on hostile input"
+        );
+        let stderr = String::from_utf8_lossy(&refused.stderr);
+        assert!(
+            stderr.contains("input limit exceeded") && stderr.contains("gridSpan"),
+            "expected gridSpan limit diagnostic for revision {action}, got: {stderr}"
+        );
+        assert!(
+            !output.exists(),
+            "refused revision {action} must not write output"
+        );
+    }
+
+    let unbounded_out = dir.path.join("unbounded_compare.docx");
+    let unbounded = cli(&[
+        "--unbounded",
+        "compare",
+        path_text(&clean),
+        path_text(&hostile),
+        "--author",
+        "Reviewer",
+        "--timestamp",
+        "2026-12-11T00:00:00Z",
+        "-o",
+        path_text(&unbounded_out),
+    ]);
+    assert!(
+        unbounded.status.success(),
+        "explicit --unbounded opt-out must succeed for compare: {}",
+        String::from_utf8_lossy(&unbounded.stderr)
+    );
+    assert!(unbounded_out.exists());
+
+    // End-to-end CLI --best-effort + revision accept/reject round-trip on mismatched stories.
+    let base_hdr = dir.path.join("base_hdr.docx");
+    let next_ftr = dir.path.join("next_ftr.docx");
+    let redline_be = dir.path.join("redline_be.docx");
+    let acc_be = dir.path.join("acc_be.docx");
+    let rej_be = dir.path.join("rej_be.docx");
+
+    let mut d_base = Document::new();
+    d_base.set_header("Base Header");
+    d_base.add_paragraph("Alpha original paragraph.");
+    d_base.save(&base_hdr).unwrap();
+
+    let mut d_next = Document::new();
+    d_next.set_footer("Next Footer");
+    d_next.add_paragraph("Alpha edited paragraph.");
+    d_next.add_paragraph("Added second paragraph.");
+    d_next.save(&next_ftr).unwrap();
+
+    let strict_fail = cli(&[
+        "compare",
+        path_text(&base_hdr),
+        path_text(&next_ftr),
+        "--author",
+        "Bench",
+        "--timestamp",
+        "2026-12-11T00:00:00Z",
+        "--granularity",
+        "word",
+        "-o",
+        path_text(&redline_be),
+    ]);
+    assert!(!strict_fail.status.success());
+    assert!(!redline_be.exists());
+
+    let best_effort_ok = cli(&[
+        "compare",
+        path_text(&base_hdr),
+        path_text(&next_ftr),
+        "--author",
+        "Bench",
+        "--timestamp",
+        "2026-12-11T00:00:00Z",
+        "--granularity",
+        "word",
+        "--best-effort",
+        "-o",
+        path_text(&redline_be),
+    ]);
+    assert!(
+        best_effort_ok.status.success(),
+        "compare --best-effort must succeed: {}",
+        String::from_utf8_lossy(&best_effort_ok.stderr)
+    );
+    assert!(redline_be.exists());
+
+    let acc_res = cli(&[
+        "revision",
+        "accept",
+        path_text(&redline_be),
+        "-o",
+        path_text(&acc_be),
+    ]);
+    assert!(
+        acc_res.status.success(),
+        "revision accept must succeed: {}",
+        String::from_utf8_lossy(&acc_res.stderr)
+    );
+    let rej_res = cli(&[
+        "revision",
+        "reject",
+        path_text(&redline_be),
+        "-o",
+        path_text(&rej_be),
+    ]);
+    assert!(
+        rej_res.status.success(),
+        "revision reject must succeed: {}",
+        String::from_utf8_lossy(&rej_res.stderr)
+    );
+
+    let acc_doc = Document::open(&acc_be).unwrap();
+    let rej_doc = Document::open(&rej_be).unwrap();
+    let acc_text: Vec<String> = acc_doc
+        .paragraphs()
+        .into_iter()
+        .map(|p| p.text())
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+    let rej_text: Vec<String> = rej_doc
+        .paragraphs()
+        .into_iter()
+        .map(|p| p.text())
+        .filter(|t| !t.trim().is_empty())
+        .collect();
+    assert_eq!(
+        acc_text,
+        vec!["Alpha edited paragraph.", "Added second paragraph."]
+    );
+    assert_eq!(rej_text, vec!["Alpha original paragraph."]);
+}

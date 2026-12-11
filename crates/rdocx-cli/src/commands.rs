@@ -2007,12 +2007,14 @@ fn without_existing<T, K: Eq + std::hash::Hash>(
 }
 
 /// Create a tracked-changes document from an original and edited input.
+#[allow(clippy::too_many_arguments)]
 pub fn compare(
     original: &Path,
     edited: &Path,
     author: &str,
     timestamp: &str,
     options: &ComparisonOptions,
+    best_effort: bool,
     output: &Path,
     json_output: bool,
 ) -> Result<()> {
@@ -2044,15 +2046,27 @@ pub fn compare(
         )
     };
     let existing_main = main_keys(&original_doc);
-    let existing_stories = original_doc
-        .story_revisions()?
-        .iter()
-        .map(story_key)
-        .collect::<Vec<_>>();
-    let diagnostics = original_doc.compare_with_options(&edited_doc, author, timestamp, options)?;
+    let existing_stories = if best_effort {
+        original_doc.story_revisions().unwrap_or_default()
+    } else {
+        original_doc.story_revisions()?
+    }
+    .iter()
+    .map(story_key)
+    .collect::<Vec<_>>();
+    let diagnostics = if best_effort {
+        original_doc.compare_best_effort(&edited_doc, author, timestamp, options)?
+    } else {
+        original_doc.compare_with_options(&edited_doc, author, timestamp, options)?
+    };
     let main_story_revisions =
         without_existing(existing_main, main_keys(&original_doc), Clone::clone).len();
-    let revisions = without_existing(existing_stories, original_doc.story_revisions()?, story_key);
+    let current_stories = if best_effort {
+        original_doc.story_revisions().unwrap_or_default()
+    } else {
+        original_doc.story_revisions()?
+    };
+    let revisions = without_existing(existing_stories, current_stories, story_key);
     let mut stories = Vec::<(&StoryId, usize)>::new();
     for revision in &revisions {
         match stories
